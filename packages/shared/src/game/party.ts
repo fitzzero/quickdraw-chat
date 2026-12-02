@@ -261,7 +261,7 @@ export class PartyWorld {
     return [...joined, this.leaderboard()];
   }
 
-  /** What the host's links measured (roundTrips) and the fair link's lag (null: off), for the leaderboard. */
+  /** What the host's links measured (measureLinks) and the fair link's lag (null: off), for the leaderboard. */
   public setLinks(rttMs: Record<string, number>, fairLink: number | null): void {
     this.rttMs = rttMs;
     this.fairLink = fairLink;
