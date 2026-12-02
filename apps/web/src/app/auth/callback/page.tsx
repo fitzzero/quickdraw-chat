@@ -18,7 +18,8 @@ export default function AuthCallbackPage(): React.ReactElement {
     const returnTo = sessionStorage.getItem("returnTo");
     sessionStorage.removeItem("returnTo");
     // Same-origin relative paths only ("/x..." but not protocol-relative "//x")
-    const safe = returnTo && /^\/(?!\/)/.test(returnTo) ? returnTo : "/";
+    const safe =
+      returnTo !== null && returnTo !== "" && /^\/(?!\/)/.test(returnTo) ? returnTo : "/";
     window.location.replace(safe);
   }, []);
 

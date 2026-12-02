@@ -39,7 +39,7 @@ export interface LatencyProxy {
   stop(): Promise<void>;
 }
 
-export interface ProxyStats {
+interface ProxyStats {
   connections: number;
   bytesUp: number;
   bytesDown: number;
@@ -110,7 +110,9 @@ function pipeDelayed(
     };
     const timer = setInterval(cycle, periodMs);
     timer.unref();
-    source.once("close", () => clearInterval(timer));
+    source.once("close", () => {
+      clearInterval(timer);
+    });
   }
 
   source.on("data", (chunk: Buffer) => {
@@ -121,7 +123,7 @@ function pipeDelayed(
     lastDeliverAt = deliverAt;
     onDelay(deliverAt - now);
     queue.push({ chunk, deliverAt });
-    if (drain === null) drain = setTimeout(flush, Math.max(1, deliverAt - now));
+    drain ??= setTimeout(flush, Math.max(1, deliverAt - now));
   });
 
   // Propagate FIN only after all delayed chunks have flushed
@@ -199,7 +201,9 @@ export function startLatencyProxy(cfg: LatencyProxyConfig): Promise<LatencyProxy
         stop: () =>
           new Promise<void>((res) => {
             for (const s of sockets) s.destroy();
-            server.close(() => res());
+            server.close(() => {
+              res();
+            });
           }),
       });
     });

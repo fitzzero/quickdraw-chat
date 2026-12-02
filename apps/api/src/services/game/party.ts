@@ -55,7 +55,7 @@ function newPartyCode(): string {
 }
 
 /** A code as a player typed it, as stored: trimmed, in capitals ("k7qd" finds K7QD). */
-export function normalizePartyCode(code: string): string {
+function normalizePartyCode(code: string): string {
   return code.trim().toUpperCase();
 }
 
@@ -133,7 +133,7 @@ export async function openParty(db: Db, worldId: string): Promise<OpenParty> {
 }
 
 /** The open party a code names, as a player typed it. */
-export async function openPartyByCode(db: Db, code: string): Promise<OpenParty> {
+async function openPartyByCode(db: Db, code: string): Promise<OpenParty> {
   return asOpenParty(
     await db.gameWorld.findUnique({
       where: { code: normalizePartyCode(code) },

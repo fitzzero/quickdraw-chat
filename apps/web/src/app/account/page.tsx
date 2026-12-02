@@ -125,7 +125,9 @@ export default function AccountPage(): React.ReactElement {
                 variant="outlined"
                 size="small"
                 disabled={sendTestPush.isPending}
-                onClick={() => sendTestPush.mutate({})}
+                onClick={() => {
+                  sendTestPush.mutate({});
+                }}
               >
                 {t("sendTestNotification")}
               </Button>

@@ -15,7 +15,7 @@ const sendTestPushSchema = z.object({});
  * A browser's Web Push registration, one row per endpoint. Browsers mint
  * them; only the admin screen reads the rows.
  */
-export const pushSubscriptionRowSchema = z.object({
+const pushSubscriptionRowSchema = z.object({
   id: z.string(),
   userId: z.string(),
   endpoint: z.string(),

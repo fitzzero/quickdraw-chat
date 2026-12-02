@@ -1,12 +1,16 @@
 # MINIMAL SHAPE ILLUSTRATION — not a copy of the live workflow, and not live
 # itself. It shows the trigger, the GHCR login, and the build/push/mirror
-# steps in about 40 lines.
+# steps in about 40 lines, on this repo's own pins (.nvmrc's Node, the bun of
+# package.json's packageManager) and its Setup Command, scripts/bake-setup.sh.
 #
 # The real workflow is .github/workflows/conveyor-prebake.yml, which Conveyor
 # generates and commits when the project's bake runner is set to GitHub
-# Actions. It is roughly ten times this size and differs in substance: a
-# different base image, a compose stack, push retries, and secret plumbing.
-# Read that file, not this one, when you need to know what actually runs.
+# Actions. It is roughly ten times this size and differs in substance:
+# Conveyor's own base image and tool versions, a compose stack with a
+# PostgreSQL sidecar, and secret plumbing. This repo's workflow also bakes
+# locally: it imports the images into the runner machine's cluster instead of
+# pushing them. Read that file, not this one, when you need to know what
+# actually runs.
 #
 # See docs/conveyor-prebake.md for what is generated vs what you configure,
 # and docs/conveyor-setup.md for the whole fork-connection journey.
@@ -34,12 +38,12 @@ jobs:
       - name: Build agent image
         run: |
           cat > /tmp/conveyor-prebake.Dockerfile <<'CONVEYOR_DOCKERFILE'
-          FROM mcr.microsoft.com/devcontainers/javascript-node:22
+          FROM node:24-slim
           LABEL org.opencontainers.image.source=https://github.com/fitzzero/quickdraw-chat
           ENV CONVEYOR_PREBAKED=1
-          RUN npm install -g @rallycry/conveyor-agent@latest @anthropic-ai/claude-code@latest
+          RUN npm install -g bun@1.3.10 @rallycry/conveyor-agent@latest @anthropic-ai/claude-code@latest
           COPY . /workspaces/quickdraw-chat
-          RUN cd /workspaces/quickdraw-chat && bash -lc 'bun install'
+          RUN cd /workspaces/quickdraw-chat && bash scripts/bake-setup.sh
           CONVEYOR_DOCKERFILE
           docker build -f /tmp/conveyor-prebake.Dockerfile -t ghcr.io/fitzzero/quickdraw-chat/conveyor/agent:current .
       - name: Push agent image

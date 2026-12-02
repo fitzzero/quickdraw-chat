@@ -11,7 +11,7 @@ function firstIssue(error: QuickdrawError): string | undefined {
   if (typeof data !== "object" || data === null || !("issues" in data)) return undefined;
   const { issues } = data;
   if (!Array.isArray(issues)) return undefined;
-  const [issue]: unknown[] = issues;
+  const issue: unknown = issues[0];
   if (typeof issue !== "object" || issue === null || !("message" in issue)) return undefined;
   return typeof issue.message === "string" ? issue.message : undefined;
 }
@@ -52,6 +52,8 @@ export function useErrorText(): (error: unknown) => string {
           return t("rateLimited");
         case "TIMEOUT":
           return t("timeout");
+        case "CANCELLED":
+        case "INTERNAL":
         default:
           return t("generic");
       }

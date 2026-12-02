@@ -23,9 +23,10 @@ import type { AppPrincipal } from "./quickdraw.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, "../../..");
 
-const envFile = process.env.DOTENV_CONFIG_PATH
-  ? path.resolve(process.env.DOTENV_CONFIG_PATH)
-  : path.join(projectRoot, ".env.local");
+const envFile =
+  process.env.DOTENV_CONFIG_PATH !== undefined && process.env.DOTENV_CONFIG_PATH !== ""
+    ? path.resolve(process.env.DOTENV_CONFIG_PATH)
+    : path.join(projectRoot, ".env.local");
 config({ path: envFile });
 config({ path: path.join(projectRoot, ".env") });
 
@@ -76,7 +77,7 @@ const registry = createMcpRegistry({
   // refuses it, whatever the user's grants
   principal: async (): Promise<AppPrincipal | null> => {
     const userId = process.env.MCP_USER_ID;
-    if (!userId) {
+    if (userId === undefined || userId === "") {
       return null;
     }
     return { ...agentPrincipal(userId), serviceAccess: await loadServiceAccess(userId) };

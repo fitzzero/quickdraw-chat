@@ -4,11 +4,12 @@
 #
 #   bash scripts/claudespace-start.sh
 #
-# Context: the bake image (scripts/bake-setup.sh) provides bun and a warm
-# install cache in the home directory, but pod boot re-clones the repo fresh
-# and runs none of the devcontainer lifecycle hooks — so node_modules, the
-# conveyor-* skill symlinks, the database, and the dev stack all start absent.
-# This script is the missing post-clone half. Every step is idempotent and
+# Context: a pod boots on the checkout its image baked (a fresh clone where it
+# has none), moves it to the card's branch, and runs none of the devcontainer
+# lifecycle hooks. The image carries bun and what scripts/bake-setup.sh left (a
+# warm install cache, node_modules, the Prisma client), which may lag the
+# branch; the database is not migrated or seeded, and the dev stack is not
+# running. This script is the boot half. Every step is idempotent and
 # re-runnable; there is deliberately no sentinel file (a sentinel written
 # during a bake-time run freezes into the image and skips setup forever).
 
@@ -32,9 +33,10 @@ if ! command -v bun &>/dev/null; then
 fi
 echo ">> bun $(bun --version)"
 
-# Plain install on purpose (NOT --ignore-scripts): the postinstall hook runs
-# `conveyor-skills link`, which re-materializes the .claude/skills/conveyor-*
-# symlinks that pod boot leaves dangling. Fast (~8s) — the bake cache is warm.
+# Plain install on purpose (NOT --ignore-scripts): the root `prepare` script
+# (`husky && conveyor-skills link && quickdraw-skills link`) refreshes the
+# committed .claude/ skill and rule links into node_modules, which dangle on a
+# fresh clone. Fast (~8s) — the bake cache is warm.
 echo ">> Installing dependencies..."
 bun install --frozen-lockfile
 

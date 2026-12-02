@@ -70,6 +70,26 @@ describe("AuthGate", () => {
     expect(screen.getByRole("status").textContent).toBe("Reconnecting…");
   });
 
+  it("asks a signed-out visitor of the admin screens to sign in, though no menu lists them", () => {
+    mock.$session({ userId: null });
+    for (const pathname of ["/admin", "/admin/userService"]) {
+      route.pathname = pathname;
+      const view = render(
+        <AuthGate>
+          <p>The admin screens</p>
+        </AuthGate>,
+        { wrapper: Providers },
+      );
+      expect(screen.getByText("Sign In Required")).toBeTruthy();
+      expect(screen.queryByText("The admin screens")).toBeNull();
+      view.unmount();
+    }
+    // a page that only starts with the same letters is not one of them
+    route.pathname = "/administrivia";
+    renderGate();
+    expect(screen.getByText("Your chats")).toBeTruthy();
+  });
+
   it("shows a public page before the hello too", () => {
     route.pathname = "/";
     mock.$session({ isConnected: false, isKnown: false });

@@ -27,21 +27,26 @@ independent form `est += (target − est) * (1 − exp(−dt/τ))` with τ=0.3s.
 - Result: `jerkRms` 1293→1129 (−12.7%) on fps-varying-3p; other scenarios
   sub-floor. See the 2026-08-01 LEDGER entry.
 
-## 2. Snapshot send-timestamp + offset estimation
+## 2. Snapshot send-timestamp + offset estimation — SHIPPED
 
-`WorldSnapshot` carries only `tick`. The client cannot distinguish "snapshot
-late because network" from "server tick drifted"; the estimator conflates
-them. Adding server send time enables a proper offset+RTT filter (NTP-style,
-min-over-window) instead of nudging toward the freshest tick.
+Resolved 2026-08-01 and recorded KEPT in `LEDGER.md` (the entry "H2+H3b:
+Send-timestamp clock sync + graceful stall recovery"). Kept here for the
+record; do not pick it up again.
 
-- Change: add `t` (epoch ms, quantized) to `WorldSnapshot`; client estimates
-  offset via exponential min-filter; world clock derives from offset, not
-  arrival nudges.
-- Files: `packages/shared/src/types/game.ts`, `world.ts buildSnaps` (loop
-  stamps it), bot interpolation/clock, then GDScript.
-- Confirm: `remoteVsRemotePx` ↓ under jitter/bursty; interArrival spikes stop
-  propagating into rendered motion (`jerkRms` ↓ in bursty-3p).
-- Wire: +~8 bytes/snapshot. Cheap.
+`WorldSnapshot` used to carry only `tick`, so the client's estimator could
+not tell a snapshot the network delayed from a server tick that drifted.
+Each snapshot now carries its send time (`t`, which `GameLoop` stamps as it
+emits), and the world clock anchors on the minimum of arrival minus send
+time over the last 4 s and runs on the client's own clock between
+snapshots, so arrival jitter no longer moves the render timeline. It
+shipped in the bots and, the same day, in the Godot client's GDScript (the
+LEDGER's "Iteration 3"), which PR #70 deleted: the clock is now
+`world-clock.ts` in `packages/shared/src/game/client/`, under the
+`GameClientCore` the web page and the bench bots both run.
+
+- Result: `remoteVsRemotePx` p95 −91…−99% on all five scenarios (bursty-3p
+  12.65→1.06 px), `jerkRms` −19…−42%, `renderLatencyMs` −12…−15%. See the
+  2026-08-01 LEDGER entry.
 
 ## 3. Adaptive interpolation delay — SHIPPED
 

@@ -14,8 +14,8 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "lint": "oxlint -c ../../.oxlintrc.json src",
-    "lint:fix": "oxlint --fix -c ../../.oxlintrc.json src",
+    "lint": "oxlint --type-aware -c ../../.oxlintrc.json src",
+    "lint:fix": "oxlint --type-aware --fix -c ../../.oxlintrc.json src",
     "typecheck": "tsgo --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run",
@@ -23,12 +23,12 @@
     "docs:check": "quickdraw-docs src/index.ts --services ../../apps/api/src/services/index.ts --out ../../docs/api --check"
   },
   "dependencies": {
-    "@fitzzero/quickdraw-core": "^5.1.4",
+    "@fitzzero/quickdraw-core": "^5.1.5",
     "zod": "^4.2.0"
   },
   "devDependencies": {
     "tsup": "^8.0.0",
-    "typescript": "^5.3.0",
+    "typescript": "^5.9.0",
     "vitest": "^4.0.17"
   }
 }

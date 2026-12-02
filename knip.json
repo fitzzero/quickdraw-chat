@@ -1,0 +1,30 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.mjs"],
+      "project": ["scripts/**/*.mjs", "eslint-plugin-project/**/*.mjs"]
+    },
+    "apps/api": {
+      "project": ["src/**/*.ts"]
+    },
+    "apps/web": {
+      "entry": ["public/sw.js"],
+      "project": ["src/**/*.{ts,tsx,mdx}", ".storybook/**/*.{ts,tsx}"]
+    },
+    "apps/bench-web": {
+      "project": ["src/**/*.ts"]
+    },
+    "packages/db": {
+      "entry": ["src/seed.ts"],
+      "project": ["src/**/*.ts", "prisma/**/*.prisma"],
+      "ignoreDependencies": ["tsx"]
+    },
+    "packages/shared": {
+      "project": ["src/**/*.ts"]
+    },
+    "packages/bench": {
+      "project": ["src/**/*.ts"]
+    }
+  }
+}

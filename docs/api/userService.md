@@ -18,7 +18,17 @@ Each method below says who may call it.
 
 ## Depends on
 
-No other service: its declarations name none.
+The other services its declarations name: its row policy, `writes`, `affects`, `{ scope, of }` access forms and collection anchors. A handler's undeclared reads are not listed.
+
+| Service           | Declared by                            |
+| ----------------- | -------------------------------------- |
+| `chatService`     | `writes`: its `chat` model             |
+| `documentService` | `writes`: its `document` model         |
+| `gameService`     | `writes`: its `gameWorld` model        |
+| `messageService`  | `writes`: its `message` model          |
+| `pushService`     | `writes`: its `pushSubscription` model |
+
+It also `writes` models no service's rows live in: `chatMember`, `gameScore`.
 
 ## Entity
 

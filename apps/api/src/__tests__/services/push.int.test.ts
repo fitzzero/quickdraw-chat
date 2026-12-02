@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import express from "express";
+import { z } from "zod";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { issueSession } from "@fitzzero/quickdraw-core/server/auth";
 import { describeAccessMatrix } from "@fitzzero/quickdraw-core/testing";
@@ -15,21 +16,28 @@ const KEYS = { p256dh: "test-p256dh-key", auth: "test-auth-secret" };
 
 type Users = Awaited<ReturnType<typeof seedTestUsers>>;
 
+/** The payload a push carries to the service worker, read back from the transport. */
+const payloadSchema = z.object({
+  title: z.string(),
+  body: z.string(),
+  url: z.string(),
+  tag: z.string().optional(),
+}) satisfies z.ZodType<PushNotificationPayload>;
+
 // Captured deliveries from the injected transport (cleared per test)
 const sends: { endpoint: string; payload: PushNotificationPayload }[] = [];
 const onlineUsers = new Set<string>();
 const deadEndpoints = new Set<string>();
 
-const transport: PushTransport = async (subscription, payload) => {
+const transport: PushTransport = (subscription, payload) => {
   if (deadEndpoints.has(subscription.endpoint)) {
-    const err = new Error("gone") as Error & { statusCode: number };
-    err.statusCode = 410;
-    throw err;
+    return Promise.reject(Object.assign(new Error("gone"), { statusCode: 410 }));
   }
   sends.push({
     endpoint: subscription.endpoint,
-    payload: JSON.parse(payload) as PushNotificationPayload,
+    payload: payloadSchema.parse(JSON.parse(payload)),
   });
+  return Promise.resolve();
 };
 
 // The app's sign-in, as index.ts builds it: the REST route takes the same
@@ -238,6 +246,22 @@ describe("PushService new-message pushes", () => {
 
 describe("PushService access matrix", () => {
   it("admits each method's callers", async () => {
+    // an endpoint the admin screens read, and one of its own for each cell that deletes one
+    let made = 0;
+    const endpoint = async (): Promise<{ id: string }> => {
+      made += 1;
+      return testPrisma.pushSubscription.create({
+        data: {
+          userId: users.regular.id,
+          endpoint: `https://push.example.com/row-${made}`,
+          ...KEYS,
+        },
+        select: { id: true },
+      });
+    };
+    const endpointRow = await endpoint();
+    const doomed = endpoint;
+
     await describeAccessMatrix(app, {
       service: pushService,
       principals: {
@@ -261,6 +285,11 @@ describe("PushService access matrix", () => {
         },
         { method: "sendTestPush", input: {}, allow: ["user", "pushAdmin"] },
         { method: "adminList", input: {}, allow: ["pushAdmin"] },
+        { method: "adminGet", input: { id: endpointRow.id }, allow: ["pushAdmin"] },
+        { method: "adminDelete", input: doomed, allow: ["pushAdmin"] },
+        { method: "adminMeta", input: {}, allow: ["pushAdmin"] },
+        { method: "adminSubscribers", input: { id: endpointRow.id }, allow: ["pushAdmin"] },
+        { method: "adminReemit", input: { id: endpointRow.id }, allow: ["pushAdmin"] },
       ],
     });
   });
@@ -268,7 +297,7 @@ describe("PushService access matrix", () => {
 
 describe("Push resubscribe REST", () => {
   async function resubscribe(token: string | null, body: unknown): Promise<Response> {
-    return await fetch(`${app.url}/api/push/resubscribe`, {
+    return fetch(`${app.url}/api/push/resubscribe`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -299,7 +328,7 @@ describe("Push resubscribe REST", () => {
     endpoint: string,
     headers: Record<string, string>,
   ): Promise<Response> {
-    return await fetch(`${app.url}/api/push/resubscribe`, {
+    return fetch(`${app.url}/api/push/resubscribe`, {
       method: "POST",
       // plain HTTP: the cookie is `session` (`__Host-session` over HTTPS)
       headers: { "Content-Type": "application/json", Cookie: `session=${token}`, ...headers },
@@ -346,6 +375,32 @@ describe("Push resubscribe REST", () => {
       body: JSON.stringify({ endpoint, keys: KEYS }),
     });
     expect(bearer.status).toBe(200);
+  });
+
+  it("decides by a Bearer token alone beside the cookie: a bad one answers 401, never the cookie's user", async () => {
+    // the web app's own cookie, from its origin, on every request below
+    const cookie = await issueSession(keys, users.regular.id, { provider: "test" });
+    async function withToken(authorization: string, endpoint: string): Promise<Response> {
+      return resubscribeWithCookie(cookie.token, endpoint, {
+        Origin: TEST_WEB_ORIGIN,
+        Authorization: authorization,
+      });
+    }
+
+    const revokedSession = await issueSession(keys, users.moderator.id, { provider: "test" });
+    await keys.sessions.revoke(revokedSession.session.id);
+    const revoked = await withToken(`Bearer ${revokedSession.token}`, "https://push.example.com/a");
+    expect(revoked.status).toBe(401);
+    const garbage = await withToken("Bearer not-a-session-token", "https://push.example.com/b");
+    expect(garbage.status).toBe(401);
+    expect(await testPrisma.pushSubscription.count()).toBe(0);
+
+    // a live token renews for its own user, whoever the cookie names
+    const live = await issueSession(keys, users.moderator.id, { provider: "test" });
+    const endpoint = "https://push.example.com/token-user";
+    expect((await withToken(`Bearer ${live.token}`, endpoint)).status).toBe(200);
+    const row = await testPrisma.pushSubscription.findUnique({ where: { endpoint } });
+    expect(row?.userId).toBe(users.moderator.id);
   });
 
   it("rejects unauthenticated requests, and signed-out sessions, with 401", async () => {

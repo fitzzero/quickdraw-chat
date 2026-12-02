@@ -4,7 +4,7 @@ import * as React from "react";
 import { Box, Drawer, SwipeableDrawer, List, Typography, Divider } from "@mui/material";
 import { useTranslations } from "next-intl";
 import { useIsMobile, useFilteredNavigation } from "../../hooks";
-import { useLayout } from "../../providers";
+import { useLayout } from "../../providers/LayoutProvider";
 import { Logo } from "../common/Logo";
 import { NavAccordion } from "./NavAccordion";
 import { UserMenu } from "./UserMenu";

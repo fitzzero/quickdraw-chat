@@ -1,3 +1,17 @@
+---
+paths:
+  - "apps/api/**/*"
+  - "apps/web/next.config.mjs"
+  - ".github/workflows/**/*"
+  - "env.example"
+  - ".env*"
+  - "DEPLOYMENT.md"
+  - "scripts/audit.sh"
+  - "scripts/load-env.sh"
+  - "package.json"
+  - "renovate.json"
+---
+
 # Security
 
 What the template protects out of the box, and what a fork must do before
@@ -8,10 +22,10 @@ closed) is the linked `quickdraw-access.md`.
 
 - **HTTP**: helmet on the API; one allowlist of web origins for CORS, the
   sign-in's `returnTo`, cookie-authenticated sockets, HTTP calls and REST
-  routes (`requireSession`: the cookie from another site's page answers 403) (`CLIENT_URL` and `EXTRA_ALLOWED_ORIGINS`, plus localhost outside
-  production, in `auth/config.ts`; no GitHub Codespace but one those name,
-  since anyone can open one: `load-env.sh` makes a Codespace's own web app
-  `CLIENT_URL`); an
+  routes (`requireSession`: the cookie from another site's page answers 403) (`CLIENT_URL` and `EXTRA_ALLOWED_ORIGINS`, plus localhost under
+  `NODE_ENV` development or test only, in `auth/config.ts`; no GitHub
+  Codespace but one those name, since anyone can open one: `load-env.sh`
+  makes a Codespace's own web app `CLIENT_URL`); an
   explicit 100 kB JSON body limit; `trust proxy` from `TRUST_PROXY`, else
   1 in production and behind an `https:` `API_URL`, else off (the rate
   limits count the address it gives; quickdraw's own examples default to
@@ -41,8 +55,10 @@ closed) is the linked `quickdraw-access.md`.
   unless it says `rowless: true` (as `postMessage` does for the id a sender
   makes for the message it creates); every input and channel payload is checked
   against its contract's schema; the socket rate limit (600 events a minute
-  per socket), each channel's token bucket and the HTTP transport's limit
-  (`createCallLimiter()`, 300 calls a minute per IP); one socket holds at
+  for each signed-in user across all their sockets, and for each anonymous
+  socket; an agent's socket is not counted), each channel's token bucket
+  and the HTTP transport's limit (`createCallLimiter()`, 300 calls a minute
+  per IP); one socket holds at
   most 10,000 rows, 1,000 collection scopes and 1,000 topic watches (one
   more is `CONFLICT`).
   <!-- ── quickdraw-game:start ── -->
@@ -70,7 +86,10 @@ closed) is the linked `quickdraw-access.md`.
   any other field is `VALIDATION`, and the forms show it read-only.
   Messages and documents have no `adminCreate`. Only a person manages a
   user there (`kinds: ["user"]` on `userService`'s admin writes, grants
-  included): an agent acting for an admin is refused. An address an admin
+  included): an agent acting for an admin is refused. A user's delete
+  removes their rows in every service first, and once it committed ends
+  their open sockets (`server.access.disconnectUser`), which would
+  otherwise keep acting for them until they reconnect. An address an admin
   types for a user is stored unverified: until a provider verifies it, it
   matches no `ADMIN_EMAILS` entry and links a sign-in only to a user
   nobody has signed in to yet. An `ADMIN_EMAILS` admin who edits their own
@@ -78,8 +97,9 @@ closed) is the linked `quickdraw-access.md`.
   from their next connection, until they sign in again with a provider
   that verifies it.
 - **Rate limits on REST**: the kit's sign-in routes 60 per 15 minutes per
-  IP, its session routes 120; the push resubscribe route
-  `createAuthLimiter()`, 20 per 15 minutes.
+  IP, its session routes 120, and `GET /auth/providers` 60 a minute apart
+  from them; the push resubscribe route `createAuthLimiter()`, 20 per 15
+  minutes.
   <!-- ── quickdraw-game:start ── -->
   The guest route counts as a sign-in route, and answers 403 to a page
   outside the allowlist; the Discord Activity sign-in takes
@@ -90,19 +110,40 @@ closed) is the linked `quickdraw-access.md`.
   <!-- ── quickdraw-game:start ── -->
   It allows self plus the Discord Activity contexts, nothing else.
   <!-- ── quickdraw-game:end ── -->
-- **CI/CD**: a TruffleHog secret scan (blocking) and `bun audit` (advisory)
-  in CI; TruffleHog also gates deploys; Renovate with vulnerability alerts.
+- **CI/CD**: a TruffleHog secret scan and a dependency audit, both blocking
+  in CI (the action pinned by commit, its scanner image by version); the scan
+  also gates every deploy, a manual one included; Renovate with
+  vulnerability alerts.
+- **Dependency audit** (`bun run audit`, `scripts/audit.sh`): `bun audit`
+  over `bun.lock`, failing on every advisory except the few ignored there,
+  each with the copy it covers, why it does not reach the app and when it
+  comes out. Bare `bun audit` lists those too. The root `package.json`
+  `overrides` lift a copy that a parent pins narrowly onto a patched
+  release; take each out once its parent's own range reaches the fix:
+  - `ws` `^8.23.1` (GHSA-37g9-w4hg-h9qr, pong flood): `engine.io-client`
+    still takes `ws ~8.21.0`;
+  - `tinypool` `^2.1.2`: `oxfmt` 0.37 pins `2.1.0`;
+  - `effect` `^3.22.1`: `@prisma/config` pins `3.20.0`;
+  <!-- ── quickdraw-storybook:start ── -->
+  - `glob` `^14.0.6`: Storybook's docgen plugin takes `glob ^13`.
+  <!-- ── quickdraw-storybook:end ── -->
 
-## Required in production (the API refuses to boot without them)
+## Required outside development (the API refuses to boot without them)
 
-`DATABASE_URL`, `JWT_SECRET` (32 characters or more), `CLIENT_URL`,
-`API_URL`, `ENCRYPTION_KEY` (64 hex characters; a set key of any other shape
-refuses to boot in every environment).
+Under any `NODE_ENV` but `development` and `test` (unset and `staging`
+included): `DATABASE_URL`, `JWT_SECRET` (32 characters or more),
+`CLIENT_URL`, `API_URL`, `ENCRYPTION_KEY` (64 hex characters; a set key of
+any other shape refuses to boot in every environment). The same rule keeps
+localhost out of the allowed origins and the development JWT secret out of
+use there.
 
 In every environment the API also refuses to boot without `API_URL` while
 `CLIENT_URL` or an `EXTRA_ALLOWED_ORIGINS` entry is off localhost (sign-ins
 would be sent to `http://localhost:<port>`), and with a `TRUST_PROXY` that
-is not a number of hops, `true` or `false`.
+is not a number of hops or `false` (`true` would believe any client's
+`X-Forwarded-For`; a count above the proxies really in front does the same
+for the extra hops, so count them exactly). `src/__tests__/boot.test.ts`
+starts the API to pin these refusals.
 
 ## Fork checklist
 
@@ -110,17 +151,19 @@ is not a number of hops, `true` or `false`.
   (`openssl rand -hex 32` each); never reuse another deploy's values.
 - Set `ADMIN_EMAILS`; review `EXTRA_ALLOWED_ORIGINS` and `COOKIE_DOMAIN`.
 - Never ship `ENABLE_MOCK_OAUTH` or `ENABLE_DEV_CREDENTIALS` to production.
-- If you store user-pasted API keys: `sanitizeToken()` then `encrypt()`
-  (`apps/api/src/utils/`); compare shared secrets (webhooks, service tokens)
-  with `timingSafeStringEqual()`, never `===`.
+- If you store user-pasted API keys: strip the whitespace and invisible
+  characters a paste carries, then `encrypt()` them (from
+  `@fitzzero/quickdraw-core/server`); compare shared secrets (webhooks,
+  service tokens) with `crypto.timingSafeEqual` over equal-length buffers,
+  never `===`.
 - Give a new service's methods an access matrix (`describeAccessMatrix`)
   before they ship, and commit the access snapshot cells they add (read
   each one first).
 - Give a new admin kit its `editable` list (`[]` when the screens only read
   and delete): without one it writes every field it shows, owner and
   foreign-key columns included.
-- Make the CI dependency audit blocking (remove `continue-on-error`) once
-  you own the dependency tree.
+- Keep the dependency audit green: fix an advisory by an update or an
+  override; ignore one in `scripts/audit.sh` only with its reason and exit.
 
 ## Tightening the CSP
 

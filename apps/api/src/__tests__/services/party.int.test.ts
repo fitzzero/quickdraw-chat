@@ -132,8 +132,12 @@ async function client(userId: string): Promise<QuickdrawConnection> {
 function settled(link: PeerLink): Promise<string> {
   return new Promise((resolve) => {
     if (link.state === "open") resolve("open");
-    link.on("open", () => resolve("open"));
-    link.on("close", () => resolve(link.closeReason ?? "closed"));
+    link.on("open", () => {
+      resolve("open");
+    });
+    link.on("close", () => {
+      resolve(link.closeReason ?? "closed");
+    });
   });
 }
 
@@ -143,7 +147,7 @@ async function expectCode(promise: Promise<unknown>, code: string): Promise<void
     (failure: unknown) => failure,
   );
   expect(error).toBeInstanceOf(QuickdrawError);
-  expect((error as QuickdrawError).code).toBe(code);
+  expect(error instanceof QuickdrawError ? error.code : String(error)).toBe(code);
 }
 
 describe("hosting and joining a party", () => {
@@ -240,7 +244,7 @@ describe("hosting and joining a party", () => {
     const guesses = Array.from({ length: 12 }, () =>
       guesser.call.gameService.joinParty({ code: NO_PARTY }).then(
         () => "ok",
-        (failure: unknown) => (failure as QuickdrawError).code,
+        (failure: unknown) => (failure instanceof QuickdrawError ? failure.code : String(failure)),
       ),
     );
     const codes = await Promise.all(guesses);
@@ -258,7 +262,9 @@ describe("hosting and joining a party", () => {
     expect(
       await heard(first.socket, "partyPlayerLeft", (p) => p.worldId === first.party.worldId),
     ).toEqual({ worldId: first.party.worldId, id: users.moderator.id });
-    await vi.waitFor(() => expect(app.server.rooms.size(partyRoom(first.party.worldId))).toBe(1));
+    await vi.waitFor(() => {
+      expect(app.server.rooms.size(partyRoom(first.party.worldId))).toBe(1);
+    });
     expect(app.server.rooms.size(partyRoom(second.party.worldId))).toBe(2);
   });
 
@@ -307,7 +313,9 @@ describe("hosting and joining a party", () => {
     await game.call.gameService.joinParty({ code: party.code });
 
     page.close();
-    await vi.waitFor(() => expect(app.server.rooms.size(partyRoom(party.worldId))).toBe(2));
+    await vi.waitFor(() => {
+      expect(app.server.rooms.size(partyRoom(party.worldId))).toBe(2);
+    });
     const left = eventFrames(gameContract, "partyPlayerLeft", (p) => p.worldId === party.worldId);
     expect(app.frames(left)).toEqual([]);
 
@@ -330,7 +338,9 @@ describe("how a party ends", () => {
     await host.call.gameService.closeParty({ worldId: party.worldId });
     expect(await heard(guest, "partyClosed")).toEqual({ worldId: party.worldId });
     const room = partyRoom(party.worldId);
-    await vi.waitFor(() => expect(app.server.rooms.size(room)).toBe(0));
+    await vi.waitFor(() => {
+      expect(app.server.rooms.size(room)).toBe(0);
+    });
     expect(app.server.rooms.hostOf(room)).toBeNull();
     const row = await testPrisma.gameWorld.findUniqueOrThrow({ where: { id: party.worldId } });
     expect(row.closedAt).not.toBeNull();
@@ -363,6 +373,23 @@ describe("how a party ends", () => {
       const row = await testPrisma.gameWorld.findUniqueOrThrow({ where: { id: party.worldId } });
       expect(row.closedAt).not.toBeNull();
     });
+  });
+
+  it("deleting the host's user on the admin screens ends the party: its room hears hostLeft", async () => {
+    const doomed = await createTestUser();
+    const { party } = await hosting(doomed.id);
+    const guest = await connect(users.moderator.id);
+    await guest.call.gameService.joinParty({ code: party.code });
+
+    // the delete closes the party's row with it; once it committed, the
+    // host's sockets end, which takes everyone out of the room
+    await app.as(user(users.admin.id)).userService.adminDelete({ id: doomed.id });
+
+    expect(await heard(guest, "hostLeft")).toEqual({ worldId: party.worldId });
+    const row = await testPrisma.gameWorld.findUniqueOrThrow({ where: { id: party.worldId } });
+    expect(row.code).toBeNull();
+    expect(row.closedAt).not.toBeNull();
+    await expectCode(guest.call.gameService.joinParty({ code: party.code }), "NOT_FOUND");
   });
 
   it("hosting a second party ends the first: a socket is in one party at a time", async () => {

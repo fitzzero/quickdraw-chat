@@ -19,7 +19,11 @@ for (let i = 0; i < argv.length; i++) {
   if (arg === "--thresholds") {
     const path = argv[++i];
     if (!path) throw new Error("--thresholds requires a file path");
-    thresholds = { ...DEFAULT_THRESHOLDS, ...JSON.parse(readFileSync(path, "utf8")) };
+    const overrides: unknown = JSON.parse(readFileSync(path, "utf8"));
+    thresholds = {
+      ...DEFAULT_THRESHOLDS,
+      ...(typeof overrides === "object" && overrides !== null ? overrides : {}),
+    };
   } else if (arg === "--help") {
     console.log("usage: bench:compare <baseline.json> <candidate.json> [--thresholds file.json]");
     process.exit(0);

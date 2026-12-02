@@ -40,22 +40,24 @@ function ErrorBoundaryFallback({ error, onReset }: ErrorFallbackProps): React.Re
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {process.env.NODE_ENV === "development" ? error?.message : t("unexpectedError")}
           </Typography>
-          {process.env.NODE_ENV === "development" && error?.stack && (
-            <Box
-              component="pre"
-              sx={{
-                mt: 2,
-                p: 2,
-                bgcolor: "background.paper",
-                borderRadius: 1,
-                overflow: "auto",
-                fontSize: "0.75rem",
-                maxHeight: 200,
-              }}
-            >
-              {error.stack}
-            </Box>
-          )}
+          {process.env.NODE_ENV === "development" &&
+            error?.stack !== undefined &&
+            error.stack !== "" && (
+              <Box
+                component="pre"
+                sx={{
+                  mt: 2,
+                  p: 2,
+                  bgcolor: "background.paper",
+                  borderRadius: 1,
+                  overflow: "auto",
+                  fontSize: "0.75rem",
+                  maxHeight: 200,
+                }}
+              >
+                {error.stack}
+              </Box>
+            )}
         </Alert>
         <Box sx={{ display: "flex", gap: 2 }}>
           <Button variant="contained" onClick={onReset}>
@@ -123,7 +125,8 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   render(): React.ReactNode {
     if (this.state.hasError) {
       // Use custom fallback if provided
-      if (this.props.fallback) {
+      const hasFallback = Boolean(this.props.fallback);
+      if (hasFallback) {
         return this.props.fallback;
       }
 

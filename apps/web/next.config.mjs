@@ -3,7 +3,13 @@ import { fileURLToPath } from "node:url";
 
 const workspaceRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+// as src/lib/api.ts reads it: an empty value (a Docker build argument left
+// unset) counts as none
+const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL;
+const API_URL =
+  configuredApiUrl === undefined || configuredApiUrl === ""
+    ? "http://localhost:4000"
+    : configuredApiUrl;
 const apiOrigin = new URL(API_URL).origin;
 // Socket.IO upgrades to a websocket on the same origin
 const apiWsOrigin = apiOrigin.replace(/^http/, "ws");
@@ -18,6 +24,7 @@ const isDev = process.env.NODE_ENV !== "production";
 // scripts/strip-game.mjs). The markers can only DELETE lines, so the
 // removable parts live in their own arrays rather than in alternative
 // versions of each directive.
+/** @type {string[]} */
 const gameDirectives = [
   // ── quickdraw-game:start ──
   // A party's host ticks its world from a Blob worker
@@ -26,6 +33,7 @@ const gameDirectives = [
   "worker-src 'self' blob:",
   // ── quickdraw-game:end ──
 ];
+/** @type {string[]} */
 const gameFrameAncestors = [
   // ── quickdraw-game:start ──
   // The app runs inside Discord's Activity iframe.
@@ -85,6 +93,11 @@ const nextConfig = {
   // `vercel build` (bun symlink layout) and standalone tracing needs it.
   outputFileTracingRoot: workspaceRoot,
   turbopack: { root: workspaceRoot },
+  // The build's type check leaves out the integration tests
+  // (tsconfig.build.json): they import the API's test set-up across apps,
+  // which the web image's pruned workspace (turbo prune @project/web) does
+  // not hold. `bun run typecheck` checks them with tsconfig.json.
+  typescript: { tsconfigPath: "tsconfig.build.json" },
   headers() {
     return Promise.resolve([
       {

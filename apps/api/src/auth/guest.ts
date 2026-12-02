@@ -28,6 +28,11 @@ const guestBodySchema = z.object({
     .regex(/^[\p{L}\p{N} _\-'.]+$/u, "Letters, numbers and basic punctuation only"),
 });
 
+/** Prisma's unique-constraint violation: another user holds the name. */
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
+}
+
 /** Creates the guest user: its id, and the name it got (`"Ada#4821"` when "Ada" was taken). */
 async function createGuestUser(prisma: PrismaClient, requestedName: string): Promise<GuestUser> {
   for (let attempt = 0; attempt < NAME_ATTEMPTS; attempt++) {
@@ -41,7 +46,7 @@ async function createGuestUser(prisma: PrismaClient, requestedName: string): Pro
       });
       return { userId: user.id, name };
     } catch (error) {
-      if ((error as { code?: string }).code !== "P2002") throw error;
+      if (!isUniqueViolation(error)) throw error;
     }
   }
   throw new QuickdrawError("CONFLICT", "name_taken");
@@ -59,12 +64,12 @@ async function createGuestUser(prisma: PrismaClient, requestedName: string): Pro
 export function guestProvider(prisma: PrismaClient): GuestProvider {
   return guest({
     token: true,
-    createUser: async (input) => {
+    createUser: (input) => {
       const parsed = guestBodySchema.safeParse(input);
       if (!parsed.success) {
         throw new QuickdrawError("VALIDATION", "A guest needs a name of 1 to 24 letters or digits");
       }
-      return await createGuestUser(prisma, parsed.data.name);
+      return createGuestUser(prisma, parsed.data.name);
     },
   });
 }

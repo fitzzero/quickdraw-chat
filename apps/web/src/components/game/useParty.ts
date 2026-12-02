@@ -38,7 +38,7 @@ export interface PartyState {
  * Why the page's last party ended without its leaving: its host closed it,
  * its host left, or it ended while the page was away (a reconnect's join).
  */
-export type PartyEnd = "closed" | "hostLeft" | "ended";
+type PartyEnd = "closed" | "hostLeft" | "ended";
 
 export interface PartySession {
   readonly party: PartyState | null;
@@ -52,10 +52,10 @@ export interface PartySession {
   readonly leaderboard: PartyLeaderboard | null;
   /** The party's feeds may subscribe: a guest's at once, a host's once its page serves the party. */
   readonly serving: boolean;
-  host(): void;
-  join(code: string): void;
+  readonly host: () => void;
+  readonly join: (code: string) => void;
   /** Leaves the party; its host ends it. */
-  leave(): void;
+  readonly leave: () => void;
 }
 
 /**
@@ -174,8 +174,12 @@ export function useParty(options: {
     endedWorld.current = worldId;
     finish(end);
   };
-  qd.gameService.partyClosed.useEvent((closed) => endedBy(closed.worldId, "closed"));
-  qd.gameService.hostLeft.useEvent((left) => endedBy(left.worldId, "hostLeft"));
+  qd.gameService.partyClosed.useEvent((closed) => {
+    endedBy(closed.worldId, "closed");
+  });
+  qd.gameService.hostLeft.useEvent((left) => {
+    endedBy(left.worldId, "hostLeft");
+  });
 
   // the host's page no longer hosts once its socket is gone: the server
   // ended the party (hostLeft), which a new socket does not hear
@@ -218,8 +222,12 @@ export function useParty(options: {
       setError(undefined);
       setEnded(null);
       hostParty.mutateAsync({}).then(
-        (hosted) => setParty({ ...hosted, role: "host" }),
-        (failure: unknown) => setError(errorText(failure)),
+        (hosted) => {
+          setParty({ ...hosted, role: "host" });
+        },
+        (failure: unknown) => {
+          setError(errorText(failure));
+        },
       );
     },
     join: (code) => {
@@ -237,7 +245,9 @@ export function useParty(options: {
       leaving.current = current.worldId;
       setError(undefined);
       endOrLeave(current).then(
-        () => finish(null),
+        () => {
+          finish(null);
+        },
         (failure: unknown) => {
           // a party that ended already has nothing left to end
           if (failure instanceof QuickdrawError && failure.code === "NOT_FOUND") {

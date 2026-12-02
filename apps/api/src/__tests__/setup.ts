@@ -24,7 +24,7 @@ process.env.JWT_SECRET ??= "test-jwt-secret-of-at-least-32-characters";
 // userService:Read allows any authenticated user to view profiles
 process.env.SERVICE_DEFAULT_ACCESS = "userService:Read";
 
-if (process.env.TEST_DATABASE_URL) {
+if (process.env.TEST_DATABASE_URL !== undefined && process.env.TEST_DATABASE_URL !== "") {
   // Real PostgreSQL mode: rewrite TEST_DATABASE_URL to the worker-specific
   // database so the lazy testPrisma in @project/db/testing picks it up.
   const poolId = process.env.VITEST_POOL_ID ?? "0";

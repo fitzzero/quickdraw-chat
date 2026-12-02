@@ -16,9 +16,15 @@ function read(relPath: string): string {
   return readFileSync(path.join(webRoot, relPath), "utf8");
 }
 
+/** Whether a parsed JSON value is an object, read by field name. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 describe("PWA", () => {
   it("has a valid installable web app manifest", () => {
-    const manifest = JSON.parse(read("public/site.webmanifest")) as Record<string, unknown>;
+    const manifest: unknown = JSON.parse(read("public/site.webmanifest"));
+    if (!isRecord(manifest)) throw new Error("expected the manifest to be a JSON object");
 
     expect(manifest.id).toBe("/");
     expect(manifest.start_url).toBe("/");
@@ -29,9 +35,17 @@ describe("PWA", () => {
     expect(manifest.theme_color).toBeTruthy();
     expect(manifest.background_color).toBeTruthy();
 
-    const icons = manifest.icons as Array<{ src: string; sizes: string; purpose?: string }>;
-    expect(icons.some((i) => i.sizes === "192x192" && i.purpose?.includes("maskable"))).toBe(true);
-    expect(icons.some((i) => i.sizes === "512x512")).toBe(true);
+    const icons: unknown[] = Array.isArray(manifest.icons) ? manifest.icons : [];
+    expect(
+      icons.some(
+        (i) =>
+          isRecord(i) &&
+          i.sizes === "192x192" &&
+          typeof i.purpose === "string" &&
+          i.purpose.includes("maskable"),
+      ),
+    ).toBe(true);
+    expect(icons.some((i) => isRecord(i) && i.sizes === "512x512")).toBe(true);
   });
 
   it("ships every icon the manifest and metadata reference", () => {

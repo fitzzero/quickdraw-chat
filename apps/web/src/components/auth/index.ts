@@ -1,1 +1,1 @@
-export { SignInOptions, type SignInOptionsProps } from "./SignInOptions";
+export { SignInOptions } from "./SignInOptions";

@@ -73,7 +73,11 @@ export async function hostNodeParty(
     },
   });
   host = defineHost(gameContract, {
-    channels: { partyInput: (payload, { peer }) => world.input(peer.userId, payload.frames) },
+    channels: {
+      partyInput: (payload, { peer }) => {
+        world.input(peer.userId, payload.frames);
+      },
+    },
     streams: {
       partyWorld: { seed: () => [world.keyframe()] },
       partyEvents: { seed: () => world.seedEvents() },

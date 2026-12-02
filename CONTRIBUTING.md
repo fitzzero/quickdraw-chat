@@ -12,10 +12,11 @@
 ## Before you push
 
 ```bash
-bun run check && bun run test
+bun run check && bun run knip && bun run test
 ```
 
-`check` runs lint and typecheck; `test` runs the unit and integration lanes.
+`check` runs lint and typecheck; `knip` finds unused files, exports and
+dependencies; `test` runs the unit and integration lanes.
 A husky pre-push hook runs lint and typecheck for you, but it does not run the
 tests — run them yourself.
 

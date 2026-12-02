@@ -1,6 +1,6 @@
 // Development credentials: with ENABLE_DEV_CREDENTIALS=true under NODE_ENV
 // development or test, a socket may sign in by naming a user in its handshake
-// (`auth: { userId }`, no token), for a game editor and load-test bots.
+// (`auth: { userId }`, no token), for the tests and other development clients.
 // `socketAuth({ devCredentials })` serves the handshake and runs it under
 // those two NODE_ENVs only; the API refuses to boot with the flag under any
 // other (`index.ts`).

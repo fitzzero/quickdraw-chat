@@ -25,8 +25,17 @@ interface NavAccordionProps {
   onNavigate?: () => void;
 }
 
-// Navigation item IDs that have translations
-const TRANSLATABLE_NAV_IDS = ["home", "chats", "profile", "account"];
+// Navigation item IDs that have translations (Nav namespace keys)
+const TRANSLATABLE_NAV_IDS = [
+  "home",
+  "chats",
+  "profile",
+  "account",
+  // ── quickdraw-game:start ──
+  "game",
+  "scores",
+  // ── quickdraw-game:end ──
+] as const;
 
 export function NavAccordion({ item, onNavigate }: NavAccordionProps): React.ReactElement {
   const t = useTranslations("Nav");
@@ -43,8 +52,9 @@ export function NavAccordion({ item, onNavigate }: NavAccordionProps): React.Rea
 
   // Get translated label for nav items, fall back to original label
   const getLabel = (navItem: NavItem): string => {
-    if (TRANSLATABLE_NAV_IDS.includes(navItem.id)) {
-      return t(navItem.id as "home" | "chats" | "profile" | "account");
+    const navId = TRANSLATABLE_NAV_IDS.find((id) => id === navItem.id);
+    if (navId !== undefined) {
+      return t(navId);
     }
     return navItem.label;
   };
@@ -52,7 +62,7 @@ export function NavAccordion({ item, onNavigate }: NavAccordionProps): React.Rea
   // Build children array - either static children or the 3 most recent chats
   const children: NavItem[] = React.useMemo(() => {
     if (item.children) return item.children;
-    if (item.dynamicChildren && item.id === "chats") {
+    if (item.dynamicChildren === true && item.id === "chats") {
       return chats.slice(0, 3).map((chat) => ({
         id: chat.id,
         label: chat.title,
@@ -62,14 +72,14 @@ export function NavAccordion({ item, onNavigate }: NavAccordionProps): React.Rea
     return [];
   }, [item.children, item.dynamicChildren, item.id, chats]);
 
-  const hasChildren = children.length > 0 || (item.dynamicChildren && isLoadingChats);
+  const hasChildren = children.length > 0 || (item.dynamicChildren === true && isLoadingChats);
   const isSelected = pathname === item.href;
   const isChildSelected = children.some((child) => pathname === child.href);
 
   const Icon = item.icon;
 
   // Simple nav item without children
-  if (!hasChildren && !item.dynamicChildren) {
+  if (!hasChildren && item.dynamicChildren !== true) {
     return (
       <ListItem disablePadding>
         <ListItemButton
@@ -145,7 +155,7 @@ export function NavAccordion({ item, onNavigate }: NavAccordionProps): React.Rea
       </AccordionSummary>
       <AccordionDetails>
         <List dense disablePadding>
-          {item.dynamicChildren && isLoadingChats ? (
+          {item.dynamicChildren === true && isLoadingChats ? (
             <>
               <ListItem>
                 <Skeleton variant="text" width="80%" />

@@ -20,7 +20,7 @@
  */
 
 import { execSync } from "node:child_process";
-import { existsSync, lstatSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -45,6 +45,9 @@ const DELETE_PATHS = [
   "apps/api/src/services/definition",
   "apps/api/src/auth/discord-activity.ts",
   "apps/api/src/auth/guest.ts",
+  // its one caller is the party's join (wrong codes a minute)
+  "apps/api/src/utils/ttl-cache.ts",
+  "apps/api/src/utils/ttl-cache.test.ts",
   "apps/api/src/__tests__/services/game.int.test.ts",
   "apps/api/src/__tests__/services/party.int.test.ts",
   "apps/api/src/__tests__/services/__budgets__/game.int.test.ts.json",
@@ -71,8 +74,9 @@ const DELETE_PATHS = [
 ];
 
 for (const path of DELETE_PATHS) {
-  if (existsSync(path)) {
-    rmSync(path, { recursive: true });
+  // lstat, not exists: a dangling symlink is there to delete too
+  if (lstatSync(path, { throwIfNoEntry: false }) !== undefined) {
+    rmSync(path, { recursive: true, force: true });
     console.log(`  deleted ${path}`);
   }
 }
@@ -98,7 +102,8 @@ const tracked = execSync("git ls-files", { encoding: "utf8" })
 let strippedCount = 0;
 const SELF = "scripts/strip-game.mjs";
 for (const file of tracked) {
-  if (file === SELF) continue; // the docstring mentions the markers
+  // the docstring mentions the markers
+  if (file === SELF) continue;
   const content = readFileSync(file, "utf8");
   if (!content.includes(START)) continue;
 
@@ -140,21 +145,27 @@ function parseJsonc(text) {
       } else if (char === '"') {
         inString = false;
       }
-    } else if (char === '"') {
-      inString = true;
-      json += char;
-    } else if (char === "/" && text[i + 1] === "/") {
-      while (i < text.length && text[i] !== "\n") i++;
-      json += "\n";
-    } else if (char === "/" && text[i + 1] === "*") {
-      i += 2;
-      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i++;
-      i += 1;
+    } else if (char === "/" && (text[i + 1] === "/" || text[i + 1] === "*")) {
+      i = commentEnd(text, i);
     } else {
+      if (char === '"') inString = true;
       json += char;
     }
   }
   return JSON.parse(json.replace(/,(\s*[}\]])/g, "$1"));
+}
+
+/**
+ * Where the comment starting at `start` ends: the last character before a
+ * line comment's newline (which stays), or a block comment's closing slash.
+ */
+function commentEnd(text, start) {
+  if (text[start + 1] === "/") {
+    const newline = text.indexOf("\n", start);
+    return newline === -1 ? text.length : newline - 1;
+  }
+  const close = text.indexOf("*/", start + 2);
+  return close === -1 ? text.length : close + 1;
 }
 
 function editJson(path, edit) {
@@ -185,7 +196,7 @@ editJson("apps/web/src/messages/en.json", (data) => {
     data.Landing.subtitle =
       "Typed realtime services, access policies on every row, and a full auth suite — already wired together. Fork it and build the interesting part.";
     data.Landing.featAuthDesc =
-      "Google & Discord OAuth, revocable sessions, and a mock OAuth flow so local dev never needs real credentials.";
+      "Google, Discord & GitHub OAuth, revocable sessions, and a mock OAuth flow so local dev never needs real credentials.";
     data.Landing.featAuthDetail =
       "quickdraw's auth routes kit: sessions are JWTs naming revocable database rows, carried in an httpOnly cookie — the same credential authenticates every socket, HTTP call and REST route. The mock OAuth provider runs a genuine code flow against seeded users and refuses to run in production.";
     data.Landing.featAdminDesc =
@@ -229,6 +240,7 @@ editJson("apps/api/package.json", (data) => {
   delete data.scripts?.["check:web"];
   delete data.dependencies?.["@project/bench"];
   // check:web drove browsers with it
+  delete data.scripts?.["playwright:install"];
   delete data.devDependencies?.playwright;
 });
 
@@ -266,17 +278,31 @@ if (existsSync(apiDocsIndex)) {
 }
 
 editJson(".oxlintrc.json", (data) => {
-  for (const override of data.overrides ?? []) {
-    const rule = override.rules?.["quickdraw/no-cross-service-mutations"];
-    if (Array.isArray(rule) && rule[1]?.allowedModels) {
-      delete rule[1].allowedModels.game;
-    }
-  }
   // The bench and game-client overrides target paths DELETE_PATHS removes.
   data.overrides = (data.overrides ?? []).filter(
     (override) =>
       !override.files?.some((glob) => glob.includes("bench") || glob.includes("apps/web/src/game")),
   );
+});
+
+// knip's workspaces for the two DELETE_PATHS removed (the bench's packages)
+editJson("knip.json", (data) => {
+  delete data.workspaces["apps/bench-web"];
+  delete data.workspaces["packages/bench"];
+  // quickdraw-docs (docs:generate) loads the contracts with the root's tsx,
+  // which knip cannot see once no root script runs it (bench:compare did)
+  data.workspaces["."].ignoreDependencies = ["tsx"];
+  // The last fork script to run takes the root's script patterns with it:
+  // each one deletes itself, and no other file in scripts/ is a module
+  const others = readdirSync("scripts").filter(
+    (name) => /^strip-.*\.mjs$/.test(name) && name !== "strip-game.mjs",
+  );
+  if (others.length === 0) {
+    const root = data.workspaces["."];
+    root.entry = root.entry.filter((glob) => !glob.startsWith("scripts/"));
+    root.project = root.project.filter((glob) => !glob.startsWith("scripts/"));
+    if (root.entry.length === 0) delete root.entry;
+  }
 });
 
 // The access snapshot records the game's cells beside the others: the game's
@@ -318,6 +344,9 @@ const LEFTOVER_PATTERN = [
   "bench:play",
   "multiplayer game",
   "Discord Activity",
+  "discord-activity",
+  "createGameRuntime",
+  "game-renderer",
   "high-scores",
 ].join("\\|");
 

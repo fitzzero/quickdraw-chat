@@ -98,7 +98,9 @@ describe("PartyWire", () => {
   it("sends the transport's input on the channel", async () => {
     const { transport } = await mounted();
     const frames = [{ seq: 1, dx: 0, dy: 1, boost: true }];
-    act(() => transport.sendInput(frames));
+    act(() => {
+      transport.sendInput(frames);
+    });
     expect(mock.gameService.partyInput.sent).toEqual([{ frames }]);
   });
 

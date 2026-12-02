@@ -18,7 +18,7 @@ import type {
 } from "@project/shared";
 
 /** One thing the client saw, with the page's wall time. */
-export interface ProbeEntry {
+interface ProbeEntry {
   readonly kind: string;
   readonly t: number;
   readonly [field: string]: unknown;
@@ -79,10 +79,9 @@ function installSink(): ProbeSink {
     blackout(ms) {
       this.mutedUntil = performance.now() + ms;
       pushTo(this, "blackout", { phase: "start", tick: this.latestTick });
-      window.setTimeout(
-        () => pushTo(this, "blackout", { phase: "end", tick: this.latestTick }),
-        ms,
-      );
+      window.setTimeout(() => {
+        pushTo(this, "blackout", { phase: "end", tick: this.latestTick });
+      }, ms);
     },
   };
   window.QuickdrawProbe = sink;
@@ -159,15 +158,23 @@ export class GameProbe {
   public wrap(transport: GameTransport, party: boolean): GameTransport {
     const { sink } = this;
     const muted = (wire: GameWire): GameWire => ({
-      follow: (serverId) => wire.follow(serverId),
+      follow: (serverId) => {
+        wire.follow(serverId);
+      },
       snapshot: (snapshot: WorldSnapshot) => {
         sink.latestTick = snapshot.tick;
         if (performance.now() < sink.mutedUntil) return;
         wire.snapshot(snapshot);
       },
-      keyframe: (keyframe) => wire.keyframe(keyframe),
-      death: (death) => wire.death(death),
-      left: (id) => wire.left(id),
+      keyframe: (keyframe) => {
+        wire.keyframe(keyframe);
+      },
+      death: (death) => {
+        wire.death(death);
+      },
+      left: (id) => {
+        wire.left(id);
+      },
     });
     return {
       get needsKeyframe(): boolean {
@@ -178,10 +185,16 @@ export class GameProbe {
         this.push("joined", { bounds: joined.bounds, spectator, party });
         return joined;
       },
-      sendInput: (frames) => transport.sendInput(frames),
+      sendInput: (frames) => {
+        transport.sendInput(frames);
+      },
       requestKeyframe: () => transport.requestKeyframe(),
-      respawn: () => transport.respawn(),
-      close: () => transport.close(),
+      respawn: () => {
+        transport.respawn();
+      },
+      close: () => {
+        transport.close();
+      },
     };
   }
 }

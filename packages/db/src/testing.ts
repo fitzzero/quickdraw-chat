@@ -18,7 +18,7 @@ export function setTestPrisma(client: PrismaClient): void {
 function getTestPrisma(): PrismaClient {
   if (!_testPrisma) {
     const connectionString = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
-    if (!connectionString) {
+    if (connectionString === undefined || connectionString === "") {
       throw new Error(
         "No test database configured. Either call setTestPrisma() with a PGlite-backed client, " +
           "or set TEST_DATABASE_URL / DATABASE_URL environment variable.",
@@ -33,8 +33,9 @@ function getTestPrisma(): PrismaClient {
 // Lazy proxy: resolves the client on first use so PGlite setup can inject
 // before anything touches the database.
 /** The untracked test client: seed and inspect rows with it (nobody is told about its writes). */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a lazy proxy types itself by its target: no PrismaClient exists until first use, and the empty target is never read
 export const testPrisma: PrismaClient = new Proxy({} as PrismaClient, {
-  get(_target, prop) {
+  get(_target, prop): unknown {
     return Reflect.get(getTestPrisma(), prop);
   },
 });
@@ -45,8 +46,9 @@ export const testPrisma: PrismaClient = new Proxy({} as PrismaClient, {
  * pass it to `createTestApp`, so the services' writes reach the test
  * server's flush and its subscribers.
  */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a lazy proxy types itself by its target: no tracked client exists until first use, and the empty target is never read
 export const testDb: Tracked<PrismaClient> = new Proxy({} as Tracked<PrismaClient>, {
-  get(_target, prop) {
+  get(_target, prop): unknown {
     _testDb ??= trackPrisma(getTestPrisma());
     return Reflect.get(_testDb, prop);
   },

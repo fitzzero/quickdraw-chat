@@ -147,7 +147,7 @@ export class RemoteInterpolator {
   }
 
   private renderAt(renderTick: number): { x: number; y: number } {
-    let before = this.buffer[0];
+    let before: BufferedSnap | undefined = this.buffer[0];
     let after: BufferedSnap | null = null;
     for (const snap of this.buffer) {
       if (snap.tick <= renderTick) before = snap;
@@ -156,7 +156,7 @@ export class RemoteInterpolator {
         break;
       }
     }
-    if (!before) return { x: 0, y: 0 };
+    if (before === undefined) return { x: 0, y: 0 };
 
     if (!after) {
       // Underrun: linear extrapolation for the budget, then coast to a stop

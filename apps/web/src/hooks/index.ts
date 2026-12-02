@@ -4,9 +4,4 @@
 export { useIsMobile } from "./useIsMobile";
 export { useFilteredNavigation } from "./useFilteredNavigation";
 export { useSlowLoadHint } from "./useSlowLoadHint";
-export { useServiceWorker } from "./useServiceWorker";
-export { usePushNotifications, type UsePushNotificationsResult } from "./usePushNotifications";
-export { useErrorText } from "./useErrorText";
-
-// Re-export i18n hook from next-intl
-export { useTranslations } from "next-intl";
+export { usePushNotifications } from "./usePushNotifications";

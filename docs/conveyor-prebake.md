@@ -4,7 +4,7 @@
 > MCP hookup, branch contract — see
 > [conveyor-setup.md](conveyor-setup.md). This page covers image baking only.
 
-Conveyor can "prebake" a project's agent image so codespaces boot with the
+Conveyor can "prebake" a project's agent image so agents boot with the
 toolchain (conveyor-agent + Claude Code CLI) and your dependencies already
 installed, instead of npm-installing them on every start. There are two bake
 producers; this doc covers the one that needs **no cloud account at all**:
@@ -14,11 +14,14 @@ producers; this doc covers the one that needs **no cloud account at all**:
 | GCP Cloud Build (default) | A linked GCP project    | Cloud Build                                  |
 | **GitHub Actions**        | Nothing beyond the repo | GitHub-hosted or your own self-hosted runner |
 
-Either way the result is the same: images land on GHCR at
-`ghcr.io/<owner>/<repo>/conveyor/*:current` and Conveyor switches the generated
-devcontainer (`.devcontainer/conveyor/`) to a compose flavor that boots from
-them. This stacks with GitHub's own codespace _prebuild_ feature — a prebuild
-snapshot of a prebaked devcontainer is the fastest boot.
+The live workflow's last steps say where the images land. With **Bake
+Locally** on, as this repo has it, the runner imports them into its own
+machine's cluster (`localhost/<owner>/<repo>/conveyor/*:current`), and the
+claudespace pods there boot from them. The compose flavor of the generated
+devcontainer (`.devcontainer/conveyor/`) boots codespaces from GHCR instead
+(`ghcr.io/<owner>/<repo>/conveyor/*:current`). That stacks with GitHub's own
+codespace _prebuild_ feature — a prebuild snapshot of a prebaked devcontainer
+is the fastest boot.
 
 ## What Conveyor generates vs what you configure
 
@@ -31,27 +34,33 @@ whenever bake configuration drifts):
   owner/name baked in. The `run-name` carries a content hash Conveyor uses to
   match the run to its pending build record — renaming the workflow or the
   run-name breaks completion detection.
-- `.devcontainer/conveyor/` — the devcontainer itself, in whichever flavor
-  matches the bake state.
+- `.devcontainer/conveyor/devcontainer.json` and `docker-compose.yml` — the
+  devcontainer itself, in whichever flavor matches the bake state.
 
-**You configure** (Conveyor project settings → Compute, with the provider set
-to GitHub Codespaces):
+**You configure** (Conveyor project settings → Compute):
 
 - **Image Bake Runner** → `GitHub Actions`.
 - **Actions Runner Label** (optional) — the workflow's `runs-on`. Empty means
   `ubuntu-latest` (GitHub-hosted). Set `self-hosted` to target your own
   runner.
-- **Setup Command** — baked into the image (e.g. `bun install`). It runs
-  during the Actions build _without_ any Conveyor-managed secrets; if it needs
-  credentials, add them as repo Actions secrets and reference them yourself.
+- **Bake Locally** (optional, under Pod Image) — import the images into the
+  runner machine's own cluster instead of pushing them, for the claudespace
+  pods that cluster runs. It needs a self-hosted runner on that machine.
+- **Setup Command** — baked into the image (this repo's:
+  `bash scripts/bake-setup.sh`). It runs during the Actions build _without_
+  any Conveyor-managed secrets: the live workflow hands it four repo Actions
+  secrets by name ([conveyor-setup.md](conveyor-setup.md) lists them), and no
+  others.
 
-No registry credentials are needed: the workflow authenticates GHCR pushes
-with its own `GITHUB_TOKEN` (`packages: write`).
+No registry credentials are needed: a bake that pushes to GHCR does so with
+the workflow's own `GITHUB_TOKEN` (`packages: write`), and a local bake pushes
+nothing (this repo's workflow asks only `contents: read`).
 
 ## Self-hosted runner in ~5 minutes
 
-Any Linux box with Docker works (the bake is just `docker build` + `docker
-push`):
+Any Linux box with Docker and its Compose plugin works (the bake is
+`docker build`, a `docker compose` run of the Setup Command, and
+`docker commit`):
 
 ```bash
 # Repo → Settings → Actions → Runners → New self-hosted runner, then:
@@ -64,44 +73,52 @@ sudo ./svc.sh install && sudo ./svc.sh start   # systemd service, survives reboo
 
 The default labels (`self-hosted`, `Linux`, `X64`) are enough for a runner
 label of `self-hosted`. The runner user must be able to run `docker` (member
-of the `docker` group).
+of the `docker` group). A local bake also imports the images into the
+machine's own cluster: the runner needs k3s, nerdctl or ctr there, and root
+for the import (the import step's errors name the sudoers grant).
 
 ## Flow, end to end
 
 1. You save the settings above; Conveyor commits the workflow + devcontainer.
 2. When bake content drifts (setup command, deps, template changes), Conveyor
    dispatches the workflow with a content hash.
-3. The run builds the agent image, pushes to GHCR, and mirrors any declared
-   sidecar images (e.g. postgres).
-4. Conveyor's webhook sees the run complete and records the images; the next
-   devcontainer drift commit flips to the prebaked compose flavor.
-5. New codespaces boot from the baked images — no install step.
+3. The run builds the agent image, runs the Setup Command in it beside any
+   declared sidecar (e.g. postgres), and commits both as images, which it
+   pushes, or imports into the runner's cluster when it bakes locally.
+4. Conveyor's webhook sees the run complete and records the images.
+5. New pods, and codespaces on the compose flavor, boot from the baked images
+   with the dependencies installed: a pod's Start Command catches them up
+   with its branch, then readies the database and starts the dev stack.
 
-Until a first bake lands, the v1 devcontainer keeps working as-is (it installs
-the toolchain at boot), so enabling this is safe at any point.
+The v1 (features) devcontainer works with or without a bake (it installs the
+toolchain at boot), so enabling this is safe at any point.
 
 ## Claudespace pods (Kubernetes provider)
 
-Pods boot differently from codespaces, and the difference is why a pod used to
-spawn broken: pod boot **re-clones the repo fresh** over the baked checkout and
-runs **none** of the devcontainer lifecycle hooks. Only home-directory
-artifacts survive from the bake (`~/.bun` and bun's warm install cache) — so
-`node_modules`, the `.claude/skills/conveyor-*` symlinks (they point into
-`node_modules`), the database, and the dev stack all start absent.
+Pods boot differently from codespaces: a pod boots **on the checkout its image
+baked** (`/workspaces/repo`; a fresh clone where the image has none), moves it
+to the card's branch, and runs **none** of the devcontainer lifecycle hooks.
+The bake's `node_modules` and Prisma client may lag the branch, and with them
+the `.claude/` skill and rule links (they point into `node_modules`); the
+database is not migrated or seeded, and the dev stack is not running.
 
 The two Compute commands split the work:
 
-- **Setup Command** → `bash scripts/bake-setup.sh` — runs at image-bake time
-  (no database exists there): installs bun, `bun install`, Prisma generate.
+- **Setup Command** → `bash scripts/bake-setup.sh` — runs at image-bake time:
+  `bun install` (installing bun first where the base image has none), Prisma
+  generate.
 - **Start Command** → `bash scripts/claudespace-start.sh` — runs at pod boot,
-  after the clone: `bun install` (postinstall re-links the conveyor skills),
-  database via `scripts/ensure-dev-db.sh`, migrate + seed, best-effort code
-  graph, then backgrounds `bun run dev` (API :4000, web :3000).
+  on the card's branch: `bun install` (the root `prepare` script re-links the
+  `.claude/` skills and rules), database via `scripts/ensure-dev-db.sh`,
+  migrate + seed, best-effort code graph, then backgrounds `bun run dev`
+  (API :4000, web :3000).
 
 `scripts/ensure-dev-db.sh` is shared with `.devcontainer/conveyor/start.sh`
 and picks its mode from env: an injected `DATABASE_URL` with a non-localhost
-host (the declared **PostgreSQL 16 sidecar** — the recommended setup) means
-wait-for-ready only; otherwise it apt-installs and provisions a local server.
+host means wait-for-ready only. Otherwise it works on localhost, where a pod's
+declared **PostgreSQL sidecar** (the recommended setup) listens: it starts a
+server only when none answers there (apt-installing one if needed), then
+creates the dev role and databases where it reaches the postgres superuser.
 Every step is idempotent and there is no sentinel file — a sentinel written
 during a bake run would freeze into the image and skip setup on every boot.
 

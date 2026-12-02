@@ -14,10 +14,10 @@ export interface Track {
 }
 
 /** Max ms between bracketing samples for an interpolated read to count. */
-export const MAX_SAMPLE_GAP_MS = 100;
+const MAX_SAMPLE_GAP_MS = 100;
 /** Mask window around a death/appearance (asymmetric: interp delay renders late). */
-export const MASK_BEFORE_MS = 250;
-export const MASK_AFTER_MS = 700;
+const MASK_BEFORE_MS = 250;
+const MASK_AFTER_MS = 700;
 /** Metric grid frequency. */
 export const GRID_HZ = 60;
 

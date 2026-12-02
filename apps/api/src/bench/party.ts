@@ -30,7 +30,7 @@ import {
 } from "@project/shared";
 import { BotClient } from "./bot/client.js";
 import { PartyTransport, type KeyframeReply } from "./bot/party-transport.js";
-import { createGroundTruthRecorder } from "./ground-truth.js";
+import { createGroundTruthRecorder, type GroundTruthRecorder } from "./ground-truth.js";
 
 /** The party's room, as the loopback ends name it. */
 const ROOM = "party:bench";
@@ -99,15 +99,13 @@ function hear(world: PartyWorld, end: PeerLink, userId: string, data: unknown): 
   }
 }
 
-/** Plays one run of a party scenario: the host's ticks and every bot's trace. */
-export async function executePartyRun(scenario: Scenario): Promise<RunTraces> {
-  const party = partyOf(scenario);
-  const recorder = createGroundTruthRecorder();
-  /** The host's end of every bot's link. */
-  const ends: PeerLink[] = [];
-  /** The host's ends as its page's peers: each player's user, and the link the fair link lags. */
-  const peers: LaggablePeer[] = [];
-  const world = new PartyWorld({
+/** The party's world, on the host: its snapshots and events go to every bot's end in `ends`. */
+function hostWorld(
+  scenario: Scenario,
+  recorder: GroundTruthRecorder,
+  ends: readonly PeerLink[],
+): PartyWorld {
+  return new PartyWorld({
     seed: scenario.seed,
     tunables: scenario.tunables ?? {},
     onTick: recorder.onTick,
@@ -120,6 +118,17 @@ export async function executePartyRun(scenario: Scenario): Promise<RunTraces> {
       },
     },
   });
+}
+
+/** Plays one run of a party scenario: the host's ticks and every bot's trace. */
+export async function executePartyRun(scenario: Scenario): Promise<RunTraces> {
+  const party = partyOf(scenario);
+  const recorder = createGroundTruthRecorder();
+  /** The host's end of every bot's link. */
+  const ends: PeerLink[] = [];
+  /** The host's ends as its page's peers: each player's user, and the link the fair link lags. */
+  const peers: LaggablePeer[] = [];
+  const world = hostWorld(scenario, recorder, ends);
   recorder.seedFood(world.keyframe());
   const tunables: GameTunables = { ...DEFAULT_TUNABLES, ...PARTY_TUNABLES, ...scenario.tunables };
   const bounds = { w: tunables.worldWidth, h: tunables.worldHeight };
@@ -145,11 +154,15 @@ export async function executePartyRun(scenario: Scenario): Promise<RunTraces> {
     });
     ends.push(hostEnd);
     peers.push({ userId, link: hostEnd });
-    hostEnd.on("message", (data) => hear(world, hostEnd, userId, data));
+    hostEnd.on("message", (data) => {
+      hear(world, hostEnd, userId, data);
+    });
     const transport = new PartyTransport(botEnd, {
       bounds,
       aligned,
-      play: () => world.play(userId, spec.name),
+      play: () => {
+        world.play(userId, spec.name);
+      },
       own: () => world.keyframe().players.find((snap) => snap.id === userId),
     });
     return new BotClient({

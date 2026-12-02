@@ -269,8 +269,8 @@ export const SCENARIOS: Record<string, Scenario> = {
 };
 
 export function getScenario(name: string): Scenario {
-  const scenario = SCENARIOS[name];
-  if (!scenario) {
+  const scenario: Scenario | undefined = SCENARIOS[name];
+  if (scenario === undefined) {
     throw new Error(`unknown scenario "${name}" — known: ${Object.keys(SCENARIOS).join(", ")}`);
   }
   return scenario;

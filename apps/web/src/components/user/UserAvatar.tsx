@@ -41,7 +41,7 @@ export function UserAvatar({
     </Avatar>
   );
 
-  if (showTooltip && user.name) {
+  if (showTooltip && user.name !== null && user.name !== "") {
     return <Tooltip title={user.name}>{avatar}</Tooltip>;
   }
 

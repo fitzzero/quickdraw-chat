@@ -129,7 +129,7 @@ async function seedGameWorld(ids: { adminId: string }): Promise<void> {
   const GLOBAL_WORLD_ID = "gameworld_global";
 
   const existing = await prisma.gameWorld.findUnique({ where: { id: GLOBAL_WORLD_ID } });
-  if (existing?.chatId) return;
+  if (existing !== null && existing.chatId !== null && existing.chatId !== "") return;
 
   const chat = await prisma.chat.create({
     data: {
@@ -214,9 +214,16 @@ async function main(): Promise<void> {
   console.log(`  user@demo.local       (Read on userService only)`);
 }
 
-main()
-  .catch((error: unknown) => {
+/** Seeds, then disconnects whichever way the seed went. */
+async function run(): Promise<void> {
+  try {
+    await main();
+  } catch (error: unknown) {
     console.error("Seed failed:", error);
     process.exitCode = 1;
-  })
-  .finally(() => disconnectPrisma());
+  } finally {
+    await disconnectPrisma();
+  }
+}
+
+void run();

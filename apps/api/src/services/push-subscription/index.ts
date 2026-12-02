@@ -48,11 +48,16 @@ function createWebPushTransport(): PushTransport | undefined {
   const publicKey = process.env.VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   const subject = process.env.VAPID_SUBJECT;
-  if (!publicKey || !privateKey) {
+  if (
+    publicKey === undefined ||
+    publicKey === "" ||
+    privateKey === undefined ||
+    privateKey === ""
+  ) {
     logger.info("VAPID keys not set — web push disabled (see env.example)");
     return undefined;
   }
-  if (!subject) {
+  if (subject === undefined || subject === "") {
     // The subject is sent to push services as an operator contact — require
     // an explicit value rather than shipping a default nobody owns.
     logger.warn("VAPID_SUBJECT not set — web push disabled (set e.g. mailto:you@example.com)");
@@ -116,7 +121,10 @@ async function sendToUsers(
           body,
         );
       } catch (error) {
-        const statusCode = (error as { statusCode?: number }).statusCode;
+        const statusCode =
+          typeof error === "object" && error !== null && "statusCode" in error
+            ? error.statusCode
+            : undefined;
         if (statusCode === 410 || statusCode === 404) {
           // Expired/revoked endpoint — prune so we stop paying for it
           gone.push(sub.id);
@@ -163,7 +171,7 @@ async function deliverMessagePush(
   };
 
   const online = await Promise.all(members.map((member) => delivery.isUserOnline(member.userId)));
-  const offline = members.filter((_member, index) => online[index] !== true);
+  const offline = members.filter((_member, index) => !online[index]);
   await sendToUsers(
     db,
     offline.map((member) => member.userId),

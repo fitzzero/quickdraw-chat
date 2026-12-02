@@ -62,20 +62,21 @@ function formatCellValue(
   }
 
   switch (field.type) {
-    case "boolean":
-      return value ? (
+    case "boolean": {
+      const checked = Boolean(value);
+      return checked ? (
         <CheckIcon color="success" fontSize="small" />
       ) : (
         <CloseIcon color="error" fontSize="small" />
       );
+    }
 
     case "date":
-      try {
-        const date = new Date(value as string);
-        return date.toLocaleString();
-      } catch {
-        return toDisplayString(value);
+      // The kit sends a date as its ISO string (a number is a time in ms)
+      if (typeof value === "string" || typeof value === "number") {
+        return new Date(value).toLocaleString();
       }
+      return toDisplayString(value);
 
     case "json":
       return (
@@ -114,6 +115,9 @@ function formatCellValue(
       return strValue;
     }
 
+    case "enum":
+    case "number":
+    case "relation":
     default:
       return toDisplayString(value);
   }
@@ -229,7 +233,8 @@ export function AdminTable({
           </TableHead>
           <TableBody>
             {data.map((row) => {
-              const id = row.id as string;
+              // The kit's rows carry their id as a string
+              const id = toDisplayString(row.id);
               const isSelected = selectedId === id;
               return (
                 <TableRow

@@ -7,7 +7,7 @@
  *
  *   node scripts/strip-storybook.mjs
  *
- * Two mechanisms (mirrors scripts/strip-game.mjs):
+ * Two mechanisms:
  * 1. Delete storybook-only paths outright, including every co-located
  *    *.stories.tsx file.
  * 2. Strip marked blocks from shared files — every storybook insertion into
@@ -16,15 +16,17 @@
  *    (any comment syntax). JSON files that can't carry comments
  *    (package.json, turbo.json, .oxlintrc.json) get targeted key removal.
  *
+ * ── quickdraw-game:start ──
  * Composes with the game carve-out: init-fork.sh runs strip-game first, so
  * its wholesale deletion of game component folders removes their stories
  * before this script's leftover gate runs.
+ * ── quickdraw-game:end ──
  *
  * Self-deletes on success.
  */
 
 import { execSync } from "node:child_process";
-import { existsSync, lstatSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -44,8 +46,9 @@ const DELETE_PATHS = [
 ];
 
 for (const path of DELETE_PATHS) {
-  if (existsSync(path)) {
-    rmSync(path, { recursive: true });
+  // lstat, not exists: a dangling symlink is there to delete too
+  if (lstatSync(path, { throwIfNoEntry: false }) !== undefined) {
+    rmSync(path, { recursive: true, force: true });
     console.log(`  deleted ${path}`);
   }
 }
@@ -73,7 +76,8 @@ const tracked = execSync("git ls-files", { encoding: "utf8" })
 let strippedCount = 0;
 const SELF = "scripts/strip-storybook.mjs";
 for (const file of tracked) {
-  if (file === SELF) continue; // the docstring mentions the markers
+  // the docstring mentions the markers
+  if (file === SELF) continue;
   const content = readFileSync(file, "utf8");
   if (!content.includes(START)) continue;
 
@@ -115,21 +119,27 @@ function parseJsonc(text) {
       } else if (char === '"') {
         inString = false;
       }
-    } else if (char === '"') {
-      inString = true;
-      json += char;
-    } else if (char === "/" && text[i + 1] === "/") {
-      while (i < text.length && text[i] !== "\n") i++;
-      json += "\n";
-    } else if (char === "/" && text[i + 1] === "*") {
-      i += 2;
-      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i++;
-      i += 1;
+    } else if (char === "/" && (text[i + 1] === "/" || text[i + 1] === "*")) {
+      i = commentEnd(text, i);
     } else {
+      if (char === '"') inString = true;
       json += char;
     }
   }
   return JSON.parse(json.replace(/,(\s*[}\]])/g, "$1"));
+}
+
+/**
+ * Where the comment starting at `start` ends: the last character before a
+ * line comment's newline (which stays), or a block comment's closing slash.
+ */
+function commentEnd(text, start) {
+  if (text[start + 1] === "/") {
+    const newline = text.indexOf("\n", start);
+    return newline === -1 ? text.length : newline - 1;
+  }
+  const close = text.indexOf("*/", start + 2);
+  return close === -1 ? text.length : close + 1;
 }
 
 function editJson(path, edit) {
@@ -153,15 +163,37 @@ editJson("apps/web/package.json", (data) => {
 editJson("package.json", (data) => {
   delete data.scripts?.storybook;
   delete data.scripts?.["build-storybook"];
+  // the override lifted the copy Storybook's docgen plugin pins
+  delete data.overrides?.glob;
 });
 
 editJson("turbo.json", (data) => {
   delete data.tasks?.storybook;
   delete data.tasks?.["@project/web#build-storybook"];
-  // Keep the typecheck override; drop only its storybook input
-  const typecheck = data.tasks?.["@project/web#typecheck"];
-  if (typecheck?.inputs) {
-    typecheck.inputs = typecheck.inputs.filter((input) => !input.includes(".storybook"));
+  // Keep the typecheck override and lint's inputs; drop only their storybook input
+  for (const task of [data.tasks?.["@project/web#typecheck"], data.tasks?.lint]) {
+    if (task?.inputs) {
+      task.inputs = task.inputs.filter((input) => !input.includes(".storybook"));
+    }
+  }
+});
+
+// knip's web project: the Storybook config and its docs pages (.mdx) are gone
+editJson("knip.json", (data) => {
+  const web = data.workspaces["apps/web"];
+  web.project = web.project
+    .filter((glob) => !glob.startsWith(".storybook/"))
+    .map((glob) => glob.replace(",mdx}", "}"));
+  // The last fork script to run takes the root's script patterns with it:
+  // each one deletes itself, and no other file in scripts/ is a module
+  const others = readdirSync("scripts").filter(
+    (name) => /^strip-.*\.mjs$/.test(name) && name !== "strip-storybook.mjs",
+  );
+  if (others.length === 0) {
+    const root = data.workspaces["."];
+    root.entry = root.entry.filter((glob) => !glob.startsWith("scripts/"));
+    root.project = root.project.filter((glob) => !glob.startsWith("scripts/"));
+    if (root.entry.length === 0) delete root.entry;
   }
 });
 

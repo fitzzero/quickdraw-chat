@@ -28,7 +28,7 @@ import { PageTransport } from "./wire/pageTransport";
 import { PartyTransport } from "./wire/partyTransport";
 
 /** Bench mode (`?bench=1`): a connection of the client's own, to the bench server, as this user. */
-export interface GameBenchMode {
+interface GameBenchMode {
   apiUrl: string;
   userId: string;
 }
@@ -148,7 +148,9 @@ export function GameCanvas({
       onStats: setStats,
     });
     shellRef.current = client.shell;
-    const observer = new ResizeObserver(() => client.renderer.resize());
+    const observer = new ResizeObserver(() => {
+      client.renderer.resize();
+    });
     observer.observe(host);
     return () => {
       observer.disconnect();
@@ -273,7 +275,9 @@ function createClient(inputs: ClientInputs): { shell: GameShell; renderer: GameR
           connection: own ?? inputs.connection,
           join: own === null ? { kind: "page", bootstrap: inputs.bootstrap } : { kind: "self" },
           userId: player,
-          onPlayer: (meta) => shell.addPlayer(meta),
+          onPlayer: (meta) => {
+            shell.addPlayer(meta);
+          },
         }),
       inputs.party !== null,
     ),
@@ -339,13 +343,23 @@ function readFlags(): GameFlags {
 /** The definition's numbers over the defaults: a positive finite number per known key, nothing else. */
 function tunablesFrom(data: unknown): GameTunables {
   const out: GameTunables = { ...DEFAULT_TUNABLES };
-  if (typeof data !== "object" || data === null) return out;
-  const record = data as Record<string, unknown>;
-  for (const key of Object.keys(out) as (keyof GameTunables)[]) {
-    const value = record[key];
+  if (!isRecord(data)) return out;
+  for (const key of Object.keys(out)) {
+    if (!isTunableKey(key)) continue;
+    const value = data[key];
     if (typeof value === "number" && Number.isFinite(value) && value > 0) out[key] = value;
   }
   return out;
+}
+
+/** An object's fields by name, each still unchecked. */
+function isRecord(data: unknown): data is Record<string, unknown> {
+  return typeof data === "object" && data !== null;
+}
+
+/** A key of the tunables: every key of a copy of the defaults is one. */
+function isTunableKey(key: string): key is keyof GameTunables {
+  return key in DEFAULT_TUNABLES;
 }
 
 function formatStats(stats: GameStats): string {

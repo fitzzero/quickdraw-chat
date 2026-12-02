@@ -1,0 +1,89 @@
+// The API's boot checks, in a process of its own: `src/index.ts` refuses to
+// start, before it listens or reaches the database, on a production setting
+// missing outside NODE_ENV development and test, on a development sign-in
+// turned on there, and in every NODE_ENV on a TRUST_PROXY it will not take,
+// a web app off localhost without API_URL, and a malformed ENCRYPTION_KEY.
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+
+const ENTRY = resolve(process.cwd(), "src/index.ts");
+const TSX = resolve(process.cwd(), "node_modules/.bin/tsx");
+
+/** An empty working directory: no .env file there for dotenv to load. */
+const cwd = mkdtempSync(join(tmpdir(), "api-boot-"));
+
+afterAll(() => {
+  rmSync(cwd, { recursive: true, force: true });
+});
+
+/** Every setting production needs, so a case can drop one. */
+const SETTINGS = {
+  DATABASE_URL: "postgresql://boot:boot@127.0.0.1:1/boot",
+  JWT_SECRET: "a-boot-test-secret-of-at-least-32-characters",
+  CLIENT_URL: "https://app.example.com",
+  API_URL: "https://api.example.com",
+  ENCRYPTION_KEY: "0".repeat(64),
+};
+
+/** Starts the API with `env` alone (and PATH, no .env.local), and says how it ended. */
+function boot(env: Record<string, string>): { status: number | null; output: string } {
+  const result = spawnSync(TSX, [ENTRY], {
+    cwd,
+    encoding: "utf8",
+    timeout: 60_000,
+    env: {
+      PATH: process.env.PATH ?? "/usr/bin:/bin",
+      DOTENV_CONFIG_PATH: join(cwd, "none"),
+      ...env,
+    },
+  });
+  return { status: result.status, output: `${result.stdout}${result.stderr}` };
+}
+
+// Each case starts the whole server module graph under tsx: seconds, more
+// while the other suites run beside it
+describe("the API's boot checks", { timeout: 60_000 }, () => {
+  it("refuses to start without production's settings when NODE_ENV is unset", () => {
+    const { status, output } = boot({});
+    expect(status).toBe(1);
+    expect(output).toMatch(/Missing required environment variables: .*JWT_SECRET/u);
+    expect(output).toContain("refusing to start");
+  });
+
+  it("refuses a development sign-in under NODE_ENV staging, its settings all there", () => {
+    const { status, output } = boot({
+      ...SETTINGS,
+      NODE_ENV: "staging",
+      ENABLE_MOCK_OAUTH: "true",
+    });
+    expect(status).toBe(1);
+    expect(output).toContain(
+      "ENABLE_MOCK_OAUTH=true needs NODE_ENV=development (NODE_ENV is staging) — refusing to start",
+    );
+  });
+
+  it("refuses TRUST_PROXY=true, which would believe any client's address", () => {
+    const { status, output } = boot({ NODE_ENV: "development", TRUST_PROXY: "true" });
+    expect(status).toBe(1);
+    expect(output).toContain('not "true" — refusing to start');
+  });
+
+  it("refuses a web app off localhost without API_URL, under NODE_ENV development too", () => {
+    const { status, output } = boot({
+      NODE_ENV: "development",
+      CLIENT_URL: "https://app.example.com",
+    });
+    expect(status).toBe(1);
+    expect(output).toContain("API_URL is required");
+    expect(output).toContain("refusing to start");
+  });
+
+  it("refuses an ENCRYPTION_KEY that is not 64 hex characters", () => {
+    const { status, output } = boot({ NODE_ENV: "development", ENCRYPTION_KEY: "not-a-key" });
+    expect(status).toBe(1);
+    expect(output).toContain("ENCRYPTION_KEY must be 64 hex characters");
+  });
+});

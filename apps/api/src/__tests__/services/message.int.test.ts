@@ -4,7 +4,7 @@ import { describeAccessMatrix } from "@fitzzero/quickdraw-core/testing";
 import { testPrisma, resetDatabase, seedTestUsers } from "@project/db/testing";
 import type { MessageDTO } from "@project/shared";
 import { messageService } from "../../services/message/index.js";
-import { startTestApp, subscribeScope, user, type ApiTestApp } from "../utils/app.js";
+import { agent, startTestApp, subscribeScope, user, type ApiTestApp } from "../utils/app.js";
 import { createTestChat, createTestMessage } from "../factories/chat-factory.js";
 import { createTestUser } from "../factories/user-factory.js";
 
@@ -64,20 +64,22 @@ describe("MessageService", () => {
     }
 
     const socket = await app.connect(user(users.regular.id));
-    const page1 = await subscribeScope(socket, "messageService", "byChat", chat.id, { limit: 2 });
+    const page1 = await subscribeScope<MessageDTO>(socket, "messageService", "byChat", chat.id, {
+      limit: 2,
+    });
     if (!page1.ok || !("items" in page1)) throw new Error("expected a snapshot");
-    const first = page1.items as MessageDTO[];
+    const first = page1.items;
     expect(first.map((m) => m.content)).toEqual(["Third message", "Second message"]);
     expect(first[0]?.user).toEqual({ id: users.regular.id, name: "Regular User", image: null });
     expect(page1.total).toBe(3);
     expect(page1.cursor).not.toBeNull();
 
-    const page2 = await subscribeScope(socket, "messageService", "byChat", chat.id, {
+    const page2 = await subscribeScope<MessageDTO>(socket, "messageService", "byChat", chat.id, {
       limit: 2,
       cursor: page1.cursor ?? undefined,
     });
     if (!page2.ok || !("items" in page2)) throw new Error("expected a page");
-    expect((page2.items as MessageDTO[]).map((m) => m.content)).toEqual(["First message"]);
+    expect(page2.items.map((m) => m.content)).toEqual(["First message"]);
     expect(page2.cursor).toBeNull();
     socket.close();
   });
@@ -292,6 +294,48 @@ describe("MessageService access matrix", () => {
           allow: ["chatAdmin", "reader"],
         },
         { method: "adminList", input: {}, allow: [] },
+      ],
+    });
+  });
+
+  it("opens the admin screens to a service-wide Admin, a person or an agent acting for one", async () => {
+    const [author, messageAdmin] = await Promise.all([createTestUser(), createTestUser()]);
+    const grants = { messageService: "Admin" } as const;
+    const chat = await createTestChat({ members: [{ userId: author.id }] });
+    const message = await createTestMessage({ chatId: chat.id, userId: author.id });
+    /** A message of its own, for one cell that deletes it. */
+    const doomed = async (): Promise<{ id: string }> => ({
+      id: (await createTestMessage({ chatId: chat.id, userId: author.id })).id,
+    });
+
+    await describeAccessMatrix(app, {
+      service: messageService,
+      principals: {
+        messageAdmin: { ...user(messageAdmin.id), serviceAccess: grants },
+        agentAdmin: { ...agent(messageAdmin.id), serviceAccess: grants },
+        // the message's author and the chat's Admin, without the service-wide grant
+        author: user(author.id),
+      },
+      cases: [
+        { method: "adminList", input: {}, allow: ["messageAdmin", "agentAdmin"] },
+        { method: "adminGet", input: { id: message.id }, allow: ["messageAdmin", "agentAdmin"] },
+        {
+          method: "adminUpdate",
+          input: { id: message.id, data: { content: "Edited there" } },
+          allow: ["messageAdmin", "agentAdmin"],
+        },
+        { method: "adminDelete", input: doomed, allow: ["messageAdmin", "agentAdmin"] },
+        { method: "adminMeta", input: {}, allow: ["messageAdmin", "agentAdmin"] },
+        {
+          method: "adminSubscribers",
+          input: { id: message.id },
+          allow: ["messageAdmin", "agentAdmin"],
+        },
+        {
+          method: "adminReemit",
+          input: { id: message.id },
+          allow: ["messageAdmin", "agentAdmin"],
+        },
       ],
     });
   });

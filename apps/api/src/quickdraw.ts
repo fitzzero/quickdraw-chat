@@ -1,15 +1,13 @@
-import type { AnyContract, MethodName } from "@fitzzero/quickdraw-core";
-import {
-  initQuickdraw,
-  type MethodImplementation,
-  type Principal,
-} from "@fitzzero/quickdraw-core/server";
+import { initQuickdraw, type Principal } from "@fitzzero/quickdraw-core/server";
 import type { contracts } from "@project/shared";
 import type { db } from "./db.js";
 
 /**
- * Who calls: a signed-in person (`"user"`: a session, a guest, development
+ * Who calls: a signed-in person (`"user"`: a session or development
  * credentials), or an agent acting for one (`"agent"`: the MCP server).
+ * ── quickdraw-game:start ──
+ * A guest of the game is a person too.
+ * ── quickdraw-game:end ──
  * Every principal carries its kind: one without a kind is refused everywhere.
  */
 export interface AppPrincipal extends Principal {
@@ -40,28 +38,12 @@ export type AppTypes = {
   readonly contracts: typeof contracts;
 };
 
-// Both kinds may call every service, unless a service or a method narrows
-// them (`kinds: ["user"]` where only a person acts: an agent acting for one
-// is refused there, whatever its grants)
-export const qd = initQuickdraw<AppTypes>({ kinds: ["user", "agent"] });
-
-/**
- * A method written in a module of its own, outside `qd.defineService`, which
- * lists it in `methods`: `export const rename = { access, handler } satisfies
- * MethodOf<typeof taskContract, "rename">`. Any access form but `"public"`;
- * its handler's principal is never null.
- */
-export type MethodOf<C extends AnyContract, M extends MethodName<C>> = MethodImplementation<
-  AppTypes,
-  C,
-  M,
-  "authenticated"
->;
-
-/** {@link MethodOf} for a method with `"public"` access, whose principal may be null. */
-export type PublicMethodOf<C extends AnyContract, M extends MethodName<C>> = MethodImplementation<
-  AppTypes,
-  C,
-  M,
-  "public"
->;
+// Both kinds may call a service that names no kinds of its own, unless a
+// service or a method narrows them (`kinds: ["user"]` where only a person
+// acts: an agent acting for one is refused there, whatever its grants).
+// A machine kind ("runner", "cluster") goes in `kinds` and stays out of
+// `defaultKinds`: every service is closed to it until one names it.
+export const qd = initQuickdraw<AppTypes>({
+  kinds: ["user", "agent"],
+  defaultKinds: ["user", "agent"],
+});

@@ -60,7 +60,7 @@ export type Verdict = "ok" | "improved" | "within-noise" | "warn" | "fail";
  * rule: per-frame work is transform updates only), and a pause is a second
  * without a frame.
  */
-export const MUST_BE_ZERO: readonly string[] = [
+const MUST_BE_ZERO: readonly string[] = [
   "food.mismatchAtEnd",
   "server.inputQueue.stepAckMismatchPerMin",
   "tier2.longTasksPerMin",

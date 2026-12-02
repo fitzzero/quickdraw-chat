@@ -25,9 +25,11 @@ export function computeScorecard(
   meta: ScorecardMeta,
 ): Scorecard {
   const ticks = traces.server.ticks;
-  const first = ticks[0];
-  const last = ticks[ticks.length - 1];
-  if (!first || !last) throw new Error("computeScorecard: empty server trace");
+  const first = ticks.at(0);
+  const last = ticks.at(-1);
+  if (first === undefined || last === undefined) {
+    throw new Error("computeScorecard: empty server trace");
+  }
   const windowStart = first.tWall + scenario.warmupMs;
   const windowEnd = last.tWall;
   const windowed = ticks.filter((t) => t.tWall >= windowStart);
@@ -35,7 +37,9 @@ export function computeScorecard(
   // Entity ids on the wire are user cuids; report them as bot names
   const nameByPlayerId = new Map<string, string>();
   for (const client of traces.clients) {
-    if (client.playerId) nameByPlayerId.set(client.playerId, client.clientId);
+    if (client.playerId !== undefined && client.playerId !== "") {
+      nameByPlayerId.set(client.playerId, client.clientId);
+    }
   }
   const friendly = (entityId: string) => nameByPlayerId.get(entityId) ?? entityId;
 
@@ -72,7 +76,7 @@ export function computeScorecard(
     tier: meta.tier,
     gitCommit: meta.gitCommit,
     branch: meta.branch,
-    ...(meta.label ? { label: meta.label } : {}),
+    ...(meta.label !== undefined && meta.label !== "" ? { label: meta.label } : {}),
     createdAt: new Date().toISOString(),
     durationMs: windowEnd - windowStart,
     runs: 1,
@@ -234,10 +238,11 @@ function medianWalk(cards: unknown[]): unknown {
 }
 
 export function aggregateScorecards(cards: Scorecard[]): Scorecard {
-  const first = cards[0];
-  if (!first) throw new Error("aggregateScorecards: no runs");
+  const first = cards.at(0);
+  if (first === undefined) throw new Error("aggregateScorecards: no runs");
   if (cards.length === 1) return first;
 
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- medianWalk keeps the first card's shape, each number the runs' median: a Scorecard by construction, which no checked form of a walk over unknown says
   const aggregated = medianWalk(cards) as Scorecard;
   aggregated.runs = cards.length;
   aggregated.createdAt = first.createdAt;
@@ -247,8 +252,8 @@ export function aggregateScorecards(cards: Scorecard[]): Scorecard {
 
   const variance: Record<string, number> = {};
   const perRun = cards.map(headlineMetrics);
-  const firstRun = perRun[0];
-  if (firstRun) {
+  const firstRun = perRun.at(0);
+  if (firstRun !== undefined) {
     for (const key of Object.keys(firstRun)) {
       const values = perRun.map((r) => r[key] ?? 0);
       variance[key] = Math.max(...values) - Math.min(...values);

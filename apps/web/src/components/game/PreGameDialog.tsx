@@ -147,7 +147,9 @@ export function PreGameDialog(props: PreGameDialogProps): React.ReactElement {
             fullWidth
             size="small"
             value={guestName}
-            onChange={(event) => setGuestName(event.target.value)}
+            onChange={(event) => {
+              setGuestName(event.target.value);
+            }}
             onKeyDown={(event) => {
               if (event.key === "Enter") handleStart();
             }}
@@ -284,7 +286,7 @@ function PartySection(props: PreGameDialogProps): React.ReactElement | null {
 
   const trimmed = code.trim();
   const join = (): void => {
-    if (trimmed.length > 0 && !props.partyBusy) onJoinParty(trimmed);
+    if (trimmed.length > 0 && props.partyBusy !== true) onJoinParty(trimmed);
   };
   return (
     <>
@@ -313,7 +315,9 @@ function PartySection(props: PreGameDialogProps): React.ReactElement | null {
         <TextField
           size="small"
           value={code}
-          onChange={(event) => setCode(event.target.value)}
+          onChange={(event) => {
+            setCode(event.target.value);
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter") join();
           }}
@@ -323,7 +327,7 @@ function PartySection(props: PreGameDialogProps): React.ReactElement | null {
         />
         <Button
           variant="outlined"
-          disabled={props.partyBusy || trimmed.length === 0}
+          disabled={props.partyBusy === true || trimmed.length === 0}
           onClick={join}
         >
           {t("joinParty")}

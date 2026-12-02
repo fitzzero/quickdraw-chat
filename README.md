@@ -78,7 +78,7 @@ The template shows both scope shapes end to end:
 <!-- ── quickdraw-game:start ── -->
 - **A multiplayer game foundation** _(optional — carve it out in one command)_ — a TypeScript client in the page (the shared netcode core under a PixiJS renderer), a 20 Hz input channel gated on the world's room, a volatile snapshot stream, client-side prediction + reconciliation, snapshot interpolation, server-side NPCs, guest play, live leaderboards, party worlds a player's browser hosts over peer links, and React overlays driving the same typed API as the game client.
 <!-- ── quickdraw-game:end ── -->
-- **Auth, all of it** — quickdraw's auth routes kit over the app's `Session` table: Google and Discord OAuth, revocable sessions in an httpOnly cookie, a **mock OAuth** provider for zero-credential local dev, and development credentials for tools. Development sign-in refuses to run in production.
+- **Auth, all of it** — quickdraw's auth routes kit over the app's `Session` table: Google, Discord and GitHub OAuth, revocable sessions in an httpOnly cookie, a **mock OAuth** provider for zero-credential local dev, and development credentials for tools. Development sign-in refuses to run in production.
 <!-- ── quickdraw-game:start ── -->
 - **Game sign-in** — guest sessions for anonymous play, a Discord Activity embed, and development credentials for the netcode bench's bots.
 <!-- ── quickdraw-game:end ── -->
@@ -132,6 +132,10 @@ bun run dev
 
 The script only rewrites app identity — framework references
 (`@fitzzero/quickdraw-core`, `QuickdrawProvider`, …) are untouched.
+
+**Staying aligned:** [docs/template-chassis.md](docs/template-chassis.md)
+is the sync checklist for a fork: the command that compares it with the
+template, and which files must match.
 
 <!-- ── quickdraw-game:start ── -->
 
@@ -307,11 +311,12 @@ bun run build-storybook  # Static build (also a CI gate)
 # ── quickdraw-storybook:end ──
 
 # Linting and formatting
-bun run lint          # oxlint across all packages (quickdraw-lint's template config)
-bun run lint:fix      # Fix lint issues
+bun run lint          # oxlint across all packages, with type information (quickdraw-lint's template config)
+bun run lint:fix      # Fix lint issues (review the diff: a fix is a change like any other)
 bun run format        # oxfmt auto-format
 bun run format:check  # Check formatting
 bun run check         # lint + typecheck
+bun run knip          # Unused files, exports and dependencies (knip.json)
 
 # Testing
 bun run test          # All tests (unit + integration)
@@ -388,7 +393,7 @@ Real env vars (e.g. CI) always take precedence.
 - **Mock OAuth (dev only)**: `ENABLE_MOCK_OAUTH=true` (default in `.env.infra`)
   serves a real OAuth code flow from the API itself with a seeded-user picker.
   Refused in production (the API will not boot with the flag set).
-- **Google / Discord OAuth**: set the client id and secret in `.env.local`;
+- **Google / Discord / GitHub OAuth**: set the client id and secret in `.env.local`;
 a provider without credentials is left out, and one with only its id or only
 its secret refuses to boot.
 <!-- ── quickdraw-game:start ── -->

@@ -3,7 +3,10 @@ paths:
   - "apps/api/src/services/**/*"
   - "apps/api/src/index.ts"
   - "apps/api/src/quickdraw.ts"
-  - "packages/shared/src/**/*"
+  - "apps/api/src/mcp-server.ts"
+  - "packages/shared/src/index.ts"
+  - "packages/shared/src/contracts/**/*"
+  - "packages/shared/src/types/**/*"
 ---
 
 # Service Architecture
@@ -44,13 +47,13 @@ to this app.
 
 ## The services as examples
 
-| Service           | Row policy                                   | Shows                                                                                                                                                                                                                                                                        |
-| ----------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `userService`     | `anyOf(owner("id"), everyone("Read"))`       | public profiles with tiered `fields` (`email`, `serviceAccess` at Admin); grants edited by the admin kit (`grants: true`)                                                                                                                                                    |
-| `chatService`     | `members({ model: "chatMember", ... })`      | a membership table changed under the sharing kit's rules (`membership.ts`); `myChats` as a `via` collection whose item is columns only (`Chat.memberCount` is kept by each membership write); the `memberUpdate` event to the chat's roster room (`getChatMembers` joins it) |
-| `messageService`  | `anyOf(inherit({ from: chat }), owner(...))` | `byChat` anchored on the chat; `writes: ["chat"]` keeps `Chat.lastMessageAt` (the `myChats` order); a detached push                                                                                                                                                          |
-| `documentService` | `jsonAcl("acl", { owner: "ownerId" })`       | the read/write, sharing and admin kits only, no hand-written method                                                                                                                                                                                                          |
-| `pushService`     | `owner("userId")`                            | a service a REST route calls in process (`push-subscription/rest.ts`)                                                                                                                                                                                                        |
+| Service           | Row policy                                   | Shows                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `userService`     | `anyOf(owner("id"), everyone("Read"))`       | public profiles with tiered `fields` (`email`, `serviceAccess` at Admin); grants edited by the admin kit (`grants: true`)                                                                                                                                                                                                                                                                      |
+| `chatService`     | `members({ model: "chatMember", ... })`      | a membership table changed under the sharing kit's rules but one stricter (`membership.ts`: only an Admin changes a member at the caller's own level, where the kit lets peers change peers); `myChats` as a `via` collection whose item is columns only (`Chat.memberCount` is kept by each membership write); the `memberUpdate` event to the chat's roster room (`getChatMembers` joins it) |
+| `messageService`  | `anyOf(inherit({ from: chat }), owner(...))` | `byChat` anchored on the chat; `writes: ["chat"]` keeps `Chat.lastMessageAt` (the `myChats` order); a detached push                                                                                                                                                                                                                                                                            |
+| `documentService` | `jsonAcl("acl", { owner: "ownerId" })`       | the read/write, sharing and admin kits only, no hand-written method                                                                                                                                                                                                                                                                                                                            |
+| `pushService`     | `owner("userId")`                            | a service a REST route calls in process (`push-subscription/rest.ts`)                                                                                                                                                                                                                                                                                                                          |
 
 <!-- ── quickdraw-game:start ── -->
 
@@ -88,7 +91,18 @@ the running sim (`onChanged`).
   every call is `FORBIDDEN`.
 - What a service needs configured at start-up is module state set by each
   root, not constructor arguments: `configurePush` (the push transport),
-  `createGameRuntime` (the sim), `onChanged` (definition edits).
+  `configureUsers` (the server a deleted user's sockets end on).
+  <!-- ── quickdraw-game:start ── -->
+  The game's too: `createGameRuntime` (the sim), `onChanged` (definition
+  edits).
+  <!-- ── quickdraw-game:end ── -->
+- A delete removes first the rows the database would cascade with its row
+  (`onDelete: Cascade`), through the tracked client, in its own transaction
+  (the admin kit's `prepare`, with `transaction: { timeoutMs }` for a large
+  one), so the lists and sockets holding them hear it: a chat's delete its
+  messages and memberships (`deleteChatRows`), a user's delete their rows in
+  every service (`deleteUserRows`), each model listed in the service's
+  `writes`.
 - Background work a handler does not await runs in
   `qd.run(fn, { detached: true })` (see `notifyNewMessage`).
 - A spot where the framework fell short is marked

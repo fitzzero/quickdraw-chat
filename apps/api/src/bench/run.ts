@@ -131,8 +131,8 @@ function sleep(ms: number): Promise<void> {
 }
 
 /** One run: a party's (no server: party.ts), or the server's world. */
-async function executeRun(scenario: Scenario): Promise<RunTraces> {
-  return scenario.party ? await executePartyRun(scenario) : await executeServerRun(scenario);
+function executeRun(scenario: Scenario): Promise<RunTraces> {
+  return scenario.party ? executePartyRun(scenario) : executeServerRun(scenario);
 }
 
 async function executeServerRun(scenario: Scenario): Promise<RunTraces> {
@@ -155,7 +155,7 @@ async function executeServerRun(scenario: Scenario): Promise<RunTraces> {
         port = proxy.port;
       }
       const userId = server.users.get(spec.name);
-      if (!userId) throw new Error(`no user for bot ${spec.name}`);
+      if (userId === undefined || userId === "") throw new Error(`no user for bot ${spec.name}`);
       bots.push(
         new BotClient({
           transport: new SocketTransport(port, userId, spec.name),
@@ -197,13 +197,19 @@ async function benchScenario(name: string, args: CliArgs): Promise<Scorecard> {
   const base = getScenario(name);
   const scenario: Scenario = {
     ...base,
-    ...(args.durationMs ? { durationMs: args.durationMs } : {}),
+    ...(args.durationMs !== undefined && args.durationMs !== 0 && !Number.isNaN(args.durationMs)
+      ? { durationMs: args.durationMs }
+      : {}),
     // the sweep's mode, for the bots the scenario leaves unset
     ...(args.remotes === undefined
       ? {}
       : { clients: base.clients.map((spec) => ({ remotes: args.remotes, ...spec })) }),
   };
-  const meta = { tier: 1 as const, ...gitMeta(), ...(args.label ? { label: args.label } : {}) };
+  const meta = {
+    tier: 1 as const,
+    ...gitMeta(),
+    ...(args.label !== undefined && args.label !== "" ? { label: args.label } : {}),
+  };
 
   const cards: Scorecard[] = [];
   for (let run = 0; run < args.runs; run++) {

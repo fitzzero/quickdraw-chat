@@ -11,8 +11,8 @@ import { qd } from "../../../lib/quickdraw";
 import { FeedbackPanel, NotFound } from "../../../components/feedback";
 
 export default function ChatPage(): React.ReactElement {
-  const params = useParams();
-  const chatId = params.chatId as string;
+  const params = useParams<{ chatId: string }>();
+  const chatId = params.chatId;
   const t = useTranslations("ChatWindow");
 
   // The chat, live: renamed by anyone, it updates; deleted, it is removed

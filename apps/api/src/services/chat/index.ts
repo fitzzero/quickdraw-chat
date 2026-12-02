@@ -5,10 +5,20 @@ import {
   type BaseContext,
   type Principal,
   type RoomLeaveHandler,
+  // ── quickdraw-game:start ──
+  type Presence,
+  // ── quickdraw-game:end ──
 } from "@fitzzero/quickdraw-core/server";
 import type { TrackedTransaction } from "@fitzzero/quickdraw-core/prisma";
 import type { PrismaClient } from "@project/db";
-import { chatContract } from "@project/shared";
+import {
+  chatContract,
+  // ── quickdraw-game:start ──
+  PARTY_WORLD_KIND,
+  gameContract,
+  partyRoom,
+  // ── quickdraw-game:end ──
+} from "@project/shared";
 import type { db as appDb } from "../../db.js";
 import { qd } from "../../quickdraw.js";
 import {
@@ -17,12 +27,12 @@ import {
   isForeignKeyFailure,
   listMembers,
   type MembershipChange,
+  // ── quickdraw-game:start ──
+  joinChat,
+  // ── quickdraw-game:end ──
 } from "./membership.js";
-// ── quickdraw-game:start ──
-import type { Presence } from "@fitzzero/quickdraw-core/server";
-import { PARTY_WORLD_KIND, gameContract, partyRoom } from "@project/shared";
-import { joinChat } from "./membership.js";
-// ── quickdraw-game:end ──
+// A user's delete removes the chats only they are left in, as a chat's delete does
+export { deleteChatRows } from "./membership.js";
 
 type Db = typeof appDb;
 
@@ -146,7 +156,7 @@ const CHAT_DELETE_TIMEOUT_MS = 20_000;
 const chatAdmin = admin.handlers(chatContract, {
   displayName: "Chats",
   prepare: async (call, _ctx, db: TrackedTransaction<PrismaClient>) => {
-    if (call.method === "adminDelete") await deleteChatRows(db, call.id);
+    if (call.method === "adminDelete") await deleteChatRows(db, [call.id]);
   },
   transaction: { timeoutMs: CHAT_DELETE_TIMEOUT_MS },
 });
@@ -216,7 +226,7 @@ export const chatService = qd.defineService(chatContract, {
       handler: async ({ input, db }) => {
         await db.$transaction(
           async (tx) => {
-            await deleteChatRows(tx, input.id);
+            await deleteChatRows(tx, [input.id]);
             await tx.chat.delete({ where: { id: input.id }, select: { id: true } });
           },
           { timeout: CHAT_DELETE_TIMEOUT_MS },

@@ -1,6 +1,7 @@
 // PM2 process definitions for the reaper1-hosted DEV instance (the built
-// "dev-hosted" deploy — real prod deploys to GCP via .github/workflows/
-// deploy.yml). Used from the deploy-managed clone at
+// "dev-hosted" deploy — production deploys through .github/workflows/
+// deploy.yml: the API to Cloud Run, the web app to Vercel). Used from the
+// deploy-managed clone at
 // ~app-quickdraw-chat/apps/quickdraw-chat-dev by telariel's
 // quickdraw-chat-dev-deploy.service:
 //   pm2 startOrReload pm2.config.cjs --only quickdraw-chat-dev-api,quickdraw-chat-dev-web
@@ -49,6 +50,11 @@ module.exports = {
       cwd: path.join(__dirname, "apps/web"),
       script: "node_modules/.bin/next",
       args: `start -H 0.0.0.0 -p ${devEnv.FRONTEND_PORT || 5015}`,
+      // Only the port comes from .env.dev. `next start` serves the build in
+      // apps/web/.next as `next build` left it: the NEXT_PUBLIC_* values (the
+      // API's URL) and the CSP's API origin are baked in then, so .env.dev's
+      // must be in the environment the build runs in, without its
+      // NODE_ENV=development. The API's secrets stay out of this process.
       env: { NODE_ENV: "production" },
       max_memory_restart: "1G",
       time: true,

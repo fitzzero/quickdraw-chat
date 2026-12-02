@@ -1,5 +1,85 @@
 # Changelog
 
+## quickdraw 5.1.5 (2026-12-02)
+
+The template on quickdraw 5.1.5 (`@fitzzero/quickdraw-core`, `-lint` and
+`-skills` at `^5.1.5`), with its chassis aligned for the forks that sync
+from it: the lockfile and the dependency audit, the boot checks, the
+images and the task graph, a user's delete, the lint gates, and the agent
+rules. `docs/template-chassis.md` is the checklist a fork syncs by.
+
+For the deploy:
+
+- A migration adds an index on `messages.user_id`
+  (`20261202100000_message_user_index`); `db:migrate:deploy` applies it.
+- Under any `NODE_ENV` but `development` or `test` (unset and `staging`
+  included) the API needs production's settings, and `TRUST_PROXY=true`
+  refuses to boot.
+- Both images run as `node` (uid 1000). The web image takes its
+  `NEXT_PUBLIC_*` values as build arguments and refuses to build without
+  `NEXT_PUBLIC_API_URL`.
+
+### Changed
+
+- **The lockfile and the dependency audit.** Each dependency is at its
+  newest release inside its range (bun 1.3.10): `bun audit` falls from 173
+  advisories to two, which `bun run audit` (`scripts/audit.sh`) ignores,
+  each with its reason and its exit. Root `overrides` lift `ws`,
+  `tinypool`, `effect` and `glob` onto patched releases. CI blocks on the
+  audit and pins TruffleHog by commit and image version, and every deploy
+  runs the secret scan.
+- **quickdraw 5.1.5, the boot and the origins.** `initQuickdraw` takes
+  `defaultKinds: ["user", "agent"]`, so a machine kind a fork adds stays
+  out of every service until one names it. The socket rate limit keys by
+  principal: one budget for a user across their tabs, none for an agent.
+  GitHub signs in (`github.optional`), and the push renewal route takes
+  `tokenPrecedence: "bearer-first"`. `boot.test.ts` starts the API to pin
+  every refusal to boot. `init-fork.sh` swaps the template's deploy values
+  for placeholders, so no fork grants the template's author Admin. A
+  signed-out visitor of the admin screens is asked to sign in, and the
+  error boundary sits inside the providers it reads.
+- **The images and the task graph.** Both Dockerfiles prune with turbo,
+  install the pruned lockfile frozen and run on a clean `node:24-alpine`,
+  with a health check on the port the server listens on; CI's `images`
+  job builds and starts both. `@project/db`'s build waits for
+  `db:generate`, `bun run test` is `turbo test:unit test:int`, and
+  Playwright is 1.64.1, the version the pod prebake installs.
+- **A user's delete tells everyone who held their rows.**
+  `userService.adminDelete` first removes the user's rows in every
+  service through the tracked client (`deleteUserRows`): the chats only
+  they were in, their memberships, messages, documents and push
+  subscriptions, and the game's scores and parties. It pages through
+  every chat they are in, and a chat they were the Admin of that is left
+  without one gets one.
+  Then it ends the user's open sockets (`configureUsers`). Every method of
+  every service has an access matrix case (89 of 89).
+- **knip and type-aware lint.** `bun run knip`, a CI step, finds no unused
+  file, export or dependency: zero-caller modules, dead translation keys
+  and unused dependencies are out. oxlint runs with type information
+  (`oxlint-tsgolint`), `import/no-cycle` and `import/no-duplicates` are
+  errors, and `prefer-nullish-coalescing` leaves primitives alone
+  (`ignorePrimitives`), so `lint:fix` never turns an empty-string check
+  into `??`.
+- **Agent context and the forks' seams.** Every rules file in
+  `.claude/rules/` loads only for the paths it names: the game's rules
+  and the security rules loaded in every session before. `AGENTS.md`
+  points other agents at `CLAUDE.md`. The game's references a game-less
+  fork kept (the sign-in's and the services list's comments, the schema,
+  the docs) are inside the game's markers now, its strip deletes what
+  only the game used (`ttl-cache.ts`, `playwright:install`), and
+  `init-fork.sh` runs knip on a carve-out. `docs/template-chassis.md` has the command
+  that compares a fork with the template, and which files must match.
+- **The docs say what runs now.** `DEPLOYMENT.md` gives
+  `GET /auth/providers` its own rate limit (60 a minute), shows how to
+  record calls and collection reads with OpenTelemetry (`otelOnCall`,
+  `otelOnCollectionRead`), and points a 4.x upgrade at the codemod and its
+  guide, keeping only the operator's check of the accounts 4.x linked.
+  The Conveyor docs describe the bake this repo runs (a local bake beside
+  a PostgreSQL sidecar, pods that boot on the baked checkout) and the
+  `prepare` script that links the skills, and `docs/conveyor-tags.md`
+  lists the project's service tags. The netcode loop works on branches
+  from `dev`, never in a worktree.
+
 ## quickdraw 5.1.4 (2026-10-26)
 
 The template on quickdraw 5.1.4 (`@fitzzero/quickdraw-core`, `-lint` and
@@ -92,7 +172,11 @@ baselines stay (`docs/netcode-rd/LEDGER.md`).
   admin kit, `writes` on four other services' models, and the chats'
   `lastMessageAt` and `memberCount` kept right. It is its own change.
 
-## Unreleased
+## The input queue's coasts and the bench's proxy (2026-10-25)
+
+Written before the TypeScript game client (`apps/web/src/game/`, PixiJS)
+replaced Godot later that day: the Godot client and the web's `index.pck`
+named below are gone since.
 
 ### Fixed
 

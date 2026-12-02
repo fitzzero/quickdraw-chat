@@ -3,4 +3,6 @@
 # running this repo's formatter, so checking them fails every human commit.
 .devcontainer/conveyor/
 .github/workflows/conveyor-prebake.yml
+# Hand-written, but a shape illustration of the generated workflow above,
+# kept in that workflow's layout
 docs/examples/conveyor-prebake.yml
