@@ -31,7 +31,7 @@ and `eslint-plugin-project/`), in two layers:
    `quickdraw/require-describe` is raised from the base's warning to an
    error, so a contract member without a `describe` fails lint;
    `import/no-cycle` and `import/no-duplicates` are on; the web app's logic
-   (its `.ts` files: hooks, the game client, `lib/`) keeps the size budgets
+   (its `.ts` files: the hooks, `lib/` and the like) keeps the size budgets
    the base lifts for the app; and `typescript/prefer-nullish-coalescing`
    checks objects only (below).
 

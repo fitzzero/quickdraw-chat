@@ -7,7 +7,7 @@
  *
  *   node scripts/strip-storybook.mjs
  *
- * Two mechanisms (mirrors scripts/strip-game.mjs):
+ * Two mechanisms:
  * 1. Delete storybook-only paths outright, including every co-located
  *    *.stories.tsx file.
  * 2. Strip marked blocks from shared files — every storybook insertion into
@@ -16,9 +16,11 @@
  *    (any comment syntax). JSON files that can't carry comments
  *    (package.json, turbo.json, .oxlintrc.json) get targeted key removal.
  *
+ * ── quickdraw-game:start ──
  * Composes with the game carve-out: init-fork.sh runs strip-game first, so
  * its wholesale deletion of game component folders removes their stories
  * before this script's leftover gate runs.
+ * ── quickdraw-game:end ──
  *
  * Self-deletes on success.
  */
@@ -44,8 +46,7 @@ const DELETE_PATHS = [
 ];
 
 for (const path of DELETE_PATHS) {
-  // lstat, not exists: a dangling symlink (a skill link before install) is
-  // there to delete too
+  // lstat, not exists: a dangling symlink is there to delete too
   if (lstatSync(path, { throwIfNoEntry: false }) !== undefined) {
     rmSync(path, { recursive: true, force: true });
     console.log(`  deleted ${path}`);

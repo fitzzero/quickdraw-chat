@@ -4,6 +4,7 @@ paths:
   - "apps/api/src/index.ts"
   - "apps/api/src/quickdraw.ts"
   - "apps/api/src/mcp-server.ts"
+  - "packages/shared/src/index.ts"
   - "packages/shared/src/contracts/**/*"
   - "packages/shared/src/types/**/*"
 ---

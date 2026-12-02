@@ -7,6 +7,7 @@ paths:
   - "apps/**/__budgets__/**/*"
   - "apps/**/__access__/**/*"
   - "packages/db/src/testing.ts"
+  - "**/vitest*.config.ts"
 ---
 
 # Testing Patterns

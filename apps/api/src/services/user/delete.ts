@@ -21,22 +21,28 @@ import { PARTY_WORLD_KIND } from "@project/shared";
  */
 export const USER_DELETE_TIMEOUT_MS = 20_000;
 
-/** How many of the chats a deleted user is an Admin of one step looks after. */
-const ADMINISTERED_CHATS_PAGE = 1_000;
+/** How many of a deleted user's chats one step looks after. */
+const CHATS_PAGE = 1_000;
 
 type Tx = TrackedTransaction<PrismaClient>;
 
+/** One of the user's memberships: the chat, and their level there. */
+interface Membership {
+  readonly chatId: string;
+  readonly level: string;
+}
+
 /**
- * In one page of the chats the user is an Admin of, which chats go
- * (`alone`: nobody else is left) and which members become Admin
- * (`promote`: membership ids). `others` holds every other member's level
- * in those chats, one row per chat and level, with the first to join: in a
- * chat whose other members hold no Admin, the member who joined first at
- * the highest level left (Moderate, else Read) becomes its Admin, so no
- * chat is left without one. A chat in `kept` stays as it is.
+ * In one page of the user's chats, which chats go (`alone`: nobody else is
+ * left) and which members become Admin (`promote`: membership ids).
+ * `others` holds every other member's level in those chats, one row per
+ * chat and level, with the first to join: in a chat the user was an Admin
+ * of whose other members hold no Admin, the member who joined first at the
+ * highest level left (Moderate, else Read) becomes its Admin, so no chat is
+ * left without one. A chat in `kept` stays as it is.
  */
 function successors(
-  chatIds: readonly string[],
+  chats: readonly Membership[],
   others: readonly { chatId: string; level: string; _min: { id: string | null } }[],
   kept: ReadonlySet<string>,
 ): { readonly alone: string[]; readonly promote: string[] } {
@@ -48,12 +54,12 @@ function successors(
   }
   const alone: string[] = [];
   const promote: string[] = [];
-  for (const chatId of chatIds) {
+  for (const { chatId, level } of chats) {
     if (kept.has(chatId)) continue;
     const ofChat = levels.get(chatId);
     if (ofChat === undefined) {
       alone.push(chatId);
-    } else if (!ofChat.has("Admin")) {
+    } else if (level === "Admin" && !ofChat.has("Admin")) {
       const first = ofChat.get("Moderate") ?? ofChat.get("Read");
       if (first !== undefined && first !== null) promote.push(first);
     }
@@ -62,21 +68,17 @@ function successors(
 }
 
 /**
- * One page of the chats the user is an Admin of (see `successors`). The
- * user is counted out of them first (`Chat.memberCount`), which holds their
- * rows until the delete commits: a leave or a removal running at the same
- * time (SERIALIZABLE, and each writes the count) waits for it or fails with
- * CONFLICT, so the read of who is left sees every change committed before.
- * A change of level writes no count and is not held back: an Admin who
- * steps down at that moment can still leave a chat without one, for a
- * service-wide Admin to mend.
+ * One page of the user's chats (see `successors`). The user is counted out
+ * of them first (`Chat.memberCount`, so the lists holding each hear the new
+ * count), which holds their rows until the delete commits: a leave or a
+ * removal running at the same time (SERIALIZABLE, and each writes the
+ * count) waits for it or fails with CONFLICT, so the read of who is left
+ * sees every change committed before. A change of level writes no count and
+ * is not held back: an Admin who steps down at that moment can still leave
+ * a chat without one, for a service-wide Admin to mend.
  */
-async function leaveAdministered(
-  tx: Tx,
-  userId: string,
-  chatIds: readonly string[],
-): Promise<void> {
-  const ids = [...chatIds];
+async function leaveChats(tx: Tx, userId: string, chats: readonly Membership[]): Promise<void> {
+  const ids = chats.map((chat) => chat.chatId);
   await tx.chat.updateMany({ where: { id: { in: ids } }, data: { memberCount: { decrement: 1 } } });
   await tx.chatMember.deleteMany({ where: { userId, chatId: { in: ids } } });
   // membership ids are cuids, which sort by creation: the smallest is the first to join
@@ -94,7 +96,7 @@ async function leaveAdministered(
     if (world.chatId !== null) kept.add(world.chatId);
   }
   // ── quickdraw-game:end ──
-  const { alone, promote } = successors(ids, others, kept);
+  const { alone, promote } = successors(chats, others, kept);
   if (alone.length > 0) {
     await deleteChatRows(tx, alone);
     await tx.chat.deleteMany({ where: { id: { in: alone } } });
@@ -108,16 +110,16 @@ async function leaveAdministered(
  * Removes a user's rows from every service, for a delete of the user that
  * follows in the same transaction (the users service's `prepare`):
  *
- * 1. the chats they are an Admin of, a page at a time (`leaveAdministered`):
- *    one they alone are left in goes, with its messages and memberships,
- *    and one they leave without an Admin gets one;
- * 2. their messages, each chat whose latest activity was one of them moving
- *    back to the latest message left (`rewindChatActivity`);
- * 3. their other memberships: each chat counts them out
- *    (`Chat.memberCount`), so the lists holding it hear the new count;
- * 4. their documents and push subscriptions;
+ * 1. their chats, a page at a time (`leaveChats`): each counts them out
+ *    (`Chat.memberCount`), one nobody else is left in goes, with its
+ *    messages and memberships, and one they were the Admin of that is left
+ *    without one gets one;
+ * 2. their messages in the chats left, each chat whose latest activity was
+ *    one of them moving back to the latest message left
+ *    (`rewindChatActivity`);
+ * 3. their documents and push subscriptions;
  * ── quickdraw-game:start ──
- * 5. their game scores, and the parties they host, which end.
+ * 4. their game scores, and the parties they host, which end.
  * ── quickdraw-game:end ──
  *
  * The `users_count_out_of_chats` trigger (migration
@@ -126,23 +128,18 @@ async function leaveAdministered(
  */
 export async function deleteUserRows(tx: Tx, userId: string): Promise<void> {
   // a savepoint of the delete's transaction: each page takes the user's
-  // Admin memberships it looks after, so the next read finds the rest
+  // memberships it looks after, so the next read finds the rest
   await tx.$transaction(async (inner) => {
-    let found = ADMINISTERED_CHATS_PAGE;
-    while (found === ADMINISTERED_CHATS_PAGE) {
+    let found = CHATS_PAGE;
+    while (found === CHATS_PAGE) {
       const page = await inner.chatMember.findMany({
-        where: { userId, level: "Admin" },
+        where: { userId },
         orderBy: { chatId: "asc" },
-        select: { chatId: true },
-        take: ADMINISTERED_CHATS_PAGE,
+        select: { chatId: true, level: true },
+        take: CHATS_PAGE,
       });
       found = page.length;
-      if (found > 0)
-        await leaveAdministered(
-          inner,
-          userId,
-          page.map((row) => row.chatId),
-        );
+      if (found > 0) await leaveChats(inner, userId, page);
     }
   });
 
@@ -161,12 +158,6 @@ export async function deleteUserRows(tx: Tx, userId: string): Promise<void> {
       ),
     ),
   );
-
-  await tx.chat.updateMany({
-    where: { members: { some: { userId } } },
-    data: { memberCount: { decrement: 1 } },
-  });
-  await tx.chatMember.deleteMany({ where: { userId } });
 
   await tx.document.deleteMany({ where: { ownerId: userId } });
   await tx.pushSubscription.deleteMany({ where: { userId } });

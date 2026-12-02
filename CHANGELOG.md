@@ -49,7 +49,8 @@ For the deploy:
   service through the tracked client (`deleteUserRows`): the chats only
   they were in, their memberships, messages, documents and push
   subscriptions, and the game's scores and parties. It pages through
-  every chat they administer, and a chat left without an Admin gets one.
+  every chat they are in, and a chat they were the Admin of that is left
+  without one gets one.
   Then it ends the user's open sockets (`configureUsers`). Every method of
   every service has an access matrix case (89 of 89).
 - **knip and type-aware lint.** `bun run knip`, a CI step, finds no unused
@@ -62,20 +63,22 @@ For the deploy:
 - **Agent context and the forks' seams.** Every rules file in
   `.claude/rules/` loads only for the paths it names: the game's rules
   and the security rules loaded in every session before. `AGENTS.md`
-  points other agents at `CLAUDE.md`. The game's references outside its
-  markers are inside them now, the game's strip deletes what only the
-  game used (`ttl-cache.ts`, `playwright:install`), and `init-fork.sh`
-  runs knip on a carve-out. `docs/template-chassis.md` has the command
+  points other agents at `CLAUDE.md`. The game's references a game-less
+  fork kept (the sign-in's and the services list's comments, the schema,
+  the docs) are inside the game's markers now, its strip deletes what
+  only the game used (`ttl-cache.ts`, `playwright:install`), and
+  `init-fork.sh` runs knip on a carve-out. `docs/template-chassis.md` has the command
   that compares a fork with the template, and which files must match.
 - **The docs say what runs now.** `DEPLOYMENT.md` gives
   `GET /auth/providers` its own rate limit (60 a minute), shows how to
   record calls and collection reads with OpenTelemetry (`otelOnCall`,
   `otelOnCollectionRead`), and points a 4.x upgrade at the codemod and its
-  guide in place of 50 lines of SQL. The Conveyor docs describe the bake
-  this repo runs (a local bake beside a PostgreSQL sidecar, pods that boot
-  on the baked checkout) and the `prepare` script that links the skills,
-  and `docs/conveyor-tags.md` lists the project's service tags. The
-  netcode loop works on branches from `dev`, never in a worktree.
+  guide, keeping only the operator's check of the accounts 4.x linked.
+  The Conveyor docs describe the bake this repo runs (a local bake beside
+  a PostgreSQL sidecar, pods that boot on the baked checkout) and the
+  `prepare` script that links the skills, and `docs/conveyor-tags.md`
+  lists the project's service tags. The netcode loop works on branches
+  from `dev`, never in a worktree.
 
 ## quickdraw 5.1.4 (2026-10-26)
 

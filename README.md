@@ -393,7 +393,7 @@ Real env vars (e.g. CI) always take precedence.
 - **Mock OAuth (dev only)**: `ENABLE_MOCK_OAUTH=true` (default in `.env.infra`)
   serves a real OAuth code flow from the API itself with a seeded-user picker.
   Refused in production (the API will not boot with the flag set).
-- **Google / Discord OAuth**: set the client id and secret in `.env.local`;
+- **Google / Discord / GitHub OAuth**: set the client id and secret in `.env.local`;
 a provider without credentials is left out, and one with only its id or only
 its secret refuses to boot.
 <!-- ── quickdraw-game:start ── -->

@@ -7,7 +7,9 @@ paths:
   - ".env*"
   - "DEPLOYMENT.md"
   - "scripts/audit.sh"
+  - "scripts/load-env.sh"
   - "package.json"
+  - "renovate.json"
 ---
 
 # Security

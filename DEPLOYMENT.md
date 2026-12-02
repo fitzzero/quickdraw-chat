@@ -264,9 +264,9 @@ service worker's push renewal answers it 403 from any other page.
 ## Option 2: Docker Compose (self-hosted)
 
 Both apps ship Dockerfiles (`apps/api/Dockerfile`, `apps/web/Dockerfile`):
-bun prunes, installs and builds, and the image that runs is a clean
-`node:24-alpine` as its `node` user (uid 1000), with no bun inside and a
-health check on the port it listens on. The web image refuses to build
+turbo prunes the workspace, bun installs it and turbo builds it, and the
+image that runs is a clean `node:24-alpine` as its `node` user (uid 1000),
+with no bun inside and a health check on the port it listens on. The web image refuses to build
 without `NEXT_PUBLIC_API_URL`; the API image takes an optional
 `BUILD_VERSION`, which `GET /api` answers (the deploy workflow passes the
 commit). CI's `images` job builds both on every pull request and starts
@@ -388,6 +388,31 @@ A 4.x database takes this repo's migrations (`packages/db/prisma/migrations`):
 `auth_route_sessions` ends every session, and after `user_email_verified` an
 `ADMIN_EMAILS` admin holds Admin again once a sign-in provider has verified
 their address.
+
+Neither the migrations nor `MIGRATION.md` check the accounts 4.x linked: it
+linked a sign-in to the user holding its address whether or not the provider
+verified it. Once, before the admins sign in again:
+
+1. Check which provider accounts can sign in to each `ADMIN_EMAILS` user,
+   and delete any that is not the admin's own:
+
+   ```sql
+   SELECT u.id AS user_id, u.email, a.id AS account_id, a.provider,
+          a.provider_account_id, a.created_at
+   FROM users u JOIN accounts a ON a.user_id = u.id
+   WHERE lower(u.email) IN ('you@your-domain.com');
+   -- DELETE FROM accounts WHERE id = '<account_id>';
+   ```
+
+2. Have each admin sign in with a provider that verifies their address. If
+   the sign-in is refused (the log says "its verified email is held by a
+   user no provider verified it for"), another user claimed the address
+   unverified: give that user another address, or delete it, then sign in
+   again:
+
+   ```sql
+   UPDATE users SET email = id || '@unclaimed.local' WHERE id = '<user_id>';
+   ```
 
 ---
 

@@ -360,12 +360,13 @@ describe("UserService delete (adminDelete): the user's rows in every service go 
     const shared = await createTestChat({
       members: [{ userId: ann.id }, { userId: doomed.id, level: "Admin" }, { userId: bo.id }],
     });
-    // a member below Admin only leaves, even a chat's last member (the
-    // game's world chat has no Admin)
+    // a member below Admin only leaves
     const joined = await createTestChat({
       members: [{ userId: ann.id }, { userId: doomed.id, level: "Read" }],
     });
+    // nobody else, whatever their level there: the chat goes too
     const lounge = await createTestChat({ members: [{ userId: doomed.id, level: "Read" }] });
+    await createTestMessage({ chatId: lounge.id, userId: doomed.id });
 
     await deleteUser(doomed.id);
 
@@ -384,18 +385,23 @@ describe("UserService delete (adminDelete): the user's rows in every service go 
       count: 2,
     });
     expect(await membersOf(joined.id)).toEqual({ levels: { [ann.id]: "Admin" }, count: 1 });
-    expect(await membersOf(lounge.id)).toEqual({ levels: {}, count: 0 });
+    expect(await membersOf(lounge.id)).toBeNull();
+    expect(await testPrisma.message.count({ where: { chatId: lounge.id } })).toBe(0);
   });
 
-  it("looks after every chat they are an Admin of, past the first page of them", async () => {
+  it("looks after every chat they are in, past the first page of them", async () => {
     const [doomed, ann] = await Promise.all([createTestUser(), createTestUser()]);
-    // a page of chats only they are in (1,000), and one more
+    // a page of chats only they are in (1,000), and one more, at either level
     const lone = await testPrisma.chat.createManyAndReturn({
       data: Array.from({ length: 1_001 }, (_, i) => ({ title: `Alone ${i}`, memberCount: 1 })),
       select: { id: true },
     });
     await testPrisma.chatMember.createMany({
-      data: lone.map((chat) => ({ chatId: chat.id, userId: doomed.id, level: "Admin" })),
+      data: lone.map((chat, i) => ({
+        chatId: chat.id,
+        userId: doomed.id,
+        level: i % 2 === 0 ? "Admin" : "Read",
+      })),
     });
     // and one they share with a Read member, made last
     const shared = await createTestChat({
@@ -414,15 +420,17 @@ describe("UserService delete (adminDelete): the user's rows in every service go 
   it("keeps a game world's chat, and makes nobody its Admin", async () => {
     const [doomed, ann] = await Promise.all([createTestUser(), createTestUser()]);
     // a service-wide Admin made them the Admin of two worlds' chats: one
-    // with a Read member, one they alone are in
+    // with a Read member, one they alone are in; and they alone joined a third
     const talked = await createTestChat({
       members: [{ userId: doomed.id }, { userId: ann.id, level: "Read" }],
     });
     const quiet = await createTestChat({ members: [{ userId: doomed.id }] });
+    const lobby = await createTestChat({ members: [{ userId: doomed.id, level: "Read" }] });
     await testPrisma.gameWorld.createMany({
       data: [
         { slug: "talked", name: "Talked", chatId: talked.id },
         { slug: "quiet", name: "Quiet", chatId: quiet.id },
+        { slug: "lobby", name: "Lobby", chatId: lobby.id },
       ],
     });
 
@@ -430,6 +438,7 @@ describe("UserService delete (adminDelete): the user's rows in every service go 
 
     expect(await membersOf(talked.id)).toEqual({ levels: { [ann.id]: "Read" }, count: 1 });
     expect(await membersOf(quiet.id)).toEqual({ levels: {}, count: 0 });
+    expect(await membersOf(lobby.id)).toEqual({ levels: {}, count: 0 });
   });
   // ── quickdraw-game:end ──
 

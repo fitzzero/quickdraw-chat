@@ -74,8 +74,7 @@ const DELETE_PATHS = [
 ];
 
 for (const path of DELETE_PATHS) {
-  // lstat, not exists: a dangling symlink (a skill link before install) is
-  // there to delete too
+  // lstat, not exists: a dangling symlink is there to delete too
   if (lstatSync(path, { throwIfNoEntry: false }) !== undefined) {
     rmSync(path, { recursive: true, force: true });
     console.log(`  deleted ${path}`);
@@ -197,7 +196,7 @@ editJson("apps/web/src/messages/en.json", (data) => {
     data.Landing.subtitle =
       "Typed realtime services, access policies on every row, and a full auth suite — already wired together. Fork it and build the interesting part.";
     data.Landing.featAuthDesc =
-      "Google & Discord OAuth, revocable sessions, and a mock OAuth flow so local dev never needs real credentials.";
+      "Google, Discord & GitHub OAuth, revocable sessions, and a mock OAuth flow so local dev never needs real credentials.";
     data.Landing.featAuthDetail =
       "quickdraw's auth routes kit: sessions are JWTs naming revocable database rows, carried in an httpOnly cookie — the same credential authenticates every socket, HTTP call and REST route. The mock OAuth provider runs a genuine code flow against seeded users and refuses to run in production.";
     data.Landing.featAdminDesc =

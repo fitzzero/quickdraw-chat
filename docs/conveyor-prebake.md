@@ -87,8 +87,8 @@ for the import (the import step's errors name the sudoers grant).
    pushes, or imports into the runner's cluster when it bakes locally.
 4. Conveyor's webhook sees the run complete and records the images.
 5. New pods, and codespaces on the compose flavor, boot from the baked images
-   with the dependencies installed: a pod's Start Command only catches up with
-   its branch.
+   with the dependencies installed: a pod's Start Command catches them up
+   with its branch, then readies the database and starts the dev stack.
 
 The v1 (features) devcontainer works with or without a bake (it installs the
 toolchain at boot), so enabling this is safe at any point.

@@ -19,7 +19,11 @@ baking. This guide links to it rather than repeating it.
    git add -A && git commit -m 'chore: initialize from template' && git push
    ```
 
+   <!-- ── quickdraw-game:start ── -->
+
    Add `--without-game` to strip the game foundation at the same time.
+
+   <!-- ── quickdraw-game:end ── -->
 
 ## 2. Choose where agents run
 
