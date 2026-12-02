@@ -5,7 +5,7 @@ import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { describeAccessMatrix, expectBudget } from "@fitzzero/quickdraw-core/testing";
 import { testPrisma, resetDatabase, seedTestUsers } from "@project/db/testing";
 import { documentService } from "../../services/document/index.js";
-import { startTestApp, subscribeEntity, user, type ApiTestApp } from "../utils/app.js";
+import { agent, startTestApp, subscribeEntity, user, type ApiTestApp } from "../utils/app.js";
 import { createTestUser } from "../factories/user-factory.js";
 
 type Users = Awaited<ReturnType<typeof seedTestUsers>>;
@@ -315,6 +315,40 @@ describe("DocumentService access matrix", () => {
         },
         { method: "delete", input: { id: toDelete.id }, allow: ["owner"] },
         { method: "adminList", input: {}, allow: [] },
+      ],
+    });
+  });
+
+  it("opens the admin screens to a service-wide Admin, a person or an agent acting for one", async () => {
+    const [ownerUser, docAdmin] = await Promise.all([createTestUser(), createTestUser()]);
+    const grants = { documentService: "Admin" } as const;
+    const owner = as(ownerUser.id);
+    const doc = await owner.documentService.create({ title: "Admin screens" });
+    /** A document of its own, for one cell that deletes it. */
+    const doomed = async (): Promise<{ id: string }> => ({
+      id: (await owner.documentService.create({ title: "Gone" })).id,
+    });
+
+    await describeAccessMatrix(app, {
+      service: documentService,
+      principals: {
+        docAdmin: { ...user(docAdmin.id), serviceAccess: grants },
+        agentAdmin: { ...agent(docAdmin.id), serviceAccess: grants },
+        // the document's owner (Admin on its row), without the service-wide grant
+        owner: user(ownerUser.id),
+      },
+      cases: [
+        { method: "adminList", input: {}, allow: ["docAdmin", "agentAdmin"] },
+        { method: "adminGet", input: { id: doc.id }, allow: ["docAdmin", "agentAdmin"] },
+        {
+          method: "adminUpdate",
+          input: { id: doc.id, data: { title: "Renamed there" } },
+          allow: ["docAdmin", "agentAdmin"],
+        },
+        { method: "adminDelete", input: doomed, allow: ["docAdmin", "agentAdmin"] },
+        { method: "adminMeta", input: {}, allow: ["docAdmin", "agentAdmin"] },
+        { method: "adminSubscribers", input: { id: doc.id }, allow: ["docAdmin", "agentAdmin"] },
+        { method: "adminReemit", input: { id: doc.id }, allow: ["docAdmin", "agentAdmin"] },
       ],
     });
   });

@@ -22,9 +22,10 @@ import { qd } from "./quickdraw.js";
 import { serviceNames, services } from "./services/index.js";
 import { configurePush } from "./services/push-subscription/index.js";
 import { registerPushRoutes } from "./services/push-subscription/rest.js";
+import { configureUsers } from "./services/user/index.js";
 import { configureLogger, logger } from "./utils/logger.js";
 // ── quickdraw-game:start ──
-import { DEFINITION_TYPES, SNAKE_TUNABLES_KEY } from "@project/shared";
+import { DEFAULT_TUNABLES, DEFINITION_TYPES, SNAKE_TUNABLES_KEY } from "@project/shared";
 import { registerDiscordActivityRoutes } from "./auth/discord-activity.js";
 import { onChanged } from "./services/definition/index.js";
 import {
@@ -202,6 +203,12 @@ const server = qd.createServer({
   // ── quickdraw-game:end ──
 });
 
+// A user the admin screens delete loses their open sockets: their sessions
+// went with them
+configureUsers({
+  disconnectUser: (userId) => server.access.disconnectUser(userId, { reason: "user deleted" }),
+});
+
 // Service-worker resubscribe endpoint (REST: SWs have no socket) — rare,
 // authenticated traffic, so the auth limiter budget fits
 app.use("/api/push", createAuthLimiter());
@@ -215,10 +222,13 @@ const game = createGameRuntime(db, { tunables: await loadSnakeTunables(prisma) }
 // leaderboard to the world's room
 game.loop.start();
 
-// Admin edits to the snake tunables hot-reload the running sim
+// Admin edits to the snake tunables hot-reload the running sim; a deleted or
+// disabled row puts the defaults back, as the next start would
 onChanged((definition) => {
   if (definition.type === DEFINITION_TYPES.tunables && definition.key === SNAKE_TUNABLES_KEY) {
-    game.sim.applyTunables(snakeTunablesOf(definition.data));
+    game.sim.applyTunables(
+      definition.data === null ? DEFAULT_TUNABLES : snakeTunablesOf(definition.data),
+    );
     logger.info("Applied updated snake tunables from definition edit");
   }
 });

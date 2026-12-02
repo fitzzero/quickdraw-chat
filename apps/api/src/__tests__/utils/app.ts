@@ -21,6 +21,7 @@ import { createGrantsLoader } from "../../auth/grants.js";
 import { agentPrincipal, userPrincipal, type AppPrincipal } from "../../quickdraw.js";
 import { serviceNames, services } from "../../services/index.js";
 import { configurePush, type PushServiceOptions } from "../../services/push-subscription/index.js";
+import { configureUsers } from "../../services/user/index.js";
 // ── quickdraw-game:start ──
 import { createGameRuntime } from "../../services/game/runtime.js";
 // ── quickdraw-game:end ──
@@ -67,6 +68,8 @@ export async function startTestApp(options: StartOptions = {}): Promise<ApiTestA
     peers: true,
     // ── quickdraw-game:end ──
   });
+  // a deleted user's open sockets end, as in production
+  configureUsers({ disconnectUser: (userId) => app.server.access.disconnectUser(userId) });
   // ── quickdraw-game:start ──
   // Fixed seed for deterministic spawns; NPCs off (tests assert exact player
   // sets); the loop is never started (tests drive loop.tickOnce())

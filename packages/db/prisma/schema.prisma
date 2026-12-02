@@ -118,9 +118,12 @@ model Chat {
   // How many members (ChatMember rows) the chat has: what the `myChats` item
   // shows, so a list never reads a chat's members. Kept by each membership
   // write, in its transaction, through the tracked client (the lists holding
-  // the chat get the new count); a deleted user's memberships, which the
-  // database cascades, are counted out by a trigger (migration
-  // 20261004200100_chat_member_count).
+  // the chat get the new count), a user's delete included: it counts the
+  // user out of their chats first (apps/api/src/services/user/delete.ts).
+  // A trigger (migration 20261004200100_chat_member_count) still counts out
+  // the memberships the database cascades when a user row goes some other
+  // way (a script, the database itself); after the service's delete it
+  // finds none.
   memberCount Int @default(0) @map("member_count")
 
   createdAt DateTime @default(now()) @map("created_at")

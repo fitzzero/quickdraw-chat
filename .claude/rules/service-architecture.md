@@ -88,7 +88,15 @@ the running sim (`onChanged`).
   every call is `FORBIDDEN`.
 - What a service needs configured at start-up is module state set by each
   root, not constructor arguments: `configurePush` (the push transport),
+  `configureUsers` (the server a deleted user's sockets end on),
   `createGameRuntime` (the sim), `onChanged` (definition edits).
+- A delete removes first the rows the database would cascade with its row
+  (`onDelete: Cascade`), through the tracked client, in its own transaction
+  (the admin kit's `prepare`, with `transaction: { timeoutMs }` for a large
+  one), so the lists and sockets holding them hear it: a chat's delete its
+  messages and memberships (`deleteChatRows`), a user's delete their rows in
+  every service (`deleteUserRows`), each model listed in the service's
+  `writes`.
 - Background work a handler does not await runs in
   `qd.run(fn, { detached: true })` (see `notifyNewMessage`).
 - A spot where the framework fell short is marked

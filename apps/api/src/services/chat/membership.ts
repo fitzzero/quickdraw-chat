@@ -167,17 +167,18 @@ async function removeMember(
 }
 
 /**
- * Deletes a chat's messages and memberships, for a delete of the chat that
+ * Deletes chats' messages and memberships, for a delete of the chats that
  * follows in the same transaction: the database would cascade them
  * untracked, and a socket holding one of the messages would never hear it
- * is gone. It leaves the chat's `memberCount`, which goes with the chat.
+ * is gone. It leaves each chat's `memberCount`, which goes with the chat.
  */
 export async function deleteChatRows(
   tx: TrackedTransaction<PrismaClient>,
-  chatId: string,
+  chatIds: readonly string[],
 ): Promise<void> {
-  await tx.message.deleteMany({ where: { chatId } });
-  await tx.chatMember.deleteMany({ where: { chatId } });
+  if (chatIds.length === 0) return;
+  await tx.message.deleteMany({ where: { chatId: { in: [...chatIds] } } });
+  await tx.chatMember.deleteMany({ where: { chatId: { in: [...chatIds] } } });
 }
 
 /**

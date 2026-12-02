@@ -242,6 +242,15 @@ describe("GameService access matrix", () => {
         { method: "getMyBest", input: WORLD, allow: ["player", "gameAdmin"] },
         { method: "leaveGame", input: WORLD, allow: ["player", "gameAdmin"] },
         { method: "adminList", input: {}, allow: ["gameAdmin"] },
+        { method: "adminGet", input: { id: GLOBAL_WORLD_ID }, allow: ["gameAdmin"] },
+        {
+          method: "adminUpdate",
+          input: { id: GLOBAL_WORLD_ID, data: { name: "Snake (renamed in the matrix)" } },
+          allow: ["gameAdmin"],
+        },
+        { method: "adminMeta", input: {}, allow: ["gameAdmin"] },
+        { method: "adminSubscribers", input: { id: GLOBAL_WORLD_ID }, allow: ["gameAdmin"] },
+        { method: "adminReemit", input: { id: GLOBAL_WORLD_ID }, allow: ["gameAdmin"] },
       ],
     });
   });
@@ -317,6 +326,24 @@ describe("GameService spectating and scores", () => {
     });
     // the model the flush wrote, which the score queries' narrowed watch names
     expect(data.models).toEqual(["gameScore"]);
+  });
+
+  it("a user's delete removes their score, which changes the topic the score queries watch", async () => {
+    const doomed = await createTestUser();
+    await testPrisma.gameScore.create({
+      data: { worldId: GLOBAL_WORLD_ID, userId: doomed.id, bestLength: 30 },
+    });
+    const watcher = await topicWatcher();
+
+    await as(users.admin.id).userService.adminDelete({ id: doomed.id });
+
+    const { data } = await app.frames.waitFor({
+      event: "qd:changed",
+      socketId: watcher.socket.id,
+      where: ({ data: changed }) => changed.models?.includes("gameScore") === true,
+    });
+    expect(data.models).toContain("gameScore");
+    expect(await testPrisma.gameScore.count({ where: { userId: doomed.id } })).toBe(0);
   });
 
   it("an edit of a world row changes the topic for the world, which the score queries skip", async () => {

@@ -72,7 +72,10 @@ closed) is the linked `quickdraw-access.md`.
   any other field is `VALIDATION`, and the forms show it read-only.
   Messages and documents have no `adminCreate`. Only a person manages a
   user there (`kinds: ["user"]` on `userService`'s admin writes, grants
-  included): an agent acting for an admin is refused. An address an admin
+  included): an agent acting for an admin is refused. A user's delete
+  removes their rows in every service first, and once it committed ends
+  their open sockets (`server.access.disconnectUser`), which would
+  otherwise keep acting for them until they reconnect. An address an admin
   types for a user is stored unverified: until a provider verifies it, it
   matches no `ADMIN_EMAILS` entry and links a sign-in only to a user
   nobody has signed in to yet. An `ADMIN_EMAILS` admin who edits their own

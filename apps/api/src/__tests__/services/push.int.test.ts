@@ -238,6 +238,22 @@ describe("PushService new-message pushes", () => {
 
 describe("PushService access matrix", () => {
   it("admits each method's callers", async () => {
+    // an endpoint the admin screens read, and one of its own for each cell that deletes one
+    let made = 0;
+    const endpoint = async (): Promise<{ id: string }> => {
+      made += 1;
+      return await testPrisma.pushSubscription.create({
+        data: {
+          userId: users.regular.id,
+          endpoint: `https://push.example.com/row-${made}`,
+          ...KEYS,
+        },
+        select: { id: true },
+      });
+    };
+    const endpointRow = await endpoint();
+    const doomed = endpoint;
+
     await describeAccessMatrix(app, {
       service: pushService,
       principals: {
@@ -261,6 +277,11 @@ describe("PushService access matrix", () => {
         },
         { method: "sendTestPush", input: {}, allow: ["user", "pushAdmin"] },
         { method: "adminList", input: {}, allow: ["pushAdmin"] },
+        { method: "adminGet", input: { id: endpointRow.id }, allow: ["pushAdmin"] },
+        { method: "adminDelete", input: doomed, allow: ["pushAdmin"] },
+        { method: "adminMeta", input: {}, allow: ["pushAdmin"] },
+        { method: "adminSubscribers", input: { id: endpointRow.id }, allow: ["pushAdmin"] },
+        { method: "adminReemit", input: { id: endpointRow.id }, allow: ["pushAdmin"] },
       ],
     });
   });

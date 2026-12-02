@@ -41,10 +41,20 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
 - A count a list shows is a column too, never a read of the relation per
   list: `Chat.memberCount` is kept by every membership write in its
   transaction, through the tracked client
-  (`apps/api/src/services/chat/membership.ts`), so the lists get it. A
-  user's deletion cascades their memberships inside the database, where no
-  tracked write sees them; the `users_count_out_of_chats` trigger counts
-  them out. A seed or factory that makes chats with members sets the count.
+  (`apps/api/src/services/chat/membership.ts`), so the lists get it.
+- A delete removes through the tracked client, first and in its
+  transaction, every row the database would cascade with it, so the lists
+  holding them are told: a chat's delete its messages and memberships
+  (`deleteChatRows`), a user's delete (the admin screens) their rows in
+  every service (`deleteUserRows`, `apps/api/src/services/user/delete.ts`:
+  their chats, messages, documents and push subscriptions).
+  <!-- ── quickdraw-game:start ── -->
+  The user's game scores go too, and the parties they host end.
+  <!-- ── quickdraw-game:end ── -->
+  The `users_count_out_of_chats` trigger stays as the database's own net
+  for a user row deleted some other way: it counts out the memberships the
+  cascade removes, and after the service's delete finds none. A seed or
+  factory that makes chats with members sets the count.
 - **Schema changes need a migration**: after editing `schema.prisma`, run
   `bun run db:migrate` (creates and applies the migration), then
   `bun run db:generate`: on Prisma 7 `migrate dev` no longer regenerates the

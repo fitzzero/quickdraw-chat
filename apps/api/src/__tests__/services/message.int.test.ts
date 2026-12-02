@@ -4,7 +4,7 @@ import { describeAccessMatrix } from "@fitzzero/quickdraw-core/testing";
 import { testPrisma, resetDatabase, seedTestUsers } from "@project/db/testing";
 import type { MessageDTO } from "@project/shared";
 import { messageService } from "../../services/message/index.js";
-import { startTestApp, subscribeScope, user, type ApiTestApp } from "../utils/app.js";
+import { agent, startTestApp, subscribeScope, user, type ApiTestApp } from "../utils/app.js";
 import { createTestChat, createTestMessage } from "../factories/chat-factory.js";
 import { createTestUser } from "../factories/user-factory.js";
 
@@ -292,6 +292,48 @@ describe("MessageService access matrix", () => {
           allow: ["chatAdmin", "reader"],
         },
         { method: "adminList", input: {}, allow: [] },
+      ],
+    });
+  });
+
+  it("opens the admin screens to a service-wide Admin, a person or an agent acting for one", async () => {
+    const [author, messageAdmin] = await Promise.all([createTestUser(), createTestUser()]);
+    const grants = { messageService: "Admin" } as const;
+    const chat = await createTestChat({ members: [{ userId: author.id }] });
+    const message = await createTestMessage({ chatId: chat.id, userId: author.id });
+    /** A message of its own, for one cell that deletes it. */
+    const doomed = async (): Promise<{ id: string }> => ({
+      id: (await createTestMessage({ chatId: chat.id, userId: author.id })).id,
+    });
+
+    await describeAccessMatrix(app, {
+      service: messageService,
+      principals: {
+        messageAdmin: { ...user(messageAdmin.id), serviceAccess: grants },
+        agentAdmin: { ...agent(messageAdmin.id), serviceAccess: grants },
+        // the message's author and the chat's Admin, without the service-wide grant
+        author: user(author.id),
+      },
+      cases: [
+        { method: "adminList", input: {}, allow: ["messageAdmin", "agentAdmin"] },
+        { method: "adminGet", input: { id: message.id }, allow: ["messageAdmin", "agentAdmin"] },
+        {
+          method: "adminUpdate",
+          input: { id: message.id, data: { content: "Edited there" } },
+          allow: ["messageAdmin", "agentAdmin"],
+        },
+        { method: "adminDelete", input: doomed, allow: ["messageAdmin", "agentAdmin"] },
+        { method: "adminMeta", input: {}, allow: ["messageAdmin", "agentAdmin"] },
+        {
+          method: "adminSubscribers",
+          input: { id: message.id },
+          allow: ["messageAdmin", "agentAdmin"],
+        },
+        {
+          method: "adminReemit",
+          input: { id: message.id },
+          allow: ["messageAdmin", "agentAdmin"],
+        },
       ],
     });
   });

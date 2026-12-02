@@ -209,8 +209,8 @@ describe("myChats (each member's list, through the membership table)", () => {
     await as(users.regular.id).chatService.leaveChat({ id: chat.id });
     expect(await countOf(chat.id)).toBe(1);
 
-    // a user deleted through the admin screens: the database cascades their
-    // memberships, and the users_count_out_of_chats trigger counts them out
+    // a user deleted through the admin screens: the delete counts them out
+    // of their chats itself (deleteUserRows), before the database cascades
     const leaving = await owner.userService.adminCreate({
       data: {
         email: "leaving@test.com",
@@ -224,6 +224,17 @@ describe("myChats (each member's list, through the membership table)", () => {
     await owner.chatService.inviteUser({ id: chat.id, userId: leaving.id, level: "Read" });
     expect(await countOf(chat.id)).toBe(2);
     await owner.userService.adminDelete({ id: leaving.id });
+    expect(await countOf(chat.id)).toBe(1);
+
+    // a user row deleted some other way (a script): the database cascades
+    // the membership, and the users_count_out_of_chats trigger counts it out
+    const scripted = await testPrisma.user.create({
+      data: { email: "scripted@test.com", name: "Scripted" },
+      select: { id: true },
+    });
+    await owner.chatService.inviteUser({ id: chat.id, userId: scripted.id, level: "Read" });
+    expect(await countOf(chat.id)).toBe(2);
+    await testPrisma.user.delete({ where: { id: scripted.id } });
     expect(await countOf(chat.id)).toBe(1);
   });
 

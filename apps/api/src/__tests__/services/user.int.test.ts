@@ -1,10 +1,19 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
-import { QuickdrawError } from "@fitzzero/quickdraw-core";
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { QuickdrawError, type CollectionFrame } from "@fitzzero/quickdraw-core";
 import { describeAccessMatrix } from "@fitzzero/quickdraw-core/testing";
 import { testPrisma, resetDatabase, seedTestUsers } from "@project/db/testing";
+import type { ChatListItem } from "@project/shared";
 import { userService } from "../../services/user/index.js";
-import { agent, startTestApp, subscribeEntity, user, type ApiTestApp } from "../utils/app.js";
+import {
+  agent,
+  startTestApp,
+  subscribeEntity,
+  subscribeScope,
+  user,
+  type ApiTestApp,
+} from "../utils/app.js";
 import { signIn, signInProfile } from "../utils/auth.js";
+import { createTestChat, createTestMessage } from "../factories/chat-factory.js";
 import { createTestUser } from "../factories/user-factory.js";
 
 type Users = Awaited<ReturnType<typeof seedTestUsers>>;
@@ -300,6 +309,204 @@ describe("UserService live sign-ins", () => {
   });
 });
 
+describe("UserService delete (adminDelete): the user's rows in every service go first", () => {
+  /** A chat's members (user id: level) and its kept count, or null for a chat that is gone. */
+  async function membersOf(
+    chatId: string,
+  ): Promise<{ readonly levels: Record<string, string>; readonly count: number } | null> {
+    const chat = await testPrisma.chat.findUnique({
+      where: { id: chatId },
+      select: { memberCount: true, members: { select: { userId: true, level: true } } },
+    });
+    if (chat === null) return null;
+    return {
+      levels: Object.fromEntries(chat.members.map((member) => [member.userId, member.level])),
+      count: chat.memberCount,
+    };
+  }
+
+  /** Deletes the user as a service-wide Admin does on the admin screens. */
+  async function deleteUser(userId: string): Promise<void> {
+    expect(await as(users.admin.id).userService.adminDelete({ id: userId })).toBeNull();
+  }
+
+  it("deletes the chats only they are in, and gives a chat they leave without an Admin one", async () => {
+    const [doomed, ann, bo, cy] = await Promise.all([
+      createTestUser(),
+      createTestUser(),
+      createTestUser(),
+      createTestUser(),
+    ]);
+    // nobody else: the chat goes, with its messages
+    const alone = await createTestChat({ members: [{ userId: doomed.id }] });
+    await createTestMessage({ chatId: alone.id, userId: doomed.id });
+    // its only Admin: the first Moderate becomes Admin, though a Read member joined first
+    const moderated = await createTestChat({
+      members: [
+        { userId: doomed.id },
+        { userId: ann.id, level: "Read" },
+        { userId: bo.id, level: "Moderate" },
+        { userId: cy.id, level: "Moderate" },
+      ],
+    });
+    // its only Admin, nobody above Read left: the first Read member becomes Admin
+    const readers = await createTestChat({
+      members: [{ userId: doomed.id }, { userId: ann.id }, { userId: cy.id }].map((member, i) =>
+        i === 0 ? member : { ...member, level: "Read" as const },
+      ),
+    });
+    // another Admin stays: nobody is promoted
+    const shared = await createTestChat({
+      members: [{ userId: ann.id }, { userId: doomed.id, level: "Admin" }, { userId: bo.id }],
+    });
+    // a member below Admin only leaves, even a chat's last member (the
+    // game's world chat has no Admin)
+    const joined = await createTestChat({
+      members: [{ userId: ann.id }, { userId: doomed.id, level: "Read" }],
+    });
+    const lounge = await createTestChat({ members: [{ userId: doomed.id, level: "Read" }] });
+
+    await deleteUser(doomed.id);
+
+    expect(await membersOf(alone.id)).toBeNull();
+    expect(await testPrisma.message.count({ where: { chatId: alone.id } })).toBe(0);
+    expect(await membersOf(moderated.id)).toEqual({
+      levels: { [ann.id]: "Read", [bo.id]: "Admin", [cy.id]: "Moderate" },
+      count: 3,
+    });
+    expect(await membersOf(readers.id)).toEqual({
+      levels: { [ann.id]: "Admin", [cy.id]: "Read" },
+      count: 2,
+    });
+    expect(await membersOf(shared.id)).toEqual({
+      levels: { [ann.id]: "Admin", [bo.id]: "Read" },
+      count: 2,
+    });
+    expect(await membersOf(joined.id)).toEqual({ levels: { [ann.id]: "Admin" }, count: 1 });
+    expect(await membersOf(lounge.id)).toEqual({ levels: {}, count: 0 });
+  });
+
+  /** A chat as a user's myChats list last heard it: every delta for it, merged. */
+  function listed(userId: string, chatId: string): Partial<ChatListItem> {
+    let item: Partial<ChatListItem> = {};
+    for (const frame of app.frames({ event: "qd:c", userId })) {
+      const { c, scope, deltas } = frame.data as CollectionFrame<ChatListItem>;
+      if (c !== "myChats" || scope !== userId) continue;
+      for (const delta of deltas) {
+        if ((delta.t === "added" || delta.t === "updated") && delta.item.id === chatId) {
+          item = delta.item;
+        } else if (delta.t === "patched" && delta.id === chatId) {
+          item = { ...item, ...delta.d };
+        }
+      }
+    }
+    return item;
+  }
+
+  it("tells the other members' lists the chat's new count and its latest activity", async () => {
+    const doomed = await createTestUser();
+    const chat = await createTestChat({
+      members: [{ userId: users.regular.id }, { userId: doomed.id, level: "Read" }],
+    });
+    const first = await as(users.regular.id).messageService.postMessage({
+      chatId: chat.id,
+      content: "first",
+    });
+    // the user's message, the chat's latest activity
+    await as(doomed.id).messageService.postMessage({ chatId: chat.id, content: "latest" });
+    const { createdAt: firstAt } = await testPrisma.message.findUniqueOrThrow({
+      where: { id: first.id },
+      select: { createdAt: true },
+    });
+    const socket = await app.connect(user(users.regular.id));
+    expect(await subscribeScope(socket, "chatService", "myChats", users.regular.id)).toMatchObject({
+      ok: true,
+    });
+    app.frames.clear();
+
+    await deleteUser(doomed.id);
+
+    await vi.waitFor(() => {
+      expect(listed(users.regular.id, chat.id)).toMatchObject({
+        memberCount: 1,
+        lastMessageAt: firstAt.toISOString(),
+      });
+    });
+    socket.close();
+  });
+
+  it("tells a socket holding the user's message or document that it is gone", async () => {
+    const doomed = await createTestUser();
+    const chat = await createTestChat({
+      members: [{ userId: users.regular.id }, { userId: doomed.id, level: "Read" }],
+    });
+    const message = await as(doomed.id).messageService.postMessage({
+      chatId: chat.id,
+      content: "soon gone",
+    });
+    const document = await as(doomed.id).documentService.create({ title: "Theirs" });
+    await as(doomed.id).documentService.share({
+      id: document.id,
+      userId: users.regular.id,
+      level: "Read",
+    });
+    const socket = await app.connect(user(users.regular.id));
+    for (const [service, id] of [
+      ["messageService", message.id],
+      ["documentService", document.id],
+    ] as const) {
+      expect(await subscribeEntity(socket, service, id)).toMatchObject({
+        ok: true,
+        r: [{ ok: true, d: { id } }],
+      });
+    }
+    app.frames.clear();
+
+    await deleteUser(doomed.id);
+
+    for (const [service, id] of [
+      ["messageService", message.id],
+      ["documentService", document.id],
+    ] as const) {
+      const frame = await app.frames.waitFor({
+        event: "qd:e",
+        userId: users.regular.id,
+        where: ({ data }) => data.s === service && data.id === id,
+      });
+      expect(frame.data).toMatchObject({ t: "r", s: service, id });
+    }
+    socket.close();
+  });
+
+  it("ends the user's open sockets once the delete committed", async () => {
+    const doomed = await createTestUser();
+    const socket = await app.connect(user(doomed.id));
+    const ended = new Promise<string>((resolve) => {
+      socket.socket.once("disconnect", resolve);
+    });
+
+    await deleteUser(doomed.id);
+
+    expect(await ended).toBe("io server disconnect");
+  });
+
+  it("deletes their push subscriptions", async () => {
+    const doomed = await createTestUser();
+    await testPrisma.pushSubscription.create({
+      data: {
+        userId: doomed.id,
+        endpoint: "https://push.example.com/doomed",
+        p256dh: "k",
+        auth: "a",
+      },
+    });
+
+    await deleteUser(doomed.id);
+
+    expect(await testPrisma.pushSubscription.count({ where: { userId: doomed.id } })).toBe(0);
+  });
+});
+
 describe("UserService access matrix", () => {
   it("admits each method's callers", async () => {
     const [self, other] = await Promise.all([createTestUser(), createTestUser()]);
@@ -338,6 +545,14 @@ describe("UserService access matrix", () => {
           allow: ["userAdmin"],
         },
         { method: "adminGet", input: { id: self.id }, allow: ["userAdmin", "agentAdmin"] },
+        { method: "adminList", input: {}, allow: ["userAdmin", "agentAdmin"] },
+        { method: "adminMeta", input: {}, allow: ["userAdmin", "agentAdmin"] },
+        {
+          method: "adminSubscribers",
+          input: { id: self.id },
+          allow: ["userAdmin", "agentAdmin"],
+        },
+        { method: "adminReemit", input: { id: self.id }, allow: ["userAdmin", "agentAdmin"] },
       ],
     });
   });

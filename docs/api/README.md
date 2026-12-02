@@ -23,4 +23,9 @@ graph LR
   chatService -->|scope| gameService
   chatService -->|writes| messageService
   messageService -->|inherit, writes, scope, anchor| chatService
+  userService -->|writes| chatService
+  userService -->|writes| documentService
+  userService -->|writes| gameService
+  userService -->|writes| messageService
+  userService -->|writes| pushService
 ```

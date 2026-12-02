@@ -264,8 +264,11 @@ place of them: one member is served by the server or by a host, never both.
 - Admin edits of definitions reach the running sim through the admin kit's
   `onCommitted` (`definitionService`, `onChanged`), once the edit committed
   and without holding up its reply: an edit that failed or rolled back never
-  reaches the sim. What must happen inside the edit's transaction (a write
-  of its own) belongs in `onWrite`, as `messageService`'s.
+  reaches the sim. A row deleted, disabled or moved to another type or key
+  reaches the listeners as gone (`data: null`), and the sim takes the
+  defaults back, as its next start would. What must happen inside the
+  edit's transaction (a write of its own) belongs in `onWrite`, as
+  `messageService`'s.
 
 ## Checks
 

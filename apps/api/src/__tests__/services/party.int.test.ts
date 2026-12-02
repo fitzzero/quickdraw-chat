@@ -365,6 +365,23 @@ describe("how a party ends", () => {
     });
   });
 
+  it("deleting the host's user on the admin screens ends the party: its room hears hostLeft", async () => {
+    const doomed = await createTestUser();
+    const { party } = await hosting(doomed.id);
+    const guest = await connect(users.moderator.id);
+    await guest.call.gameService.joinParty({ code: party.code });
+
+    // the delete closes the party's row with it; once it committed, the
+    // host's sockets end, which takes everyone out of the room
+    await app.as(user(users.admin.id)).userService.adminDelete({ id: doomed.id });
+
+    expect(await heard(guest, "hostLeft")).toEqual({ worldId: party.worldId });
+    const row = await testPrisma.gameWorld.findUniqueOrThrow({ where: { id: party.worldId } });
+    expect(row.code).toBeNull();
+    expect(row.closedAt).not.toBeNull();
+    await expectCode(guest.call.gameService.joinParty({ code: party.code }), "NOT_FOUND");
+  });
+
   it("hosting a second party ends the first: a socket is in one party at a time", async () => {
     const first = await hosting(users.regular.id);
     const guest = await connect(users.moderator.id);

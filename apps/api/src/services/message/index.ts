@@ -4,35 +4,10 @@ import type { PrismaClient } from "@project/db";
 import { chatContract, messageContract } from "@project/shared";
 import { qd } from "../../quickdraw.js";
 import { notifyNewMessage } from "../push-subscription/index.js";
+import { rewindChatActivity } from "./activity.js";
 
-/**
- * A message is gone: when it was its chat's latest, the chat's latest
- * activity (`Chat.lastMessageAt`, the myChats order) moves back to the
- * latest message left, or to the chat's creation. In the delete's
- * transaction, through its tracked client.
- */
-async function messageDeleted(
-  tx: TrackedTransaction<PrismaClient>,
-  chatId: string,
-  createdAt: Date,
-): Promise<void> {
-  const chat = await tx.chat.findUnique({
-    where: { id: chatId },
-    select: { lastMessageAt: true, createdAt: true },
-  });
-  // a message older than the chat's latest leaves it as it is
-  if (chat === null || chat.lastMessageAt > createdAt) return;
-  const latest = await tx.message.findFirst({
-    where: { chatId },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    select: { createdAt: true },
-  });
-  await tx.chat.update({
-    where: { id: chatId },
-    data: { lastMessageAt: latest?.createdAt ?? chat.createdAt },
-    select: { id: true },
-  });
-}
+// A user's delete removes their messages in every chat, as deleteMessage does one
+export { rewindChatActivity } from "./activity.js";
 
 /**
  * Messages: access inherited from the chat a message belongs to, which is
@@ -122,7 +97,8 @@ export const messageService = qd.defineService(messageContract, {
             where: { id: input.id },
             select: { chatId: true, createdAt: true },
           });
-          await messageDeleted(tx, deleted.chatId, deleted.createdAt);
+          // when it was its chat's latest, the chat's activity moves back
+          await rewindChatActivity(tx, new Map([[deleted.chatId, deleted.createdAt]]));
         });
         return { id: input.id, deleted: true as const };
       },
@@ -132,7 +108,7 @@ export const messageService = qd.defineService(messageContract, {
       // a message the admin screens delete moves its chat's activity back too
       onWrite: async ({ method, before }, _ctx, tx: TrackedTransaction<PrismaClient>) => {
         if (method === "adminDelete" && before !== undefined) {
-          await messageDeleted(tx, before.chatId, new Date(before.createdAt));
+          await rewindChatActivity(tx, new Map([[before.chatId, new Date(before.createdAt)]]));
         }
       },
     }),

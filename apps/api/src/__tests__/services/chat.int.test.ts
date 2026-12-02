@@ -14,6 +14,11 @@ import {
   type ApiTestApp,
 } from "../utils/app.js";
 import { createTestUser } from "../factories/user-factory.js";
+// ── quickdraw-game:start ──
+import { testDb } from "@project/db/testing";
+import { GLOBAL_WORLD_ID } from "@project/shared";
+import { ensureGlobalWorld } from "../../services/game/bootstrap.js";
+// ── quickdraw-game:end ──
 
 type Users = Awaited<ReturnType<typeof seedTestUsers>>;
 
@@ -640,6 +645,10 @@ describe("ChatService access matrix", () => {
       // may do, but deleteChat, which only a person may (kinds: ["user"])
       agent: agent(owner.id),
     };
+    // ── quickdraw-game:start ──
+    // the game's world, whose chat every signed-in user may join
+    await ensureGlobalWorld(testDb);
+    // ── quickdraw-game:end ──
 
     await describeAccessMatrix(app, {
       service: chatService,
@@ -699,7 +708,50 @@ describe("ChatService access matrix", () => {
           allow: ["moderator", "member"],
           expect: { owner: "CONFLICT", agent: "CONFLICT" },
         },
+        // ── quickdraw-game:start ──
+        {
+          method: "joinWorldChat",
+          input: { worldId: GLOBAL_WORLD_ID },
+          allow: ["owner", "moderator", "member", "stranger", "agent"],
+        },
+        // ── quickdraw-game:end ──
         { method: "adminList", input: {}, allow: [] },
+      ],
+    });
+  });
+
+  it("opens the admin screens to a service-wide Admin, a person or an agent acting for one", async () => {
+    const [owner, chatAdmin] = await Promise.all([
+      createTestUser({ name: "Chat Owner" }),
+      createTestUser({ name: "Chat Admin" }),
+    ]);
+    const grants = { chatService: "Admin" } as const;
+    const { id: chatId } = await as(owner.id).chatService.createChat({ title: "Admin screens" });
+
+    await describeAccessMatrix(app, {
+      service: chatService,
+      principals: {
+        chatAdmin: { ...user(chatAdmin.id), serviceAccess: grants },
+        agentAdmin: { ...agent(chatAdmin.id), serviceAccess: grants },
+        // the chat's own Admin, without the service-wide grant
+        owner: user(owner.id),
+      },
+      cases: [
+        { method: "adminList", input: {}, allow: ["chatAdmin", "agentAdmin"] },
+        { method: "adminGet", input: { id: chatId }, allow: ["chatAdmin", "agentAdmin"] },
+        {
+          method: "adminCreate",
+          input: { data: { title: "Made on the admin screens" } },
+          allow: ["chatAdmin", "agentAdmin"],
+        },
+        {
+          method: "adminUpdate",
+          input: { id: chatId, data: { title: "Renamed there" } },
+          allow: ["chatAdmin", "agentAdmin"],
+        },
+        { method: "adminMeta", input: {}, allow: ["chatAdmin", "agentAdmin"] },
+        { method: "adminSubscribers", input: { id: chatId }, allow: ["chatAdmin", "agentAdmin"] },
+        { method: "adminReemit", input: { id: chatId }, allow: ["chatAdmin", "agentAdmin"] },
       ],
     });
   });
