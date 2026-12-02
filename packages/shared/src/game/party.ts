@@ -31,24 +31,65 @@ export const FAIR_LINK_MAX_MS = 100;
 /** How often a host measures its links again and sets the fair link (ms). */
 export const FAIR_LINK_EVERY_MS = 5_000;
 
-/** A peer as a host's links know it: its user, and its link's clock (core's HostPeer has this shape). */
+/**
+ * A lag's jitter over the clock jitter it gives a round trip: a link's
+ * clock measures how far round trips stray from their mean, and two waits
+ * of 0 to j each (one each way) stray j / 3 on average.
+ */
+const FAIR_LINK_JITTER_SCALE = 3;
+
+/** A peer as a host's links know it: its user, its socket, and its link's clock (core's HostPeer has this shape). */
 export interface LinkedPeer {
   readonly userId: string;
-  readonly link: { readonly clock: { readonly rtt: number; readonly synced: boolean } };
+  /** The peer's socket: a player's page and its game are two sockets, two links. */
+  readonly socketId?: string;
+  readonly link: {
+    readonly clock: { readonly rtt: number; readonly jitter: number; readonly synced: boolean };
+  };
+}
+
+/** Each linked user's game link as its clock measured it (ms, rounded): its round trip and how much that varies. */
+export interface LinkMeasures {
+  readonly rttMs: Readonly<Record<string, number>>;
+  readonly jitterMs: Readonly<Record<string, number>>;
 }
 
 /**
- * Each linked user's round trip to the host (ms, rounded): the longest of
- * its links whose clock has synced (a player's page and its game are two
- * sockets, two links). A link that has not synced yet reads 0 and is left out.
+ * Each linked user's game link, measured: the link of the socket that last
+ * sent the user's partyInput (`inputSockets`, user to socket), the one the
+ * user plays over. A user who has sent none yet, or whose input socket has
+ * no synced link, is measured by the longest of its synced links (a
+ * player's page and its game are two sockets, two links). A link that has
+ * not synced yet reads 0 and is left out.
  */
-export function roundTrips(peers: readonly LinkedPeer[]): Record<string, number> {
+export function measureLinks(
+  peers: readonly LinkedPeer[],
+  inputSockets: ReadonlyMap<string, string> = new Map(),
+): LinkMeasures {
   const rttMs: Record<string, number> = {};
-  for (const { userId, link } of peers) {
-    if (!link.clock.synced) continue;
-    rttMs[userId] = Math.max(rttMs[userId] ?? 0, Math.round(link.clock.rtt));
+  const jitterMs: Record<string, number> = {};
+  const played = new Set<string>();
+  for (const { userId, socketId, link } of peers) {
+    if (!link.clock.synced || played.has(userId)) continue;
+    const plays = socketId !== undefined && inputSockets.get(userId) === socketId;
+    if (plays || (rttMs[userId] ?? -1) < link.clock.rtt) {
+      rttMs[userId] = link.clock.rtt;
+      jitterMs[userId] = link.clock.jitter;
+    }
+    if (plays) played.add(userId);
   }
-  return rttMs;
+  const rounded = (ms: Record<string, number>): Record<string, number> =>
+    Object.fromEntries(Object.entries(ms).map(([userId, v]) => [userId, Math.round(v)]));
+  return { rttMs: rounded(rttMs), jitterMs: rounded(jitterMs) };
+}
+
+/** The median of the other users' values (the upper one of an even count, as core's matchPlayersLag), 0 for none. */
+function othersMedian(ms: Readonly<Record<string, number>>, hostUserId: string): number {
+  const others = Object.entries(ms)
+    .filter(([userId]) => userId !== hostUserId)
+    .map(([, v]) => v)
+    .sort((a, b) => a - b);
+  return others[Math.floor(others.length / 2)] ?? 0;
 }
 
 /**
@@ -60,43 +101,80 @@ export function roundTrips(peers: readonly LinkedPeer[]): Record<string, number>
  * this sets, which would feed back on itself.
  */
 export function fairLinkMs(rttMs: Readonly<Record<string, number>>, hostUserId: string): number {
-  const oneWay = Object.entries(rttMs)
-    .filter(([userId]) => userId !== hostUserId)
-    .map(([, ms]) => ms / 2)
-    .sort((a, b) => a - b);
-  const median = oneWay[Math.floor(oneWay.length / 2)] ?? 0;
+  const median = othersMedian(rttMs, hostUserId) / 2;
   return Math.min(FAIR_LINK_MAX_MS, Math.max(0, Math.round(median)));
+}
+
+/**
+ * The fair link's jitter: how far each message's wait varies (core's
+ * `setLag({ jitter })`, from 0 to it, each way), so the host's own user
+ * plays the others back with the playback buffer its players need. A
+ * link's clock measures jitter as how far round trips stray from their
+ * mean, on average, and a lag of jitter j strays a round trip by j / 3 (two
+ * uniform waits, one each way): j is three times the other users' median
+ * clock jitter. At most twice the fair link (`oneWayMs`), whose mean it
+ * keeps: the steady part of the lag is `oneWayMs - j / 2`.
+ */
+export function fairLinkJitterMs(
+  jitterMs: Readonly<Record<string, number>>,
+  hostUserId: string,
+  oneWayMs: number,
+): number {
+  const jitter = othersMedian(jitterMs, hostUserId) * FAIR_LINK_JITTER_SCALE;
+  return Math.min(2 * oneWayMs, Math.max(0, Math.round(jitter)));
 }
 
 /** A peer whose link a host lags: core's HostPeer has this shape, and so has a loopback end. */
 export interface LaggablePeer extends LinkedPeer {
-  readonly link: LinkedPeer["link"] & { setLag(lag: { readonly ms: number } | null): void };
+  readonly link: LinkedPeer["link"] & {
+    setLag(
+      lag: { readonly ms: number; readonly jitter?: number; readonly random?: () => number } | null,
+    ): void;
+  };
 }
 
 /** What a host's links measured: each player's round trip (ms, by user) and the fair link's lag. */
 export interface PartyLinks {
   readonly rttMs: Readonly<Record<string, number>>;
-  /** The lag the host's own user plays with (ms); null when the fair link is off. */
+  /** The lag the host's own user plays with, on average, each way (ms); null when the fair link is off. */
   readonly fairLinkMs: number | null;
+  /** How far that lag varies (ms, `setLag`'s jitter); null when the fair link is off. */
+  readonly fairLinkJitterMs: number | null;
+}
+
+/** What settleFairLink reads beside the peers. */
+export interface FairLinkOptions {
+  /** Whether the host's own user plays over the fair link; false ends its lag. */
+  readonly fair: boolean;
+  /** The socket that last sent each user's partyInput (user to socket): the link measured. */
+  readonly inputSockets?: ReadonlyMap<string, string>;
+  /** Random numbers from 0 to 1 for the lag's jitter; default core's (`Math.random`). */
+  readonly random?: () => number;
 }
 
 /**
  * What a host does every FAIR_LINK_EVERY_MS: measures its links, and lags
- * its own user's links by the fair link, both ways (or ends their lag when
- * `fair` is false). Answers what it measured.
+ * its own user's links by the fair link and its jitter, both ways (or ends
+ * their lag when `fair` is false). Answers what it measured.
  */
 export function settleFairLink(
   peers: readonly LaggablePeer[],
   hostUserId: string,
-  fair: boolean,
+  options: FairLinkOptions,
 ): PartyLinks {
-  const rttMs = roundTrips(peers);
-  const lag = fair ? fairLinkMs(rttMs, hostUserId) : null;
+  const { rttMs, jitterMs } = measureLinks(peers, options.inputSockets);
+  const lag = options.fair ? fairLinkMs(rttMs, hostUserId) : null;
+  const jitter = lag === null ? null : fairLinkJitterMs(jitterMs, hostUserId, lag);
+  const random = options.random === undefined ? {} : { random: options.random };
+  // the mean wait stays the fair link: the jitter adds half of itself on average
+  const setting =
+    lag === null || lag === 0
+      ? null
+      : { ms: lag - (jitter ?? 0) / 2, jitter: jitter ?? 0, ...random };
   for (const peer of peers) {
-    if (peer.userId === hostUserId)
-      peer.link.setLag(lag === null || lag === 0 ? null : { ms: lag });
+    if (peer.userId === hostUserId) peer.link.setLag(setting);
   }
-  return { rttMs, fairLinkMs: lag };
+  return { rttMs, fairLinkMs: lag, fairLinkJitterMs: jitter };
 }
 
 /** What a party's world sends: one callback per stream. */

@@ -25,6 +25,36 @@ Template:
 
 ---
 
+## 2026-12-02 — H9: A fair link with the players' jitter, on each player's game link [KEPT]
+
+- Branch: conveyor/fair-link-measure-each-player-s-game-lin-mwb4lq (the
+  Conveyor card `fair-link-measure-each-player-s-game-lin-mwb4lq`);
+  HYPOTHESES.md #9.
+- Change: `settleFairLink` (shared `party.ts`) measures each player on the
+  link its `partyInput` last arrived on (`measureLinks`, the peer's
+  `socketId`; the longest synced link before any input), and lags the
+  host's own user's links with `setLag({ ms: lag - j / 2, jitter: j })`:
+  j is three times the players' median `clock.jitter`, at most twice the
+  lag, so the mean wait stays the median one-way trip. A loopback probe
+  (50 ms + up to 15 ms each way) reads clock jitter 4–7 ms on the player's
+  link and 5–7 ms on a link lagged `{ ms: 50, jitter: 15 }`: the factor 3
+  holds.
+- Machine: reaper1. Same-machine A/B, `party-3p-lossy --runs 3`, `dev` at
+  82a4940 against this change: PASS. remoteVsRemotePx p95 7.70 → 7.13 px,
+  p50 2.91 → 2.39 (both within noise), the host's renderLatencyMs toward
+  the others 135 → 140 ms (the players 155–160 in both), the party line
+  ackRTT p50 149 vs 145 → 149 vs 146 ms, prediction error p95 15.3 vs 15.3
+  → 15.9 vs 15.8 px. Against the committed baseline (reaper0) only
+  `server.tickDurMs.p95` fails, 0.06 → 0.23 ms, this machine's sim step,
+  as the `dev` run's 0.33 ms shows.
+- Notes: the jitter closes about a quarter of the host's playback gap.
+  The rest is the players' 5% snapshot loss, whose 100 ms gaps dominate
+  the playback delay's σ: #9b. The non-party scenarios do not run this
+  code and were not swept; `party-3p-unfair` ends the lag as before.
+  Baselines kept (one reaper1 run would mix machines into reaper0's set).
+
+---
+
 ## 2026-10-26 — Core 5.1.4: a same-machine A/B against 5.1.3 [BASELINE]
 
 - Branch: conveyor/upgrade-to-quickdraw-5-1-4-and-close-5-1-hyw03c at
