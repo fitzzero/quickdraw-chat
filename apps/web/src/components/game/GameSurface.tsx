@@ -306,6 +306,7 @@ function useGameSession(
     needsGuest,
     starting: creatingGuest || playJoin.status === "joining",
     joinError: joinError === null ? undefined : errorText(joinError),
+    loadError: loadState.phase === "error" ? loadState.message : undefined,
     party: partySession,
     // the join runs again: joinGame spawns the dead player's snake
     onRespawn: () => {
@@ -403,6 +404,8 @@ interface DialogInputs {
   starting: boolean;
   /** Why the current socket's join was refused, for people. */
   joinError: string | undefined;
+  /** Why the world failed to load: the overlay behind the dialog shows no text. */
+  loadError: string | undefined;
   /** The page's party, and its actions (signed-in players only). */
   party: PartySession;
   onRespawn: () => void;
@@ -441,6 +444,7 @@ function buildDialog(inputs: DialogInputs): React.ReactElement | null {
       starting={inputs.starting}
       needsGuest={inputs.needsGuest}
       joinError={inputs.joinError}
+      loadError={inputs.loadError}
       onStart={dead ? inputs.onRespawn : inputs.onStart}
       onLogin={inputs.onLogin}
     />
