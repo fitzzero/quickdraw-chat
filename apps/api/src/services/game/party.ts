@@ -214,13 +214,15 @@ const OPEN_PARTIES_PAGE = 1_000;
 
 /**
  * Ends the parties a previous run left open, at boot: their rows close and
- * their chats empty (`emptyChats`). No room holds anyone yet.
+ * their chats empty (`emptyChats`). No room holds anyone yet, and the API
+ * boots before `createServer` (`qd.rooms` has no dispatcher), so it leaves
+ * no room.
  */
 export async function endOpenParties(db: Db): Promise<void> {
   let chatIds: string[];
   do {
     chatIds = await partyChats(db, { closedAt: null }, OPEN_PARTIES_PAGE);
-    await emptyChats(db, qd.rooms, chatIds);
+    await emptyChats(db, null, chatIds);
     // the page's rows close first, so the next read finds the rest
     await db.gameWorld.updateMany({
       where: { kind: PARTY_WORLD_KIND, closedAt: null, chatId: { in: chatIds } },

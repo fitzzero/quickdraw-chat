@@ -50,6 +50,7 @@ const DELETE_PATHS = [
   "apps/api/src/utils/ttl-cache.test.ts",
   "apps/api/src/__tests__/services/game.int.test.ts",
   "apps/api/src/__tests__/services/party.int.test.ts",
+  "apps/api/src/__tests__/services/party-boot.int.test.ts",
   "apps/api/src/__tests__/services/__budgets__/game.int.test.ts.json",
   "apps/api/src/__tests__/services/definition.int.test.ts",
   "apps/api/src/__tests__/services/discord-activity.int.test.ts",

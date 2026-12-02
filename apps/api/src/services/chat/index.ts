@@ -134,13 +134,15 @@ const MAX_EMPTIED_MEMBERS = 1_000;
  * Takes every member out of chats (an ended party's): their memberships go
  * and each chat counts none, in one transaction through the tracked client,
  * so each member's `myChats` list drops the chat and their access to it
- * ends at once. Then each one leaves the chat's roster room, on every node.
- * The chats and their messages stay until their world's row goes
- * (`deleteExpiredParties`, in the game service).
+ * ends at once. Then each one leaves the chat's roster room, on every node,
+ * unless `rooms` is `null` (a boot before `createServer`: no dispatcher to
+ * leave through, and no socket in any room). The chats and their messages
+ * stay until their world's row goes (`deleteExpiredParties`, in the game
+ * service).
  */
 export async function emptyChats(
   db: Db,
-  rooms: ServerRooms,
+  rooms: ServerRooms | null,
   chatIds: readonly string[],
 ): Promise<void> {
   if (chatIds.length === 0) return;
@@ -155,6 +157,7 @@ export async function emptyChats(
     await tx.chat.updateMany({ where: { id: { in: [...chatIds] } }, data: { memberCount: 0 } });
     return rows;
   });
+  if (rooms === null) return;
   await Promise.all(
     emptied.map(({ chatId, userId }) => rooms.leave(rosterRoom(chatId), { userId })),
   );
