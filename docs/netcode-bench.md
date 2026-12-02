@@ -237,8 +237,8 @@ mode's own framing is `check:web`'s to check. The bot
 plays over a link no network slows (0 ms, no loss). In `party-3p-lossy`
 the harness lags that link as the host's page does, with the page's own
 `settleFairLink`: every 5 s (the first at 2.5 s, before the measured
-window) by the other players' median one-way trip, as their links' clocks
-measure it. In `party-3p-unfair` it never does: the advantage the fair
+window) by the other players' median one-way trip and jitter, as the
+clocks of the links their input arrives on measure them. In `party-3p-unfair` it never does: the advantage the fair
 link removes. A party's `server.snapshotBytes` is the raw snapshot's JSON
 (its host sends `WorldSnapshot`s), not comparable with the server's
 packed items. The scorecard's `party` line (`Scorecard.party`, reported,

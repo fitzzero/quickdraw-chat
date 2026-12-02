@@ -234,11 +234,17 @@ place of them: one member is served by the server or by a host, never both.
   slows, and would win every head-to-head. Every 5 s the host page lags
   both of its own user's links (its game's, and its own in-process one) by
   the median of the other players' one-way trips (half of each
-  `link.clock.rtt`), at most 100 ms (`settleFairLink` in the shared
-  `party.ts`, which the bench's party scenario runs too), with core's
-  `PeerLink.setLag`, never an app-level delay. The host's input then
-  reaches the sim no sooner than its players', and its snapshots arrive no
-  sooner. `?fairLink=off` on `/game` turns it off for A/B play; the HUD
+  `link.clock.rtt`), at most 100 ms, with their median jitter (`setLag`'s
+  `jitter` is three times the median `link.clock.jitter`, at most twice
+  the lag, and the steady part drops by half of it, so the mean stays the
+  median trip): `settleFairLink` in the shared `party.ts`, which the
+  bench's party scenario runs too, with core's `PeerLink.setLag`, never an
+  app-level delay. Each player is measured on the link its `partyInput`
+  last arrived on (the host records the peer's `socketId`), its game's,
+  not its page's; a player who sent none yet on the longest of its synced
+  links. The host's input then reaches the sim no sooner than its
+  players', its snapshots arrive no sooner, and its playback delay of the
+  others is as long as theirs. `?fairLink=off` on `/game` turns it off for A/B play; the HUD
   shows each player's round trip and the lag.
 - **The web client**: the page's `useParty` hosts or joins on the page's
   socket, and the same game client plays the party (the canvas is keyed by

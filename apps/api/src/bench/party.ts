@@ -5,8 +5,8 @@
  * createLoopbackPeerLink, the scenario's lag and loss on both ends). The
  * host's own user's bot plays over a local link (its game runs on the
  * host's machine), which the harness lags as the host's page does: every
- * FAIR_LINK_EVERY_MS by the other players' median one-way trip
- * (settleFairLink, the page's own), or never, for the advantage the fair
+ * FAIR_LINK_EVERY_MS by the other players' median one-way trip and
+ * jitter (settleFairLink, the page's own), or never, for the advantage the fair
  * link removes.
  *
  * The bots and the host exchange the app's payloads over the ends (input
@@ -76,9 +76,14 @@ const userOf = (name: string): string => `party-${name}`;
  * first at half the period (the page's first is at a whole one), so the
  * measured window, after warmupMs, starts with it set. Returns its stop.
  */
-function startFairLink(peers: readonly LaggablePeer[], party: PartySpec): () => void {
+function startFairLink(
+  peers: readonly LaggablePeer[],
+  inputSockets: ReadonlyMap<string, string>,
+  party: PartySpec,
+  random: () => number,
+): () => void {
   const settle = (): void => {
-    settleFairLink(peers, userOf(party.host), party.fairLink);
+    settleFairLink(peers, userOf(party.host), { fair: party.fairLink, inputSockets, random });
   };
   const first = setTimeout(settle, FAIR_LINK_EVERY_MS / 2);
   const every = setInterval(settle, FAIR_LINK_EVERY_MS);
@@ -88,11 +93,28 @@ function startFairLink(peers: readonly LaggablePeer[], party: PartySpec): () => 
   };
 }
 
-/** The host's end hears a bot: its input (`fast`), or an ask for the world now (`rel`). */
-function hear(world: PartyWorld, end: PeerLink, userId: string, data: unknown): void {
+/** Who a bot is on the host's end: its user, and its socket (one link per bot). */
+interface Sender {
+  readonly userId: string;
+  readonly socketId: string;
+}
+
+/**
+ * The host's end hears a bot: its input (`fast`, its socket recorded in
+ * `inputSockets` as the page's partyInput does), or an ask for the world
+ * now (`rel`).
+ */
+function hear(
+  world: PartyWorld,
+  end: PeerLink,
+  from: Sender,
+  inputSockets: Map<string, string>,
+  data: unknown,
+): void {
   if (typeof data !== "object" || data === null) return;
   if ("frames" in data && Array.isArray(data.frames)) {
-    world.input(userId, data.frames);
+    inputSockets.set(from.userId, from.socketId);
+    world.input(from.userId, data.frames);
   } else if ("want" in data && data.want === "keyframe") {
     const reply: KeyframeReply = { keyframe: world.keyframe() };
     end.send("rel", reply);
@@ -128,6 +150,8 @@ export async function executePartyRun(scenario: Scenario): Promise<RunTraces> {
   const ends: PeerLink[] = [];
   /** The host's ends as its page's peers: each player's user, and the link the fair link lags. */
   const peers: LaggablePeer[] = [];
+  /** The socket each user's input arrives from, as the host's page records it. */
+  const inputSockets = new Map<string, string>();
   const world = hostWorld(scenario, recorder, ends);
   recorder.seedFood(world.keyframe());
   const tunables: GameTunables = { ...DEFAULT_TUNABLES, ...PARTY_TUNABLES, ...scenario.tunables };
@@ -153,9 +177,9 @@ export async function executePartyRun(scenario: Scenario): Promise<RunTraces> {
       random: mulberry32(deriveSeed(scenario.seed, `link:${spec.name}`)),
     });
     ends.push(hostEnd);
-    peers.push({ userId, link: hostEnd });
+    peers.push({ userId, socketId: spec.name, link: hostEnd });
     hostEnd.on("message", (data) => {
-      hear(world, hostEnd, userId, data);
+      hear(world, hostEnd, { userId, socketId: spec.name }, inputSockets, data);
     });
     const transport = new PartyTransport(botEnd, {
       bounds,
@@ -181,7 +205,12 @@ export async function executePartyRun(scenario: Scenario): Promise<RunTraces> {
 
   world.start();
   gridStart = performance.now();
-  const stopFairLink = startFairLink(peers, party);
+  const stopFairLink = startFairLink(
+    peers,
+    inputSockets,
+    party,
+    mulberry32(deriveSeed(scenario.seed, "fair-link")),
+  );
   try {
     // Joins a little apart, as on the server's world
     for (const bot of bots) {
