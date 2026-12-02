@@ -90,8 +90,21 @@ closed) is the linked `quickdraw-access.md`.
   <!-- ── quickdraw-game:start ── -->
   It allows self plus the Discord Activity contexts, nothing else.
   <!-- ── quickdraw-game:end ── -->
-- **CI/CD**: a TruffleHog secret scan (blocking) and `bun audit` (advisory)
-  in CI; TruffleHog also gates deploys; Renovate with vulnerability alerts.
+- **CI/CD**: a TruffleHog secret scan and a dependency audit, both blocking
+  in CI (the action pinned by commit, its scanner image by version); the scan
+  also gates every deploy, a manual one included; Renovate with
+  vulnerability alerts.
+- **Dependency audit** (`bun run audit`, `scripts/audit.sh`): `bun audit`
+  over `bun.lock`, failing on every advisory except the few ignored there,
+  each with the copy it covers, why it does not reach the app and when it
+  comes out. Bare `bun audit` lists those too. The root `package.json`
+  `overrides` lift a copy that a parent pins narrowly onto a patched
+  release; take each out once its parent's own range reaches the fix:
+  - `ws` `^8.23.1` (GHSA-37g9-w4hg-h9qr, pong flood): `engine.io-client`
+    still takes `ws ~8.21.0`;
+  - `tinypool` `^2.1.2`: `oxfmt` 0.37 pins `2.1.0`;
+  - `effect` `^3.22.1`: `@prisma/config` pins `3.20.0`;
+  - `glob` `^14.0.6`: Storybook's docgen plugin takes `glob ^13`.
 
 ## Required in production (the API refuses to boot without them)
 
@@ -119,8 +132,8 @@ is not a number of hops, `true` or `false`.
 - Give a new admin kit its `editable` list (`[]` when the screens only read
   and delete): without one it writes every field it shows, owner and
   foreign-key columns included.
-- Make the CI dependency audit blocking (remove `continue-on-error`) once
-  you own the dependency tree.
+- Keep the dependency audit green: fix an advisory by an update or an
+  override; ignore one in `scripts/audit.sh` only with its reason and exit.
 
 ## Tightening the CSP
 

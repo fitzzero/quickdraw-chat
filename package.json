@@ -36,6 +36,7 @@
     "bench:web": "turbo build --filter=@project/shared --filter=@project/bench && bun run --cwd apps/bench-web bench",
     "check:web": "turbo build --filter=@project/shared --filter=@project/bench --filter=@project/db && bun run --cwd apps/api check:web",
     "build:prod": "NODE_ENV=production turbo build",
+    "audit": "bash scripts/audit.sh",
     "db:migrate:deploy": "cd packages/db && bun run db:migrate:deploy",
     "prepare": "husky && conveyor-skills link && quickdraw-skills link"
   },
@@ -53,6 +54,12 @@
     "turbo": "^2.0.0",
     "typescript": "^5.3.0",
     "vitest": "^4.0.17"
+  },
+  "overrides": {
+    "effect": "^3.22.1",
+    "glob": "^14.0.6",
+    "tinypool": "^2.1.2",
+    "ws": "^8.23.1"
   },
   "engines": {
     "node": ">=24"

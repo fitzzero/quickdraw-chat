@@ -55,11 +55,6 @@ on:
           - skip
           - auto
           - only
-      run_security_scan:
-        description: Run TruffleHog secret scan
-        required: true
-        default: true
-        type: boolean
       deploy_api:
         description: Deploy API service
         required: true
@@ -84,15 +79,18 @@ env:
   # CLOUD_SQL_INSTANCE: <GCP_PROJECT_ID>:us-central1:<INSTANCE_NAME>
 
 jobs:
+  # Every deploy runs the scan, a manual one included, and nothing deploys
+  # unless it passes.
   security-scan:
-    if: ${{ github.event_name == 'push' || inputs.run_security_scan }}
     name: Security Scan
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      # Pinned as in ci.yml: the action by commit, its image by version
       - name: Scan for secrets
-        uses: trufflesecurity/trufflehog@main
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
         with:
+          version: 3.100.1
           extra_args: --only-verified
 
   db-migrate:
@@ -101,7 +99,7 @@ jobs:
       ${{
         always()
         && (github.event_name == 'push' || inputs.db_migrations != 'skip')
-        && (needs['security-scan'].result == 'success' || needs['security-scan'].result == 'skipped')
+        && needs['security-scan'].result == 'success'
       }}
     name: DB Migrate
     runs-on: ubuntu-latest
@@ -150,7 +148,7 @@ jobs:
         always()
         && (github.event_name == 'push' || inputs.deploy_api)
         && (github.event_name == 'push' || inputs.db_migrations != 'only')
-        && (needs['security-scan'].result == 'success' || needs['security-scan'].result == 'skipped')
+        && needs['security-scan'].result == 'success'
         && (needs['db-migrate'].result == 'success' || needs['db-migrate'].result == 'skipped')
       }}
     name: Deploy API
@@ -227,7 +225,7 @@ jobs:
         always()
         && (github.event_name == 'push' || inputs.deploy_web)
         && (github.event_name == 'push' || inputs.db_migrations != 'only')
-        && (needs['security-scan'].result == 'success' || needs['security-scan'].result == 'skipped')
+        && needs['security-scan'].result == 'success'
       }}
     name: Deploy Web
     runs-on: ubuntu-latest

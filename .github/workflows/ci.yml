@@ -12,17 +12,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Secret scan is blocking (verified findings only ≈ no false positives);
-  # the dependency audit is advisory — remove continue-on-error once your
-  # fork owns its dependency tree (see .claude/rules/security.md).
+  # Both checks block: the secret scan (verified findings only ≈ no false
+  # positives) and the dependency audit (scripts/audit.sh: every advisory not
+  # ignored there with its reason, see .claude/rules/security.md).
   security:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
 
+      # The action by commit and its scanner image by version: the action's
+      # own default pulls the image's latest tag. Move them together.
       - name: Scan for secrets
-        uses: trufflesecurity/trufflehog@main
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
         with:
+          version: 3.100.1
           extra_args: --only-verified
 
       - uses: oven-sh/setup-bun@v2
@@ -31,9 +34,8 @@ jobs:
 
       - run: bun install --frozen-lockfile --ignore-scripts
 
-      - name: Dependency audit (advisory)
-        run: bun audit
-        continue-on-error: true
+      - name: Dependency audit
+        run: bun run audit
 
   # Fails when schema.prisma changed without a matching migration file —
   # keeps prisma/migrations authoritative for test DBs and deploys.

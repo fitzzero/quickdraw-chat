@@ -216,7 +216,8 @@ gcloud secrets add-iam-policy-binding JWT_SECRET \
 
 Merge to `main` and the workflow runs itself. To deploy without a merge, start
 the **Deploy** workflow from the Actions tab; its inputs let you run migrations
-only, skip the scan, or deploy a single side.
+only or deploy a single side. Every run scans for secrets first, and nothing
+deploys unless the scan passes.
 
 ### 6. Custom domains (required for cookie sign-in)
 
