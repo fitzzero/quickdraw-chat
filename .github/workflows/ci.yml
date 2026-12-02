@@ -171,6 +171,55 @@ jobs:
       - run: bun run build-storybook
       # ── quickdraw-storybook:end ──
 
+  # The deploy's two images build from this commit: each runs as its
+  # built-in node user (uid 1000) with no bun inside, and the web server
+  # answers. A job of its own, beside `build`.
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build the API image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          target: runner
+          load: true
+          tags: quickdraw-api:ci
+          cache-from: type=gha,scope=ci-api
+          cache-to: type=gha,mode=max,scope=ci-api
+
+      - name: Build the web image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          target: runner
+          load: true
+          tags: quickdraw-web:ci
+          cache-from: type=gha,scope=ci-web
+          cache-to: type=gha,mode=max,scope=ci-web
+
+      - name: Both run as node, without bun
+        run: |
+          for image in quickdraw-api:ci quickdraw-web:ci; do
+            test "$(docker run --rm --entrypoint id "$image" -u)" = 1000
+            docker run --rm --entrypoint sh "$image" -c '! command -v bun'
+          done
+
+      - name: The web server answers
+        run: |
+          docker run -d --name web -p 3000:3000 quickdraw-web:ci
+          for attempt in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://localhost:3000/; then exit 0; fi
+            sleep 1
+          done
+          docker logs web
+          exit 1
+
   test:
     runs-on: ubuntu-latest
     services:

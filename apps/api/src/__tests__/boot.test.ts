@@ -42,7 +42,9 @@ function boot(env: Record<string, string>): { status: number | null; output: str
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 }
 
-describe("the API's boot checks", () => {
+// Each case starts the whole server module graph under tsx: seconds, more
+// while the other suites run beside it
+describe("the API's boot checks", { timeout: 60_000 }, () => {
   it("refuses to start without production's settings when NODE_ENV is unset", () => {
     const { status, output } = boot({});
     expect(status).toBe(1);

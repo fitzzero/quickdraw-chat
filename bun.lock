@@ -16,7 +16,7 @@
         "oxlint": "^1.52.0",
         "tsx": "^4.7.0",
         "turbo": "^2.0.0",
-        "typescript": "^5.3.0",
+        "typescript": "^5.9.0",
         "vitest": "^4.0.17",
       },
     },
@@ -51,11 +51,11 @@
         "dotenv-cli": "^11.0.0",
         "pg": "^8.13.0",
         "pglite-prisma-adapter": "^0.7.2",
-        "playwright": "^1.62.1",
+        "playwright": "1.64.1",
         "socket.io-client": "^4.8.0",
         "tsup": "^8.0.0",
         "tsx": "^4.7.0",
-        "typescript": "^5.3.0",
+        "typescript": "^5.9.0",
         "vitest": "^4.0.17",
       },
     },
@@ -65,9 +65,9 @@
       "devDependencies": {
         "@project/bench": "workspace:*",
         "@project/shared": "workspace:*",
-        "playwright": "^1.49.0",
+        "playwright": "1.64.1",
         "tsx": "^4.7.0",
-        "typescript": "^5.3.0",
+        "typescript": "^5.9.0",
       },
     },
     "apps/web": {
@@ -104,7 +104,7 @@
         "@vitest/coverage-v8": "^4.0.17",
         "jsdom": "^24.0.0",
         "storybook": "^10.5.0",
-        "typescript": "^5.3.0",
+        "typescript": "^5.9.0",
         "vite": "^7.0.0",
         "vitest": "^4.0.17",
       },
@@ -118,7 +118,7 @@
       "devDependencies": {
         "tsup": "^8.0.0",
         "tsx": "^4.7.0",
-        "typescript": "^5.3.0",
+        "typescript": "^5.9.0",
         "vitest": "^4.0.17",
       },
     },
@@ -138,7 +138,7 @@
         "prisma": "^7.0.0",
         "tsup": "^8.0.0",
         "tsx": "^4.7.0",
-        "typescript": "^5.3.0",
+        "typescript": "^5.9.0",
       },
     },
     "packages/shared": {
@@ -150,7 +150,7 @@
       },
       "devDependencies": {
         "tsup": "^8.0.0",
-        "typescript": "^5.3.0",
+        "typescript": "^5.9.0",
         "vitest": "^4.0.17",
       },
     },
@@ -1570,9 +1570,9 @@
 
     "pkg-types": ["pkg-types@1.3.1", "", { "dependencies": { "confbox": "^0.1.8", "mlly": "^1.7.4", "pathe": "^2.0.1" } }, "sha512-/Jm5M4RvtBFVkKWRu2BLUTNP8/M2a+UwuAX+ae4770q1qVGtfjG+WTCupoZixokjmHiry8uI+dlY8KXYV5HVVQ=="],
 
-    "playwright": ["playwright@1.62.1", "", { "dependencies": { "playwright-core": "1.62.1" }, "optionalDependencies": { "fsevents": "2.3.2" }, "bin": { "playwright": "cli.js" } }, "sha512-0M+L3LAD8/nm554LOla9Ayx0j0tmFZ0FBcoQ7F1VuVHpM/XpiC8RcDzBQB8W5+hA8L22THxELzeF+2WcUzvcLg=="],
+    "playwright": ["playwright@1.64.1", "", { "dependencies": { "playwright-core": "1.64.1" }, "bin": { "playwright": "cli.js" } }, "sha512-HCrVhHr5QQuwYoswEUGTb7gGp522yflbv/ST8nF4sFWGuLjQCt17Q/EubpGGSNKYn1tsTCPZxqHhHCfVURu7UA=="],
 
-    "playwright-core": ["playwright-core@1.62.1", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-wPYSwEBJY9GHraISXqyqtx0na0LpO3XEX7jNDhntbex7tzUS7kLnZsOlFruFJB4Hi/rhDMjXGqHewDZ68nYZVw=="],
+    "playwright-core": ["playwright-core@1.64.1", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-BC4s8y6SEVA6Q1rSxZTto8hI1KUI3xXlHGZgvGqP4IqPdI/a6FX9H29IDNz7vKo9l21b6LfYosScPL6M3xxyDQ=="],
 
     "po-parser": ["po-parser@2.2.0", "", {}, "sha512-NdTrKgh0oO7+y+RFX8KKhOB438x/j94UGXEFzl/7pHH0JjWSn42iJ9tgmPksIO6n1JKDHmNDcejPJfKspljB9g=="],
 
@@ -1965,8 +1965,6 @@
     "pg-types/postgres-array": ["postgres-array@2.0.0", "", {}, "sha512-VpZrUqU5A69eQyW2c5CA1jtLecCsN2U/bD6VilrFDWq5+5UIEVO7nazS3TEcHf1zuPYO/sqGvUvW62g86RXZuA=="],
 
     "pkg-types/confbox": ["confbox@0.1.8", "", {}, "sha512-RMtmw0iFkeR4YV+fUOSucriAQNb9g8zFR52MWCtl+cCZOFRNL6zeB395vPzFhEjjn4fMxXudmELnl/KF/WrK6w=="],
-
-    "playwright/fsevents": ["fsevents@2.3.2", "", { "os": "darwin" }, "sha512-xiqMQR4xAeHTuB9uWm+fFRcIOgKBMiOBP+eXiyT7jsgVCq1bkVygt00oASowB7EdtpOHaaPgKt812P9ab+DDKA=="],
 
     "pretty-format/react-is": ["react-is@17.0.2", "", {}, "sha512-w2GsyukL62IJnlaff/nRegPQR94C/XXamvMWmSHRJ4y7Ts/4ocGRmTHvOs8PSE6pB3dWOrD/nueuU5sduBsQ4w=="],
 

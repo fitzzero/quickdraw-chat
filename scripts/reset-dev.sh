@@ -9,9 +9,9 @@
 #      pending migrations, and re-seed — after which `bun run dev` should
 #      start with zero issues.
 #
-# This is NOT `bun run clean` — that only runs the per-package `clean` tasks
-# and never touches `.next`. This clears exactly the caches that bloat while
-# leaving node_modules intact (bun install reconciles it in step 3). The
+# The caches go with `rm -rf` (there is no `clean` script): exactly the ones
+# that bloat, leaving node_modules intact (bun install reconciles it in step
+# 3). The
 # PGlite test templates need no step here: they are fingerprint-cached on
 # migration contents and rebuild themselves.
 #

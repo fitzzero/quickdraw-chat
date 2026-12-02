@@ -85,6 +85,11 @@ const nextConfig = {
   // `vercel build` (bun symlink layout) and standalone tracing needs it.
   outputFileTracingRoot: workspaceRoot,
   turbopack: { root: workspaceRoot },
+  // The build's type check leaves out the integration tests
+  // (tsconfig.build.json): they import the API's test set-up across apps,
+  // which the web image's pruned workspace (turbo prune @project/web) does
+  // not hold. `bun run typecheck` checks them with tsconfig.json.
+  typescript: { tsconfigPath: "tsconfig.build.json" },
   headers() {
     return Promise.resolve([
       {

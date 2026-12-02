@@ -49,8 +49,9 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   `bun run db:migrate` (creates and applies the migration), then
   `bun run db:generate`: on Prisma 7 `migrate dev` no longer regenerates the
   client, and typecheck fails on the new fields until it is.
-  Never `db:push`: the `migrate-check` CI job
-  (`prisma migrate diff --exit-code`) fails a schema without its migration.
+  There is no `db:push` script, and never run `prisma db push`: the
+  `migrate-check` CI job (`prisma migrate diff --exit-code`) fails a schema
+  without its migration.
   Commit `packages/db/prisma/migrations/` with the schema.
 - Migrations also feed the test databases: the PGlite template is cached by
   a fingerprint of the migrations and rebuilds when they change.

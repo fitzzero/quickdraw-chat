@@ -2,6 +2,8 @@
 **/node_modules
 **/dist
 **/.next
+# check:web's second dev server (NEXT_DIST_DIR=.next-check)
+**/.next-*
 **/.turbo
 **/coverage
 packages/db/prisma/generated

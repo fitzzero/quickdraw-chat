@@ -11,8 +11,14 @@ if [ -z "$COMMAND" ]; then
   exit 0
 fi
 
-# Package.json script names that conflict with or bypass turbo when run as bare bun commands
-SCRIPTS="dev|build|build:prod|audit|lint|lint:fix|format|format:check|typecheck|check|test|test:unit|test:int|test:int:watch|test:watch|test:coverage|clean|db:generate|db:push|db:migrate|db:migrate:deploy|db:seed|db:studio|docs:generate|docs:check|precommit"
+# The root package.json's script names, read on each call so the list never
+# drifts from them: a bare `bun <script>` runs bun's built-in of that name
+# where one exists (`bun test`, `bun build`, `bun audit`), not the script
+ROOT="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
+SCRIPTS=$(jq -r '.scripts // {} | keys | join("|")' "$ROOT/package.json" 2>/dev/null || true)
+if [ -z "$SCRIPTS" ]; then
+  exit 0
+fi
 
 # Match `bun <script>` anywhere in the command, with optional trailing args
 # but NOT `bun run <script>`, `bun x <script>`, `bunx`, `bun install`, etc.

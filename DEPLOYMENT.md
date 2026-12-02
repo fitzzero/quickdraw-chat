@@ -260,10 +260,12 @@ service worker's push renewal answers it 403 from any other page.
 
 ## Option 2: Docker Compose (self-hosted)
 
-Both apps ship Dockerfiles (`apps/api/Dockerfile`, `apps/web/Dockerfile`,
-multi-stage bun builds with health checks). A minimal production compose file
-adds the two app services next to the existing postgres service in
-`docker-compose.yml`:
+Both apps ship Dockerfiles (`apps/api/Dockerfile`, `apps/web/Dockerfile`):
+bun prunes, installs and builds, and the image that runs is a clean
+`node:24-alpine` as its `node` user (uid 1000), with no bun inside and a
+health check on `PORT`. CI builds both on every pull request. A minimal
+production compose file adds the two app services next to the existing
+postgres service in `docker-compose.yml`:
 
 ```yaml
 services:
@@ -273,9 +275,13 @@ services:
     ports: ["4000:4000"]
     depends_on: [postgres]
   web:
-    build: { context: ., dockerfile: apps/web/Dockerfile }
-    environment:
-      - NEXT_PUBLIC_API_URL=https://api.your-domain.com
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      # NEXT_PUBLIC_* are baked into the bundle: build arguments, not runtime env
+      args:
+        NEXT_PUBLIC_API_URL: https://api.your-domain.com
+        NEXT_PUBLIC_SITE_URL: https://your-domain.com
     ports: ["3000:3000"]
 ```
 
@@ -283,8 +289,8 @@ services:
 # 1. Create .env.production with the variables above
 # 2. Build and start
 docker-compose up -d --build
-# 3. Run migrations
-docker-compose exec api bunx prisma migrate deploy
+# 3. Run migrations from a checkout (the API image holds no bun or Prisma CLI)
+DATABASE_URL=postgresql://... bun run db:migrate:deploy
 ```
 
 Put a reverse proxy (Caddy/nginx) with TLS in front; WebSockets need

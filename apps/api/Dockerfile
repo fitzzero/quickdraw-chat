@@ -1,88 +1,77 @@
-# Multi-stage build for quickdraw-chat API
-FROM node:24-alpine AS base
-
-# Install bun (kept in sync with package.json "packageManager")
-RUN npm install -g bun@1.3.10
+# The quickdraw-chat API image. The template's two Dockerfiles share one
+# chassis: turbo prune carves out the app's workspaces with a pruned
+# lockfile, bun installs and builds them, and the runtime stage is a clean
+# node:24-alpine (no bun, no build tools) running as its built-in `node`
+# user (uid 1000).
 
 # ============================================================================
-# Pruner stage — carve out @project/api's dependency subtree with a pruned
-# lockfile (turbo prune --docker). bun derives the workspace member set from
-# the workspace globs, so installing with members missing (apps/web) fails
-# --frozen-lockfile checks against the repo lockfile; the pruned lockfile
-# only covers what this image needs.
+# Base: node, bun (package.json "packageManager") and turbo (the lockfile's)
+# ============================================================================
+FROM node:24-alpine AS base
+RUN npm install -g bun@1.3.10 turbo@2.11.13
+
+# ============================================================================
+# Pruner: @project/api's workspaces, their manifests apart (out/json, with
+# the pruned bun.lock) so the install layer caches until a manifest moves.
+# bun takes the workspace members from the globs, so an install with members
+# missing fails --frozen-lockfile against the full lockfile; the pruned one
+# matches.
 # ============================================================================
 FROM base AS pruner
 WORKDIR /app
-RUN npm install -g turbo@2.8.15
 COPY . .
 RUN turbo prune @project/api --docker
 
 # ============================================================================
-# Dependencies stage - install all dependencies (pruned member set)
+# Deps: every dependency of the pruned workspaces, for the build
 # ============================================================================
 FROM base AS deps
 WORKDIR /app
-
-# Pruned workspace manifests + pruned bun.lock
 COPY --from=pruner /app/out/json/ ./
-
-# --ignore-scripts: no husky/postinstall inside the image
+# --ignore-scripts: no husky or skill links inside an image
 RUN bun install --frozen-lockfile --ignore-scripts
 
 # ============================================================================
-# Builder stage - build the application
+# Builder: the API and the workspace packages it needs, in turbo's order
+# (@project/db's build runs db:generate first)
 # ============================================================================
 FROM base AS builder
 WORKDIR /app
-
-# node_modules + manifests from deps, then pruned source on top
 COPY --from=deps /app/ ./
 COPY --from=pruner /app/out/full/ ./
-# Root tsconfig: package tsconfigs extend it and the prisma-client generator
-# resolves it during db:generate (turbo prune doesn't carry root configs)
+# The root tsconfig: the packages' extend it (turbo prune leaves it out)
 COPY tsconfig.json ./
-
-# Generate Prisma client
-RUN bun run --filter @project/db db:generate
-
-# Build packages
-RUN bun run --filter @project/shared build
-RUN bun run --filter @project/db build
-RUN bun run --filter @project/api build
+RUN turbo run build --filter=@project/api
 
 # ============================================================================
-# Production stage - minimal runtime image
+# Production dependencies: the runtime's node_modules, without dev tools
 # ============================================================================
-FROM base AS runner
+FROM base AS prod-deps
 WORKDIR /app
-
-# Set production environment
-ENV NODE_ENV=production
-
-# Create non-root user
-RUN addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 quickdraw
-
-# Pruned manifests + lockfile, then production-only install (frozen works
-# because the pruned lockfile matches the pruned member set)
 COPY --from=pruner /app/out/json/ ./
 RUN bun install --production --frozen-lockfile --ignore-scripts
 
-# Copy built application
-COPY --from=builder --chown=quickdraw:nodejs /app/apps/api/dist ./apps/api/dist
-COPY --from=builder --chown=quickdraw:nodejs /app/packages/db/dist ./packages/db/dist
-COPY --from=builder --chown=quickdraw:nodejs /app/packages/db/prisma ./packages/db/prisma
-COPY --from=builder --chown=quickdraw:nodejs /app/packages/shared/dist ./packages/shared/dist
+# ============================================================================
+# Runner: node and the built API, nothing else
+# ============================================================================
+FROM node:24-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+# The deploy's commit (deploy.yml passes the sha), answered by GET /api
+ARG BUILD_VERSION=0.0.1
+ENV BUILD_VERSION=$BUILD_VERSION
 
-# Switch to non-root user
-USER quickdraw
+COPY --from=prod-deps --chown=node:node /app/ ./
+COPY --from=builder --chown=node:node /app/apps/api/dist ./apps/api/dist
+COPY --from=builder --chown=node:node /app/packages/db/dist ./packages/db/dist
+COPY --from=builder --chown=node:node /app/packages/db/prisma ./packages/db/prisma
+COPY --from=builder --chown=node:node /app/packages/shared/dist ./packages/shared/dist
 
-# Expose port
+USER node
+
+# The API listens on BACKEND_PORT, else PORT (Cloud Run sets 8080), else 4000
 EXPOSE 4000
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+  CMD node -e "const port = process.env.BACKEND_PORT || process.env.PORT || 4000; require('http').get('http://localhost:' + port + '/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD node -e "require('http').get('http://localhost:4000/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"
-
-# Start application
 CMD ["node", "apps/api/dist/index.js"]

@@ -149,9 +149,9 @@ app.get("/health", (_req, res) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });
 });
 
-// API info
+// API info: the build it runs (BUILD_VERSION, the deploy's commit in the image)
 app.get("/api", (_req, res) => {
-  res.json({ message: "API is running", version: "0.0.1" });
+  res.json({ message: "API is running", version: process.env.BUILD_VERSION ?? "0.0.1" });
 });
 
 // /auth/{google,discord,github,mock}/start and /callback, /auth/providers (the
