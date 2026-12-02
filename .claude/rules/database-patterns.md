@@ -49,7 +49,8 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   every service (`deleteUserRows`, `apps/api/src/services/user/delete.ts`:
   their chats, messages, documents and push subscriptions).
   <!-- ── quickdraw-game:start ── -->
-  The user's game scores go too, and the parties they host end.
+  The user's game scores go too, and the parties they host end; a game
+  world's chat stays as it is, and nobody becomes its Admin.
   <!-- ── quickdraw-game:end ── -->
   The `users_count_out_of_chats` trigger stays as the database's own net
   for a user row deleted some other way: it counts out the memberships the

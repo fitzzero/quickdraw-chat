@@ -170,6 +170,10 @@ model Message {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([chatId, createdAt])
+  // A user's messages: a delete of the user reads and removes them
+  // (apps/api/src/services/user/delete.ts), and so would the cascade of
+  // their row, without an index reading every message
+  @@index([userId])
   @@map("messages")
 }
 

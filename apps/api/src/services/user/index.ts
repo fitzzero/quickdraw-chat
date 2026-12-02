@@ -3,7 +3,10 @@ import type { TrackedTransaction } from "@fitzzero/quickdraw-core/prisma";
 import type { PrismaClient } from "@project/db";
 import { userContract } from "@project/shared";
 import { qd } from "../../quickdraw.js";
+import { createServiceLogger } from "../../utils/logger.js";
 import { deleteUserRows, USER_DELETE_TIMEOUT_MS } from "./delete.js";
+
+const logger = createServiceLogger("userService");
 
 /** What the users service needs from the server it runs in, set by each root. */
 export interface UsersOptions {
@@ -11,10 +14,24 @@ export interface UsersOptions {
   readonly disconnectUser: (userId: string) => unknown;
 }
 
-/** The server's hooks, as module state (`configureUsers`); none until a root sets them. */
+/**
+ * The server's hooks, as module state (`configureUsers`). Until a root sets
+ * them, a delete warns: the deleted user's sockets would stay open, with
+ * the grants they connected with.
+ */
 const hooks: { disconnectUser: UsersOptions["disconnectUser"] } = {
-  disconnectUser: () => 0,
+  disconnectUser: (userId) => {
+    logger.warn(
+      "A deleted user's sockets stay open: this server's root never called configureUsers",
+      { userId },
+    );
+  },
 };
+
+/** Prisma's unique-constraint violation (a name another user holds). */
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
+}
 
 /**
  * Gives the users service the server it runs in, once that server exists:
@@ -111,7 +128,7 @@ export const userService = qd.defineService(userContract, {
         } catch (error) {
           // User.name is unique — surface collisions as a typed result
           // (mirrors chatService.inviteByName's { error } pattern)
-          if ((error as { code?: string }).code === "P2002") {
+          if (isUniqueViolation(error)) {
             return { error: "name_taken" as const };
           }
           throw error;
