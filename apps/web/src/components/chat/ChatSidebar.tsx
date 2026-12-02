@@ -284,13 +284,15 @@ function MembersSection({
         <List dense disablePadding>
           {members.map((member) => {
             const badge = getRoleBadge(member.level);
+            const removable = canRemoveMember(member);
             return (
               <ListItem
                 key={member.id}
                 disablePadding
-                sx={{ py: 0.5 }}
+                // disablePadding drops the 48px a secondary action is kept clear of
+                sx={{ py: 0.5, pr: removable ? 6 : 0 }}
                 secondaryAction={
-                  canRemoveMember(member) ? (
+                  removable ? (
                     <IconButton
                       edge="end"
                       size="small"
@@ -317,7 +319,8 @@ function MembersSection({
                         label={t(badge.labelKey)}
                         color={badge.color}
                         size="small"
-                        sx={{ height: 20, fontSize: "0.7rem" }}
+                        // a long name gives way, never the badge
+                        sx={{ height: 20, fontSize: "0.7rem", flexShrink: 0 }}
                       />
                     </Box>
                   }

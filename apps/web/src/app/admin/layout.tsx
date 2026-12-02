@@ -154,7 +154,9 @@ export default function AdminLayout({ children }: AdminLayoutProps): React.React
   if (userId === null || userId === "") {
     return (
       <Box sx={{ display: "flex", minHeight: "100vh" }}>
-        <AuthGate>{children}</AuthGate>
+        <Box sx={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <AuthGate>{children}</AuthGate>
+        </Box>
       </Box>
     );
   }
