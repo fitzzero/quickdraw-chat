@@ -151,7 +151,7 @@ export default function AdminLayout({ children }: AdminLayoutProps): React.React
   );
 
   // Show loading or no permission states
-  if (!userId) {
+  if (userId === null || userId === "") {
     return (
       <Box sx={{ display: "flex", minHeight: "100vh" }}>
         <AuthGate>{children}</AuthGate>

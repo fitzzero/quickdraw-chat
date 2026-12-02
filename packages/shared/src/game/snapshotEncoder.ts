@@ -125,7 +125,9 @@ function writePlayer(out: ByteWriter, index: number, player: PlayerSnap): void {
   out.i16(clamp(Math.round(player.dx * 1000), -0x8000, 0x7fff));
   out.i16(clamp(Math.round(player.dy * 1000), -0x8000, 0x7fff));
   out.f32(player.len);
-  out.u8((player.boost ? SNAPSHOT_PLAYER_BOOST : 0) | (player.late ? SNAPSHOT_PLAYER_LATE : 0));
+  out.u8(
+    (player.boost ? SNAPSHOT_PLAYER_BOOST : 0) | (player.late === true ? SNAPSHOT_PLAYER_LATE : 0),
+  );
   out.u32(player.ack);
 }
 

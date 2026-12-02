@@ -92,7 +92,7 @@ export function GameSurface({
           }
         />
       )}
-      {session.chatId && (
+      {session.chatId !== null && session.chatId !== "" && (
         <GameChatOverlay chatId={session.chatId} {...(partyCode === null ? {} : { partyCode })} />
       )}
       {session.dialog}
@@ -170,17 +170,24 @@ function useGameSession(
   // Guests get the client only once their session exists (the canvas is
   // keyed by user, so the game starts over as them) — bootCanvas below
   // keys on userId.
-  const needsGuest = guestFlow && !userId;
+  const needsGuest = guestFlow && !isSignedIn(userId);
 
   // A party the page hosts or joined: its own world, deaths and leaderboard
-  const partySession = useParty({ onDeath: (event) => setDeath(event), fairLink });
+  const partySession = useParty({
+    onDeath: (event) => {
+      setDeath(event);
+    },
+    fairLink,
+  });
   const party = partySession.party;
   const inParty = party !== null;
   const partyWorldId = party?.worldId ?? null;
   // A party is another world: its dialog starts again at Start, in the
   // render that enters or leaves it (no join of one world runs for another)
   const { worldKey, playing, death } = runOf(run, partyWorldId);
-  const setPlaying = (): void => setRun({ world: worldKey, death: null });
+  const setPlaying = (): void => {
+    setRun({ world: worldKey, death: null });
+  };
   function setDeath(event: GameDeathEvent | null): void {
     setRun((current) => (current?.world === worldKey ? { ...current, death: event } : current));
   }
@@ -192,7 +199,7 @@ function useGameSession(
   // narrowed to the scores (`watch: { service: ["gameScore"] }`), so a
   // stored score reads them again
   const { data: myBest } = qd.gameService.getMyBest.useQuery(WORLD_PAYLOAD, {
-    enabled: !!userId,
+    enabled: isSignedIn(userId),
   });
   const { data: topScores } = qd.gameService.getHighScores.useQuery(TOP_SCORES_PAYLOAD);
 
@@ -219,20 +226,21 @@ function useGameSession(
   // The guest socket cycle doesn't remount this component (public route), so
   // clear the in-flight guest flag once the new session lands
   React.useEffect(() => {
-    if (userId) setCreatingGuest(false);
+    if (isSignedIn(userId)) setCreatingGuest(false);
   }, [userId]);
 
   // Resume after the guest socket cycle (the canvas is keyed by user and
   // reboots with the new cookie) or a mid-game reload
   React.useEffect(() => {
-    if (ready && userId && !hasJoined && sessionStorage.getItem(PENDING_START_KEY)) {
-      sessionStorage.removeItem(PENDING_START_KEY);
-      setRun({ world: WORLD_KEY, death: null });
-    }
+    if (!ready || !isSignedIn(userId) || hasJoined) return;
+    const pending = sessionStorage.getItem(PENDING_START_KEY);
+    if (pending === null || pending === "") return;
+    sessionStorage.removeItem(PENDING_START_KEY);
+    setRun({ world: WORLD_KEY, death: null });
   }, [ready, userId, hasJoined]);
 
   const handleStart = (guestName?: string): void => {
-    if (needsGuest && guestName) {
+    if (needsGuest && guestName !== undefined && guestName !== "") {
       void createGuestAndReconnect(guestName);
       return;
     }
@@ -241,7 +249,7 @@ function useGameSession(
   };
 
   async function createGuestAndReconnect(name: string): Promise<void> {
-    if (!guestAuthUrl) return;
+    if (guestAuthUrl === undefined || guestAuthUrl === "") return;
     setCreatingGuest(true);
     const created = await createGuestSession(guestAuthUrl, name);
     if (!created) {
@@ -288,10 +296,10 @@ function useGameSession(
     partyMode: partyModeOf(party, partySession.serving),
     // Guest surfaces boot straight into anonymous spectate; authed surfaces
     // (Discord Activity) wait for their token auth
-    bootCanvas: guestFlow || !!userId,
+    bootCanvas: guestFlow || isSignedIn(userId),
     canvasKey: `${userId ?? "spectator"}:${worldKey}`,
     showHud: ready,
-    chatId: ready && userId ? chatOf(party, world?.chatId) : null,
+    chatId: ready && isSignedIn(userId) ? chatOf(party, world?.chatId) : null,
     dialog,
     party: partySession,
   };
@@ -342,6 +350,11 @@ function usePlayer({
     // and its button runs the call again at once on this socket (`retry`)
     joinError: playJoin.status === "error" ? playJoin.error : null,
   };
+}
+
+/** The hello named a user (an empty id names nobody). */
+function isSignedIn(userId: string | null): boolean {
+  return userId !== null && userId !== "";
 }
 
 /**
@@ -396,7 +409,7 @@ function buildDialog(inputs: DialogInputs): React.ReactElement | null {
       mode={dead ? "dead" : "start"}
       lastRunLength={inputs.death?.len}
       killedBy={killedByOf(inputs.death)}
-      bestLength={inputs.userId ? (inputs.bestLength ?? 0) : undefined}
+      bestLength={isSignedIn(inputs.userId) ? (inputs.bestLength ?? 0) : undefined}
       topScores={inputs.topScores ?? []}
       canStart={inputs.needsGuest ? true : inputs.ready}
       starting={inputs.starting}

@@ -73,7 +73,8 @@ const tracked = execSync("git ls-files", { encoding: "utf8" })
 let strippedCount = 0;
 const SELF = "scripts/strip-storybook.mjs";
 for (const file of tracked) {
-  if (file === SELF) continue; // the docstring mentions the markers
+  // the docstring mentions the markers
+  if (file === SELF) continue;
   const content = readFileSync(file, "utf8");
   if (!content.includes(START)) continue;
 
@@ -115,21 +116,27 @@ function parseJsonc(text) {
       } else if (char === '"') {
         inString = false;
       }
-    } else if (char === '"') {
-      inString = true;
-      json += char;
-    } else if (char === "/" && text[i + 1] === "/") {
-      while (i < text.length && text[i] !== "\n") i++;
-      json += "\n";
-    } else if (char === "/" && text[i + 1] === "*") {
-      i += 2;
-      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i++;
-      i += 1;
+    } else if (char === "/" && (text[i + 1] === "/" || text[i + 1] === "*")) {
+      i = commentEnd(text, i);
     } else {
+      if (char === '"') inString = true;
       json += char;
     }
   }
   return JSON.parse(json.replace(/,(\s*[}\]])/g, "$1"));
+}
+
+/**
+ * Where the comment starting at `start` ends: the last character before a
+ * line comment's newline (which stays), or a block comment's closing slash.
+ */
+function commentEnd(text, start) {
+  if (text[start + 1] === "/") {
+    const newline = text.indexOf("\n", start);
+    return newline === -1 ? text.length : newline - 1;
+  }
+  const close = text.indexOf("*/", start + 2);
+  return close === -1 ? text.length : close + 1;
 }
 
 function editJson(path, edit) {
@@ -163,6 +170,14 @@ editJson("turbo.json", (data) => {
   if (typecheck?.inputs) {
     typecheck.inputs = typecheck.inputs.filter((input) => !input.includes(".storybook"));
   }
+});
+
+// knip's web project: the Storybook config and its docs pages (.mdx) are gone
+editJson("knip.json", (data) => {
+  const web = data.workspaces["apps/web"];
+  web.project = web.project
+    .filter((glob) => !glob.startsWith(".storybook/"))
+    .map((glob) => glob.replace(",mdx}", "}"));
 });
 
 editJson(".oxlintrc.json", (data) => {

@@ -34,16 +34,21 @@ import type {
 import { callData, type QuickdrawConnection } from "@fitzzero/quickdraw-core/client/core";
 import type {
   GameBootstrap,
-  GameDeathEvent,
   GameInput,
   GameJoin,
   GamePlayerMeta,
   GameTransport,
   GameWire,
-  PackedWorldItem,
   WorldBootstrap,
 } from "@project/shared";
-import { GLOBAL_WORLD_ID, SnapshotDecoder } from "@project/shared";
+import {
+  GLOBAL_WORLD_ID,
+  SnapshotDecoder,
+  isGameDeathEvent,
+  isGamePlayerMeta,
+  isPackedWorldItem,
+  isPlayerLeft,
+} from "@project/shared";
 
 const WORLD = { worldId: GLOBAL_WORLD_ID };
 const WORLD_STREAM = { s: "gameService", stream: "world", scope: GLOBAL_WORLD_ID };
@@ -98,15 +103,15 @@ export class PageTransport implements GameTransport {
     this.cleanups.push(connection.onHello(onHello));
 
     const onStream = ([service, stream, , item]: StreamFrame): void => {
-      if (service === "gameService" && stream === "world") {
-        wire.snapshot(this.decoder.decode((item as PackedWorldItem).b));
+      if (service === "gameService" && stream === "world" && isPackedWorldItem(item)) {
+        wire.snapshot(this.decoder.decode(item.b));
       }
     };
     const onEvent = ([service, event, payload]: EventFrame): void => {
       if (service !== "gameService") return;
-      if (event === "death") wire.death(payload as GameDeathEvent);
-      else if (event === "playerLeft") wire.left((payload as { id: string }).id);
-      else if (event === "playerJoined") this.opts.onPlayer?.(payload as GamePlayerMeta);
+      if (event === "death" && isGameDeathEvent(payload)) wire.death(payload);
+      else if (event === "playerLeft" && isPlayerLeft(payload)) wire.left(payload.id);
+      else if (event === "playerJoined" && isGamePlayerMeta(payload)) this.opts.onPlayer?.(payload);
     };
     socket.on("qd:stream", onStream);
     socket.on("qd:event", onEvent);
@@ -124,7 +129,7 @@ export class PageTransport implements GameTransport {
     // subscription it brings) lands before the join below, as the bots order
     // them; on a connection already up the subscription follows a microtask
     // later, and the seed is a keyframe the next snapshots supersede anyway
-    if (join.kind === "self") return await this.joinSelf(connection, spectator);
+    if (join.kind === "self") return this.joinSelf(connection, spectator);
 
     const bootstrap = join.bootstrap();
     if (bootstrap === null) throw new Error("the page has not joined the world yet");
@@ -160,15 +165,17 @@ export class PageTransport implements GameTransport {
   private subscribeWorld(): Promise<boolean> {
     if (this.closed) return Promise.resolve(false);
     return new Promise((resolve) => {
-      const timeout = setTimeout(() => resolve(false), SUBSCRIBE_TIMEOUT_MS);
+      const timeout = setTimeout(() => {
+        resolve(false);
+      }, SUBSCRIBE_TIMEOUT_MS);
       this.opts.connection.socket.emit(
         "qd:stream:sub",
         WORLD_STREAM,
         (reply: StreamSubscribeReply) => {
           clearTimeout(timeout);
           if (reply.ok) {
-            for (const seed of reply.seed as readonly PackedWorldItem[]) {
-              this.wire?.keyframe(this.decoder.decode(seed.b));
+            for (const seed of reply.seed) {
+              if (isPackedWorldItem(seed)) this.wire?.keyframe(this.decoder.decode(seed.b));
             }
           }
           resolve(reply.ok);

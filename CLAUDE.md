@@ -47,9 +47,10 @@ bun run build         # Build all packages
 bun run test          # All tests (unit + integration)
 bun run test:unit     # Unit tests only (no database)
 bun run test:int      # Integration tests (PGlite locally, PostgreSQL in CI)
-bun run lint          # Lint all packages (oxlint on @fitzzero/quickdraw-lint's template config, see .claude/rules/linting.md)
+bun run lint          # Lint all packages (oxlint on @fitzzero/quickdraw-lint's template config, with type information, see .claude/rules/linting.md)
 bun run typecheck     # Type-check all packages (tsgo)
 bun run check         # lint + typecheck
+bun run knip          # Unused files, exports and dependencies in every workspace (knip.json)
 bun run docs:generate # Regenerate docs/api from the contracts and services (quickdraw-docs); docs:check verifies it
 
 # ── quickdraw-storybook:start ──
@@ -64,7 +65,7 @@ bun run db:seed       # Seed demo users (powers the mock OAuth login picker)
 bun run db:studio     # Open Prisma Studio (from packages/db)
 
 # Full quality check before committing
-bun run check && bun run test
+bun run check && bun run knip && bun run test
 
 # ── quickdraw-game:start ──
 # Netcode benchmarks (see docs/netcode-bench.md)

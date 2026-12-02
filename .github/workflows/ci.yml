@@ -130,6 +130,15 @@ jobs:
       - name: Agent rules and skills linked
         run: node_modules/.bin/quickdraw-skills link --check
 
+      # The committed .claude/skills links into @rallycry/conveyor-skills (the
+      # Conveyor workflow skills) are all there too
+      - name: Conveyor skills linked
+        run: node_modules/.bin/conveyor-skills link --check
+
+      # No unused file, export or dependency in any workspace (knip.json)
+      - name: No dead code
+        run: bun run knip
+
       # docs/api is generated from the contracts (bun run docs:generate)
       - name: API reference up to date
         run: bun run docs:check

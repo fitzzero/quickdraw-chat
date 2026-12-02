@@ -20,6 +20,7 @@ import type {
   WorldSnapshot,
 } from "@project/shared";
 import {
+  FoodTracker,
   GAME_FOOD_WINDOW,
   GLOBAL_WORLD_ID,
   GLOBAL_WORLD_ROOM,
@@ -28,7 +29,6 @@ import {
   gameContract,
   worldSnapshotSchema,
 } from "@project/shared";
-import { FoodTracker } from "@project/shared";
 import { ensureGlobalWorld } from "../../services/game/bootstrap.js";
 import { gameService } from "../../services/game/index.js";
 import { gameRuntime, persistScore } from "../../services/game/runtime.js";
@@ -389,7 +389,7 @@ describe("GameService spectating and scores", () => {
       let sawNpcDeath = false;
       for (let i = 0; i < 3000 && !sawNpcDeath; i++) {
         const result = runtime.loop.tickOnce();
-        if (result?.deaths.some((d) => d.id.startsWith("npc-"))) sawNpcDeath = true;
+        if (result?.deaths.some((d) => d.id.startsWith("npc-")) === true) sawNpcDeath = true;
       }
       expect(sawNpcDeath).toBe(true);
       await new Promise((resolve) => {
@@ -412,6 +412,7 @@ describe("GameService spectating and scores", () => {
     // it, heading up into it (the sim's own snakes): neither client has sent
     // a frame, so the tick judges this geometry
     const { sim, loop } = gameRuntime(testDb);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the sim's snakes are private (untyped in its built declarations) and nothing public places one: the test sets two by hand
     const { players } = sim as unknown as { players: Map<string, SnakeState> };
     const wall = must(players.get(users.regular.id));
     wall.head = { x: 580, y: 500 };
@@ -629,7 +630,9 @@ describe("GameService on the realtime kit", () => {
       const { sim } = gameRuntime(testDb);
       const { foodSpawnIntervalTicks, maxFood } = sim.tunables;
       sim.applyTunables({ foodSpawnIntervalTicks: 3, maxFood: 10_000 });
-      restore = () => sim.applyTunables({ foodSpawnIntervalTicks, maxFood });
+      restore = () => {
+        sim.applyTunables({ foodSpawnIntervalTicks, maxFood });
+      };
       // a player keeps the world ticking
       await as(users.regular.id).gameService.joinGame(WORLD);
     });
@@ -655,7 +658,7 @@ describe("GameService on the realtime kit", () => {
         const snapshot = await tickTo(socket);
         if (i % 2 === 0) {
           // dropped: a change of its own tick reaches the client with the next
-          if (snapshot.food?.some((entry) => entry.tick === snapshot.tick)) missed++;
+          if (snapshot.food?.some((entry) => entry.tick === snapshot.tick) === true) missed++;
           continue;
         }
         expect(food.apply(snapshot)).toBe(false);

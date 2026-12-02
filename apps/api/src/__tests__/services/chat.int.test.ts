@@ -1,8 +1,21 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { describeAccessMatrix, eventFrames } from "@fitzzero/quickdraw-core/testing";
-import { testPrisma, resetDatabase, seedTestUsers } from "@project/db/testing";
-import { chatContract, type ChatMemberDTO } from "@project/shared";
+import {
+  testPrisma,
+  resetDatabase,
+  seedTestUsers,
+  // ── quickdraw-game:start ──
+  testDb,
+  // ── quickdraw-game:end ──
+} from "@project/db/testing";
+import {
+  chatContract,
+  type ChatMemberDTO,
+  // ── quickdraw-game:start ──
+  GLOBAL_WORLD_ID,
+  // ── quickdraw-game:end ──
+} from "@project/shared";
 import { chatService } from "../../services/chat/index.js";
 import {
   agent,
@@ -15,8 +28,6 @@ import {
 } from "../utils/app.js";
 import { createTestUser } from "../factories/user-factory.js";
 // ── quickdraw-game:start ──
-import { testDb } from "@project/db/testing";
-import { GLOBAL_WORLD_ID } from "@project/shared";
 import { ensureGlobalWorld } from "../../services/game/bootstrap.js";
 // ── quickdraw-game:end ──
 
@@ -45,7 +56,7 @@ function as(userId: string): ReturnType<ApiTestApp["as"]> {
 }
 
 async function membership(chatId: string, userId: string): Promise<{ level: string } | null> {
-  return await testPrisma.chatMember.findUnique({
+  return testPrisma.chatMember.findUnique({
     where: { chatId_userId: { chatId, userId } },
     select: { level: true },
   });
@@ -83,10 +94,15 @@ describe("ChatService", () => {
     expect(invited.id).toBe(chat.id);
 
     const regular = await app.connect(user(users.regular.id));
-    const page = await subscribeScope(regular, "chatService", "myChats", users.regular.id);
+    const page = await subscribeScope<{ id: string }>(
+      regular,
+      "chatService",
+      "myChats",
+      users.regular.id,
+    );
     expect(page.ok).toBe(true);
     if (!page.ok || !("items" in page)) throw new Error("expected a snapshot");
-    expect((page.items as { id: string }[]).map((item) => item.id)).toContain(chat.id);
+    expect(page.items.map((item) => item.id)).toContain(chat.id);
     regular.close();
   });
 
@@ -517,7 +533,7 @@ describe("ChatService membership rules (the sharing kit's three)", () => {
   }
 
   async function adminsOf(chatId: string): Promise<number> {
-    return await testPrisma.chatMember.count({ where: { chatId, level: "Admin" } });
+    return testPrisma.chatMember.count({ where: { chatId, level: "Admin" } });
   }
 
   it("refuses a Moderate demoting the chat's Admin, then removing them (COUP)", async () => {

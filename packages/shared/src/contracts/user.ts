@@ -27,7 +27,7 @@ const updateUserSchema = z.object({
  * the user themself and holders of a service-wide Admin grant. Readers below
  * that receive the row without them, so the row types make them optional.
  */
-export const userSchema = z.object({
+const userSchema = z.object({
   id: z.string(),
   email: z.string(),
   name: z.string().nullable(),

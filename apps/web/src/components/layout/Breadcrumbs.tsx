@@ -14,14 +14,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { buildBreadcrumbs, type BreadcrumbItem } from "../../lib/navigation";
-import { useLayout } from "../../providers";
+import { useLayout } from "../../providers/LayoutProvider";
 
-// Navigation labels that have translations (matches Nav namespace keys)
-const TRANSLATABLE_LABELS: Record<string, string> = {
+// Navigation labels that have translations: their Nav namespace keys
+const TRANSLATABLE_LABELS: Readonly<Record<string, string>> = {
   Home: "home",
   Chats: "chats",
   Profile: "profile",
   Account: "account",
+  // ── quickdraw-game:start ──
+  Game: "game",
+  "High Scores": "scores",
+  // ── quickdraw-game:end ──
 };
 
 interface BreadcrumbLinkProps {
@@ -32,7 +36,7 @@ interface BreadcrumbLinkProps {
 
 function BreadcrumbLink({ item, isLast, translateLabel }: BreadcrumbLinkProps): React.ReactElement {
   const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
-  const hasSiblings = item.siblings && item.siblings.length > 1;
+  const hasSiblings = item.siblings !== undefined && item.siblings.length > 1;
 
   const handleOpen = (event: React.MouseEvent<HTMLElement>) => {
     if (hasSiblings) {
@@ -119,9 +123,9 @@ export function Breadcrumbs(): React.ReactElement {
   // Translate label if it's a known navigation label
   const translateLabel = React.useCallback(
     (label: string): string => {
-      const key = TRANSLATABLE_LABELS[label];
-      if (key) {
-        return t(key as "home" | "chats" | "profile" | "account");
+      const key: string | undefined = TRANSLATABLE_LABELS[label];
+      if (key !== undefined) {
+        return t(key);
       }
       return label;
     },
@@ -132,7 +136,7 @@ export function Breadcrumbs(): React.ReactElement {
     const breadcrumbs = buildBreadcrumbs(pathname);
 
     // Replace last item's label with pageTitle if set (for dynamic pages)
-    if (pageTitle && breadcrumbs.length > 0) {
+    if (pageTitle !== null && pageTitle !== "" && breadcrumbs.length > 0) {
       const lastIndex = breadcrumbs.length - 1;
       breadcrumbs[lastIndex] = {
         ...breadcrumbs[lastIndex],

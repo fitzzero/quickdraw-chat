@@ -36,7 +36,7 @@ function renderLoginPage(): void {
 
 /** The API answering GET /auth/providers with `providers`, as the kit does. */
 function serving(providers: readonly Record<string, string>[]): Mock<Fetch> {
-  const fetchProviders = vi.fn<Fetch>(async () => Response.json({ providers }));
+  const fetchProviders = vi.fn<Fetch>(() => Promise.resolve(Response.json({ providers })));
   vi.stubGlobal("fetch", fetchProviders);
   return fetchProviders;
 }
@@ -91,7 +91,9 @@ describe("the login page", () => {
   });
 
   it("answers a failed request with a retry, then offers the sign-ins once the API answers", async () => {
-    const fetchProviders = vi.fn<Fetch>(async () => new Response("Not Found", { status: 404 }));
+    const fetchProviders = vi.fn<Fetch>(() =>
+      Promise.resolve(new Response("Not Found", { status: 404 })),
+    );
     vi.stubGlobal("fetch", fetchProviders);
     renderLoginPage();
 
@@ -101,8 +103,10 @@ describe("the login page", () => {
     // asked once more on its own before saying so
     expect(fetchProviders).toHaveBeenCalledTimes(2);
 
-    fetchProviders.mockImplementation(async () =>
-      Response.json({ providers: [{ id: "google", name: "Google", kind: "oauth" }] }),
+    fetchProviders.mockImplementation(() =>
+      Promise.resolve(
+        Response.json({ providers: [{ id: "google", name: "Google", kind: "oauth" }] }),
+      ),
     );
     fireEvent.click(retry);
     expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeTruthy();
@@ -112,7 +116,7 @@ describe("the login page", () => {
   it("treats an answer it cannot read as a failure", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => Response.json({ error: "NOT_FOUND" })),
+      vi.fn(() => Promise.resolve(Response.json({ error: "NOT_FOUND" }))),
     );
     renderLoginPage();
 

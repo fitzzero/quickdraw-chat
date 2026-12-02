@@ -26,12 +26,13 @@
  */
 
 import * as React from "react";
+import type { GameInputs } from "@project/shared";
 import { useNewItems } from "../hooks/useNewItems";
 import { qd } from "../lib/quickdraw";
 import type { PartyTransport } from "./wire/partyTransport";
 
 /** The members the bridge reads: the app's client, or a mock in a test. */
-export type PartyClient = Pick<typeof qd, "gameService">;
+type PartyClient = Pick<typeof qd, "gameService">;
 
 export interface PartyWireProps {
   worldId: string;
@@ -55,11 +56,17 @@ export function PartyWire({
   client = qd,
 }: PartyWireProps): React.ReactElement {
   const [paused, setPaused] = React.useState(false);
-  const reseed = React.useCallback(() => setPaused(true), []);
+  const reseed = React.useCallback(() => {
+    setPaused(true);
+  }, []);
   React.useEffect(() => {
     if (!paused) return undefined;
-    const timer = window.setTimeout(() => setPaused(false), RESEED_PAUSE_MS);
-    return () => window.clearTimeout(timer);
+    const timer = window.setTimeout(() => {
+      setPaused(false);
+    }, RESEED_PAUSE_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [paused]);
   return (
     <>
@@ -88,7 +95,9 @@ function WorldFeed({ worldId, transport, enabled, client }: FeedProps): null {
     max: WORLD_ITEMS,
     enabled,
   });
-  useNewItems(items, (item) => transport.item(item));
+  useNewItems(items, (item) => {
+    transport.item(item);
+  });
   useFeedError(transport, error);
   return null;
 }
@@ -99,7 +108,9 @@ function EventsFeed({ worldId, transport, enabled, client }: FeedProps): null {
     max: EVENT_ITEMS,
     enabled,
   });
-  useNewItems(items, (event) => transport.event(event));
+  useNewItems(items, (event) => {
+    transport.event(event);
+  });
   useFeedError(transport, error);
   return null;
 }
@@ -123,10 +134,16 @@ function InputFeed({
   reseed: () => void;
   client: PartyClient;
 }): null {
-  const { send, isReady } = client.gameService.partyInput.useChannel();
+  // the channel's send is a function of its own (stable across renders, no
+  // `this`), which the transport holds while the bridge is attached
+  const channel: { send: (payload: GameInputs) => void; isReady: boolean } =
+    client.gameService.partyInput.useChannel();
+  const { send, isReady } = channel;
   React.useEffect(() => {
     transport.attach({ send: enabled && isReady ? send : null, reseed });
-    return () => transport.detach();
+    return () => {
+      transport.detach();
+    };
   }, [transport, send, isReady, enabled, reseed]);
   return null;
 }

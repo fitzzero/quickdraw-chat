@@ -125,9 +125,15 @@ export class GameClientCore {
         this.latest = 0;
         this.worldClock.followServer(serverId);
       },
-      snapshot: (snapshot) => this.onSnapshot(snapshot),
-      keyframe: (keyframe) => this.food.keyframe(keyframe),
-      death: (death) => this.onDeath(death),
+      snapshot: (snapshot) => {
+        this.onSnapshot(snapshot);
+      },
+      keyframe: (keyframe) => {
+        this.food.keyframe(keyframe);
+      },
+      death: (death) => {
+        this.onDeath(death);
+      },
       // a player that left is dropped at once
       left: (id) => {
         this.interpolators.delete(id);
@@ -195,7 +201,9 @@ export class GameClientCore {
    * snapshots no longer introduce: a keyframe puts the food and the names right.
    */
   public requestKeyframe(): void {
-    const ended = (): void => this.food.resyncEnded();
+    const ended = (): void => {
+      this.food.resyncEnded();
+    };
     this.transport.requestKeyframe().then(ended, ended);
   }
 

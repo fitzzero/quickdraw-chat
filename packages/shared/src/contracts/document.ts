@@ -23,7 +23,7 @@ const documentPatchSchema = z.object({
  * `acl` lists everyone else it is shared with (`[{ userId, level }]`);
  * whoever may read the document receives the list.
  */
-export const documentSchema = z.object({
+const documentSchema = z.object({
   id: z.string(),
   title: z.string(),
   content: z.string(),

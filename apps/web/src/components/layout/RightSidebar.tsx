@@ -5,7 +5,7 @@ import { Box, SwipeableDrawer, Typography, IconButton } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { useTranslations } from "next-intl";
 import { useIsMobile } from "../../hooks";
-import { useLayout } from "../../providers";
+import { useLayout } from "../../providers/LayoutProvider";
 
 const DRAWER_WIDTH = 300;
 
@@ -27,7 +27,8 @@ export function RightSidebar({ appBarHeight = 64 }: RightSidebarProps): React.Re
   };
 
   // Don't render if no content
-  if (!rightSidebar) {
+  const hasContent = Boolean(rightSidebar);
+  if (!hasContent) {
     return null;
   }
 

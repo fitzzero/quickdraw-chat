@@ -98,7 +98,8 @@ const tracked = execSync("git ls-files", { encoding: "utf8" })
 let strippedCount = 0;
 const SELF = "scripts/strip-game.mjs";
 for (const file of tracked) {
-  if (file === SELF) continue; // the docstring mentions the markers
+  // the docstring mentions the markers
+  if (file === SELF) continue;
   const content = readFileSync(file, "utf8");
   if (!content.includes(START)) continue;
 
@@ -140,21 +141,27 @@ function parseJsonc(text) {
       } else if (char === '"') {
         inString = false;
       }
-    } else if (char === '"') {
-      inString = true;
-      json += char;
-    } else if (char === "/" && text[i + 1] === "/") {
-      while (i < text.length && text[i] !== "\n") i++;
-      json += "\n";
-    } else if (char === "/" && text[i + 1] === "*") {
-      i += 2;
-      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i++;
-      i += 1;
+    } else if (char === "/" && (text[i + 1] === "/" || text[i + 1] === "*")) {
+      i = commentEnd(text, i);
     } else {
+      if (char === '"') inString = true;
       json += char;
     }
   }
   return JSON.parse(json.replace(/,(\s*[}\]])/g, "$1"));
+}
+
+/**
+ * Where the comment starting at `start` ends: the last character before a
+ * line comment's newline (which stays), or a block comment's closing slash.
+ */
+function commentEnd(text, start) {
+  if (text[start + 1] === "/") {
+    const newline = text.indexOf("\n", start);
+    return newline === -1 ? text.length : newline - 1;
+  }
+  const close = text.indexOf("*/", start + 2);
+  return close === -1 ? text.length : close + 1;
 }
 
 function editJson(path, edit) {
@@ -277,6 +284,12 @@ editJson(".oxlintrc.json", (data) => {
     (override) =>
       !override.files?.some((glob) => glob.includes("bench") || glob.includes("apps/web/src/game")),
   );
+});
+
+// knip's workspaces for the two DELETE_PATHS removed (the bench's packages)
+editJson("knip.json", (data) => {
+  delete data.workspaces["apps/bench-web"];
+  delete data.workspaces["packages/bench"];
 });
 
 // The access snapshot records the game's cells beside the others: the game's

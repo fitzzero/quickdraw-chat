@@ -134,9 +134,11 @@ starts the API to pin these refusals.
   (`openssl rand -hex 32` each); never reuse another deploy's values.
 - Set `ADMIN_EMAILS`; review `EXTRA_ALLOWED_ORIGINS` and `COOKIE_DOMAIN`.
 - Never ship `ENABLE_MOCK_OAUTH` or `ENABLE_DEV_CREDENTIALS` to production.
-- If you store user-pasted API keys: `sanitizeToken()` then `encrypt()`
-  (`apps/api/src/utils/`); compare shared secrets (webhooks, service tokens)
-  with `timingSafeStringEqual()`, never `===`.
+- If you store user-pasted API keys: strip the whitespace and invisible
+  characters a paste carries, then `encrypt()` them (from
+  `@fitzzero/quickdraw-core/server`); compare shared secrets (webhooks,
+  service tokens) with `crypto.timingSafeEqual` over equal-length buffers,
+  never `===`.
 - Give a new service's methods an access matrix (`describeAccessMatrix`)
   before they ship, and commit the access snapshot cells they add (read
   each one first).

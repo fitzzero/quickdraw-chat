@@ -56,17 +56,18 @@ function resolveEffectiveLevel(
   return isLevelSufficient(serviceLevel, entryLevel ?? "Public") ? serviceLevel : entryLevel;
 }
 
+/** A member's level as a badge: its label's key (in ChatSidebar's messages) and color. */
 function getRoleBadge(level: string): {
-  label: string;
+  labelKey: "roleAdmin" | "roleModerate" | "roleRead";
   color: "default" | "primary" | "secondary";
 } {
   switch (level) {
     case "Admin":
-      return { label: "Admin", color: "secondary" };
+      return { labelKey: "roleAdmin", color: "secondary" };
     case "Moderate":
-      return { label: "Mod", color: "primary" };
+      return { labelKey: "roleModerate", color: "primary" };
     default:
-      return { label: "Member", color: "default" };
+      return { labelKey: "roleRead", color: "default" };
   }
 }
 
@@ -207,7 +208,7 @@ function InviteSection({ chatId }: InviteSectionProps): React.ReactElement {
         onKeyDown={(e) => {
           if (e.key === "Enter") handleInvite();
         }}
-        error={!!inviteError}
+        error={inviteError !== null && inviteError !== ""}
         helperText={inviteError}
         slotProps={{
           input: {
@@ -313,7 +314,7 @@ function MembersSection({
                         {member.user.name ?? tCommon("unknownUser")}
                       </Typography>
                       <Chip
-                        label={badge.label}
+                        label={t(badge.labelKey)}
                         color={badge.color}
                         size="small"
                         sx={{ height: 20, fontSize: "0.7rem" }}

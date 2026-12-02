@@ -19,7 +19,7 @@ export interface BenchSink {
 }
 
 /** The batches the page collects for the runner to drain (apps/bench-web): the page defines it before the client starts. */
-export interface QuickdrawBenchSink extends BenchSink {
+interface QuickdrawBenchSink extends BenchSink {
   batches: unknown[];
   drain(): unknown[];
 }

@@ -8,7 +8,7 @@ import type { PartyFairness, Scorecard } from "./types.js";
 
 export function saveScorecard(card: Scorecard, resultsDir: string): string {
   const stamp = card.createdAt.replace(/[:.]/g, "-");
-  const label = card.label ? `-${card.label}` : "";
+  const label = card.label !== undefined && card.label !== "" ? `-${card.label}` : "";
   const file = join(
     resultsDir,
     card.scenario,
@@ -20,6 +20,7 @@ export function saveScorecard(card: Scorecard, resultsDir: string): string {
 }
 
 export function loadScorecard(path: string): Scorecard {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a saved card, gated by its schemaVersion below: cards made before a field existed lack it, which the readers guard field by field, so a full check would refuse the baselines
   const card = JSON.parse(readFileSync(path, "utf8")) as Scorecard;
   if (card.schemaVersion !== 1 && card.schemaVersion !== 2) {
     throw new Error(`unsupported scorecard schemaVersion ${String(card.schemaVersion)}: ${path}`);

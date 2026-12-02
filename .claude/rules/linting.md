@@ -1,13 +1,16 @@
 ---
 paths:
   - ".oxlintrc.json"
+  - "knip.json"
   - "eslint-plugin-project/**/*"
 ---
 
 # Linting
 
-oxlint, run per package by turbo (`bun run lint`, each package's
-`oxlint -c ../../.oxlintrc.json src`), in two layers:
+oxlint, run per package by turbo with type information (`bun run lint`,
+each package's `oxlint --type-aware -c ../../.oxlintrc.json src`), then
+over the root's own scripts without it (`bun run lint:scripts`: `scripts/`
+and `eslint-plugin-project/`), in two layers:
 
 1. **The framework's** — `.oxlintrc.json` extends
    `node_modules/@fitzzero/quickdraw-lint/oxlint.template.jsonc`, which
@@ -25,12 +28,45 @@ oxlint, run per package by turbo (`bun run lint`, each package's
    (the netcode bench drives raw sockets and prints, on purpose)
    <!-- ── quickdraw-game:end ── -->
    and the local `project` plugin (`eslint-plugin-project/`, no rules yet).
-   One rule is raised from the base's warning: `quickdraw/require-describe`
-   is an error here, so a contract member without a `describe` fails lint.
+   `quickdraw/require-describe` is raised from the base's warning to an
+   error, so a contract member without a `describe` fails lint;
+   `import/no-cycle` and `import/no-duplicates` are on; the web app's logic
+   (its `.ts` files: hooks, the game client, `lib/`) keeps the size budgets
+   the base lifts for the app; and `typescript/prefer-nullish-coalescing`
+   checks objects only (below).
 
 Fix the code, not the rule. A rule that must not apply to one line takes an
 `// oxlint-disable-next-line <rule> -- <why>` comment; a whole kind of file,
 an override here with a reason.
+
+## Type-aware rules
+
+`--type-aware` runs the base's rules that read types (the `no-unsafe-*`
+family, `strict-boolean-expressions`, `no-unsafe-type-assertion`,
+`return-await`, ...) through `oxlint-tsgolint`, with each package's
+tsconfig. A package reads another through its built `dist`, so turbo
+builds the packages a package depends on before its lint (`dependsOn:
+["^build"]`), and `packages/db` generates its client first.
+
+- A condition says what it tests: `value !== undefined && value !== ""`
+  for a string that may be missing, `=== true` for an optional boolean.
+- `||` and `??` differ for "", 0 and false. `prefer-nullish-coalescing`
+  takes objects only here (`ignorePrimitives`), where they never differ:
+  its fix (`lint:fix`) would otherwise turn an empty `NEXT_PUBLIC_API_URL`
+  into a set one. Review what `lint:fix` changes like any other diff.
+- A cast that narrows (`value as T`) is a check the compiler cannot make:
+  parse data from outside the program (JSON, a socket, a peer) with its
+  schema, and narrow the rest with a type guard.
+
+## Dead code: knip
+
+`bun run knip` (a CI gate) finds unused files, exports and dependencies in
+every workspace. `knip.json` names only what knip cannot find itself from
+the packages' scripts, exports and frameworks (the root's scripts, the
+service worker, the seed). An export no other module imports is not
+exported; a barrel re-exports only what others import from it. The fork
+scripts (`strip-game.mjs`, `strip-storybook.mjs`) remove what they delete
+from `knip.json`.
 
 ## A new rule with old violations
 

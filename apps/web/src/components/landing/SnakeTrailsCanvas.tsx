@@ -192,12 +192,12 @@ function drawSnake(ctx: CanvasRenderingContext2D, snake: Snake): void {
     if (start >= end) continue;
     const t = (b + 1) / bands;
     ctx.beginPath();
-    const first = points[start];
-    if (!first) continue;
+    const first = points.at(start);
+    if (first === undefined) continue;
     ctx.moveTo(first.x, first.y);
     for (let i = start + 1; i <= end; i++) {
-      const p = points[i];
-      if (p) ctx.lineTo(p.x, p.y);
+      const p = points.at(i);
+      if (p !== undefined) ctx.lineTo(p.x, p.y);
     }
     ctx.globalAlpha = 0.08 + t * (0.5 + snake.burst * 0.5);
     ctx.lineWidth = snake.width * (0.4 + t * 0.6);

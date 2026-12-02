@@ -66,9 +66,10 @@ describe("UserService field tiers (email and grants at Admin)", () => {
     const reply = await subscribeEntity(socket, "userService", users.admin.id);
     expect(reply).toMatchObject({ ok: true, r: [{ ok: true, d: { name: "Admin User" } }] });
     if (!reply.ok) throw new Error("expected rows");
-    const [row] = reply.r as readonly { ok: true; d: Record<string, unknown> }[];
-    expect(row?.d).not.toHaveProperty("email");
-    expect(row?.d).not.toHaveProperty("serviceAccess");
+    const [row] = reply.r;
+    if (row === undefined || !("d" in row)) throw new Error("expected the row");
+    expect(row.d).not.toHaveProperty("email");
+    expect(row.d).not.toHaveProperty("serviceAccess");
     socket.close();
   });
 
@@ -386,7 +387,6 @@ describe("UserService delete (adminDelete): the user's rows in every service go 
     expect(await membersOf(lounge.id)).toEqual({ levels: {}, count: 0 });
   });
 
-  /** A chat as a user's myChats list last heard it: every delta for it, merged. */
   it("looks after every chat they are an Admin of, past the first page of them", async () => {
     const [doomed, ann] = await Promise.all([createTestUser(), createTestUser()]);
     // a page of chats only they are in (1,000), and one more
@@ -433,10 +433,14 @@ describe("UserService delete (adminDelete): the user's rows in every service go 
   });
   // ── quickdraw-game:end ──
 
+  /** A chat as a user's myChats list last heard it: every delta for it, merged. */
   function listed(userId: string, chatId: string): Partial<ChatListItem> {
     let item: Partial<ChatListItem> = {};
-    for (const frame of app.frames({ event: "qd:c", userId })) {
-      const { c, scope, deltas } = frame.data as CollectionFrame<ChatListItem>;
+    for (const frame of app.frames<"qd:c", CollectionFrame<ChatListItem>>({
+      event: "qd:c",
+      userId,
+    })) {
+      const { c, scope, deltas } = frame.data;
       if (c !== "myChats" || scope !== userId) continue;
       for (const delta of deltas) {
         if ((delta.t === "added" || delta.t === "updated") && delta.item.id === chatId) {

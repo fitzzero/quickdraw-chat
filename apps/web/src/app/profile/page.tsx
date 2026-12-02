@@ -52,7 +52,7 @@ export default function ProfilePage(): React.ReactElement {
 
   const saveName = (): void => {
     const name = draftName.trim();
-    if (!userId || name.length === 0 || name === user?.name) {
+    if (userId === null || userId === "" || name.length === 0 || name === user?.name) {
       setEditing(false);
       return;
     }
@@ -97,7 +97,7 @@ export default function ProfilePage(): React.ReactElement {
                     if (event.key === "Enter") saveName();
                     if (event.key === "Escape") setEditing(false);
                   }}
-                  error={!!nameError}
+                  error={nameError !== null && nameError !== ""}
                   helperText={nameError}
                   slotProps={{ htmlInput: { maxLength: 50 } }}
                   autoFocus
@@ -111,7 +111,13 @@ export default function ProfilePage(): React.ReactElement {
                 >
                   {tCommon("save")}
                 </Button>
-                <Button size="small" onClick={() => setEditing(false)} sx={{ mt: 0.25 }}>
+                <Button
+                  size="small"
+                  onClick={() => {
+                    setEditing(false);
+                  }}
+                  sx={{ mt: 0.25 }}
+                >
                   {tCommon("cancel")}
                 </Button>
               </Box>

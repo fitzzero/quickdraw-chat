@@ -84,7 +84,7 @@ export async function subscribeEntity(
   service: string,
   id: string,
 ): Promise<EntitySubscribeReply> {
-  return await emitWithAck<EntitySubscribeReply>(connection.socket, "qd:sub", {
+  return emitWithAck<EntitySubscribeReply>(connection.socket, "qd:sub", {
     s: service,
     ids: [id],
   });
@@ -101,7 +101,7 @@ export async function subscribeScope<Item = unknown>(
   scope: string,
   page: { readonly limit?: number; readonly cursor?: string } = {},
 ): Promise<CollectionSubscribeReply<Item>> {
-  return await emitWithAck<CollectionSubscribeReply<Item>>(connection.socket, "qd:col:sub", {
+  return emitWithAck<CollectionSubscribeReply<Item>>(connection.socket, "qd:col:sub", {
     s: service,
     c: collection,
     scope,

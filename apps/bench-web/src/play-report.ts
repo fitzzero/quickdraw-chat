@@ -20,7 +20,7 @@ import { SnapshotDecoder, type WorldSnapshot } from "@project/shared";
 /** A main-thread task this long is a stall the player felt (the longtask observer's own threshold). */
 export const LONG_TASK_MS = 50;
 /** The renderer may build its geometry (the grid, the textures) within this long of the player's entry. */
-export const SETTLE_MS = 1000;
+const SETTLE_MS = 1000;
 
 export interface CliArgs {
   url: string;
@@ -34,7 +34,7 @@ export interface CliArgs {
 }
 
 /** One message of the world stream (`b`), a seed from a subscription's reply, a hello, or a game event. */
-export interface WireRecord {
+interface WireRecord {
   t: number;
   b?: string;
   seed?: boolean;

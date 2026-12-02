@@ -84,7 +84,7 @@ export const siteNavigation: NavItem[] = [
 ];
 
 /** User menu items (bottom of sidebar) */
-export const userMenuItems: NavItem[] = [
+const userMenuItems: NavItem[] = [
   {
     id: "profile",
     label: "Profile",
@@ -108,7 +108,7 @@ export const userMenuItems: NavItem[] = [
 /**
  * Find a nav item by its href (exact match or starts with for nested routes)
  */
-export function findNavItemByHref(items: NavItem[], href: string): NavItem | undefined {
+function findNavItemByHref(items: NavItem[], href: string): NavItem | undefined {
   for (const item of items) {
     if (item.href === href) return item;
     if (item.children) {
@@ -122,7 +122,7 @@ export function findNavItemByHref(items: NavItem[], href: string): NavItem | und
 /**
  * Find the parent nav item for a given href
  */
-export function findParentNavItem(items: NavItem[], href: string): NavItem | undefined {
+function findParentNavItem(items: NavItem[], href: string): NavItem | undefined {
   for (const item of items) {
     if (item.children) {
       const childMatch = item.children.find((c) => c.href === href);
@@ -146,7 +146,7 @@ export function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
       label: "Home",
       href: "/",
       siblings: siteNavigation
-        .filter((item) => item.href === "/" || !item.requireAuth)
+        .filter((item) => item.href === "/" || item.requireAuth !== true)
         .map((item) => ({ label: item.label, href: item.href })),
     });
     return breadcrumbs;
@@ -207,7 +207,7 @@ export function routeRequiresAuth(pathname: string): boolean {
   for (const segment of segments) {
     currentPath += `/${segment}`;
     const item = findNavItemByHref(siteNavigation, currentPath);
-    if (item?.requireAuth) return true;
+    if (item?.requireAuth === true) return true;
   }
 
   return false;

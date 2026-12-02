@@ -62,9 +62,12 @@ export const definitionService = qd.defineService(definitionContract, {
     // quickdraw: hand-written because it lists only the enabled rows, to anyone signed in or not, in (type, key) order, where the read/write kit's list pages every row a policy grants
     listDefinitions: {
       access: "public",
-      handler: async ({ input, db }) =>
-        await db.definition.findMany({
-          where: { enabled: true, ...(input.type ? { type: input.type } : {}) },
+      handler: ({ input, db }) =>
+        db.definition.findMany({
+          where: {
+            enabled: true,
+            ...(input.type !== undefined && input.type !== "" ? { type: input.type } : {}),
+          },
           orderBy: [{ type: "asc" }, { key: "asc" }],
           // bounded: 5.0 refuses an unbounded read in development (unbounded-read)
           take: MAX_LISTED_DEFINITIONS,
@@ -77,7 +80,7 @@ export const definitionService = qd.defineService(definitionContract, {
         const row = await db.definition.findUnique({
           where: { type_key: { type: input.type, key: input.key } },
         });
-        return row?.enabled ? row : null;
+        return row?.enabled === true ? row : null;
       },
     },
     // Definitions edited through the generic admin screens: every row,

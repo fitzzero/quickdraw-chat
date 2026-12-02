@@ -307,11 +307,12 @@ bun run build-storybook  # Static build (also a CI gate)
 # ── quickdraw-storybook:end ──
 
 # Linting and formatting
-bun run lint          # oxlint across all packages (quickdraw-lint's template config)
-bun run lint:fix      # Fix lint issues
+bun run lint          # oxlint across all packages, with type information (quickdraw-lint's template config)
+bun run lint:fix      # Fix lint issues (review the diff: a fix is a change like any other)
 bun run format        # oxfmt auto-format
 bun run format:check  # Check formatting
 bun run check         # lint + typecheck
+bun run knip          # Unused files, exports and dependencies (knip.json)
 
 # Testing
 bun run test          # All tests (unit + integration)

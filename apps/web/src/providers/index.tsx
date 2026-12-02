@@ -64,8 +64,5 @@ export function Providers({ children }: ProvidersProps): React.ReactElement {
 // Re-export layout hooks
 export { useLayout, useRightSidebar, usePageTitle } from "./LayoutProvider";
 
-// Re-export i18n hooks
-export { useLocale } from "./IntlProvider";
-
 // Re-export toast hook
 export { useToast } from "./ToastProvider";

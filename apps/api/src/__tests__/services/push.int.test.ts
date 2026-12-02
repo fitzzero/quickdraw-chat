@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import express from "express";
+import { z } from "zod";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { issueSession } from "@fitzzero/quickdraw-core/server/auth";
 import { describeAccessMatrix } from "@fitzzero/quickdraw-core/testing";
@@ -15,21 +16,28 @@ const KEYS = { p256dh: "test-p256dh-key", auth: "test-auth-secret" };
 
 type Users = Awaited<ReturnType<typeof seedTestUsers>>;
 
+/** The payload a push carries to the service worker, read back from the transport. */
+const payloadSchema = z.object({
+  title: z.string(),
+  body: z.string(),
+  url: z.string(),
+  tag: z.string().optional(),
+}) satisfies z.ZodType<PushNotificationPayload>;
+
 // Captured deliveries from the injected transport (cleared per test)
 const sends: { endpoint: string; payload: PushNotificationPayload }[] = [];
 const onlineUsers = new Set<string>();
 const deadEndpoints = new Set<string>();
 
-const transport: PushTransport = async (subscription, payload) => {
+const transport: PushTransport = (subscription, payload) => {
   if (deadEndpoints.has(subscription.endpoint)) {
-    const err = new Error("gone") as Error & { statusCode: number };
-    err.statusCode = 410;
-    throw err;
+    return Promise.reject(Object.assign(new Error("gone"), { statusCode: 410 }));
   }
   sends.push({
     endpoint: subscription.endpoint,
-    payload: JSON.parse(payload) as PushNotificationPayload,
+    payload: payloadSchema.parse(JSON.parse(payload)),
   });
+  return Promise.resolve();
 };
 
 // The app's sign-in, as index.ts builds it: the REST route takes the same
@@ -242,7 +250,7 @@ describe("PushService access matrix", () => {
     let made = 0;
     const endpoint = async (): Promise<{ id: string }> => {
       made += 1;
-      return await testPrisma.pushSubscription.create({
+      return testPrisma.pushSubscription.create({
         data: {
           userId: users.regular.id,
           endpoint: `https://push.example.com/row-${made}`,
@@ -289,7 +297,7 @@ describe("PushService access matrix", () => {
 
 describe("Push resubscribe REST", () => {
   async function resubscribe(token: string | null, body: unknown): Promise<Response> {
-    return await fetch(`${app.url}/api/push/resubscribe`, {
+    return fetch(`${app.url}/api/push/resubscribe`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -320,7 +328,7 @@ describe("Push resubscribe REST", () => {
     endpoint: string,
     headers: Record<string, string>,
   ): Promise<Response> {
-    return await fetch(`${app.url}/api/push/resubscribe`, {
+    return fetch(`${app.url}/api/push/resubscribe`, {
       method: "POST",
       // plain HTTP: the cookie is `session` (`__Host-session` over HTTPS)
       headers: { "Content-Type": "application/json", Cookie: `session=${token}`, ...headers },
@@ -373,7 +381,7 @@ describe("Push resubscribe REST", () => {
     // the web app's own cookie, from its origin, on every request below
     const cookie = await issueSession(keys, users.regular.id, { provider: "test" });
     async function withToken(authorization: string, endpoint: string): Promise<Response> {
-      return await resubscribeWithCookie(cookie.token, endpoint, {
+      return resubscribeWithCookie(cookie.token, endpoint, {
         Origin: TEST_WEB_ORIGIN,
         Authorization: authorization,
       });

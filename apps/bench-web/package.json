@@ -6,8 +6,8 @@
   "scripts": {
     "bench": "tsx src/run.ts",
     "play": "tsx src/probe-live.ts",
-    "lint": "oxlint -c ../../.oxlintrc.json src",
-    "lint:fix": "oxlint --fix -c ../../.oxlintrc.json src",
+    "lint": "oxlint --type-aware -c ../../.oxlintrc.json src",
+    "lint:fix": "oxlint --type-aware --fix -c ../../.oxlintrc.json src",
     "typecheck": "tsgo --noEmit"
   },
   "devDependencies": {

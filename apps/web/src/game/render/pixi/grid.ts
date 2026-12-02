@@ -7,7 +7,7 @@
 import { Graphics } from "pixi.js";
 
 /** The grid cell, px. */
-export const GRID_CELL = 120;
+const GRID_CELL = 120;
 
 export class Grid {
   public readonly view = new Graphics();

@@ -13,13 +13,13 @@ installJsdomShims();
 // (IntlProvider reads the locale from it). Put jsdom's in their place,
 // without reading Node's (which warns): on CI's Node 24, which has neither,
 // vitest already put the same objects there.
-const { jsdom } = globalThis as {
-  jsdom?: { window: Pick<Window, "localStorage" | "sessionStorage"> };
-};
-if (jsdom !== undefined) {
+const jsdom: unknown = Reflect.get(globalThis, "jsdom");
+const jsdomWindow: unknown =
+  typeof jsdom === "object" && jsdom !== null ? Reflect.get(jsdom, "window") : undefined;
+if (typeof jsdomWindow === "object" && jsdomWindow !== null) {
   for (const key of ["localStorage", "sessionStorage"] as const) {
     Object.defineProperty(globalThis, key, {
-      value: jsdom.window[key],
+      value: Reflect.get(jsdomWindow, key),
       configurable: true,
       writable: true,
     });

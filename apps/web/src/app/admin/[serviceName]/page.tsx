@@ -111,7 +111,9 @@ function AdminServiceScreen({
 
   // Right sidebar: the selected row (services whose kit exposes adminGet)
   const sidebarContent = React.useMemo(() => {
-    if (!selectedId || !meta || admin.adminGet === undefined) return null;
+    if (selectedId === null || selectedId === "" || !meta || admin.adminGet === undefined) {
+      return null;
+    }
     return (
       <AdminEntitySidebar
         key={selectedId}

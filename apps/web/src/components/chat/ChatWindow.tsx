@@ -24,8 +24,8 @@ export function ChatWindow({ chatId }: ChatWindowProps): React.ReactElement {
   // contract's order), so the first page is the latest 50 and loadMore walks
   // back in time by cursor. Messages anyone posts or deletes arrive as
   // deltas, and after a reconnect the scope resumes from its revision.
-  const { items, pending, checking, refused, isLoading, hasMore, isLoadingMore, loadMore } =
-    qd.messageService.byChat.useCollection(chatId || null);
+  const byChat = qd.messageService.byChat.useCollection(chatId || null);
+  const { items, pending, checking, refused, isLoading, hasMore, isLoadingMore } = byChat;
   // The window reads oldest first
   const messages = React.useMemo(() => [...items].reverse(), [items]);
 
@@ -86,8 +86,8 @@ export function ChatWindow({ chatId }: ChatWindowProps): React.ReactElement {
   );
 
   const handleLoadOlder = React.useCallback(() => {
-    void loadMore();
-  }, [loadMore]);
+    void byChat.loadMore();
+  }, [byChat]);
 
   if (!chatId) {
     return (

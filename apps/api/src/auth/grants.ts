@@ -17,7 +17,7 @@ function isAccessLevel(value: unknown): value is AccessLevel {
  */
 function bootstrapAdminEmails(): Set<string> {
   const emailsEnv = process.env.ADMIN_EMAILS;
-  if (!emailsEnv) return new Set();
+  if (emailsEnv === undefined || emailsEnv === "") return new Set();
   return new Set(
     emailsEnv
       .split(",")

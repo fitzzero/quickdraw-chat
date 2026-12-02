@@ -21,9 +21,9 @@ export function computePacketHealth(
   let deltaSum = 0;
   let maxMissed = 0;
   for (let i = 1; i < snaps.length; i++) {
-    const cur = snaps[i];
-    const before = snaps[i - 1];
-    if (!cur || !before) continue;
+    const cur = snaps.at(i);
+    const before = snaps.at(i - 1);
+    if (cur === undefined || before === undefined) continue;
     interArrivals.push(cur.tWall - before.tWall);
     const tickDelta = cur.tick - before.tick;
     if (tickDelta >= 1) {

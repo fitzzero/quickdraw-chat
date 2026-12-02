@@ -130,7 +130,7 @@ describe("sessions on sockets", () => {
 describe("HTTP calls (POST /qd) with the session cookie", () => {
   /** `userService.getMe` over HTTP with the session cookie (`session` over plain HTTP) and `headers`. */
   async function getMe(token: string, headers: Record<string, string> = {}): Promise<Response> {
-    return await fetch(`${app.url}/qd/userService/getMe`, {
+    return fetch(`${app.url}/qd/userService/getMe`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: `session=${token}`, ...headers },
       body: "{}",
@@ -507,7 +507,9 @@ describe("GET /auth/providers: what the login page offers, as the API configures
       close: async () => {
         server.closeAllConnections();
         await new Promise<void>((resolve) => {
-          server.close(() => resolve());
+          server.close(() => {
+            resolve();
+          });
         });
       },
     };
@@ -519,7 +521,7 @@ describe("GET /auth/providers: what the login page offers, as the API configures
     const response = await fetch(`${url}/auth/providers`);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    return await response.json();
+    return response.json();
   }
 
   /** What the routes answer a sign-in started with `provider`: 302 to it, or 404. */

@@ -23,7 +23,14 @@ function GamePageInner(): React.ReactElement {
   const benchApi = params.get("benchApi");
   const benchUser = params.get("benchUser");
 
-  if (BENCH_ALLOWED && params.get("bench") === "1" && benchApi && benchUser) {
+  if (
+    BENCH_ALLOWED &&
+    params.get("bench") === "1" &&
+    benchApi !== null &&
+    benchApi !== "" &&
+    benchUser !== null &&
+    benchUser !== ""
+  ) {
     return <BenchSurface apiUrl={benchApi} userId={benchUser} />;
   }
   return (

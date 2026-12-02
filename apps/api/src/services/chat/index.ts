@@ -5,10 +5,20 @@ import {
   type BaseContext,
   type Principal,
   type RoomLeaveHandler,
+  // ── quickdraw-game:start ──
+  type Presence,
+  // ── quickdraw-game:end ──
 } from "@fitzzero/quickdraw-core/server";
 import type { TrackedTransaction } from "@fitzzero/quickdraw-core/prisma";
 import type { PrismaClient } from "@project/db";
-import { chatContract } from "@project/shared";
+import {
+  chatContract,
+  // ── quickdraw-game:start ──
+  PARTY_WORLD_KIND,
+  gameContract,
+  partyRoom,
+  // ── quickdraw-game:end ──
+} from "@project/shared";
 import type { db as appDb } from "../../db.js";
 import { qd } from "../../quickdraw.js";
 import {
@@ -17,14 +27,12 @@ import {
   isForeignKeyFailure,
   listMembers,
   type MembershipChange,
+  // ── quickdraw-game:start ──
+  joinChat,
+  // ── quickdraw-game:end ──
 } from "./membership.js";
 // A user's delete removes the chats only they are left in, as a chat's delete does
 export { deleteChatRows } from "./membership.js";
-// ── quickdraw-game:start ──
-import type { Presence } from "@fitzzero/quickdraw-core/server";
-import { PARTY_WORLD_KIND, gameContract, partyRoom } from "@project/shared";
-import { joinChat } from "./membership.js";
-// ── quickdraw-game:end ──
 
 type Db = typeof appDb;
 

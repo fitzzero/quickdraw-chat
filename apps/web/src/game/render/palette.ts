@@ -8,7 +8,7 @@ export const GAME_BACKGROUND = 0x14171e;
 export const GAME_BACKGROUND_CSS = "#14171e";
 
 /** HSV to a packed RGB number; `h` in [0, 1), `s` and `v` in [0, 1]. */
-export function hsv(h: number, s: number, v: number): number {
+function hsv(h: number, s: number, v: number): number {
   const i = Math.floor(h * 6);
   const f = h * 6 - i;
   const p = v * (1 - s);
@@ -49,7 +49,7 @@ export function darken(rgb: number, amount: number): number {
 }
 
 /** A food item's hue from its id: 0..359. */
-export function hashHue(id: string): number {
+function hashHue(id: string): number {
   let h = 5381;
   for (let i = 0; i < id.length; i++) h = ((h << 5) + h + id.charCodeAt(i)) | 0;
   return Math.abs(h) % 360;

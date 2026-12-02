@@ -23,7 +23,7 @@ export function isDevelopmentEnv(env: NodeJS.ProcessEnv = process.env): boolean 
  */
 export function jwtSecretFromEnv(): string {
   const secret = process.env.JWT_SECRET;
-  if (secret) {
+  if (secret !== undefined && secret !== "") {
     return secret;
   }
   if (!isDevelopmentEnv()) {
@@ -68,7 +68,7 @@ export function encryptionKeyProblem(key: string | undefined): string | null {
 }
 
 /** The web app's origin: where sign-ins return, and the first allowed origin. */
-export function clientUrl(): string {
+function clientUrl(): string {
   return process.env.CLIENT_URL ?? "http://localhost:3000";
 }
 

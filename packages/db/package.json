@@ -18,8 +18,8 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "lint": "oxlint -c ../../.oxlintrc.json src",
-    "lint:fix": "oxlint --fix -c ../../.oxlintrc.json src",
+    "lint": "oxlint --type-aware -c ../../.oxlintrc.json src",
+    "lint:fix": "oxlint --type-aware --fix -c ../../.oxlintrc.json src",
     "typecheck": "tsgo --noEmit",
     "db:generate": "prisma generate",
     "db:migrate": "../../scripts/load-env.sh prisma migrate dev",
@@ -36,7 +36,6 @@
   "devDependencies": {
     "@types/pg": "^8.11.0",
     "dotenv": "^16.4.0",
-    "dotenv-cli": "^11.0.0",
     "prisma": "^7.0.0",
     "tsup": "^8.0.0",
     "tsx": "^4.7.0",

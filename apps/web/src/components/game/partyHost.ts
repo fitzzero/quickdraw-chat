@@ -119,7 +119,11 @@ export function usePartyHost(
     // each message is that player's word: the sim steers only the snake of
     // the user the server named for the link
     const served = defineHost(gameContract, {
-      channels: { partyInput: (payload, { peer }) => party.input(peer.userId, payload.frames) },
+      channels: {
+        partyInput: (payload, { peer }) => {
+          party.input(peer.userId, payload.frames);
+        },
+      },
       streams: {
         partyWorld: { seed: () => [party.keyframe()] },
         partyEvents: { seed: () => party.seedEvents() },

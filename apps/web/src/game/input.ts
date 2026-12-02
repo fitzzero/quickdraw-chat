@@ -21,35 +21,35 @@ export class PointerInput {
     private readonly worldPointAt: (clientX: number, clientY: number) => { x: number; y: number },
   ) {
     // the pointer steers from anywhere on the page, not only over the canvas
-    this.listen(window, "pointermove", (event) => {
+    this.listenWindow("pointermove", (event) => {
       this.pointer = { x: event.clientX, y: event.clientY };
     });
-    this.listen(canvas, "pointerdown", (event) => {
+    this.listenCanvas(canvas, "pointerdown", (event) => {
       if (event.button !== 0) return;
       this.pointerDown = true;
       this.pointer = { x: event.clientX, y: event.clientY };
       canvas.focus();
     });
-    this.listen(window, "pointerup", (event) => {
+    this.listenWindow("pointerup", (event) => {
       if (event.button === 0) this.pointerDown = false;
     });
-    this.listen(window, "pointercancel", () => {
+    this.listenWindow("pointercancel", () => {
       this.pointerDown = false;
     });
     // Space boosts while the canvas holds the keyboard (the chat overlay
     // hands it back when it closes)
-    this.listen(canvas, "keydown", (event) => {
+    this.listenCanvas(canvas, "keydown", (event) => {
       if (event.code !== "Space") return;
       event.preventDefault();
       this.spaceDown = true;
     });
-    this.listen(canvas, "keyup", (event) => {
+    this.listenCanvas(canvas, "keyup", (event) => {
       if (event.code === "Space") this.spaceDown = false;
     });
-    this.listen(canvas, "blur", () => {
+    this.listenCanvas(canvas, "blur", () => {
       this.spaceDown = false;
     });
-    this.listen(window, "blur", () => {
+    this.listenWindow("blur", () => {
       this.spaceDown = false;
       this.pointerDown = false;
     });
@@ -73,13 +73,24 @@ export class PointerInput {
     for (const cleanup of this.cleanups.splice(0)) cleanup();
   }
 
-  private listen<K extends keyof WindowEventMap & keyof HTMLElementEventMap>(
-    target: Window | HTMLCanvasElement,
+  private listenWindow<K extends keyof WindowEventMap>(
     type: K,
     handler: (event: WindowEventMap[K]) => void,
   ): void {
-    const listener = handler as EventListener;
-    target.addEventListener(type, listener);
-    this.cleanups.push(() => target.removeEventListener(type, listener));
+    window.addEventListener(type, handler);
+    this.cleanups.push(() => {
+      window.removeEventListener(type, handler);
+    });
+  }
+
+  private listenCanvas<K extends keyof HTMLElementEventMap>(
+    canvas: HTMLCanvasElement,
+    type: K,
+    handler: (event: HTMLElementEventMap[K]) => void,
+  ): void {
+    canvas.addEventListener(type, handler);
+    this.cleanups.push(() => {
+      canvas.removeEventListener(type, handler);
+    });
   }
 }

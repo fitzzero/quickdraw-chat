@@ -72,16 +72,13 @@ async function nextDelta<Item>(
   scope: string,
   test: (delta: CollectionDelta<Item>) => boolean = () => true,
 ): Promise<CollectionDelta<Item>> {
-  const matches = (data: unknown): CollectionDelta<Item> | undefined => {
-    const frame = data as CollectionFrame<Item>;
-    return frame.c === collection && frame.scope === scope ? frame.deltas.find(test) : undefined;
-  };
-  const frame = await app.frames.waitFor(
-    (candidate) =>
-      candidate.event === "qd:c" &&
-      candidate.userId === userId &&
-      matches(candidate.data) !== undefined,
-  );
+  const matches = (frame: CollectionFrame<Item>): CollectionDelta<Item> | undefined =>
+    frame.c === collection && frame.scope === scope ? frame.deltas.find(test) : undefined;
+  const frame = await app.frames.waitFor<"qd:c", CollectionFrame<Item>>({
+    event: "qd:c",
+    userId,
+    where: (candidate) => matches(candidate.data) !== undefined,
+  });
   const delta = matches(frame.data);
   if (delta === undefined) throw new Error("unreachable");
   return delta;

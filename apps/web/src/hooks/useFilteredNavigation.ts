@@ -59,7 +59,7 @@ export function useFilteredNavigation(): {
   // Guest sessions hide `hideForGuests` items. The `in` check keeps the hook
   // generic: the field only exists when the guest-auth feature does.
   const { data: ownUser } = qd.userService.useEntity(userId);
-  const isGuestSession = ownUser !== undefined && "isGuest" in ownUser && ownUser.isGuest === true;
+  const isGuestSession = ownUser !== undefined && "isGuest" in ownUser && ownUser.isGuest;
 
   // No grants at all reads as null, as an empty map would hide every item
   const serviceAccess = React.useMemo<Record<string, AccessLevel> | null>(() => {
@@ -78,12 +78,12 @@ export function useFilteredNavigation(): {
 
   // Filter navigation based on service access
   const navigation = React.useMemo<NavItem[]>(() => {
-    const items = siteNavigation.filter((item) => !(isGuestSession && item.hideForGuests));
+    const items = siteNavigation.filter((item) => !(isGuestSession && item.hideForGuests === true));
 
     // If not logged in (the server ending the session included), only show
     // items that don't require auth
-    if (!userId) {
-      return items.filter((item) => !item.requireAuth);
+    if (userId === null || userId === "") {
+      return items.filter((item) => item.requireAuth !== true);
     }
 
     // Until the hello arrives, show ALL items to prevent flash
@@ -93,13 +93,13 @@ export function useFilteredNavigation(): {
 
     // If no service access (empty defaults), show only items without service restriction
     if (!serviceAccess) {
-      return items.filter((item) => !item.serviceName);
+      return items.filter((item) => item.serviceName === undefined || item.serviceName === "");
     }
 
     // Filter based on service access
     return items.filter((item) => {
       // Items without serviceName are always shown (e.g., Home)
-      if (!item.serviceName) return true;
+      if (item.serviceName === undefined || item.serviceName === "") return true;
 
       // Check if user has Read or higher access to the service
       return hasVisibleAccess(serviceAccess[item.serviceName]);

@@ -64,7 +64,7 @@ function LoginContent(): React.ReactElement {
           {t("subtitle")}
         </Typography>
 
-        {error && (
+        {error !== null && error !== "" && (
           <Alert severity="error" sx={{ mb: 3 }}>
             {getErrorMessage(error)}
           </Alert>

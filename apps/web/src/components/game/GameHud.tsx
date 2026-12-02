@@ -30,7 +30,9 @@ export function GameHud({ party }: GameHudProps): React.ReactElement | null {
   const t = useTranslations("GameHud");
   const [world, setWorld] = React.useState<LeaderboardEntry[]>([]);
 
-  qd.gameService.leaderboard.useEvent((entries) => setWorld(entries));
+  qd.gameService.leaderboard.useEvent((entries) => {
+    setWorld(entries);
+  });
 
   const board = party === undefined ? world : (party.leaderboard?.entries ?? []);
   if (board.length === 0) return null;

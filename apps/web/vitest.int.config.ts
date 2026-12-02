@@ -12,7 +12,7 @@ import react from "@vitejs/plugin-react";
 delete process.env.TEST_DATABASE_URL;
 
 export default defineConfig({
-  // oxlint-disable-next-line typescript/no-explicit-any -- Vite plugin types are incompatible with Vitest's defineConfig
+  // oxlint-disable-next-line typescript/no-explicit-any, typescript/no-unsafe-type-assertion -- Vite plugin types are incompatible with Vitest's defineConfig
   plugins: [react() as any],
   test: {
     globals: true,

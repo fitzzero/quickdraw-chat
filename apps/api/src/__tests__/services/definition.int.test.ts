@@ -239,7 +239,7 @@ describe("DefinitionService access matrix", () => {
     /** A definition of its own, for one cell that deletes it. */
     const doomed = async (): Promise<{ id: string }> => {
       made += 1;
-      return await testPrisma.definition.create({
+      return testPrisma.definition.create({
         data: { type: "items", key: `doomed-${made}`, data: {} },
         select: { id: true },
       });

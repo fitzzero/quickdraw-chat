@@ -26,6 +26,11 @@ import { useToast } from "../../providers/ToastProvider";
 import { qd } from "../../lib/quickdraw";
 import { AUTH_ROUTES, sessionEnded } from "../../lib/auth";
 
+/** Whether the server's hello named a user (null: signed out). */
+function isSignedIn(userId: string | null): boolean {
+  return userId !== null && userId !== "";
+}
+
 export function UserMenu(): React.ReactElement {
   const t = useTranslations("UserMenu");
   const tCommon = useTranslations("Common");
@@ -79,7 +84,7 @@ export function UserMenu(): React.ReactElement {
   }
 
   // Not logged in, or the server ended the session
-  if (!userId) {
+  if (!isSignedIn(userId)) {
     return (
       <Box sx={{ p: 2 }}>
         <ButtonBase

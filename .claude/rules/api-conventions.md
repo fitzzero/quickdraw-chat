@@ -104,7 +104,8 @@ webhooks. An app REST route:
 ## Utilities
 
 `apps/api/src/utils/`: `safeImageUrl` (https avatars only),
-`sanitizeToken` then `encrypt` (from `@fitzzero/quickdraw-core/server`) for
-user-pasted secrets, `timingSafeStringEqual` for comparing shared secrets
-(webhooks, service tokens), `slugify` and `generateUniqueSlug`, and a small
-`TTLCache`.
+`validateRequest` (a REST route's body), the logger, and a small
+`TTLCache`. Add a helper with its first caller; git history keeps the
+template's unused ones (a pasted-token sanitizer, a timing-safe compare,
+slugs). Secrets a user pastes go through `encrypt` from
+`@fitzzero/quickdraw-core/server`.

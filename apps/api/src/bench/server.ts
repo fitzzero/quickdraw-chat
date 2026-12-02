@@ -10,7 +10,6 @@
  * (see run.ts) — the app's sign-in reads ENABLE_DEV_CREDENTIALS when built.
  */
 
-import type { AddressInfo } from "node:net";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
@@ -54,7 +53,7 @@ async function ensureDatabase(): Promise<void> {
   });
   await setup();
 
-  if (!process.env.TEST_DATABASE_URL) {
+  if (process.env.TEST_DATABASE_URL === undefined || process.env.TEST_DATABASE_URL === "") {
     const { PrismaPGlite } = await import("pglite-prisma-adapter");
     const pglite = await openPgliteFromTemplate(TEST_TEMPLATE);
     // withSavepoints, as the tests' client (setup.ts)
@@ -110,7 +109,9 @@ export async function startBenchServer(
   const silentLogger = {
     info: silent,
     warn: silent,
-    error: (message: string, meta?: unknown) => console.error(`[ERROR] ${message}`, meta ?? ""),
+    error: (message: string, meta?: unknown) => {
+      console.error(`[ERROR] ${message}`, meta ?? "");
+    },
     debug: silent,
     child: () => silentLogger,
   };
@@ -123,7 +124,7 @@ export async function startBenchServer(
   const origin: CorsOrigin = (from, callback) => {
     callback(null, from === undefined || isAllowedOrigin(auth.allowedOrigins, from));
   };
-  const app = options.routes ? routesApp(auth, origin) : undefined;
+  const app = options.routes === true ? routesApp(auth, origin) : undefined;
   const server = qd.createServer({
     ...(app === undefined ? {} : { app }),
     services,
@@ -144,9 +145,15 @@ export async function startBenchServer(
   });
   recorder.seedFood(game.sim.keyframe());
   await new Promise<void>((resolvePort) => {
-    server.httpServer.listen(options.port ?? 0, () => resolvePort());
+    server.httpServer.listen(options.port ?? 0, () => {
+      resolvePort();
+    });
   });
-  const { port } = server.httpServer.address() as AddressInfo;
+  const address = server.httpServer.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("the bench server has no port");
+  }
+  const { port } = address;
 
   game.loop.start();
 

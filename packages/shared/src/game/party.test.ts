@@ -10,7 +10,7 @@ import {
   type LaggablePeer,
   type LinkedPeer,
 } from "./party.js";
-import type { GameTunables, SnakeState } from "./world.js";
+import type { GameTunables } from "./world.js";
 
 interface Party {
   world: PartyWorld;
@@ -73,7 +73,7 @@ describe("PartyWorld", () => {
     world.play("runner", "Runner");
     // Lay the wall's body along y = 500 and point the runner at it from 25 px
     // below, boosted: it hits it this tick (the sim's own snakes, as world.test.ts)
-    const { players } = world.sim as unknown as { players: Map<string, SnakeState> };
+    const players = world.sim["players"];
     const wall = must(players.get("wall"));
     wall.path = Array.from({ length: 30 }, (_, i) => ({ x: 300 + i * 8, y: 500 }));
     wall.head = { x: 532, y: 500 };

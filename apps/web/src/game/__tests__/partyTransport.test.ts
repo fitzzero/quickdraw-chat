@@ -140,7 +140,7 @@ describe("PartyTransport", () => {
     expect(resolved).toBe(true);
   });
 
-  it("hands a refused feed to the client", async () => {
+  it("hands a refused feed to the client", () => {
     const errors: Error[] = [];
     const transport = new PartyTransport({
       worldId: WORLD,

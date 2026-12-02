@@ -14,8 +14,8 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "lint": "oxlint -c ../../.oxlintrc.json src",
-    "lint:fix": "oxlint --fix -c ../../.oxlintrc.json src",
+    "lint": "oxlint --type-aware -c ../../.oxlintrc.json src",
+    "lint:fix": "oxlint --type-aware --fix -c ../../.oxlintrc.json src",
     "typecheck": "tsgo --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run",

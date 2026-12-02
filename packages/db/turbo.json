@@ -16,6 +16,14 @@
     },
     "db:seed": {
       "dependsOn": ["db:generate"]
+    },
+    // The package's own sources read the generated client's types, which
+    // typecheck and the type-aware lint need on a fresh checkout too
+    "lint": {
+      "dependsOn": ["^build", "db:generate"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build", "db:generate"]
     }
   }
 }

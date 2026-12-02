@@ -8,9 +8,9 @@
 import { Container } from "pixi.js";
 
 /** The camera's smoothing speed. */
-export const CAMERA_SMOOTHING = 8;
+const CAMERA_SMOOTHING = 8;
 /** The viewport height the world is scaled against. */
-export const CAMERA_REFERENCE_HEIGHT = 720;
+const CAMERA_REFERENCE_HEIGHT = 720;
 
 export class Camera {
   public readonly world = new Container();

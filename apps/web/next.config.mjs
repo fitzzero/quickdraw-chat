@@ -5,7 +5,11 @@ const workspaceRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), ".
 
 // as src/lib/api.ts reads it: an empty value (a Docker build argument left
 // unset) counts as none
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL;
+const API_URL =
+  configuredApiUrl === undefined || configuredApiUrl === ""
+    ? "http://localhost:4000"
+    : configuredApiUrl;
 const apiOrigin = new URL(API_URL).origin;
 // Socket.IO upgrades to a websocket on the same origin
 const apiWsOrigin = apiOrigin.replace(/^http/, "ws");

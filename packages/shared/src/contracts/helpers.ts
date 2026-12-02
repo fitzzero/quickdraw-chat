@@ -5,6 +5,7 @@ import type { AccessLevel } from "../types/access.js";
 
 /** A cuid id field with a labeled error ("Invalid chat ID"). */
 export function cuidSchema(label: string): z.ZodString {
+  // oxlint-disable-next-line typescript/no-deprecated -- the ids are Prisma's `@default(cuid())`, CUID v1: `cuid2()` checks another pattern (any lowercase alphanumerics), so the ids the contracts admit and their JSON Schema would change
   return z.string().cuid(`Invalid ${label}`);
 }
 
@@ -13,14 +14,8 @@ export const byIdSchema = z.object({
   id: cuidSchema("ID"),
 });
 
-/** Standard page/pageSize payload — pair with `parsePagination`. */
-export const paginationSchema = z.object({
-  page: z.number().int().min(1).optional(),
-  pageSize: z.number().int().min(1).max(100).optional(),
-});
-
 /** A Web Push endpoint URL. */
-export const endpointSchema = z.string().url().max(2048);
+export const endpointSchema = z.url().max(2048);
 
 /**
  * An https URL: an image other users' browsers load (an avatar), so never

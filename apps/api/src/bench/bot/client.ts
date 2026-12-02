@@ -16,8 +16,15 @@
 
 import type { ClientTrace, Scenario } from "@project/bench";
 import { deriveSeed, mulberry32 } from "@project/bench";
-import type { Correction, GameDeathEvent, GameInput, GameTransport } from "@project/shared";
-import { GameClientCore, type PredictionTunables, type RemotesMode } from "@project/shared";
+import {
+  GameClientCore,
+  type Correction,
+  type GameDeathEvent,
+  type GameInput,
+  type GameTransport,
+  type PredictionTunables,
+  type RemotesMode,
+} from "@project/shared";
 import { makeBehavior, type BehaviorFn } from "./behaviors.js";
 
 const RENDER_FRAME_MS = 1000 / 60;
@@ -83,9 +90,15 @@ export class BotClient {
         onSnapshotArrival: (tWall, tick) => {
           this.trace.snapshots.push({ tWall, tick });
         },
-        onInputSent: (frames, tWall) => this.onInputSent(frames, tWall),
-        onCorrection: (correction, ack, tWall) => this.onCorrection(correction, ack, tWall),
-        onDeath: (death) => this.onDeath(death),
+        onInputSent: (frames, tWall) => {
+          this.onInputSent(frames, tWall);
+        },
+        onCorrection: (correction, ack, tWall) => {
+          this.onCorrection(correction, ack, tWall);
+        },
+        onDeath: (death) => {
+          this.onDeath(death);
+        },
       },
     });
   }
@@ -128,7 +141,9 @@ export class BotClient {
     if (this.stopped) return;
     const elapsed = performance.now() - this.lastFrameAt;
     const wait = Math.max(0, this.currentFrameMs() - elapsed);
-    this.renderTimer = setTimeout(() => this.renderFrame(), wait);
+    this.renderTimer = setTimeout(() => {
+      this.renderFrame();
+    }, wait);
   }
 
   /** Steady 60fps, or a sinusoidal 30-90fps-style oscillation (BotSpec.render). */

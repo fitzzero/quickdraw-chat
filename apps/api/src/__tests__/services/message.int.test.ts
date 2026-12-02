@@ -64,20 +64,22 @@ describe("MessageService", () => {
     }
 
     const socket = await app.connect(user(users.regular.id));
-    const page1 = await subscribeScope(socket, "messageService", "byChat", chat.id, { limit: 2 });
+    const page1 = await subscribeScope<MessageDTO>(socket, "messageService", "byChat", chat.id, {
+      limit: 2,
+    });
     if (!page1.ok || !("items" in page1)) throw new Error("expected a snapshot");
-    const first = page1.items as MessageDTO[];
+    const first = page1.items;
     expect(first.map((m) => m.content)).toEqual(["Third message", "Second message"]);
     expect(first[0]?.user).toEqual({ id: users.regular.id, name: "Regular User", image: null });
     expect(page1.total).toBe(3);
     expect(page1.cursor).not.toBeNull();
 
-    const page2 = await subscribeScope(socket, "messageService", "byChat", chat.id, {
+    const page2 = await subscribeScope<MessageDTO>(socket, "messageService", "byChat", chat.id, {
       limit: 2,
       cursor: page1.cursor ?? undefined,
     });
     if (!page2.ok || !("items" in page2)) throw new Error("expected a page");
-    expect((page2.items as MessageDTO[]).map((m) => m.content)).toEqual(["First message"]);
+    expect(page2.items.map((m) => m.content)).toEqual(["First message"]);
     expect(page2.cursor).toBeNull();
     socket.close();
   });

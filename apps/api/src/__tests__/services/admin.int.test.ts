@@ -175,7 +175,7 @@ describe("the admin screens' edit allowlists", () => {
     const admin = await asAdmin();
     const person = await createTestUser({ emailVerified: true });
     const verification = async (): Promise<unknown> =>
-      await testPrisma.user.findUniqueOrThrow({
+      testPrisma.user.findUniqueOrThrow({
         where: { id: person.id },
         select: { email: true, emailVerified: true },
       });
