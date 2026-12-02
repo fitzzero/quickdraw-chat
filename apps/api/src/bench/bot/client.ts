@@ -53,7 +53,7 @@ export class BotClient {
 
   private readonly trace: ClientTrace;
   /** inputs awaiting ack, seq-ordered (for input→ack RTT) */
-  private readonly unacked: { seq: number; tSent: number }[] = [];
+  private readonly unacked: ClientTrace["inputs"][number][] = [];
 
   constructor(private readonly opts: BotOptions) {
     this.spectator = opts.behaviorKind === "spectator";
@@ -180,8 +180,10 @@ export class BotClient {
   private onInputSent(frames: GameInput[], tSent: number): void {
     const frame = frames.at(-1);
     if (!frame) return;
-    this.trace.inputs.push({ seq: frame.seq, tSent });
-    this.unacked.push({ seq: frame.seq, tSent });
+    // One record, shared: a respawn reuses seqs, so a lookup by seq would stamp a dead snake's frame
+    const record: ClientTrace["inputs"][number] = { seq: frame.seq, tSent };
+    this.trace.inputs.push(record);
+    this.unacked.push(record);
   }
 
   private onCorrection(correction: Correction, ack: number, tWall: number): void {
@@ -189,8 +191,7 @@ export class BotClient {
     while (this.unacked.length > 0 && (this.unacked[0]?.seq ?? Infinity) <= ack) {
       const acked = this.unacked.shift();
       if (!acked) break;
-      const record = this.trace.inputs.find((i) => i.seq === acked.seq);
-      if (record) record.tAcked = tWall;
+      acked.tAcked = tWall;
     }
     if (correction.nudged) this.trace.nudges?.push({ tWall });
     this.trace.corrections.push({
@@ -202,6 +203,8 @@ export class BotClient {
 
   private onDeath(death: GameDeathEvent): void {
     if (death.id !== this.opts.userId) return;
+    // The dead snake's unacknowledged frames are never acked: the respawn numbers from its ack again
+    this.unacked.length = 0;
     setTimeout(() => {
       if (!this.stopped) this.core.respawn();
     }, this.opts.scenario.respawnDelayMs).unref?.();
