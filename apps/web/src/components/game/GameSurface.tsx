@@ -79,7 +79,9 @@ export function GameSurface({
             party={session.partyMode}
             onStateChange={session.setLoadState}
           />
-          <GameLoading state={session.loadState} />
+          {/* Behind an open dialog the overlay is a backdrop only: the
+              dialog's Start shows the load */}
+          <GameLoading state={session.loadState} behindDialog={session.dialog !== null} />
         </>
       ) : (
         <Box sx={{ position: "absolute", inset: 0, bgcolor: "#14171e" }} />
@@ -88,7 +90,13 @@ export function GameSurface({
       {session.showHud && (
         <GameHud
           party={
-            session.party.party === null ? undefined : { leaderboard: session.party.leaderboard }
+            session.party.party === null
+              ? undefined
+              : {
+                  leaderboard: session.party.leaderboard,
+                  role: session.party.party.role,
+                  onLeave: session.party.leave,
+                }
           }
         />
       )}
@@ -147,6 +155,27 @@ interface GameSession {
   party: PartySession;
 }
 
+/**
+ * The game client's load, for the canvas of one key. A new key mounts a new
+ * client: its load starts over in the same render, so the old world's
+ * "ready" never opens the new one's Start.
+ */
+function useLoadState(canvasKey: string): {
+  loadState: GameLoadState;
+  setLoadState: (state: GameLoadState) => void;
+  ready: boolean;
+} {
+  const [loadState, setLoadState] = React.useState<GameLoadState>(INITIAL_LOAD);
+  const [loadKey, setLoadKey] = React.useState(canvasKey);
+  if (loadKey !== canvasKey) {
+    setLoadKey(canvasKey);
+    setLoadState(INITIAL_LOAD);
+  }
+  return { loadState, setLoadState, ready: loadKey === canvasKey && loadState.phase === "ready" };
+}
+
+const INITIAL_LOAD: GameLoadState = { phase: "loading", progress: null };
+
 // oxlint-disable-next-line max-lines-per-function -- one cohesive state machine
 function useGameSession(
   guestFlow: boolean,
@@ -157,16 +186,11 @@ function useGameSession(
   const errorText = useErrorText();
   const { userId, connection } = useQuickdraw();
 
-  const [loadState, setLoadState] = React.useState<GameLoadState>({
-    phase: "loading",
-    progress: null,
-  });
   // The world the user asked to play in (Start, or a start that outlived the
   // guest socket cycle or a reload) and their last death there
   const [run, setRun] = React.useState<Run | null>(null);
   const [creatingGuest, setCreatingGuest] = React.useState(false);
 
-  const ready = loadState.phase === "ready";
   // Guests get the client only once their session exists (the canvas is
   // keyed by user, so the game starts over as them) — bootCanvas below
   // keys on userId.
@@ -185,6 +209,8 @@ function useGameSession(
   // A party is another world: its dialog starts again at Start, in the
   // render that enters or leaves it (no join of one world runs for another)
   const { worldKey, playing, death } = runOf(run, partyWorldId);
+  const canvasKey = `${userId ?? "spectator"}:${worldKey}`;
+  const { loadState, setLoadState, ready } = useLoadState(canvasKey);
   const setPlaying = (): void => {
     setRun({ world: worldKey, death: null });
   };
@@ -297,7 +323,7 @@ function useGameSession(
     // Guest surfaces boot straight into anonymous spectate; authed surfaces
     // (Discord Activity) wait for their token auth
     bootCanvas: guestFlow || isSignedIn(userId),
-    canvasKey: `${userId ?? "spectator"}:${worldKey}`,
+    canvasKey,
     showHud: ready,
     chatId: ready && isSignedIn(userId) ? chatOf(party, world?.chatId) : null,
     dialog,

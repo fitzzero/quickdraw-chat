@@ -257,7 +257,9 @@
     "partyLeaderboard": "Party",
     "rtt": "{ms} ms",
     "fairLink": "Fair link {ms} ms",
-    "fairLinkOff": "Fair link off"
+    "fairLinkOff": "Fair link off",
+    "leaveParty": "Leave party",
+    "endParty": "End party"
   },
   "GameChat": {
     "title": "🌍 Game Server",
