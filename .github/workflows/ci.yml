@@ -221,7 +221,7 @@ jobs:
           DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
 
       - name: Build shared packages
-        run: bunx turbo build --filter=@project/shared --filter=@project/db
+        run: bunx turbo build --filter=@project/shared --filter=@project/db --filter=@project/bench
 
       - name: Test API (unit shard ${{ matrix.shard }}/2)
         run: cd apps/api && bun run test:unit -- --silent --shard=${{ matrix.shard }}/2
