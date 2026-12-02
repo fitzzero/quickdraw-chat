@@ -109,7 +109,9 @@ closed) is the linked `quickdraw-access.md`.
     still takes `ws ~8.21.0`;
   - `tinypool` `^2.1.2`: `oxfmt` 0.37 pins `2.1.0`;
   - `effect` `^3.22.1`: `@prisma/config` pins `3.20.0`;
+  <!-- ── quickdraw-storybook:start ── -->
   - `glob` `^14.0.6`: Storybook's docgen plugin takes `glob ^13`.
+  <!-- ── quickdraw-storybook:end ── -->
 
 ## Required outside development (the API refuses to boot without them)
 

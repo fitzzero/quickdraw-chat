@@ -20,7 +20,7 @@
  */
 
 import { execSync } from "node:child_process";
-import { existsSync, lstatSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -236,6 +236,7 @@ editJson("apps/api/package.json", (data) => {
   delete data.scripts?.["check:web"];
   delete data.dependencies?.["@project/bench"];
   // check:web drove browsers with it
+  delete data.scripts?.["playwright:install"];
   delete data.devDependencies?.playwright;
 });
 
@@ -290,6 +291,20 @@ editJson(".oxlintrc.json", (data) => {
 editJson("knip.json", (data) => {
   delete data.workspaces["apps/bench-web"];
   delete data.workspaces["packages/bench"];
+  // quickdraw-docs (docs:generate) loads the contracts with the root's tsx,
+  // which knip cannot see once no root script runs it (bench:compare did)
+  data.workspaces["."].ignoreDependencies = ["tsx"];
+  // The last fork script to run takes the root's script patterns with it:
+  // each one deletes itself, and no other file in scripts/ is a module
+  const others = readdirSync("scripts").filter(
+    (name) => /^strip-.*\.mjs$/.test(name) && name !== "strip-game.mjs",
+  );
+  if (others.length === 0) {
+    const root = data.workspaces["."];
+    root.entry = root.entry.filter((glob) => !glob.startsWith("scripts/"));
+    root.project = root.project.filter((glob) => !glob.startsWith("scripts/"));
+    if (root.entry.length === 0) delete root.entry;
+  }
 });
 
 // The access snapshot records the game's cells beside the others: the game's

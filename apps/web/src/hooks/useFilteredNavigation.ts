@@ -20,6 +20,14 @@ function hasVisibleAccess(level: AccessLevel | undefined): boolean {
 }
 
 /**
+ * Whether a user's row is a guest's. The `in` check keeps the hook generic:
+ * the field exists only where the guest sign-in does (the game's).
+ */
+function isGuestUser(user: object): boolean {
+  return "isGuest" in user && user.isGuest === true;
+}
+
+/**
  * Hook to get navigation items filtered by the user's service access.
  *
  * Items with a `serviceName` will only be shown if the user has Read or higher
@@ -56,10 +64,9 @@ export function useFilteredNavigation(): {
   // The connection's grants: these include SERVICE_DEFAULT_ACCESS, merged by the server
   const { userId, isKnown, status, refusal, serviceAccess: grants } = useQuickdraw();
 
-  // Guest sessions hide `hideForGuests` items. The `in` check keeps the hook
-  // generic: the field only exists when the guest-auth feature does.
+  // Guest sessions hide `hideForGuests` items
   const { data: ownUser } = qd.userService.useEntity(userId);
-  const isGuestSession = ownUser !== undefined && "isGuest" in ownUser && ownUser.isGuest;
+  const isGuestSession = ownUser !== undefined && isGuestUser(ownUser);
 
   // No grants at all reads as null, as an empty map would hide every item
   const serviceAccess = React.useMemo<Record<string, AccessLevel> | null>(() => {

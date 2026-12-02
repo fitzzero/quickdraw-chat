@@ -24,6 +24,7 @@ const isDev = process.env.NODE_ENV !== "production";
 // scripts/strip-game.mjs). The markers can only DELETE lines, so the
 // removable parts live in their own arrays rather than in alternative
 // versions of each directive.
+/** @type {string[]} */
 const gameDirectives = [
   // ── quickdraw-game:start ──
   // A party's host ticks its world from a Blob worker
@@ -32,6 +33,7 @@ const gameDirectives = [
   "worker-src 'self' blob:",
   // ── quickdraw-game:end ──
 ];
+/** @type {string[]} */
 const gameFrameAncestors = [
   // ── quickdraw-game:start ──
   // The app runs inside Discord's Activity iframe.

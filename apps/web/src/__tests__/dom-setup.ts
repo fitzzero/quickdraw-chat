@@ -10,9 +10,9 @@ installJsdomShims();
 // Node 25 and later have a localStorage and sessionStorage of their own,
 // undefined without --localstorage-file, and vitest's jsdom environment
 // keeps a global the runtime already has, so jsdom's storage never shows
-// (IntlProvider reads the locale from it). Put jsdom's in their place,
-// without reading Node's (which warns): on CI's Node 24, which has neither,
-// vitest already put the same objects there.
+// (the sign-in callback reads its return path from sessionStorage). Put
+// jsdom's in their place, without reading Node's (which warns): on CI's
+// Node 24, which has neither, vitest already put the same objects there.
 const jsdom: unknown = Reflect.get(globalThis, "jsdom");
 const jsdomWindow: unknown =
   typeof jsdom === "object" && jsdom !== null ? Reflect.get(jsdom, "window") : undefined;

@@ -64,9 +64,9 @@ builds the packages a package depends on before its lint (`dependsOn:
 every workspace. `knip.json` names only what knip cannot find itself from
 the packages' scripts, exports and frameworks (the root's scripts, the
 service worker, the seed). An export no other module imports is not
-exported; a barrel re-exports only what others import from it. The fork
-scripts (`strip-game.mjs`, `strip-storybook.mjs`) remove what they delete
-from `knip.json`.
+exported; a barrel re-exports only what others import from it. A fork's
+carve-out (`init-fork.sh --without-...`) removes what it deletes from
+`knip.json` and the manifests.
 
 ## A new rule with old violations
 

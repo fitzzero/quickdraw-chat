@@ -53,6 +53,11 @@
       "inputs": [
         "src/**/*.ts",
         "src/**/*.tsx",
+        "*.ts",
+        "*.mjs",
+        ".storybook/**",
+        "tsconfig.json",
+        "../../tsconfig.json",
         "../../.oxlintrc.json",
         "../../eslint-plugin-project/**",
         "../../node_modules/@fitzzero/quickdraw-lint/oxlint.base.jsonc",
@@ -62,6 +67,7 @@
       "cache": true
     },
     "lint:fix": {
+      "dependsOn": ["^build"],
       "cache": false
     },
     "typecheck": {

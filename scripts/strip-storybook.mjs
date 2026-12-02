@@ -24,7 +24,7 @@
  */
 
 import { execSync } from "node:child_process";
-import { existsSync, lstatSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -160,15 +160,18 @@ editJson("apps/web/package.json", (data) => {
 editJson("package.json", (data) => {
   delete data.scripts?.storybook;
   delete data.scripts?.["build-storybook"];
+  // the override lifted the copy Storybook's docgen plugin pins
+  delete data.overrides?.glob;
 });
 
 editJson("turbo.json", (data) => {
   delete data.tasks?.storybook;
   delete data.tasks?.["@project/web#build-storybook"];
-  // Keep the typecheck override; drop only its storybook input
-  const typecheck = data.tasks?.["@project/web#typecheck"];
-  if (typecheck?.inputs) {
-    typecheck.inputs = typecheck.inputs.filter((input) => !input.includes(".storybook"));
+  // Keep the typecheck override and lint's inputs; drop only their storybook input
+  for (const task of [data.tasks?.["@project/web#typecheck"], data.tasks?.lint]) {
+    if (task?.inputs) {
+      task.inputs = task.inputs.filter((input) => !input.includes(".storybook"));
+    }
   }
 });
 
@@ -178,6 +181,17 @@ editJson("knip.json", (data) => {
   web.project = web.project
     .filter((glob) => !glob.startsWith(".storybook/"))
     .map((glob) => glob.replace(",mdx}", "}"));
+  // The last fork script to run takes the root's script patterns with it:
+  // each one deletes itself, and no other file in scripts/ is a module
+  const others = readdirSync("scripts").filter(
+    (name) => /^strip-.*\.mjs$/.test(name) && name !== "strip-storybook.mjs",
+  );
+  if (others.length === 0) {
+    const root = data.workspaces["."];
+    root.entry = root.entry.filter((glob) => !glob.startsWith("scripts/"));
+    root.project = root.project.filter((glob) => !glob.startsWith("scripts/"));
+    if (root.entry.length === 0) delete root.entry;
+  }
 });
 
 editJson(".oxlintrc.json", (data) => {
