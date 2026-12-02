@@ -256,7 +256,17 @@ place of them: one member is served by the server or by a host, never both.
 - **Limits**: a party runs the default tunables (`PARTY_TUNABLES`; admin
   edits of the snake definition reach the server's world only). A server
   restart ends every party (hosts are held in memory): `ensureGlobalWorld`
-  closes the rows a previous run left open. A party's chat outlives it.
+  closes the rows a previous run left open (`endOpenParties`).
+- **What an ended party leaves**: every way a party ends (`endParties`:
+  `closeParty`, its host leaving, a second `hostParty`; a boot's
+  `endOpenParties`) takes every member out of its chat (`emptyChats`, the
+  chat service's: tracked deletes of the memberships, `memberCount` 0, the
+  roster room left), so each member's `myChats` drops it at once. The row
+  and the chat, with its messages, stay a day; the API's hourly sweep
+  (`deleteExpiredParties`, beside the expired sessions') then deletes them
+  through the tracked client. A root without a game runtime still tells a
+  party's room its host left and empties it, but closes no row (the next
+  boot does).
 
 ## Simulation rules
 

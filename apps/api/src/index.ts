@@ -33,6 +33,7 @@ import {
   loadSnakeTunables,
   snakeTunablesOf,
 } from "./services/game/bootstrap.js";
+import { deleteExpiredParties } from "./services/game/party.js";
 import { createGameRuntime } from "./services/game/runtime.js";
 // ── quickdraw-game:end ──
 
@@ -259,11 +260,33 @@ const sessionCleanupTimer = setInterval(
 );
 sessionCleanupTimer.unref();
 
+// ── quickdraw-game:start ──
+// Ended parties go a day after they ended, with their chats (rows, chat,
+// messages and memberships, through the tracked client), on the same hour
+async function cleanupEndedParties(): Promise<void> {
+  try {
+    const count = await deleteExpiredParties(db);
+    if (count > 0) logger.info("Deleted ended parties", { count });
+  } catch (error) {
+    logger.error("Party cleanup failed", {
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
+  }
+}
+void cleanupEndedParties();
+const partyCleanupTimer = setInterval(
+  () => void cleanupEndedParties(),
+  SESSION_CLEANUP_INTERVAL_MS,
+);
+partyCleanupTimer.unref();
+// ── quickdraw-game:end ──
+
 /** Graceful shutdown: stop the timers, close the server (calls in flight finish), then the pool. */
 async function shutdown(signal: string): Promise<void> {
   logger.info(`${signal}: shutting down`);
   clearInterval(sessionCleanupTimer);
   // ── quickdraw-game:start ──
+  clearInterval(partyCleanupTimer);
   game.loop.stop();
   // ── quickdraw-game:end ──
   await server.close();
