@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Box, Fade, Paper, Typography } from "@mui/material";
+import { Box, Button, Fade, Paper, Typography } from "@mui/material";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import { useTranslations } from "next-intl";
 import { useQuickdraw } from "@fitzzero/quickdraw-core/client";
@@ -12,9 +12,14 @@ export interface GameHudProps {
   /**
    * In a party: its latest leaderboard, from its host (null until the
    * first), with each player's round trip and the fair link. Undefined:
-   * the world's, from the server.
+   * the world's, from the server. `onLeave` ends the party for its host
+   * and leaves it for a guest (useParty's leave), while the player plays.
    */
-  party?: { leaderboard: PartyLeaderboard | null };
+  party?: {
+    leaderboard: PartyLeaderboard | null;
+    role: "host" | "guest";
+    onLeave: () => void;
+  };
 }
 
 /**
@@ -68,6 +73,23 @@ export function GameHud({ party }: GameHudProps): React.ReactElement | null {
           />
         ))}
         {party?.leaderboard && <FairLinkLine leaderboard={party.leaderboard} />}
+        {party !== undefined && (
+          // The card lets clicks through to the canvas; only the button takes them
+          <Button
+            size="small"
+            variant="outlined"
+            color={party.role === "host" ? "error" : "inherit"}
+            fullWidth
+            onClick={party.onLeave}
+            sx={{
+              mt: 1,
+              pointerEvents: "auto",
+              color: party.role === "host" ? undefined : "grey.300",
+            }}
+          >
+            {party.role === "host" ? t("endParty") : t("leaveParty")}
+          </Button>
+        )}
       </Paper>
     </Fade>
   );

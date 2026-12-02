@@ -8,6 +8,11 @@ import type { GameLoadState } from "../../game/types";
 
 export interface GameLoadingProps {
   state: GameLoadState;
+  /**
+   * An open dialog sits above the canvas: the overlay draws its backdrop
+   * only, beneath the dialog, and leaves the load to the dialog's Start.
+   */
+  behindDialog?: boolean;
 }
 
 /**
@@ -16,7 +21,7 @@ export interface GameLoadingProps {
  * The wrapper owning the loading UI is the template's "web wrapper does the
  * heavy lifting" pattern.
  */
-export function GameLoading({ state }: GameLoadingProps): React.ReactElement {
+export function GameLoading({ state, behindDialog = false }: GameLoadingProps): React.ReactElement {
   const t = useTranslations("GamePage");
   const tCommon = useTranslations("Common");
   const visible = state.phase !== "ready";
@@ -37,45 +42,52 @@ export function GameLoading({ state }: GameLoadingProps): React.ReactElement {
           justifyContent: "center",
           gap: 3,
           bgcolor: "#14171e",
-          zIndex: (theme) => theme.zIndex.modal,
+          // PreGameDialog sits at 10: below it with a dialog, above all else without
+          zIndex: (theme) => (behindDialog ? 9 : theme.zIndex.modal),
         }}
       >
-        <Typography variant="h5" color="common.white">
-          {t("title")}
-        </Typography>
-
-        {state.phase === "loading" && (
-          <Box sx={{ width: 280, display: "flex", flexDirection: "column", gap: 1 }}>
-            <LinearProgress
-              variant={state.progress === null ? "indeterminate" : "determinate"}
-              value={(state.progress ?? 0) * 100}
-            />
-            <Typography variant="body2" color="grey.500" textAlign="center">
-              {t("loadingEngine")}
+        {!behindDialog && (
+          <>
+            <Typography variant="h5" color="common.white">
+              {t("title")}
             </Typography>
-          </Box>
-        )}
 
-        {state.phase === "connecting" && (
-          <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 1.5 }}>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-              <CircularProgress size={20} />
-              <Typography variant="body2" color="grey.500">
-                {t("connecting")}
-              </Typography>
-            </Box>
-            <Fade in={showWarmingHint}>
-              <Typography variant="caption" color="grey.600">
-                {tCommon("warmingUp")}
-              </Typography>
-            </Fade>
-          </Box>
-        )}
+            {state.phase === "loading" && (
+              <Box sx={{ width: 280, display: "flex", flexDirection: "column", gap: 1 }}>
+                <LinearProgress
+                  variant={state.progress === null ? "indeterminate" : "determinate"}
+                  value={(state.progress ?? 0) * 100}
+                />
+                <Typography variant="body2" color="grey.500" textAlign="center">
+                  {t("loadingEngine")}
+                </Typography>
+              </Box>
+            )}
 
-        {state.phase === "error" && (
-          <Typography variant="body2" color="error" sx={{ maxWidth: 420, textAlign: "center" }}>
-            {state.message}
-          </Typography>
+            {state.phase === "connecting" && (
+              <Box
+                sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 1.5 }}
+              >
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                  <CircularProgress size={20} />
+                  <Typography variant="body2" color="grey.500">
+                    {t("connecting")}
+                  </Typography>
+                </Box>
+                <Fade in={showWarmingHint}>
+                  <Typography variant="caption" color="grey.600">
+                    {tCommon("warmingUp")}
+                  </Typography>
+                </Fade>
+              </Box>
+            )}
+
+            {state.phase === "error" && (
+              <Typography variant="body2" color="error" sx={{ maxWidth: 420, textAlign: "center" }}>
+                {state.message}
+              </Typography>
+            )}
+          </>
         )}
       </Box>
     </Fade>
