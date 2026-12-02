@@ -1,5 +1,44 @@
 # Changelog
 
+## quickdraw 5.1.6 (2026-12-02)
+
+The template on quickdraw 5.1.6 (`@fitzzero/quickdraw-core`, `-lint` and
+`-skills` at `^5.1.6`, quickdraw release 2026.12.1) and
+`@rallycry/conveyor-skills` `^1.0.13`. No migration, and nothing changes
+for the deploy.
+
+### Changed
+
+- **The linked rules grew with what this template taught them.** Sign-in
+  and boot fail closed (linking by a verified address only, the address an
+  admin types stored unverified, the refusals to boot outside development,
+  `TRUST_PROXY` as a hop count), Prisma 7's `db:generate`, the users
+  service's human-only admin writes, `authProviders({ apiUrl })` and the
+  access snapshot's dummy-input trap are now in the linked
+  `quickdraw-*.md` rules, so this app's own rules keep only what is ours
+  and point at them.
+- **Lint.** The base now holds the web app's `.ts` files to the size and
+  dependency budgets (components and tests stay outside them), so
+  `.oxlintrc.json` drops its own copy of those overrides; the template
+  config fails an `admin.contract` without its `editable` list. The app
+  had no violation to fix.
+- **CI checks the quickdraw links with `--strict`**: a local copy left in
+  place of a linked rule or skill fails the build. The new Conveyor skills
+  (`conveyor-brainstorm-review`, `conveyor-manager`, `conveyor-prune`,
+  `conveyor-release-review`, `conveyor-spike`) are linked.
+
+### Fixed
+
+- **`next-env.d.ts` no longer dirties the tree.** Next writes it on every
+  `next dev`, `next build` and `next typegen`, differently for each, so it
+  is ignored rather than committed, and the web app's `typecheck` runs
+  `next typegen` first (a fresh clone has none). `reset:dev` no longer
+  discards it before its dirty check.
+- **No `ENVIRONMENT_FALLBACK` from next-intl.** The translations provider
+  names its time zone (UTC), so a build and the tests no longer log the
+  fallback. The app formats its dates with the browser's own
+  `toLocale*String`, so what users see does not change.
+
 ## quickdraw 5.1.5 (2026-12-02)
 
 The template on quickdraw 5.1.5 (`@fitzzero/quickdraw-core`, `-lint` and

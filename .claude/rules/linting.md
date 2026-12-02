@@ -16,9 +16,11 @@ and `eslint-plugin-project/`), in two layers:
    `node_modules/@fitzzero/quickdraw-lint/oxlint.template.jsonc`, which
    extends `oxlint.base.jsonc` (the strict categories, the `no-unsafe-*`
    family, complexity budgets, the `quickdraw` plugin's rules and its path
-   overrides for the web app, `packages/shared|db` and tests) and adds the
-   design-system rules (no raw strings in MUI `Button`, `Typography` and a
-   `Tooltip`'s `title`). They update with the package: never copy their
+   overrides for the web app, `packages/shared|db` and tests: the size and
+   dependency budgets hold for the web app's `.ts` files and lift for
+   components and tests) and adds the design-system rules (no raw strings
+   in MUI `Button`, `Typography` and a `Tooltip`'s `title`, and an
+   `editable` list on every admin kit). They update with the package: never copy their
    rules here. `node_modules/@fitzzero/quickdraw-lint/README.md` lists every
    quickdraw rule; the linked `quickdraw-services.md` and
    `quickdraw-client.md` say what each one protects.
@@ -30,9 +32,9 @@ and `eslint-plugin-project/`), in two layers:
    and the local `project` plugin (`eslint-plugin-project/`, no rules yet).
    `quickdraw/require-describe` is raised from the base's warning to an
    error, so a contract member without a `describe` fails lint;
-   `import/no-cycle` and `import/no-duplicates` are on; the web app's logic
-   (its `.ts` files: the hooks, `lib/` and the like) keeps the size budgets
-   the base lifts for the app; and `typescript/prefer-nullish-coalescing`
+   `import/no-cycle` and `import/no-duplicates` are raised from the base's
+   warnings to errors (a cycle of type imports included); and
+   `typescript/prefer-nullish-coalescing`
    checks objects only (below).
 
 Fix the code, not the rule. A rule that must not apply to one line takes an

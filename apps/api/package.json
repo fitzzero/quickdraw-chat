@@ -23,7 +23,7 @@
     "playwright:install": "playwright install chromium"
   },
   "dependencies": {
-    "@fitzzero/quickdraw-core": "^5.1.5",
+    "@fitzzero/quickdraw-core": "^5.1.6",
     "@project/bench": "workspace:*",
     "@project/db": "workspace:*",
     "@project/shared": "workspace:*",

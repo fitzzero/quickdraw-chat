@@ -59,8 +59,7 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   factory that makes chats with members sets the count.
 - **Schema changes need a migration**: after editing `schema.prisma`, run
   `bun run db:migrate` (creates and applies the migration), then
-  `bun run db:generate`: on Prisma 7 `migrate dev` no longer regenerates the
-  client, and typecheck fails on the new fields until it is.
+  `bun run db:generate` (Prisma 7, the linked `quickdraw-services.md`).
   There is no `db:push` script, and never run `prisma db push`: the
   `migrate-check` CI job (`prisma migrate diff --exit-code`) fails a schema
   without its migration.

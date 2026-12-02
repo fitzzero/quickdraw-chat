@@ -140,9 +140,8 @@ use there.
 In every environment the API also refuses to boot without `API_URL` while
 `CLIENT_URL` or an `EXTRA_ALLOWED_ORIGINS` entry is off localhost (sign-ins
 would be sent to `http://localhost:<port>`), and with a `TRUST_PROXY` that
-is not a number of hops or `false` (`true` would believe any client's
-`X-Forwarded-For`; a count above the proxies really in front does the same
-for the extra hops, so count them exactly). `src/__tests__/boot.test.ts`
+is not a number of hops or `false` (count the proxies in front exactly;
+the linked `quickdraw-services.md` says why). `src/__tests__/boot.test.ts`
 starts the API to pin these refusals.
 
 ## Fork checklist
@@ -160,8 +159,7 @@ starts the API to pin these refusals.
   before they ship, and commit the access snapshot cells they add (read
   each one first).
 - Give a new admin kit its `editable` list (`[]` when the screens only read
-  and delete): without one it writes every field it shows, owner and
-  foreign-key columns included.
+  and delete): lint fails without one (`quickdraw/require-admin-editable`).
 - Keep the dependency audit green: fix an advisory by an update or an
   override; ignore one in `scripts/audit.sh` only with its reason and exit.
 

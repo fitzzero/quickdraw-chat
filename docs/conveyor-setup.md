@@ -64,14 +64,15 @@ That is why both commands exist.
 ## 4. Skills: nothing to configure
 
 `@rallycry/conveyor-skills` is a devDependency, and the root `prepare` script
-(`husky && conveyor-skills link && quickdraw-skills link`) symlinks its 9
+(`husky && conveyor-skills link && quickdraw-skills link`) symlinks its
 `conveyor-*` skills into `.claude/skills/` on every install (and quickdraw's
 rules and skills into `.claude/`). Renovate keeps the package current.
 
 The links are committed and point into `node_modules`, so on a fresh clone
 they dangle until the first install. `scripts/claudespace-start.sh` runs a
 plain `bun install` at every pod boot, which runs `prepare` again, and CI
-checks the links (`conveyor-skills link --check`). Nothing for you to set up.
+checks the links (`conveyor-skills link --check`, and
+`quickdraw-skills link --check --strict`). Nothing for you to set up.
 
 ## 5. Connect the Conveyor MCP to a local Claude session
 

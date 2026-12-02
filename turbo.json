@@ -17,7 +17,6 @@
         "tsconfig.json",
         "tsconfig.build.json",
         "next.config.mjs",
-        "next-env.d.ts",
         "public/**"
       ],
       "outputs": [".next/**", "!.next/cache/**"],
