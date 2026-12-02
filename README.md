@@ -133,6 +133,10 @@ bun run dev
 The script only rewrites app identity — framework references
 (`@fitzzero/quickdraw-core`, `QuickdrawProvider`, …) are untouched.
 
+**Staying aligned:** [docs/template-chassis.md](docs/template-chassis.md)
+is the sync checklist for a fork: the command that compares it with the
+template, and which files must match.
+
 <!-- ── quickdraw-game:start ── -->
 
 **Not building a game?** `--without-game` removes the entire game foundation

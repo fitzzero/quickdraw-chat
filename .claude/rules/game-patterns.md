@@ -1,3 +1,31 @@
+---
+paths:
+  - "apps/api/src/services/game/**/*"
+  - "apps/api/src/services/definition/**/*"
+  - "apps/api/src/bench/**/*"
+  - "apps/api/src/__tests__/services/game.int.test.ts"
+  - "apps/api/src/__tests__/services/party.int.test.ts"
+  - "apps/api/src/__tests__/services/definition.int.test.ts"
+  - "apps/web/src/game/**/*"
+  - "apps/web/src/components/game/**/*"
+  - "apps/web/src/components/discord/**/*"
+  - "apps/web/src/app/game/**/*"
+  - "apps/web/src/app/scores/**/*"
+  - "apps/web/src/app/discord/**/*"
+  - "apps/web/src/__tests__/game-transport.int.test.tsx"
+  - "apps/bench-web/**/*"
+  - "packages/shared/src/game/**/*"
+  - "packages/shared/src/contracts/game.ts"
+  - "packages/shared/src/contracts/definition.ts"
+  - "packages/shared/src/types/game.ts"
+  - "packages/shared/src/types/definition.ts"
+  - "packages/bench/**/*"
+  - "bench-baselines/**/*"
+  - "docs/netcode-bench.md"
+  - "docs/netcode-rd/**/*"
+  - "docs/game-renderer.md"
+---
+
 # Game Patterns
 
 The game foundation (gameService + the web's game client) extends the service

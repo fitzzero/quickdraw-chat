@@ -3,8 +3,11 @@ import type { contracts } from "@project/shared";
 import type { db } from "./db.js";
 
 /**
- * Who calls: a signed-in person (`"user"`: a session, a guest, development
+ * Who calls: a signed-in person (`"user"`: a session or development
  * credentials), or an agent acting for one (`"agent"`: the MCP server).
+ * ── quickdraw-game:start ──
+ * A guest of the game is a person too.
+ * ── quickdraw-game:end ──
  * Every principal carries its kind: one without a kind is refused everywhere.
  */
 export interface AppPrincipal extends Principal {

@@ -2,6 +2,7 @@
 paths:
   - "packages/db/**/*"
   - "**/*.prisma"
+  - "apps/api/src/db.ts"
 ---
 
 # Database Patterns

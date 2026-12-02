@@ -1,6 +1,6 @@
 // A chat's members: the roster as the app shows it, and the one way a
 // membership changes (invite, change of level, removal, leaving), under the
-// sharing kit's rules.
+// sharing kit's rules, one of them stricter (checkChange).
 
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { meetsLevel, serviceGrant, type Principal } from "@fitzzero/quickdraw-core/server";

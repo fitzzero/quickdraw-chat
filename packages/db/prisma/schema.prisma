@@ -1,5 +1,5 @@
 // Prisma schema for quickdraw-based fullstack application
-// Generated from @quickdraw/core patterns
+// Generated from @fitzzero/quickdraw-core patterns
 
 generator client {
   provider = "prisma-client"
@@ -78,7 +78,10 @@ model Account {
 model Session {
   id        String   @id @default(cuid())
   userId    String   @map("user_id")
-  // How the user signed in: "google", "discord", "mock", "guest", "discord-activity"
+  // How the user signed in: "google", "discord", "github" or "mock"
+  // ── quickdraw-game:start ──
+  // (the game's sign-ins too: "guest", "discord-activity")
+  // ── quickdraw-game:end ──
   provider  String
   // The sign-in request's User-Agent and IP, for a list of where a user is signed in
   userAgent String?  @map("user_agent")
@@ -193,7 +196,7 @@ model Document {
   content   String   @default("")
   ownerId   String   @map("owner_id")
 
-  // Entry-level ACL stored as JSON array (same format as Chat.acl)
+  // Entry-level ACL stored as a JSON array
   // Format: [{ "userId": "...", "level": "Read" | "Moderate" | "Admin" }]
   // Unlike Chat, we use this directly instead of a membership table
   acl       Json?

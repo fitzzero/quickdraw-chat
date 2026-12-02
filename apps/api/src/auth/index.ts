@@ -1,11 +1,15 @@
 // oxlint-disable import/max-dependencies -- the sign-in's composition root: every provider, the sessions, the grants and the principal
-// The app's sign-in, on the auth routes kit: Google, Discord, GitHub, the
-// development mock and guests as one Express middleware over the Session table (which
+// The app's sign-in, on the auth routes kit: Google, Discord, GitHub and the
+// development mock as one Express middleware over the Session table (which
 // also answers GET /auth/providers, the sign-ins it serves, for the login
 // page), the `authenticate` that checks those sessions on every handshake and
 // HTTP call (plus development credentials), and the grants loader. One
-// function builds it for a database, so the server, the tests and the netcode
-// bench sign in the same way.
+// function builds it for a database, so the server and the tests sign in the
+// same way.
+// ── quickdraw-game:start ──
+// The game adds guests to the middleware, and the netcode bench signs in
+// through it too.
+// ── quickdraw-game:end ──
 
 import type { Tracked } from "@fitzzero/quickdraw-core/prisma";
 import type { ServerAuth } from "@fitzzero/quickdraw-core/server";
@@ -78,8 +82,11 @@ export interface AppAuth {
 /**
  * The sign-ins, in the order the login page lists them: Google, Discord and
  * GitHub when their credentials are set (`optional` builds nothing without
- * them, which the kit skips, and refuses one set without the other), the
- * development mock, and guests.
+ * them, which the kit skips, and refuses one set without the other), then
+ * the development mock.
+ * ── quickdraw-game:start ──
+ * The game's guests come last.
+ * ── quickdraw-game:end ──
  */
 function providersFor(prisma: PrismaClient): (AuthProvider | undefined)[] {
   const env = process.env;

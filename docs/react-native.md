@@ -55,10 +55,11 @@ An RN client follows three steps:
 
 1. Obtain a session token. The auth routes kit's OAuth callback sets a
    cookie and redirects, so native OAuth needs a completion that answers
-   the token instead: an app route on `issueSession`, as
-   `apps/api/src/auth/discord-activity.ts` does, driven from
+   the token instead: an app route on `issueSession`, driven from
    `expo-auth-session` or an in-app browser.
    <!-- ── quickdraw-game:start ── -->
+   `apps/api/src/auth/discord-activity.ts` is one: it answers the token for
+   a Discord code.
    For guests, `POST /auth/guest` already answers `{ userId, name, token }`
    (`guest({ createUser, token: true })`): the token is in the body
    precisely for cookie-less clients.

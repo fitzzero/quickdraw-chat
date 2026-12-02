@@ -4,6 +4,9 @@ paths:
   - "**/*.test.tsx"
   - "apps/api/src/__tests__/**/*"
   - "apps/web/src/__tests__/**/*"
+  - "apps/**/__budgets__/**/*"
+  - "apps/**/__access__/**/*"
+  - "packages/db/src/testing.ts"
 ---
 
 # Testing Patterns

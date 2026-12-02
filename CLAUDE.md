@@ -85,7 +85,10 @@ First-time setup: `docker-compose up -d` (postgres) → `bun install` →
 Claudespace/Conveyor pods boot via `scripts/claudespace-start.sh` — see the
 "Claudespace pods" section of `docs/conveyor-prebake.md`. To connect a fork to
 Conveyor from scratch, see `docs/conveyor-setup.md`; the branch contract (PRs
-target `dev`, `main` deploys) is in `CONTRIBUTING.md`.
+target `dev`, `main` deploys) is in `CONTRIBUTING.md`. What a fork keeps
+aligned with this template (the toolchain, the gates, the server's and the
+sign-in's wiring), and the command that compares the two, is in
+`docs/template-chassis.md`.
 
 ## quickdraw 5.0 guidance
 

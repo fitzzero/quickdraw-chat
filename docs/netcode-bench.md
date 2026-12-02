@@ -20,7 +20,7 @@ bun run bench:play -- --url https://quickdraw-dev.techtree.gg/game   # a guest s
 
 Scorecards land in `bench-results/<scenario>/` (gitignored). Reference
 baselines live in `bench-baselines/` (committed — regenerate deliberately
-when a netcode improvement lands on main).
+when a netcode improvement lands on `dev`).
 
 ## Architecture
 

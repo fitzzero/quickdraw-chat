@@ -94,7 +94,9 @@ fi
 # Tracked text files only — never touch node_modules/.git or binaries
 # (BSD sed chokes on non-UTF8 bytes). Migration SQL is name-free; the
 # lockfile only carries the workspace name (identity pass).
-FILES=$(git ls-files | grep -vE '^packages/db/prisma/migrations/|\.(wasm|pck|png|ico|jpg|jpeg|gif|webp|woff2?)$')
+# docs/template-chassis.md names the template itself (its repository, its
+# names), which the fork compares itself with: it keeps them.
+FILES=$(git ls-files | grep -vE '^packages/db/prisma/migrations/|^docs/template-chassis\.md$|\.(wasm|pck|png|ico|jpg|jpeg|gif|webp|woff2?)$')
 # Regular files only: after a carve-out ls-files still lists the deleted
 # paths, and the skill and rule links (.claude/) are symlinks that sed would
 # fail on (dangling) or replace with copies (installed)
@@ -174,7 +176,8 @@ fi
 if grep -q "^## Using as Template" README.md; then
   awk -v name="$NAME" '
     /^## Using as Template/ { skip = 1; print "## Template"; print "";
-      print "This project was initialized from [quickdraw-chat](https://github.com/fitzzero/quickdraw-chat) via `init-fork.sh " name "`."; print ""; next }
+      print "This project was initialized from [quickdraw-chat](https://github.com/fitzzero/quickdraw-chat) via `init-fork.sh " name "`."; print "";
+      print "To keep its chassis aligned with the template, see [docs/template-chassis.md](docs/template-chassis.md)."; print ""; next }
     skip && /^## / { skip = 0 }
     !skip { print }
   ' README.md > README.md.tmp && mv README.md.tmp README.md
@@ -193,10 +196,11 @@ bun run format >/dev/null 2>&1 || true
 
 # ── 6. Carve-out sanity: a broken seam must fail HERE, loudly ────────
 if [ -n "$WITHOUT_GAME" ] || [ -n "$WITHOUT_STORYBOOK" ]; then
-  echo "Verifying the carve-out (db:generate + build + check + test)..."
+  echo "Verifying the carve-out (db:generate + build + check + knip + test)..."
   bun run db:generate >/dev/null
   bun run build >/dev/null
   bun run check
+  bun run knip
   bun run test
 fi
 

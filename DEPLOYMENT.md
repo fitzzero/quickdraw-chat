@@ -4,7 +4,8 @@ This guide covers deploying quickdraw-chat to production.
 
 The recommended path is the **Deploy workflow** (`.github/workflows/deploy.yml`):
 TruffleHog secret scan → Prisma migrations against your database → Docker image
-to Artifact Registry → Cloud Run (API) → Vercel (Web). The workflow defaults to
+to Artifact Registry → Cloud Run (API), and Vercel (Web) after the same scan, in
+parallel with the other three. The workflow defaults to
 hosted Postgres over a direct TCP URL; Cloud SQL needs the blocks marked
 `Cloud SQL only` in `deploy.yml` re-enabled. Docker Compose self-hosting is
 documented as an alternative.
@@ -83,7 +84,7 @@ COOKIE_DOMAIN=.your-domain.com                          # cross-subdomain sessio
 TRUST_PROXY=1
 
 # Bootstrap admin: Admin on every service, once a sign-in provider verified
-# the address for that user (see "Upgrading to quickdraw 5.0" below)
+# the address for that user
 ADMIN_EMAILS=you@your-domain.com
 
 # Logging
@@ -256,7 +257,7 @@ service worker's push renewal answers it 403 from any other page.
 - Point `CLIENT_URL` and `API_URL` (`apps/api/env.cloudrun.yaml`; the OAuth
   redirect URIs are `{API_URL}/auth/{provider}/callback`) and
   `NEXT_PUBLIC_API_URL` (Vercel) at these domains, and register the redirect
-  URIs in the Google/Discord consoles.
+  URIs with each provider (Google, Discord, GitHub).
 
 ---
 
@@ -265,9 +266,14 @@ service worker's push renewal answers it 403 from any other page.
 Both apps ship Dockerfiles (`apps/api/Dockerfile`, `apps/web/Dockerfile`):
 bun prunes, installs and builds, and the image that runs is a clean
 `node:24-alpine` as its `node` user (uid 1000), with no bun inside and a
-health check on `PORT`. CI builds both on every pull request. A minimal
-production compose file adds the two app services next to the existing
-postgres service in `docker-compose.yml`:
+health check on the port it listens on. The web image refuses to build
+without `NEXT_PUBLIC_API_URL`; the API image takes an optional
+`BUILD_VERSION`, which `GET /api` answers (the deploy workflow passes the
+commit). CI's `images` job builds both on every pull request and starts
+them: the API against a migrated database until it answers `/health`, the
+web server until it answers `/`. A minimal production compose file adds
+the two app services next to the existing postgres service in
+`docker-compose.yml`:
 
 ```yaml
 services:
@@ -347,9 +353,9 @@ API_URL to the API's public URL — refusing to start`. quickdraw's auth
   demo-user picker while `ENABLE_MOCK_OAUTH=true` (never in production),
   and nothing else; with none of them it says no sign-in is configured. No
   `NEXT_PUBLIC_*` flag decides it: the page asks the running API. The list
-  is public and never cached, and counts against the kit's session-route
-  limit (120 requests per 15 minutes per address, with `/auth/me` and the
-  sign-outs).
+  is public and never cached, and has a rate limit of its own (60 requests
+  a minute per address), apart from the 120 per 15 minutes of `/auth/me`
+  and the sign-outs, so loading login pages cannot use up sign-outs.
   <!-- ── quickdraw-game:start ── -->
   The list also names the guest sign-in (`kind: "guest"`), which the game's
   pre-game dialog uses; the login page does not offer it.
@@ -375,61 +381,32 @@ uses in dev).
 
 ## Upgrading to quickdraw 5.0
 
-The 5.0 migrations apply to a 4.x database as they are (the deploy workflow
-runs them). What changes for the people who use it:
-
-- **Everyone signs in once more**: sessions now name their row, so the
-  migration ends every 4.x session.
-- **Verified emails.** A user's email counts (links a second provider's
-  sign-in, matches `ADMIN_EMAILS`) only once a sign-in provider verified
-  it. Nothing in a 4.x database records that, and 4.x stored and linked
-  addresses no provider had verified, so every existing user starts
-  unverified (`users.email_verified = false`). Their next sign-in through a
-  provider that reports the stored address as verified (Google; Discord when
-  the address is verified there) marks it.
-- **Bootstrap admins** (`ADMIN_EMAILS`) hold Admin only once their address
-  is verified that way: until their first such sign-in after the upgrade,
-  an `ADMIN_EMAILS` user gets the default grants only, and the Admin grants
-  a 4.x bootstrap stored on their row do not apply (such a row may be one
-  that claimed the address through an unverified sign-in). Grants given in
-  the admin screens to other users are kept as they are.
-
-What an operator does, once, with the list of `ADMIN_EMAILS`:
-
-1. Check which provider accounts can sign in to each admin (4.x linked a
-   sign-in to the user holding its address whether or not the provider
-   verified it), and delete any that is not the admin's own:
-
-   ```sql
-   SELECT u.id AS user_id, u.email, a.id AS account_id, a.provider,
-          a.provider_account_id, a.created_at
-   FROM users u JOIN accounts a ON a.user_id = u.id
-   WHERE lower(u.email) IN ('you@your-domain.com');
-   -- DELETE FROM accounts WHERE id = '<account_id>';
-   ```
-
-2. Have each admin sign in with Google (or Discord, with the address
-   verified there). The sign-in marks the address and the bootstrap gives
-   Admin again. Should that sign-in be refused (the log says "its verified
-   email is held by a user no provider verified it for"), the address
-   belongs to a user someone signed in to with an unverified address: give
-   that user another address, or delete it, then sign in again:
-
-   ```sql
-   UPDATE users SET email = id || '@unclaimed.local' WHERE id = '<user_id>';
-   ```
-
-The same refusal can meet any user who signs in with a second provider
-before their first sign-in after the upgrade; signing in once with the
-provider they used before marks their address and ends it.
+A 4.x app's code moves with `@fitzzero/quickdraw-codemod`
+(`bunx @fitzzero/quickdraw-codemod v5 .`) and its guide, `MIGRATION.md`, in
+the package and at the root of [quickdraw's repository](https://github.com/fitzzero/quickdraw).
+A 4.x database takes this repo's migrations (`packages/db/prisma/migrations`):
+`auth_route_sessions` ends every session, and after `user_email_verified` an
+`ADMIN_EMAILS` admin holds Admin again once a sign-in provider has verified
+their address.
 
 ---
 
 ## Health Checks
 
-- API: `GET /health` → `{ "status": "ok", ... }` (used by the Dockerfile
-  HEALTHCHECK and Cloud Run startup probe)
+- API: `GET /health` → `{ "status": "ok", ... }` (the image's HEALTHCHECK
+  and CI's `images` job; Cloud Run's startup probe only opens a TCP
+  connection to port 8080)
 - Web: Next.js standalone server responds on `/`
 
 Logs are JSON with GCP severity fields in production (`LOG_LEVEL` to tune),
 so Cloud Logging picks them up natively.
+
+The API records no metrics or traces. For OpenTelemetry, add
+`@opentelemetry/api` and an SDK with an exporter to `apps/api`, and pass
+`qd.createServer` in `apps/api/src/index.ts` the two hooks from
+`@fitzzero/quickdraw-core/server/otel`, each taking a meter, a tracer or
+both: `onCall: otelOnCall({ meter, tracer })` records every method call
+(`quickdraw.calls` and `quickdraw.call.*`, a span per call), and
+`onCollectionRead: otelOnCollectionRead({ meter, tracer })` every
+collection read (`qd:col:sub`, `qd:col:items`), which never reaches
+`onCall` (`quickdraw.collection.*`, a span per read).

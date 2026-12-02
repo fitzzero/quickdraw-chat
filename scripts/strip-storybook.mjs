@@ -44,8 +44,10 @@ const DELETE_PATHS = [
 ];
 
 for (const path of DELETE_PATHS) {
-  if (existsSync(path)) {
-    rmSync(path, { recursive: true });
+  // lstat, not exists: a dangling symlink (a skill link before install) is
+  // there to delete too
+  if (lstatSync(path, { throwIfNoEntry: false }) !== undefined) {
+    rmSync(path, { recursive: true, force: true });
     console.log(`  deleted ${path}`);
   }
 }

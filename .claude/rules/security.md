@@ -1,3 +1,15 @@
+---
+paths:
+  - "apps/api/**/*"
+  - "apps/web/next.config.mjs"
+  - ".github/workflows/**/*"
+  - "env.example"
+  - ".env*"
+  - "DEPLOYMENT.md"
+  - "scripts/audit.sh"
+  - "package.json"
+---
+
 # Security
 
 What the template protects out of the box, and what a fork must do before
@@ -83,8 +95,9 @@ closed) is the linked `quickdraw-access.md`.
   from their next connection, until they sign in again with a provider
   that verifies it.
 - **Rate limits on REST**: the kit's sign-in routes 60 per 15 minutes per
-  IP, its session routes 120; the push resubscribe route
-  `createAuthLimiter()`, 20 per 15 minutes.
+  IP, its session routes 120, and `GET /auth/providers` 60 a minute apart
+  from them; the push resubscribe route `createAuthLimiter()`, 20 per 15
+  minutes.
   <!-- ── quickdraw-game:start ── -->
   The guest route counts as a sign-in route, and answers 403 to a page
   outside the allowlist; the Discord Activity sign-in takes

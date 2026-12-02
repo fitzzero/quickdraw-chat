@@ -3,6 +3,10 @@ paths:
   - "apps/api/src/auth/**/*"
   - "scripts/load-env.sh"
   - ".env.infra"
+  - ".env.infra.codespaces"
+  - "env.example"
+  - "pm2.config.cjs"
+  - "apps/api/src/index.ts"
 ---
 
 # Dev Auth & Environment

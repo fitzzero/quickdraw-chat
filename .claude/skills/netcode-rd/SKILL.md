@@ -9,7 +9,7 @@ You are running one iteration of an autonomous netcode improvement loop for
 the snake game. The evaluation function is the Tier-1 benchmark harness
 (`docs/netcode-bench.md`). Winners auto-merge into the integration branch
 `netcode/rd`; the user reviews the accumulated result at the end via a
-single PR to main.
+single PR into `dev` (pull requests target `dev`; `main` deploys).
 
 ## Protocol
 
@@ -19,9 +19,10 @@ single PR to main.
    entries, STOP the loop (`ScheduleWakeup stop` if running under /loop) and
    summarize findings for the user instead.
 
-2. **Branch.** Ensure `netcode/rd` exists (create from current main if not).
-   Create a worktree branch `netcode/<slug>` off `netcode/rd` (use
-   EnterWorktree or `git worktree add`). All work happens there.
+2. **Branch.** Ensure `netcode/rd` exists (create it from the current `dev`
+   if not). Check out a new branch `netcode/<slug>` off `netcode/rd` in the
+   repository's own checkout (locally, or a Conveyor pod's), never in a
+   worktree. All work happens there.
 
 3. **Implement** the hypothesis in the Tier-1 netcode first:
    - Client-side ideas → `packages/shared/src/game/client/prediction.ts` /
@@ -40,7 +41,7 @@ single PR to main.
    ~0 divergence and 0 teleports; if not, fix the harness before judging
    netcode.
 
-5. **Benchmark.** From the worktree:
+5. **Benchmark.** On `netcode/<slug>`:
    `bun run bench:netcode -- --scenario baseline-3p-100ms --runs 3` and the
    same for `jitter-heavy-3p` and `encounter-3p-100ms`. Then for each:
    `bun run bench:compare bench-baselines/<scenario>.json bench-results/<scenario>/<newest>.json`
@@ -65,7 +66,7 @@ single PR to main.
      web page runs the same `GameClientCore`, so it is in the game at once;
      Tier-2 validation happens in a dedicated pass, not mid-loop).
    - DISCARD: commit only the ledger entry to `netcode/rd`; delete the
-     hypothesis branch and its worktree.
+     hypothesis branch.
 
 8. **Report.** End the iteration with a short summary: hypothesis, verdict,
    the 3 headline deltas, and what the next iteration will pick up.

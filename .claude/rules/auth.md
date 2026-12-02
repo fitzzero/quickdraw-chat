@@ -3,6 +3,7 @@ paths:
   - "apps/api/src/auth/**/*"
   - "apps/web/src/lib/auth.ts"
   - "apps/web/src/app/auth/**/*"
+  - "apps/web/src/components/auth/**/*"
 ---
 
 # Auth

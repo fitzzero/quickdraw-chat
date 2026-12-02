@@ -45,6 +45,9 @@ const DELETE_PATHS = [
   "apps/api/src/services/definition",
   "apps/api/src/auth/discord-activity.ts",
   "apps/api/src/auth/guest.ts",
+  // its one caller is the party's join (wrong codes a minute)
+  "apps/api/src/utils/ttl-cache.ts",
+  "apps/api/src/utils/ttl-cache.test.ts",
   "apps/api/src/__tests__/services/game.int.test.ts",
   "apps/api/src/__tests__/services/party.int.test.ts",
   "apps/api/src/__tests__/services/__budgets__/game.int.test.ts.json",
@@ -71,8 +74,10 @@ const DELETE_PATHS = [
 ];
 
 for (const path of DELETE_PATHS) {
-  if (existsSync(path)) {
-    rmSync(path, { recursive: true });
+  // lstat, not exists: a dangling symlink (a skill link before install) is
+  // there to delete too
+  if (lstatSync(path, { throwIfNoEntry: false }) !== undefined) {
+    rmSync(path, { recursive: true, force: true });
     console.log(`  deleted ${path}`);
   }
 }
@@ -274,12 +279,6 @@ if (existsSync(apiDocsIndex)) {
 }
 
 editJson(".oxlintrc.json", (data) => {
-  for (const override of data.overrides ?? []) {
-    const rule = override.rules?.["quickdraw/no-cross-service-mutations"];
-    if (Array.isArray(rule) && rule[1]?.allowedModels) {
-      delete rule[1].allowedModels.game;
-    }
-  }
   // The bench and game-client overrides target paths DELETE_PATHS removes.
   data.overrides = (data.overrides ?? []).filter(
     (override) =>
@@ -346,6 +345,9 @@ const LEFTOVER_PATTERN = [
   "bench:play",
   "multiplayer game",
   "Discord Activity",
+  "discord-activity",
+  "createGameRuntime",
+  "game-renderer",
   "high-scores",
 ].join("\\|");
 

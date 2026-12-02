@@ -104,8 +104,14 @@ webhooks. An app REST route:
 ## Utilities
 
 `apps/api/src/utils/`: `safeImageUrl` (https avatars only),
-`validateRequest` (a REST route's body), the logger, and a small
-`TTLCache`. Add a helper with its first caller; git history keeps the
-template's unused ones (a pasted-token sanitizer, a timing-safe compare,
-slugs). Secrets a user pastes go through `encrypt` from
-`@fitzzero/quickdraw-core/server`.
+`validateRequest` (a REST route's body) and the logger. Add a helper with
+its first caller; git history keeps the template's unused ones (a
+pasted-token sanitizer, a timing-safe compare, slugs). Secrets a user
+pastes go through `encrypt` from `@fitzzero/quickdraw-core/server`.
+
+<!-- ── quickdraw-game:start ── -->
+
+The game adds a small `TTLCache`, which keeps each user's wrong party codes
+for a minute.
+
+<!-- ── quickdraw-game:end ── -->
