@@ -25,10 +25,6 @@ cd "$ROOT"
 BRANCH="${RESET_BRANCH:-dev}"
 
 # --- git: get onto a clean, up-to-date $BRANCH -----------------------------
-# next-env.d.ts is generated and churns between `next dev` and `next build`
-# (.next/types vs .next/dev/types) — discard that noise before the dirty check.
-git checkout --quiet -- apps/web/next-env.d.ts 2>/dev/null || true
-
 if [ -n "$(git status --porcelain)" ]; then
   echo "reset:dev: working tree is dirty — commit, park on a branch, or discard first." >&2
   git status --short >&2

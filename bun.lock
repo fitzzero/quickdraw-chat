@@ -5,9 +5,9 @@
     "": {
       "name": "quickdraw-chat",
       "devDependencies": {
-        "@fitzzero/quickdraw-lint": "^5.1.5",
-        "@fitzzero/quickdraw-skills": "^5.1.5",
-        "@rallycry/conveyor-skills": "^1.0.4",
+        "@fitzzero/quickdraw-lint": "^5.1.6",
+        "@fitzzero/quickdraw-skills": "^5.1.6",
+        "@rallycry/conveyor-skills": "^1.0.13",
         "@types/node": "^24.0.0",
         "@typescript/native-preview": "^7.0.0-dev",
         "husky": "^9.0.0",
@@ -25,7 +25,7 @@
       "name": "@project/api",
       "version": "0.0.1",
       "dependencies": {
-        "@fitzzero/quickdraw-core": "^5.1.5",
+        "@fitzzero/quickdraw-core": "^5.1.6",
         "@project/bench": "workspace:*",
         "@project/db": "workspace:*",
         "@project/shared": "workspace:*",
@@ -77,7 +77,7 @@
         "@emotion/cache": "^11.11.0",
         "@emotion/react": "^11.11.0",
         "@emotion/styled": "^11.11.0",
-        "@fitzzero/quickdraw-core": "^5.1.5",
+        "@fitzzero/quickdraw-core": "^5.1.6",
         "@mui/icons-material": "^7.0.0",
         "@mui/material": "^7.0.0",
         "@project/shared": "workspace:*",
@@ -122,7 +122,7 @@
       "name": "@project/db",
       "version": "0.0.1",
       "dependencies": {
-        "@fitzzero/quickdraw-core": "^5.1.5",
+        "@fitzzero/quickdraw-core": "^5.1.6",
         "@prisma/adapter-pg": "^7.0.0",
         "@prisma/client": "^7.0.0",
         "pg": "^8.13.0",
@@ -140,7 +140,7 @@
       "name": "@project/shared",
       "version": "0.0.1",
       "dependencies": {
-        "@fitzzero/quickdraw-core": "^5.1.5",
+        "@fitzzero/quickdraw-core": "^5.1.6",
         "zod": "^4.2.0",
       },
       "devDependencies": {
@@ -319,11 +319,11 @@
 
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.28.2", "", { "os": "win32", "cpu": "x64" }, "sha512-5ebpxr3nWMzrL/rnUI755Jkuee0bHL/Gq0WTF9lvcpv73wAp5eu8MfBUgWK9bhWvZjj7yX8etf/8tI8Ney695g=="],
 
-    "@fitzzero/quickdraw-core": ["@fitzzero/quickdraw-core@5.1.5", "", { "dependencies": { "jose": "^6.0.0", "socket.io-parser": "^4.2.4" }, "peerDependencies": { "@electric-sql/pglite": "^0.3.16 || ^0.4.0 || ^0.5.0", "@opentelemetry/api": "^1.7.0", "@prisma/client": "^7.0.0", "@socket.io/redis-adapter": "^8.0.0", "@tanstack/react-query": "^5.20.0", "@testing-library/react": "^16.0.0", "express": "^4.18.0 || ^5.0.0", "express-rate-limit": "^8.0.0", "pg": "^8.13.0", "react": "^19.0.0", "redis": "^4.6.0 || ^5.0.0 || ^6.0.0", "socket.io": "^4.8.0", "socket.io-client": "^4.8.0", "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["@electric-sql/pglite", "@opentelemetry/api", "@prisma/client", "@socket.io/redis-adapter", "@tanstack/react-query", "@testing-library/react", "express", "express-rate-limit", "pg", "react", "redis", "socket.io", "socket.io-client", "zod"], "bin": { "quickdraw-docs": "dist/cli/quickdraw-docs.js" } }, "sha512-3dwtFo27eMfAXjAzzPv6LmAVMWtiEQOfoS2zdpjaWVy+q3NSgT6On0aRcZrMGMg5oJ6o7Lw+ToWl8TiU0/sgWw=="],
+    "@fitzzero/quickdraw-core": ["@fitzzero/quickdraw-core@5.1.6", "", { "dependencies": { "jose": "^6.0.0", "socket.io-parser": "^4.2.4" }, "peerDependencies": { "@electric-sql/pglite": "^0.3.16 || ^0.4.0 || ^0.5.0", "@opentelemetry/api": "^1.7.0", "@prisma/client": "^7.0.0", "@socket.io/redis-adapter": "^8.0.0", "@tanstack/react-query": "^5.20.0", "@testing-library/react": "^16.0.0", "express": "^4.18.0 || ^5.0.0", "express-rate-limit": "^8.0.0", "pg": "^8.13.0", "react": "^19.0.0", "redis": "^4.6.0 || ^5.0.0 || ^6.0.0", "socket.io": "^4.8.0", "socket.io-client": "^4.8.0", "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["@electric-sql/pglite", "@opentelemetry/api", "@prisma/client", "@socket.io/redis-adapter", "@tanstack/react-query", "@testing-library/react", "express", "express-rate-limit", "pg", "react", "redis", "socket.io", "socket.io-client", "zod"], "bin": { "quickdraw-docs": "dist/cli/quickdraw-docs.js" } }, "sha512-yMoMF/6xyDKo+YI6aWV7ZDZntk3rlE7csq2N3l76H3MyQ6GYDMmH1DQBVRDHY2hQnUJAbbes9jqMNBFpxTizZw=="],
 
-    "@fitzzero/quickdraw-lint": ["@fitzzero/quickdraw-lint@5.1.5", "", { "peerDependencies": { "oxlint": "^1.52.0" }, "bin": { "quickdraw-lint": "bin/quickdraw-lint.mjs" } }, "sha512-tjRuiG28eewU+I4UFaJkxSUMX/h6jk1csEPMwM+kDYF6p4oU68FuG5SC0NJGyFWK0+PGOicItnNaHczqC8+wMQ=="],
+    "@fitzzero/quickdraw-lint": ["@fitzzero/quickdraw-lint@5.1.6", "", { "peerDependencies": { "oxlint": "^1.52.0", "oxlint-tsgolint": ">=0.15.0" }, "optionalPeers": ["oxlint-tsgolint"], "bin": { "quickdraw-lint": "bin/quickdraw-lint.mjs" } }, "sha512-9HYnDbs7e8GMSMaUxy6/nTo84zrOdFKTG8w0DaXvpTmTsF0rEkHWHvLdOW7sB7cpOVK6dN66Q2MexDGt74L5rA=="],
 
-    "@fitzzero/quickdraw-skills": ["@fitzzero/quickdraw-skills@5.1.5", "", { "bin": { "quickdraw-skills": "bin/cli.mjs" } }, "sha512-zwTzTEOspqarxFIddGdRWN8nr66nePSoLnFWJCRT+qb39nRZShfLj0xOzkhvH2+06XVGmDxeCTmV6OvwSRnCVg=="],
+    "@fitzzero/quickdraw-skills": ["@fitzzero/quickdraw-skills@5.1.6", "", { "bin": { "quickdraw-skills": "bin/cli.mjs" } }, "sha512-6mb+F9UHULNehn6U35gAWLShT2IbtutxLvhiv1e3gRV1prhXs181ie8KgP8dJGJae5djO4xG0iFl3GBbl5nisA=="],
 
     "@formatjs/fast-memoize": ["@formatjs/fast-memoize@3.1.7", "", {}, "sha512-zXfhLpvA6T7+efdt9JLbBwZ00tT7NsBMDVnDu8rpHeNNv8KfRZAMo2gkG0k9lK/Nzc//3kJ9pImsfuJxk3KhUA=="],
 
@@ -691,7 +691,7 @@
 
     "@radix-ui/react-use-layout-effect": ["@radix-ui/react-use-layout-effect@1.1.1", "", { "peerDependencies": { "@types/react": "*", "react": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc" }, "optionalPeers": ["@types/react"] }, "sha512-RbJRS4UWQFkzHTTwVymMTUv8EqYhOp8dOOviLj2ugtTiXRaRQS7GLGxZTLL1jWhMeoSCf5zmcZkqTl9IiYfXcQ=="],
 
-    "@rallycry/conveyor-skills": ["@rallycry/conveyor-skills@1.0.4", "", { "bin": { "conveyor-skills": "bin/cli.mjs" } }, "sha512-QsDcSabMN/nrfPh7w26Sel0IaZpUSCntZU8KBZYtdwF9yXhwyDs5HPNDMprYs3vHo3vdMDIlf9f6NxoCNxCo8g=="],
+    "@rallycry/conveyor-skills": ["@rallycry/conveyor-skills@1.0.25", "", { "bin": { "conveyor-skills": "bin/cli.mjs" } }, "sha512-9Lv8c5/G1A9Z+s17J8zvfUgPfBQSr8AFTJdU/Z9GdHOIwkpXAzLigTG9p2VEt6ezqwtN+GIqLKulHeL1OMowaQ=="],
 
     "@rolldown/pluginutils": ["@rolldown/pluginutils@1.0.0-rc.3", "", {}, "sha512-eybk3TjzzzV97Dlj5c+XrBFW57eTNhzod66y9HrBlzJ6NsCrWCp/2kaPS3K9wJmurBC0Tdw4yPjXKZqlznim3Q=="],
 

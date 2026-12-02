@@ -126,9 +126,10 @@ jobs:
       - run: bun run typecheck
 
       # The committed .claude/ links into @fitzzero/quickdraw-skills (the 5.0
-      # agent rules and skills) are all there and point at the installed package
+      # agent rules and skills) are all there and point at the installed
+      # package, and no local copy holds a linked rule's or skill's place
       - name: Agent rules and skills linked
-        run: node_modules/.bin/quickdraw-skills link --check
+        run: node_modules/.bin/quickdraw-skills link --check --strict
 
       # The committed .claude/skills links into @rallycry/conveyor-skills (the
       # Conveyor workflow skills) are all there too

@@ -46,17 +46,16 @@ server root (the API, the tests) signs in the same way:
   transaction), through the tracked `db` inside `qd.run`, so a screen
   showing the user hears what a sign-in changes on their row (an address
   their provider now verifies); provider tokens are stored `encrypt`ed
-  when `ENCRYPTION_KEY` is set; avatars go through `safeImageUrl`. A sign-in
-  stores only an address the provider verified as a user's email
-  (`User.emailVerified` records it): a profile without one gets the
-  placeholder `<providerAccountId>@<provider>.local`, which never links or
-  matches `ADMIN_EMAILS`. A verified address links the user holding it (a
-  seeded or pre-provisioned user, a second provider), except a user someone
-  signed in to before without a provider verifying that address (any address
-  was stored before 5.0): that sign-in is refused. A known account's later
-  sign-in records an address its provider now verifies (the stored one, or
-  in place of its placeholder). An address an admin types in the admin
-  screens is stored unverified (the users service's `onWrite`).
+  when `ENCRYPTION_KEY` is set; avatars go through `safeImageUrl`. Linking
+  by email fails closed as the linked `quickdraw-services.md` says ("Sign-in
+  and boot fail closed": a verified address only, `User.emailVerified`,
+  else the `<providerAccountId>@<provider>.local` placeholder). This app
+  adds: a verified address never links a user someone signed in to before
+  without a provider verifying it (any address stored before 5.0): that
+  sign-in is refused. A known account's later sign-in records an address
+  its provider now verifies (the stored one, or in place of its
+  placeholder), and the users service's `onWrite` stores an address an
+  admin types as unverified.
 - **Sessions** (`sessions.ts`): `prismaSessions(prisma)`, the kit's
   `SessionStore` over the `Session` table (untracked writes: sessions are
   not live data). An hourly sweep in `index.ts` deletes expired rows.
@@ -125,10 +124,9 @@ API refuses or cannot be reached (the session may still be live: say so);
 follow a successful one with a full page navigation so the socket reconnects
 signed out.
 
-The login page offers the sign-ins the API serves, never a `NEXT_PUBLIC_*`
-flag (baked in at build time, it drifts from the server): it reads
-`authProviders(AUTH_ROUTES)` (the kit's `GET /auth/providers`, under a plain
-TanStack `useQuery`) and renders `SignInOptions`
+The login page offers the sign-ins the API serves (the linked
+`quickdraw-client.md`): it reads `authProviders(AUTH_ROUTES)` (the kit's
+`GET /auth/providers`, under a plain TanStack `useQuery`) and renders `SignInOptions`
 (`apps/web/src/components/auth/`): a button per OAuth provider labelled with
 its `name`, the demo-user picker for the mock, a retry when the request
 fails, and a notice when nothing is served.

@@ -107,11 +107,9 @@ Close it in `afterAll`. Then:
   commit the file with it. Under CI (`CI=1`) a missing file, an added or
   removed cell and that variable fail, so the file goes in the commit that
   moved it. A new service needs its row in the suite's `seed` and `rows`.
-  Give `inputs` where a made input fails: one its schema refuses is never
-  called (it lands in `report.inconclusive`, which the suite asserts is
-  empty; never loosen the schema for it), and one naming no user or
-  holding no data fails after the access check, so a cell access lets
-  through would not say `ok`.
+  Give `inputs` where a made input fails (the linked
+  `quickdraw-testing.md`): the suite asserts `report.inconclusive` is
+  empty; never loosen a schema for it.
   <!-- ── quickdraw-game:start ── -->
   The seeded world is not the one the sim runs, so the game's play methods
   answer `NOT_FOUND` after their access check and never reach the sim,
