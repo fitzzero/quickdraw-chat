@@ -118,7 +118,7 @@ const auth = createAppAuth({
 
 /**
  * CORS for Express and Socket.IO alike: the auth's allowed origins (CLIENT_URL,
- * EXTRA_ALLOWED_ORIGINS, and localhost outside production).
+ * EXTRA_ALLOWED_ORIGINS, and localhost under NODE_ENV development or test).
  * Requests without an Origin header (curl, same-origin) pass through.
  */
 function corsOrigin(

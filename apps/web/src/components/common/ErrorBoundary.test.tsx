@@ -1,12 +1,28 @@
-// The boundary's fallback inside the app's providers, as the root layout
-// mounts it: it reads their translations, so a page that throws shows the
-// fallback instead of a second crash.
+// The boundary as the root layout mounts it (AppRoot): inside the app's
+// providers, so its fallback reads their translations and theme, and a page
+// that throws shows the fallback instead of a second crash. The providers
+// stand in for the real ones (a socket, the app's shell) with what the
+// fallback reads: the translations and the theme.
 
 import * as React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { IntlProvider } from "../../providers/IntlProvider";
-import { ErrorBoundary } from "./ErrorBoundary";
+import { AppRoot } from "../../providers/AppRoot";
+
+vi.mock("../../providers", async () => {
+  const react = await import("react");
+  const { ThemeProvider } = await import("@mui/material");
+  const { theme } = await import("../../theme");
+  const { IntlProvider } = await import("../../providers/IntlProvider");
+  function Providers({ children }: { readonly children: React.ReactNode }): React.ReactElement {
+    return react.createElement(
+      ThemeProvider,
+      { theme },
+      react.createElement(IntlProvider, null, children),
+    );
+  }
+  return { Providers };
+});
 
 /** Throws on render while `failing.now` is true. */
 const failing = { now: true };
@@ -21,11 +37,9 @@ describe("ErrorBoundary", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     failing.now = true;
     render(
-      <IntlProvider>
-        <ErrorBoundary>
-          <Page />
-        </ErrorBoundary>
-      </IntlProvider>,
+      <AppRoot>
+        <Page />
+      </AppRoot>,
     );
     expect(screen.getByText("Something went wrong")).toBeTruthy();
     expect(screen.queryByText("The page")).toBeNull();

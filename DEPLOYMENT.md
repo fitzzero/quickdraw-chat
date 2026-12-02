@@ -202,8 +202,10 @@ gcloud secrets add-iam-policy-binding JWT_SECRET \
 - `apps/api/env.cloudrun.yaml`: `CLIENT_URL`, `API_URL` and `ADMIN_EMAILS`
   (+ optional `EXTRA_ALLOWED_ORIGINS`, `COOKIE_DOMAIN`). The file ships the
   template's own deploy (its domains and its admin); `init-fork.sh` swaps
-  all three for `example.com` placeholders, so no fork gives the template's
-  author Admin. A fork sets its own, or its sign-ins go nowhere it owns.
+  all three for `example.com` placeholders. A fork made without it (GitHub's
+  "Use this template" alone) still names the template's own values: replace
+  them before its first deploy, or its `ADMIN_EMAILS` gives the template's
+  author Admin there and its sign-ins go nowhere it owns.
 
 ### 4. Vercel
 

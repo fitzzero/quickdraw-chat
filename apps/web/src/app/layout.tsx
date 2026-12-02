@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
-import { Providers } from "../providers";
-import { ErrorBoundary } from "../components/common/ErrorBoundary";
+import { AppRoot } from "../providers/AppRoot";
 import { SITE_TAGLINE_LONG } from "../lib/site";
 import "./globals.css";
 
@@ -13,13 +12,17 @@ const TAGLINE = SITE_TAGLINE_LONG;
 /**
  * The site's public origin, which makes the social previews' URLs (the
  * OpenGraph image) absolute: NEXT_PUBLIC_SITE_URL, else the Vercel
- * project's production domain, else this machine.
+ * project's production domain, else this machine. A bare host (the shape
+ * of Vercel's variable) is taken as https.
  */
 function siteUrl(): URL {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL;
-  if (configured) return new URL(configured);
-  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  return new URL(vercel ? `https://${vercel}` : "http://localhost:3000");
+  // an empty value (a Docker build argument left unset) counts as none
+  const configured = [
+    process.env.NEXT_PUBLIC_SITE_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ].find((value) => value !== undefined && value !== "");
+  if (configured === undefined) return new URL("http://localhost:3000");
+  return new URL(/^https?:\/\//iu.test(configured) ? configured : `https://${configured}`);
 }
 
 export const metadata: Metadata = {
@@ -69,11 +72,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
       <body>
-        {/* The boundary inside the providers: its fallback reads their
-            translations and theme */}
-        <Providers>
-          <ErrorBoundary>{children}</ErrorBoundary>
-        </Providers>
+        <AppRoot>{children}</AppRoot>
       </body>
     </html>
   );

@@ -53,7 +53,7 @@ export interface AppAuthOptions {
   readonly onRevoke?: (userId: string, sessionId: string | null) => unknown;
   /** The web app's origins. Default: from the environment (`allowedOriginsFromEnv`). */
   readonly allowedOrigins?: readonly AllowedOrigin[];
-  /** Signs the session JWTs. Default: JWT_SECRET (a development secret outside production). */
+  /** Signs the session JWTs. Default: JWT_SECRET (a fixed development secret under NODE_ENV development or test). */
   readonly jwtSecret?: string;
 }
 

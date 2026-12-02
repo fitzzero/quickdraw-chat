@@ -1,7 +1,8 @@
 // The API's boot checks, in a process of its own: `src/index.ts` refuses to
 // start, before it listens or reaches the database, on a production setting
 // missing outside NODE_ENV development and test, on a development sign-in
-// turned on there, and on a TRUST_PROXY it will not take.
+// turned on there, and in every NODE_ENV on a TRUST_PROXY it will not take,
+// a web app off localhost without API_URL, and a malformed ENCRYPTION_KEY.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -68,5 +69,21 @@ describe("the API's boot checks", { timeout: 60_000 }, () => {
     const { status, output } = boot({ NODE_ENV: "development", TRUST_PROXY: "true" });
     expect(status).toBe(1);
     expect(output).toContain('not "true" — refusing to start');
+  });
+
+  it("refuses a web app off localhost without API_URL, under NODE_ENV development too", () => {
+    const { status, output } = boot({
+      NODE_ENV: "development",
+      CLIENT_URL: "https://app.example.com",
+    });
+    expect(status).toBe(1);
+    expect(output).toContain("API_URL is required");
+    expect(output).toContain("refusing to start");
+  });
+
+  it("refuses an ENCRYPTION_KEY that is not 64 hex characters", () => {
+    const { status, output } = boot({ NODE_ENV: "development", ENCRYPTION_KEY: "not-a-key" });
+    expect(status).toBe(1);
+    expect(output).toContain("ENCRYPTION_KEY must be 64 hex characters");
   });
 });

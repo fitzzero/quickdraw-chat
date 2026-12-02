@@ -121,8 +121,9 @@ In every environment the API also refuses to boot without `API_URL` while
 `CLIENT_URL` or an `EXTRA_ALLOWED_ORIGINS` entry is off localhost (sign-ins
 would be sent to `http://localhost:<port>`), and with a `TRUST_PROXY` that
 is not a number of hops or `false` (`true` would believe any client's
-`X-Forwarded-For`). `src/__tests__/boot.test.ts` starts the API to pin
-these refusals.
+`X-Forwarded-For`; a count above the proxies really in front does the same
+for the extra hops, so count them exactly). `src/__tests__/boot.test.ts`
+starts the API to pin these refusals.
 
 ## Fork checklist
 

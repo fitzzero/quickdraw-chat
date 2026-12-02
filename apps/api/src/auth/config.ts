@@ -56,10 +56,11 @@ const ENCRYPTION_KEY_FORMAT = /^[0-9a-f]{64}$/i;
 
 /**
  * What is wrong with ENCRYPTION_KEY, which encrypts stored provider tokens
- * (AES-256-GCM), or `null` when nothing is: unset is fine here (production
- * requires it through `validateEnv` in `index.ts`; development then stores
- * tokens plain), but a set key must be 64 hex characters, or every sign-in
- * fails at its first encryption. The server refuses to boot on an answer.
+ * (AES-256-GCM), or `null` when nothing is: unset is fine here (every
+ * NODE_ENV but development and test requires it, through `checkEnv` in
+ * `index.ts`; development then stores tokens plain), but a set key must be
+ * 64 hex characters, or every sign-in fails at its first encryption. The
+ * server refuses to boot on an answer.
  */
 export function encryptionKeyProblem(key: string | undefined): string | null {
   if (key === undefined || key === "" || ENCRYPTION_KEY_FORMAT.test(key)) return null;
@@ -160,7 +161,10 @@ const TRUST_PROXY_FORMAT = /^(?:\d+|false)$/i;
  *
  * - TRUST_PROXY, when set: the number of proxies in front of the API, or
  *   `false` (none). Never `true`: that believes every hop, so any client
- *   could name its own address in X-Forwarded-For and walk past the limits;
+ *   could name its own address in X-Forwarded-For and walk past the limits.
+ *   A count above the proxies really in front does the same for the extra
+ *   hops (a client behind one proxy, under TRUST_PROXY=2, names its own
+ *   address), so count them exactly;
  * - else `1` in production (Cloud Run's front end, a reverse proxy);
  * - else `1` when API_URL is an `https:` URL (`source: "API_URL"`, which the
  *   server logs as inferred): a hosted instance outside production, behind
