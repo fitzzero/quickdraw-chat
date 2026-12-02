@@ -23,17 +23,6 @@
       "outputs": [".next/**", "!.next/cache/**"],
       "env": ["NEXT_PUBLIC_*"]
     },
-    "@project/db#build": {
-      "dependsOn": ["db:generate", "^build"],
-      "inputs": [
-        "src/**",
-        "package.json",
-        "tsconfig.json",
-        "tsup.config.ts",
-        "prisma/schema.prisma"
-      ],
-      "outputs": ["dist/**"]
-    },
     "dev": {
       "dependsOn": ["^build"],
       "cache": false,
@@ -130,15 +119,14 @@
       "env": ["DATABASE_URL", "TEST_DATABASE_URL", "JWT_SECRET"]
     },
     "db:generate": {
-      "inputs": ["prisma/schema.prisma", "prisma.config.ts", "package.json"],
-      "outputs": ["prisma/generated/**"]
+      "cache": false,
+      "env": ["DATABASE_URL"]
     },
     "db:migrate": {
       "cache": false,
       "env": ["DATABASE_URL"]
     },
     "db:seed": {
-      "dependsOn": ["^build"],
       "cache": false,
       "env": ["DATABASE_URL"]
     }

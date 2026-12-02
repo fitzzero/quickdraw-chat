@@ -11,9 +11,8 @@
 #
 # The caches go with `rm -rf` (there is no `clean` script): exactly the ones
 # that bloat, leaving node_modules intact (bun install reconciles it in step
-# 3). The
-# PGlite test templates need no step here: they are fingerprint-cached on
-# migration contents and rebuild themselves.
+# 3). The PGlite test templates need no step here: they are
+# fingerprint-cached on migration contents and rebuild themselves.
 #
 # Refuses to discard work: if the tree is dirty or the branch has unpushed
 # commits, it stops and tells you, rather than silently resetting.

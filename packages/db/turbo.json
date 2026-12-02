@@ -13,6 +13,9 @@
         "prisma/generated/**"
       ],
       "outputs": ["dist/**"]
+    },
+    "db:seed": {
+      "dependsOn": ["db:generate"]
     }
   }
 }

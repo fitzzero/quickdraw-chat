@@ -172,10 +172,28 @@ jobs:
       # ── quickdraw-storybook:end ──
 
   # The deploy's two images build from this commit: each runs as its
-  # built-in node user (uid 1000) with no bun inside, and the web server
-  # answers. A job of its own, beside `build`.
+  # built-in node user (uid 1000) with no bun inside, the API starts against
+  # a migrated database (a production dependency missing from its image
+  # would stop it), and the web server answers. A job of its own, beside
+  # `build`.
   images:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: quickdraw_chat_images
+          POSTGRES_USER: dev
+          POSTGRES_PASSWORD: dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://dev:dev@localhost:5432/quickdraw_chat_images
     steps:
       - uses: actions/checkout@v6
 
@@ -200,6 +218,8 @@ jobs:
           target: runner
           load: true
           tags: quickdraw-web:ci
+          # baked into the bundle; the image refuses to build without it
+          build-args: NEXT_PUBLIC_API_URL=http://localhost:4000
           cache-from: type=gha,scope=ci-web
           cache-to: type=gha,mode=max,scope=ci-web
 
@@ -209,6 +229,30 @@ jobs:
             test "$(docker run --rm --entrypoint id "$image" -u)" = 1000
             docker run --rm --entrypoint sh "$image" -c '! command -v bun'
           done
+
+      # The migrations from the checkout (the API image holds no Prisma CLI)
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile --ignore-scripts
+
+      - run: bun run db:migrate:deploy
+
+      - name: The API starts and answers /health
+        run: |
+          docker run -d --name api --network host \
+            -e PORT=4100 -e DATABASE_URL \
+            -e JWT_SECRET=ci-images-jwt-secret-of-at-least-32-chars \
+            -e CLIENT_URL=http://localhost:3000 -e API_URL=http://localhost:4100 \
+            -e ENCRYPTION_KEY=$(printf '%064d' 0) \
+            quickdraw-api:ci
+          for attempt in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://localhost:4100/health; then exit 0; fi
+            sleep 1
+          done
+          docker logs api
+          exit 1
 
       - name: The web server answers
         run: |

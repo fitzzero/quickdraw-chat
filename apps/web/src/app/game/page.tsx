@@ -4,8 +4,7 @@ import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { GameSurface } from "../../components/game";
 import { GameCanvas } from "../../game";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+import { API_URL } from "../../lib/api";
 
 const BENCH_ALLOWED =
   process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_ENABLE_BENCH === "1";

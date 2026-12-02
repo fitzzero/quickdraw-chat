@@ -9,6 +9,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import LoginPage from "../app/auth/login/page";
+import { API_URL } from "../lib/api";
 import { IntlProvider } from "../providers/IntlProvider";
 
 /** `fetch`, as the page's `authProviders()` calls it. */
@@ -19,7 +20,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 /** Where the page asks: the API's URL, as the bundle has it. */
-const PROVIDERS_URL = `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000"}/auth/providers`;
+const PROVIDERS_URL = `${API_URL}/auth/providers`;
 
 /** The login page under its own cache (the app's is QuickdrawProvider's), retrying at once. */
 function renderLoginPage(): void {

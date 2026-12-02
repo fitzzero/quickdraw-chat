@@ -11,17 +11,16 @@ import { IntlProvider } from "./IntlProvider";
 import { ToastProvider } from "./ToastProvider";
 import { ClientShell } from "../components/layout";
 import { useServiceWorker } from "../hooks/useServiceWorker";
+import { API_URL } from "../lib/api";
 import { qd } from "../lib/quickdraw";
 
 interface ProvidersProps {
   children: React.ReactNode;
 }
 
-const SERVER_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-
 export function Providers({ children }: ProvidersProps): React.ReactElement {
   // PWA: register the service worker (installability + web push)
-  useServiceWorker(SERVER_URL);
+  useServiceWorker(API_URL);
 
   // ── quickdraw-game:start ──
   const pathname = usePathname();
@@ -51,7 +50,7 @@ export function Providers({ children }: ProvidersProps): React.ReactElement {
     <ThemeProvider>
       <ToastProvider>
         <IntlProvider>
-          <QuickdrawProvider client={qd} url={SERVER_URL}>
+          <QuickdrawProvider client={qd} url={API_URL}>
             <LayoutProvider>
               <ClientShell>{children}</ClientShell>
             </LayoutProvider>

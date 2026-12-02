@@ -36,7 +36,8 @@ COPY --from=pruner /app/out/full/ ./
 # The root tsconfig: the packages' extend it (turbo prune leaves it out)
 COPY tsconfig.json ./
 
-# NEXT_PUBLIC_* values are baked into the bundle at build time
+# NEXT_PUBLIC_* values are baked into the bundle at build time. The API's
+# URL is required: without it the bundle would call http://localhost:4000
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_SITE_URL
 ARG NEXT_PUBLIC_VAPID_PUBLIC_KEY
@@ -45,9 +46,15 @@ ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 ENV NEXT_PUBLIC_VAPID_PUBLIC_KEY=$NEXT_PUBLIC_VAPID_PUBLIC_KEY
 # ── quickdraw-game:start ──
 ARG NEXT_PUBLIC_DISCORD_CLIENT_ID
+ARG NEXT_PUBLIC_ENABLE_BENCH
 ENV NEXT_PUBLIC_DISCORD_CLIENT_ID=$NEXT_PUBLIC_DISCORD_CLIENT_ID
+ENV NEXT_PUBLIC_ENABLE_BENCH=$NEXT_PUBLIC_ENABLE_BENCH
 # ── quickdraw-game:end ──
 
+RUN test -n "$NEXT_PUBLIC_API_URL" || { \
+      echo "NEXT_PUBLIC_API_URL is required: --build-arg NEXT_PUBLIC_API_URL=https://api.your-domain.com" >&2; \
+      exit 1; \
+    }
 RUN turbo run build --filter=@project/web
 
 # ============================================================================

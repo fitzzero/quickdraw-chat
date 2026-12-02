@@ -157,6 +157,8 @@ if [ -n "$PORT" ]; then
     apps/api/src/index.ts \
     apps/api/src/auth/config.ts \
     apps/api/src/auth/index.ts
+  # the API image's health check and its comment: `|| 4000`, "else 4000"
+  "${SED_I[@]}" -e "s/|| 4000/|| ${PORT}/g" -e "s/else 4000/else ${PORT}/g" apps/api/Dockerfile
   # the devcontainer's forwardPorts list, one port a line
   "${SED_I[@]}" "s/^\([[:space:]]*\)4000,\$/\1${PORT},/" .devcontainer/conveyor/devcontainer.json
 fi
