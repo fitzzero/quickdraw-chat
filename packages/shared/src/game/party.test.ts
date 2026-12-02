@@ -4,13 +4,14 @@ import { GAME_TICK_RATE } from "../types/game.js";
 import {
   FAIR_LINK_MAX_MS,
   PartyWorld,
+  fairLinkJitterMs,
   fairLinkMs,
-  roundTrips,
+  measureLinks,
   settleFairLink,
   type LaggablePeer,
   type LinkedPeer,
 } from "./party.js";
-import type { GameTunables, SnakeState } from "./world.js";
+import type { GameTunables } from "./world.js";
 
 interface Party {
   world: PartyWorld;
@@ -37,20 +38,38 @@ function party(tunables: Partial<GameTunables> = {}): Party {
   return { world, snapshots, events };
 }
 
-function peer(userId: string, rtt: number, synced = true): LinkedPeer {
-  return { userId, link: { clock: { rtt, synced } } };
+interface Clock {
+  rtt: number;
+  jitter?: number;
+  synced?: boolean;
+  socketId?: string;
 }
 
-/** A peer whose link records each lag the host gives it. */
-function laggable(userId: string, rtt: number): LaggablePeer & { lags: ({ ms: number } | null)[] } {
-  const lags: ({ ms: number } | null)[] = [];
+function peer(userId: string, { rtt, jitter = 0, synced = true, socketId }: Clock): LinkedPeer {
   return {
     userId,
+    ...(socketId === undefined ? {} : { socketId }),
+    link: { clock: { rtt, jitter, synced } },
+  };
+}
+
+type Lag = { ms: number; jitter?: number } | null;
+
+/** A peer whose link records each lag the host gives it. */
+function laggable(userId: string, clock: Clock): LaggablePeer & { lags: Lag[] } {
+  const lags: Lag[] = [];
+  const { link } = peer(userId, clock);
+  return {
+    ...peer(userId, clock),
     lags,
     link: {
-      clock: { rtt, synced: true },
+      ...link,
       setLag: (lag): void => {
-        lags.push(lag === null ? null : { ms: lag.ms });
+        lags.push(
+          lag === null
+            ? null
+            : { ms: lag.ms, ...(lag.jitter === undefined ? {} : { jitter: lag.jitter }) },
+        );
       },
     },
   };
@@ -73,7 +92,7 @@ describe("PartyWorld", () => {
     world.play("runner", "Runner");
     // Lay the wall's body along y = 500 and point the runner at it from 25 px
     // below, boosted: it hits it this tick (the sim's own snakes, as world.test.ts)
-    const { players } = world.sim as unknown as { players: Map<string, SnakeState> };
+    const players = world.sim["players"];
     const wall = must(players.get("wall"));
     wall.path = Array.from({ length: 30 }, (_, i) => ({ x: 300 + i * 8, y: 500 }));
     wall.head = { x: 532, y: 500 };
@@ -154,10 +173,38 @@ describe("PartyWorld", () => {
 });
 
 describe("the fair link", () => {
-  it("measures each user by the longest of its synced links", () => {
-    expect(roundTrips([peer("ada", 10.4), peer("ada", 30.6), peer("bo", 99, false)])).toEqual({
-      ada: 31,
+  it("measures each user by the longest of its synced links before any input", () => {
+    expect(
+      measureLinks([
+        peer("ada", { rtt: 10.4, jitter: 1, socketId: "a1" }),
+        peer("ada", { rtt: 30.6, jitter: 4.4, socketId: "a2" }),
+        peer("bo", { rtt: 99, synced: false }),
+      ]),
+    ).toEqual({ rttMs: { ada: 31 }, jitterMs: { ada: 4 } });
+  });
+
+  it("measures the link a user's input arrives on once it sent any", () => {
+    // a page on the relay and a game on a direct link
+    const peers = [
+      peer("ada", { rtt: 150, jitter: 20, socketId: "page" }),
+      peer("ada", { rtt: 40, jitter: 3, socketId: "game" }),
+    ];
+    expect(measureLinks(peers).rttMs).toEqual({ ada: 150 });
+    expect(measureLinks(peers, new Map([["ada", "game"]]))).toEqual({
+      rttMs: { ada: 40 },
+      jitterMs: { ada: 3 },
     });
+    // in either order
+    expect(measureLinks([...peers].reverse(), new Map([["ada", "game"]])).rttMs).toEqual({
+      ada: 40,
+    });
+  });
+
+  it("falls back to the longest synced link when the input socket left or has not synced", () => {
+    const page = peer("ada", { rtt: 150, socketId: "page" });
+    expect(measureLinks([page], new Map([["ada", "game"]])).rttMs).toEqual({ ada: 150 });
+    const unsynced = peer("ada", { rtt: 40, synced: false, socketId: "game" });
+    expect(measureLinks([page, unsynced], new Map([["ada", "game"]])).rttMs).toEqual({ ada: 150 });
   });
 
   it("lags the host by the median of the others' one-way trips, never by its own links", () => {
@@ -174,24 +221,43 @@ describe("the fair link", () => {
     expect(fairLinkMs({ ada: 1_000 }, "host")).toBe(FAIR_LINK_MAX_MS);
   });
 
-  it("lags both of the host user's links, and no player's, or ends their lag when off", () => {
-    const game = laggable("host", 2);
-    const page = laggable("host", 1);
-    const ada = laggable("ada", 100);
-    const bo = laggable("bo", 120);
+  it("gives the lag three times the others' median clock jitter, at most twice the lag", () => {
+    expect(fairLinkJitterMs({ host: 90, ada: 4, bo: 5, cy: 9 }, "host", 55)).toBe(15);
+    expect(fairLinkJitterMs({ host: 9 }, "host", 55)).toBe(0);
+    expect(fairLinkJitterMs({ ada: 40 }, "host", 30)).toBe(60);
+  });
+
+  it("lags both of the host user's links with the players' jitter, no player's, or ends their lag when off", () => {
+    const game = laggable("host", { rtt: 2, jitter: 1 });
+    const page = laggable("host", { rtt: 1 });
+    const ada = laggable("ada", { rtt: 100, jitter: 4 });
+    const bo = laggable("bo", { rtt: 120, jitter: 6 });
     const peers = [game, page, ada, bo];
 
-    expect(settleFairLink(peers, "host", true)).toEqual({
+    expect(settleFairLink(peers, "host", { fair: true })).toEqual({
       rttMs: { host: 2, ada: 100, bo: 120 },
       fairLinkMs: 60,
+      fairLinkJitterMs: 18,
     });
-    expect(game.lags).toEqual([{ ms: 60 }]);
-    expect(page.lags).toEqual([{ ms: 60 }]);
+    // a mean wait of 60 ms each way: 51 ms plus up to 18
+    expect(game.lags).toEqual([{ ms: 51, jitter: 18 }]);
+    expect(page.lags).toEqual([{ ms: 51, jitter: 18 }]);
     expect(ada.lags).toEqual([]);
     expect(bo.lags).toEqual([]);
 
-    expect(settleFairLink(peers, "host", false).fairLinkMs).toBeNull();
+    expect(settleFairLink(peers, "host", { fair: false })).toEqual({
+      rttMs: { host: 2, ada: 100, bo: 120 },
+      fairLinkMs: null,
+      fairLinkJitterMs: null,
+    });
     expect(game.lags.at(-1)).toBeNull();
     expect(page.lags.at(-1)).toBeNull();
+  });
+
+  it("ends the host's lag with nobody else synced", () => {
+    const game = laggable("host", { rtt: 2 });
+    const ada = laggable("ada", { rtt: 100, jitter: 4, synced: false });
+    expect(settleFairLink([game, ada], "host", { fair: true }).fairLinkMs).toBe(0);
+    expect(game.lags).toEqual([null]);
   });
 });

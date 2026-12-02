@@ -11,17 +11,17 @@
     "3000": {
       "label": "Web",
       "onAutoForward": "openBrowser",
-      "visibility": "public"
+      "visibility": "private"
     },
     "3050": {
       "label": "Web",
       "onAutoForward": "openBrowser",
-      "visibility": "public"
+      "visibility": "private"
     },
     "4000": {
       "label": "API",
       "onAutoForward": "openBrowser",
-      "visibility": "public"
+      "visibility": "private"
     },
     "5432": {
       "label": "postgresql",
@@ -31,7 +31,7 @@
     "7090": {
       "label": "API",
       "onAutoForward": "openBrowser",
-      "visibility": "public"
+      "visibility": "private"
     }
   },
   "features": {

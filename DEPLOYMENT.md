@@ -4,7 +4,8 @@ This guide covers deploying quickdraw-chat to production.
 
 The recommended path is the **Deploy workflow** (`.github/workflows/deploy.yml`):
 TruffleHog secret scan → Prisma migrations against your database → Docker image
-to Artifact Registry → Cloud Run (API) → Vercel (Web). The workflow defaults to
+to Artifact Registry → Cloud Run (API), and Vercel (Web) after the same scan, in
+parallel with the other three. The workflow defaults to
 hosted Postgres over a direct TCP URL; Cloud SQL needs the blocks marked
 `Cloud SQL only` in `deploy.yml` re-enabled. Docker Compose self-hosting is
 documented as an alternative.
@@ -40,11 +41,16 @@ NODE_ENV=production
 
 # Client (must be prefixed with NEXT_PUBLIC_, set in Vercel)
 NEXT_PUBLIC_API_URL=https://api.your-domain.com
+# The site's own origin, for social previews' absolute URLs (else the Vercel
+# project's production domain, else http://localhost:3000)
+NEXT_PUBLIC_SITE_URL=https://your-domain.com
 ```
 
 > Production hard-blocks: the API **refuses to boot** if `ENABLE_DEV_CREDENTIALS`
-> or `ENABLE_MOCK_OAUTH` is set to `true` with `NODE_ENV=production`. These are
-> dev-only flags from `.env.infra` — never set them in production environments.
+> or `ENABLE_MOCK_OAUTH` is set to `true` under any `NODE_ENV` but
+> `development` or `test` (unset included), and refuses to boot under those
+> without the settings above. These are dev-only flags from `.env.infra` —
+> never set them in production environments.
 >
 > `API_URL` is required outside production too, as soon as the web app is not
 > on the API's machine: with `CLIENT_URL` (or an `EXTRA_ALLOWED_ORIGINS` entry)
@@ -60,23 +66,25 @@ DB_POOL_MIN=5   # Min connections (default: 5)
 
 # OAuth (if using: a provider with neither value is left out, and one with
 # only its id or only its secret refuses to boot). Register
-# {API_URL}/auth/google/callback and {API_URL}/auth/discord/callback with them.
+# {API_URL}/auth/{google,discord,github}/callback with them.
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 DISCORD_CLIENT_ID=...
 DISCORD_CLIENT_SECRET=...
+GITHUB_CLIENT_ID=...
+GITHUB_CLIENT_SECRET=...
 
 # CORS / cookies
 EXTRA_ALLOWED_ORIGINS=https://staging.your-domain.com  # comma-separated
 COOKIE_DOMAIN=.your-domain.com                          # cross-subdomain sessions
 
 # Proxies in front of the API to trust for the client's IP (the rate limits)
-# and protocol: a number of hops, or true/false. Default 1 in production (and
+# and protocol: a number of hops, or false. Default 1 in production (and
 # for an https API_URL outside it); set it when more than one proxy is in front
 TRUST_PROXY=1
 
 # Bootstrap admin: Admin on every service, once a sign-in provider verified
-# the address for that user (see "Upgrading to quickdraw 5.0" below)
+# the address for that user
 ADMIN_EMAILS=you@your-domain.com
 
 # Logging
@@ -185,16 +193,20 @@ gcloud secrets add-iam-policy-binding JWT_SECRET \
 
 **GCP Secret Manager** (consumed by Cloud Run): `DATABASE_URL`, `JWT_SECRET`,
 `ENCRYPTION_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`.
+`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`; for GitHub sign-in,
+`GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` too (add them to `deploy-api`'s
+`secrets` in `deploy.yml`).
 
 ### 3. Placeholders
 
 - `.github/workflows/deploy.yml`: `SERVICE_NAME`, region (+ `CLOUD_SQL_INSTANCE` if using Cloud SQL)
 - `apps/api/env.cloudrun.yaml`: `CLIENT_URL`, `API_URL` and `ADMIN_EMAILS`
   (+ optional `EXTRA_ALLOWED_ORIGINS`, `COOKIE_DOMAIN`). The file ships the
-  template's own deploy (its domains and its admin): a fork replaces all
-  three, or its sign-ins return to the template's site and its OAuth
-  callbacks point at the template's API.
+  template's own deploy (its domains and its admin); `init-fork.sh` swaps
+  all three for `example.com` placeholders. A fork made without it (GitHub's
+  "Use this template" alone) still names the template's own values: replace
+  them before its first deploy, or its `ADMIN_EMAILS` gives the template's
+  author Admin there and its sign-ins go nowhere it owns.
 
 ### 4. Vercel
 
@@ -203,7 +215,9 @@ gcloud secrets add-iam-policy-binding JWT_SECRET \
 - Set the project **Root Directory** to `apps/web` — dashboard
   (Settings → Build & Deployment) or API; the CLI cannot set it, and builds
   fail without it (`vercel.json` lives in `apps/web`).
-- Set `NEXT_PUBLIC_API_URL` for Production to the API origin.
+- Set `NEXT_PUBLIC_API_URL` for Production to the API origin, and
+  `NEXT_PUBLIC_SITE_URL` to the web app's own origin (the social previews'
+  URLs; without it the project's production domain stands in).
   **Do not create it as a "sensitive" env var** (some `vercel env add`
   versions default to sensitive): the deploy workflow builds via
   `vercel pull → vercel build`, and `pull` cannot decrypt sensitive values —
@@ -216,7 +230,8 @@ gcloud secrets add-iam-policy-binding JWT_SECRET \
 
 Merge to `main` and the workflow runs itself. To deploy without a merge, start
 the **Deploy** workflow from the Actions tab; its inputs let you run migrations
-only, skip the scan, or deploy a single side.
+only or deploy a single side. Every run scans for secrets first, and nothing
+deploys unless the scan passes.
 
 ### 6. Custom domains (required for cookie sign-in)
 
@@ -242,15 +257,22 @@ service worker's push renewal answers it 403 from any other page.
 - Point `CLIENT_URL` and `API_URL` (`apps/api/env.cloudrun.yaml`; the OAuth
   redirect URIs are `{API_URL}/auth/{provider}/callback`) and
   `NEXT_PUBLIC_API_URL` (Vercel) at these domains, and register the redirect
-  URIs in the Google/Discord consoles.
+  URIs with each provider (Google, Discord, GitHub).
 
 ---
 
 ## Option 2: Docker Compose (self-hosted)
 
-Both apps ship Dockerfiles (`apps/api/Dockerfile`, `apps/web/Dockerfile`,
-multi-stage bun builds with health checks). A minimal production compose file
-adds the two app services next to the existing postgres service in
+Both apps ship Dockerfiles (`apps/api/Dockerfile`, `apps/web/Dockerfile`):
+turbo prunes the workspace, bun installs it and turbo builds it, and the
+image that runs is a clean `node:24-alpine` as its `node` user (uid 1000),
+with no bun inside and a health check on the port it listens on. The web image refuses to build
+without `NEXT_PUBLIC_API_URL`; the API image takes an optional
+`BUILD_VERSION`, which `GET /api` answers (the deploy workflow passes the
+commit). CI's `images` job builds both on every pull request and starts
+them: the API against a migrated database until it answers `/health`, the
+web server until it answers `/`. A minimal production compose file adds
+the two app services next to the existing postgres service in
 `docker-compose.yml`:
 
 ```yaml
@@ -261,9 +283,13 @@ services:
     ports: ["4000:4000"]
     depends_on: [postgres]
   web:
-    build: { context: ., dockerfile: apps/web/Dockerfile }
-    environment:
-      - NEXT_PUBLIC_API_URL=https://api.your-domain.com
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      # NEXT_PUBLIC_* are baked into the bundle: build arguments, not runtime env
+      args:
+        NEXT_PUBLIC_API_URL: https://api.your-domain.com
+        NEXT_PUBLIC_SITE_URL: https://your-domain.com
     ports: ["3000:3000"]
 ```
 
@@ -271,8 +297,8 @@ services:
 # 1. Create .env.production with the variables above
 # 2. Build and start
 docker-compose up -d --build
-# 3. Run migrations
-docker-compose exec api bunx prisma migrate deploy
+# 3. Run migrations from a checkout (the API image holds no bun or Prisma CLI)
+DATABASE_URL=postgresql://... bun run db:migrate:deploy
 ```
 
 Put a reverse proxy (Caddy/nginx) with TLS in front; WebSockets need
@@ -318,18 +344,18 @@ API_URL to the API's public URL — refusing to start`. quickdraw's auth
   Unset, it is 1 for an `https:` `API_URL` (the API logs that it inferred
   it) and in production, and off otherwise (local development). Set it to
   the number of proxies in front when there are more (2 for a CDN in front
-  of a reverse proxy); a value that is not a number, `true` or `false`
-  refuses to boot.
+  of a reverse proxy); a value that is not a number or `false` refuses to
+  boot, `true` included (it would believe any client's `X-Forwarded-For`).
 - **The login page offers what the API serves**, from the auth routes
   kit's `GET /auth/providers` (`{ providers: [{ id, name, kind }] }`, the
-  sign-ins served now): Google and Discord once their client id and secret
-  are set (register `{API_URL}/auth/{provider}/callback` with each), the
+  sign-ins served now): Google, Discord and GitHub once their client id and
+  secret are set (register `{API_URL}/auth/{provider}/callback` with each), the
   demo-user picker while `ENABLE_MOCK_OAUTH=true` (never in production),
   and nothing else; with none of them it says no sign-in is configured. No
   `NEXT_PUBLIC_*` flag decides it: the page asks the running API. The list
-  is public and never cached, and counts against the kit's session-route
-  limit (120 requests per 15 minutes per address, with `/auth/me` and the
-  sign-outs).
+  is public and never cached, and has a rate limit of its own (60 requests
+  a minute per address), apart from the 120 per 15 minutes of `/auth/me`
+  and the sign-outs, so loading login pages cannot use up sign-outs.
   <!-- ── quickdraw-game:start ── -->
   The list also names the guest sign-in (`kind: "guest"`), which the game's
   pre-game dialog uses; the login page does not offer it.
@@ -355,30 +381,20 @@ uses in dev).
 
 ## Upgrading to quickdraw 5.0
 
-The 5.0 migrations apply to a 4.x database as they are (the deploy workflow
-runs them). What changes for the people who use it:
+A 4.x app's code moves with `@fitzzero/quickdraw-codemod`
+(`bunx @fitzzero/quickdraw-codemod v5 .`) and its guide, `MIGRATION.md`, in
+the package and at the root of [quickdraw's repository](https://github.com/fitzzero/quickdraw).
+A 4.x database takes this repo's migrations (`packages/db/prisma/migrations`):
+`auth_route_sessions` ends every session, and after `user_email_verified` an
+`ADMIN_EMAILS` admin holds Admin again once a sign-in provider has verified
+their address.
 
-- **Everyone signs in once more**: sessions now name their row, so the
-  migration ends every 4.x session.
-- **Verified emails.** A user's email counts (links a second provider's
-  sign-in, matches `ADMIN_EMAILS`) only once a sign-in provider verified
-  it. Nothing in a 4.x database records that, and 4.x stored and linked
-  addresses no provider had verified, so every existing user starts
-  unverified (`users.email_verified = false`). Their next sign-in through a
-  provider that reports the stored address as verified (Google; Discord when
-  the address is verified there) marks it.
-- **Bootstrap admins** (`ADMIN_EMAILS`) hold Admin only once their address
-  is verified that way: until their first such sign-in after the upgrade,
-  an `ADMIN_EMAILS` user gets the default grants only, and the Admin grants
-  a 4.x bootstrap stored on their row do not apply (such a row may be one
-  that claimed the address through an unverified sign-in). Grants given in
-  the admin screens to other users are kept as they are.
+Neither the migrations nor `MIGRATION.md` check the accounts 4.x linked: it
+linked a sign-in to the user holding its address whether or not the provider
+verified it. Once, before the admins sign in again:
 
-What an operator does, once, with the list of `ADMIN_EMAILS`:
-
-1. Check which provider accounts can sign in to each admin (4.x linked a
-   sign-in to the user holding its address whether or not the provider
-   verified it), and delete any that is not the admin's own:
+1. Check which provider accounts can sign in to each `ADMIN_EMAILS` user,
+   and delete any that is not the admin's own:
 
    ```sql
    SELECT u.id AS user_id, u.email, a.id AS account_id, a.provider,
@@ -388,28 +404,34 @@ What an operator does, once, with the list of `ADMIN_EMAILS`:
    -- DELETE FROM accounts WHERE id = '<account_id>';
    ```
 
-2. Have each admin sign in with Google (or Discord, with the address
-   verified there). The sign-in marks the address and the bootstrap gives
-   Admin again. Should that sign-in be refused (the log says "its verified
-   email is held by a user no provider verified it for"), the address
-   belongs to a user someone signed in to with an unverified address: give
-   that user another address, or delete it, then sign in again:
+2. Have each admin sign in with a provider that verifies their address. If
+   the sign-in is refused (the log says "its verified email is held by a
+   user no provider verified it for"), another user claimed the address
+   unverified: give that user another address, or delete it, then sign in
+   again:
 
    ```sql
    UPDATE users SET email = id || '@unclaimed.local' WHERE id = '<user_id>';
    ```
 
-The same refusal can meet any user who signs in with a second provider
-before their first sign-in after the upgrade; signing in once with the
-provider they used before marks their address and ends it.
-
 ---
 
 ## Health Checks
 
-- API: `GET /health` → `{ "status": "ok", ... }` (used by the Dockerfile
-  HEALTHCHECK and Cloud Run startup probe)
+- API: `GET /health` → `{ "status": "ok", ... }` (the image's HEALTHCHECK
+  and CI's `images` job; Cloud Run's startup probe only opens a TCP
+  connection to port 8080)
 - Web: Next.js standalone server responds on `/`
 
 Logs are JSON with GCP severity fields in production (`LOG_LEVEL` to tune),
 so Cloud Logging picks them up natively.
+
+The API records no metrics or traces. For OpenTelemetry, add
+`@opentelemetry/api` and an SDK with an exporter to `apps/api`, and pass
+`qd.createServer` in `apps/api/src/index.ts` the two hooks from
+`@fitzzero/quickdraw-core/server/otel`, each taking a meter, a tracer or
+both: `onCall: otelOnCall({ meter, tracer })` records every method call
+(`quickdraw.calls` and `quickdraw.call.*`, a span per call), and
+`onCollectionRead: otelOnCollectionRead({ meter, tracer })` every
+collection read (`qd:col:sub`, `qd:col:items`), which never reaches
+`onCall` (`quickdraw.collection.*`, a span per read).

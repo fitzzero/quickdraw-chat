@@ -18,7 +18,7 @@ const getDefinitionSchema = z.object({
  * One piece of data-driven game content (tunables, items, spells), addressed
  * by `type` and `key`. Content is public: never store a secret in `data`.
  */
-export const definitionSchema = z.object({
+const definitionSchema = z.object({
   id: z.string(),
   type: z.string(),
   key: z.string(),

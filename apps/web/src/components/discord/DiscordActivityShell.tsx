@@ -35,7 +35,7 @@ export function DiscordActivityShell(): React.ReactElement {
 
     async function handshake(): Promise<void> {
       const clientId = process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID;
-      if (!clientId) {
+      if (clientId === undefined || clientId === "") {
         throw new Error("NEXT_PUBLIC_DISCORD_CLIENT_ID is not configured");
       }
 
@@ -58,10 +58,13 @@ export function DiscordActivityShell(): React.ReactElement {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code }),
       });
-      if (!response.ok) {
+      // The exchange answers { token }, the session's JWT
+      const body: unknown = response.ok ? await response.json() : undefined;
+      const token =
+        typeof body === "object" && body !== null && "token" in body ? body.token : undefined;
+      if (typeof token !== "string") {
         throw new Error(`Auth exchange failed (${response.status})`);
       }
-      const { token } = (await response.json()) as { token: string };
       if (!cancelled) setState({ phase: "ready", token });
     }
 

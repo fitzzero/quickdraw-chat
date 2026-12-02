@@ -17,8 +17,9 @@ import { safeImageUrl } from "../utils/safe-image-url.js";
  * configured; store plaintext otherwise (local dev without a key).
  */
 function maybeEncrypt(value: string | null | undefined): string | null {
-  if (!value) return null;
-  return process.env.ENCRYPTION_KEY ? encrypt(value) : value;
+  if (value === null || value === undefined || value === "") return null;
+  const key = process.env.ENCRYPTION_KEY;
+  return key !== undefined && key !== "" ? encrypt(value) : value;
 }
 
 /** A provider's profile, as the sign-in routes (the kit's and the app's own) report it. */
@@ -32,7 +33,7 @@ export type SignInProfile = Pick<
  * `<providerAccountId>@<provider>.local`. No provider verifies a `.local`
  * address, so it never links another sign-in or matches ADMIN_EMAILS.
  */
-export function placeholderEmail(providerAccountId: string, provider: string): string {
+function placeholderEmail(providerAccountId: string, provider: string): string {
   return `${providerAccountId}@${provider}.local`;
 }
 
@@ -103,9 +104,11 @@ export async function upsertOAuthUser(
   provider: string,
 ): Promise<string | null> {
   const { providerAccountId, tokens } = profile;
-  const expiresAt = tokens.expires_in ? Math.floor(Date.now() / 1000) + tokens.expires_in : null;
+  const expiresIn = tokens.expires_in ?? 0;
+  const expiresAt = expiresIn === 0 ? null : Math.floor(Date.now() / 1000) + expiresIn;
   // The address this sign-in may use for the user: one its provider verified
-  const verified = profile.emailVerified && profile.email ? profile.email : null;
+  const address = profile.email ?? "";
+  const verified = profile.emailVerified && address !== "" ? address : null;
   const placeholder = placeholderEmail(providerAccountId, provider);
 
   const existing = await client.user.findFirst({

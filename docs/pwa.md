@@ -66,13 +66,11 @@ isUserOnline })`, which the server calls at start-up), which is how the
 
 ## Fork notes
 
-<!-- ── quickdraw-game:start ── -->
-
-- All PWA/push files survive `./scripts/init-fork.sh --without-game`
-untouched; brand strings in `site.webmanifest` / `layout.tsx` are
-rewritten by the fork script like the rest of the app.
-<!-- ── quickdraw-game:end ── -->
 - Brand strings in `site.webmanifest` / `layout.tsx` are rewritten by
   `init-fork.sh` like the rest of the app.
 - Generate a **fresh** VAPID keypair per deployment — never reuse another
   deploy's keys.
+  <!-- ── quickdraw-game:start ── -->
+- All PWA and push files survive `./scripts/init-fork.sh --without-game`
+  untouched.
+  <!-- ── quickdraw-game:end ── -->

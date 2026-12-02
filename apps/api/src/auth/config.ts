@@ -7,20 +7,48 @@ import type { AllowedOrigin } from "@fitzzero/quickdraw-core/server/auth";
 const DEV_JWT_SECRET = "development-secret-DO-NOT-USE-IN-PRODUCTION";
 
 /**
+ * NODE_ENV development or test: the only environments with the development
+ * fallbacks and sign-ins. Any other value, unset or "staging" included, gets
+ * production's checks.
+ */
+export function isDevelopmentEnv(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.NODE_ENV === "development" || env.NODE_ENV === "test";
+}
+
+/**
  * Signs the session JWTs (the auth routes, `socketAuth`, and the app's own
- * routes that issue sessions): 32 characters or more. Required in production
- * (`index.ts` validates the environment); development falls back to a fixed
- * secret.
+ * routes that issue sessions): 32 characters or more. Required outside
+ * development and test (`index.ts` refuses to boot without it); there a
+ * fixed secret stands in.
  */
 export function jwtSecretFromEnv(): string {
   const secret = process.env.JWT_SECRET;
-  if (secret) {
+  if (secret !== undefined && secret !== "") {
     return secret;
   }
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("JWT_SECRET environment variable is required in production");
+  if (!isDevelopmentEnv()) {
+    throw new Error("JWT_SECRET environment variable is required outside development and test");
   }
   return DEV_JWT_SECRET;
+}
+
+/** The development sign-ins: a socket naming its user, and the mock OAuth provider. */
+const DEV_AUTH_FLAGS = ["ENABLE_DEV_CREDENTIALS", "ENABLE_MOCK_OAUTH"] as const;
+
+/**
+ * Why the API must not start with a development sign-in turned on, or
+ * `null`: ENABLE_DEV_CREDENTIALS or ENABLE_MOCK_OAUTH is true under a
+ * NODE_ENV other than development or test, unset included. quickdraw serves
+ * them only there, so a deploy that sets one is a mistake: refusing to boot
+ * beats ignoring the flag silently.
+ */
+export function devAuthFlagProblem(env: NodeJS.ProcessEnv = process.env): string | null {
+  if (isDevelopmentEnv(env)) return null;
+  const flag = DEV_AUTH_FLAGS.find((name) => env[name] === "true");
+  if (flag === undefined) return null;
+  return env.NODE_ENV === "production"
+    ? `${flag}=true is not allowed in production`
+    : `${flag}=true needs NODE_ENV=development (NODE_ENV is ${env.NODE_ENV ?? "unset"})`;
 }
 
 /** ENCRYPTION_KEY's shape: 32 bytes as 64 hex characters (`openssl rand -hex 32`). */
@@ -28,10 +56,11 @@ const ENCRYPTION_KEY_FORMAT = /^[0-9a-f]{64}$/i;
 
 /**
  * What is wrong with ENCRYPTION_KEY, which encrypts stored provider tokens
- * (AES-256-GCM), or `null` when nothing is: unset is fine here (production
- * requires it through `validateEnv` in `index.ts`; development then stores
- * tokens plain), but a set key must be 64 hex characters, or every sign-in
- * fails at its first encryption. The server refuses to boot on an answer.
+ * (AES-256-GCM), or `null` when nothing is: unset is fine here (every
+ * NODE_ENV but development and test requires it, through `checkEnv` in
+ * `index.ts`; development then stores tokens plain), but a set key must be
+ * 64 hex characters, or every sign-in fails at its first encryption. The
+ * server refuses to boot on an answer.
  */
 export function encryptionKeyProblem(key: string | undefined): string | null {
   if (key === undefined || key === "" || ENCRYPTION_KEY_FORMAT.test(key)) return null;
@@ -39,7 +68,7 @@ export function encryptionKeyProblem(key: string | undefined): string | null {
 }
 
 /** The web app's origin: where sign-ins return, and the first allowed origin. */
-export function clientUrl(): string {
+function clientUrl(): string {
   return process.env.CLIENT_URL ?? "http://localhost:3000";
 }
 
@@ -116,14 +145,14 @@ export function apiUrl(): string {
   return apiUrlFromEnv() ?? localApiUrl();
 }
 
-/** Express's `trust proxy`: how many proxies in front of the API to believe, or all (`true`) or none (`false`). */
-export type TrustProxy = number | boolean;
+/** Express's `trust proxy`: how many proxies in front of the API to believe, or none (`false`). */
+export type TrustProxy = number | false;
 
 /** Where {@link trustProxyFromEnv} took the setting from. */
 export type TrustProxySource = "TRUST_PROXY" | "production" | "API_URL" | "default";
 
-/** TRUST_PROXY's values: a number of proxy hops, or true/false. */
-const TRUST_PROXY_FORMAT = /^(?:\d+|true|false)$/i;
+/** TRUST_PROXY's values: a number of proxy hops, or false. */
+const TRUST_PROXY_FORMAT = /^(?:\d+|false)$/i;
 
 /**
  * Express's `trust proxy`, which decides the client address the rate limits
@@ -131,15 +160,19 @@ const TRUST_PROXY_FORMAT = /^(?:\d+|true|false)$/i;
  * HTTPS (`req.secure`, from X-Forwarded-Proto):
  *
  * - TRUST_PROXY, when set: the number of proxies in front of the API, or
- *   `true` (every hop, so any client can name its own address) or `false`;
+ *   `false` (none). Never `true`: that believes every hop, so any client
+ *   could name its own address in X-Forwarded-For and walk past the limits.
+ *   A count above the proxies really in front does the same for the extra
+ *   hops (a client behind one proxy, under TRUST_PROXY=2, names its own
+ *   address), so count them exactly;
  * - else `1` in production (Cloud Run's front end, a reverse proxy);
  * - else `1` when API_URL is an `https:` URL (`source: "API_URL"`, which the
  *   server logs as inferred): a hosted instance outside production, behind
  *   whatever ends its TLS (a tunnel, a reverse proxy);
  * - else off: local development, where nothing in front sets those headers.
  *
- * `problem` instead when TRUST_PROXY is set to anything else: the server
- * refuses to boot.
+ * `problem` instead when TRUST_PROXY is set to anything else, `true`
+ * included: the server refuses to boot.
  */
 export function trustProxyFromEnv():
   | { readonly value: TrustProxy; readonly source: TrustProxySource }
@@ -148,10 +181,10 @@ export function trustProxyFromEnv():
   if (set !== "") {
     if (!TRUST_PROXY_FORMAT.test(set)) {
       return {
-        problem: `TRUST_PROXY must be a number of proxy hops (1 behind one proxy) or true/false, not "${set}"`,
+        problem: `TRUST_PROXY must be a number of proxy hops (1 behind one proxy, 0 or false for none), not "${set}"`,
       };
     }
-    const value: TrustProxy = /^\d+$/.test(set) ? Number(set) : set.toLowerCase() === "true";
+    const value: TrustProxy = /^\d+$/.test(set) ? Number(set) : false;
     return { value, source: "TRUST_PROXY" };
   }
   if (process.env.NODE_ENV === "production") return { value: 1, source: "production" };
@@ -162,23 +195,25 @@ export function trustProxyFromEnv():
   return { value: false, source: "default" };
 }
 
-/** Any localhost port, outside production. */
+/** Any localhost port, under NODE_ENV development or test. */
 const LOCALHOST_ORIGIN = /^http:\/\/localhost:\d+$/;
 
 /**
  * The web app's origins, one list for CORS, the sign-in return and the pages
  * that may open a socket with the session cookie: CLIENT_URL first (where a
  * sign-in without `returnTo` lands), then EXTRA_ALLOWED_ORIGINS, and
- * localhost outside production. No GitHub Codespace but the ones named:
- * anyone can open a Codespace, so a pattern admitting them all would be a
- * sign-in redirect and a cookie origin for every GitHub user. A Codespace's
- * own web app is CLIENT_URL (scripts/load-env.sh derives it).
+ * localhost under NODE_ENV development or test only (a deploy with NODE_ENV
+ * unset or "staging" admits no page on the visitor's own machine). No GitHub
+ * Codespace but the ones named: anyone can open a Codespace, so a pattern
+ * admitting them all would be a sign-in redirect and a cookie origin for
+ * every GitHub user. A Codespace's own web app is CLIENT_URL
+ * (scripts/load-env.sh derives it).
  */
 export function allowedOriginsFromEnv(): AllowedOrigin[] {
   return [
     new URL(clientUrl()).origin,
     ...extraAllowedOrigins().map((origin) => new URL(origin).origin),
-    ...(process.env.NODE_ENV === "production" ? [] : [LOCALHOST_ORIGIN]),
+    ...(isDevelopmentEnv() ? [LOCALHOST_ORIGIN] : []),
   ];
 }
 

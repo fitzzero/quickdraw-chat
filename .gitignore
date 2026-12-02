@@ -6,6 +6,8 @@ node_modules/
 dist/
 .next/
 .next-*/
+# Next writes it on every dev, build and typegen run, differently for each
+next-env.d.ts
 .turbo/
 out/
 

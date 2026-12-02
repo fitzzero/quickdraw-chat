@@ -79,7 +79,9 @@ export function GameSurface({
             party={session.partyMode}
             onStateChange={session.setLoadState}
           />
-          <GameLoading state={session.loadState} />
+          {/* Behind an open dialog the overlay is a backdrop only: the
+              dialog's Start shows the load */}
+          <GameLoading state={session.loadState} behindDialog={session.dialog !== null} />
         </>
       ) : (
         <Box sx={{ position: "absolute", inset: 0, bgcolor: "#14171e" }} />
@@ -88,11 +90,17 @@ export function GameSurface({
       {session.showHud && (
         <GameHud
           party={
-            session.party.party === null ? undefined : { leaderboard: session.party.leaderboard }
+            session.party.party === null
+              ? undefined
+              : {
+                  leaderboard: session.party.leaderboard,
+                  role: session.party.party.role,
+                  onLeave: session.party.leave,
+                }
           }
         />
       )}
-      {session.chatId && (
+      {session.chatId !== null && session.chatId !== "" && (
         <GameChatOverlay chatId={session.chatId} {...(partyCode === null ? {} : { partyCode })} />
       )}
       {session.dialog}
@@ -147,6 +155,27 @@ interface GameSession {
   party: PartySession;
 }
 
+/**
+ * The game client's load, for the canvas of one key. A new key mounts a new
+ * client: its load starts over in the same render, so the old world's
+ * "ready" never opens the new one's Start.
+ */
+function useLoadState(canvasKey: string): {
+  loadState: GameLoadState;
+  setLoadState: (state: GameLoadState) => void;
+  ready: boolean;
+} {
+  const [loadState, setLoadState] = React.useState<GameLoadState>(INITIAL_LOAD);
+  const [loadKey, setLoadKey] = React.useState(canvasKey);
+  if (loadKey !== canvasKey) {
+    setLoadKey(canvasKey);
+    setLoadState(INITIAL_LOAD);
+  }
+  return { loadState, setLoadState, ready: loadKey === canvasKey && loadState.phase === "ready" };
+}
+
+const INITIAL_LOAD: GameLoadState = { phase: "loading", progress: null };
+
 // oxlint-disable-next-line max-lines-per-function -- one cohesive state machine
 function useGameSession(
   guestFlow: boolean,
@@ -157,30 +186,34 @@ function useGameSession(
   const errorText = useErrorText();
   const { userId, connection } = useQuickdraw();
 
-  const [loadState, setLoadState] = React.useState<GameLoadState>({
-    phase: "loading",
-    progress: null,
-  });
   // The world the user asked to play in (Start, or a start that outlived the
   // guest socket cycle or a reload) and their last death there
   const [run, setRun] = React.useState<Run | null>(null);
   const [creatingGuest, setCreatingGuest] = React.useState(false);
 
-  const ready = loadState.phase === "ready";
   // Guests get the client only once their session exists (the canvas is
   // keyed by user, so the game starts over as them) — bootCanvas below
   // keys on userId.
-  const needsGuest = guestFlow && !userId;
+  const needsGuest = guestFlow && !isSignedIn(userId);
 
   // A party the page hosts or joined: its own world, deaths and leaderboard
-  const partySession = useParty({ onDeath: (event) => setDeath(event), fairLink });
+  const partySession = useParty({
+    onDeath: (event) => {
+      setDeath(event);
+    },
+    fairLink,
+  });
   const party = partySession.party;
   const inParty = party !== null;
   const partyWorldId = party?.worldId ?? null;
   // A party is another world: its dialog starts again at Start, in the
   // render that enters or leaves it (no join of one world runs for another)
   const { worldKey, playing, death } = runOf(run, partyWorldId);
-  const setPlaying = (): void => setRun({ world: worldKey, death: null });
+  const canvasKey = `${userId ?? "spectator"}:${worldKey}`;
+  const { loadState, setLoadState, ready } = useLoadState(canvasKey);
+  const setPlaying = (): void => {
+    setRun({ world: worldKey, death: null });
+  };
   function setDeath(event: GameDeathEvent | null): void {
     setRun((current) => (current?.world === worldKey ? { ...current, death: event } : current));
   }
@@ -192,7 +225,7 @@ function useGameSession(
   // narrowed to the scores (`watch: { service: ["gameScore"] }`), so a
   // stored score reads them again
   const { data: myBest } = qd.gameService.getMyBest.useQuery(WORLD_PAYLOAD, {
-    enabled: !!userId,
+    enabled: isSignedIn(userId),
   });
   const { data: topScores } = qd.gameService.getHighScores.useQuery(TOP_SCORES_PAYLOAD);
 
@@ -219,20 +252,21 @@ function useGameSession(
   // The guest socket cycle doesn't remount this component (public route), so
   // clear the in-flight guest flag once the new session lands
   React.useEffect(() => {
-    if (userId) setCreatingGuest(false);
+    if (isSignedIn(userId)) setCreatingGuest(false);
   }, [userId]);
 
   // Resume after the guest socket cycle (the canvas is keyed by user and
   // reboots with the new cookie) or a mid-game reload
   React.useEffect(() => {
-    if (ready && userId && !hasJoined && sessionStorage.getItem(PENDING_START_KEY)) {
-      sessionStorage.removeItem(PENDING_START_KEY);
-      setRun({ world: WORLD_KEY, death: null });
-    }
+    if (!ready || !isSignedIn(userId) || hasJoined) return;
+    const pending = sessionStorage.getItem(PENDING_START_KEY);
+    if (pending === null || pending === "") return;
+    sessionStorage.removeItem(PENDING_START_KEY);
+    setRun({ world: WORLD_KEY, death: null });
   }, [ready, userId, hasJoined]);
 
   const handleStart = (guestName?: string): void => {
-    if (needsGuest && guestName) {
+    if (needsGuest && guestName !== undefined && guestName !== "") {
       void createGuestAndReconnect(guestName);
       return;
     }
@@ -241,7 +275,7 @@ function useGameSession(
   };
 
   async function createGuestAndReconnect(name: string): Promise<void> {
-    if (!guestAuthUrl) return;
+    if (guestAuthUrl === undefined || guestAuthUrl === "") return;
     setCreatingGuest(true);
     const created = await createGuestSession(guestAuthUrl, name);
     if (!created) {
@@ -272,6 +306,7 @@ function useGameSession(
     needsGuest,
     starting: creatingGuest || playJoin.status === "joining",
     joinError: joinError === null ? undefined : errorText(joinError),
+    loadError: loadState.phase === "error" ? loadState.message : undefined,
     party: partySession,
     // the join runs again: joinGame spawns the dead player's snake
     onRespawn: () => {
@@ -288,10 +323,10 @@ function useGameSession(
     partyMode: partyModeOf(party, partySession.serving),
     // Guest surfaces boot straight into anonymous spectate; authed surfaces
     // (Discord Activity) wait for their token auth
-    bootCanvas: guestFlow || !!userId,
-    canvasKey: `${userId ?? "spectator"}:${worldKey}`,
+    bootCanvas: guestFlow || isSignedIn(userId),
+    canvasKey,
     showHud: ready,
-    chatId: ready && userId ? chatOf(party, world?.chatId) : null,
+    chatId: ready && isSignedIn(userId) ? chatOf(party, world?.chatId) : null,
     dialog,
     party: partySession,
   };
@@ -344,6 +379,11 @@ function usePlayer({
   };
 }
 
+/** The hello named a user (an empty id names nobody). */
+function isSignedIn(userId: string | null): boolean {
+  return userId !== null && userId !== "";
+}
+
 /**
  * The chat the overlay shows: a party's (hostParty and joinParty put the
  * user in it), or the world's (watchWorld does, on the page's spectate
@@ -364,6 +404,8 @@ interface DialogInputs {
   starting: boolean;
   /** Why the current socket's join was refused, for people. */
   joinError: string | undefined;
+  /** Why the world failed to load: the overlay behind the dialog shows no text. */
+  loadError: string | undefined;
   /** The page's party, and its actions (signed-in players only). */
   party: PartySession;
   onRespawn: () => void;
@@ -396,12 +438,13 @@ function buildDialog(inputs: DialogInputs): React.ReactElement | null {
       mode={dead ? "dead" : "start"}
       lastRunLength={inputs.death?.len}
       killedBy={killedByOf(inputs.death)}
-      bestLength={inputs.userId ? (inputs.bestLength ?? 0) : undefined}
+      bestLength={isSignedIn(inputs.userId) ? (inputs.bestLength ?? 0) : undefined}
       topScores={inputs.topScores ?? []}
       canStart={inputs.needsGuest ? true : inputs.ready}
       starting={inputs.starting}
       needsGuest={inputs.needsGuest}
       joinError={inputs.joinError}
+      loadError={inputs.loadError}
       onStart={dead ? inputs.onRespawn : inputs.onStart}
       onLogin={inputs.onLogin}
     />

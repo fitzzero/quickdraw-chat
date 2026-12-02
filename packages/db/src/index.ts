@@ -4,11 +4,11 @@ import { trackPrisma, type Tracked } from "@fitzzero/quickdraw-core/prisma";
 import { Pool } from "pg";
 
 // Singleton pattern for Prisma client with lazy initialization
-const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined;
-  prismaPool: Pool | undefined;
-  db: Tracked<PrismaClient> | undefined;
-};
+const globalForPrisma: typeof globalThis & {
+  prisma?: PrismaClient;
+  prismaPool?: Pool;
+  db?: Tracked<PrismaClient>;
+} = globalThis;
 
 /**
  * What the client logs: errors, plus warnings under NODE_ENV development
@@ -22,7 +22,7 @@ function logLevels(): ("query" | "warn" | "error")[] {
 
 function createPrismaClient(): PrismaClient {
   const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
+  if (connectionString === undefined || connectionString === "") {
     throw new Error("DATABASE_URL environment variable is not set");
   }
 
@@ -80,6 +80,7 @@ function untrackedClient(): PrismaClient {
  * hold a user made that moment.
  * ── quickdraw-game:end ──
  */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a lazy proxy types itself by its target: no PrismaClient exists until first use, and the empty target is never read
 export const prisma = new Proxy({} as PrismaClient, {
   get(_target: PrismaClient, prop: string | symbol): unknown {
     return Reflect.get(untrackedClient(), prop) as unknown;
@@ -98,6 +99,7 @@ export const prisma = new Proxy({} as PrismaClient, {
  * it by that type and the untracked {@link prisma} handed to one is a type
  * error.
  */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a lazy proxy types itself by its target: no tracked client exists until first use, and the empty target is never read
 export const db: Tracked<PrismaClient> = new Proxy({} as Tracked<PrismaClient>, {
   get(_target: Tracked<PrismaClient>, prop: string | symbol): unknown {
     globalForPrisma.db ??= trackPrisma(untrackedClient());

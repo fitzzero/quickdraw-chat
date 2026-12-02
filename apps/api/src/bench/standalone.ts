@@ -61,7 +61,7 @@ for (const spec of scenario.clients) {
     port = proxy.port;
   }
   const userId = server.users.get(spec.name);
-  if (!userId) throw new Error(`no user for client ${spec.name}`);
+  if (userId === undefined || userId === "") throw new Error(`no user for client ${spec.name}`);
   clients.push({ name: spec.name, userId, port });
 }
 

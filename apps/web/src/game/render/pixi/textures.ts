@@ -8,9 +8,9 @@
 import { Graphics, Rectangle, type Renderer, type Texture } from "pixi.js";
 
 /** The texture's side, in px. */
-export const CIRCLE_TEXTURE_PX = 64;
+const CIRCLE_TEXTURE_PX = 64;
 /** The circle's radius inside it: a px of margin keeps the antialiased edge in. */
-export const CIRCLE_RADIUS_PX = 31;
+const CIRCLE_RADIUS_PX = 31;
 
 export function makeCircleTexture(renderer: Renderer): Texture {
   const graphics = new Graphics()

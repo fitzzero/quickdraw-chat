@@ -1,0 +1,93 @@
+# The template chassis
+
+A fork of this template owns its app: its services, its schema, its pages.
+The chassis is what every fork shares with the template: the toolchain, the
+gates, how the server is put together and how people sign in. When the
+template's chassis changes (a quickdraw release, a new gate, a security
+fix), each fork brings the change over. This page is the checklist for that
+sync. `init-fork.sh` leaves it as it is, so a fork has it too.
+
+## Compare a fork with the template
+
+Add the template as a remote once:
+
+```bash
+git remote add template https://github.com/fitzzero/quickdraw-chat.git
+```
+
+At each sync, fetch it and list the chassis files that differ, then read
+each one's diff:
+
+```bash
+git fetch template dev
+git diff --stat template/dev..HEAD -- package.json 'apps/*/package.json' \
+  'packages/*/package.json' turbo.json packages/db/turbo.json knip.json \
+  .oxlintrc.json tsconfig.json 'apps/*/tsconfig*.json' \
+  'packages/*/tsconfig.json' renovate.json .dockerignore apps/api/Dockerfile \
+  apps/web/Dockerfile .husky scripts/audit.sh scripts/load-env.sh \
+  apps/api/src/quickdraw.ts apps/api/src/index.ts apps/api/src/auth \
+  apps/api/src/mcp-server.ts apps/web/next.config.mjs apps/web/src/lib/auth.ts \
+  .github/workflows/ci.yml .github/workflows/deploy.yml .claude
+git diff template/dev..HEAD -- <path>
+```
+
+Then read the template's `CHANGELOG.md` entries since the last sync: they
+also name what changed outside the chassis (a migration, a service's new
+behavior, a page's fix), which a fork brings over too where it kept that
+code.
+
+Read each difference against the table below. A difference in a
+must-match part is a change to bring over; a difference in a part the
+fork owns is the fork's own. Three kinds of difference are in every fork:
+
+- `init-fork.sh` renamed the app, its databases and, when asked, its
+  package scope (`@project`) and the API's port. Keep the fork's names
+  when you bring a change over.
+- A fork made with one of `init-fork.sh`'s carve-out options lacks the
+  blocks it removed: in the diff they are lines of the template the fork
+  does not have. Leave them out.
+- A carve-out also rewrites JSON the table lists: `.oxlintrc.json` comes
+  back without its comments, `knip.json` loses the removed workspaces and
+  patterns and may gain an `ignoreDependencies` entry, and the manifests
+  and `turbo.json` lose the removed scripts, dependencies and tasks. Keep
+  those edits: the fork's gates pass with them.
+
+## The chassis files
+
+| Path                                                          | Must match                                                                                                                                                                                                                                            | The fork owns                                                     |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `package.json` (the root's)                                   | the gate scripts (`check`, `lint`, `knip`, `test`, `audit`, `format:check`, `docs:check`), `overrides`, `engines`, `packageManager` and the toolchain's versions                                                                                      | its name, the dependencies it adds                                |
+| each workspace's `package.json`                               | `lint` and `lint:fix` with `--type-aware` (type-aware lint is this flag, not a setting of `.oxlintrc.json`), the web app's `typecheck` (`next typegen` first: `next-env.d.ts` is generated and ignored, never committed), and the test lanes' scripts | its name, the dependencies it adds                                |
+| `turbo.json`, `packages/db/turbo.json`                        | the task graph: `^build` before `lint` and `typecheck`, `db:generate` before the database's tasks                                                                                                                                                     | the tasks it adds                                                 |
+| `knip.json`                                                   | the entry and project patterns of the template's workspaces                                                                                                                                                                                           | the workspaces it adds                                            |
+| `.oxlintrc.json`                                              | the `@fitzzero/quickdraw-lint` base, the type-aware rules and their options, the template's overrides                                                                                                                                                 | the overrides it adds                                             |
+| `tsconfig.json`, the root's and each workspace's              | the strict compiler options                                                                                                                                                                                                                           | the paths it adds                                                 |
+| `renovate.json`                                               | the schedule, the groups (the quickdraw packages move together, Prisma's pieces too) and the vulnerability alerts                                                                                                                                     | the groups it adds                                                |
+| `apps/api/Dockerfile`, `apps/web/Dockerfile`, `.dockerignore` | the stages, the pinned `bun` and `turbo`, the `node` user and the health check                                                                                                                                                                        | none                                                              |
+| `.husky/`, `scripts/audit.sh`, `scripts/load-env.sh`          | the hooks, the dependency audit and the env layering                                                                                                                                                                                                  | the advisories it ignores, each with its reason                   |
+| `apps/api/src/quickdraw.ts`                                   | the one `initQuickdraw`, `AppPrincipal`, `userPrincipal` and the kinds of principal                                                                                                                                                                   | the context fields it adds                                        |
+| `apps/api/src/index.ts`                                       | the order (helmet, CORS from the allowed origins, the 100 kB body limit, the auth routes, then `createServer`) and the refusals to boot                                                                                                               | its own routes and start-up work                                  |
+| `apps/api/src/auth/`, `apps/web/src/lib/auth.ts`              | `createAppAuth`, the sessions, the grants loader, the settings (`config.ts`), the guards on the development sign-in, and the web's sign-in routes and session check                                                                                   | the providers it adds                                             |
+| `apps/api/src/mcp-server.ts`                                  | the agent's `kind` and the stdio transport                                                                                                                                                                                                            | none                                                              |
+| `apps/web/next.config.mjs`                                    | the security headers, the Report-Only CSP and the enforced `frame-ancestors`                                                                                                                                                                          | the sources its pages need (`img-src` for its avatar hosts)       |
+| `.github/workflows/ci.yml`                                    | every gate: the secret scan, the audit, migration drift, format, lint, typecheck, the link checks, knip, `docs:check`, the build, the images and the tests                                                                                            | the jobs it adds                                                  |
+| `.github/workflows/deploy.yml`                                | the `security-scan` job, and every deploy job's `needs` on it                                                                                                                                                                                         | its targets: the service names, regions, secrets and the database |
+| `.claude/`                                                    | the linked rules and skills (`quickdraw-skills link`, `conveyor-skills link`), and `paths:` frontmatter on every rules file                                                                                                                           | its own rules and skills                                          |
+
+The fork owns the rest: the services (`apps/api/src/services/`), the
+contracts and types (`packages/shared/src/`), the schema and its
+migrations, the web app's pages and components, `docs/api/` (generated by
+`bun run docs:generate`), `README.md` and `apps/api/env.cloudrun.yaml`. A
+sync brings over only what a `CHANGELOG.md` entry names there.
+
+## After a sync
+
+Run the gates the template's CI runs:
+
+```bash
+bun install
+node_modules/.bin/quickdraw-skills link --check --strict
+node_modules/.bin/conveyor-skills link --check
+bun run audit && bun run format:check && bun run check && bun run knip
+bun run docs:check && bun run test && bun run build
+```

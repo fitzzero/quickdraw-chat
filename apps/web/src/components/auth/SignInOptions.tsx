@@ -11,6 +11,7 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import GitHubIcon from "@mui/icons-material/GitHub";
 import { useTranslations } from "next-intl";
 import { signInUrl, type AuthProviderInfo } from "@fitzzero/quickdraw-core/client";
 import { AUTH_ROUTES } from "../../lib/auth";
@@ -58,8 +59,8 @@ function startSignIn(provider: string): void {
 
 /**
  * An OAuth provider's button, labelled with the name the API gives it
- * ("Google", "Discord", or an app's own provider's `name`): Google's and
- * Discord's in their colors, any other outlined.
+ * ("Google", "Discord", "GitHub", or an app's own provider's `name`):
+ * Google's, Discord's and GitHub's in their colors, any other outlined.
  */
 function ProviderButton({ provider }: { readonly provider: AuthProviderInfo }): React.ReactElement {
   const t = useTranslations("LoginPage");
@@ -95,6 +96,23 @@ function ProviderButton({ provider }: { readonly provider: AuthProviderInfo }): 
         sx={{
           bgcolor: "#5865F2",
           "&:hover": { bgcolor: "#4752C4" },
+        }}
+      >
+        {label}
+      </Button>
+    );
+  }
+  if (provider.id === "github") {
+    return (
+      <Button
+        variant="contained"
+        size="large"
+        startIcon={<GitHubIcon />}
+        onClick={onClick}
+        sx={{
+          bgcolor: "#24292f",
+          color: "#fff",
+          "&:hover": { bgcolor: "#32383f" },
         }}
       >
         {label}

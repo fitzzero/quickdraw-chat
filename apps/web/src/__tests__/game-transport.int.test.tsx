@@ -65,7 +65,9 @@ function connectionFor(userId: string | null): QuickdrawConnection {
     url: app.url,
     auth: userId === null ? {} : { principal: user(userId) },
   });
-  cleanups.push(() => connection.close());
+  cleanups.push(() => {
+    connection.close();
+  });
   return connection;
 }
 
@@ -109,7 +111,9 @@ describe("PageTransport in bench mode (it joins the world itself)", () => {
       userId: users.regular.id,
       onPlayer: (meta) => players.push(meta),
     });
-    cleanups.push(() => transport.close());
+    cleanups.push(() => {
+      transport.close();
+    });
     const wire = recorder();
     const joined = await transport.start(wire, false);
 
@@ -118,7 +122,9 @@ describe("PageTransport in bench mode (it joins the world itself)", () => {
     expect(wire.followed).toHaveLength(1);
     expect(players.map((p) => p.id)).toContain(users.regular.id);
     // the stream's seed: the world now, its food in one entry
-    await vi.waitFor(() => expect(wire.keyframes.length).toBeGreaterThanOrEqual(1));
+    await vi.waitFor(() => {
+      expect(wire.keyframes.length).toBeGreaterThanOrEqual(1);
+    });
     expect(wire.keyframes[0]?.food?.[0]?.spawned?.length).toBeGreaterThan(0);
 
     // one tick at a time, as the game's loop runs them: one tick a timeout,
@@ -128,7 +134,9 @@ describe("PageTransport in bench mode (it joins the world itself)", () => {
     const ticks: number[] = [];
     for (let i = 0; i < 3; i++) {
       const sent = tick();
-      await vi.waitFor(() => expect(wire.snapshots.map((s) => s.tick)).toContain(sent));
+      await vi.waitFor(() => {
+        expect(wire.snapshots.map((s) => s.tick)).toContain(sent);
+      });
       ticks.push(sent);
     }
     expect(wire.snapshots.map((s) => s.tick)).toEqual(ticks);
@@ -143,7 +151,9 @@ describe("PageTransport in bench mode (it joins the world itself)", () => {
       join: { kind: "self" },
       userId: users.regular.id,
     });
-    cleanups.push(() => transport.close());
+    cleanups.push(() => {
+      transport.close();
+    });
     const wire = recorder();
     const joined = await transport.start(wire, false);
     const ack = joined.own?.ack ?? 0;
@@ -161,7 +171,9 @@ describe("PageTransport in bench mode (it joins the world itself)", () => {
       expect(own?.ack).toBe(ack + 1);
     });
 
-    await vi.waitFor(() => expect(wire.keyframes.length).toBeGreaterThanOrEqual(1));
+    await vi.waitFor(() => {
+      expect(wire.keyframes.length).toBeGreaterThanOrEqual(1);
+    });
     const before = wire.keyframes.length;
     await transport.requestKeyframe();
     expect(wire.keyframes.length).toBe(before + 1);
@@ -175,20 +187,26 @@ describe("PageTransport in bench mode (it joins the world itself)", () => {
       userId: users.regular.id,
       onPlayer: (meta) => players.push(meta),
     });
-    cleanups.push(() => transport.close());
+    cleanups.push(() => {
+      transport.close();
+    });
     const wire = recorder();
     await transport.start(wire, false);
 
     const other = await app.connect(user(users.moderator.id));
     await other.call.gameService.joinGame(WORLD);
-    await vi.waitFor(() => expect(players.map((p) => p.id)).toContain(users.moderator.id));
+    await vi.waitFor(() => {
+      expect(players.map((p) => p.id)).toContain(users.moderator.id);
+    });
     tick();
-    await vi.waitFor(() =>
-      expect(wire.snapshots.at(-1)?.players.map((p) => p.id)).toContain(users.moderator.id),
-    );
+    await vi.waitFor(() => {
+      expect(wire.snapshots.at(-1)?.players.map((p) => p.id)).toContain(users.moderator.id);
+    });
 
     other.close();
-    await vi.waitFor(() => expect(wire.gone).toContain(users.moderator.id));
+    await vi.waitFor(() => {
+      expect(wire.gone).toContain(users.moderator.id);
+    });
   });
 });
 
@@ -196,7 +214,9 @@ describe("PageTransport in the page's mode (the page joined the world)", () => {
   it("subscribes on the page's connection and takes the bounds from the page's join", async () => {
     const connection = connectionFor(null);
     connection.open();
-    await vi.waitFor(() => expect(connection.getState().hello).not.toBeNull());
+    await vi.waitFor(() => {
+      expect(connection.getState().hello).not.toBeNull();
+    });
     // the page's useJoin(watchWorld): the socket is in the world's room, the bootstrap is the page's
     const bootstrap = await callData<WorldBootstrap>(connection, {
       service: "gameService",
@@ -208,16 +228,22 @@ describe("PageTransport in the page's mode (the page joined the world)", () => {
       join: { kind: "page", bootstrap: () => bootstrap },
       userId: null,
     });
-    cleanups.push(() => transport.close());
+    cleanups.push(() => {
+      transport.close();
+    });
     const wire = recorder();
     const joined = await transport.start(wire, true);
 
     expect(joined.bounds).toEqual(bootstrap.bounds);
     expect(joined.own).toBeUndefined();
     expect(wire.followed).toEqual([connection.getState().hello?.serverId]);
-    await vi.waitFor(() => expect(wire.keyframes.length).toBeGreaterThanOrEqual(1));
+    await vi.waitFor(() => {
+      expect(wire.keyframes.length).toBeGreaterThanOrEqual(1);
+    });
     const first = tick();
-    await vi.waitFor(() => expect(wire.snapshots.map((s) => s.tick)).toContain(first));
+    await vi.waitFor(() => {
+      expect(wire.snapshots.map((s) => s.tick)).toContain(first);
+    });
     // a spectator's transport never joins: closing it leaves the page's connection open
     let framesAfterClose = 0;
     connection.socket.on("qd:stream", () => {

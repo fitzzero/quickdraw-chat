@@ -5,21 +5,27 @@
 # this script rather than pasting shell into the settings field, so what the
 # image bakes is versioned, reviewable, and changes with the repo.
 #
-# Context: Conveyor generates the bake Dockerfile. It bases on
-# `mcr.microsoft.com/devcontainers/javascript-node:22`, npm-installs the agent
-# toolchain, COPYs the repo in, and runs this script — so the two things this
-# repo needs that the base image does NOT provide are:
+# Context: Conveyor generates the bake (this repo's is
+# .github/workflows/conveyor-prebake.yml). On its own base image (a slim Node
+# image with bun and the agent toolchain) it copies the repo to
+# /workspaces/repo, runs this script there beside a PostgreSQL sidecar, and
+# commits the image claudespace pods boot on. The script also covers a base
+# image without the toolchain this repo expects:
 #
-#   1. bun. The image ships npm/yarn/pnpm, not bun. A bare `bun install` as
-#      the Setup Command fails at bake time with "bun: command not found".
-#   2. Node 24. The image is Node 22; .nvmrc pins 24 and CI honours it via
-#      `actions/setup-node` with `node-version-file`. Best-effort here — the
-#      bake still succeeds on 22 rather than failing the whole image.
+#   1. Node 24. .nvmrc pins it, CI honours it via `actions/setup-node` with
+#      `node-version-file`, and package.json's engines take >=24. Best-effort
+#      here: where the base image ships nvm, the bake switches to .nvmrc's
+#      version. Conveyor's ships none, and its Node satisfies engines.
+#   2. bun, installed only where the base image has none (a bare `bun install`
+#      as the Setup Command fails there with "bun: command not found").
+#      Conveyor's brings its own, at a version Conveyor pins; CI follows
+#      package.json's packageManager.
 #
-# Deliberately NOT done here: migrations and seeding. Those need a live
-# database, which does not exist at bake time (`claudespace.deps` is empty and
-# a pod's localhost is the pod itself). `prisma generate` is safe — it reads
-# schema.prisma and writes the client, it never connects.
+# Deliberately NOT done here: migrations and seeding.
+# scripts/claudespace-start.sh runs them at pod boot, once the pod is on its
+# branch and scripts/ensure-dev-db.sh has readied the database the dev stack
+# uses. `prisma generate` is safe here: it reads schema.prisma and writes the
+# client, it never connects.
 
 set -euo pipefail
 
@@ -28,7 +34,7 @@ cd "$ROOT"
 
 echo ">> Prebake setup for $(basename "$ROOT")"
 
-# 1. Node 24 (best-effort — the base image ships nvm at /usr/local/share/nvm)
+# 1. Node from .nvmrc (best-effort: only where the base image ships nvm)
 if [ -s "${NVM_DIR:-/usr/local/share/nvm}/nvm.sh" ]; then
   # shellcheck disable=SC1091
   . "${NVM_DIR:-/usr/local/share/nvm}/nvm.sh"
@@ -51,7 +57,9 @@ export PATH="$BUN_INSTALL/bin:$PATH"
 echo ">> bun $(bun --version)"
 
 # 3. Dependencies. --ignore-scripts mirrors CI; the Prisma client is generated
-#    explicitly below rather than via a postinstall hook.
+#    explicitly below rather than via a postinstall hook, and the root
+#    `prepare` (husky, the .claude/ skill and rule links) waits for the plain
+#    install scripts/claudespace-start.sh runs at pod boot.
 echo ">> Installing dependencies..."
 bun install --frozen-lockfile --ignore-scripts
 

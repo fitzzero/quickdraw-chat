@@ -26,9 +26,9 @@ function frameTimesOf(
   const times: number[] = [];
   let pauses = 0;
   for (let i = 1; i < client.frames.length; i++) {
-    const cur = client.frames[i];
-    const prev = client.frames[i - 1];
-    if (!cur || !prev || !inWindow(cur.tWall)) continue;
+    const cur = client.frames.at(i);
+    const prev = client.frames.at(i - 1);
+    if (cur === undefined || prev === undefined || !inWindow(cur.tWall)) continue;
     const dt = cur.tWall - prev.tWall;
     if (dt >= PAUSE_MS) pauses += 1;
     else if (dt > 0) times.push(dt);
@@ -72,8 +72,8 @@ export function computeTier2(
     if (renderer.backend !== null) backends.add(renderer.backend);
     const samples = renderer.samples.filter((s) => inWindow(s.tWall));
     for (let i = 0; i < samples.length; i++) {
-      const sample = samples[i];
-      if (!sample) continue;
+      const sample = samples.at(i);
+      if (sample === undefined) continue;
       if (sample.drawCalls !== null) draws.push(sample.drawCalls);
       if (sample.frameWorkP99Ms !== undefined) work.push(sample.frameWorkP99Ms);
       const previous = i > 0 ? samples[i - 1] : undefined;

@@ -1,10 +1,14 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import express from "express";
 import { createServer, type Server } from "http";
+import { z } from "zod";
 import { liveSession } from "@fitzzero/quickdraw-core/server/auth";
 import { testDb, testPrisma, resetDatabase } from "@project/db/testing";
 import { registerDiscordActivityRoutes } from "../../auth/discord-activity.js";
 import { createTestAuth } from "../utils/auth.js";
+
+/** The route's answer: the session's token, which the Activity signs in with. */
+const answerSchema = z.object({ token: z.string() });
 
 /**
  * The Discord token/user endpoints are stubbed via the deps injection —
@@ -26,36 +30,41 @@ describe("Discord Activity auth", () => {
     registerDiscordActivityRoutes(app, {
       keys,
       db: testDb,
-      exchangeCode: async (code) => {
-        if (code !== "good-code") throw new Error("bad code");
-        return {
+      exchangeCode: (code) => {
+        if (code !== "good-code") return Promise.reject(new Error("bad code"));
+        return Promise.resolve({
           access_token: "access-123",
           token_type: "Bearer",
           expires_in: 3600,
           refresh_token: "refresh-123",
           scope: "identify",
-        };
+        });
       },
-      fetchDiscordUser: async () => ({
-        id: "discord-user-1",
-        username: "snakefan",
-        global_name: "Snake Fan",
-        avatar: null,
-      }),
+      fetchDiscordUser: () =>
+        Promise.resolve({
+          id: "discord-user-1",
+          username: "snakefan",
+          global_name: "Snake Fan",
+          avatar: null,
+        }),
     });
 
     server = createServer(app);
     await new Promise<void>((resolve) => {
-      server.listen(0, () => resolve());
+      server.listen(0, () => {
+        resolve();
+      });
     });
     const address = server.address();
-    if (!address || typeof address === "string") throw new Error("no port");
+    if (address === null || typeof address === "string") throw new Error("no port");
     baseUrl = `http://localhost:${address.port}`;
   });
 
   afterAll(async () => {
     await new Promise<void>((resolve) => {
-      server.close(() => resolve());
+      server.close(() => {
+        resolve();
+      });
     });
   });
 
@@ -74,7 +83,7 @@ describe("Discord Activity auth", () => {
   it("exchanges a code for a session token and creates the user + session", async () => {
     const response = await exchange("good-code");
     expect(response.status).toBe(200);
-    const { token } = (await response.json()) as { token: string };
+    const { token } = answerSchema.parse(await response.json());
     expect(token).toBeTruthy();
 
     const user = await testPrisma.user.findFirst({
@@ -128,7 +137,7 @@ describe("Discord Activity auth", () => {
     });
 
     const response = await exchange("good-code");
-    const { token } = (await response.json()) as { token: string };
+    const { token } = answerSchema.parse(await response.json());
     const session = await liveSession(keys, token);
     expect(session?.userId).toBe(existing.id);
   });

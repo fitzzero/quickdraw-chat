@@ -1,7 +1,5 @@
 import type { AuthRoutesTarget, QuickdrawStatus } from "@fitzzero/quickdraw-core/client";
-
-/** The API's URL, baked into the bundle at build time. */
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+import { API_URL } from "./api";
 
 /**
  * Where the API's auth routes are (quickdraw's auth routes kit, mounted

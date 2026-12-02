@@ -99,8 +99,8 @@ describe("snapshotCodec", () => {
     const decoder = new SnapshotDecoder();
     decoder.decode(seed(snapshot(1, ["a"])));
     const sent = snapshot(2, ["a", "b", "c"]);
-    const late = sent.players[1];
-    if (!late) throw new Error("no player b");
+    const late = sent.players.at(1);
+    if (late === undefined) throw new Error("no player b");
     late.late = true;
     const got = decoder.decode(tick(sent)).players;
     expect(got).toEqual(sent.players);

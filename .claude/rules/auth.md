@@ -3,6 +3,7 @@ paths:
   - "apps/api/src/auth/**/*"
   - "apps/web/src/lib/auth.ts"
   - "apps/web/src/app/auth/**/*"
+  - "apps/web/src/components/auth/**/*"
 ---
 
 # Auth
@@ -29,10 +30,12 @@ server root (the API, the tests) signs in the same way:
   signed-out visitors can play; it answers `{ userId, name, token }` (the
   token for clients without cookies; the web uses the cookie).
   <!-- ── quickdraw-game:end ── -->
-- **Providers** (`providersFor`): `google.optional(...)` and
-  `discord.optional(...)` from the environment (nothing without
-  credentials; one of the pair alone refuses to boot), and `mock(...)` for
-  development.
+- **Providers** (`providersFor`): `google.optional(...)`,
+  `discord.optional(...)` and `github.optional(...)` from the environment
+  (nothing without credentials; one of the pair alone refuses to boot), and
+  `mock(...)` for development. GitHub's email is the address its
+  `/user/emails` lists as verified; with none verified, the user gets the
+  placeholder address (below).
 - **What is served**: the kit's `GET /auth/providers` answers
   `{ providers: [{ id, name, kind }] }`, the sign-ins the routes serve now,
   in `providersFor`'s order (the mock only while `isMockOAuthEnabled()`),
@@ -43,17 +46,16 @@ server root (the API, the tests) signs in the same way:
   transaction), through the tracked `db` inside `qd.run`, so a screen
   showing the user hears what a sign-in changes on their row (an address
   their provider now verifies); provider tokens are stored `encrypt`ed
-  when `ENCRYPTION_KEY` is set; avatars go through `safeImageUrl`. A sign-in
-  stores only an address the provider verified as a user's email
-  (`User.emailVerified` records it): a profile without one gets the
-  placeholder `<providerAccountId>@<provider>.local`, which never links or
-  matches `ADMIN_EMAILS`. A verified address links the user holding it (a
-  seeded or pre-provisioned user, a second provider), except a user someone
-  signed in to before without a provider verifying that address (any address
-  was stored before 5.0): that sign-in is refused. A known account's later
-  sign-in records an address its provider now verifies (the stored one, or
-  in place of its placeholder). An address an admin types in the admin
-  screens is stored unverified (the users service's `onWrite`).
+  when `ENCRYPTION_KEY` is set; avatars go through `safeImageUrl`. Linking
+  by email fails closed as the linked `quickdraw-services.md` says ("Sign-in
+  and boot fail closed": a verified address only, `User.emailVerified`,
+  else the `<providerAccountId>@<provider>.local` placeholder). This app
+  adds: a verified address never links a user someone signed in to before
+  without a provider verifying it (any address stored before 5.0): that
+  sign-in is refused. A known account's later sign-in records an address
+  its provider now verifies (the stored one, or in place of its
+  placeholder), and the users service's `onWrite` stores an address an
+  admin types as unverified.
 - **Sessions** (`sessions.ts`): `prismaSessions(prisma)`, the kit's
   `SessionStore` over the `Session` table (untracked writes: sessions are
   not live data). An hourly sweep in `index.ts` deletes expired rows.
@@ -104,6 +106,12 @@ writing to the same `auth.keys.sessions` object give the list). The route reads
 the session with `sessionOf<AppPrincipal>(req)` (a person's principal,
 `kind: "user"`) and calls services as `qd.caller(principal)`, which loads
 the user's grants (`auth.loadServiceAccess`) as a socket's handshake does.
+The push renewal route also passes `tokenPrecedence: "bearer-first"`: a
+request that names a Bearer token is decided by that token alone (a bad one
+answers 401, never the cookie's user), and one without it by the cookie
+under its Origin rule. A route anyone may call takes `optionalSession`
+instead, which refuses nothing (`optionalSessionOf(req)` is `null` for an
+anonymous caller, called as `qd.caller(null)`).
 
 ## The web side
 
@@ -116,17 +124,16 @@ API refuses or cannot be reached (the session may still be live: say so);
 follow a successful one with a full page navigation so the socket reconnects
 signed out.
 
-The login page offers the sign-ins the API serves, never a `NEXT_PUBLIC_*`
-flag (baked in at build time, it drifts from the server): it reads
-`authProviders(AUTH_ROUTES)` (the kit's `GET /auth/providers`, under a plain
-TanStack `useQuery`) and renders `SignInOptions`
+The login page offers the sign-ins the API serves (the linked
+`quickdraw-client.md`): it reads `authProviders(AUTH_ROUTES)` (the kit's
+`GET /auth/providers`, under a plain TanStack `useQuery`) and renders `SignInOptions`
 (`apps/web/src/components/auth/`): a button per OAuth provider labelled with
 its `name`, the demo-user picker for the mock, a retry when the request
 fails, and a notice when nothing is served.
 
 ## Adding a provider
 
-1. Add it in `providersFor`: the kit's `google`/`discord` builders, or an
+1. Add it in `providersFor`: the kit's `google`/`discord`/`github` builders, or an
    object implementing `OAuthSignInProvider` (`authorizeUrl`, `profile`, and
    a `name` for its button: without one the button shows its id).
 2. Register `{API_URL}/auth/{id}/callback` with the provider; add its client

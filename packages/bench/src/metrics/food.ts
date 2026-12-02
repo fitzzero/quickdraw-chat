@@ -26,7 +26,7 @@ export function computeFood(
  * (a keyframe that never came) counts the changes it lacks. Undefined: the
  * server's trace holds no food for that tick.
  */
-export function computeFoodMismatch(client: ClientTrace, server: ServerTrace): number | undefined {
+function computeFoodMismatch(client: ClientTrace, server: ServerTrace): number | undefined {
   const mine = client.food;
   if (!mine) return undefined;
   const theirs = server.food?.find((entry) => entry.tick === mine.latestTick);

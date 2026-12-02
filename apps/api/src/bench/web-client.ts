@@ -10,7 +10,7 @@
 
 import type { Browser, BrowserContext, Page } from "playwright";
 
-export const STEP_TIMEOUT_MS = 45_000;
+const STEP_TIMEOUT_MS = 45_000;
 /** How long after its death a page clicks Respawn. */
 const RESPAWN_AFTER_MS = 1_000;
 const DRAIN_EVERY_MS = 200;
@@ -123,7 +123,9 @@ export class WebClient {
       0,
       (p) => p.kind === "connected" && typeof p.userId === "string",
     );
-    this.userId = hello.userId as string;
+    const { userId } = hello;
+    if (typeof userId !== "string") throw new Error(`${this.name}: the hello named no user`);
+    this.userId = userId;
     return this.probes.indexOf(hello);
   }
 
@@ -156,13 +158,13 @@ export class WebClient {
   }
 
   /** Resolves with the first probe from number `from` on that matches, or rejects after `timeoutMs`. */
-  public async waitFor(
+  public waitFor(
     what: string,
     from: number,
     match: (probe: Probe) => boolean,
     timeoutMs = STEP_TIMEOUT_MS,
   ): Promise<Probe> {
-    return await new Promise<Probe>((resolveProbe, reject) => {
+    return new Promise<Probe>((resolveProbe, reject) => {
       const check = (): boolean => {
         const found = this.probes.slice(from).find(match);
         if (found === undefined) return false;
@@ -229,6 +231,11 @@ export class WebClient {
   }
 }
 
+/** A probe's field that maps ids to values (a "seen" probe's `drawn`). */
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === "object" && value !== null;
+}
+
 /**
  * True when `client` drew `other`'s snake at three different places since
  * probe `from`: what the player sees (the remote interpolated on the world
@@ -238,7 +245,7 @@ export function sawMove(client: WebClient, other: WebClient, from: number): bool
   const places = new Set(
     client
       .since(from, "seen")
-      .map((probe) => (probe.drawn as Record<string, number[]>)[other.userId])
+      .map(({ drawn }) => (isRecord(drawn) ? drawn[other.userId] : undefined))
       .filter((at): at is number[] => Array.isArray(at))
       .map((at) => at.join(",")),
   );

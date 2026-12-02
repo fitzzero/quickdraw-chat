@@ -59,6 +59,11 @@ export const EngineLoading: Story = {
   args: { canStart: false },
 };
 
+/** The world failed to load: the dialog says why, since the overlay behind it shows no text. */
+export const LoadFailed: Story = {
+  args: { canStart: false, loadError: "WebGL is not available in this browser." },
+};
+
 /** A join the server refused: the dialog says why, and its button tries again. */
 export const JoinRefused: Story = {
   args: { joinError: "Something went wrong. Try again." },

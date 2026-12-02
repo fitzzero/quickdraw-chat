@@ -172,14 +172,14 @@ export const gameService = qd.defineService(gameContract, {
     hostParty: {
       // any signed-in user, guests too, as joinGame: names no row
       access: "authenticated",
-      handler: async ({ ctx, db }): Promise<PartyHosted> => {
+      handler: ({ ctx, db }): Promise<PartyHosted> => {
         // the host serves the party over peer links, which only a socket has
         const { socketId } = ctx;
         if (socketId === undefined) {
           throw new QuickdrawError("VALIDATION", "Host a party over a socket");
         }
         const hostUserId = ctx.principal.userId;
-        return await oneHostPartyAtATime(hostUserId, async () => {
+        return oneHostPartyAtATime(hostUserId, async () => {
           // a user hosts one party at a time: their other parties end
           await endParties(db, ctx, await hostedParties(db, hostUserId), "partyClosed");
           const world = await createPartyRow(db, hostUserId);

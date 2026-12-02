@@ -23,14 +23,23 @@ const DRAW_FUNCTIONS = [
   "drawArraysInstanced",
 ] as const;
 
+type DrawFunction = (typeof DRAW_FUNCTIONS)[number];
+
+/** The context's draw functions, by name: a WebGL 1 context has no instanced ones. */
+type DrawContext = Partial<Record<DrawFunction, unknown>>;
+
+/** The renderers' ids: `renderer.type` is a plain number. */
+const WEBGL: number = RendererType.WEBGL;
+const WEBGPU: number = RendererType.WEBGPU;
+
 export function installDrawCallCounter(renderer: Renderer): DrawCallCounter {
-  if (renderer.type === RendererType.WEBGPU) {
+  if (renderer.type === WEBGPU) {
     return { backend: "webgpu", begin: () => undefined, end: () => null };
   }
-  if (renderer.type !== RendererType.WEBGL) {
+  if (!isWebGL(renderer)) {
     return { backend: null, begin: () => undefined, end: () => null };
   }
-  const gl = (renderer as WebGLRenderer).gl as unknown as Record<string, unknown>;
+  const gl: DrawContext = renderer.gl;
   const counter = { count: 0 };
   for (const name of DRAW_FUNCTIONS) wrapDraw(gl, name, counter);
   return {
@@ -42,13 +51,22 @@ export function installDrawCallCounter(renderer: Renderer): DrawCallCounter {
   };
 }
 
+/** Pixi's WebGL renderer, told by its id. */
+function isWebGL(renderer: Renderer): renderer is WebGLRenderer {
+  return renderer.type === WEBGL;
+}
+
 /** Counts each call of the context's `name` draw function in `counter`. */
-function wrapDraw(gl: Record<string, unknown>, name: string, counter: { count: number }): void {
-  const original = gl[name];
-  if (typeof original !== "function") return;
-  const draw = original as (...args: unknown[]) => unknown;
+function wrapDraw(gl: DrawContext, name: DrawFunction, counter: { count: number }): void {
+  const draw = gl[name];
+  if (!isFunction(draw)) return;
   gl[name] = (...args: unknown[]): unknown => {
     counter.count += 1;
     return draw.apply(gl, args);
   };
+}
+
+/** A function the context has: one it lacks stays unwrapped. */
+function isFunction(value: unknown): value is (...args: unknown[]) => unknown {
+  return typeof value === "function";
 }

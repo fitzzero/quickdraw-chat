@@ -109,7 +109,7 @@ export class NpcController {
 
     for (const [id, state] of this.npcs) {
       const snake = this.deps.getSnake(id);
-      if (!snake?.alive) continue;
+      if (snake?.alive !== true) continue;
 
       state.wanderAngle += (this.deps.rng() - 0.5) * 0.6;
       const food = this.deps.nearestFood(snake.head);

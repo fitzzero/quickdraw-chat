@@ -1,3 +1,34 @@
+---
+paths:
+  - "apps/api/src/services/game/**/*"
+  - "apps/api/src/services/definition/**/*"
+  - "apps/api/src/bench/**/*"
+  - "apps/api/src/__tests__/services/game.int.test.ts"
+  - "apps/api/src/__tests__/services/party.int.test.ts"
+  - "apps/api/src/__tests__/services/definition.int.test.ts"
+  - "apps/api/src/__tests__/services/__budgets__/game.int.test.ts.json"
+  - "apps/api/src/utils/ttl-cache.ts"
+  - "apps/web/src/game/**/*"
+  - "apps/web/src/components/game/**/*"
+  - "apps/web/src/components/discord/**/*"
+  - "apps/web/src/app/game/**/*"
+  - "apps/web/src/app/scores/**/*"
+  - "apps/web/src/app/discord/**/*"
+  - "apps/web/src/__tests__/game-transport.int.test.tsx"
+  - "apps/web/src/hooks/useNewItems.ts"
+  - "apps/bench-web/**/*"
+  - "packages/shared/src/game/**/*"
+  - "packages/shared/src/contracts/game.ts"
+  - "packages/shared/src/contracts/definition.ts"
+  - "packages/shared/src/types/game.ts"
+  - "packages/shared/src/types/definition.ts"
+  - "packages/bench/**/*"
+  - "bench-baselines/**/*"
+  - "docs/netcode-bench.md"
+  - "docs/netcode-rd/**/*"
+  - "docs/game-renderer.md"
+---
+
 # Game Patterns
 
 The game foundation (gameService + the web's game client) extends the service
@@ -203,11 +234,17 @@ place of them: one member is served by the server or by a host, never both.
   slows, and would win every head-to-head. Every 5 s the host page lags
   both of its own user's links (its game's, and its own in-process one) by
   the median of the other players' one-way trips (half of each
-  `link.clock.rtt`), at most 100 ms (`settleFairLink` in the shared
-  `party.ts`, which the bench's party scenario runs too), with core's
-  `PeerLink.setLag`, never an app-level delay. The host's input then
-  reaches the sim no sooner than its players', and its snapshots arrive no
-  sooner. `?fairLink=off` on `/game` turns it off for A/B play; the HUD
+  `link.clock.rtt`), at most 100 ms, with their median jitter (`setLag`'s
+  `jitter` is three times the median `link.clock.jitter`, at most twice
+  the lag, and the steady part drops by half of it, so the mean stays the
+  median trip): `settleFairLink` in the shared `party.ts`, which the
+  bench's party scenario runs too, with core's `PeerLink.setLag`, never an
+  app-level delay. Each player is measured on the link its `partyInput`
+  last arrived on (the host records the peer's `socketId`), its game's,
+  not its page's; a player who sent none yet on the longest of its synced
+  links. The host's input then reaches the sim no sooner than its
+  players', its snapshots arrive no sooner, and its playback delay of the
+  others is as long as theirs. `?fairLink=off` on `/game` turns it off for A/B play; the HUD
   shows each player's round trip and the lag.
 - **The web client**: the page's `useParty` hosts or joins on the page's
   socket, and the same game client plays the party (the canvas is keyed by
@@ -225,7 +262,17 @@ place of them: one member is served by the server or by a host, never both.
 - **Limits**: a party runs the default tunables (`PARTY_TUNABLES`; admin
   edits of the snake definition reach the server's world only). A server
   restart ends every party (hosts are held in memory): `ensureGlobalWorld`
-  closes the rows a previous run left open. A party's chat outlives it.
+  closes the rows a previous run left open (`endOpenParties`).
+- **What an ended party leaves**: every way a party ends (`endParties`:
+  `closeParty`, its host leaving, a second `hostParty`; a boot's
+  `endOpenParties`) takes every member out of its chat (`emptyChats`, the
+  chat service's: tracked deletes of the memberships, `memberCount` 0, the
+  roster room left), so each member's `myChats` drops it at once. The row
+  and the chat, with its messages, stay a day; the API's hourly sweep
+  (`deleteExpiredParties`, beside the expired sessions') then deletes them
+  through the tracked client. A root without a game runtime still tells a
+  party's room its host left and empties it, but closes no row (the next
+  boot does).
 
 ## Simulation rules
 
@@ -264,8 +311,11 @@ place of them: one member is served by the server or by a host, never both.
 - Admin edits of definitions reach the running sim through the admin kit's
   `onCommitted` (`definitionService`, `onChanged`), once the edit committed
   and without holding up its reply: an edit that failed or rolled back never
-  reaches the sim. What must happen inside the edit's transaction (a write
-  of its own) belongs in `onWrite`, as `messageService`'s.
+  reaches the sim. A row deleted, disabled or moved to another type or key
+  reaches the listeners as gone (`data: null`), and the sim takes the
+  defaults back, as its next start would. What must happen inside the
+  edit's transaction (a write of its own) belongs in `onWrite`, as
+  `messageService`'s.
 
 ## Checks
 

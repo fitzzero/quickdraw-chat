@@ -15,8 +15,8 @@
         "src/**",
         "package.json",
         "tsconfig.json",
+        "tsconfig.build.json",
         "next.config.mjs",
-        "next-env.d.ts",
         "public/**"
       ],
       "outputs": [".next/**", "!.next/cache/**"],
@@ -52,6 +52,11 @@
       "inputs": [
         "src/**/*.ts",
         "src/**/*.tsx",
+        "*.ts",
+        "*.mjs",
+        ".storybook/**",
+        "tsconfig.json",
+        "../../tsconfig.json",
         "../../.oxlintrc.json",
         "../../eslint-plugin-project/**",
         "../../node_modules/@fitzzero/quickdraw-lint/oxlint.base.jsonc",
@@ -61,6 +66,7 @@
       "cache": true
     },
     "lint:fix": {
+      "dependsOn": ["^build"],
       "cache": false
     },
     "typecheck": {
@@ -85,7 +91,7 @@
         "vitest.int.config.ts"
       ],
       "outputs": [],
-      "cache": true,
+      "cache": false,
       "env": ["DATABASE_URL", "TEST_DATABASE_URL"]
     },
     "test:watch": {
@@ -94,13 +100,19 @@
     },
     "test:unit": {
       "dependsOn": ["^build"],
-      "inputs": ["src/**", "**/*.test.ts", "vitest.config.ts"],
+      "inputs": ["src/**", "**/*.test.ts", "**/*.test.tsx", "vitest.config.ts"],
       "outputs": [],
       "cache": true
     },
     "test:int": {
       "dependsOn": ["^build"],
-      "inputs": ["src/**", "**/*.test.ts", "vitest.int.config.ts", "../../packages/db/prisma/**"],
+      "inputs": [
+        "src/**",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "vitest.int.config.ts",
+        "../../packages/db/prisma/**"
+      ],
       "outputs": [],
       "cache": false,
       "env": ["DATABASE_URL", "TEST_DATABASE_URL", "JWT_SECRET"]
@@ -112,10 +124,6 @@
       "env": ["DATABASE_URL", "TEST_DATABASE_URL", "JWT_SECRET"]
     },
     "db:generate": {
-      "cache": false,
-      "env": ["DATABASE_URL"]
-    },
-    "db:push": {
       "cache": false,
       "env": ["DATABASE_URL"]
     },

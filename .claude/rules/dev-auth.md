@@ -3,6 +3,10 @@ paths:
   - "apps/api/src/auth/**/*"
   - "scripts/load-env.sh"
   - ".env.infra"
+  - ".env.infra.codespaces"
+  - "env.example"
+  - "pm2.config.cjs"
+  - "apps/api/src/index.ts"
 ---
 
 # Dev Auth & Environment
@@ -57,11 +61,12 @@ and needs, besides `CLIENT_URL`:
   `NODE_ENV` (`apiUrlProblem` in `config.ts`; `apiUrl()` throws the same)
   rather than send sign-ins to `http://localhost:<port>`. Local development
   keeps that fallback.
-- `TRUST_PROXY` (`trustProxyFromEnv`), the proxies in front: unset, 1 in
-  production and for an `https:` `API_URL` (logged as inferred), else off.
+- `TRUST_PROXY` (`trustProxyFromEnv`), the proxies in front, as a hop
+  count (the linked `quickdraw-services.md`); unset, 1 in production and
+  for an `https:` `API_URL` (logged as inferred), else off.
 
 Its login page offers what `GET /auth/providers` lists: the demo-user
-picker, plus Google or Discord only where their credentials are set.
+picker, plus Google, Discord or GitHub only where their credentials are set.
 
 ## Bootstrap access
 

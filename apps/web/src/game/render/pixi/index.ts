@@ -50,7 +50,9 @@ class PixiRenderer implements GameRenderer {
   private destroyed = false;
 
   constructor(private readonly tunables: RenderTunables) {
-    this.grid = new Grid(() => this.countBuild());
+    this.grid = new Grid(() => {
+      this.countBuild();
+    });
   }
 
   public async mount(
@@ -112,16 +114,16 @@ class PixiRenderer implements GameRenderer {
   }
 
   public draw(frame: RenderFrame): void {
-    const { app, food } = this;
-    if (app === null || food === null) return;
+    const { app, food, texture } = this;
+    if (app === null || food === null || texture === null) return;
     this.stamp += 1;
     this.localId = frame.localId;
     const { width, height } = app.renderer.screen;
     this.camera.update(frame.camera, frame.snapCamera, frame.deltaS, width, height);
     food.sync(frame.food, frame.nowS);
-    for (const [id, snake] of frame.remotes) this.view(id).update(snake);
+    for (const [id, snake] of frame.remotes) this.view(id, texture).update(snake);
     if (frame.local !== null && frame.localId !== null) {
-      this.view(frame.localId).update(frame.local);
+      this.view(frame.localId, texture).update(frame.local);
     }
     for (const [id, view] of this.snakes) {
       if (view.stamp === this.stamp) continue;
@@ -134,12 +136,12 @@ class PixiRenderer implements GameRenderer {
   }
 
   /** The snake's view, made on its first frame (a spawn: its path starts there). */
-  private view(id: string): SnakeView {
+  private view(id: string, texture: Texture): SnakeView {
     let view = this.snakes.get(id);
     if (view === undefined) {
       const meta = this.players.get(id);
       const name = id === this.localId ? "" : (meta?.name ?? "");
-      view = new SnakeView(this.texture as Texture, meta?.hue ?? 0, name, this.tunables);
+      view = new SnakeView(texture, meta?.hue ?? 0, name, this.tunables);
       this.segmentsLayer.addChild(view.segments);
       this.headsLayer.addChild(view.head);
       this.snakes.set(id, view);

@@ -24,7 +24,7 @@ const NO_FOOD = { initialFood: 0, foodSpawnIntervalTicks: 100000 };
 
 /** The sim's own snakes, whose geometry the collision tests set by hand. */
 function snakesOf(sim: GameWorldSim): Map<string, SnakeState> {
-  return (sim as unknown as { players: Map<string, SnakeState> }).players;
+  return sim["players"];
 }
 
 /**
@@ -389,7 +389,7 @@ describe("GameWorldSim", () => {
       const angle = i * 0.15;
       sim.queueInputs("p1", [input(i, Math.cos(angle), Math.sin(angle))]);
       const result = sim.step();
-      if (result.food?.eaten?.length) ate = true;
+      if ((result.food?.eaten?.length ?? 0) > 0) ate = true;
     }
 
     expect(ate).toBe(true);
@@ -733,7 +733,7 @@ describe("NPC snakes", () => {
     let ate = false;
     for (let i = 0; i < 400 && !ate; i++) {
       const result = sim.step();
-      if (result.food?.eaten?.length) ate = true;
+      if ((result.food?.eaten?.length ?? 0) > 0) ate = true;
     }
     expect(ate).toBe(true);
     expect(must(sim.getLength("npc-0"))).toBeGreaterThan(DEFAULT_TUNABLES.startLength);

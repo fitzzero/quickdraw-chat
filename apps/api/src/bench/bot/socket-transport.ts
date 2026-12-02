@@ -19,7 +19,6 @@ import {
 } from "@fitzzero/quickdraw-core";
 import type {
   GameBootstrap,
-  GameDeathEvent,
   GameInput,
   GameJoin,
   GameTransport,
@@ -27,7 +26,13 @@ import type {
   PackedWorldItem,
   WorldBootstrap,
 } from "@project/shared";
-import { GLOBAL_WORLD_ID, SnapshotDecoder } from "@project/shared";
+import {
+  GLOBAL_WORLD_ID,
+  SnapshotDecoder,
+  isGameDeathEvent,
+  isPackedWorldItem,
+  isPlayerLeft,
+} from "@project/shared";
 
 const JOIN_TIMEOUT_MS = 15_000;
 /** `auth.qd`: the protocol the bots speak, and who they are in the server's logs. */
@@ -37,10 +42,9 @@ const WORLD = { worldId: GLOBAL_WORLD_ID };
 /** Sends an acknowledged event and resolves with its acknowledgement. */
 function request<T>(socket: Socket, event: string, payload: unknown): Promise<T> {
   return new Promise((resolve, reject) => {
-    const timeout = setTimeout(
-      () => reject(new Error(`bot ack timeout: ${event}`)),
-      JOIN_TIMEOUT_MS,
-    );
+    const timeout = setTimeout(() => {
+      reject(new Error(`bot ack timeout: ${event}`));
+    }, JOIN_TIMEOUT_MS);
     socket.emit(event, payload, (reply: T) => {
       clearTimeout(timeout);
       resolve(reply);
@@ -105,10 +109,9 @@ export class SocketTransport implements GameTransport {
     });
     // The server is ready for calls once it said hello
     await new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(
-        () => reject(new Error(`bot ${this.name}: connect timeout`)),
-        JOIN_TIMEOUT_MS,
-      );
+      const timeout = setTimeout(() => {
+        reject(new Error(`bot ${this.name}: connect timeout`));
+      }, JOIN_TIMEOUT_MS);
       socket.once("qd:hello", () => {
         clearTimeout(timeout);
         resolve();
@@ -120,15 +123,15 @@ export class SocketTransport implements GameTransport {
     });
 
     socket.on("qd:stream", ([service, stream, , item]: StreamFrame) => {
-      if (service === "gameService" && stream === "world") {
-        wire.snapshot(this.decoder.decode((item as PackedWorldItem).b));
+      if (service === "gameService" && stream === "world" && isPackedWorldItem(item)) {
+        wire.snapshot(this.decoder.decode(item.b));
       }
     });
     socket.on("qd:event", ([service, event, payload]: EventFrame) => {
       if (service !== "gameService") return;
-      if (event === "death") wire.death(payload as GameDeathEvent);
+      if (event === "death" && isGameDeathEvent(payload)) wire.death(payload);
       // a player that left is dropped at once
-      if (event === "playerLeft") wire.left((payload as { id: string }).id);
+      if (event === "playerLeft" && isPlayerLeft(payload)) wire.left(payload.id);
     });
 
     // Ordering contract: the world stream FIRST (its snapshots supersede the

@@ -33,6 +33,8 @@ export interface PreGameDialogProps {
   topScores: HighScoreEntry[];
   /** Engine ready — Start stays disabled until the world is loaded. */
   canStart: boolean;
+  /** Why the world failed to load, for people: shown in place of the loading line. */
+  loadError?: string;
   /** True while joinGame/guest-creation is in flight. */
   starting: boolean;
   /** Signed-out visitors get the guest-name flow + login CTA. */
@@ -147,7 +149,9 @@ export function PreGameDialog(props: PreGameDialogProps): React.ReactElement {
             fullWidth
             size="small"
             value={guestName}
-            onChange={(event) => setGuestName(event.target.value)}
+            onChange={(event) => {
+              setGuestName(event.target.value);
+            }}
             onKeyDown={(event) => {
               if (event.key === "Enter") handleStart();
             }}
@@ -176,11 +180,7 @@ export function PreGameDialog(props: PreGameDialogProps): React.ReactElement {
           {button.label}
         </Button>
 
-        {!props.canStart && !props.starting && (
-          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
-            {t("loadingWorld")}
-          </Typography>
-        )}
+        {!props.canStart && !props.starting && <LoadLine loadError={props.loadError} />}
 
         {props.needsGuest && (
           <>
@@ -205,6 +205,20 @@ export function PreGameDialog(props: PreGameDialogProps): React.ReactElement {
         </Typography>
       </Paper>
     </Box>
+  );
+}
+
+/** Under a disabled Start: the world still loading, or why it failed to load. */
+function LoadLine({ loadError }: Pick<PreGameDialogProps, "loadError">): React.ReactElement {
+  const t = useTranslations("GameDialog");
+  return (
+    <Typography
+      variant="caption"
+      color={loadError === undefined ? "text.secondary" : "error"}
+      sx={{ display: "block", mt: 1 }}
+    >
+      {loadError ?? t("loadingWorld")}
+    </Typography>
   );
 }
 
@@ -284,7 +298,7 @@ function PartySection(props: PreGameDialogProps): React.ReactElement | null {
 
   const trimmed = code.trim();
   const join = (): void => {
-    if (trimmed.length > 0 && !props.partyBusy) onJoinParty(trimmed);
+    if (trimmed.length > 0 && props.partyBusy !== true) onJoinParty(trimmed);
   };
   return (
     <>
@@ -313,7 +327,9 @@ function PartySection(props: PreGameDialogProps): React.ReactElement | null {
         <TextField
           size="small"
           value={code}
-          onChange={(event) => setCode(event.target.value)}
+          onChange={(event) => {
+            setCode(event.target.value);
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter") join();
           }}
@@ -323,7 +339,7 @@ function PartySection(props: PreGameDialogProps): React.ReactElement | null {
         />
         <Button
           variant="outlined"
-          disabled={props.partyBusy || trimmed.length === 0}
+          disabled={props.partyBusy === true || trimmed.length === 0}
           onClick={join}
         >
           {t("joinParty")}

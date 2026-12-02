@@ -127,7 +127,7 @@ const leaderboardEntrySchema = z.object({
 }) satisfies z.ZodType<LeaderboardEntry>;
 
 /** A world's full state without the caller's player: what spectating starts from. */
-export const worldBootstrapSchema = z.object({
+const worldBootstrapSchema = z.object({
   worldId: z.string(),
   chatId: z.string().nullable(),
   tick: z.number().int(),
@@ -139,7 +139,7 @@ export const worldBootstrapSchema = z.object({
 }) satisfies z.ZodType<WorldBootstrap>;
 
 /** A world's full state plus the caller's own player: what joining answers. */
-export const gameBootstrapSchema = worldBootstrapSchema.extend({
+const gameBootstrapSchema = worldBootstrapSchema.extend({
   you: gamePlayerMetaSchema,
 }) satisfies z.ZodType<GameBootstrap>;
 
@@ -156,7 +156,7 @@ const partyHostedSchema = z.object({
 }) satisfies z.ZodType<PartyHosted>;
 
 /** What joinParty answers: the bootstrap's shape without the world, which the host sends, and who hosts. */
-export const partyBootstrapSchema = worldBootstrapSchema.extend({
+const partyBootstrapSchema = worldBootstrapSchema.extend({
   code: z.string(),
   hostUserId: z.string().nullable(),
   hostSocketId: z.string().nullable(),
@@ -187,7 +187,7 @@ const partyScopedEventSchema = z.object({ worldId: z.string(), id: z.string() })
 const partyEndedSchema = z.object({ worldId: z.string() });
 
 /** One row of a world's high scores. */
-export const highScoreEntrySchema = z.object({
+const highScoreEntrySchema = z.object({
   userId: z.string(),
   name: z.string().nullable(),
   image: z.string().nullable(),
@@ -199,7 +199,7 @@ export const highScoreEntrySchema = z.object({
  * A game world row. The simulation's state lives in memory, never in the row;
  * the row gives the world its chat and an admin surface.
  */
-export const gameWorldSchema = z.object({
+const gameWorldSchema = z.object({
   id: z.string(),
   slug: z.string(),
   name: z.string(),

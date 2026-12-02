@@ -4,6 +4,10 @@ paths:
   - "**/*.test.tsx"
   - "apps/api/src/__tests__/**/*"
   - "apps/web/src/__tests__/**/*"
+  - "apps/**/__budgets__/**/*"
+  - "apps/**/__access__/**/*"
+  - "packages/db/src/testing.ts"
+  - "**/vitest*.config.ts"
 ---
 
 # Testing Patterns
@@ -83,8 +87,9 @@ Close it in `afterAll`. Then:
 
 ## What this app's suites pin
 
-- Each service's `describeAccessMatrix` (in its `*.int.test.ts`): an owner
-  or member, a stranger, a service-wide grant where it matters, anonymous,
+- Each service's `describeAccessMatrix` (in its `*.int.test.ts`), with a
+  case for every method it serves, its admin kit's included: an owner or
+  member, a stranger, a service-wide grant where it matters, anonymous,
   and an agent (`agent(id)`) wherever a service or a method narrows its
   `kinds`, with a service-wide grant too (no grant lets an agent past it).
   A mutation that consumes its row takes an `input` factory, so every cell
@@ -102,11 +107,9 @@ Close it in `afterAll`. Then:
   commit the file with it. Under CI (`CI=1`) a missing file, an added or
   removed cell and that variable fail, so the file goes in the commit that
   moved it. A new service needs its row in the suite's `seed` and `rows`.
-  Give `inputs` where a made input fails: one its schema refuses is never
-  called (it lands in `report.inconclusive`, which the suite asserts is
-  empty; never loosen the schema for it), and one naming no user or
-  holding no data fails after the access check, so a cell access lets
-  through would not say `ok`.
+  Give `inputs` where a made input fails (the linked
+  `quickdraw-testing.md`): the suite asserts `report.inconclusive` is
+  empty; never loosen a schema for it.
   <!-- ── quickdraw-game:start ── -->
   The seeded world is not the one the sim runs, so the game's play methods
   answer `NOT_FOUND` after their access check and never reach the sim,

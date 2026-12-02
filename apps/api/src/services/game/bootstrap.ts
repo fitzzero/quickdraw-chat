@@ -12,30 +12,27 @@ import {
   DEFINITION_TYPES,
   GLOBAL_WORLD_ID,
   GLOBAL_WORLD_SLUG,
-  PARTY_WORLD_KIND,
   SNAKE_TUNABLES_KEY,
 } from "@project/shared";
 import type { db as appDb } from "../../db.js";
 import { qd } from "../../quickdraw.js";
+import { endOpenParties } from "./party.js";
 
 type Db = typeof appDb;
 
-export const GLOBAL_WORLD_NAME = "Snake — Global";
-export const GLOBAL_WORLD_CHAT_TITLE = "🌍 Game Server";
+const GLOBAL_WORLD_NAME = "Snake — Global";
+const GLOBAL_WORLD_CHAT_TITLE = "🌍 Game Server";
 
 /**
  * Makes the global world and its chat, once: through the tracked client in a
  * unit of work of its own (`qd.run`), before or after `createServer` (before
  * it, the writes reach no one: no socket can be subscribed yet). Ends the
- * parties a previous run left open, first: a server that starts holds no
- * party's host (hosts live in memory), so none of them can be served.
+ * parties a previous run left open, first (`endOpenParties`, which empties
+ * their chats too): a server that starts holds no party's host (hosts live in memory), so none of them can be served.
  */
-export async function ensureGlobalWorld(db: Db): Promise<GameWorld> {
-  return await qd.run(async () => {
-    await db.gameWorld.updateMany({
-      where: { kind: PARTY_WORLD_KIND, closedAt: null },
-      data: { closedAt: new Date(), code: null },
-    });
+export function ensureGlobalWorld(db: Db): Promise<GameWorld> {
+  return qd.run(async () => {
+    await endOpenParties(db);
     const world = await db.gameWorld.upsert({
       where: { id: GLOBAL_WORLD_ID },
       update: {},
@@ -46,7 +43,7 @@ export async function ensureGlobalWorld(db: Db): Promise<GameWorld> {
       },
     });
 
-    if (world.chatId) {
+    if (world.chatId !== null && world.chatId !== "") {
       // Guard against a dangling chatId (e.g. chat deleted via admin UI)
       const chat = await db.chat.findUnique({
         where: { id: world.chatId },
@@ -60,7 +57,7 @@ export async function ensureGlobalWorld(db: Db): Promise<GameWorld> {
       select: { id: true },
     });
 
-    return await db.gameWorld.update({
+    return db.gameWorld.update({
       where: { id: GLOBAL_WORLD_ID },
       data: { chatId: chat.id },
     });
@@ -86,5 +83,5 @@ export async function loadSnakeTunables(prisma: PrismaClient): Promise<Partial<G
     where: { type_key: { type: DEFINITION_TYPES.tunables, key: SNAKE_TUNABLES_KEY } },
     select: { data: true, enabled: true },
   });
-  return row?.enabled ? snakeTunablesOf(row.data) : {};
+  return row?.enabled === true ? snakeTunablesOf(row.data) : {};
 }

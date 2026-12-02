@@ -3,13 +3,53 @@ import type { TrackedTransaction } from "@fitzzero/quickdraw-core/prisma";
 import type { PrismaClient } from "@project/db";
 import { userContract } from "@project/shared";
 import { qd } from "../../quickdraw.js";
+import { createServiceLogger } from "../../utils/logger.js";
+import { deleteUserRows, USER_DELETE_TIMEOUT_MS } from "./delete.js";
+
+const logger = createServiceLogger("userService");
+
+/** What the users service needs from the server it runs in, set by each root. */
+export interface UsersOptions {
+  /** Ends every open socket of a user (`server.access.disconnectUser`). */
+  readonly disconnectUser: (userId: string) => unknown;
+}
+
+/**
+ * The server's hooks, as module state (`configureUsers`). Until a root sets
+ * them, a delete warns: the deleted user's sockets would stay open, with
+ * the grants they connected with.
+ */
+const hooks: { disconnectUser: UsersOptions["disconnectUser"] } = {
+  disconnectUser: (userId) => {
+    logger.warn(
+      "A deleted user's sockets stay open: this server's root never called configureUsers",
+      { userId },
+    );
+  },
+};
+
+/** Prisma's unique-constraint violation (a name another user holds). */
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
+}
+
+/**
+ * Gives the users service the server it runs in, once that server exists:
+ * a deleted user's open sockets end (each root calls it after
+ * `createServer`).
+ */
+export function configureUsers(options: UsersOptions): void {
+  hooks.disconnectUser = options.disconnectUser;
+}
 
 /**
  * The admin screens: every user, for holders of a service-wide Admin grant.
  * `grants: true` shows and writes `serviceAccess` through `adminUpdate`, for
  * callers whose own userService grant is Admin only; the tracked write
  * refreshes the user's open sockets (the server names the column in
- * `auth.serviceAccessSource`).
+ * `auth.serviceAccessSource`). A delete removes the user's rows in every
+ * service first, in its transaction (`deleteUserRows`), and once it
+ * committed ends the user's open sockets: their sessions went with them.
  */
 const userAdmin = admin.handlers(userContract, {
   displayName: "Users",
@@ -30,6 +70,13 @@ const userAdmin = admin.handlers(userContract, {
       });
     }
   },
+  prepare: async (call, _ctx, tx: TrackedTransaction<PrismaClient>) => {
+    if (call.method === "adminDelete") await deleteUserRows(tx, call.id);
+  },
+  transaction: { timeoutMs: USER_DELETE_TIMEOUT_MS },
+  onCommitted: ({ method, id }) => {
+    if (method === "adminDelete") hooks.disconnectUser(id);
+  },
 });
 
 /**
@@ -45,6 +92,18 @@ const userAdmin = admin.handlers(userContract, {
 export const userService = qd.defineService(userContract, {
   model: "user",
   access: anyOf(owner("id"), everyone("Read")),
+  // a delete removes the user's rows in the other services first
+  writes: [
+    "chat",
+    "chatMember",
+    "message",
+    "document",
+    "pushSubscription",
+    // ── quickdraw-game:start ──
+    "gameScore",
+    "gameWorld",
+    // ── quickdraw-game:end ──
+  ],
   methods: {
     getMe: {
       // the caller's own row: names no row by id
@@ -69,7 +128,7 @@ export const userService = qd.defineService(userContract, {
         } catch (error) {
           // User.name is unique — surface collisions as a typed result
           // (mirrors chatService.inviteByName's { error } pattern)
-          if ((error as { code?: string }).code === "P2002") {
+          if (isUniqueViolation(error)) {
             return { error: "name_taken" as const };
           }
           throw error;

@@ -54,7 +54,7 @@ afterAll(async () => {
 });
 
 async function renderAs(userId: string, ui: React.ReactElement): Promise<QuickdrawRenderResult> {
-  return await renderWithQuickdraw(ui, {
+  return renderWithQuickdraw(ui, {
     app,
     as: user(userId),
     client: qd,
@@ -64,6 +64,16 @@ async function renderAs(userId: string, ui: React.ReactElement): Promise<Quickdr
 
 function as(userId: string): ReturnType<ApiTestApp["as"]> {
   return app.as(user(userId));
+}
+
+/** A packet's envelope as a `qd:call` carries it: the method (`m`) and its input (`i`). */
+function envelopeOf(field: unknown): { readonly m?: unknown; readonly i?: unknown } | undefined {
+  return typeof field === "object" && field !== null ? field : undefined;
+}
+
+/** Whether a packet's field is its acknowledgement: the callback that answers the call. */
+function isAck(field: unknown): field is (answer: unknown) => void {
+  return typeof field === "function";
 }
 
 /**
@@ -78,7 +88,7 @@ function holdCalls(method: string): { release: () => void } {
   });
   app.server.io.on("connection", (socket) => {
     socket.use(([event, envelope], next) => {
-      const named = (envelope as { m?: unknown } | undefined)?.m;
+      const named = envelopeOf(envelope)?.m;
       if (event === "qd:call" && named === method) {
         void held.then(() => {
           next();
@@ -100,8 +110,8 @@ function refuseNextCall(method: string): void {
   let refused = false;
   app.server.io.on("connection", (socket) => {
     socket.use(([event, envelope, reply], next) => {
-      const named = (envelope as { m?: unknown } | undefined)?.m;
-      if (!refused && event === "qd:call" && named === method && typeof reply === "function") {
+      const named = envelopeOf(envelope)?.m;
+      if (!refused && event === "qd:call" && named === method && isAck(reply)) {
         refused = true;
         reply({ ok: false, e: { code: "INTERNAL", message: "The server failed" } });
       } else {
@@ -120,7 +130,7 @@ function dropNextAnswer(method: string): void {
   let dropped = false;
   app.server.io.on("connection", (socket) => {
     socket.use((packet, next) => {
-      const call = packet[1] as { m?: unknown } | undefined;
+      const call = envelopeOf(packet[1]);
       if (!dropped && packet[0] === "qd:call" && call?.m === method) {
         dropped = true;
         packet.splice(2, 1, () => undefined);
@@ -137,6 +147,20 @@ interface SentMessage {
   readonly content: string;
 }
 
+/** Whether a call's input is a message send, as the chat window makes it. */
+function isSentMessage(input: unknown): input is SentMessage {
+  return (
+    typeof input === "object" &&
+    input !== null &&
+    "id" in input &&
+    typeof input.id === "string" &&
+    "chatId" in input &&
+    typeof input.chatId === "string" &&
+    "content" in input &&
+    typeof input.content === "string"
+  );
+}
+
 /**
  * Takes the next call of `method` a socket sends and answers nothing, once:
  * the server has the call, and the connection can drop before its answer.
@@ -148,7 +172,7 @@ function holdNextCall(method: string): Promise<unknown> {
   return new Promise<unknown>((resolve) => {
     app.server.io.on("connection", (socket) => {
       socket.use(([event, envelope], next) => {
-        const call = envelope as { m?: unknown; i?: unknown } | undefined;
+        const call = envelopeOf(envelope);
         if (!taken && event === "qd:call" && call?.m === method) {
           taken = true;
           resolve(call.i);
@@ -173,7 +197,7 @@ const CLIENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a
 
 /** The chat's stored messages: their ids and contents. */
 async function storedMessages(chatId: string): Promise<{ id: string; content: string }[]> {
-  return await testPrisma.message.findMany({
+  return testPrisma.message.findMany({
     where: { chatId },
     select: { id: true, content: true },
   });
@@ -374,7 +398,8 @@ describe("a send whose connection drops before its answer", () => {
     const view = await renderAs(ada, <ChatWindow chatId={chat.id} />);
     await view.findByText("No messages yet. Start the conversation!");
     sendMessage(view, "Cut off");
-    const sent = (await received) as SentMessage;
+    const sent = await received;
+    if (!isSentMessage(sent)) throw new Error("expected a message send");
     expect(sent.id).toMatch(CLIENT_ID);
 
     // the connection drops before the answer: the server may have it, so the

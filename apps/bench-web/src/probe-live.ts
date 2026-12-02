@@ -163,19 +163,23 @@ const PAGE_HOOKS = `(() => {
 })();`;
 
 /** Takes what the page recorded since the last drain (the sockets stay: a close may come later). */
-async function drain(page: Page): Promise<PageSamples> {
-  return (await page.evaluate(() => {
-    const P = (window as unknown as { __quickdrawPlay?: Record<string, unknown[]> })
-      .__quickdrawPlay;
+function drain(page: Page): Promise<PageSamples> {
+  return page.evaluate((): PageSamples => {
+    const P = window.__quickdrawPlay;
     if (!P) return { wire: [], sends: [], raf: [], longTasks: [], sockets: [] };
-    const out: Record<string, unknown[]> = {};
-    for (const key of ["wire", "sends", "raf", "longTasks"]) {
-      out[key] = P[key] ?? [];
-      P[key] = [];
-    }
-    out.sockets = [...(P.sockets ?? [])];
+    const out: PageSamples = {
+      wire: P.wire ?? [],
+      sends: P.sends ?? [],
+      raf: P.raf ?? [],
+      longTasks: P.longTasks ?? [],
+      sockets: [...(P.sockets ?? [])],
+    };
+    P.wire = [];
+    P.sends = [];
+    P.raf = [];
+    P.longTasks = [];
     return out;
-  })) as unknown as PageSamples;
+  });
 }
 
 const STATS_LINE =

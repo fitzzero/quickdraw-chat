@@ -46,6 +46,9 @@ function getDefaultValue(field: AdminFieldConfig): unknown {
       return field.enumValues?.[0] ?? "";
     case "json":
       return {};
+    case "date":
+    case "relation":
+    case "string":
     default:
       return "";
   }
@@ -194,6 +197,9 @@ export function AdminCreateModal({
           />
         );
 
+      case "date":
+      case "relation":
+      case "string":
       default:
         return (
           <TextField

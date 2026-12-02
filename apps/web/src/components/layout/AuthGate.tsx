@@ -98,7 +98,7 @@ export function AuthGate({ children }: AuthGateProps): React.ReactNode {
   }
 
   // Route requires auth but user is not logged in
-  if (!userId) {
+  if (userId === null || userId === "") {
     return <LoginRequired />;
   }
 

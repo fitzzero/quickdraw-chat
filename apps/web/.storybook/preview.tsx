@@ -19,6 +19,7 @@ const preview: Preview = {
       // over the mock's default (STORY_USER_ID, connected) for this story's
       // subtree alone, so the stories a docs page renders side by side each
       // show their own
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Storybook types every parameter as any: what a story sets under `quickdraw` is its QuickdrawStoryParameters
       const parameters = context.parameters.quickdraw as QuickdrawStoryParameters | undefined;
       return (
         <MuiThemeProvider theme={theme}>

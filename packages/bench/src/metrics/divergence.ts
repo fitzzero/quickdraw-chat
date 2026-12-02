@@ -55,9 +55,9 @@ export function computeDivergence(
 
   for (let a = 0; a < tracksByClient.length; a++) {
     for (let b = a + 1; b < tracksByClient.length; b++) {
-      const A = tracksByClient[a];
-      const B = tracksByClient[b];
-      if (!A || !B) continue;
+      const A = tracksByClient.at(a);
+      const B = tracksByClient.at(b);
+      if (A === undefined || B === undefined) continue;
       for (const [entityId, trackA] of A.tracks) {
         const trackB = B.tracks.get(entityId);
         if (!trackB) continue;

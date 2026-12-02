@@ -13,9 +13,24 @@
   "rules": {
     // A describe on every contract member (the MCP tools' descriptions, the
     // API docs): the base only warns, so that an upgrade never breaks lint
-    "quickdraw/require-describe": "error"
+    "quickdraw/require-describe": "error",
+    // One import per module, and no module that imports itself through others
+    "import/no-cycle": "error",
+    "import/no-duplicates": "error",
+    // `??` for objects only: for a string, a number or a boolean, `||` and
+    // `??` differ ("", 0 and false), and the rule's fix (lint:fix) would
+    // rewrite one into the other. strict-boolean-expressions asks for the
+    // explicit check there instead.
+    "typescript/prefer-nullish-coalescing": ["error", { "ignorePrimitives": true }]
   },
   "overrides": [
+    {
+      // command-line programs: their output is the console
+      "files": ["**/scripts/**", "**/src/seed.ts"],
+      "rules": {
+        "no-console": "off"
+      }
+    },
     {
       "files": ["**/src/bench/**", "**/apps/bench-web/**", "**/packages/bench/src/cli/**"],
       "rules": {
@@ -44,8 +59,6 @@
     "**/.next/**",
     "**/next-env.d.ts",
     "**/storybook-static/**",
-    "**/seed.ts",
-    "scripts/**",
     "**/public/**"
   ]
 }

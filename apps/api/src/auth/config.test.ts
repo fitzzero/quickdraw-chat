@@ -3,8 +3,11 @@ import {
   allowedOriginsFromEnv,
   apiUrl,
   apiUrlProblem,
+  devAuthFlagProblem,
   encryptionKeyProblem,
   isAllowedOrigin,
+  isDevelopmentEnv,
+  jwtSecretFromEnv,
   trustProxyFromEnv,
 } from "./config.js";
 
@@ -18,6 +21,7 @@ const URL_VARIABLES = [
   "BACKEND_PORT",
   "PORT",
   "TRUST_PROXY",
+  "JWT_SECRET",
 ] as const;
 
 beforeEach(() => {
@@ -44,7 +48,17 @@ describe("allowedOriginsFromEnv", () => {
     expect(isAllowedOrigin(allowed, "https://evil.example.com")).toBe(false);
   });
 
-  it("outside production: localhost too, and no Codespace", () => {
+  it("with NODE_ENV unset or staging: no localhost either (production's list)", () => {
+    vi.stubEnv("CLIENT_URL", "https://app.example.com");
+    for (const nodeEnv of [undefined, "staging"]) {
+      vi.stubEnv("NODE_ENV", nodeEnv);
+      const allowed = allowedOriginsFromEnv();
+      expect(isAllowedOrigin(allowed, "https://app.example.com")).toBe(true);
+      expect(isAllowedOrigin(allowed, "http://localhost:3000")).toBe(false);
+    }
+  });
+
+  it("under NODE_ENV development or test: localhost too, and no Codespace", () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("CLIENT_URL", "http://localhost:3000");
     const allowed = allowedOriginsFromEnv();
@@ -159,7 +173,7 @@ describe("trustProxyFromEnv", () => {
     expect(trustProxyFromEnv()).toEqual({ value: 1, source: "API_URL" });
   });
 
-  it("takes TRUST_PROXY over every default: a number of hops, true or false", () => {
+  it("takes TRUST_PROXY over every default: a number of hops, or false", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("TRUST_PROXY", "2");
     expect(trustProxyFromEnv()).toEqual({ value: 2, source: "TRUST_PROXY" });
@@ -170,16 +184,71 @@ describe("trustProxyFromEnv", () => {
     vi.stubEnv("API_URL", "https://quickdraw-io-dev.techtree.gg");
     vi.stubEnv("TRUST_PROXY", "0");
     expect(trustProxyFromEnv()).toEqual({ value: 0, source: "TRUST_PROXY" });
-    vi.stubEnv("TRUST_PROXY", " TRUE ");
-    expect(trustProxyFromEnv()).toEqual({ value: true, source: "TRUST_PROXY" });
+    vi.stubEnv("TRUST_PROXY", " FALSE ");
+    expect(trustProxyFromEnv()).toEqual({ value: false, source: "TRUST_PROXY" });
   });
 
-  it("names a TRUST_PROXY it cannot read", () => {
-    for (const value of ["yes", "loopback", "-1", "1.5", "10.0.0.0/8"]) {
+  it("names a TRUST_PROXY it cannot read, true included: every hop would let a client name its address", () => {
+    for (const value of ["true", " TRUE ", "yes", "loopback", "-1", "1.5", "10.0.0.0/8"]) {
       vi.stubEnv("TRUST_PROXY", value);
       expect(trustProxyFromEnv()).toEqual({
-        problem: `TRUST_PROXY must be a number of proxy hops (1 behind one proxy) or true/false, not "${value}"`,
+        problem: `TRUST_PROXY must be a number of proxy hops (1 behind one proxy, 0 or false for none), not "${value.trim()}"`,
       });
     }
+  });
+});
+
+describe("isDevelopmentEnv", () => {
+  it("is NODE_ENV development or test, and nothing else (unset included)", () => {
+    expect(isDevelopmentEnv({ NODE_ENV: "development" })).toBe(true);
+    expect(isDevelopmentEnv({ NODE_ENV: "test" })).toBe(true);
+    expect(isDevelopmentEnv({})).toBe(false);
+    for (const NODE_ENV of ["", "production", "staging", "Development"]) {
+      expect(isDevelopmentEnv({ NODE_ENV })).toBe(false);
+    }
+  });
+});
+
+describe("jwtSecretFromEnv", () => {
+  it("takes JWT_SECRET in every NODE_ENV", () => {
+    vi.stubEnv("NODE_ENV", "staging");
+    vi.stubEnv("JWT_SECRET", "a-secret-of-at-least-32-characters-long");
+    expect(jwtSecretFromEnv()).toBe("a-secret-of-at-least-32-characters-long");
+  });
+
+  it("stands in a development secret under development or test only", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    expect(jwtSecretFromEnv()).toMatch(/DO-NOT-USE-IN-PRODUCTION/u);
+    for (const nodeEnv of [undefined, "staging", "production"]) {
+      vi.stubEnv("NODE_ENV", nodeEnv);
+      expect(() => jwtSecretFromEnv()).toThrow(/JWT_SECRET environment variable is required/u);
+    }
+  });
+});
+
+describe("devAuthFlagProblem", () => {
+  it("lets the development sign-ins run under NODE_ENV development or test", () => {
+    for (const NODE_ENV of ["development", "test"]) {
+      expect(
+        devAuthFlagProblem({ NODE_ENV, ENABLE_MOCK_OAUTH: "true", ENABLE_DEV_CREDENTIALS: "true" }),
+      ).toBeNull();
+    }
+  });
+
+  it("names a development sign-in turned on under any other NODE_ENV, unset included", () => {
+    expect(devAuthFlagProblem({ NODE_ENV: "production", ENABLE_DEV_CREDENTIALS: "true" })).toBe(
+      "ENABLE_DEV_CREDENTIALS=true is not allowed in production",
+    );
+    expect(devAuthFlagProblem({ NODE_ENV: "staging", ENABLE_MOCK_OAUTH: "true" })).toBe(
+      "ENABLE_MOCK_OAUTH=true needs NODE_ENV=development (NODE_ENV is staging)",
+    );
+    expect(devAuthFlagProblem({ ENABLE_MOCK_OAUTH: "true" })).toBe(
+      "ENABLE_MOCK_OAUTH=true needs NODE_ENV=development (NODE_ENV is unset)",
+    );
+  });
+
+  it("asks nothing of flags left off", () => {
+    expect(devAuthFlagProblem({ NODE_ENV: "production" })).toBeNull();
+    expect(devAuthFlagProblem({ NODE_ENV: "production", ENABLE_MOCK_OAUTH: "false" })).toBeNull();
   });
 });

@@ -134,8 +134,15 @@ async function startWebApp(): Promise<WebApp> {
     // Next marks its own failures with ⨯; the rest is the dev server's chatter
     if (process.env.QD_TRACE === "1" || line.includes("⨯")) console.log(`  [web] ${line}`);
   };
-  if (child.stdout) createInterface({ input: child.stdout }).on("line", onLine);
-  if (child.stderr) createInterface({ input: child.stderr }).on("line", onLine);
+  // null without a pipe, and unset when the spawn failed before it made one
+  const stdout: NodeJS.ReadableStream | null | undefined = child.stdout;
+  const stderr: NodeJS.ReadableStream | null | undefined = child.stderr;
+  if (stdout !== null && stdout !== undefined) {
+    createInterface({ input: stdout }).on("line", onLine);
+  }
+  if (stderr !== null && stderr !== undefined) {
+    createInterface({ input: stderr }).on("line", onLine);
+  }
   const stop = (): void => {
     if (child.pid === undefined) return;
     try {
@@ -178,9 +185,16 @@ function clockOnTime(client: WebClient, from: number): boolean {
   return behind > 0 && behind < 10;
 }
 
+/** True for a probe's list of ids (a food probe's, a leaderboard's). */
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
 /** A food probe's ids, sorted, as one string. */
 function idsOf(probe: Probe): string {
-  return [...(probe.ids as string[])].sort().join(",");
+  const { ids } = probe;
+  if (!isStringArray(ids)) throw new TypeError(`a ${probe.kind} probe without its ids`);
+  return [...ids].sort().join(",");
 }
 
 /** True when a food probe holds the food the server held at the probe's tick. */
@@ -266,12 +280,15 @@ async function checkDeathAndLeaderboard({ ada, bo, both }: Players): Promise<voi
   });
   await step("the leaderboard reaches both, naming both players", async () => {
     for (const client of both) {
-      await client.waitFor("a leaderboard", 0, (p) => {
-        const ids = p.ids as string[] | undefined;
-        return (
-          p.kind === "leaderboard" && ids?.includes(ada.userId) === true && ids.includes(bo.userId)
-        );
-      });
+      await client.waitFor(
+        "a leaderboard",
+        0,
+        ({ kind, ids }) =>
+          kind === "leaderboard" &&
+          isStringArray(ids) &&
+          ids.includes(ada.userId) &&
+          ids.includes(bo.userId),
+      );
     }
   });
 }

@@ -61,7 +61,7 @@ const removeUserSchema = z.object({
  * order can name it: an order names columns only, so a computed "latest
  * activity" would have to be sorted on the client.
  */
-export const chatSchema = z.object({
+const chatSchema = z.object({
   id: z.string(),
   title: z.string(),
   lastMessageAt: isoDateSchema,
@@ -74,7 +74,7 @@ export const chatSchema = z.object({
  * column the membership writes keep (`Chat.memberCount`), so a list reads no
  * member; the entity leaves it out (nobody edits it by hand).
  */
-export const chatListItemSchema = z.object({
+const chatListItemSchema = z.object({
   id: z.string(),
   title: z.string(),
   memberCount: z.number().int().nonnegative(),

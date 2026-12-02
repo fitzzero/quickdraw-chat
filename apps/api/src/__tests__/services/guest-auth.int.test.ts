@@ -4,9 +4,13 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import express from "express";
 import { createServer, type Server } from "http";
+import { z } from "zod";
 import { liveSession } from "@fitzzero/quickdraw-core/server/auth";
 import { testPrisma, resetDatabase } from "@project/db/testing";
 import { createTestAuth, TEST_WEB_ORIGIN } from "../utils/auth.js";
+
+/** The guest route's answer: the user, the name it got, and the session's token. */
+const guestSchema = z.object({ userId: z.string(), name: z.string(), token: z.string() });
 
 const auth = createTestAuth();
 let server: Server;
@@ -18,16 +22,20 @@ beforeAll(async () => {
   app.use(auth.routes);
   server = createServer(app);
   await new Promise<void>((resolve) => {
-    server.listen(0, () => resolve());
+    server.listen(0, () => {
+      resolve();
+    });
   });
   const address = server.address();
-  if (!address || typeof address === "string") throw new Error("no port");
+  if (address === null || typeof address === "string") throw new Error("no port");
   baseUrl = `http://localhost:${address.port}`;
 });
 
 afterAll(async () => {
   await new Promise<void>((resolve) => {
-    server.close(() => resolve());
+    server.close(() => {
+      resolve();
+    });
   });
 });
 
@@ -36,7 +44,7 @@ beforeEach(async () => {
 });
 
 async function createGuest(name: string): Promise<Response> {
-  return await fetch(`${baseUrl}/auth/guest`, {
+  return fetch(`${baseUrl}/auth/guest`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Origin: TEST_WEB_ORIGIN },
     body: JSON.stringify({ name }),
@@ -46,16 +54,16 @@ async function createGuest(name: string): Promise<Response> {
 /** The session token a response's Set-Cookie carries. */
 function cookieToken(response: Response): string {
   const cookie = response.headers.get("set-cookie") ?? "";
-  const match = /(?:^|;\s*|,\s*)(?:__Host-)?session=([^;]+)/.exec(cookie);
-  if (!match?.[1]) throw new Error(`no session cookie in ${cookie}`);
-  return match[1];
+  const token = /(?:^|;\s*|,\s*)(?:__Host-)?session=([^;]+)/.exec(cookie)?.[1];
+  if (token === undefined || token === "") throw new Error(`no session cookie in ${cookie}`);
+  return token;
 }
 
 describe("Guest auth", () => {
   it("creates a guest user and signs it in with a session cookie", async () => {
     const response = await createGuest("Wandering Snek");
     expect(response.status).toBe(200);
-    const body = (await response.json()) as { userId: string; name: string; token: string };
+    const body = guestSchema.parse(await response.json());
     expect(body.name).toBe("Wandering Snek");
 
     const user = await testPrisma.user.findUniqueOrThrow({
@@ -80,7 +88,7 @@ describe("Guest auth", () => {
     const second = await createGuest("Snek");
     expect(second.status).toBe(200);
     // the route answers the name the guest got
-    const { userId, name } = (await second.json()) as { userId: string; name: string };
+    const { userId, name } = guestSchema.parse(await second.json());
     expect(name).toMatch(/^Snek#\d{4}$/);
     const user = await testPrisma.user.findUniqueOrThrow({ where: { id: userId } });
     expect(user.name).toBe(name);

@@ -67,6 +67,7 @@ describe("GameLoop tick grid", () => {
     let now = 0;
     vi.spyOn(performance, "now").mockImplementation((): number => now);
     const timers: { fire: () => void; ms: number }[] = [];
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test double of the global setTimeout: it records each tick's callback and delay, and hands back a stand-in with `unref` where Node returns a Timeout
     vi.spyOn(globalThis, "setTimeout").mockImplementation(((fire: () => void, ms: number) => {
       timers.push({ fire, ms });
       return { unref: (): undefined => undefined };

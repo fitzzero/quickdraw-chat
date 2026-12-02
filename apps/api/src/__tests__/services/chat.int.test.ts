@@ -1,8 +1,21 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { describeAccessMatrix, eventFrames } from "@fitzzero/quickdraw-core/testing";
-import { testPrisma, resetDatabase, seedTestUsers } from "@project/db/testing";
-import { chatContract, type ChatMemberDTO } from "@project/shared";
+import {
+  testPrisma,
+  resetDatabase,
+  seedTestUsers,
+  // ── quickdraw-game:start ──
+  testDb,
+  // ── quickdraw-game:end ──
+} from "@project/db/testing";
+import {
+  chatContract,
+  type ChatMemberDTO,
+  // ── quickdraw-game:start ──
+  GLOBAL_WORLD_ID,
+  // ── quickdraw-game:end ──
+} from "@project/shared";
 import { chatService } from "../../services/chat/index.js";
 import {
   agent,
@@ -14,6 +27,9 @@ import {
   type ApiTestApp,
 } from "../utils/app.js";
 import { createTestUser } from "../factories/user-factory.js";
+// ── quickdraw-game:start ──
+import { ensureGlobalWorld } from "../../services/game/bootstrap.js";
+// ── quickdraw-game:end ──
 
 type Users = Awaited<ReturnType<typeof seedTestUsers>>;
 
@@ -40,7 +56,7 @@ function as(userId: string): ReturnType<ApiTestApp["as"]> {
 }
 
 async function membership(chatId: string, userId: string): Promise<{ level: string } | null> {
-  return await testPrisma.chatMember.findUnique({
+  return testPrisma.chatMember.findUnique({
     where: { chatId_userId: { chatId, userId } },
     select: { level: true },
   });
@@ -78,10 +94,15 @@ describe("ChatService", () => {
     expect(invited.id).toBe(chat.id);
 
     const regular = await app.connect(user(users.regular.id));
-    const page = await subscribeScope(regular, "chatService", "myChats", users.regular.id);
+    const page = await subscribeScope<{ id: string }>(
+      regular,
+      "chatService",
+      "myChats",
+      users.regular.id,
+    );
     expect(page.ok).toBe(true);
     if (!page.ok || !("items" in page)) throw new Error("expected a snapshot");
-    expect((page.items as { id: string }[]).map((item) => item.id)).toContain(chat.id);
+    expect(page.items.map((item) => item.id)).toContain(chat.id);
     regular.close();
   });
 
@@ -512,7 +533,7 @@ describe("ChatService membership rules (the sharing kit's three)", () => {
   }
 
   async function adminsOf(chatId: string): Promise<number> {
-    return await testPrisma.chatMember.count({ where: { chatId, level: "Admin" } });
+    return testPrisma.chatMember.count({ where: { chatId, level: "Admin" } });
   }
 
   it("refuses a Moderate demoting the chat's Admin, then removing them (COUP)", async () => {
@@ -640,6 +661,10 @@ describe("ChatService access matrix", () => {
       // may do, but deleteChat, which only a person may (kinds: ["user"])
       agent: agent(owner.id),
     };
+    // ── quickdraw-game:start ──
+    // the game's world, whose chat every signed-in user may join
+    await ensureGlobalWorld(testDb);
+    // ── quickdraw-game:end ──
 
     await describeAccessMatrix(app, {
       service: chatService,
@@ -699,7 +724,50 @@ describe("ChatService access matrix", () => {
           allow: ["moderator", "member"],
           expect: { owner: "CONFLICT", agent: "CONFLICT" },
         },
+        // ── quickdraw-game:start ──
+        {
+          method: "joinWorldChat",
+          input: { worldId: GLOBAL_WORLD_ID },
+          allow: ["owner", "moderator", "member", "stranger", "agent"],
+        },
+        // ── quickdraw-game:end ──
         { method: "adminList", input: {}, allow: [] },
+      ],
+    });
+  });
+
+  it("opens the admin screens to a service-wide Admin, a person or an agent acting for one", async () => {
+    const [owner, chatAdmin] = await Promise.all([
+      createTestUser({ name: "Chat Owner" }),
+      createTestUser({ name: "Chat Admin" }),
+    ]);
+    const grants = { chatService: "Admin" } as const;
+    const { id: chatId } = await as(owner.id).chatService.createChat({ title: "Admin screens" });
+
+    await describeAccessMatrix(app, {
+      service: chatService,
+      principals: {
+        chatAdmin: { ...user(chatAdmin.id), serviceAccess: grants },
+        agentAdmin: { ...agent(chatAdmin.id), serviceAccess: grants },
+        // the chat's own Admin, without the service-wide grant
+        owner: user(owner.id),
+      },
+      cases: [
+        { method: "adminList", input: {}, allow: ["chatAdmin", "agentAdmin"] },
+        { method: "adminGet", input: { id: chatId }, allow: ["chatAdmin", "agentAdmin"] },
+        {
+          method: "adminCreate",
+          input: { data: { title: "Made on the admin screens" } },
+          allow: ["chatAdmin", "agentAdmin"],
+        },
+        {
+          method: "adminUpdate",
+          input: { id: chatId, data: { title: "Renamed there" } },
+          allow: ["chatAdmin", "agentAdmin"],
+        },
+        { method: "adminMeta", input: {}, allow: ["chatAdmin", "agentAdmin"] },
+        { method: "adminSubscribers", input: { id: chatId }, allow: ["chatAdmin", "agentAdmin"] },
+        { method: "adminReemit", input: { id: chatId }, allow: ["chatAdmin", "agentAdmin"] },
       ],
     });
   });

@@ -5,8 +5,15 @@ import { createServiceLogger, errorMeta } from "../../utils/logger.js";
 
 const logger = createServiceLogger("definitionService");
 
-/** What a listener hears of an edited definition: its type, key and data. */
-export type ChangedDefinition = Pick<DefinitionDTO, "type" | "key" | "data">;
+/**
+ * What a listener hears of an edited definition: its type, key and data, or
+ * `data: null` for one the content no longer has (deleted, or disabled: the
+ * reads and the API's start-up skip a disabled row), whose defaults apply
+ * again.
+ */
+export type ChangedDefinition = Pick<DefinitionDTO, "type" | "key"> & {
+  readonly data: DefinitionDTO["data"] | null;
+};
 
 type DefinitionChangedListener = (definition: ChangedDefinition) => void;
 
@@ -55,9 +62,12 @@ export const definitionService = qd.defineService(definitionContract, {
     // quickdraw: hand-written because it lists only the enabled rows, to anyone signed in or not, in (type, key) order, where the read/write kit's list pages every row a policy grants
     listDefinitions: {
       access: "public",
-      handler: async ({ input, db }) =>
-        await db.definition.findMany({
-          where: { enabled: true, ...(input.type ? { type: input.type } : {}) },
+      handler: ({ input, db }) =>
+        db.definition.findMany({
+          where: {
+            enabled: true,
+            ...(input.type !== undefined && input.type !== "" ? { type: input.type } : {}),
+          },
           orderBy: [{ type: "asc" }, { key: "asc" }],
           // bounded: 5.0 refuses an unbounded read in development (unbounded-read)
           take: MAX_LISTED_DEFINITIONS,
@@ -70,19 +80,30 @@ export const definitionService = qd.defineService(definitionContract, {
         const row = await db.definition.findUnique({
           where: { type_key: { type: input.type, key: input.key } },
         });
-        return row?.enabled ? row : null;
+        return row?.enabled === true ? row : null;
       },
     },
     // Definitions edited through the generic admin screens: every row,
-    // enabled or not, for holders of a service-wide Admin grant. A created or
-    // updated row reaches the listeners (the running sim's tunables) once
-    // the write committed, in a unit of work of its own the reply does not
-    // wait for: an edit that failed or rolled back never reaches the sim.
+    // enabled or not, for holders of a service-wide Admin grant. Each edit
+    // reaches the listeners (the running sim's tunables) once the write
+    // committed, in a unit of work of its own the reply does not wait for:
+    // an edit that failed or rolled back never reaches the sim. A row
+    // deleted, disabled or moved to another type or key reaches them as gone
+    // from where it was (`data: null`).
     ...admin.handlers(definitionContract, {
       displayName: "Definitions",
       fieldOverrides: { data: { showInTable: false } },
-      onCommitted: ({ method, after }) => {
-        if (method !== "adminDelete" && after !== null) notifyChanged(after);
+      onCommitted: ({ before, after }) => {
+        if (before !== undefined && (after?.type !== before.type || after.key !== before.key)) {
+          notifyChanged({ type: before.type, key: before.key, data: null });
+        }
+        if (after !== null) {
+          notifyChanged({
+            type: after.type,
+            key: after.key,
+            data: after.enabled ? after.data : null,
+          });
+        }
       },
     }),
   },

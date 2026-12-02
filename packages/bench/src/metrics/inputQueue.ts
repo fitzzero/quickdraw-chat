@@ -56,9 +56,9 @@ export function computeInputQueue(
   ticks: ServerTick[],
   playerId?: string,
 ): InputQueueReport | undefined {
-  const first = ticks[0];
-  const last = ticks[ticks.length - 1];
-  if (!first || !last) return undefined;
+  const first = ticks.at(0);
+  const last = ticks.at(-1);
+  if (first === undefined || last === undefined) return undefined;
   const headEnd = first.tWall + TREND_SPAN_MS;
   const tailStart = last.tWall - TREND_SPAN_MS;
 
@@ -111,11 +111,11 @@ export function computeOwnQueue(
   ticks: ServerTick[],
   client: ClientTrace,
 ): InputQueueReport | undefined {
-  if (!client.playerId) return undefined;
+  if (client.playerId === undefined || client.playerId === "") return undefined;
   const report = computeInputQueue(ticks, client.playerId);
-  const first = ticks[0];
-  const last = ticks[ticks.length - 1];
-  if (!report || !client.nudges || !first || !last) return report;
+  const first = ticks.at(0);
+  const last = ticks.at(-1);
+  if (!report || !client.nudges || first === undefined || last === undefined) return report;
   // a minute of the snake's fed ticks, as stepAckMismatchPerMin counts it
   const playerId = client.playerId;
   const fed = ticks.filter((t) => t.inputs.some((e) => e.id === playerId)).length;

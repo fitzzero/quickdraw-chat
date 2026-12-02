@@ -3,6 +3,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import { describeAccessMatrix } from "@fitzzero/quickdraw-core/testing";
 import { testDb, testPrisma, resetDatabase, seedTestUsers } from "@project/db/testing";
+import { DEFAULT_TUNABLES } from "@project/shared";
 import {
   definitionService,
   notifyChanged,
@@ -19,11 +20,13 @@ let app: ApiTestApp;
 /** The definitions every edit was announced with, since the file started. */
 const heard: ChangedDefinition[] = [];
 // What the API's start-up does (index.ts): an edit of the snake tunables
-// reaches the running sim
+// reaches the running sim, and a deleted or disabled row puts the defaults back
 onChanged((definition) => {
   heard.push(definition);
   if (definition.type === "tunables" && definition.key === "snake") {
-    gameRuntime(testDb).sim.applyTunables(snakeTunablesOf(definition.data));
+    gameRuntime(testDb).sim.applyTunables(
+      definition.data === null ? DEFAULT_TUNABLES : snakeTunablesOf(definition.data),
+    );
   }
 });
 
@@ -145,6 +148,57 @@ describe("DefinitionService admin kit", () => {
     expect(heard.map((d) => [d.type, d.key])).toEqual([["tunables", "snake"]]);
   });
 
+  it("an admin delete of the snake tunables puts the sim's defaults back", async () => {
+    const editor = await createTestUser({ serviceAccess: { definitionService: "Admin" } });
+    const sim = gameRuntime(testDb).sim;
+    sim.applyTunables({ baseSpeed: DEFAULT_TUNABLES.baseSpeed + 40 });
+    heard.length = 0;
+
+    await app.as(user(editor.id)).definitionService.adminDelete({ id: await snakeId() });
+
+    await vi.waitFor(() => {
+      expect(sim.tunables.baseSpeed).toBe(DEFAULT_TUNABLES.baseSpeed);
+    });
+    expect(heard).toEqual([{ type: "tunables", key: "snake", data: null }]);
+  });
+
+  it("an admin edit that disables the snake tunables puts the defaults back too", async () => {
+    const editor = await createTestUser({ serviceAccess: { definitionService: "Admin" } });
+    const sim = gameRuntime(testDb).sim;
+    sim.applyTunables({ baseSpeed: DEFAULT_TUNABLES.baseSpeed + 40 });
+    heard.length = 0;
+
+    await app.as(user(editor.id)).definitionService.adminUpdate({
+      id: await snakeId(),
+      data: { enabled: false },
+    });
+
+    await vi.waitFor(() => {
+      expect(sim.tunables.baseSpeed).toBe(DEFAULT_TUNABLES.baseSpeed);
+    });
+    expect(heard).toEqual([{ type: "tunables", key: "snake", data: null }]);
+  });
+
+  it("an admin edit that moves the snake tunables to another key leaves the defaults behind", async () => {
+    const editor = await createTestUser({ serviceAccess: { definitionService: "Admin" } });
+    const sim = gameRuntime(testDb).sim;
+    sim.applyTunables({ baseSpeed: DEFAULT_TUNABLES.baseSpeed + 40 });
+    heard.length = 0;
+
+    await app.as(user(editor.id)).definitionService.adminUpdate({
+      id: await snakeId(),
+      data: { key: "snake-draft" },
+    });
+
+    await vi.waitFor(() => {
+      expect(sim.tunables.baseSpeed).toBe(DEFAULT_TUNABLES.baseSpeed);
+    });
+    expect(heard.map((d) => [d.key, d.data === null])).toEqual([
+      ["snake", true],
+      ["snake-draft", false],
+    ]);
+  });
+
   it("an admin edit that fails never reaches the sim", async () => {
     const editor = await createTestUser({ serviceAccess: { definitionService: "Admin" } });
     const sim = gameRuntime(testDb).sim;
@@ -185,7 +239,7 @@ describe("DefinitionService access matrix", () => {
     /** A definition of its own, for one cell that deletes it. */
     const doomed = async (): Promise<{ id: string }> => {
       made += 1;
-      return await testPrisma.definition.create({
+      return testPrisma.definition.create({
         data: { type: "items", key: `doomed-${made}`, data: {} },
         select: { id: true },
       });
@@ -232,6 +286,8 @@ describe("DefinitionService access matrix", () => {
         },
         { method: "adminDelete", input: doomed, allow: ["editor"] },
         { method: "adminMeta", input: {}, allow: ["editor"] },
+        { method: "adminSubscribers", input: { id: snake }, allow: ["editor"] },
+        { method: "adminReemit", input: { id: snake }, allow: ["editor"] },
       ],
     });
   });

@@ -20,8 +20,9 @@
  * once while its players' wait a trip, and it wins every head-to-head. So
  * every 5 s the page lags both of its own user's links (its game's, and
  * this page's own in-process one) by the median of the players' one-way
- * trips (settleFairLink), at most 100 ms. `?fairLink=off` on /game turns it
- * off.
+ * trips, at most 100 ms, with their median jitter (settleFairLink). Each
+ * player is measured on the link its partyInput arrives on, its game's,
+ * not its page's. `?fairLink=off` on /game turns it off.
  */
 
 import * as React from "react";
@@ -90,6 +91,8 @@ export function usePartyHost(
   const [serving, setServing] = React.useState(false);
   /** The world hosted now, which the server's events reach. */
   const world = React.useRef<PartyWorld | null>(null);
+  /** The socket each player's partyInput arrives from (user to socket): the link the fair link measures. */
+  const inputSockets = React.useRef(new Map<string, string>());
   /** Read at each measure, so turning the fair link off starts no new world. */
   const fair = React.useRef(fairLink);
   const lost = React.useRef(onLost);
@@ -103,12 +106,16 @@ export function usePartyHost(
     if (player.worldId === worldId) world.current?.play(player.id, player.name);
   });
   qd.gameService.partyPlayerLeft.useEvent((left) => {
-    if (left.worldId === worldId) world.current?.leave(left.id);
+    if (left.worldId !== worldId) return;
+    inputSockets.current.delete(left.id);
+    world.current?.leave(left.id);
   });
 
   React.useEffect(() => {
     if (worldId === null || userId === null) return undefined;
     const room = partyRoom(worldId);
+    const sockets = inputSockets.current;
+    sockets.clear();
     let host: Host<typeof gameContract> | undefined;
     const party = new PartyWorld({
       emit: {
@@ -119,7 +126,12 @@ export function usePartyHost(
     // each message is that player's word: the sim steers only the snake of
     // the user the server named for the link
     const served = defineHost(gameContract, {
-      channels: { partyInput: (payload, { peer }) => party.input(peer.userId, payload.frames) },
+      channels: {
+        partyInput: (payload, { peer }) => {
+          sockets.set(peer.userId, peer.socketId);
+          party.input(peer.userId, payload.frames);
+        },
+      },
       streams: {
         partyWorld: { seed: () => [party.keyframe()] },
         partyEvents: { seed: () => party.seedEvents() },
@@ -149,7 +161,10 @@ export function usePartyHost(
     });
     const measure = window.setInterval(() => {
       if (host === undefined) return;
-      const measured = settleFairLink(host.peers, userId, fair.current);
+      const measured = settleFairLink(host.peers, userId, {
+        fair: fair.current,
+        inputSockets: sockets,
+      });
       party.setLinks({ ...measured.rttMs }, measured.fairLinkMs);
     }, FAIR_LINK_EVERY_MS);
     return () => {

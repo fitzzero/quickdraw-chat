@@ -148,7 +148,7 @@ export interface PartySpec {
   /**
    * The fair link, as the host's page sets it (settleFairLink, every
    * FAIR_LINK_EVERY_MS): the host's own user's link lags by the other
-   * players' median one-way trip. False plays with the advantage it removes.
+   * players' median one-way trip, with their median jitter. False plays with the advantage it removes.
    */
   fairLink: boolean;
 }

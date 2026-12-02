@@ -1,41 +1,23 @@
 "use client";
 
 import { NextIntlClientProvider } from "next-intl";
-import { useState, createContext, useContext } from "react";
 import enMessages from "../messages/en.json";
 
-const messages = { en: enMessages };
-type Locale = keyof typeof messages;
-
-// oxlint-disable-next-line typescript/no-empty-function
-const noop = () => {};
-
-const LocaleContext = createContext<{
-  locale: Locale;
-  setLocale: (locale: Locale) => void;
-}>({ locale: "en", setLocale: noop });
-
-export function useLocale() {
-  return useContext(LocaleContext);
-}
-
-export function IntlProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(() => {
-    if (typeof window === "undefined") return "en";
-    const stored = localStorage.getItem("locale") as Locale | null;
-    return stored && messages[stored] ? stored : "en";
-  });
-
-  const setLocale = (newLocale: Locale) => {
-    setLocaleState(newLocale);
-    localStorage.setItem("locale", newLocale);
-  };
-
+/**
+ * The app's translations (next-intl), in English, the one locale the
+ * template ships. A fork that adds a language adds its messages here, and a
+ * way for a user to pick it. Its date formatting runs in UTC, the same on
+ * the server and in every browser: without a time zone next-intl falls back
+ * to the runtime's, and logs ENVIRONMENT_FALLBACK.
+ */
+export function IntlProvider({
+  children,
+}: {
+  readonly children: React.ReactNode;
+}): React.ReactElement {
   return (
-    <LocaleContext.Provider value={{ locale, setLocale }}>
-      <NextIntlClientProvider locale={locale} messages={messages[locale]}>
-        {children}
-      </NextIntlClientProvider>
-    </LocaleContext.Provider>
+    <NextIntlClientProvider locale="en" timeZone="UTC" messages={enMessages}>
+      {children}
+    </NextIntlClientProvider>
   );
 }

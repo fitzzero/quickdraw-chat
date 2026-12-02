@@ -27,21 +27,26 @@ independent form `est += (target − est) * (1 − exp(−dt/τ))` with τ=0.3s.
 - Result: `jerkRms` 1293→1129 (−12.7%) on fps-varying-3p; other scenarios
   sub-floor. See the 2026-08-01 LEDGER entry.
 
-## 2. Snapshot send-timestamp + offset estimation
+## 2. Snapshot send-timestamp + offset estimation — SHIPPED
 
-`WorldSnapshot` carries only `tick`. The client cannot distinguish "snapshot
-late because network" from "server tick drifted"; the estimator conflates
-them. Adding server send time enables a proper offset+RTT filter (NTP-style,
-min-over-window) instead of nudging toward the freshest tick.
+Resolved 2026-08-01 and recorded KEPT in `LEDGER.md` (the entry "H2+H3b:
+Send-timestamp clock sync + graceful stall recovery"). Kept here for the
+record; do not pick it up again.
 
-- Change: add `t` (epoch ms, quantized) to `WorldSnapshot`; client estimates
-  offset via exponential min-filter; world clock derives from offset, not
-  arrival nudges.
-- Files: `packages/shared/src/types/game.ts`, `world.ts buildSnaps` (loop
-  stamps it), bot interpolation/clock, then GDScript.
-- Confirm: `remoteVsRemotePx` ↓ under jitter/bursty; interArrival spikes stop
-  propagating into rendered motion (`jerkRms` ↓ in bursty-3p).
-- Wire: +~8 bytes/snapshot. Cheap.
+`WorldSnapshot` used to carry only `tick`, so the client's estimator could
+not tell a snapshot the network delayed from a server tick that drifted.
+Each snapshot now carries its send time (`t`, which `GameLoop` stamps as it
+emits), and the world clock anchors on the minimum of arrival minus send
+time over the last 4 s and runs on the client's own clock between
+snapshots, so arrival jitter no longer moves the render timeline. It
+shipped in the bots and, the same day, in the Godot client's GDScript (the
+LEDGER's "Iteration 3"), which PR #70 deleted: the clock is now
+`world-clock.ts` in `packages/shared/src/game/client/`, under the
+`GameClientCore` the web page and the bench bots both run.
+
+- Result: `remoteVsRemotePx` p95 −91…−99% on all five scenarios (bursty-3p
+  12.65→1.06 px), `jerkRms` −19…−42%, `renderLatencyMs` −12…−15%. See the
+  2026-08-01 LEDGER entry.
 
 ## 3. Adaptive interpolation delay — SHIPPED
 
@@ -186,7 +191,7 @@ world today (direction and boost have no windup); applies the day a fork
 adds abilities. Measure with ownVsRemotePx around the action and a new
 actionLandedLateMs (the actor's expected landing tick against the server's).
 
-## 9. A fair link with the players' jitter
+## 9. A fair link with the players' jitter — SHIPPED
 
 A party's fair link lags the host's own user's links by the players' median
 one-way trip, with no jitter (`settleFairLink`, `setLag({ ms })`). The host's
@@ -197,6 +202,27 @@ too (`setLag({ ms, jitter })`, the jitter from each link's clock), so its
 playback delay matches theirs. Measure with `party-3p-lossy`: the host's
 own user's renderLatencyMs against the players', and remoteVsRemotePx p95
 (8.4 px, against 3.0 px when the host's own user has a player's link).
+
+Shipped 2026-12-02 (LEDGER.md): the host's links get `jitter` three times
+the players' median clock jitter (a clock's jitter is a round trip's mean
+deviation, and two uniform waits of 0 to j stray j / 3), with the mean
+kept at the median one-way trip; each player is measured on its
+`partyInput` link. The host's renderLatencyMs toward the others moved
+135 → 140 ms, not to the players' 155–160: most of the players' buffer is
+the 5% snapshot loss of their links, not their jitter (#9b).
+
+## 9b. A fair link with the players' loss
+
+After #9 the host's own user still plays the others back 15–20 ms sooner
+than its players (`party-3p-lossy`: 140 ms against 155–160 ms). A player's
+playback delay covers mean + 3σ of the gaps between snapshots, and a lost
+snapshot (5% of `fast` there) is a 100 ms gap: about 11 ms of σ, against
+6 ms for 15 ms of jitter. Lag the host's links with the players' loss too
+(`setLag({ loss })`, measured from the gaps in each player's input seqs,
+since a link's clock does not see loss). The host's input then loses
+frames as its players' do (the redundancy covers them) and its snapshots
+gap as theirs do. Measure as #9; the trade is the host's own smoothness
+(gapRate 0 → 5%).
 
 ## 10. Remotes at the present: dead reckoning to the world clock — MEASURED
 

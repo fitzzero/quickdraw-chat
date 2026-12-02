@@ -58,8 +58,10 @@ function FieldView({
     return <Typography color="text.secondary">{t("notSet")}</Typography>;
   }
   switch (field.type) {
-    case "boolean":
-      return <Typography variant="body2">{value ? t("yes") : t("no")}</Typography>;
+    case "boolean": {
+      const yes = Boolean(value);
+      return <Typography variant="body2">{yes ? t("yes") : t("no")}</Typography>;
+    }
     case "date":
       return (
         <Typography variant="body2">
@@ -83,6 +85,10 @@ function FieldView({
           {toDisplayString(value, true)}
         </Typography>
       );
+    case "enum":
+    case "number":
+    case "relation":
+    case "string":
     default:
       return <Typography variant="body2">{toDisplayString(value)}</Typography>;
   }
@@ -164,6 +170,9 @@ function FieldInput({
           }}
         />
       );
+    case "date":
+    case "relation":
+    case "string":
     default:
       return (
         <TextField

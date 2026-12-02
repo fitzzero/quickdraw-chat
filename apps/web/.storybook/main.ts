@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { StorybookConfig } from "@storybook/nextjs-vite";
+import type { Alias, AliasOptions } from "vite";
 
 const req = createRequire(import.meta.url);
 
@@ -12,11 +13,19 @@ function getAbsolutePath(value: string): string {
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
+/**
+ * Whether vite's aliases are its list form. Array.isArray's own guard
+ * (any[]) misses a readonly list, and would leave both forms untyped.
+ */
+function isAliasList(alias: AliasOptions | undefined): alias is readonly Alias[] {
+  return Array.isArray(alias);
+}
+
 const config: StorybookConfig = {
   stories: ["../src/**/*.stories.tsx", "../src/stories/**/*.mdx"],
   addons: [getAbsolutePath("@storybook/addon-docs"), getAbsolutePath("@storybook/addon-a11y")],
   framework: {
-    name: getAbsolutePath("@storybook/nextjs-vite") as "@storybook/nextjs-vite",
+    name: getAbsolutePath("@storybook/nextjs-vite"),
     options: {},
   },
   staticDirs: ["../public"],
@@ -35,7 +44,7 @@ const config: StorybookConfig = {
     // no server; stories set what the hooks show (see that file), and the
     // real useQuickdraw() reads the mock's session under qd.$Provider.
     const existing = viteConfig.resolve?.alias;
-    const aliases = Array.isArray(existing)
+    const aliases = isAliasList(existing)
       ? existing
       : Object.entries(existing ?? {}).map(([find, replacement]) => ({ find, replacement }));
     viteConfig.resolve = {

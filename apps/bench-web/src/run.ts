@@ -39,6 +39,7 @@ import type {
   RunTraces,
   Scenario,
   Scorecard,
+  ServerTick,
   ServerTrace,
 } from "@project/bench";
 import { sleep, startMouseWander } from "./wander.js";
@@ -72,7 +73,7 @@ interface BenchClient {
  * page from before a field existed leaves it out: a correction's ack `a`,
  * a renderer sample's `frameWorkMs`.
  */
-interface TelemetryBatch {
+export interface TelemetryBatch {
   frames?: { t: number; e: Record<string, [number, number]> }[];
   snapshots?: { t: number; tick: number }[];
   inputs?: { seq: number; t: number }[];
@@ -183,6 +184,72 @@ async function assertWebServer(webUrl: string): Promise<void> {
   }
 }
 
+// What the standalone server hands back (apps/api/src/bench/standalone.ts):
+// its READY line's clients, and the ground-truth trace it writes at the end
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isNumber(value: unknown): value is number {
+  return typeof value === "number";
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+function isListOf<T>(value: unknown, isEntry: (entry: unknown) => entry is T): value is T[] {
+  return Array.isArray(value) && value.every((entry) => isEntry(entry));
+}
+
+function isBenchClient(value: unknown): value is BenchClient {
+  return isObject(value) && isString(value.name) && isString(value.userId) && isNumber(value.port);
+}
+
+function isTickPlayer(value: unknown): value is ServerTick["players"][number] {
+  return (
+    isObject(value) &&
+    isString(value.id) &&
+    isNumber(value.x) &&
+    isNumber(value.y) &&
+    (value.ack === undefined || isNumber(value.ack))
+  );
+}
+
+function isTickInput(value: unknown): value is ServerTick["inputs"][number] {
+  return isObject(value) && isString(value.id) && isNumber(value.stepped) && isNumber(value.depth);
+}
+
+function isServerTick(value: unknown): value is ServerTick {
+  return (
+    isObject(value) &&
+    isNumber(value.tick) &&
+    isNumber(value.tWall) &&
+    isNumber(value.tickDurMs) &&
+    isNumber(value.snapshotBytes) &&
+    isListOf(value.players, isTickPlayer) &&
+    isListOf(value.inputs, isTickInput)
+  );
+}
+
+function isDeath(value: unknown): value is ServerTrace["deaths"][number] {
+  return isObject(value) && isNumber(value.tick) && isNumber(value.tWall) && isString(value.id);
+}
+
+function isFoodAt(value: unknown): value is NonNullable<ServerTrace["food"]>[number] {
+  return isObject(value) && isNumber(value.tick) && isListOf(value.ids, isString);
+}
+
+function isServerTrace(value: unknown): value is ServerTrace {
+  return (
+    isObject(value) &&
+    isListOf(value.ticks, isServerTick) &&
+    isListOf(value.deaths, isDeath) &&
+    (value.food === undefined || isListOf(value.food, isFoodAt))
+  );
+}
+
 function startStandalone(
   scenario: Scenario,
   traceOut: string,
@@ -191,7 +258,7 @@ function startStandalone(
   clients: BenchClient[];
 }> {
   return new Promise((resolveReady, reject) => {
-    const child = spawn(
+    const child: ChildProcess = spawn(
       "bunx",
       ["tsx", "src/bench/standalone.ts", "--scenario", scenario.name, "--trace-out", traceOut],
       { cwd: API_DIR, stdio: ["pipe", "pipe", "inherit"] },
@@ -200,15 +267,21 @@ function startStandalone(
       reject(new Error("bench server: no stdout pipe"));
       return;
     }
-    const timeout = setTimeout(() => reject(new Error("bench server: READY timeout")), 120_000);
+    const timeout = setTimeout(() => {
+      reject(new Error("bench server: READY timeout"));
+    }, 120_000);
     createInterface({ input: child.stdout }).on("line", (line) => {
       if (line.startsWith("READY ")) {
         clearTimeout(timeout);
-        const info = JSON.parse(line.slice("READY ".length)) as { clients: BenchClient[] };
-        resolveReady({ child, clients: info.clients });
+        const info: unknown = JSON.parse(line.slice("READY ".length));
+        const clients = isObject(info) ? info.clients : undefined;
+        if (isListOf(clients, isBenchClient)) resolveReady({ child, clients });
+        else reject(new Error(`bench server: no clients on its READY line: ${line}`));
       }
     });
-    child.once("exit", (code) => reject(new Error(`bench server exited early (${code})`)));
+    child.once("exit", (code) => {
+      reject(new Error(`bench server exited early (${code})`));
+    });
   });
 }
 
@@ -284,8 +357,8 @@ function ingestBatches(record: PageRecord, batches: TelemetryBatch[]): void {
   }
 }
 
-async function drainPage(page: Page): Promise<TelemetryBatch[]> {
-  return (await page.evaluate(() => window.QuickdrawBench?.drain() ?? [])) as TelemetryBatch[];
+function drainPage(page: Page): Promise<TelemetryBatch[]> {
+  return page.evaluate(() => window.QuickdrawBench?.drain() ?? []);
 }
 
 function gitMeta(): { gitCommit: string; branch: string } {
@@ -377,13 +450,16 @@ async function runOnce(scenario: Scenario, gpu: Gpu, args: CliArgs): Promise<Sco
     child.stdin?.write("stop\n");
     if (child.exitCode === null) {
       await new Promise<void>((r) => {
-        child.once("exit", () => r());
+        child.once("exit", () => {
+          r();
+        });
         setTimeout(r, 10_000);
       });
     }
   }
 
-  const server = JSON.parse(readFileSync(traceOut, "utf8")) as ServerTrace;
+  const server: unknown = JSON.parse(readFileSync(traceOut, "utf8"));
+  if (!isServerTrace(server)) throw new Error(`bench server: no server trace in ${traceOut}`);
   const pageTraces = Array.from(records.values(), ({ trace, arrivals }) => {
     // the input round trip: each send against the acks of the page's own snapshots
     ackInputs(trace.inputs, arrivals);

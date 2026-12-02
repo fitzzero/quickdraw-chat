@@ -7,7 +7,7 @@ import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
 import GitHubIcon from "@mui/icons-material/GitHub";
 import { useTranslations } from "next-intl";
 import { useIsMobile } from "../../hooks";
-import { useLayout } from "../../providers";
+import { useLayout } from "../../providers/LayoutProvider";
 import { GITHUB_URL } from "../../lib/site";
 import { Logo } from "../common/Logo";
 import { Breadcrumbs } from "./Breadcrumbs";
@@ -75,7 +75,7 @@ export function AppBar(): React.ReactElement {
         </Tooltip>
 
         {/* Mobile: Right sidebar toggle (only if page has right sidebar) */}
-        {isMobile && rightSidebar && (
+        {isMobile && Boolean(rightSidebar) && (
           <IconButton edge="end" onClick={handleOpenRightDrawer}>
             <HelpOutlineIcon />
           </IconButton>

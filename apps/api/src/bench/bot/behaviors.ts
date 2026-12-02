@@ -5,10 +5,9 @@
  * runs of the same scenario seed.
  */
 
-import type { BehaviorKind } from "@project/bench";
-import type { Rng } from "@project/bench";
+import type { BehaviorKind, Rng } from "@project/bench";
 
-export interface BehaviorCtx {
+interface BehaviorCtx {
   /** seconds since the bot spawned */
   tSec: number;
   selfX: number;

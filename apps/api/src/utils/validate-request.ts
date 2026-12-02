@@ -1,9 +1,14 @@
-import type { Response } from "express";
 import { z, type ZodType } from "zod";
 
 export { z };
 
-export type RequestSource = "body" | "query" | "params" | "headers";
+/** Where a request carries the payload, named in a refusal's message. */
+type RequestSource = "body" | "query" | "params" | "headers";
+
+/** What a refusal is sent through: Express's response, or anything with its status and json. */
+interface JsonResponse {
+  status(code: number): { json(body: unknown): unknown };
+}
 
 /**
  * Validate a request payload against a Zod schema. Responds 400 with field
@@ -15,7 +20,7 @@ export type RequestSource = "body" | "query" | "params" | "headers";
 export function validateRequest<Output>(
   schema: ZodType<Output>,
   source: unknown,
-  res: Response,
+  res: JsonResponse,
   location: RequestSource = "body",
 ): Output | undefined {
   const parsed = schema.safeParse(source);

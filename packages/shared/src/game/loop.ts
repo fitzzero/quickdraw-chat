@@ -72,7 +72,9 @@ export class GameLoop {
     this.running = true;
     this.nextTickAt = performance.now();
     this.scheduleTick();
-    this.leaderboardTimer = setInterval(() => this.emitLeaderboard(), LEADERBOARD_INTERVAL_MS);
+    this.leaderboardTimer = setInterval(() => {
+      this.emitLeaderboard();
+    }, LEADERBOARD_INTERVAL_MS);
     // Timers must not keep a draining process alive
     this.leaderboardTimer.unref?.();
   }
@@ -152,6 +154,6 @@ export class GameLoop {
 
   /** Freeze the sim (NPCs included) only when nobody plays AND nobody watches. */
   private isIdle(): boolean {
-    return this.deps.sim.humanCount() === 0 && !this.deps.hasAudience?.();
+    return this.deps.sim.humanCount() === 0 && this.deps.hasAudience?.() !== true;
   }
 }

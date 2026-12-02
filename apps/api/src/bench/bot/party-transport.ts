@@ -11,7 +11,6 @@
 
 import type { PeerLink } from "@fitzzero/quickdraw-core/client/core";
 import type {
-  GameDeathEvent,
   GameInput,
   GameJoin,
   GameTransport,
@@ -19,9 +18,10 @@ import type {
   PlayerSnap,
   WorldSnapshot,
 } from "@project/shared";
+import { isGameDeathEvent, isWorldSnapshot } from "@project/shared";
 
 /** What a bot's end sends the host: one input message, or an ask for the world now. */
-export type ToHost = { frames: GameInput[] } | { want: "keyframe" };
+type ToHost = { frames: GameInput[] } | { want: "keyframe" };
 
 /** What the host sends a bot's end on `rel` when asked: the world now. */
 export interface KeyframeReply {
@@ -68,7 +68,9 @@ export class PartyTransport implements GameTransport {
   public async start(wire: GameWire, spectator: boolean): Promise<GameJoin> {
     // One host for the run: its ticks start once, as one server's
     wire.follow("party-host");
-    this.end.on("message", (data) => this.onMessage(wire, data));
+    this.end.on("message", (data) => {
+      this.onMessage(wire, data);
+    });
     await opened(this.end);
     // The feed's seed first, as a subscribe answers it: the food now
     await this.requestKeyframe();
@@ -84,14 +86,15 @@ export class PartyTransport implements GameTransport {
   private onMessage(wire: GameWire, data: unknown): void {
     if (!isObject(data)) return;
     if ("keyframe" in data) {
-      wire.keyframe((data as unknown as KeyframeReply).keyframe);
+      const { keyframe } = data;
+      if (isWorldSnapshot(keyframe)) wire.keyframe(keyframe);
       for (const resolve of this.keyframes.splice(0)) resolve();
     } else if (data.kind === "death") {
-      wire.death(data as unknown as GameDeathEvent);
+      if (isGameDeathEvent(data)) wire.death(data);
     } else if (data.kind === "left" && typeof data.id === "string") {
       wire.left(data.id);
-    } else if (typeof data.tick === "number" && Array.isArray(data.players)) {
-      wire.snapshot(data as unknown as WorldSnapshot);
+    } else if (isWorldSnapshot(data)) {
+      wire.snapshot(data);
     }
   }
 

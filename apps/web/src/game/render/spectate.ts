@@ -6,9 +6,9 @@
  */
 
 /** How fast the camera pans toward its target (per second). */
-export const SPECTATE_PAN_SPEED = 1.2;
+const SPECTATE_PAN_SPEED = 1.2;
 /** Stickiness toward the current focus snake, so the camera commits to a subject. */
-export const SPECTATE_FOCUS_BONUS = 1.35;
+const SPECTATE_FOCUS_BONUS = 1.35;
 
 interface Point {
   x: number;

@@ -122,6 +122,11 @@ export const DEFAULT_TUNABLES: GameTunables = {
   npcRespawnTicks: 60,
 };
 
+/** A key of the tunables: one DEFAULT_TUNABLES holds. */
+function isTunableKey(key: string): key is keyof GameTunables {
+  return Object.hasOwn(DEFAULT_TUNABLES, key);
+}
+
 export function isNpcId(id: string): boolean {
   return id.startsWith(NPC_ID_PREFIX);
 }
@@ -260,7 +265,8 @@ export class GameWorldSim {
    * drift until players reload. Server-authoritative correction absorbs it.
    */
   public applyTunables(partial: Partial<GameTunables>): void {
-    for (const key of Object.keys(DEFAULT_TUNABLES) as (keyof GameTunables)[]) {
+    for (const key of Object.keys(DEFAULT_TUNABLES)) {
+      if (!isTunableKey(key)) continue;
       const value = partial[key];
       // Non-negative finite numbers only (zero is legitimate, e.g. initialFood)
       if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
@@ -582,8 +588,9 @@ export class GameWorldSim {
   private dropDeathFood(snake: SnakeState, foodSpawned: FoodDTO[]): void {
     for (let i = 0; i < snake.path.length; i += this.tunables.deathFoodEvery) {
       if (this.food.size >= this.tunables.maxFood) break;
-      const p = snake.path[i];
-      if (!p) continue;
+      // a fractional deathFoodEvery (a tunable) lands between samples, on none
+      const p: Vec | undefined = snake.path[i];
+      if (p === undefined) continue;
       foodSpawned.push(this.spawnFood({ x: p.x, y: p.y, v: 2 }));
     }
   }

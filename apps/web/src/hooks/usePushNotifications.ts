@@ -5,8 +5,17 @@ import { qd } from "../lib/quickdraw";
 // Non-secret by design — safe to inline into the client bundle.
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
+/**
+ * What this hook uses of the service worker's registration. Typed here:
+ * the type-aware lint reads ServiceWorkerRegistration's `pushManager`
+ * (lib.dom declares it on PushManagerAttribute) as `any`.
+ */
+interface PushRegistration {
+  readonly pushManager: PushManager;
+}
+
 /** Web Push applicationServerKey wants the VAPID key as raw bytes. */
-function urlBase64ToUint8Array(base64String: string): Uint8Array {
+function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
   const rawData = atob(base64);
@@ -47,12 +56,13 @@ export function usePushNotifications(): UsePushNotificationsResult {
       "Notification" in window &&
       "PushManager" in window &&
       "serviceWorker" in navigator &&
-      !!VAPID_PUBLIC_KEY;
+      VAPID_PUBLIC_KEY !== undefined &&
+      VAPID_PUBLIC_KEY !== "";
     setSupported(isSupported);
     if (!isSupported) return;
 
     setPermission(Notification.permission);
-    void navigator.serviceWorker.ready.then((registration) =>
+    void navigator.serviceWorker.ready.then((registration: PushRegistration) =>
       registration.pushManager.getSubscription().then((sub) => {
         setIsSubscribed(!!sub);
       }),
@@ -60,25 +70,37 @@ export function usePushNotifications(): UsePushNotificationsResult {
   }, []);
 
   const subscribe = React.useCallback(async (): Promise<void> => {
-    if (!VAPID_PUBLIC_KEY || !("serviceWorker" in navigator)) return;
+    if (
+      VAPID_PUBLIC_KEY === undefined ||
+      VAPID_PUBLIC_KEY === "" ||
+      !("serviceWorker" in navigator)
+    ) {
+      return;
+    }
     setIsBusy(true);
     try {
       const result = await Notification.requestPermission();
       setPermission(result);
       if (result !== "granted") return;
 
-      const registration = await navigator.serviceWorker.ready;
+      const registration: PushRegistration = await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) as unknown as ArrayBuffer,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
       });
 
       const json = subscription.toJSON();
-      if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
-        subscribeMutation.mutate({
-          endpoint: json.endpoint,
-          keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
-        });
+      const p256dh = json.keys?.p256dh;
+      const auth = json.keys?.auth;
+      if (
+        json.endpoint !== undefined &&
+        json.endpoint !== "" &&
+        p256dh !== undefined &&
+        p256dh !== "" &&
+        auth !== undefined &&
+        auth !== ""
+      ) {
+        subscribeMutation.mutate({ endpoint: json.endpoint, keys: { p256dh, auth } });
         setIsSubscribed(true);
       }
     } finally {
@@ -90,7 +112,7 @@ export function usePushNotifications(): UsePushNotificationsResult {
     if (!("serviceWorker" in navigator)) return;
     setIsBusy(true);
     try {
-      const registration = await navigator.serviceWorker.ready;
+      const registration: PushRegistration = await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.getSubscription();
       if (subscription) {
         const endpoint = subscription.endpoint;

@@ -109,7 +109,7 @@ export function MessageList({
   const newest = lastFailed === undefined ? lastMessageId : `failed:${lastFailed.key}`;
   React.useEffect(() => {
     const list = listRef.current;
-    if (list && newest) {
+    if (list && newest !== undefined && newest !== "") {
       list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
     }
   }, [newest]);

@@ -44,7 +44,7 @@ const postMessageSchema = z.object({
  * the column is: handlers return database rows for this entity, and a
  * narrower type than the column's would refuse them.
  */
-export const messageSchema = z.object({
+const messageSchema = z.object({
   id: z.string(),
   chatId: z.string(),
   userId: z.string(),
@@ -54,7 +54,7 @@ export const messageSchema = z.object({
 });
 
 /** A message with its author's public profile: what a chat's history shows. */
-export const messageWithAuthorSchema = messageSchema.extend({
+const messageWithAuthorSchema = messageSchema.extend({
   user: publicProfileSchema,
 });
 

@@ -52,6 +52,25 @@ interface DiscordUser {
   verified?: boolean;
 }
 
+/** Discord's answer to the token exchange, as the sign-in reads it (OAuthTokenResponse). */
+const tokenResponseSchema = z.object({
+  access_token: z.string(),
+  token_type: z.string(),
+  expires_in: z.number().optional(),
+  refresh_token: z.string().optional(),
+  scope: z.string().optional(),
+});
+
+/** Discord's user (`/users/@me`), as the sign-in reads it (DiscordUser). */
+const discordUserSchema = z.object({
+  id: z.string(),
+  username: z.string(),
+  global_name: z.string().nullish(),
+  avatar: z.string().nullish(),
+  email: z.string().nullish(),
+  verified: z.boolean().optional(),
+});
+
 export interface DiscordActivityDeps {
   /** Where sessions are stored and the secret their JWTs are signed with: the auth routes'. */
   keys: SessionKeys;
@@ -77,7 +96,7 @@ async function defaultExchangeCode(code: string): Promise<OAuthTokenResponse> {
   if (!response.ok) {
     throw new Error(`Discord token exchange failed (${response.status})`);
   }
-  return (await response.json()) as OAuthTokenResponse;
+  return tokenResponseSchema.parse(await response.json());
 }
 
 async function defaultFetchDiscordUser(accessToken: string): Promise<DiscordUser> {
@@ -87,7 +106,7 @@ async function defaultFetchDiscordUser(accessToken: string): Promise<DiscordUser
   if (!response.ok) {
     throw new Error(`Discord user fetch failed (${response.status})`);
   }
-  return (await response.json()) as DiscordUser;
+  return discordUserSchema.parse(await response.json());
 }
 
 export function registerDiscordActivityRoutes(app: Express, deps: DiscordActivityDeps): void {
@@ -96,7 +115,12 @@ export function registerDiscordActivityRoutes(app: Express, deps: DiscordActivit
 
   app.post("/auth/discord/activity", (req: Request, res: Response) => {
     void (async () => {
-      if (!process.env.DISCORD_CLIENT_ID || !process.env.DISCORD_CLIENT_SECRET) {
+      if (
+        process.env.DISCORD_CLIENT_ID === undefined ||
+        process.env.DISCORD_CLIENT_ID === "" ||
+        process.env.DISCORD_CLIENT_SECRET === undefined ||
+        process.env.DISCORD_CLIENT_SECRET === ""
+      ) {
         res.status(501).json({ error: "Discord OAuth is not configured" });
         return;
       }
@@ -117,9 +141,12 @@ export function registerDiscordActivityRoutes(app: Express, deps: DiscordActivit
               email: discordUser.email ?? null,
               emailVerified: discordUser.verified === true,
               name: discordUser.global_name ?? discordUser.username,
-              image: discordUser.avatar
-                ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png`
-                : null,
+              image:
+                discordUser.avatar !== undefined &&
+                discordUser.avatar !== null &&
+                discordUser.avatar !== ""
+                  ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png`
+                  : null,
               tokens,
             },
             "discord",

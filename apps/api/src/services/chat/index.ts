@@ -5,10 +5,21 @@ import {
   type BaseContext,
   type Principal,
   type RoomLeaveHandler,
+  // ── quickdraw-game:start ──
+  type Presence,
+  type ServerRooms,
+  // ── quickdraw-game:end ──
 } from "@fitzzero/quickdraw-core/server";
 import type { TrackedTransaction } from "@fitzzero/quickdraw-core/prisma";
 import type { PrismaClient } from "@project/db";
-import { chatContract } from "@project/shared";
+import {
+  chatContract,
+  // ── quickdraw-game:start ──
+  PARTY_WORLD_KIND,
+  gameContract,
+  partyRoom,
+  // ── quickdraw-game:end ──
+} from "@project/shared";
 import type { db as appDb } from "../../db.js";
 import { qd } from "../../quickdraw.js";
 import {
@@ -17,12 +28,12 @@ import {
   isForeignKeyFailure,
   listMembers,
   type MembershipChange,
+  // ── quickdraw-game:start ──
+  joinChat,
+  // ── quickdraw-game:end ──
 } from "./membership.js";
-// ── quickdraw-game:start ──
-import type { Presence } from "@fitzzero/quickdraw-core/server";
-import { PARTY_WORLD_KIND, gameContract, partyRoom } from "@project/shared";
-import { joinChat } from "./membership.js";
-// ── quickdraw-game:end ──
+// A user's delete removes the chats only they are left in, as a chat's delete does
+export { deleteChatRows } from "./membership.js";
 
 type Db = typeof appDb;
 
@@ -115,6 +126,44 @@ async function membersChanged(
   });
 }
 
+// ── quickdraw-game:start ──
+/** The most memberships `emptyChats` takes out of roster rooms at once. */
+const MAX_EMPTIED_MEMBERS = 1_000;
+
+/**
+ * Takes every member out of chats (an ended party's): their memberships go
+ * and each chat counts none, in one transaction through the tracked client,
+ * so each member's `myChats` list drops the chat and their access to it
+ * ends at once. Then each one leaves the chat's roster room, on every node,
+ * unless `rooms` is `null` (a boot before `createServer`: no dispatcher to
+ * leave through, and no socket in any room). The chats and their messages
+ * stay until their world's row goes (`deleteExpiredParties`, in the game
+ * service).
+ */
+export async function emptyChats(
+  db: Db,
+  rooms: ServerRooms | null,
+  chatIds: readonly string[],
+): Promise<void> {
+  if (chatIds.length === 0) return;
+  const where = { chatId: { in: [...chatIds] } };
+  const emptied = await db.$transaction(async (tx) => {
+    const rows = await tx.chatMember.findMany({
+      where,
+      select: { chatId: true, userId: true },
+      take: MAX_EMPTIED_MEMBERS,
+    });
+    await tx.chatMember.deleteMany({ where });
+    await tx.chat.updateMany({ where: { id: { in: [...chatIds] } }, data: { memberCount: 0 } });
+    return rows;
+  });
+  if (rooms === null) return;
+  await Promise.all(
+    emptied.map(({ chatId, userId }) => rooms.leave(rosterRoom(chatId), { userId })),
+  );
+}
+// ── quickdraw-game:end ──
+
 /**
  * Changes a chat's members under the sharing kit's rules (`changeMembership`
  * in `membership.ts`: nobody gives above their own level, only an Admin
@@ -146,7 +195,7 @@ const CHAT_DELETE_TIMEOUT_MS = 20_000;
 const chatAdmin = admin.handlers(chatContract, {
   displayName: "Chats",
   prepare: async (call, _ctx, db: TrackedTransaction<PrismaClient>) => {
-    if (call.method === "adminDelete") await deleteChatRows(db, call.id);
+    if (call.method === "adminDelete") await deleteChatRows(db, [call.id]);
   },
   transaction: { timeoutMs: CHAT_DELETE_TIMEOUT_MS },
 });
@@ -216,7 +265,7 @@ export const chatService = qd.defineService(chatContract, {
       handler: async ({ input, db }) => {
         await db.$transaction(
           async (tx) => {
-            await deleteChatRows(tx, input.id);
+            await deleteChatRows(tx, [input.id]);
             await tx.chat.delete({ where: { id: input.id }, select: { id: true } });
           },
           { timeout: CHAT_DELETE_TIMEOUT_MS },

@@ -130,7 +130,7 @@ describe("sessions on sockets", () => {
 describe("HTTP calls (POST /qd) with the session cookie", () => {
   /** `userService.getMe` over HTTP with the session cookie (`session` over plain HTTP) and `headers`. */
   async function getMe(token: string, headers: Record<string, string> = {}): Promise<Response> {
-    return await fetch(`${app.url}/qd/userService/getMe`, {
+    return fetch(`${app.url}/qd/userService/getMe`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: `session=${token}`, ...headers },
       body: "{}",
@@ -481,8 +481,14 @@ describe("the production allow-list on the sign-in routes and cookie sockets", (
 describe("GET /auth/providers: what the login page offers, as the API configures the kit", () => {
   const GOOGLE = { GOOGLE_CLIENT_ID: "google-id", GOOGLE_CLIENT_SECRET: "google-secret" };
   const DISCORD = { DISCORD_CLIENT_ID: "discord-id", DISCORD_CLIENT_SECRET: "discord-secret" };
+  const GITHUB = { GITHUB_CLIENT_ID: "github-id", GITHUB_CLIENT_SECRET: "github-secret" };
   /** What decides the sign-ins: unset unless a test sets it. */
-  const SIGN_IN_VARIABLES = [...Object.keys(GOOGLE), ...Object.keys(DISCORD), "ENABLE_MOCK_OAUTH"];
+  const SIGN_IN_VARIABLES = [
+    ...Object.keys(GOOGLE),
+    ...Object.keys(DISCORD),
+    ...Object.keys(GITHUB),
+    "ENABLE_MOCK_OAUTH",
+  ];
 
   let api: { url: string; close: () => Promise<void> } | undefined;
 
@@ -507,7 +513,9 @@ describe("GET /auth/providers: what the login page offers, as the API configures
       close: async () => {
         server.closeAllConnections();
         await new Promise<void>((resolve) => {
-          server.close(() => resolve());
+          server.close(() => {
+            resolve();
+          });
         });
       },
     };
@@ -519,7 +527,7 @@ describe("GET /auth/providers: what the login page offers, as the API configures
     const response = await fetch(`${url}/auth/providers`);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    return await response.json();
+    return response.json();
   }
 
   /** What the routes answer a sign-in started with `provider`: 302 to it, or 404. */
@@ -528,7 +536,7 @@ describe("GET /auth/providers: what the login page offers, as the API configures
     return response.status;
   }
 
-  it("offers the hosted dev instance's demo user (no Google or Discord credentials), and starts only it", async () => {
+  it("offers the hosted dev instance's demo user (no provider credentials), and starts only it", async () => {
     // quickdraw-dev.techtree.gg: ENABLE_MOCK_OAUTH on, no provider credentials
     const url = await serveWith({ ENABLE_MOCK_OAUTH: "true" });
     expect(await listed(url)).toEqual({
@@ -542,21 +550,23 @@ describe("GET /auth/providers: what the login page offers, as the API configures
     expect(await startStatus(url, "mock")).toBe(302);
     expect(await startStatus(url, "google")).toBe(404);
     expect(await startStatus(url, "discord")).toBe(404);
+    expect(await startStatus(url, "github")).toBe(404);
   });
 
   it("names each provider configured for its button, in the login page's order, and starts each", async () => {
-    const url = await serveWith({ ...GOOGLE, ...DISCORD, ENABLE_MOCK_OAUTH: "true" });
+    const url = await serveWith({ ...GOOGLE, ...DISCORD, ...GITHUB, ENABLE_MOCK_OAUTH: "true" });
     expect(await listed(url)).toEqual({
       providers: [
         { id: "google", name: "Google", kind: "oauth" },
         { id: "discord", name: "Discord", kind: "oauth" },
+        { id: "github", name: "GitHub", kind: "oauth" },
         { id: "mock", name: "Mock", kind: "mock" },
         // ── quickdraw-game:start ──
         { id: "guest", name: "Guest", kind: "guest" },
         // ── quickdraw-game:end ──
       ],
     });
-    for (const provider of ["google", "discord", "mock"]) {
+    for (const provider of ["google", "discord", "github", "mock"]) {
       expect(await startStatus(url, provider)).toBe(302);
     }
   });
