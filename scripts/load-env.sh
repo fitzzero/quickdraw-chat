@@ -5,6 +5,7 @@ set -euo pipefail
 #   1. Infra config (checked-in, environment-aware): .env.infra
 #   2. Secrets layer (optional): plug in your secret manager here
 #   3. Local overrides (gitignored): .env.local
+# then keeps a GitHub Codespace's forwarded ports private unless asked (4).
 #
 # Pre-existing env vars (e.g. CI) always take precedence over file layers:
 # `DATABASE_URL=... scripts/load-env.sh prisma migrate deploy` uses that
@@ -60,12 +61,6 @@ if [ "${CODESPACES:-}" = "true" ] && [ -n "${CODESPACE_NAME:-}" ]; then
   [ -z "${CLIENT_URL+x}" ]           && export CLIENT_URL="$_web"
   [ -z "${API_URL+x}" ]              && export API_URL="$_api"
   [ -z "${NEXT_PUBLIC_API_URL+x}" ]  && export NEXT_PUBLIC_API_URL="$_api"
-
-  # Ensure forwarded ports are publicly accessible (devcontainer.json visibility
-  # isn't always honored). Runs in background to avoid blocking startup.
-  if command -v gh &>/dev/null; then
-    gh codespace ports visibility "${BACKEND_PORT:-4000}:public" "${FRONTEND_PORT:-3000}:public" -c "$CODESPACE_NAME" 2>/dev/null &
-  fi
 fi
 
 set -a
@@ -79,4 +74,16 @@ set -a
 [ -f "$ROOT/.env.local" ] && . "$ROOT/.env.local"
 set +a
 eval "$_keep"
+
+# 4. A Codespace's forwarded ports stay private (its owner only): the
+# development sign-ins let anyone who reaches the API sign in as any seeded
+# user, admin included. CODESPACE_PUBLIC_PORTS=true (in .env.local) opens
+# the web app's and the API's ports to anyone with their URLs, for a browser
+# that refuses the page's calls to a private port. In the background, so
+# startup never waits on it.
+if [ "${CODESPACES:-}" = "true" ] && [ -n "${CODESPACE_NAME:-}" ] \
+  && [ "${CODESPACE_PUBLIC_PORTS:-}" = "true" ] && command -v gh &>/dev/null; then
+  gh codespace ports visibility "${BACKEND_PORT:-4000}:public" "${FRONTEND_PORT:-3000}:public" -c "$CODESPACE_NAME" 2>/dev/null &
+fi
+
 exec "$@"

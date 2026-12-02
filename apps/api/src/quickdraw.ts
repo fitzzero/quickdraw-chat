@@ -40,10 +40,15 @@ export type AppTypes = {
   readonly contracts: typeof contracts;
 };
 
-// Both kinds may call every service, unless a service or a method narrows
-// them (`kinds: ["user"]` where only a person acts: an agent acting for one
-// is refused there, whatever its grants)
-export const qd = initQuickdraw<AppTypes>({ kinds: ["user", "agent"] });
+// Both kinds may call a service that names no kinds of its own, unless a
+// service or a method narrows them (`kinds: ["user"]` where only a person
+// acts: an agent acting for one is refused there, whatever its grants).
+// A machine kind ("runner", "cluster") goes in `kinds` and stays out of
+// `defaultKinds`: every service is closed to it until one names it.
+export const qd = initQuickdraw<AppTypes>({
+  kinds: ["user", "agent"],
+  defaultKinds: ["user", "agent"],
+});
 
 /**
  * A method written in a module of its own, outside `qd.defineService`, which

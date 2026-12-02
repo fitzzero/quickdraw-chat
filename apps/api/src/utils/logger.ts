@@ -19,24 +19,35 @@ const gcpSeverity = winston.format((info) => {
   return info;
 });
 
-// MCP mode: write all logs to stderr to avoid corrupting JSON-RPC on stdout
-const isMcpMode = process.env.MCP_MODE === "true";
+/** The logger's options, from the environment as it is now. */
+function loggerOptions(): winston.LoggerOptions {
+  // MCP mode: every log to stderr, so stdout carries only the JSON-RPC
+  const transport =
+    process.env.MCP_MODE === "true"
+      ? new winston.transports.Stream({ stream: process.stderr })
+      : new winston.transports.Console();
+  return {
+    level: process.env.LOG_LEVEL ?? "info",
+    format: combine(
+      timestamp({ format: "YYYY-MM-DD HH:mm:ss" }),
+      process.env.NODE_ENV === "production"
+        ? combine(gcpSeverity(), winston.format.json())
+        : combine(colorize(), customFormat),
+    ),
+    transports: [transport],
+  };
+}
 
-// Create transport - use Stream to stderr in MCP mode for guaranteed stderr output
-const transport = isMcpMode
-  ? new winston.transports.Stream({ stream: process.stderr })
-  : new winston.transports.Console();
+export const logger = winston.createLogger(loggerOptions());
 
-export const logger = winston.createLogger({
-  level: process.env.LOG_LEVEL ?? "info",
-  format: combine(
-    timestamp({ format: "YYYY-MM-DD HH:mm:ss" }),
-    process.env.NODE_ENV === "production"
-      ? combine(gcpSeverity(), winston.format.json())
-      : combine(colorize(), customFormat),
-  ),
-  transports: [transport],
-});
+/**
+ * Reads the environment again, for a root that loads it after this module
+ * made the logger (index.ts's .env files: its imports run before its body).
+ * The child loggers write through this one, so they follow.
+ */
+export function configureLogger(): void {
+  logger.configure(loggerOptions());
+}
 
 /** Create a service-scoped child logger with a `service` field. */
 export function createServiceLogger(serviceName: string): winston.Logger {

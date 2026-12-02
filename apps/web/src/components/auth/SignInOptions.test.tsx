@@ -40,6 +40,9 @@ describe("SignInOptions", () => {
     ]);
     expect(screen.getByText("or")).toBeTruthy();
     expect(screen.getByText(/Development only/)).toBeTruthy();
+    // GitHub's button in its own colors, with its mark
+    const githubButton = screen.getByRole("button", { name: "Continue with GitHub" });
+    expect(githubButton.querySelector('[data-testid="GitHubIcon"]')).not.toBeNull();
   });
 
   it("offers the one provider served, and no other", () => {

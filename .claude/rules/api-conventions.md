@@ -81,10 +81,12 @@ webhooks. An app REST route:
 
 ## Limits and errors
 
-- The socket rate limit is `createServer`'s default: 600 events a minute per
-  socket, subscriptions, channels and cancels not counted. A
-  `[quickdraw:repeated-call]` warning means a client loop: fix the client,
-  never raise the limit.
+- The socket rate limit is `createServer`'s 600 events a minute,
+  subscriptions, channels and cancels not counted, keyed by principal
+  (`rateLimit: { keyBy: "principal", exemptKinds: ["agent"] }`): one budget
+  for a signed-in user across all their tabs, one for each anonymous socket,
+  none for an agent's socket. A `[quickdraw:repeated-call]` warning means a
+  client loop: fix the client, never raise the limit.
 - Expected failures throw `QuickdrawError` with a code (`NOT_FOUND`,
   `CONFLICT`, `VALIDATION`, ...); anything else reaches the caller as
   `INTERNAL`.

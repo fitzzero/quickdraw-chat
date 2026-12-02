@@ -35,6 +35,8 @@ name: Deploy
 #   ENCRYPTION_KEY                    - 64-char hex key for at-rest token encryption
 #   GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET   - Google OAuth app
 #   DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET - Discord OAuth app
+#   GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET   - GitHub OAuth app (optional:
+#                                               add them to deploy-api's secrets)
 #
 # Also remember (see apps/api/env.cloudrun.yaml): CLIENT_URL must point at the
 # deployed web origin or CORS/cookies will reject it; add extra origins via
@@ -189,6 +191,8 @@ jobs:
           image: ${{ env.REGISTRY }}/${{ secrets.GCP_PROJECT_ID }}/${{ env.SERVICE_NAME }}/api:${{ github.sha }}
           region: ${{ env.REGION }}
           env_vars_file: apps/api/env.cloudrun.yaml
+          # GitHub sign-in: once GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET
+          # exist in Secret Manager, add a NAME=NAME:latest line for each below
           secrets: |
             DATABASE_URL=DATABASE_URL:latest
             JWT_SECRET=JWT_SECRET:latest

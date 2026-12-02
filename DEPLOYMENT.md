@@ -40,11 +40,16 @@ NODE_ENV=production
 
 # Client (must be prefixed with NEXT_PUBLIC_, set in Vercel)
 NEXT_PUBLIC_API_URL=https://api.your-domain.com
+# The site's own origin, for social previews' absolute URLs (else the Vercel
+# project's production domain, else http://localhost:3000)
+NEXT_PUBLIC_SITE_URL=https://your-domain.com
 ```
 
 > Production hard-blocks: the API **refuses to boot** if `ENABLE_DEV_CREDENTIALS`
-> or `ENABLE_MOCK_OAUTH` is set to `true` with `NODE_ENV=production`. These are
-> dev-only flags from `.env.infra` — never set them in production environments.
+> or `ENABLE_MOCK_OAUTH` is set to `true` under any `NODE_ENV` but
+> `development` or `test` (unset included), and refuses to boot under those
+> without the settings above. These are dev-only flags from `.env.infra` —
+> never set them in production environments.
 >
 > `API_URL` is required outside production too, as soon as the web app is not
 > on the API's machine: with `CLIENT_URL` (or an `EXTRA_ALLOWED_ORIGINS` entry)
@@ -60,18 +65,20 @@ DB_POOL_MIN=5   # Min connections (default: 5)
 
 # OAuth (if using: a provider with neither value is left out, and one with
 # only its id or only its secret refuses to boot). Register
-# {API_URL}/auth/google/callback and {API_URL}/auth/discord/callback with them.
+# {API_URL}/auth/{google,discord,github}/callback with them.
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 DISCORD_CLIENT_ID=...
 DISCORD_CLIENT_SECRET=...
+GITHUB_CLIENT_ID=...
+GITHUB_CLIENT_SECRET=...
 
 # CORS / cookies
 EXTRA_ALLOWED_ORIGINS=https://staging.your-domain.com  # comma-separated
 COOKIE_DOMAIN=.your-domain.com                          # cross-subdomain sessions
 
 # Proxies in front of the API to trust for the client's IP (the rate limits)
-# and protocol: a number of hops, or true/false. Default 1 in production (and
+# and protocol: a number of hops, or false. Default 1 in production (and
 # for an https API_URL outside it); set it when more than one proxy is in front
 TRUST_PROXY=1
 
@@ -185,16 +192,18 @@ gcloud secrets add-iam-policy-binding JWT_SECRET \
 
 **GCP Secret Manager** (consumed by Cloud Run): `DATABASE_URL`, `JWT_SECRET`,
 `ENCRYPTION_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`.
+`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`; for GitHub sign-in,
+`GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` too (add them to `deploy-api`'s
+`secrets` in `deploy.yml`).
 
 ### 3. Placeholders
 
 - `.github/workflows/deploy.yml`: `SERVICE_NAME`, region (+ `CLOUD_SQL_INSTANCE` if using Cloud SQL)
 - `apps/api/env.cloudrun.yaml`: `CLIENT_URL`, `API_URL` and `ADMIN_EMAILS`
   (+ optional `EXTRA_ALLOWED_ORIGINS`, `COOKIE_DOMAIN`). The file ships the
-  template's own deploy (its domains and its admin): a fork replaces all
-  three, or its sign-ins return to the template's site and its OAuth
-  callbacks point at the template's API.
+  template's own deploy (its domains and its admin); `init-fork.sh` swaps
+  all three for `example.com` placeholders, so no fork gives the template's
+  author Admin. A fork sets its own, or its sign-ins go nowhere it owns.
 
 ### 4. Vercel
 
@@ -203,7 +212,9 @@ gcloud secrets add-iam-policy-binding JWT_SECRET \
 - Set the project **Root Directory** to `apps/web` — dashboard
   (Settings → Build & Deployment) or API; the CLI cannot set it, and builds
   fail without it (`vercel.json` lives in `apps/web`).
-- Set `NEXT_PUBLIC_API_URL` for Production to the API origin.
+- Set `NEXT_PUBLIC_API_URL` for Production to the API origin, and
+  `NEXT_PUBLIC_SITE_URL` to the web app's own origin (the social previews'
+  URLs; without it the project's production domain stands in).
   **Do not create it as a "sensitive" env var** (some `vercel env add`
   versions default to sensitive): the deploy workflow builds via
   `vercel pull → vercel build`, and `pull` cannot decrypt sensitive values —
@@ -319,12 +330,12 @@ API_URL to the API's public URL — refusing to start`. quickdraw's auth
   Unset, it is 1 for an `https:` `API_URL` (the API logs that it inferred
   it) and in production, and off otherwise (local development). Set it to
   the number of proxies in front when there are more (2 for a CDN in front
-  of a reverse proxy); a value that is not a number, `true` or `false`
-  refuses to boot.
+  of a reverse proxy); a value that is not a number or `false` refuses to
+  boot, `true` included (it would believe any client's `X-Forwarded-For`).
 - **The login page offers what the API serves**, from the auth routes
   kit's `GET /auth/providers` (`{ providers: [{ id, name, kind }] }`, the
-  sign-ins served now): Google and Discord once their client id and secret
-  are set (register `{API_URL}/auth/{provider}/callback` with each), the
+  sign-ins served now): Google, Discord and GitHub once their client id and
+  secret are set (register `{API_URL}/auth/{provider}/callback` with each), the
   demo-user picker while `ENABLE_MOCK_OAUTH=true` (never in production),
   and nothing else; with none of them it says no sign-in is configured. No
   `NEXT_PUBLIC_*` flag decides it: the page asks the running API. The list

@@ -25,8 +25,13 @@ import { pushSubscriptionSchema } from "./schemas.js";
 
 export function registerPushRoutes(app: Express, keys: SessionKeys): void {
   // requireSession answers 401 itself (403 for the cookie from another site's
-  // page); sessionOf(req) is the session it let through, a person's
-  const signedIn = requireSession(keys, { loadPrincipal: userPrincipal });
+  // page); sessionOf(req) is the session it let through, a person's. A
+  // request that names a Bearer token is decided by that token alone: a bad
+  // one answers 401, never the cookie's user
+  const signedIn = requireSession(keys, {
+    loadPrincipal: userPrincipal,
+    tokenPrecedence: "bearer-first",
+  });
   app.post("/api/push/resubscribe", signedIn, (req: Request, res: Response) => {
     void (async () => {
       const { principal } = sessionOf<AppPrincipal>(req);

@@ -190,6 +190,9 @@ export function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
  * Check if a route requires authentication
  */
 export function routeRequiresAuth(pathname: string): boolean {
+  // The admin screens are in no menu: a signed-out visitor is asked to sign in
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return true;
+
   // Check main navigation
   const navItem = findNavItemByHref(siteNavigation, pathname);
   if (navItem) return navItem.requireAuth ?? false;

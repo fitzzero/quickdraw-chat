@@ -10,8 +10,20 @@ const jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mon
 
 const TAGLINE = SITE_TAGLINE_LONG;
 
+/**
+ * The site's public origin, which makes the social previews' URLs (the
+ * OpenGraph image) absolute: NEXT_PUBLIC_SITE_URL, else the Vercel
+ * project's production domain, else this machine.
+ */
+function siteUrl(): URL {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL;
+  if (configured) return new URL(configured);
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return new URL(vercel ? `https://${vercel}` : "http://localhost:3000");
+}
+
 export const metadata: Metadata = {
-  metadataBase: new URL("https://quickdraw.techtree.gg"),
+  metadataBase: siteUrl(),
   title: "Quickdraw — Realtime Fullstack Starter",
   description: TAGLINE,
   applicationName: "Quickdraw",
@@ -57,9 +69,11 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
       <body>
-        <ErrorBoundary>
-          <Providers>{children}</Providers>
-        </ErrorBoundary>
+        {/* The boundary inside the providers: its fallback reads their
+            translations and theme */}
+        <Providers>
+          <ErrorBoundary>{children}</ErrorBoundary>
+        </Providers>
       </body>
     </html>
   );

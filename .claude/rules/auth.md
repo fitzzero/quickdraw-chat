@@ -29,10 +29,12 @@ server root (the API, the tests) signs in the same way:
   signed-out visitors can play; it answers `{ userId, name, token }` (the
   token for clients without cookies; the web uses the cookie).
   <!-- ── quickdraw-game:end ── -->
-- **Providers** (`providersFor`): `google.optional(...)` and
-  `discord.optional(...)` from the environment (nothing without
-  credentials; one of the pair alone refuses to boot), and `mock(...)` for
-  development.
+- **Providers** (`providersFor`): `google.optional(...)`,
+  `discord.optional(...)` and `github.optional(...)` from the environment
+  (nothing without credentials; one of the pair alone refuses to boot), and
+  `mock(...)` for development. GitHub's email is the address its
+  `/user/emails` lists as verified; with none verified, the user gets the
+  placeholder address (below).
 - **What is served**: the kit's `GET /auth/providers` answers
   `{ providers: [{ id, name, kind }] }`, the sign-ins the routes serve now,
   in `providersFor`'s order (the mock only while `isMockOAuthEnabled()`),
@@ -104,6 +106,12 @@ writing to the same `auth.keys.sessions` object give the list). The route reads
 the session with `sessionOf<AppPrincipal>(req)` (a person's principal,
 `kind: "user"`) and calls services as `qd.caller(principal)`, which loads
 the user's grants (`auth.loadServiceAccess`) as a socket's handshake does.
+The push renewal route also passes `tokenPrecedence: "bearer-first"`: a
+request that names a Bearer token is decided by that token alone (a bad one
+answers 401, never the cookie's user), and one without it by the cookie
+under its Origin rule. A route anyone may call takes `optionalSession`
+instead, which refuses nothing (`optionalSessionOf(req)` is `null` for an
+anonymous caller, called as `qd.caller(null)`).
 
 ## The web side
 
@@ -126,7 +134,7 @@ fails, and a notice when nothing is served.
 
 ## Adding a provider
 
-1. Add it in `providersFor`: the kit's `google`/`discord` builders, or an
+1. Add it in `providersFor`: the kit's `google`/`discord`/`github` builders, or an
    object implementing `OAuthSignInProvider` (`authorizeUrl`, `profile`, and
    a `name` for its button: without one the button shows its id).
 2. Register `{API_URL}/auth/{id}/callback` with the provider; add its client

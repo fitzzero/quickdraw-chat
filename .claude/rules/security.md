@@ -8,10 +8,10 @@ closed) is the linked `quickdraw-access.md`.
 
 - **HTTP**: helmet on the API; one allowlist of web origins for CORS, the
   sign-in's `returnTo`, cookie-authenticated sockets, HTTP calls and REST
-  routes (`requireSession`: the cookie from another site's page answers 403) (`CLIENT_URL` and `EXTRA_ALLOWED_ORIGINS`, plus localhost outside
-  production, in `auth/config.ts`; no GitHub Codespace but one those name,
-  since anyone can open one: `load-env.sh` makes a Codespace's own web app
-  `CLIENT_URL`); an
+  routes (`requireSession`: the cookie from another site's page answers 403) (`CLIENT_URL` and `EXTRA_ALLOWED_ORIGINS`, plus localhost under
+  `NODE_ENV` development or test only, in `auth/config.ts`; no GitHub
+  Codespace but one those name, since anyone can open one: `load-env.sh`
+  makes a Codespace's own web app `CLIENT_URL`); an
   explicit 100 kB JSON body limit; `trust proxy` from `TRUST_PROXY`, else
   1 in production and behind an `https:` `API_URL`, else off (the rate
   limits count the address it gives; quickdraw's own examples default to
@@ -41,8 +41,10 @@ closed) is the linked `quickdraw-access.md`.
   unless it says `rowless: true` (as `postMessage` does for the id a sender
   makes for the message it creates); every input and channel payload is checked
   against its contract's schema; the socket rate limit (600 events a minute
-  per socket), each channel's token bucket and the HTTP transport's limit
-  (`createCallLimiter()`, 300 calls a minute per IP); one socket holds at
+  for each signed-in user across all their sockets, and for each anonymous
+  socket; an agent's socket is not counted), each channel's token bucket
+  and the HTTP transport's limit (`createCallLimiter()`, 300 calls a minute
+  per IP); one socket holds at
   most 10,000 rows, 1,000 collection scopes and 1,000 topic watches (one
   more is `CONFLICT`).
   <!-- ── quickdraw-game:start ── -->
@@ -106,16 +108,21 @@ closed) is the linked `quickdraw-access.md`.
   - `effect` `^3.22.1`: `@prisma/config` pins `3.20.0`;
   - `glob` `^14.0.6`: Storybook's docgen plugin takes `glob ^13`.
 
-## Required in production (the API refuses to boot without them)
+## Required outside development (the API refuses to boot without them)
 
-`DATABASE_URL`, `JWT_SECRET` (32 characters or more), `CLIENT_URL`,
-`API_URL`, `ENCRYPTION_KEY` (64 hex characters; a set key of any other shape
-refuses to boot in every environment).
+Under any `NODE_ENV` but `development` and `test` (unset and `staging`
+included): `DATABASE_URL`, `JWT_SECRET` (32 characters or more),
+`CLIENT_URL`, `API_URL`, `ENCRYPTION_KEY` (64 hex characters; a set key of
+any other shape refuses to boot in every environment). The same rule keeps
+localhost out of the allowed origins and the development JWT secret out of
+use there.
 
 In every environment the API also refuses to boot without `API_URL` while
 `CLIENT_URL` or an `EXTRA_ALLOWED_ORIGINS` entry is off localhost (sign-ins
 would be sent to `http://localhost:<port>`), and with a `TRUST_PROXY` that
-is not a number of hops, `true` or `false`.
+is not a number of hops or `false` (`true` would believe any client's
+`X-Forwarded-For`). `src/__tests__/boot.test.ts` starts the API to pin
+these refusals.
 
 ## Fork checklist
 

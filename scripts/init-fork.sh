@@ -127,6 +127,17 @@ for f in $BRAND_FILES; do
     "$f"
 done
 
+# ── 1c. Deploy placeholders ──────────────────────────────────────────
+# apps/api/env.cloudrun.yaml ships the template's own deploy: its domains
+# and its admin. A fork starts from neutral placeholders instead, so its
+# sign-ins never return to the template's site and no address of the
+# template's author gets Admin (DEPLOYMENT.md, "Placeholders").
+"${SED_I[@]}" \
+  -e "s|^CLIENT_URL: .*|CLIENT_URL: https://app.example.com|" \
+  -e "s|^API_URL: .*|API_URL: https://api.example.com|" \
+  -e "s|^ADMIN_EMAILS: .*|ADMIN_EMAILS: you@example.com|" \
+  apps/api/env.cloudrun.yaml
+
 # ── 2. Backend port (targeted patterns — bare '4000' can be a timeout) ─
 if [ -n "$PORT" ]; then
   echo "$FILES" | xargs "${SED_I[@]}" \

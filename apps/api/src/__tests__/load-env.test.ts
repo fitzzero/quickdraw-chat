@@ -2,7 +2,16 @@
 // the MCP server run through: .env.local over .env.infra, and the environment
 // the script starts with over both.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -58,5 +67,32 @@ describe("scripts/load-env.sh", () => {
       FROM_INFRA: "",
       SHARED: "local",
     });
+  });
+
+  it("keeps a Codespace's forwarded ports private unless CODESPACE_PUBLIC_PORTS=true", async () => {
+    // a gh that records how it was called
+    const bin = join(root, "bin");
+    const calls = join(root, "gh-calls");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, "gh"), `#!/usr/bin/env bash\necho "$@" >> "${calls}"\n`);
+    chmodSync(join(bin, "gh"), 0o755);
+    const codespace = {
+      PATH: `${bin}:${process.env.PATH ?? "/usr/bin:/bin"}`,
+      CODESPACES: "true",
+      CODESPACE_NAME: "fork-dev",
+    };
+
+    loaded(codespace);
+    // the call runs in the background: give it the time it would take
+    await new Promise<void>((done) => {
+      setTimeout(done, 300);
+    });
+    expect(existsSync(calls)).toBe(false);
+
+    loaded({ ...codespace, CODESPACE_PUBLIC_PORTS: "true" });
+    await expect.poll(() => existsSync(calls), { timeout: 5000 }).toBe(true);
+    expect(readFileSync(calls, "utf8")).toContain(
+      "ports visibility 4000:public 3000:public -c fork-dev",
+    );
   });
 });

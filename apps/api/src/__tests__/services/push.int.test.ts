@@ -348,6 +348,32 @@ describe("Push resubscribe REST", () => {
     expect(bearer.status).toBe(200);
   });
 
+  it("decides by a Bearer token alone beside the cookie: a bad one answers 401, never the cookie's user", async () => {
+    // the web app's own cookie, from its origin, on every request below
+    const cookie = await issueSession(keys, users.regular.id, { provider: "test" });
+    async function withToken(authorization: string, endpoint: string): Promise<Response> {
+      return await resubscribeWithCookie(cookie.token, endpoint, {
+        Origin: TEST_WEB_ORIGIN,
+        Authorization: authorization,
+      });
+    }
+
+    const revokedSession = await issueSession(keys, users.moderator.id, { provider: "test" });
+    await keys.sessions.revoke(revokedSession.session.id);
+    const revoked = await withToken(`Bearer ${revokedSession.token}`, "https://push.example.com/a");
+    expect(revoked.status).toBe(401);
+    const garbage = await withToken("Bearer not-a-session-token", "https://push.example.com/b");
+    expect(garbage.status).toBe(401);
+    expect(await testPrisma.pushSubscription.count()).toBe(0);
+
+    // a live token renews for its own user, whoever the cookie names
+    const live = await issueSession(keys, users.moderator.id, { provider: "test" });
+    const endpoint = "https://push.example.com/token-user";
+    expect((await withToken(`Bearer ${live.token}`, endpoint)).status).toBe(200);
+    const row = await testPrisma.pushSubscription.findUnique({ where: { endpoint } });
+    expect(row?.userId).toBe(users.moderator.id);
+  });
+
   it("rejects unauthenticated requests, and signed-out sessions, with 401", async () => {
     const anonymous = await resubscribe(null, {
       endpoint: "https://push.example.com/renewed",

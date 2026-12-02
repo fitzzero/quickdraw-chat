@@ -21,12 +21,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Every sign-in served: Google, Discord and, in development, the demo-user picker. */
+/** Every sign-in served: Google, Discord, GitHub and, in development, the demo-user picker. */
 export const Default: Story = {
   args: {
     providers: [
       { id: "google", name: "Google", kind: "oauth" },
       { id: "discord", name: "Discord", kind: "oauth" },
+      { id: "github", name: "GitHub", kind: "oauth" },
       { id: "mock", name: "Mock", kind: "mock" },
     ],
   },

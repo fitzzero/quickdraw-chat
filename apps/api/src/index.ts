@@ -4,14 +4,16 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import { config } from "dotenv";
-import { validateEnv } from "@fitzzero/quickdraw-core/server";
+import { checkEnv } from "@fitzzero/quickdraw-core/server";
 import { createAuthLimiter, createCallLimiter } from "@fitzzero/quickdraw-core/server/express";
 import { disconnectPrisma, prisma } from "@project/db";
 import { createAppAuth } from "./auth/index.js";
 import {
   apiUrlProblem,
+  devAuthFlagProblem,
   encryptionKeyProblem,
   isAllowedOrigin,
+  isDevelopmentEnv,
   trustProxyFromEnv,
 } from "./auth/config.js";
 import { deleteExpiredSessions } from "./auth/sessions.js";
@@ -20,7 +22,7 @@ import { qd } from "./quickdraw.js";
 import { serviceNames, services } from "./services/index.js";
 import { configurePush } from "./services/push-subscription/index.js";
 import { registerPushRoutes } from "./services/push-subscription/rest.js";
-import { logger } from "./utils/logger.js";
+import { configureLogger, logger } from "./utils/logger.js";
 // ── quickdraw-game:start ──
 import { DEFINITION_TYPES, SNAKE_TUNABLES_KEY } from "@project/shared";
 import { registerDiscordActivityRoutes } from "./auth/discord-activity.js";
@@ -34,37 +36,38 @@ import { createGameRuntime } from "./services/game/runtime.js";
 // ── quickdraw-game:end ──
 
 // Load environment variables (scripts/load-env.sh sets them for `bun run dev`;
-// these are the fallback for a bare `node dist/index.js`). Every module reads
-// the environment when it is called, never when it is imported.
+// these are the fallback for a bare `node dist/index.js`): .env.local, then
+// .env, neither over a variable already set. The logger, made as it was
+// imported, then reads them again (LOG_LEVEL, NODE_ENV); every other module
+// reads the environment when it is called, never when it is imported.
 config({ path: process.env.DOTENV_CONFIG_PATH ?? "../../.env.local" });
 config();
+configureLogger();
 
-// Validate required environment variables in production
-if (process.env.NODE_ENV === "production") {
-  validateEnv({
+// Outside development and test (NODE_ENV unset or "staging" included), the
+// API needs production's settings, or it refuses to boot
+if (!isDevelopmentEnv()) {
+  const settings = checkEnv({
     // ENCRYPTION_KEY: stored OAuth tokens are only encrypted at rest when it
     // is set — a public deploy without it would persist them plaintext.
     // API_URL: the OAuth redirect URIs are {API_URL}/auth/{provider}/callback.
     required: ["DATABASE_URL", "JWT_SECRET", "CLIENT_URL", "API_URL", "ENCRYPTION_KEY"],
-    productionOnly: true,
+    // quickdraw's own check covers NODE_ENV=production alone
+    productionOnly: false,
   });
+  if (!settings.success) {
+    logger.error(`${settings.message} — refusing to start`);
+    process.exit(1);
+  }
 }
 
-// Hard-block dev-only auth bypasses outside development: quickdraw serves
-// them only under NODE_ENV development or test, and these flags must never
-// reach production. Refusing to boot beats silently ignoring them.
-const nodeEnv = process.env.NODE_ENV;
-if (nodeEnv !== "development" && nodeEnv !== "test") {
-  for (const flag of ["ENABLE_DEV_CREDENTIALS", "ENABLE_MOCK_OAUTH"]) {
-    if (process.env[flag] === "true") {
-      logger.error(
-        nodeEnv === "production"
-          ? `${flag}=true is not allowed in production — refusing to start`
-          : `${flag}=true needs NODE_ENV=development (NODE_ENV is ${nodeEnv ?? "unset"}) — refusing to start`,
-      );
-      process.exit(1);
-    }
-  }
+// The development sign-ins (development credentials, the mock provider) run
+// only under NODE_ENV development or test: a flag set anywhere else refuses
+// to boot rather than be ignored
+const devAuthError = devAuthFlagProblem();
+if (devAuthError !== null) {
+  logger.error(`${devAuthError} — refusing to start`);
+  process.exit(1);
 }
 
 // A set ENCRYPTION_KEY that is not 64 hex characters would fail every
@@ -135,12 +138,9 @@ app.use(cookieParser());
 app.use(
   express.json({
     // REST here is auth-only (tiny payloads) — raise per-route if a fork
-    // adds large webhook/upload bodies
+    // adds large webhook/upload bodies; a webhook that checks a signature
+    // over the raw body takes express.raw() on its own route
     limit: "100kb",
-    // Keep the raw body around for webhook signature verification
-    verify: (req, _res, buf) => {
-      (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
-    },
   }),
 );
 
@@ -154,7 +154,7 @@ app.get("/api", (_req, res) => {
   res.json({ message: "API is running", version: "0.0.1" });
 });
 
-// /auth/{google,discord,mock}/start and /callback, /auth/providers (the
+// /auth/{google,discord,github,mock}/start and /callback, /auth/providers (the
 // sign-ins served now, for the login page), /auth/me, /auth/logout and
 // /auth/logout-all (each rate-limited by the kit)
 app.use(auth.routes);
@@ -176,8 +176,7 @@ await ensureGlobalWorld(db);
 // ── quickdraw-game:end ──
 
 // Every service on Socket.IO (protocol 5) and HTTP (POST /qd/{service}/{method}),
-// on this Express app. The socket rate limiter is the default: 600 events a
-// minute per socket, subscriptions and channels not counted.
+// on this Express app.
 const server = qd.createServer({
   app,
   services,
@@ -185,6 +184,11 @@ const server = qd.createServer({
   logger,
   cors: { origin: corsOrigin, credentials: true },
   auth: auth.server,
+  // The socket rate limiter: 600 events a minute (subscriptions and channels
+  // not counted), one budget for a signed-in user across all their sockets
+  // (every tab) and one for each anonymous socket; an agent's socket is
+  // never counted
+  rateLimit: { keyBy: "principal", exemptKinds: ["agent"] },
   // the HTTP transport has no limit of its own
   http: { rateLimit: createCallLimiter() },
   // logs the slowest methods when a handler holds the event loop (sampled

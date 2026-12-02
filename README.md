@@ -78,7 +78,7 @@ The template shows both scope shapes end to end:
 <!-- ── quickdraw-game:start ── -->
 - **A multiplayer game foundation** _(optional — carve it out in one command)_ — a TypeScript client in the page (the shared netcode core under a PixiJS renderer), a 20 Hz input channel gated on the world's room, a volatile snapshot stream, client-side prediction + reconciliation, snapshot interpolation, server-side NPCs, guest play, live leaderboards, party worlds a player's browser hosts over peer links, and React overlays driving the same typed API as the game client.
 <!-- ── quickdraw-game:end ── -->
-- **Auth, all of it** — quickdraw's auth routes kit over the app's `Session` table: Google and Discord OAuth, revocable sessions in an httpOnly cookie, a **mock OAuth** provider for zero-credential local dev, and development credentials for tools. Development sign-in refuses to run in production.
+- **Auth, all of it** — quickdraw's auth routes kit over the app's `Session` table: Google, Discord and GitHub OAuth, revocable sessions in an httpOnly cookie, a **mock OAuth** provider for zero-credential local dev, and development credentials for tools. Development sign-in refuses to run in production.
 <!-- ── quickdraw-game:start ── -->
 - **Game sign-in** — guest sessions for anonymous play, a Discord Activity embed, and development credentials for the netcode bench's bots.
 <!-- ── quickdraw-game:end ── -->
