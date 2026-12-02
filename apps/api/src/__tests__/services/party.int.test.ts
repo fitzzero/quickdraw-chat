@@ -5,7 +5,12 @@
 // against what a host and its players see: the host frame, the party's
 // events, who may link to the host, and how a party ends.
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from "vitest";
-import { QuickdrawError, type EventPayloadOf } from "@fitzzero/quickdraw-core";
+import {
+  QuickdrawError,
+  type CollectionDelta,
+  type CollectionFrame,
+  type EventPayloadOf,
+} from "@fitzzero/quickdraw-core";
 import {
   callData,
   createPeerLink,
@@ -21,13 +26,22 @@ import {
   PARTY_CODE_LENGTH,
   gameContract,
   partyRoom,
+  PARTY_WORLD_KIND,
+  type ChatListItem,
   type PartyHosted,
 } from "@project/shared";
 import { ensureGlobalWorld } from "../../services/game/bootstrap.js";
 import { gameService } from "../../services/game/index.js";
-import { PARTY_BOUNDS } from "../../services/game/party.js";
+import { PARTY_BOUNDS, deleteExpiredParties } from "../../services/game/party.js";
+import { createTestChat, createTestMessage } from "../factories/chat-factory.js";
 import { createTestUser } from "../factories/user-factory.js";
-import { startTestApp, user, type ApiConnection, type ApiTestApp } from "../utils/app.js";
+import {
+  startTestApp,
+  subscribeScope,
+  user,
+  type ApiConnection,
+  type ApiTestApp,
+} from "../utils/app.js";
 
 type Users = Awaited<ReturnType<typeof seedTestUsers>>;
 
@@ -139,6 +153,38 @@ function settled(link: PeerLink): Promise<string> {
       resolve(link.closeReason ?? "closed");
     });
   });
+}
+
+/** Opens `userId`'s myChats list on a socket of theirs: the chat ids it holds. */
+async function myChats(connection: ApiConnection, userId: string): Promise<string[]> {
+  const reply = await subscribeScope<ChatListItem>(connection, "chatService", "myChats", userId);
+  if (!reply.ok || reply.resumed === true)
+    throw new Error(`expected a snapshot: ${JSON.stringify(reply)}`);
+  return reply.items.map((chat) => chat.id);
+}
+
+/** Waits for `userId`'s myChats list to drop `chatId`. */
+async function droppedFromMyChats(userId: string, chatId: string): Promise<void> {
+  const removes = (delta: CollectionDelta<ChatListItem>): boolean =>
+    delta.t === "removed" && delta.id === chatId;
+  await app.frames.waitFor<"qd:c", CollectionFrame<ChatListItem>>({
+    event: "qd:c",
+    userId,
+    where: ({ data }) => data.c === "myChats" && data.scope === userId && data.deltas.some(removes),
+  });
+}
+
+/** The chat hostParty made for a party. */
+function chatOf(party: PartyHosted): string {
+  if (party.chatId === null) throw new Error("hostParty made no chat");
+  return party.chatId;
+}
+
+/** A party's chat has no member left, and counts none. */
+async function expectEmptied(chatId: string): Promise<void> {
+  expect(await testPrisma.chatMember.count({ where: { chatId } })).toBe(0);
+  const chat = await testPrisma.chat.findUniqueOrThrow({ where: { id: chatId } });
+  expect(chat.memberCount).toBe(0);
 }
 
 async function expectCode(promise: Promise<unknown>, code: string): Promise<void> {
@@ -351,6 +397,55 @@ describe("how a party ends", () => {
     await expectCode(guest.call.chatService.joinWorldChat({ worldId: party.worldId }), "FORBIDDEN");
   });
 
+  it("closing a party takes its chat out of every member's chat list", async () => {
+    const { socket: host, party } = await hosting(users.regular.id);
+    const guest = await connect(users.moderator.id);
+    await guest.call.gameService.joinParty({ code: party.code });
+    const chatId = chatOf(party);
+    expect(await myChats(host, users.regular.id)).toContain(chatId);
+    expect(await myChats(guest, users.moderator.id)).toContain(chatId);
+
+    await host.call.gameService.closeParty({ worldId: party.worldId });
+    await droppedFromMyChats(users.regular.id, chatId);
+    await droppedFromMyChats(users.moderator.id, chatId);
+    await expectEmptied(chatId);
+    // the chat itself stays, until the sweep deletes the ended party
+    expect(await testPrisma.chat.count({ where: { id: chatId } })).toBe(1);
+  });
+
+  it("the host's disconnect takes the party's chat out of every member's chat list", async () => {
+    const { socket: host, party } = await hosting(users.regular.id);
+    const guest = await connect(users.moderator.id);
+    await guest.call.gameService.joinParty({ code: party.code });
+    const chatId = chatOf(party);
+    expect(await myChats(guest, users.moderator.id)).toContain(chatId);
+
+    host.close();
+    expect(await heard(guest, "hostLeft")).toEqual({ worldId: party.worldId });
+    await droppedFromMyChats(users.moderator.id, chatId);
+    await expectEmptied(chatId);
+  });
+
+  it("a boot ends the parties a previous run left open, and empties their chats", async () => {
+    const chat = await createTestChat({ members: [{ userId: users.regular.id }] });
+    const world = await testPrisma.gameWorld.create({
+      data: {
+        slug: "party-left-open",
+        name: "Party LEFT",
+        kind: PARTY_WORLD_KIND,
+        code: "LEFT",
+        hostUserId: users.regular.id,
+        chatId: chat.id,
+      },
+    });
+
+    await ensureGlobalWorld(testDb);
+    const row = await testPrisma.gameWorld.findUniqueOrThrow({ where: { id: world.id } });
+    expect(row.closedAt).not.toBeNull();
+    expect(row.code).toBeNull();
+    await expectEmptied(chat.id);
+  });
+
   it("the host's leaveParty ends the party: its room hears hostLeft", async () => {
     const { socket: host, party } = await hosting(users.regular.id);
     const guest = await connect(users.moderator.id);
@@ -402,6 +497,69 @@ describe("how a party ends", () => {
     expect(await heard(guest, "partyClosed")).toEqual({ worldId: first.party.worldId });
     expect(second.code).not.toBe(first.party.code);
     expect(app.server.rooms.hostOf(partyRoom(second.worldId))).toBe(first.socket.socket.id);
+  });
+});
+
+describe("deleting ended parties", () => {
+  const HOUR = 60 * 60 * 1000;
+
+  /** A party's row and its chat (a member, a message), ended `endedAgo` ms ago or open (null). */
+  async function partyWithChat(
+    code: string,
+    endedAgo: number | null,
+  ): Promise<{ worldId: string; chatId: string }> {
+    const chat = await createTestChat({ members: [{ userId: users.regular.id }] });
+    await createTestMessage({ chatId: chat.id, userId: users.regular.id });
+    const world = await testPrisma.gameWorld.create({
+      data: {
+        slug: `party-${code}`,
+        name: `Party ${code}`,
+        kind: PARTY_WORLD_KIND,
+        code: endedAgo === null ? code : null,
+        hostUserId: users.regular.id,
+        chatId: chat.id,
+        closedAt: endedAgo === null ? null : new Date(Date.now() - endedAgo),
+      },
+      select: { id: true },
+    });
+    return { worldId: world.id, chatId: chat.id };
+  }
+
+  it("deletes a party that ended over a day ago, with its chat, messages and memberships", async () => {
+    const old = await partyWithChat("OLDP", 25 * HOUR);
+    const recent = await partyWithChat("NEWP", HOUR);
+    const open = await partyWithChat("OPEN", null);
+
+    expect(await deleteExpiredParties(testDb)).toBe(1);
+
+    expect(await testPrisma.gameWorld.count({ where: { id: old.worldId } })).toBe(0);
+    expect(await testPrisma.chat.count({ where: { id: old.chatId } })).toBe(0);
+    expect(await testPrisma.message.count({ where: { chatId: old.chatId } })).toBe(0);
+    expect(await testPrisma.chatMember.count({ where: { chatId: old.chatId } })).toBe(0);
+    for (const kept of [recent, open]) {
+      expect(await testPrisma.gameWorld.count({ where: { id: kept.worldId } })).toBe(1);
+      expect(await testPrisma.chat.count({ where: { id: kept.chatId } })).toBe(1);
+      expect(await testPrisma.message.count({ where: { chatId: kept.chatId } })).toBe(1);
+    }
+    // the global world is no party: it stays
+    expect(await testPrisma.gameWorld.count({ where: { kind: { not: PARTY_WORLD_KIND } } })).toBe(
+      1,
+    );
+  });
+
+  it("deletes more ended parties than one page holds", async () => {
+    const ended = new Date(Date.now() - 25 * HOUR);
+    await testPrisma.gameWorld.createMany({
+      data: Array.from({ length: 105 }, (_, index) => ({
+        slug: `party-many-${index}`,
+        name: `Party ${index}`,
+        kind: PARTY_WORLD_KIND,
+        closedAt: ended,
+      })),
+    });
+
+    expect(await deleteExpiredParties(testDb)).toBe(105);
+    expect(await testPrisma.gameWorld.count({ where: { kind: PARTY_WORLD_KIND } })).toBe(0);
   });
 });
 
