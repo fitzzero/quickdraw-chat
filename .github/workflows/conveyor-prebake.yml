@@ -306,6 +306,42 @@ jobs:
               git lfs version && \
               test -z "$(git config --system --get filter.lfs.clean)"
           
+          # Google's Antigravity CLI (`agy`), the "Gemini (agy)" card runtime. Google's
+          # installer (antigravity.google/cli/install.sh) always takes the newest
+          # release, so pin the release tarball its auto-update manifest names
+          # (antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/
+          # linux_<arch>.json) by version AND sha512, per architecture. The tarball
+          # holds one self-contained binary (~285 MB unpacked, glibc >= 2.26), installed
+          # as /usr/local/bin/agy.
+          #
+          # Root owns the binary and AGY_CLI_DISABLE_AUTO_UPDATE turns the CLI's own
+          # updater off, so a pod never replaces it: the image owns CLI upgrades, as
+          # for the npm CLIs above. To bump: read both manifests, replace the version,
+          # the release path and both checksums together, and run `agy --help` in a pod
+          # to confirm the flags AntigravityTuiAdapter passes still exist. The version
+          # check runs in a scratch HOME, and the last guard fails the build if any agy
+          # run left a root-owned ~/.gemini that the pod user could not write.
+          ENV AGY_CLI_DISABLE_AUTO_UPDATE=true
+          RUN arch="$(dpkg --print-architecture)" && \
+              agy_release="1.5.22-5241614164164608" && \
+              case "$arch" in \
+                amd64) agy_path="linux-x64/cli_linux_x64.tar.gz" \
+                       agy_sha=eeaee801572073a8fa8c1b9faaac62fd2d7e9b76e8b9bd27d5f14707cfa5c64ee8661e08e57ebba8a25efe0714c5fe9d029a29e0412c352eb6714c9699d1fb35 ;; \
+                arm64) agy_path="linux-arm/cli_linux_arm64.tar.gz" \
+                       agy_sha=c42f8dbf045f4041634155bcc42ad8297cbe34bf6c3e08da87cb31d9b857556496dc6bb06c57ada81e6010457c750008bacd7a4d6d599b3c951870681a857f2b ;; \
+                *) echo "no pinned Antigravity CLI for $arch" >&2; exit 1 ;; \
+              esac && \
+              cd /tmp && \
+              curl -fsSL --retry 3 -o agy.tar.gz \
+                "https://storage.googleapis.com/antigravity-public/antigravity-cli/${agy_release}/${agy_path}" && \
+              echo "$agy_sha  agy.tar.gz" | sha512sum -c - && \
+              tar -xzf agy.tar.gz antigravity && \
+              install -m 0755 antigravity /usr/local/bin/agy && \
+              cd / && \
+              test "$(HOME=/tmp/agy-version-home agy --version)" = "1.5.22" && \
+              rm -rf /tmp/* && \
+              test ! -e /home/conveyor/.gemini
+          
           # graphify — Python code-intelligence CLI. Queries the shared graph bundle
           # ($CONVEYOR_GRAPHIFY_GRAPH, bound into graphify-out by the agent entrypoint)
           # so pods can answer "how does X work?" against the repo graph. Installed
@@ -354,21 +390,40 @@ jobs:
           # The baked config is safe: on GCP projects the FUSE ~/.config/opencode
           # symlink shadows it (the auth adapter maintains the fuse-side copy); on
           # non-GCP pods it default-enables the plugin, which no-ops without an oauth
-          # store entry. The trailing `test` is a loud guard — the build FAILS if the
-          # warm-up didn't actually land the plugin in opencode's cache.
+          # store entry.
           #
-          # Install via the first-class `opencode plugin <module>` command. The previous
-          # trick — running `opencode models` for its plugin-install side effect —
-          # silently stopped installing plugins in opencode-ai 1.17.18 and broke every
-          # bake at the `test` guard (Cloud Builds 4aba067c/9168741a, 2026-07-11).
-          # The command also writes a stray cwd-local `.opencode` scope dir — run it in
-          # /tmp and remove that, keeping the baked global config as the only one.
+          # Seed both caches with plain npm. Never run opencode's own installer here
+          # (`opencode plugin <module>`, or any first start against this config dir):
+          # it first installs @opencode-ai/plugin into ~/.config/opencode through
+          # opencode's embedded npm, measured at 90-216s and ~1 GB RSS. In prod it blew
+          # its `timeout 180` or was OOMKilled at 8Gi in 14 of 28 Conveyor bakes
+          # (2026-12-01/02). The same two installs with npm take ~3-7s, and opencode's
+          # first start then finds both and takes ~1s.
+          #
+          # Lockstep pins: the codex-auth version MUST equal OPENCODE_CODEX_PLUGIN, and
+          # @opencode-ai/plugin MUST equal the opencode-ai pin above (opencode installs
+          # its own version). A unit test (opencode-plugin-seed.test.ts) fails the PR
+          # when either drifts.
+          #
+          # The trailing `test -f` lines are loud guards on the exact files opencode
+          # resolves. `opencode debug config` is a ~1s smoke check that the seeded
+          # config loads; run it in /tmp so no cwd-local `.opencode` scope dir lands in
+          # the image, and drop the runtime state it writes (db, logs, locks).
           USER conveyor
           RUN mkdir -p /home/conveyor/.config/opencode && \
               printf '%s\n' '{"$schema":"https://opencode.ai/config.json","plugin":["opencode-openai-codex-auth@4.4.0"]}' \
                 > /home/conveyor/.config/opencode/opencode.json && \
-              (cd /tmp && timeout 180 opencode plugin opencode-openai-codex-auth@4.4.0 && rm -rf /tmp/.opencode) && \
-              test -n "$(find /home/conveyor -type d -name '*opencode-openai-codex-auth*' -print -quit)"
+              npm install --save-exact --no-audit --no-fund --no-update-notifier --loglevel=error \
+                --prefix /home/conveyor/.cache/opencode/packages/opencode-openai-codex-auth@4.4.0 \
+                opencode-openai-codex-auth@4.4.0 >/dev/null && \
+              npm install --save-exact --no-audit --no-fund --no-update-notifier --loglevel=error \
+                --prefix /home/conveyor/.config/opencode \
+                @opencode-ai/plugin@1.18.32 >/dev/null && \
+              rm -rf /home/conveyor/.npm && \
+              test -f /home/conveyor/.cache/opencode/packages/opencode-openai-codex-auth@4.4.0/node_modules/opencode-openai-codex-auth/package.json && \
+              test -f /home/conveyor/.config/opencode/node_modules/@opencode-ai/plugin/package.json && \
+              (cd /tmp && timeout 30 opencode debug config >/dev/null) && \
+              rm -rf /tmp/.opencode /tmp/opencode /home/conveyor/.local/share/opencode /home/conveyor/.local/state/opencode
           USER root
           
           # State captures can reuse these base-owned trees if setup leaves them intact.
@@ -386,8 +441,15 @@ jobs:
           ARG CONVEYOR_CONTENT_HASH
           LABEL com.rallycry.conveyor.content-hash=$CONVEYOR_CONTENT_HASH
           RUN mkdir -p /opt/conveyor && printf '%s' "$CONVEYOR_CONTENT_HASH" > /opt/conveyor/base-content-hash
-          RUN npm_package_config_node_gyp_nodedir=/usr/local npm install -g --loglevel=error --no-update-notifier --no-fund --no-audit \
-                @rallycry/conveyor-agent@latest >/dev/null && \
+          # Bounded retry: npm can lag the release store's latest.json by a CDN edge
+          # refresh, and a just-released version then answers ETARGET for a minute.
+          RUN for attempt in 1 2 3 4 5; do \
+                npm_package_config_node_gyp_nodedir=/usr/local npm install -g --loglevel=error --no-update-notifier --no-fund --no-audit \
+                  @rallycry/conveyor-agent@latest >/dev/null && break; \
+                if [ "$attempt" = 5 ]; then exit 1; fi; \
+                echo "npm install @rallycry/conveyor-agent@latest failed (attempt $attempt/5), retrying in 15s" >&2; \
+                sleep 15; \
+              done && \
               cp "$(npm root -g)/@rallycry/conveyor-agent/runtime/entrypoint.sh" /usr/local/bin/entrypoint.sh && \
               printf '%s' 'IyEvYmluL2Jhc2gKc2V0IC1ldW8gcGlwZWZhaWwKCiMgQWdlbnQtY29udGFpbmVyIGxpdmVuZXNzLiBUaGUgcHJvYmUgaGFzIE5PIGF1dGhvcml0eSBiZWZvcmUgdGhlIGVudHJ5cG9pbnQKIyByZWFjaGVzIGl0cyBsYXVuY2ggcGhhc2U6IHN0YW5kYnkgKGJvb3RzdHJhcCBwb2xsaW5nKSwgZW52IGluamVjdGlvbiwgYW5kCiMgZ2l0IHByZXAgbGVnaXRpbWF0ZWx5IHJ1biBmb3IgbWludXRlcyB3aXRoIG5vIGNvbnZleW9yLWFnZW50IHByb2Nlc3MuIFRoZQojIGVudHJ5cG9pbnQgdG91Y2hlcyB0aGUgbGF1bmNoIG1hcmtlciBpbW1lZGlhdGVseSBiZWZvcmUgZW50ZXJpbmcgaXRzCiMgc3VwZXJ2aXNlZCBsYXVuY2ggbG9vcDsgZnJvbSB0aGVuIG9uIGEgbWlzc2luZyBhZ2VudCBwcm9jZXNzIG1lYW5zIHRoZQojIHN1cGVydmlzb3IgaXMgZGVhZCB1bmxlc3MgYSBmcmVzaCByZXN0YXJ0aW5nIG1hcmtlciBzYXlzIGEgY3Jhc2gtYmFja29mZgojIHNsZWVwIGlzIGluIHByb2dyZXNzICh0b3VjaGVkIG9uIGV2ZXJ5IGNyYXNoOyB0aGUgbG9uZ2VzdCBiYWNrb2ZmIGlzIDYwcywKIyBzbyA5MHMgb2YgZ3JhY2UgY292ZXJzIGl0KS4KTEFVTkNIX01BUktFUj0iL3RtcC9jb252ZXlvci1hZ2VudC1sYXVuY2hpbmciClJFU1RBUlRJTkdfTUFSS0VSPSIvdG1wL2NvbnZleW9yLWFnZW50LXJlc3RhcnRpbmciCgppZiBbICEgLWYgIiR7TEFVTkNIX01BUktFUn0iIF07IHRoZW4KICBleGl0IDAKZmkKCmlmIHBncmVwIC1mIGNvbnZleW9yLWFnZW50ID4vZGV2L251bGwgMj4mMTsgdGhlbgogIGV4aXQgMApmaQoKaWYgWyAtZiAiJHtSRVNUQVJUSU5HX01BUktFUn0iIF07IHRoZW4KICBub3c9JChkYXRlICslcykKICBtYXJrZXJfbXRpbWU9JChzdGF0IC1jICVZICIke1JFU1RBUlRJTkdfTUFSS0VSfSIgMj4vZGV2L251bGwgfHwgZWNobyAwKQogIGlmIFsgJCgobm93IC0gbWFya2VyX210aW1lKSkgLWx0IDkwIF07IHRoZW4KICAgIGV4aXQgMAogIGZpCmZpCgpleGl0IDEK' | base64 -d > /usr/local/bin/liveness.sh && \
               chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/liveness.sh && \
