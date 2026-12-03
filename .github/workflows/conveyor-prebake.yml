@@ -153,9 +153,9 @@ jobs:
               test "$(/root/.bun/bin/bun --version)" = "1.4.4" && \
               npm install -g $NPM_INSTALL_FLAGS turbo@2.11.4 >/dev/null && \
               npm install -g $NPM_INSTALL_FLAGS node-gyp@13.0.2 >/dev/null && \
-              npm install -g $NPM_INSTALL_FLAGS @anthropic-ai/claude-code@2.1.321 >/dev/null && \
-              npm install -g $NPM_INSTALL_FLAGS opencode-ai@1.18.32 >/dev/null && \
-              npm install -g $NPM_INSTALL_FLAGS @openai/codex@0.167.0 >/dev/null && \
+              npm install -g $NPM_INSTALL_FLAGS @anthropic-ai/claude-code@2.1.336 >/dev/null && \
+              npm install -g $NPM_INSTALL_FLAGS opencode-ai@1.19.6 >/dev/null && \
+              npm install -g $NPM_INSTALL_FLAGS @openai/codex@0.173.0 >/dev/null && \
               npm --loglevel=error cache clean --force && \
               rm -rf /root/.npm /tmp/* && \
               mkdir -p /workspaces && \
@@ -323,12 +323,12 @@ jobs:
           # run left a root-owned ~/.gemini that the pod user could not write.
           ENV AGY_CLI_DISABLE_AUTO_UPDATE=true
           RUN arch="$(dpkg --print-architecture)" && \
-              agy_release="1.5.22-5241614164164608" && \
+              agy_release="1.5.23-4790387785728000" && \
               case "$arch" in \
                 amd64) agy_path="linux-x64/cli_linux_x64.tar.gz" \
-                       agy_sha=eeaee801572073a8fa8c1b9faaac62fd2d7e9b76e8b9bd27d5f14707cfa5c64ee8661e08e57ebba8a25efe0714c5fe9d029a29e0412c352eb6714c9699d1fb35 ;; \
+                       agy_sha=cc4e39f1b45ea810ffebb0616d0d411202462429078fc95bd70ca944f6d9845c55b07c2a768107b19460aa8b7cdd83ec6894d050d43eba56dcee36414ca88397 ;; \
                 arm64) agy_path="linux-arm/cli_linux_arm64.tar.gz" \
-                       agy_sha=c42f8dbf045f4041634155bcc42ad8297cbe34bf6c3e08da87cb31d9b857556496dc6bb06c57ada81e6010457c750008bacd7a4d6d599b3c951870681a857f2b ;; \
+                       agy_sha=88cae256113f33260a6bff218c23e69724f07d2e62a50637b0195b5082abd73e7d2189fde58ed7ee8d6014b1720e71feab529f9a3579ddc26834c3c9eeeaa4e3 ;; \
                 *) echo "no pinned Antigravity CLI for $arch" >&2; exit 1 ;; \
               esac && \
               cd /tmp && \
@@ -338,7 +338,7 @@ jobs:
               tar -xzf agy.tar.gz antigravity && \
               install -m 0755 antigravity /usr/local/bin/agy && \
               cd / && \
-              test "$(HOME=/tmp/agy-version-home agy --version)" = "1.5.22" && \
+              test "$(HOME=/tmp/agy-version-home agy --version)" = "1.5.23" && \
               rm -rf /tmp/* && \
               test ! -e /home/conveyor/.gemini
           
@@ -418,7 +418,7 @@ jobs:
                 opencode-openai-codex-auth@4.4.0 >/dev/null && \
               npm install --save-exact --no-audit --no-fund --no-update-notifier --loglevel=error \
                 --prefix /home/conveyor/.config/opencode \
-                @opencode-ai/plugin@1.18.32 >/dev/null && \
+                @opencode-ai/plugin@1.19.6 >/dev/null && \
               rm -rf /home/conveyor/.npm && \
               test -f /home/conveyor/.cache/opencode/packages/opencode-openai-codex-auth@4.4.0/node_modules/opencode-openai-codex-auth/package.json && \
               test -f /home/conveyor/.config/opencode/node_modules/@opencode-ai/plugin/package.json && \
