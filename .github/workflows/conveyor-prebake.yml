@@ -153,9 +153,9 @@ jobs:
               test "$(/root/.bun/bin/bun --version)" = "1.4.4" && \
               npm install -g $NPM_INSTALL_FLAGS turbo@2.11.4 >/dev/null && \
               npm install -g $NPM_INSTALL_FLAGS node-gyp@13.0.2 >/dev/null && \
-              npm install -g $NPM_INSTALL_FLAGS @anthropic-ai/claude-code@2.1.336 >/dev/null && \
+              npm install -g $NPM_INSTALL_FLAGS @anthropic-ai/claude-code@2.1.337 >/dev/null && \
               npm install -g $NPM_INSTALL_FLAGS opencode-ai@1.19.6 >/dev/null && \
-              npm install -g $NPM_INSTALL_FLAGS @openai/codex@0.173.0 >/dev/null && \
+              npm install -g $NPM_INSTALL_FLAGS @openai/codex@0.174.0 >/dev/null && \
               npm --loglevel=error cache clean --force && \
               rm -rf /root/.npm /tmp/* && \
               mkdir -p /workspaces && \
@@ -323,12 +323,12 @@ jobs:
           # run left a root-owned ~/.gemini that the pod user could not write.
           ENV AGY_CLI_DISABLE_AUTO_UPDATE=true
           RUN arch="$(dpkg --print-architecture)" && \
-              agy_release="1.5.23-4790387785728000" && \
+              agy_release="1.5.25-4542227695927296" && \
               case "$arch" in \
                 amd64) agy_path="linux-x64/cli_linux_x64.tar.gz" \
-                       agy_sha=cc4e39f1b45ea810ffebb0616d0d411202462429078fc95bd70ca944f6d9845c55b07c2a768107b19460aa8b7cdd83ec6894d050d43eba56dcee36414ca88397 ;; \
+                       agy_sha=b14aeb6be86ba4111ed327e18c6b7b624bb17d34dbf9d72b9e3abb77af7caf1108a45fe6f480764f1e95adeb684bc4112642bc0ce4d5a7637a6eef74edf85e0a ;; \
                 arm64) agy_path="linux-arm/cli_linux_arm64.tar.gz" \
-                       agy_sha=88cae256113f33260a6bff218c23e69724f07d2e62a50637b0195b5082abd73e7d2189fde58ed7ee8d6014b1720e71feab529f9a3579ddc26834c3c9eeeaa4e3 ;; \
+                       agy_sha=dc0b974affde9623b159eec34d72fd48f0d220538a7fa60c68ff78615e65b732a3e02069f0c46c3c7d25493a19f9a6da6fe60dd71d35dc3eb1dc5718b747d446 ;; \
                 *) echo "no pinned Antigravity CLI for $arch" >&2; exit 1 ;; \
               esac && \
               cd /tmp && \
@@ -338,7 +338,7 @@ jobs:
               tar -xzf agy.tar.gz antigravity && \
               install -m 0755 antigravity /usr/local/bin/agy && \
               cd / && \
-              test "$(HOME=/tmp/agy-version-home agy --version)" = "1.5.23" && \
+              test "$(HOME=/tmp/agy-version-home agy --version)" = "1.5.25" && \
               rm -rf /tmp/* && \
               test ! -e /home/conveyor/.gemini
           
@@ -517,9 +517,9 @@ jobs:
           case "$state_dir" in "${RUNNER_TEMP}"/conveyor-prebake-*) ;; *) echo "Unsafe prebake state path" >&2; exit 1 ;; esac
           test ! -e "$state_dir"
           mkdir -p "$state_dir"
-          docker cp "$postgresql_container:/var/lib/postgresql/data" "$state_dir/pg-pod-data"
-          docker exec "$postgresql_container" mkdir -p /opt/conveyor/postgresql
-          docker cp "$state_dir/pg-pod-data" "$postgresql_container:/opt/conveyor/postgresql/pod-data"
+          mkdir -p "$state_dir/conveyor/postgresql"
+          docker cp "$postgresql_container:/var/lib/postgresql/data" "$state_dir/conveyor/postgresql/pod-data"
+          docker cp "$state_dir/conveyor" "$postgresql_container:/opt/"
           docker commit --change 'ENTRYPOINT ["sh", "-c"]' --change 'CMD ["chown -R postgres:postgres /opt/conveyor/postgresql/pod-data && exec gosu postgres postgres -D /opt/conveyor/postgresql/pod-data"]' "$postgresql_container" "localhost/fitzzero/quickdraw-chat/conveyor/postgresql:current"
           rm -rf -- "$state_dir"
       - name: Import images into the local cluster
