@@ -153,9 +153,9 @@ jobs:
               test "$(/root/.bun/bin/bun --version)" = "1.4.4" && \
               npm install -g $NPM_INSTALL_FLAGS turbo@2.11.4 >/dev/null && \
               npm install -g $NPM_INSTALL_FLAGS node-gyp@13.0.2 >/dev/null && \
-              npm install -g $NPM_INSTALL_FLAGS @anthropic-ai/claude-code@2.1.337 >/dev/null && \
+              npm install -g $NPM_INSTALL_FLAGS @anthropic-ai/claude-code@2.1.341 >/dev/null && \
               npm install -g $NPM_INSTALL_FLAGS opencode-ai@1.19.6 >/dev/null && \
-              npm install -g $NPM_INSTALL_FLAGS @openai/codex@0.174.0 >/dev/null && \
+              npm install -g $NPM_INSTALL_FLAGS @openai/codex@0.177.0 >/dev/null && \
               npm --loglevel=error cache clean --force && \
               rm -rf /root/.npm /tmp/* && \
               mkdir -p /workspaces && \
@@ -323,12 +323,12 @@ jobs:
           # run left a root-owned ~/.gemini that the pod user could not write.
           ENV AGY_CLI_DISABLE_AUTO_UPDATE=true
           RUN arch="$(dpkg --print-architecture)" && \
-              agy_release="1.5.25-4542227695927296" && \
+              agy_release="1.5.28-5974023193100288" && \
               case "$arch" in \
                 amd64) agy_path="linux-x64/cli_linux_x64.tar.gz" \
-                       agy_sha=b14aeb6be86ba4111ed327e18c6b7b624bb17d34dbf9d72b9e3abb77af7caf1108a45fe6f480764f1e95adeb684bc4112642bc0ce4d5a7637a6eef74edf85e0a ;; \
+                       agy_sha=011437903a2f6ecd91e7ad84730a8601429ae143efdbd3ffe1878147674bd5d083a692d6af5324dd85bb81806d7e78deacf0b97b2cb24e5a75711699597ebc11 ;; \
                 arm64) agy_path="linux-arm/cli_linux_arm64.tar.gz" \
-                       agy_sha=dc0b974affde9623b159eec34d72fd48f0d220538a7fa60c68ff78615e65b732a3e02069f0c46c3c7d25493a19f9a6da6fe60dd71d35dc3eb1dc5718b747d446 ;; \
+                       agy_sha=1e38c0ebd06af60180a5966bbae154679b96dd1532cb90e2ca812ca4b8f0ade8cee7d2fc81a8038424beadd3f557bfdc9b7f69db9ba9fe62806b169326f98d16 ;; \
                 *) echo "no pinned Antigravity CLI for $arch" >&2; exit 1 ;; \
               esac && \
               cd /tmp && \
@@ -338,7 +338,7 @@ jobs:
               tar -xzf agy.tar.gz antigravity && \
               install -m 0755 antigravity /usr/local/bin/agy && \
               cd / && \
-              test "$(HOME=/tmp/agy-version-home agy --version)" = "1.5.25" && \
+              test "$(HOME=/tmp/agy-version-home agy --version)" = "1.5.28" && \
               rm -rf /tmp/* && \
               test ! -e /home/conveyor/.gemini
           
