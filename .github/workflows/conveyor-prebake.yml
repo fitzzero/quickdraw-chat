@@ -153,7 +153,7 @@ jobs:
               test "$(/root/.bun/bin/bun --version)" = "1.4.4" && \
               npm install -g $NPM_INSTALL_FLAGS turbo@2.11.4 >/dev/null && \
               npm install -g $NPM_INSTALL_FLAGS node-gyp@13.0.2 >/dev/null && \
-              npm install -g $NPM_INSTALL_FLAGS @anthropic-ai/claude-code@2.1.352 >/dev/null && \
+              npm install -g $NPM_INSTALL_FLAGS @anthropic-ai/claude-code@2.1.354 >/dev/null && \
               npm install -g $NPM_INSTALL_FLAGS opencode-ai@1.19.6 >/dev/null && \
               npm install -g $NPM_INSTALL_FLAGS @openai/codex@0.179.0 >/dev/null && \
               npm --loglevel=error cache clean --force && \
@@ -323,12 +323,12 @@ jobs:
           # run left a root-owned ~/.gemini that the pod user could not write.
           ENV AGY_CLI_DISABLE_AUTO_UPDATE=true
           RUN arch="$(dpkg --print-architecture)" && \
-              agy_release="1.6.0-6289397793030144" && \
+              agy_release="1.6.1-5833254750781440" && \
               case "$arch" in \
                 amd64) agy_path="linux-x64/cli_linux_x64.tar.gz" \
-                       agy_sha=213ec4765c6d34a570a65755ab67ffb3f64888be7481e2359873aaaa828a99bda23e8b982375a560d05026b52fa12a4750e791b129b78659a35a4fc0669ca843 ;; \
+                       agy_sha=30b9f46b8d3574f6b264ea4599d98ef026e32b46e0bcb1605221d8e2796968adf7ab5e5fafefde73719bca5fc3cc481fdc2716061d0463c76961533e3ebcf2c0 ;; \
                 arm64) agy_path="linux-arm/cli_linux_arm64.tar.gz" \
-                       agy_sha=ca6f71b519e4d00c010dc15895c49eddf51cd7701cd2a8c2629b2fa29d5e5f383600988d18f240531cf4318561315e2f133e51cb92d6e7b28043a152de8a4564 ;; \
+                       agy_sha=285b61051acd1d6ff45caf837e7ec8c967fd19ebaae3f9f497f1e1518d90c7eed0cff59a5d210d59f52488655868e405f4fef4cd3d9c9908cd7288edf75cd474 ;; \
                 *) echo "no pinned Antigravity CLI for $arch" >&2; exit 1 ;; \
               esac && \
               cd /tmp && \
@@ -338,7 +338,7 @@ jobs:
               tar -xzf agy.tar.gz antigravity && \
               install -m 0755 antigravity /usr/local/bin/agy && \
               cd / && \
-              test "$(HOME=/tmp/agy-version-home agy --version)" = "1.6.0" && \
+              test "$(HOME=/tmp/agy-version-home agy --version)" = "1.6.1" && \
               rm -rf /tmp/* && \
               test ! -e /home/conveyor/.gemini
           
