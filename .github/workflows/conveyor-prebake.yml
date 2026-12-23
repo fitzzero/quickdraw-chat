@@ -153,7 +153,7 @@ jobs:
               test "$(/root/.bun/bin/bun --version)" = "1.4.4" && \
               npm install -g $NPM_INSTALL_FLAGS turbo@2.11.4 >/dev/null && \
               npm install -g $NPM_INSTALL_FLAGS node-gyp@13.0.2 >/dev/null && \
-              npm install -g $NPM_INSTALL_FLAGS @anthropic-ai/claude-code@2.1.355 >/dev/null && \
+              npm install -g $NPM_INSTALL_FLAGS @anthropic-ai/claude-code@2.1.356 >/dev/null && \
               npm install -g $NPM_INSTALL_FLAGS opencode-ai@1.19.6 >/dev/null && \
               npm install -g $NPM_INSTALL_FLAGS @openai/codex@0.179.0 >/dev/null && \
               npm --loglevel=error cache clean --force && \
