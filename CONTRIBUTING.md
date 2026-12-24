@@ -12,13 +12,15 @@
 ## Before you push
 
 ```bash
-bun run check && bun run knip && bun run test
+bun run check:ci && bun run test
 ```
 
-`check` runs lint and typecheck; `knip` finds unused files, exports and
-dependencies; `test` runs the unit and integration lanes.
-A husky pre-push hook runs lint and typecheck for you, but it does not run the
-tests — run them yourself.
+`check:ci` runs everything CI's `lint-and-typecheck` job runs: `check`
+(formatting, the skill links, lint and typecheck), `knip` (unused files,
+exports and dependencies) and `docs:check` (`docs/api` is up to date). `test`
+runs the unit and integration lanes.
+A husky pre-push hook runs `check` for you, but not `knip`, `docs:check` or
+the tests — run them yourself.
 
 <!-- ── quickdraw-game:start ── -->
 

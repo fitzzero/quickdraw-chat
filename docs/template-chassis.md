@@ -56,7 +56,7 @@ fork owns is the fork's own. Three kinds of difference are in every fork:
 
 | Path                                                          | Must match                                                                                                                                                                                                                                            | The fork owns                                                     |
 | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `package.json` (the root's)                                   | the gate scripts (`check`, `lint`, `knip`, `test`, `audit`, `format:check`, `docs:check`), `overrides`, `engines`, `packageManager` and the toolchain's versions                                                                                      | its name, the dependencies it adds                                |
+| `package.json` (the root's)                                   | the gate scripts (`check`, `check:ci`, `lint`, `knip`, `test`, `audit`, `format:check`, `docs:check`), `overrides`, `engines`, `packageManager` and the toolchain's versions                                                                          | its name, the dependencies it adds                                |
 | each workspace's `package.json`                               | `lint` and `lint:fix` with `--type-aware` (type-aware lint is this flag, not a setting of `.oxlintrc.json`), the web app's `typecheck` (`next typegen` first: `next-env.d.ts` is generated and ignored, never committed), and the test lanes' scripts | its name, the dependencies it adds                                |
 | `turbo.json`, `packages/db/turbo.json`                        | the task graph: `^build` before `lint` and `typecheck`, `db:generate` before the database's tasks                                                                                                                                                     | the tasks it adds                                                 |
 | `knip.json`                                                   | the entry and project patterns of the template's workspaces                                                                                                                                                                                           | the workspaces it adds                                            |
@@ -86,8 +86,5 @@ Run the gates the template's CI runs:
 
 ```bash
 bun install
-node_modules/.bin/quickdraw-skills link --check --strict
-node_modules/.bin/conveyor-skills link --check
-bun run audit && bun run format:check && bun run check && bun run knip
-bun run docs:check && bun run test && bun run build
+bun run audit && bun run check:ci && bun run test && bun run build
 ```

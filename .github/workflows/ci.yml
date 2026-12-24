@@ -119,30 +119,20 @@ jobs:
 
       - run: bun install --frozen-lockfile --ignore-scripts
 
-      - run: bun run lint
-
-      - run: bun run format:check
-
-      - run: bun run typecheck
-
-      # The committed .claude/ links into @fitzzero/quickdraw-skills (the 5.0
-      # agent rules and skills) are all there and point at the installed
-      # package, and no local copy holds a linked rule's or skill's place
-      - name: Agent rules and skills linked
-        run: node_modules/.bin/quickdraw-skills link --check --strict
-
-      # The committed .claude/skills links into @rallycry/conveyor-skills (the
-      # Conveyor workflow skills) are all there too
-      - name: Conveyor skills linked
-        run: node_modules/.bin/conveyor-skills link --check
-
-      # No unused file, export or dependency in any workspace (knip.json)
-      - name: No dead code
-        run: bun run knip
-
-      # docs/api is generated from the contracts (bun run docs:generate)
-      - name: API reference up to date
-        run: bun run docs:check
+      # The script people run before they push, so the two never drift apart.
+      # `check` first, the cheapest check before the others:
+      # - formatting (oxfmt)
+      # - the committed .claude/ links into @fitzzero/quickdraw-skills (the 5.0
+      #   agent rules and skills) are all there and point at the installed
+      #   package, and no local copy holds a linked rule's or skill's place
+      # - the committed .claude/skills links into @rallycry/conveyor-skills (the
+      #   Conveyor workflow skills) are all there too
+      # - lint and typecheck in every package, and lint over the root's scripts
+      # Then what takes longer:
+      # - knip: no unused file, export or dependency in any workspace (knip.json)
+      # - docs:check: docs/api is generated from the contracts
+      #   (bun run docs:generate)
+      - run: bun run check:ci
 
   build:
     runs-on: ubuntu-latest
