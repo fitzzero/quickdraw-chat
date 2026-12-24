@@ -8,11 +8,12 @@
 
 import { describe, expect, it } from "vitest";
 import type { PlayerSnap } from "../../types/game.js";
-import { MAX_EXTRAPOLATION_TICKS, RemoteInterpolator } from "./interpolation.js";
+import { MAX_EXTRAPOLATION_S, RemoteInterpolator } from "./interpolation.js";
 
 const TUNABLES = { baseSpeed: 180, boostSpeed: 300 };
 const TICK_RATE = 20;
 const TICK_S = 1 / TICK_RATE;
+const BUDGET_TICKS = MAX_EXTRAPOLATION_S * TICK_RATE;
 const FRAME_S = 1 / 60;
 
 function snap(x: number, y: number, boost = false): PlayerSnap {
@@ -57,11 +58,11 @@ describe("RemoteInterpolator", () => {
     );
   });
 
-  it("holds past the budget: beyond MAX_EXTRAPOLATION_TICKS the remote coasts to a stop", () => {
+  it("holds past the budget: beyond MAX_EXTRAPOLATION_S the remote coasts to a stop", () => {
     const interp = moving();
-    const budget = rendered(interp, 100, 100 + MAX_EXTRAPOLATION_TICKS);
-    expect(budget.x).toBeCloseTo(TUNABLES.baseSpeed * TICK_S * MAX_EXTRAPOLATION_TICKS, 1);
-    const coasted = rendered(interp, 100 + MAX_EXTRAPOLATION_TICKS, 110);
+    const budget = rendered(interp, 100, 100 + BUDGET_TICKS);
+    expect(budget.x).toBeCloseTo(TUNABLES.baseSpeed * MAX_EXTRAPOLATION_S, 1);
+    const coasted = rendered(interp, 100 + BUDGET_TICKS, 110);
     // the coast adds less than the budget again, then nothing
     expect(coasted.x).toBeGreaterThan(budget.x);
     expect(coasted.x - budget.x).toBeLessThan(budget.x);

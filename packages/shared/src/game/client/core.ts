@@ -26,8 +26,8 @@ import { LocalPredictor, type Correction, type PredictionTunables } from "./pred
 import type { GameJoin, GameTransport, GameWire } from "./transport.js";
 import { WorldClock } from "./world-clock.js";
 
-/** A remote no snapshot named for this many ticks is forgotten. */
-export const PRUNE_AFTER_TICKS = 60;
+/** A remote no snapshot named for this long is forgotten. */
+const PRUNE_AFTER_S = 3;
 
 /** What the shell samples each step for the local snake: an aim and the boost. */
 export interface GameClientInput {
@@ -262,7 +262,7 @@ export class GameClientCore {
       this.remotes === "present" ? this.worldClock.estimateTick() : this.worldClock.renderTick();
     const remotes = new Map<string, RenderedSnake>();
     for (const [id, interp] of this.interpolators) {
-      if (this.latest - interp.lastSeenTick > PRUNE_AFTER_TICKS) {
+      if (this.latest - interp.lastSeenTick > PRUNE_AFTER_S * this.opts.tickRate) {
         this.interpolators.delete(id);
         continue;
       }

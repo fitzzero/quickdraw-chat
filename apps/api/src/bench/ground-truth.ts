@@ -8,14 +8,19 @@
  */
 
 import type { ServerTrace } from "@project/bench";
-import type { FoodDTO, GameLoopDeps, WorldSnapshot } from "@project/shared";
+import {
+  GAME_TICK_RATE,
+  type FoodDTO,
+  type GameLoopDeps,
+  type WorldSnapshot,
+} from "@project/shared";
 
 /**
  * Ticks of the server's food the trace keeps (10 s): a client's latest
  * snapshot is a trip behind the server's tick, and the run stops the loop
  * right after the clients.
  */
-const FOOD_TAIL_TICKS = 200;
+const FOOD_TAIL_TICKS = 10 * GAME_TICK_RATE;
 
 export interface GroundTruthRecorder {
   onTick: NonNullable<GameLoopDeps["onTick"]>;

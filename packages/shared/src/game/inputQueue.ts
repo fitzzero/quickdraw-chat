@@ -13,8 +13,8 @@
  * by exactly the frames stepped, or by one for a coast. A client replaying
  * its unacknowledged frames from the snapshot then never finds a step more
  * or fewer than it predicted, which would be a correction of a whole
- * movement step (9 px, 50 ms of motion) and is what a player sees as a
- * jolt. Three rules keep it:
+ * movement step (a tick of motion) and is what a player sees as a jolt.
+ * Three rules keep it:
  *
  * - A tick without a frame coasts: the sim steps the snake on its last
  *   intent, and the step stands in for the client's next frame, whose seq
@@ -28,11 +28,11 @@
  *   after the first), or once a frame has waited HOLD_TICKS ticks without a
  *   tick needing it: a client whose clock runs fast drains its extra frames
  *   that way.
- * - Every step is taken against a credit: each tick refills it by `1 + 3 * dt`
- *   (1.15 at 20 Hz), capped at 15, and each frame stepped or coast spends one,
- *   at most three steps a tick. A client sending frames faster than real time,
- *   or holding them back to send in bursts, moves at most 15% faster on
- *   average.
+ * - Every step is taken against a credit: each tick refills it by
+ *   CREDIT_PER_TICK, up to 750 ms of steps, and each frame stepped or coast
+ *   spends one, at most three steps a tick. A client sending frames faster
+ *   than real time, or holding them back to send in bursts, moves at most
+ *   15% faster on average.
  *
  * Frames reach the server with the jitter of the client's frame loop (up to
  * a render frame, about 17 ms) and of the network, so a client whose frames
@@ -44,16 +44,18 @@
  * surge and a stall on 2026-10-24. Every coast stands in now.
  */
 
-import type { GameInput } from "../types/game.js";
+import { GAME_TICK_RATE, type GameInput } from "../types/game.js";
 
-/** Frames a queue holds; past it the oldest gives way. */
-export const INPUT_QUEUE_CAP = 15;
-/** The most a queue's credit holds, and what a new queue starts with. */
-export const INPUT_CREDIT_CAP = 15;
+/** Frames a queue holds (750 ms); past it the oldest gives way. */
+export const INPUT_QUEUE_CAP = Math.round(0.75 * GAME_TICK_RATE);
+/** The most a queue's credit holds (750 ms of steps), and what a new queue starts with. */
+export const INPUT_CREDIT_CAP = Math.round(0.75 * GAME_TICK_RATE);
+/** The steps a tick adds to the credit: a client moves at most 15% faster than real time. */
+export const CREDIT_PER_TICK = 1.15;
 /** Frames a snake steps in one tick at most. */
 export const MAX_STEPS_PER_TICK = 3;
-/** Ticks a frame waits without a tick needing it before it steps with the next one. */
-export const HOLD_TICKS = 10;
+/** Ticks a frame waits without a tick needing it before it steps with the next one (500 ms). */
+export const HOLD_TICKS = Math.round(0.5 * GAME_TICK_RATE);
 
 export class InputQueue {
   private readonly frames: GameInput[] = [];
@@ -106,11 +108,11 @@ export class InputQueue {
   /**
    * The frames to step this tick, oldest first: one frame, and a second only
    * from a backlog or to drain a frame that waited HOLD_TICKS ticks, at most
-   * MAX_STEPS_PER_TICK and one per whole credit (refilled by `1 + 3 * dt`).
+   * MAX_STEPS_PER_TICK and one per whole credit (refilled by CREDIT_PER_TICK).
    * An empty queue gives none: the sim coasts and calls `coast()`.
    */
-  public take(dt: number): GameInput[] {
-    this.credit = Math.min(INPUT_CREDIT_CAP, this.credit + 3 * dt + 1);
+  public take(): GameInput[] {
+    this.credit = Math.min(INPUT_CREDIT_CAP, this.credit + CREDIT_PER_TICK);
     const out: GameInput[] = [];
     const drain = this.held >= HOLD_TICKS;
     while (out.length < MAX_STEPS_PER_TICK && this.credit >= 1 && this.mayStep(out.length, drain)) {

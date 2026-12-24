@@ -9,11 +9,21 @@
  */
 
 import type { FoodDTO } from "../types/game.js";
-import { NPC_ID_PREFIX } from "../types/game.js";
+import { GAME_TICK_RATE, NPC_ID_PREFIX } from "../types/game.js";
 import type { BodySample } from "./collision.js";
 import type { GameTunables, SnakeState } from "./world.js";
 
 const NPC_NAMES = ["Wormy", "Noodle", "Slinky", "Zigzag", "Doodle", "Wiggles", "Pretzel", "Loops"];
+
+/**
+ * How far an NPC's wander angle drifts in a tick at most, either way
+ * (radians). A random walk's spread grows with the root of its steps, so the
+ * step shrinks with the root of the rate: 0.3 at 20 Hz.
+ */
+const WANDER_STEP = 0.3 * Math.sqrt(20 / GAME_TICK_RATE);
+/** How often a second an NPC with a clear way boosts, and for how many ticks (a second). */
+const BOOSTS_PER_S = 0.2;
+const BOOST_TICKS = GAME_TICK_RATE;
 
 /** Sampled steering offsets around the current heading (radians). */
 const CANDIDATE_OFFSETS = [-1.2, -0.6, 0, 0.6, 1.2];
@@ -111,7 +121,7 @@ export class NpcController {
       const snake = this.deps.getSnake(id);
       if (snake?.alive !== true) continue;
 
-      state.wanderAngle += (this.deps.rng() - 0.5) * 0.6;
+      state.wanderAngle += (this.deps.rng() - 0.5) * 2 * WANDER_STEP;
       const food = this.deps.nearestFood(snake.head);
       const currentAngle = Math.atan2(snake.dir.y, snake.dir.x);
 
@@ -185,8 +195,12 @@ export class NpcController {
       snake.boost = clear && state.boostTicks > 0;
       return;
     }
-    if (clear && snake.len > this.deps.tunables.minLength + 4 && this.deps.rng() < 0.01) {
-      state.boostTicks = 20;
+    if (
+      clear &&
+      snake.len > this.deps.tunables.minLength + 4 &&
+      this.deps.rng() < BOOSTS_PER_S / GAME_TICK_RATE
+    ) {
+      state.boostTicks = BOOST_TICKS;
     }
     snake.boost = false;
   }

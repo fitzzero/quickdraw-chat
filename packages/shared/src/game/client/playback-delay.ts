@@ -43,7 +43,7 @@ export const PLAYBACK_WARP = 0.05;
 export const PLAYBACK_MAX_LAG_TICKS = 2 * PLAYBACK_MAX_TICKS;
 /**
  * How far past the newest tick the render clock runs before it holds: the
- * interpolators' extrapolation budget (MAX_EXTRAPOLATION_TICKS). A late
+ * interpolators' extrapolation budget (MAX_EXTRAPOLATION_S). A late
  * snapshot then costs a remote a short extrapolation, as with a fixed
  * delay, rather than a stop and a start; a stall holds the render clock
  * there, and the delay grows.

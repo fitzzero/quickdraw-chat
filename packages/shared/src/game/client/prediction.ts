@@ -20,7 +20,7 @@ import { stepMovement } from "../movement.js";
 const HARD_SNAP_DIST = 64.0;
 const CORRECTION_HALF_LIFE = 0.08;
 /** The late-rate average's gain per snapshot: about a second of them. */
-export const LATE_RATE_GAIN = 1 / 20;
+export const LATE_RATE_GAIN = 1 / GAME_TICK_RATE;
 /** The late rate past which the frame clock moves half a tick earlier. */
 export const NUDGE_LATE_RATE = 0.2;
 /** How much faster the frame clock runs while it gains a nudge's half tick (250 ms at 10 %). */
@@ -89,7 +89,7 @@ export class LocalPredictor {
 
   /**
    * Advances the fixed-step accumulator (sampling input + stepping the
-   * local sim per 50ms boundary), then decays the correction offset and
+   * local sim per tick), then decays the correction offset and
    * computes the interpolated render position.
    * Returns one message per step taken this render frame, to be sent: the
    * step's frame last, with up to three unacknowledged frames before it

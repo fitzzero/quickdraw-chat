@@ -356,7 +356,7 @@ export const gameService = qd.defineService(gameContract, {
         const runtime = activeGameRuntime();
         return worldId === GLOBAL_WORLD_ID && runtime !== undefined ? [runtime.keyframe()] : [];
       },
-      // 20 snapshots a second the loop builds itself: checked against the
+      // every tick's snapshot, which the loop builds itself: checked against the
       // schema where outputs are (development and tests), not in production
       validate: "development",
     },

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { GameInput } from "../types/game.js";
+import { GAME_TICK_RATE } from "../types/game.js";
 import { stepMovement } from "./movement.js";
 import { COUNT_TUNABLE_MAX, GameWorldSim, DEFAULT_TUNABLES, type SnakeState } from "./world.js";
 
@@ -116,8 +117,9 @@ describe("GameWorldSim", () => {
   });
 
   it("sends the length with its fraction: a replay from the snapshot boosts as the server does", () => {
-    // one boosted tick burns 0.075: 10.475 → 10.4, within a segment of minLength
-    const sim = makeSim({ minLength: 10, startLength: 10.475 });
+    // one boosted tick burns its share of a second: down to 10.4, within a segment of minLength
+    const burn = DEFAULT_TUNABLES.boostBurnPerSecond / GAME_TICK_RATE;
+    const sim = makeSim({ minLength: 10, startLength: 10.4 + burn });
     sim.addPlayer("p1", null);
     const first = must(sim.step().snapshot.players[0]);
     sim.queueInputs("p1", [input(1, first.dx, first.dy, true)]);

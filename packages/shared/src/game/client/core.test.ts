@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { GameDeathEvent, GameInput, PlayerSnap, WorldSnapshot } from "../../types/game.js";
-import { GAME_TICK_RATE } from "../../types/game.js";
+import { GAME_FOOD_WINDOW, GAME_TICK_RATE } from "../../types/game.js";
 import { DEFAULT_TUNABLES } from "../world.js";
 import { GameClientCore, type GameClientHooks } from "./core.js";
 import type { RemotesMode } from "./interpolation.js";
@@ -250,11 +250,12 @@ describe("GameClientCore", () => {
     wire.keyframe(snapshot(1, [], [{ tick: 1, spawned: [{ id: "f1", x: 0, y: 0, v: 1 }] }]));
     wire.snapshot(snapshot(2, [snapOf(ME, 500, 2)]));
     expect(transport.keyframeAsks).toBe(0);
-    // seven ticks past the food held: changes were lost
-    wire.snapshot(snapshot(9, [snapOf(ME, 500, 9)]));
+    // a tick more than the window past the food held: changes were lost
+    const past = 3 + GAME_FOOD_WINDOW;
+    wire.snapshot(snapshot(past, [snapOf(ME, 500, past)]));
     expect(transport.keyframeAsks).toBe(1);
     // the ask is in flight: the next snapshot past the window asks nothing more
-    wire.snapshot(snapshot(10, [snapOf(ME, 500, 10)]));
+    wire.snapshot(snapshot(past + 1, [snapOf(ME, 500, past + 1)]));
     expect(transport.keyframeAsks).toBe(1);
     expect(core.food.ids()).toEqual(["f1"]);
   });

@@ -117,8 +117,8 @@ export interface FoodDTO {
   v: number;
 }
 
-/** Ticks of food changes every snapshot repeats, so a dropped one costs nothing. */
-export const GAME_FOOD_WINDOW = 6;
+/** Ticks of food changes every snapshot repeats (300 ms), so a dropped one costs nothing. */
+export const GAME_FOOD_WINDOW = Math.round(0.3 * GAME_TICK_RATE);
 
 /** The food one tick changed. */
 export interface FoodDelta {

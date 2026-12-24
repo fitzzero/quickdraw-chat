@@ -8,12 +8,15 @@ import type { PlayerSnap } from "../../types/game.js";
 import { GAME_TICK_RATE } from "../../types/game.js";
 import { DEFAULT_TUNABLES, GameWorldSim } from "../world.js";
 import { describe, expect, it } from "vitest";
-import { LocalPredictor } from "./prediction.js";
+import { LATE_RATE_GAIN, LocalPredictor, NUDGE_LATE_RATE } from "./prediction.js";
 
 describe("LocalPredictor", () => {
   it("predicts the last boosted step before the minimum length (the snapshot's own length)", () => {
-    // one boosted tick burns 0.075: 10.1 → 10.025, one more boosted step, then none
-    const tunables = { ...DEFAULT_TUNABLES, npcCount: 0, minLength: 10, startLength: 10.1 };
+    // a boosted tick burns its share of a second: a third of one is left after
+    // the first, so one more boosted step, then none
+    const burn = DEFAULT_TUNABLES.boostBurnPerSecond / GAME_TICK_RATE;
+    const left = 10 + burn / 3;
+    const tunables = { ...DEFAULT_TUNABLES, npcCount: 0, minLength: 10, startLength: left + burn };
     const sim = new GameWorldSim({ seed: 7, tunables });
     sim.addPlayer("p1", null);
     const first = sim.step().snapshot.players[0];
@@ -21,8 +24,8 @@ describe("LocalPredictor", () => {
     sim.queueInputs("p1", [{ seq: 1, dx: first.dx, dy: first.dy, boost: true }]);
     const snap = sim.step().snapshot.players[0];
     if (snap === undefined) throw new Error("no snapshot");
-    // tenths would say 10.0, and the client would predict a base step (9 px) where the server boosts (16 px)
-    expect(snap.len).toBe(Math.fround(10.025));
+    // tenths would say 10.0, and the client would predict a base step where the server boosts
+    expect(snap.len).toBe(Math.fround(left));
 
     const predictor = new LocalPredictor(tunables, sim.dt);
     predictor.initFromSnap(snap);
@@ -46,9 +49,9 @@ describe("LocalPredictor", () => {
     const snap = { id: "p1", x: 500, y: 500, dx: 1, dy: 0, len: 10, boost: false, ack: 100 };
     predictor.initFromSnap(snap);
     const aim = (): { dx: number; dy: number; boost: boolean } => ({ dx: 1, dy: 0, boost: false });
-    // one frame out (the snake moves), then 10 ms into the next tick
+    // one frame out (the snake moves), then a fifth of a tick into the next
     expect(predictor.renderFrame(dt, aim)).toHaveLength(1);
-    predictor.renderFrame(0.01, aim);
+    predictor.renderFrame(0.2 * dt, aim);
     const seen = predictor.getRenderedPos();
     const at = (s: PlayerSnap): PlayerSnap => ({
       ...s,
@@ -59,38 +62,39 @@ describe("LocalPredictor", () => {
     // one late now and then is no nudge
     expect(predictor.onServerSnap(at({ ...snap, ack: 102 })).nudged).toBe(false);
     expect(predictor.onServerSnap(at({ ...snap, ack: 102, late: true })).nudged).toBe(false);
-    for (let i = 0; i < 40; i++) predictor.onServerSnap(at({ ...snap, ack: 102, late: false }));
-    // late on a fifth of the snapshots, averaged over about a second: the fifth late in a row
-    const nudges = Array.from({ length: 5 }, () =>
+    for (let i = 0; i < 2 * GAME_TICK_RATE; i++) {
+      predictor.onServerSnap(at({ ...snap, ack: 102, late: false }));
+    }
+    // late on a fifth of the snapshots, averaged over about a second: so many in a row (5 at 20 Hz)
+    const enough = Math.ceil(Math.log(1 - NUDGE_LATE_RATE) / Math.log(1 - LATE_RATE_GAIN));
+    const nudges = Array.from({ length: enough }, () =>
       predictor.onServerSnap(at({ ...snap, ack: 102, late: true })),
     ).map((c) => c.nudged);
-    expect(nudges).toEqual([false, false, false, false, true]);
-    // nothing moves at once: the frame clock gains the half tick over a quarter
-    // second, 10 % faster, so frames leave 25 ms earlier after it
+    expect(nudges.indexOf(true)).toBe(enough - 1);
+    // nothing moves at once: the frame clock gains the half tick over the next
+    // five, 10 % faster, so frames leave half a tick earlier after it
     predictor.renderFrame(0, aim);
     expect(predictor.getRenderedPos().x).toBeCloseTo(seen.x, 6);
-    // 10 ms into the tick, 270 ms on and 25 ms gained: 305 ms of frame clock, six
-    // frames, where without the nudge 280 ms would make five; and what the
-    // player sees moves at most 10 % faster on any frame (1.8 px in 10 ms, 2
-    // at 1.1 times), never by the half step at once (4.5 px more)
+    // 0.2 ticks in, 5.4 on and 0.5 gained: six frames, where 5.6 ticks without
+    // the nudge would make five; and what the player sees moves at most 10 %
+    // faster on any frame, never by the half step at once
+    const framePx = DEFAULT_TUNABLES.baseSpeed * 0.2 * dt;
     let frames = 0;
     let last = predictor.getRenderedPos().x;
     let fastest = 0;
     for (let i = 0; i < 27; i++) {
-      frames += predictor.renderFrame(0.01, aim).length;
+      frames += predictor.renderFrame(0.2 * dt, aim).length;
       fastest = Math.max(fastest, predictor.getRenderedPos().x - last);
       last = predictor.getRenderedPos().x;
     }
     expect(frames).toBe(6);
-    expect(fastest).toBeLessThan(2.5);
+    expect(fastest).toBeLessThan(1.4 * framePx);
 
-    // late again at once: not within half a second (ten frames: the nudge was
-    // at seq 102, the warp's frames took it to 108) of the last nudge
-    for (let i = 0; i < 6; i++) {
+    // late again at once: not within half a second of the last nudge, at seq 102
+    for (let i = 0; i <= enough; i++) {
       expect(predictor.onServerSnap(at({ ...snap, ack: 103, late: true })).nudged).toBe(false);
     }
-    for (let i = 0; i < 3; i++) predictor.renderFrame(dt, aim);
-    expect(predictor.seq).toBe(111);
+    while (predictor.seq < 102 + GAME_TICK_RATE / 2 - 1) predictor.renderFrame(dt, aim);
     expect(predictor.onServerSnap(at({ ...snap, ack: 103, late: true })).nudged).toBe(false);
     predictor.renderFrame(dt, aim);
     expect(predictor.onServerSnap(at({ ...snap, ack: 103, late: true })).nudged).toBe(true);

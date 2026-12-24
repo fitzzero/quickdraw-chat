@@ -116,10 +116,10 @@ export const DEFAULT_TUNABLES: GameTunables = {
   foodRadius: 14,
   maxFood: 150,
   initialFood: 60,
-  foodSpawnIntervalTicks: 10,
+  foodSpawnIntervalTicks: Math.round(0.5 * GAME_TICK_RATE),
   deathFoodEvery: 4,
   npcCount: 4,
-  npcRespawnTicks: 60,
+  npcRespawnTicks: 3 * GAME_TICK_RATE,
 };
 
 /** A key of the tunables: one DEFAULT_TUNABLES holds. */
@@ -431,7 +431,7 @@ export class GameWorldSim {
       // One step per frame its client sent, one frame a tick; once it has
       // sent its first, a tick without one coasts on the last intent, and
       // the queue counts the coast as the client's next frame
-      const frames = snake.inputs.take(this.dt);
+      const frames = snake.inputs.take();
       snake.swept.length = 0;
       for (const [i, frame] of frames.entries()) {
         if (i > 0) snake.swept.push(headOf(snake));

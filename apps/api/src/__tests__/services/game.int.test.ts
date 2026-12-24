@@ -22,6 +22,7 @@ import type {
 import {
   FoodTracker,
   GAME_FOOD_WINDOW,
+  GAME_TICK_RATE,
   GLOBAL_WORLD_ID,
   GLOBAL_WORLD_ROOM,
   GLOBAL_WORLD_SLUG,
@@ -178,7 +179,7 @@ describe("GameService", () => {
     const bootstrap = await as(users.regular.id).gameService.joinGame(WORLD);
 
     expect(bootstrap.worldId).toBe(GLOBAL_WORLD_ID);
-    expect(bootstrap.tickRate).toBe(20);
+    expect(bootstrap.tickRate).toBe(GAME_TICK_RATE);
     expect(bootstrap.you.id).toBe(users.regular.id);
     expect(bootstrap.players.map((p) => p.id)).toContain(users.regular.id);
     expect(bootstrap.snaps.map((s) => s.id)).toContain(users.regular.id);
@@ -675,8 +676,8 @@ describe("GameService on the realtime kit", () => {
       const food = new FoodTracker();
       for (const seed of await subscribeWorld(socket)) food.keyframe(seed);
 
-      // ten snapshots lost: food spawned meanwhile that no window holds now
-      for (let i = 0; i < 10; i++) await tickTo(socket);
+      // more snapshots lost than the window holds: food spawned meanwhile that none holds now
+      for (let i = 0; i < GAME_FOOD_WINDOW + 4; i++) await tickTo(socket);
       expect(food.apply(await tickTo(socket))).toBe(true);
       expect(food.awaitingKeyframe).toBe(true);
       // the stream again: its seed is the world now
@@ -750,8 +751,8 @@ describe("GameService on the realtime kit", () => {
     await settled(socket);
 
     const mine = must((await tickTo(socket)).players.find((p) => p.id === users.regular.id));
-    // the burst (3 ticks' worth, 60 messages) went through, the rest was
-    // dropped; the snake's queue keeps its newest 15 frames and steps them
+    // the burst (3 seconds' worth) went through, the rest was dropped; the
+    // snake's queue keeps the newest frames it holds and steps them
     expect(mine.ack).toBeGreaterThan(0);
     expect(mine.ack).toBeLessThan(500);
     expect(socket.socket.connected).toBe(true);

@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import type { PackedWorldItem, WorldSnapshot } from "../types/game.js";
+import { GAME_FOOD_WINDOW, GAME_TICK_RATE } from "../types/game.js";
 import { GameWorldSim } from "./world.js";
 import { GameLoop, type GameLoopEmits } from "./loop.js";
 
@@ -63,7 +64,8 @@ describe("GameLoop tick grid", () => {
     vi.restoreAllMocks();
   });
 
-  it("aims each tick at a fixed 20 Hz grid, and starts the grid again after a stall", () => {
+  it("aims each tick at a fixed grid, and starts the grid again after a stall", () => {
+    const period = 1000 / GAME_TICK_RATE;
     let now = 0;
     vi.spyOn(performance, "now").mockImplementation((): number => now);
     const timers: { fire: () => void; ms: number }[] = [];
@@ -79,17 +81,17 @@ describe("GameLoop tick grid", () => {
     };
 
     loop.start();
-    expect(timers.map((t) => t.ms)).toEqual([50]);
-    // 20 ms late: the next tick still lands on the grid (100 ms), not 50 ms on
-    fireAt(70);
-    expect(timers[0]?.ms).toBe(30);
-    fireAt(100);
-    expect(timers[0]?.ms).toBe(50);
-    // more than a tick behind (due at 150): one tick now, then the grid runs from here
-    fireAt(270);
+    expect(timers.map((t) => t.ms)).toEqual([period]);
+    // 0.4 ticks late: the next tick still lands on the grid (2), not a whole tick on
+    fireAt(1.4 * period);
+    expect(timers[0]?.ms).toBeCloseTo(0.6 * period, 6);
+    fireAt(2 * period);
+    expect(timers[0]?.ms).toBeCloseTo(period, 6);
+    // more than a tick behind (due at 3): one tick now, then the grid runs from here
+    fireAt(5.4 * period);
     expect(timers[0]?.ms).toBe(0);
-    fireAt(270);
-    expect(timers[0]?.ms).toBe(50);
+    fireAt(5.4 * period);
+    expect(timers[0]?.ms).toBeCloseTo(period, 6);
     expect(sim.tick).toBe(4);
 
     loop.stop();
@@ -121,20 +123,27 @@ describe("GameLoop food window", () => {
     return { loop, snapshots };
   }
 
-  it("repeats the food changes of the last six ticks in every snapshot, oldest first", () => {
+  it("repeats the food changes of the window's ticks in every snapshot, oldest first", () => {
     // a piece of food spawns every tick
     const { loop, snapshots } = foodLoop(1);
-    for (let i = 0; i < 10; i++) loop.tickOnce();
+    for (let i = 0; i < GAME_FOOD_WINDOW + 4; i++) loop.tickOnce();
     expect(snapshots[2]?.food?.map((d) => d.tick)).toEqual([1, 2, 3]);
-    expect(snapshots[9]?.food?.map((d) => d.tick)).toEqual([5, 6, 7, 8, 9, 10]);
-    expect(snapshots[9]?.food?.every((d) => d.spawned?.length === 1)).toBe(true);
+    const newest = snapshots.at(-1)?.food;
+    expect(newest?.map((d) => d.tick)).toEqual(
+      Array.from({ length: GAME_FOOD_WINDOW }, (_, i) => i + 5),
+    );
+    expect(newest?.every((d) => d.spawned?.length === 1)).toBe(true);
   });
 
   it("carries no food when no tick of the window changed it", () => {
-    const { loop, snapshots } = foodLoop(4);
-    for (let i = 0; i < 12; i++) loop.tickOnce();
-    // spawns at ticks 4, 8 and 12: tick 11's window, 6 to 11, holds tick 8's only
-    expect(snapshots[10]?.food?.map((d) => d.tick)).toEqual([8]);
-    expect(snapshots[2]?.food).toBeUndefined();
+    // the window after a spawn ends two ticks before the next one
+    const every = GAME_FOOD_WINDOW + 2;
+    const { loop, snapshots } = foodLoop(every);
+    for (let i = 0; i < 2 * every - 1; i++) loop.tickOnce();
+    const foodAt = (tick: number): number[] | undefined =>
+      snapshots[tick - 1]?.food?.map((d) => d.tick);
+    expect(foodAt(every - 1)).toBeUndefined();
+    expect(foodAt(every + GAME_FOOD_WINDOW - 1)).toEqual([every]);
+    expect(foodAt(every + GAME_FOOD_WINDOW)).toBeUndefined();
   });
 });
