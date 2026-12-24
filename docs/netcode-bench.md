@@ -116,7 +116,7 @@ runner notes it under the verdict: that card gates the backend it ran on.
 | `perEntity.shapeErrorPx`                                          | Residual error after removing that lag — trajectory fidelity.                                                                                  | Low single digits. Spikes = warping/snapping.                              |
 | `remotes.<client>.lagMs` / `shapeErrorPx.p95`                     | Per client, its own snake left out: the largest `renderLatencyMs` and `shapeErrorPx` p95 of the others.                                        | As above, for the client's own link.                                       |
 | `remotes.<client>.turnLagMs` (p50, p95)                           | Per client: how much later than the server it shows another snake turn (0.3 rad or more within 150 ms).                                        | About `lagMs`; what a player reacts to.                                    |
-| `remotes.<client>.jerkRms`                                        | Per client: `jerkRms` of the others alone, away from the moments they change speed (a boost starting would hide the rest).                     | 40 at 20 Hz on a clean link, 110 at 40: rounded positions. A stall: 600.   |
+| `remotes.<client>.jerkRms`                                        | Per client: `jerkRms` of the others alone, away from the moments they change speed (a boost would hide the rest). Rounded positions add to it. | 110 (40 at 20 Hz). A stall the wait covers: 105; a longer one: 340 to 630. |
 | `predictionErrorPx`                                               | Local snake raw error vs server (lag 0) — prediction accuracy.                                                                                 | < ~15px under 100ms RTT.                                                   |
 | `smoothness.teleportsPerMin`                                      | Frame-to-frame displacement beyond any legal speed (deaths masked).                                                                            | 0. Any value is user-visible popping.                                      |
 | `smoothness.jerkRms`                                              | RMS frame-to-frame acceleration of rendered motion.                                                                                            | Relative metric — compare across runs, not absolutely.                     |
@@ -181,8 +181,9 @@ webgl|webgpu` picks the backend, `--hz 144` declares the display's rate
 (read from the frames otherwise, with the half-rate blind spot above),
 `--window-position x,y` the display, `--name` the guest's name.
 
-The healthy shape on a clean link: arrival gap p99 under 80 ms and none
-over 100, ticks missed 0, ack deltas all +1 with a handful of +2, the
+The healthy shape on a clean link at 40 ticks a second: arrival gap p99
+under 55 ms and none over 75 (a gap is a tick, 25 ms, and the link's
+wobble), ticks missed 0, ack deltas all +1 with a handful of +2, the
 player's snake in every snapshot, rAF p99 within the display rate's
 acceptance, long tasks 0, builds 0 after the first second, two sockets
 opened over the session and none closed while playing.
@@ -253,7 +254,9 @@ next tick, which depends on where its input clock steps against the host's
 tick grid: bots at different phases differ by up to a tick on equal links.
 So every party bot starts its clock 10 ms after a host tick
 (`INPUT_PHASE_MS` in `party.ts`), and the party line compares links, not
-join times. A respawn starts the clock again at the bot's first snapshot,
+join times. At 40 ticks a second about 28% of a bot's frames land after the
+host's next tick at first, and its frame clock corrects that during the
+warm-up. A respawn starts the clock again at the bot's first snapshot,
 as in the page, so from then on its link sets the phase. Prediction error (the
 own snake against the host's at the same instant) grows with the same trip
 and wait: the party's 5% loss adds coasted ticks, not prediction error (the
@@ -309,8 +312,9 @@ against `len-tenths`; `remotes-present.json`, the remotes at the present
   not, so a fault in drawing a snake that a wall holds shows in `bench:web`
   alone: as the shape error and the jerk of the others in
   `baseline-3p-100ms`, not in the frame times it is judged by.
-- The remote interpolator's convergence is frame-rate dependent (per-frame
-  nudge); bots must hold ~60fps — `effectiveFps` in the scorecard guards this.
+- The remote interpolator scales by the frame's time, so its convergence
+  does not depend on the frame rate. The jerk does (it is taken between two
+  frames): compare cards whose `effectiveFps` agree. The bots aim at 60.
 
 ## Tests
 

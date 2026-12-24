@@ -31,6 +31,7 @@ import type { Host } from "@fitzzero/quickdraw-core/client";
 import {
   FAIR_LINK_EVERY_MS,
   GAME_TICK_RATE,
+  MAX_TICK_LATE_MS,
   PartyWorld,
   gameContract,
   partyRoom,
@@ -47,16 +48,16 @@ export interface PartyHosting {
 /**
  * The tick timer, as a worker's source: one message per tick, on a fixed
  * grid of GAME_TICK_RATE a second from its first tick (each timeout aims at
- * the next grid point, so lateness does not add up), starting the grid
- * again after a stall of more than a tick, as GameLoop's own timer does.
+ * the next grid point, so lateness does not add up). As GameLoop's own timer
+ * does, it makes up for a tick up to MAX_TICK_LATE_MS late, and starts the
+ * grid again after a longer stall.
  */
 const TICKER_SOURCE = `
 const period = 1000 / ${GAME_TICK_RATE};
 let next = performance.now() + period;
 function tick() {
   const now = performance.now();
-  next += period;
-  if (next < now - period) next = now;
+  next = now - next > ${MAX_TICK_LATE_MS} ? now : next + period;
   setTimeout(tick, Math.max(0, next - now));
   postMessage(0);
 }

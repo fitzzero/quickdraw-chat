@@ -30,7 +30,7 @@ function snakesOf(sim: GameWorldSim): Map<string, SnakeState> {
 
 /**
  * Puts a snake's head at (x, y), heading along (dirX, dirY), its body laid
- * straight behind it, a path sample every 9 px (a step at base speed). Its
+ * straight behind it, a path sample every 9 px (50 ms at base speed). Its
  * client has sent no frame, so it holds still: a tick judges this geometry.
  */
 function lay(

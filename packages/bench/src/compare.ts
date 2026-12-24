@@ -45,7 +45,7 @@ export const DEFAULT_THRESHOLDS: CompareThresholds = {
     // A client's queue holds 0 or 1 frames by the phase it connected at; a
     // ratchet toward the cap grows by more
     "server.inputQueue.depthP95": 1,
-    // One whole-step correction a minute on one client is a late frame's
+    // One correction of 8 px or more a minute on one client is a late frame's
     // change of intent at a sharp turn, not the queue; a run of them is
     "smoothness.stepCorrectionsPerMin": 1,
     // Per client, the other snakes alone: the lag is searched in 5 ms steps
@@ -63,11 +63,11 @@ export type Verdict = "ok" | "improved" | "within-noise" | "warn" | "fail";
  * Headline metrics that must be 0 in every run (judged on the worst one):
  * any other value fails, whatever the baseline and the run spread. A food
  * mismatch is a change a client lost; a step/ack mismatch is a movement step
- * the client's replay did not predict (a 9 px jolt on its snake). In the
- * browser tier, a long task is a main-thread stall the player felt, a
- * geometry build within the window is per-frame geometry (the renderer
- * rule: per-frame work is transform updates only), and a pause is a second
- * without a frame.
+ * the client's replay did not predict (a jolt of 4.5 px on its snake, or 8
+ * when it boosts). In the browser tier, a long task is a main-thread stall
+ * the player felt, a geometry build within the window is per-frame geometry
+ * (the renderer rule: per-frame work is transform updates only), and a pause
+ * is a second without a frame.
  */
 const MUST_BE_ZERO: readonly string[] = [
   "food.mismatchAtEnd",

@@ -231,7 +231,8 @@ export interface HighScoreEntry {
 // Party worlds (host mode). One player's browser hosts the party: its page
 // runs the sim (PartyWorld, game/party.ts) and serves the party's
 // host-served members over peer links. The server keeps the row, the code,
-// the room, the chat and who hosts, and never sees the party's traffic.
+// the room, the chat and who hosts, and reads none of the party's traffic
+// (over its relay it only passes it on).
 //
 //   commands        qd:call gameService.hostParty | joinParty | playParty |
 //                   leaveParty | closeParty (hostParty, joinParty and

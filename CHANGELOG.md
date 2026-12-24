@@ -4,7 +4,10 @@
 
 No migration, and nothing changes for the deploy. **Players have to reload a
 game tab that was open before it:** an old page still counts 20 ticks a
-second, and its snake jolts until then.
+second, and its snake jolts. The web app and the API go out side by side, so
+while only one of them is new, the game jolts even after a reload. In a
+party the host has to reload first, which ends the party; until then its
+guests with a new page jolt too.
 
 ### Changed
 
@@ -30,9 +33,12 @@ second, and its snake jolts until then.
 - **A turn straight around goes one way.** An aim almost straight behind the
   snake is sent a little to the side it already turns to, so a server that
   is a late frame behind doesn't turn it the other way.
-- **The game's windows are times, not numbers of ticks:** the food window,
-  the input queue, the spawn and respawn times and the rest follow
-  `GAME_TICK_RATE`, so another rate doesn't change what they mean.
+- **Most of the game's windows are times now, not numbers of ticks,** so
+  another tick rate doesn't change what they mean: the food window, the
+  input queue, the spawn and respawn times, how late a tick may come and
+  still be made up for (100 ms), and others. Two are still counts: a message
+  repeats its last four frames (100 ms of them now, 200 before), and a
+  party's page keeps 64 snapshots.
 - **The bench measures how each player sees the others**
   (`remotes.<client>.`): how late they are, how late their turns show, how
   far off their path is and how roughly they move. `bench:compare` judges
@@ -45,6 +51,10 @@ second, and its snake jolts until then.
   `/admin/definitionService`) that sets `foodSpawnIntervalTicks` or
   `npcRespawnTicks` still counts ticks, so the same number now lasts half as
   long: double it. The seeded row sets neither.
+- When all of a party host's links go through the server's relay, core lets
+  the host send 943,718 bytes a second. At 40 ticks that carries a party of
+  12: from the 13th player on, the last to join get few snapshots or none
+  (computed, not played). At 20 ticks it carried all 16.
 - `bench-baselines/` is from 20 ticks a second until it is renewed, so a
   comparison with it says nothing about a change made on top of this.
 

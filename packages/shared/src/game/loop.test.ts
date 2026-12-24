@@ -60,12 +60,19 @@ describe("GameLoop idle gate", () => {
 });
 
 describe("GameLoop tick grid", () => {
+  const period = 1000 / GAME_TICK_RATE;
+
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("aims each tick at a fixed grid, and starts the grid again after a stall", () => {
-    const period = 1000 / GAME_TICK_RATE;
+  /** A loop that starts at 0 on the test's own clock: `fireAt` runs its pending timer at that time. */
+  function started(): {
+    loop: GameLoop;
+    sim: GameWorldSim;
+    timers: { fire: () => void; ms: number }[];
+    fireAt: (at: number) => void;
+  } {
     let now = 0;
     vi.spyOn(performance, "now").mockImplementation((): number => now);
     const timers: { fire: () => void; ms: number }[] = [];
@@ -75,24 +82,47 @@ describe("GameLoop tick grid", () => {
       return { unref: (): undefined => undefined };
     }) as unknown as typeof setTimeout);
     const { loop, sim } = makeLoop((): boolean => true);
-    const fireAt = (at: number): void => {
-      now = at;
-      timers.shift()?.fire();
-    };
-
     loop.start();
+    return {
+      loop,
+      sim,
+      timers,
+      fireAt: (at) => {
+        now = at;
+        timers.shift()?.fire();
+      },
+    };
+  }
+
+  it("aims each tick at a fixed grid, and starts the grid again after a stall", () => {
+    const { loop, sim, timers, fireAt } = started();
     expect(timers.map((t) => t.ms)).toEqual([period]);
     // 0.4 ticks late: the next tick still lands on the grid (2), not a whole tick on
     fireAt(1.4 * period);
     expect(timers[0]?.ms).toBeCloseTo(0.6 * period, 6);
     fireAt(2 * period);
     expect(timers[0]?.ms).toBeCloseTo(period, 6);
-    // more than a tick behind (due at 3): one tick now, then the grid runs from here
-    fireAt(5.4 * period);
+    // more than 100 ms late (due at 3): one tick now, then the grid runs from here
+    const stalled = 3 * period + 101;
+    fireAt(stalled);
     expect(timers[0]?.ms).toBe(0);
-    fireAt(5.4 * period);
+    fireAt(stalled);
     expect(timers[0]?.ms).toBeCloseTo(period, 6);
     expect(sim.tick).toBe(4);
+
+    loop.stop();
+  });
+
+  it("makes up for the ticks a 90 ms hold missed, and is back on its grid afterwards", () => {
+    const { loop, sim, timers, fireAt } = started();
+    fireAt(period);
+    // the thread is held from the moment the second tick is due
+    const free = 2 * period + 90;
+    fireAt(free);
+    while (timers[0]?.ms === 0) fireAt(free);
+    // every tick of the grid ran, and the next one is due on it
+    expect(sim.tick).toBe(Math.floor(free / period));
+    expect(free + (timers[0]?.ms ?? 0)).toBeCloseTo((sim.tick + 1) * period, 6);
 
     loop.stop();
   });

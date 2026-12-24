@@ -197,9 +197,9 @@ export function headlineMetrics(card: Scorecard): Record<string, number> {
 }
 
 /**
- * The most whole-step corrections a minute any client's local snake took:
- * each is a surge or a stall the player saw. Compared once both cards carry
- * it (scorecards made before it do not).
+ * The most corrections of 8 px or more a minute any client's local snake
+ * took: each is a surge or a stall the player saw. Compared once both cards
+ * carry it (scorecards made before it do not).
  */
 function stepCorrectionsMetric(clients: ClientReport[]): Record<string, number> {
   const rates = clients.flatMap((c) =>

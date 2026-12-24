@@ -239,10 +239,10 @@ describe("computeInputQueue", () => {
 });
 
 describe("computeSmoothness", () => {
-  it("counts the corrections of a whole movement step a minute", () => {
+  it("counts the corrections of 8 px or more a minute", () => {
     const server = makeServerTrace();
     const client = makeClientTrace("c1", 0);
-    // the window is the server's 5 s: six corrections, three of them a step or more
+    // the window is the server's 5 s: six corrections, three of them 8 px or more
     client.corrections = [0.3, 4.4, STEP_CORRECTION_PX - 0.01, STEP_CORRECTION_PX, 9, 16].map(
       (magnitudePx, i) => ({
         tWall: 1100 + i * 500,

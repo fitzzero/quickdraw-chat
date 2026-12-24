@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameInput } from "../types/game.js";
 import {
-  CREDIT_PER_TICK,
   HOLD_TICKS,
   INPUT_CREDIT_CAP,
   INPUT_QUEUE_CAP,
@@ -190,8 +189,8 @@ describe("InputQueue", () => {
       const taken = tick(queue);
       steps += taken.length === 0 ? 1 : taken.length;
     }
-    // the starting credit aside, at most CREDIT_PER_TICK steps a tick (it would be 1.5)
-    expect(steps).toBeLessThanOrEqual(800 * CREDIT_PER_TICK + INPUT_CREDIT_CAP);
+    // the starting credit aside, at most 15% faster than real time (it would be 50%)
+    expect(steps).toBeLessThanOrEqual(800 * 1.15 + INPUT_CREDIT_CAP);
   });
 
   it("steps a frame that waited HOLD_TICKS ticks without a tick needing it with the next one", () => {
@@ -233,7 +232,7 @@ describe("InputQueue", () => {
     // three a tick while the starting credit lasts, then the refill sets the pace
     expect(takenPerTick.slice(0, 3)).toEqual([3, 3, 3]);
     const late = takenPerTick.slice(100).reduce((sum, n) => sum + n, 0);
-    expect(late / 200).toBeCloseTo(CREDIT_PER_TICK, 1);
+    expect(late / 200).toBeCloseTo(1.15, 1);
   });
 
   it("holds a client 1% fast near an empty queue, and coasts for each frame a 1% slow one misses, which numbers past the coast", () => {

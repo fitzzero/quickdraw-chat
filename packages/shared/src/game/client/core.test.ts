@@ -169,7 +169,7 @@ describe("GameClientCore", () => {
     const { core, wire, heard, tick } = await client(JOINED);
     wire.snapshot(snapshot(1, [snapOf(ME, 509, 1), snapOf(OTHER, 100, 0, { boost: true })]));
     expect(heard.acks).toEqual([1]);
-    // nothing of ours was pending: the server's step is adopted whole, a 9 px correction
+    // nothing of ours was pending: the server's position is adopted whole, 9 px from ours
     expect(heard.corrections[0]).toBeCloseTo(9, 5);
     expect(core.localPredictor?.simPos.x).toBeCloseTo(509, 5);
     expect(core.latestTick).toBe(1);

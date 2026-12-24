@@ -106,7 +106,7 @@ export class LocalPredictor {
     sampleInput: () => { dx: number; dy: number; boost: boolean },
   ): GameInput[] {
     // a nudge's half tick, gained a little a frame: the snake runs 10 % fast
-    // for a quarter second instead of jumping half a step
+    // for five ticks (125 ms at 40 a second) instead of jumping half a step
     const gain = Math.min(this.nudgeLeft, deltaS * NUDGE_WARP);
     this.nudgeLeft -= gain;
     this.accum += deltaS + gain;

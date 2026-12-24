@@ -51,7 +51,7 @@ export const INPUT_QUEUE_CAP = Math.round(0.75 * GAME_TICK_RATE);
 /** The most a queue's credit holds (750 ms of steps), and what a new queue starts with. */
 export const INPUT_CREDIT_CAP = Math.round(0.75 * GAME_TICK_RATE);
 /** The steps a tick adds to the credit: a client moves at most 15% faster than real time. */
-export const CREDIT_PER_TICK = 1.15;
+const CREDIT_PER_TICK = 1.15;
 /** Frames a snake steps in one tick at most. */
 export const MAX_STEPS_PER_TICK = 3;
 /** Ticks a frame waits without a tick needing it before it steps with the next one (500 ms). */

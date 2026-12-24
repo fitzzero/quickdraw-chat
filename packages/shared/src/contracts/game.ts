@@ -368,7 +368,7 @@ export const gameContract = defineContract("gameService", {
       access: "public",
     },
     // A party's two feeds, pushed by its host over peer links: only the
-    // party room's sockets subscribe, and the server never sees an item
+    // party room's sockets subscribe, and the server never reads an item
     partyWorld: {
       describe:
         "Every tick of a party's world, from its host: a snapshot as the world stream unpacks to, volatile; the seed is the world now. Only sockets in the party's room subscribe.",
