@@ -124,6 +124,7 @@ closed) is the linked `quickdraw-access.md`.
     still takes `ws ~8.21.0`;
   - `tinypool` `^2.1.2`: `oxfmt` 0.37 pins `2.1.0`;
   - `effect` `^3.22.1`: `@prisma/config` pins `3.20.0`;
+  - `mysql2` `^3.24.7` (GHSA-f763-mv98-7rv9): `prisma` 7.10.1 pins `3.24.4`;
   <!-- ── quickdraw-storybook:start ── -->
   - `glob` `^14.0.6`: Storybook's docgen plugin takes `glob ^13`.
   <!-- ── quickdraw-storybook:end ── -->
