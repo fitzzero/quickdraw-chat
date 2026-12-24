@@ -46,15 +46,29 @@ interface ProxyStats {
   meanAppliedDelayMs: { up: number; down: number };
 }
 
-function makeJitterSampler(model: JitterModel, rng: Rng): () => number {
+/** How much later than its base delay each chunk is, in order of arrival. */
+export function makeJitterSampler(
+  model: JitterModel,
+  rng: Rng,
+  now: () => number = Date.now,
+): () => number {
   switch (model.kind) {
     case "none":
       return () => 0;
     case "normal":
       return () => Math.max(0, normal(rng) * model.sigmaMs);
-    case "spike":
-      return () =>
-        rng() < model.probPerChunk ? model.minMs + rng() * (model.maxMs - model.minMs) : 0;
+    case "spike": {
+      // The link's own events, `perSecond` of them on average, whatever the
+      // tick rate: a chance per chunk would double them with twice the chunks
+      const gapMs = (): number => (-Math.log(1 - rng()) * 1000) / model.perSecond;
+      let nextAt = now() + gapMs();
+      return () => {
+        const at = now();
+        if (at < nextAt) return 0;
+        nextAt = at + gapMs();
+        return model.minMs + rng() * (model.maxMs - model.minMs);
+      };
+    }
     // Stall is time-driven, not per-chunk — handled by pauseWindows below
     case "stall":
       return () => 0;

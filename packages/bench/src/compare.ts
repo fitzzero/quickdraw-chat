@@ -20,6 +20,9 @@ export interface CompareThresholds {
   absoluteFloor: Record<string, number>;
 }
 
+/** A client's metric is looked up without its name: `remotes.bot-a.lagMs` as `remotes.*.lagMs`. */
+const anyClient = (metric: string): string => metric.replace(/^remotes\.[^.]+\./, "remotes.*.");
+
 export const DEFAULT_THRESHOLDS: CompareThresholds = {
   failPct: 0.15,
   warnPct: 0.05,
@@ -45,6 +48,12 @@ export const DEFAULT_THRESHOLDS: CompareThresholds = {
     // One whole-step correction a minute on one client is a late frame's
     // change of intent at a sharp turn, not the queue; a run of them is
     "smoothness.stepCorrectionsPerMin": 1,
+    // Per client, the other snakes alone: the lag is searched in 5 ms steps
+    "remotes.*.lagMs": 5,
+    "remotes.*.shapeErrorPx.p95": 0.5,
+    "remotes.*.jerkRms": 25,
+    "remotes.*.turnLagMs.p50": 5,
+    "remotes.*.turnLagMs.p95": 10,
   },
 };
 
@@ -91,6 +100,7 @@ export function judge(
   noise: number,
   thresholds: CompareThresholds,
 ): Verdict {
+  if (Number.isNaN(deltaAbs)) return "fail";
   if (Math.abs(deltaAbs) <= floor) return "ok";
   if (Math.abs(deltaAbs) <= noise) return "within-noise";
   if (deltaAbs < 0) return "improved";
@@ -158,7 +168,8 @@ export function compareScorecards(
 
   for (const [metric, baseValue] of Object.entries(base)) {
     if (MUST_BE_ZERO.includes(metric)) continue;
-    const candValue = cand[metric] ?? 0;
+    // a metric only the baseline has: the harness lost it, which is no improvement
+    const candValue = cand[metric] ?? Number.NaN;
     const deltaAbs = candValue - baseValue;
     const deltaPct = baseValue === 0 ? null : deltaAbs / baseValue;
     const noise = Math.max(
@@ -168,7 +179,7 @@ export function compareScorecards(
     const verdict = judge(
       deltaAbs,
       deltaPct,
-      thresholds.absoluteFloor[metric] ?? 0,
+      thresholds.absoluteFloor[anyClient(metric)] ?? 0,
       noise,
       thresholds,
     );

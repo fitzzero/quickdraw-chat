@@ -114,6 +114,9 @@ runner notes it under the verdict: that card gates the backend it ran on.
 | `divergence.ownVsRemotePx`                                        | Owner's predicted-now view vs another client's delayed view.                                                                                   | ≈ (RTT + interp delay) × speed. Dropping it means cutting perceived delay. |
 | `perEntity.renderLatencyMs`                                       | Lag that best aligns a client's render with the server track (staleness incl. the intentional interp delay).                                   | ~transport + the playback delay (75–300ms) for remotes; ~0 for the local.  |
 | `perEntity.shapeErrorPx`                                          | Residual error after removing that lag — trajectory fidelity.                                                                                  | Low single digits. Spikes = warping/snapping.                              |
+| `remotes.<client>.lagMs` / `shapeErrorPx.p95`                     | Per client, its own snake left out: the largest `renderLatencyMs` and `shapeErrorPx` p95 of the others.                                        | As above, for the client's own link.                                       |
+| `remotes.<client>.turnLagMs` (p50, p95)                           | Per client: how much later than the server it shows another snake turn (0.3 rad or more within 150 ms).                                        | About `lagMs`; what a player reacts to.                                    |
+| `remotes.<client>.jerkRms`                                        | Per client: `jerkRms` of the others alone, away from the moments they change speed (a boost starting would hide the rest).                     | 40 at 20 Hz on a clean link, 110 at 40: rounded positions. A stall: 600.   |
 | `predictionErrorPx`                                               | Local snake raw error vs server (lag 0) — prediction accuracy.                                                                                 | < ~15px under 100ms RTT.                                                   |
 | `smoothness.teleportsPerMin`                                      | Frame-to-frame displacement beyond any legal speed (deaths masked).                                                                            | 0. Any value is user-visible popping.                                      |
 | `smoothness.jerkRms`                                              | RMS frame-to-frame acceleration of rendered motion.                                                                                            | Relative metric — compare across runs, not absolutely.                     |
@@ -190,7 +193,8 @@ See `packages/bench/src/scenarios.ts`. `control-0ms` is the harness
 self-check: run it after ANY harness change — expect ~0 divergence, 0
 teleports, interArrival ≈ 50ms. The others put ~75–150ms RTT with different
 jitter shapes (normal wobble, spikes, backpressure stalls, asymmetric peers)
-under wandering or deliberately-crossing bots. `mixed-3p` puts three unequal
+under wandering or deliberately-crossing bots. A spike is an event of the
+link, once a second on average, whatever the tick rate. `mixed-3p` puts three unequal
 links in one world (a clean ~40ms RTT, a wide wobble, spikes): what each
 client's own interpolation delay costs the others (`remoteVsRemotePx`). `drift-fast-client` and
 `drift-slow-client` (120 s each) give one bot a tick clock 1% fast or slow
@@ -263,10 +267,13 @@ bun run bench:compare <baseline.json> <candidate.json>
 
 All headline metrics are lower-is-better. Verdicts: `improved`, `ok` (below
 absolute floor), `within-noise` (below measured run spread), `warn` (>5%),
-`fail` (>15%). Exit code 1 on any `fail` — CI/loop friendly. Thresholds are
+`fail` (>15%, or a metric only the baseline has). Exit code 1 on any `fail` —
+CI/loop friendly. Thresholds are
 in `packages/bench/src/compare.ts` (`DEFAULT_THRESHOLDS`); pass
-`--thresholds file.json` to override. `food.mismatchAtEnd` (the most food
-any client ended up differing from the server on) must be 0 in every run
+`--thresholds file.json` to override. The `remotes.<client>.` metrics are
+judged per client (`remotes.*.` in a thresholds file), so one client's bad
+link can't hide behind the others. `food.mismatchAtEnd` (the most food any
+client ended up differing from the server on) must be 0 in every run
 (`MUST_BE_ZERO`, judged on an aggregated card's `runWorst`, each headline
 metric's worst run): any other value fails, whatever the baseline and the
 noise, and so does a candidate without it once the baseline has it.
@@ -297,6 +304,11 @@ against `len-tenths`; `remotes-present.json`, the remotes at the present
   display rate, never as a cross-machine baseline. The rate itself comes
   from the desk (`--hz`): read from the frames, a display at half rate is
   a slower display, and the judge cannot tell them apart.
+- Tier-1 bots stay 200 px off the walls and always send input, and NPCs
+  avoid walls too. The pages' players (`apps/bench-web/src/wander.ts`) do
+  not, so a fault in drawing a snake that a wall holds shows in `bench:web`
+  alone: as the shape error and the jerk of the others in
+  `baseline-3p-100ms`, not in the frame times it is judged by.
 - The remote interpolator's convergence is frame-rate dependent (per-frame
   nudge); bots must hold ~60fps — `effectiveFps` in the scorecard guards this.
 

@@ -83,7 +83,7 @@ export interface ClientFrame {
 export type JitterModel =
   | { kind: "none" }
   | { kind: "normal"; sigmaMs: number }
-  | { kind: "spike"; probPerChunk: number; minMs: number; maxMs: number }
+  | { kind: "spike"; perSecond: number; minMs: number; maxMs: number }
   | { kind: "stall"; periodMs: number; durationMs: number };
 
 export interface DirectionProfile {
@@ -188,7 +188,7 @@ export interface Stats {
 
 export interface PacketHealth {
   interArrivalMs: Stats;
-  /** snapshots received per second (server sends at 20Hz) */
+  /** snapshots received per second (the server sends one a tick) */
   effectiveRate: number;
   /** fraction of ticks missed between consecutive arrivals (volatile drops/coalescing) */
   gapRate: number;
@@ -203,9 +203,8 @@ export interface SmoothnessReport {
   hardSnapsPerMin: number;
   correctionPx: Stats;
   /**
-   * corrections of at least STEP_CORRECTION_PX (8 px) a minute: a whole
-   * movement step the prediction missed, which a player sees as a surge or
-   * a stall (absent from scorecards made before it)
+   * corrections of at least STEP_CORRECTION_PX (8 px) a minute, which a
+   * player sees as a surge or a stall (absent from scorecards made before it)
    */
   stepCorrectionsPerMin?: number;
 }
@@ -244,12 +243,33 @@ export interface InputQueueReport {
   nudgesPerMin?: number;
 }
 
+/**
+ * How a client shows the other snakes, its own left out. The headline
+ * averages hold both, and a client's own snake has no lag to lose.
+ */
+export interface RemotesReport {
+  /** the largest `renderLatencyMs` of theirs */
+  lagMs: number;
+  /** the largest `shapeErrorPx.p95` of theirs */
+  shapeErrorP95Px: number;
+  /**
+   * RMS of frame-to-frame acceleration (px/s²), theirs alone and away from
+   * the moments they change speed: `smoothness.jerkRms` is mostly boosts
+   * starting and stopping, which hide a rough drawing
+   */
+  jerkRms: number;
+  /** how much later than the server this client shows a turn of theirs (ms) */
+  turnLagMs: Stats;
+}
+
 export interface ClientReport {
   kind: "bot" | "browser";
   packet: PacketHealth;
   smoothness: SmoothnessReport;
   /** keyed by entity (player) id as seen by this client */
   perEntity: Record<string, EntityFidelity>;
+  /** the other snakes alone (absent when the client saw none, and from older scorecards) */
+  remotes?: RemotesReport;
   /** local-snake raw (lag=0) prediction error vs server */
   predictionErrorPx?: Stats;
   /** measured render frame rate (bots target 60) */
