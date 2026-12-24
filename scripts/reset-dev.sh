@@ -31,7 +31,7 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
-echo "reset:dev: fetching origin/$BRANCH…"
+echo "reset:dev: fetching origin/${BRANCH}…"
 git fetch origin "$BRANCH"
 
 git checkout "$BRANCH"
