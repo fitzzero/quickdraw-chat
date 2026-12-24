@@ -1,7 +1,7 @@
 /**
  * LocalPredictor — the local snake's netcode: client-side prediction at the
- * fixed tick rate, seq'd pending-input queue (each step's message carries its
- * frame last, with up to three unacknowledged ones before it), reconciliation
+ * fixed tick rate, seq'd pending-input queue (each message carries its newest
+ * frame last, with unacknowledged ones before it), reconciliation
  * against PlayerSnap.ack with replay of unacknowledged inputs, corrections folded
  * into an exponentially decaying visual offset (hard snap past 64px), and
  * render interpolation between the previous and current sim states.
@@ -12,7 +12,7 @@
  */
 
 import type { GameInput, PlayerSnap } from "../../types/game.js";
-import { GAME_INPUT_FRAMES, GAME_TICK_RATE } from "../../types/game.js";
+import { GAME_INPUT_FRAMES, GAME_INPUT_FRAMES_MAX, GAME_TICK_RATE } from "../../types/game.js";
 import type { MovementTunables } from "../movement.js";
 import { stepMovement } from "../movement.js";
 
@@ -23,8 +23,10 @@ const CORRECTION_HALF_LIFE = 0.08;
 export const LATE_RATE_GAIN = 1 / GAME_TICK_RATE;
 /** The late rate past which the frame clock moves half a tick earlier. */
 export const NUDGE_LATE_RATE = 0.2;
-/** How much faster the frame clock runs while it gains a nudge's half tick (250 ms at 10 %). */
+/** How much faster the frame clock runs while it gains a nudge's half tick (five ticks at 10 %). */
 export const NUDGE_WARP = 0.1;
+/** How far behind this one the server's snake may be when it turns (s): a spike's late frames, a stall. */
+const SERVER_BEHIND_S = 0.25;
 
 export interface PredictionTunables extends MovementTunables {
   startLength: number;
@@ -41,6 +43,9 @@ interface Vec {
   x: number;
   y: number;
 }
+
+/** An aim as the wire carries it: a step turns on what the server gets, and a frame is a third shorter. */
+const thousandths = (value: number): number => Math.round(value * 1000) / 1000;
 
 export class LocalPredictor {
   public seq = 0;
@@ -91,25 +96,26 @@ export class LocalPredictor {
    * Advances the fixed-step accumulator (sampling input + stepping the
    * local sim per tick), then decays the correction offset and
    * computes the interpolated render position.
-   * Returns one message per step taken this render frame, to be sent: the
-   * step's frame last, with up to three unacknowledged frames before it
-   * (each step sends the same).
+   * Returns the message to send, its newest frame last: every step taken
+   * this render frame and at least the last GAME_INPUT_FRAMES ones, as far as
+   * they are unacknowledged; none when it took no step. One message, since a
+   * volatile emit drops a second one of the same render frame.
    */
   public renderFrame(
     deltaS: number,
     sampleInput: () => { dx: number; dy: number; boost: boolean },
-  ): GameInput[][] {
-    const messages: GameInput[][] = [];
+  ): GameInput[] {
     // a nudge's half tick, gained a little a frame: the snake runs 10 % fast
     // for a quarter second instead of jumping half a step
     const gain = Math.min(this.nudgeLeft, deltaS * NUDGE_WARP);
     this.nudgeLeft -= gain;
     this.accum += deltaS + gain;
+    let steps = 0;
     while (this.accum >= this.fixedDt) {
       this.accum -= this.fixedDt;
       this.prevSimPos = { ...this.simPos };
       this.stepOnce(sampleInput());
-      messages.push(this.pending.slice(-GAME_INPUT_FRAMES));
+      steps++;
     }
 
     const decay = Math.pow(0.5, deltaS / CORRECTION_HALF_LIFE);
@@ -120,7 +126,8 @@ export class LocalPredictor {
       x: this.prevSimPos.x + (this.simPos.x - this.prevSimPos.x) * alpha + this.visualOffset.x,
       y: this.prevSimPos.y + (this.simPos.y - this.prevSimPos.y) * alpha + this.visualOffset.y,
     };
-    return messages;
+    if (steps === 0) return [];
+    return this.pending.slice(-Math.min(GAME_INPUT_FRAMES_MAX, Math.max(GAME_INPUT_FRAMES, steps)));
   }
 
   public getRenderedPos(): Vec {
@@ -130,10 +137,13 @@ export class LocalPredictor {
   /** One predicted step. */
   private stepOnce(input: { dx: number; dy: number; boost: boolean }): void {
     const mag = Math.hypot(input.dx, input.dy);
-    const aim = mag > 1e-6 ? { x: input.dx / mag, y: input.dy / mag } : { ...this.simDir };
+    const aim =
+      mag > 1e-6 ? this.oneWayRound({ x: input.dx / mag, y: input.dy / mag }) : this.simDir;
+    const dx = thousandths(aim.x);
+    const dy = thousandths(aim.y);
 
     this.seq += 1;
-    const frame: GameInput = { seq: this.seq, dx: aim.x, dy: aim.y, boost: input.boost };
+    const frame: GameInput = { seq: this.seq, dx, dy, boost: input.boost };
     this.pending.push(frame);
     this.boosting = input.boost;
 
@@ -145,13 +155,31 @@ export class LocalPredictor {
         dirY: this.simDir.y,
         len: this.simLen,
       },
-      { targetDx: aim.x, targetDy: aim.y, boost: input.boost },
+      { targetDx: dx, targetDy: dy, boost: input.boost },
       this.tunables,
       this.fixedDt,
     );
     this.simPos = { x: next.x, y: next.y };
     this.simDir = { x: next.dirX, y: next.dirY };
     this.simLen = next.len;
+  }
+
+  /**
+   * An aim nearly straight behind has two ways round, and a step decides which
+   * is the shorter: the server's snake, a late frame behind, would turn left
+   * while this one turns right. So send such an aim on the side this snake
+   * turns to, as far from straight behind as the server's may turn in the time
+   * it is behind. The path stays the same: no step turns by more than the turn
+   * rate allows.
+   */
+  private oneWayRound(aim: Vec): Vec {
+    const { x, y } = this.simDir;
+    const turn = Math.atan2(x * aim.y - y * aim.x, x * aim.x + y * aim.y);
+    const most = Math.max(Math.PI / 2, Math.PI - this.tunables.turnRate * SERVER_BEHIND_S);
+    if (Math.abs(turn) <= most) return aim;
+    const cos = Math.cos(most);
+    const sin = Math.sign(turn) * Math.sin(most);
+    return { x: x * cos - y * sin, y: x * sin + y * cos };
   }
 
   /**
@@ -164,7 +192,7 @@ export class LocalPredictor {
    * cannot walk the phase around the tick; at most once per half second,
    * never later (the server cannot tell early), and only on the server's
    * word: an ack past our newest frame is also a round trip under a tick.
-   * The frame clock gains the half tick over the next quarter second
+   * The frame clock gains the half tick over the next five ticks
    * (renderFrame), so what the player sees never jumps.
    */
   private nudgePhase(late: boolean): boolean {

@@ -2,9 +2,9 @@
  * InputQueue — one snake's input frames, one movement step each.
  *
  * A client steps its prediction once per frame at the tick rate and sends
- * every message with its newest frame last and up to three unacknowledged
- * ones before it (a lost message's frames ride the next ones). The server
- * queues each frame once, by seq, and steps the snake once for each, so
+ * every message with its newest frame last and unacknowledged ones before
+ * it (a lost message's frames ride the next ones). The server queues each
+ * frame once, by seq, and steps the snake once for each, so
  * `PlayerSnap.ack` names the last frame the server's state holds and the
  * client's replay from it reproduces the client's own position, but for the
  * change of intent of a frame a coast stood in for.

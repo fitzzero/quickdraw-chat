@@ -10,7 +10,7 @@
  *
  * Ticks come from a Worker: a hidden tab throttles the page's own timers to
  * about once a second, and a dedicated worker's not, so the party keeps its
- * 20 Hz while the host looks at another tab. Its players' snakes coast
+ * 40 Hz while the host looks at another tab. Its players' snakes coast
  * through a stall of their own as on the server's world, and so does the
  * host's when its game's tab is hidden (the input queue bounds the burst
  * that follows).

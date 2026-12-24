@@ -9,11 +9,11 @@
 //                  (watchWorld and joinGame put the CALLING socket in the
 //                  world's room, GLOBAL_WORLD_ROOM)
 //   client → server qd:ch   ["gameService", "input", GameInputs]
-//                  (one per client tick, ~20Hz, fire-and-forget; dropped
+//                  (at most one a tick, 40Hz, fire-and-forget; dropped
 //                  unless the sending socket is in the world's room)
 //   server → client qd:stream ["gameService", "world", worldId,
 //                  PackedWorldItem]
-//                  (20Hz, volatile; each item a packed WorldSnapshot, see
+//                  (40Hz, volatile; each item a packed WorldSnapshot, see
 //                  game/snapshotCodec.ts; the subscribe answers the current
 //                  world)
 //   server → room  qd:event ["gameService", "playerJoined" | "playerLeft" |
@@ -40,10 +40,13 @@ export const GLOBAL_WORLD_SLUG = "global";
 export const GLOBAL_WORLD_ROOM = "world:gameworld_global";
 
 /** Server simulation tick rate (Hz). Clients run prediction at the same rate. */
-export const GAME_TICK_RATE = 20;
+export const GAME_TICK_RATE = 40;
 
-/** Frames one input message carries at most: its newest and the three before it. */
+/** Frames one input message carries: its newest and the three before it. */
 export const GAME_INPUT_FRAMES = 4;
+
+/** Frames one carries at most: every step of a display frame that hung, up to a quarter second. */
+export const GAME_INPUT_FRAMES_MAX = Math.round(0.25 * GAME_TICK_RATE);
 
 /**
  * One input frame from a client. `seq` increments per frame, and the client
@@ -67,11 +70,12 @@ export interface GameInput {
 /**
  * One message on the input channel: the newest frame last, with up to
  * GAME_INPUT_FRAMES - 1 unacknowledged ones before it, so the frames of a
- * lost or late message arrive with the next one. The server queues each
- * frame once by seq and steps one a tick, up to three while a backlog drains;
- * a tick with none queued coasts on the last intent, and `PlayerSnap.ack`
- * covers the coast as the next frame, which then steers the next tick
- * instead of stepping: the ack always counts the steps.
+ * lost or late message arrive with the next one; after a display frame that
+ * hung, every step of it. The server queues each frame once by seq and steps
+ * one a tick, up to three while a backlog drains; a tick with none queued
+ * coasts on the last intent, and `PlayerSnap.ack` covers the coast as the
+ * next frame, which then steers the next tick instead of stepping: the ack
+ * always counts the steps.
  */
 export interface GameInputs {
   frames: GameInput[];

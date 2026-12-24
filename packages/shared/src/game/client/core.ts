@@ -40,7 +40,7 @@ export interface GameClientInput {
 export interface GameClientHooks {
   /** A snapshot arrived, at `tWall` on the core's clock (before the out-of-order guard). */
   onSnapshotArrival?(tWall: number, tick: number): void;
-  /** One input message left, at `tSent`: the step's frame last, with up to three unacknowledged ones before it. */
+  /** One input message left, at `tSent`: the newest step's frame last, with unacknowledged ones before it. */
   onInputSent?(frames: GameInput[], tSent: number): void;
   /** The local snake reconciled against a snapshot that acknowledged `ack`. */
   onCorrection?(correction: Correction, ack: number, tWall: number): void;
@@ -231,7 +231,7 @@ export class GameClientCore {
 
   /**
    * One display frame of `deltaS`: steps the local predictor on its fixed
-   * grid (sending each step's message), advances the world and render
+   * grid (sending the last one's message), advances the world and render
    * clocks, and renders every remote at the render tick. `tWall` is the
    * frame's time on the core's clock (the default reads it).
    */
@@ -244,8 +244,7 @@ export class GameClientCore {
     if (this.predictor && this.alive) {
       // Only the predictor's clock drifts (clockScale): its fixed steps, so
       // the frames it sends; the world and render clocks do not
-      const messages = this.predictor.renderFrame(deltaS * this.clockScale, sampleInput);
-      for (const frames of messages) this.sendInput(frames);
+      this.sendInput(this.predictor.renderFrame(deltaS * this.clockScale, sampleInput));
       const { x, y } = this.predictor.getRenderedPos();
       local = {
         x,
@@ -273,7 +272,7 @@ export class GameClientCore {
     return { local, remotes, renderTick, food: this.food.all() };
   }
 
-  /** One message: the step's frame last, with up to three unacknowledged ones before it. */
+  /** One message: the newest step's frame last, with unacknowledged ones before it. */
   private sendInput(frames: GameInput[]): void {
     if (frames.length === 0) return;
     this.transport.sendInput(frames);

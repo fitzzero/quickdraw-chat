@@ -339,7 +339,7 @@ export const gameService = qd.defineService(gameContract, {
     }),
   },
   channels: {
-    // Fire-and-forget, one message per client tick: the contract's token
+    // Fire-and-forget, at most one message a tick: the contract's token
     // bucket and room requirement drop what is over the rate or from a socket
     // outside the world; each message repeats the unacknowledged frames
     // before its newest, so the next one carries a lost one's

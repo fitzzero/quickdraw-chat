@@ -22,6 +22,7 @@ import type {
 import {
   FoodTracker,
   GAME_FOOD_WINDOW,
+  GAME_INPUT_FRAMES_MAX,
   GAME_TICK_RATE,
   GLOBAL_WORLD_ID,
   GLOBAL_WORLD_ROOM,
@@ -730,10 +731,11 @@ describe("GameService on the realtime kit", () => {
     sendInput(socket, null);
     sendInput(socket, "garbage");
     sendInput(socket, { frames: [{ seq: -1, dx: 1, dy: 0, boost: false }] });
-    // a bare frame (no `frames`), none, and more than four
+    // a bare frame (no `frames`), none, and more than a message holds
     sendInput(socket, frame(1));
     sendInput(socket, { frames: [] });
-    sendInput(socket, { frames: [1, 2, 3, 4, 5].map((seq) => frame(seq)) });
+    const tooMany = Array.from({ length: GAME_INPUT_FRAMES_MAX + 1 }, (_, i) => frame(i + 1));
+    sendInput(socket, { frames: tooMany });
     await settled(socket);
 
     const mine = must((await tickTo(socket)).players.find((p) => p.id === users.regular.id));

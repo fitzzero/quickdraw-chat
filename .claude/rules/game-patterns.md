@@ -55,9 +55,10 @@ All of it is declared in `packages/shared/src/contracts/game.ts`:
   counts the member) the first time only. A death stores a new best only.
 - **The `input` channel** — fire-and-forget (`qd:ch`, never answered),
   per-socket token bucket, payload checked against the contract. Use ONLY for
-  tick-rate traffic (player input): one message per client tick, its newest
+  tick-rate traffic (player input): at most one message a tick, its newest
   frame last with up to three unacknowledged ones before it, so a lost
-  message's frames ride the next. The sim queues each frame once by seq
+  message's frames ride the next, and every step of a display frame that
+  hung (`GAME_INPUT_FRAMES_MAX`). The sim queues each frame once by seq
   (`InputQueue`) and steps one a tick unless a backlog builds; a tick
   without one coasts on the last intent, and the ack covers the coast as
   the client's next frame: that frame, when it arrives, is not stepped but
@@ -92,15 +93,15 @@ All of it is declared in `packages/shared/src/contracts/game.ts`:
   snapshots that follow are deltas of it. Every snapshot carries every
   snake's head, so a dropped one costs a frame of motion only; a food change
   happens on one tick, so each snapshot repeats the food changes of the
-  last six ticks (`GAME_FOOD_WINDOW`: `food`, one entry per tick that
+  last 300 ms (`GAME_FOOD_WINDOW` ticks: `food`, one entry per tick that
   changed, kept by the loop). A client applies each tick's entry once, in
-  tick order. A snapshot more than six ticks past the last one it applied
+  tick order. A snapshot further than that past the last one it applied
   means changes were lost: the client subscribes again (a held feed
   answers a fresh seed), and the keyframe (the seed, all the food in one
   entry) replaces its food. A snapshot names its players by the stream's
   id table, which one SnapshotEncoder per runtime keeps: the keyframe
   introduces every player, and each snapshot the players first introduced
-  in its last six ticks (a seed's new player from the next tick on). A
+  in that window (a seed's new player from the next tick on). A
   client decodes with one SnapshotDecoder, kept across its subscriptions
   and reset for another server's world, and
   asks for a keyframe when a snapshot names a player by an introduction it
@@ -133,7 +134,7 @@ connection:
    slow clock, or a frame landing just after the tick at a short round
    trip), number the next frame after it instead of stepping that frame;
    when a fifth of the snapshots say `late` (averaged over about a
-   second), gain half a tick on the frame clock over a quarter second
+   second), gain half a tick on the frame clock over the next five ticks
    (`prediction.ts` `nudgePhase`), once
    per half second at most.
 
@@ -153,10 +154,11 @@ the same client over the host's link, on the same socket.
 
 What a client draws of the other snakes is the shared client's
 `RemotesMode` (`interpolation.ts`): `playback`, the default, renders them
-on the render timeline, 1.5–6 ticks behind the world clock's estimate as
-the link needs (the playback delay), interpolating between the snapshots
-that bracket the tick; `present` renders them at the estimate of the
-server's tick now, the newest snapshot extrapolated along its heading at
+on the render timeline, behind the world clock's estimate by as long as
+the link needs (`playback-delay.ts`: 98% of the last 20 s of snapshots are
+there in time, 12 to 175 ms), interpolating between the snapshots that
+bracket the tick, or past the newest one along its heading at its speed;
+`present` renders them at the estimate of the server's tick now, the newest snapshot extrapolated along its heading at
 its speed (dead reckoning), within a one-way trip of where the server has
 them, at the cost of the overshoot a turn brings. Either way every snapshot's arrival glides the
 drawn head onto the new path instead of popping. The page takes
@@ -228,7 +230,7 @@ place of them: one member is served by the server or by a host, never both.
   of the room.
 - **The Worker timer**: a hidden tab throttles the page's timers to about
   once a second, a dedicated worker's not. The host ticks from a Blob
-  worker on `GameLoop`'s fixed grid, so the party keeps its 20 Hz while the
+  worker on `GameLoop`'s fixed grid, so the party keeps its 40 Hz while the
   host looks at another tab.
 - **The fair link**: the host's own user plays over a link no network
   slows, and would win every head-to-head. Every 5 s the host page lags
@@ -255,7 +257,7 @@ place of them: one member is served by the server or by a host, never both.
   from a snapshot by its send time (a seed has none); a keyframe ask holds
   the world feed off for a moment, so its next subscription answers a fresh
   seed (a `quickdraw-5.0 finding`, with the bridge itself: no React-free
-  API for a host-served member on the page's socket yet, so the 20 Hz feed
+  API for a host-served member on the page's socket yet, so the 40 Hz feed
   crosses a React component, and no refresh for a stream); the dialog respawns with
   `playParty`. Never open a peer link or speak host mode's framing from app
   code.

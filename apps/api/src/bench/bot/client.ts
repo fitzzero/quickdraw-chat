@@ -191,7 +191,7 @@ export class BotClient {
 
   // ── What the trace records ──────────────────────────────────────────────
 
-  /** One message left: the step's frame last, with up to three unacknowledged ones before it. */
+  /** One message left: the newest step's frame last, with unacknowledged ones before it. */
   private onInputSent(frames: GameInput[], tSent: number): void {
     const frame = frames.at(-1);
     if (!frame) return;

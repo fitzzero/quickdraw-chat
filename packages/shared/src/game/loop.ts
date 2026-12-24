@@ -82,7 +82,7 @@ export class GameLoop {
   /**
    * Ticks on a fixed grid of GAME_TICK_RATE a second: each timeout aims at
    * the next grid point, so lateness does not add up (setInterval's does,
-   * about 0.3% at 20 Hz, and a client stepping at the tick rate by its own
+   * a fraction of a percent, and a client stepping at the tick rate by its own
    * clock would run ahead of the world). The next tick is due before this
    * one runs; a loop that fell more than a tick behind starts the grid
    * again from now.

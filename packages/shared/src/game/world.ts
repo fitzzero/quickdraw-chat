@@ -368,8 +368,8 @@ export class GameWorldSim {
   // ==========================================================================
 
   /**
-   * Queues a client's frames (a message carries its newest last and up to
-   * three before it). The ticks that follow step them in seq order, one a
+   * Queues a client's frames (a message carries its newest last and some
+   * before it). The ticks that follow step them in seq order, one a
    * tick; a frame queued already is ignored, as is everything for a dead
    * snake. A frame for a seq the snake's state already holds (a coast stood
    * in for it) is not stepped, but when it is newer than the frame the

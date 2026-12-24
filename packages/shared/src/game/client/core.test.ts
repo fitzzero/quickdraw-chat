@@ -137,6 +137,16 @@ const JOINED: GameJoin = { bounds: { w: 2000, h: 2000 }, own: snapOf(ME, 500) };
 const aim = (): { dx: number; dy: number; boost: boolean } => ({ dx: 1, dy: 0, boost: false });
 
 describe("GameClientCore", () => {
+  it("sends one message for a display frame of several steps, with every one of them", async () => {
+    const { core, transport, heard, tick } = await client(JOINED);
+    tick(6.1 / GAME_TICK_RATE);
+    core.renderFrame(6.1 / GAME_TICK_RATE, aim);
+    expect(transport.sent.map((frames) => frames.map((frame) => frame.seq))).toEqual([
+      [1, 2, 3, 4, 5, 6],
+    ]);
+    expect(heard.inputs).toEqual([6]);
+  });
+
   it("spawns the local snake with the join and sends one message per step", async () => {
     const { core, transport, heard, tick } = await client(JOINED);
     expect(core.isAlive).toBe(true);

@@ -123,7 +123,7 @@ not an engine embed, in three layers:
   run the same core, so what the bench measures is the client the page runs.
 - **The shell** (`shell.ts`, `input.ts`, `bench.ts`) owns one
   `requestAnimationFrame` loop. Each display frame the core steps the local
-  predictor on its own 20 Hz accumulator (sending each step's input) and
+  predictor on its own 40 Hz accumulator (sending the newest input) and
   renders every remote at the render tick; the shell points the camera (the
   local head, or the spectate camera's target) and hands the frame to the
   renderer. No fixed-rate physics timer: the local snake moves at the

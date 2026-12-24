@@ -33,7 +33,7 @@ export interface GameJoin {
 export interface GameTransport {
   /** Connects and joins the world (as a player, or a spectator). */
   start(wire: GameWire, spectator: boolean): Promise<GameJoin>;
-  /** One input message: the step's frame last, with up to three unacknowledged ones before it. */
+  /** One input message: the newest step's frame last, with unacknowledged ones before it. */
   sendInput(frames: GameInput[]): void;
   /** Asks for a keyframe; resolves once it arrived (and went to `keyframe`) or the ask failed. */
   requestKeyframe(): Promise<void>;

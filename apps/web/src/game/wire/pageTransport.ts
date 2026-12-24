@@ -17,7 +17,7 @@
  * defineHost and, since 5.1.4, `holdStream`, which needs a live store of
  * its own connection: `liveStoreOf` throws on the provider's, which this
  * transport runs on in the page; `useStream`, `useChannel` and `useEvent`
- * are React hooks, unfit for a 20 Hz game loop). So this module speaks the
+ * are React hooks, unfit for a 40 Hz game loop). So this module speaks the
  * frames on `connection.socket` itself, under a `no-raw-socket` lint
  * override scoped to this folder (`.oxlintrc.json`). The quickdraw card
  * `client-core-streams-channels-and-events-without-react-host-s` asks for
