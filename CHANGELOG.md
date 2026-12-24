@@ -1,5 +1,21 @@
 # Changelog
 
+## The other players where they are (2026-12-24)
+
+No migration, and nothing changes for the deploy.
+
+### Fixed
+
+- **After a hidden tab, the game draws the other players at the present.**
+  A world clock more than 250 ms behind jumps there instead of catching up
+  at two ticks a second, which took ten times as long as the tab was
+  hidden. A snake last drawn more than two seconds ago appears where it is
+  instead of gliding there from where it was.
+- **A snake at a wall, or one that waits for its player's first input, no
+  longer shakes on a bad link.** Past the newest snapshot the client
+  guesses no way along an axis on which the snake did not move between its
+  last two snapshots.
+
 ## One command for CI's lint job (2026-12-24)
 
 No migration, and nothing changes for the deploy.

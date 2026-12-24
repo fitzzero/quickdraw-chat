@@ -13,11 +13,12 @@
  * The estimate advances with the client's own clock between snapshots — no
  * per-frame nudge — and re-anchors as fresher snapshots arrive. A slew
  * limiter bounds timeline corrections (window-min shifts, route changes) so
- * they can never pop the rendered world.
+ * they can never pop the rendered world. Only an estimate more than
+ * JUMP_BEHIND_MS behind (a hidden tab) jumps, and the render timeline with it.
  *
  * Remote snakes render on a timeline of their own behind the estimate: as
  * far behind as this client's arrivals need (PlaybackDelay), reached by
- * running the render clock 5% fast or slow, never by a jump, and at most
+ * running the render clock 5% fast or slow, not by a jump, and at most
  * PLAYBACK_MAX_AHEAD_TICKS past the newest tick seen (the interpolators'
  * extrapolation budget). A stall holds it there; the delay it grew shrinks
  * back at the warp's pace once snapshots arrive again, from at most
@@ -41,6 +42,13 @@ const CLOCK_TAU_S = 0.3;
 const WINDOW_S = 4;
 /** Max timeline correction rate (ticks per second of wall time). */
 const MAX_SLEW_TICKS_PER_S = 2;
+/**
+ * An estimate further behind than this jumps to the present: nothing was
+ * drawn for a while. A hidden tab draws no frames, and the page counts the
+ * first one afterwards as 250 ms at most, so at the slew's pace the others
+ * would be drawn in the past for ten times as long as the tab was hidden.
+ */
+const JUMP_BEHIND_MS = 250;
 
 interface DelaySample {
   arrival: number;
@@ -127,7 +135,10 @@ export class WorldClock {
   /** The tick playback remotes render at: the render timeline (null before a snapshot). */
   public renderTick(): number | null {
     if (!this.hasEst) return null;
-    return this.hasRender ? this.render : this.est - PLAYBACK_START_TICKS;
+    if (this.hasRender) return this.render;
+    // The bound counts here too: a page that was blocked draws a frame
+    // before it reads the snapshots that arrived meanwhile
+    return Math.min(this.est - PLAYBACK_START_TICKS, this.latest + PLAYBACK_MAX_AHEAD_TICKS);
   }
 
   /** The server's tick now, as estimated (null before a snapshot): where remotes at the present render. */
@@ -158,6 +169,12 @@ export class WorldClock {
     // Slew-limit corrections; free-run advancement is never limited
     this.est += deltaS * this.tickRate;
     const error = target - this.est;
+    if ((error * 1000) / this.tickRate > JUMP_BEHIND_MS) {
+      this.est = target;
+      // the render timeline starts again behind it
+      this.hasRender = false;
+      return;
+    }
     const maxStep = MAX_SLEW_TICKS_PER_S * deltaS;
     this.est += Math.max(-maxStep, Math.min(maxStep, error));
   }

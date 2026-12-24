@@ -19,6 +19,15 @@ function snap(x: number, y: number, boost = false): PlayerSnap {
   return { id: "r", x, y, dx: 1, dy: 0, len: 10, boost, ack: 0 };
 }
 
+/** A remote that came along its heading to (0, 0) at tick 100. */
+function moving(boost = false): RemoteInterpolator {
+  const interp = new RemoteInterpolator(TUNABLES, TICK_RATE);
+  const speed = boost ? TUNABLES.boostSpeed : TUNABLES.baseSpeed;
+  interp.pushSnap(99, snap(-speed * TICK_S, 0, boost));
+  interp.pushSnap(100, snap(0, 0, boost));
+  return interp;
+}
+
 /** Renders frame by frame from `from` to `to` ticks, as a client does; the last position. */
 function rendered(interp: RemoteInterpolator, from: number, to: number): { x: number; y: number } {
   let at = { x: 0, y: 0 };
@@ -37,24 +46,19 @@ describe("RemoteInterpolator", () => {
   });
 
   it("at the present, advances the newest snapshot along its heading at its speed, by the estimate's lead", () => {
-    const interp = new RemoteInterpolator(TUNABLES, TICK_RATE);
-    interp.pushSnap(100, snap(0, 0));
     const lead = 1.5;
-    const at = interp.renderFrame(100 + lead, FRAME_S);
+    const at = moving().renderFrame(100 + lead, FRAME_S);
     expect(at?.x).toBeCloseTo(TUNABLES.baseSpeed * TICK_S * lead, 6);
     expect(at?.y).toBe(0);
     // boost picks the speed
-    const boosted = new RemoteInterpolator(TUNABLES, TICK_RATE);
-    boosted.pushSnap(100, snap(0, 0, true));
-    expect(boosted.renderFrame(100 + lead, FRAME_S)?.x).toBeCloseTo(
+    expect(moving(true).renderFrame(100 + lead, FRAME_S)?.x).toBeCloseTo(
       TUNABLES.boostSpeed * TICK_S * lead,
       6,
     );
   });
 
   it("holds past the budget: beyond MAX_EXTRAPOLATION_TICKS the remote coasts to a stop", () => {
-    const interp = new RemoteInterpolator(TUNABLES, TICK_RATE);
-    interp.pushSnap(100, snap(0, 0));
+    const interp = moving();
     const budget = rendered(interp, 100, 100 + MAX_EXTRAPOLATION_TICKS);
     expect(budget.x).toBeCloseTo(TUNABLES.baseSpeed * TICK_S * MAX_EXTRAPOLATION_TICKS, 1);
     const coasted = rendered(interp, 100 + MAX_EXTRAPOLATION_TICKS, 110);
@@ -66,8 +70,7 @@ describe("RemoteInterpolator", () => {
   });
 
   it("glides on a snapshot's arrival: one off the extrapolation moves the drawn head over a tenth of a second, not at once", () => {
-    const interp = new RemoteInterpolator(TUNABLES, TICK_RATE);
-    interp.pushSnap(100, snap(0, 0));
+    const interp = moving();
     const before = interp.renderFrame(101.5, FRAME_S);
     // the snake turned: the next snapshot is 40 px off where the heading put it
     interp.pushSnap(101, snap(9, 40));
@@ -90,13 +93,44 @@ describe("RemoteInterpolator", () => {
   });
 
   it("folds nothing on a snapshot that confirms the reckoning: a straight line at the present", () => {
-    const interp = new RemoteInterpolator(TUNABLES, TICK_RATE);
-    interp.pushSnap(100, snap(0, 0));
+    const interp = moving();
     const before = interp.renderFrame(101.5, FRAME_S);
     // the snake went straight: the snapshot lands where the heading said
     interp.pushSnap(101, snap(9, 0));
     const after = interp.renderFrame(101.5, FRAME_S);
     expect(after).toEqual(before);
+  });
+
+  it("guesses no way along an axis the snake did not move on", () => {
+    // heading into the left wall, it slides down along it
+    const atWall = new RemoteInterpolator(TUNABLES, TICK_RATE);
+    atWall.pushSnap(100, { ...snap(10, 100), dx: -0.6, dy: 0.8 });
+    atWall.pushSnap(101, { ...snap(10, 107.2), dx: -0.6, dy: 0.8 });
+    const at = atWall.renderFrame(102, FRAME_S);
+    expect(at?.x).toBe(10);
+    expect(at?.y).toBeCloseTo(114.4, 6);
+    // spawned a moment ago, it waits for its player's first input
+    const waiting = new RemoteInterpolator(TUNABLES, TICK_RATE);
+    waiting.pushSnap(100, snap(500, 500));
+    expect(rendered(waiting, 100, 101)).toEqual({ x: 500, y: 500 });
+    waiting.pushSnap(101, snap(500, 500));
+    expect(rendered(waiting, 101, 110)).toEqual({ x: 500, y: 500 });
+  });
+
+  it("takes the same tick again for a repeat, not for a snake that stands still", () => {
+    const interp = moving();
+    interp.pushSnap(100, snap(0, 0));
+    expect(interp.renderFrame(101, FRAME_S)?.x).toBeCloseTo(TUNABLES.baseSpeed * TICK_S, 6);
+  });
+
+  it("draws a snake where it is, without a glide, once the last drawn tick left the buffer (a hidden tab)", () => {
+    const interp = moving();
+    interp.renderFrame(100, FRAME_S);
+    // nothing is drawn for 200 ticks: it goes on for 900 px, then a wall holds it
+    for (let tick = 101; tick <= 300; tick++) {
+      interp.pushSnap(tick, snap(Math.min((tick - 100) * 9, 900), 0));
+    }
+    expect(interp.renderFrame(297.5, 0.25)).toEqual({ x: 900, y: 0 });
   });
 
   it("folds nothing on the playback timeline when a snapshot lands past the rendered bracket", () => {

@@ -124,6 +124,7 @@ describe("WorldClock's render timeline", () => {
   interface TestClient {
     clock: WorldClock;
     step: (frames: number, deliver?: boolean) => void;
+    hide: (frames: number, deliver?: boolean) => void;
     advances: (frames: number, deliver?: boolean) => number[];
     drop: () => void;
     latest: () => number;
@@ -141,25 +142,33 @@ describe("WorldClock's render timeline", () => {
     let latest = 0;
     let nextSend = now - 40;
     let held: { tick: number; sendT: number; at: number }[] = [];
+    /** A frame's time passes, and what is due arrives. */
+    const pass = (deliver: boolean): void => {
+      now += FRAME_MS;
+      while (nextSend + 40 <= now) {
+        held.push({ tick, sendT: nextSend, at: nextSend + 40 + jitter() });
+        tick++;
+        nextSend += TICK_MS;
+      }
+      if (!deliver) return;
+      const frameAt = now;
+      const due = held.filter((snap) => snap.at <= frameAt);
+      held = held.filter((snap) => snap.at > frameAt);
+      for (const snap of due) {
+        clock.observe(snap.tick, stamped ? snap.sendT : undefined, now);
+        latest = Math.max(latest, snap.tick);
+      }
+    };
     const step = (frames: number, deliver = true): void => {
       for (let f = 0; f < frames; f++) {
-        now += FRAME_MS;
-        while (nextSend + 40 <= now) {
-          held.push({ tick, sendT: nextSend, at: nextSend + 40 + jitter() });
-          tick++;
-          nextSend += TICK_MS;
-        }
-        if (deliver) {
-          const frameAt = now;
-          const due = held.filter((snap) => snap.at <= frameAt);
-          held = held.filter((snap) => snap.at > frameAt);
-          for (const snap of due) {
-            clock.observe(snap.tick, stamped ? snap.sendT : undefined, now);
-            latest = Math.max(latest, snap.tick);
-          }
-        }
+        pass(deliver);
         clock.advance(FRAME_MS / 1000, now);
       }
+    };
+    /** A hidden tab: snapshots arrive (unless the page is blocked), `frames` frames aren't drawn, and the next one counts as 250 ms. */
+    const hide = (frames: number, deliver = true): void => {
+      for (let f = 0; f < frames; f++) pass(deliver);
+      clock.advance(0.25, now);
     };
     /** The render tick's advance over each of `frames` frames. */
     const advances = (frames: number, deliver = true): number[] => {
@@ -175,7 +184,7 @@ describe("WorldClock's render timeline", () => {
     const drop = (): void => {
       held = [];
     };
-    return { clock, step, advances, drop, latest: (): number => latest };
+    return { clock, step, hide, advances, drop, latest: (): number => latest };
   }
 
   /** Within the dead band (5 ms) of the floor, or `slack` ticks. */
@@ -246,6 +255,38 @@ describe("WorldClock's render timeline", () => {
     const delay = clock.delayTicks() ?? 0;
     expect(delay).toBeGreaterThanOrEqual(PLAYBACK_MAX_LAG_TICKS);
     expect(delay).toBeLessThanOrEqual(PLAYBACK_MAX_LAG_TICKS + FASTEST_FRAME_TICKS);
+  });
+
+  it("starts again at the present when nothing was drawn for a while (a hidden tab)", () => {
+    const { clock, step, hide, latest } = client();
+    step(1200);
+    // the newest snapshot is up to a tick old, and took 40 ms (0.8 ticks)
+    const behindServer = (): number => latest() + 0.8 - (clock.renderTick() ?? 0);
+    hide(600);
+    expect(behindServer()).toBeLessThan(PLAYBACK_START_TICKS + 1);
+    expect(behindServer()).toBeGreaterThan(PLAYBACK_START_TICKS - 1);
+    // and from there back to the floor
+    step(600);
+    expect(atFloor(clock.delayTicks())).toBe(true);
+  });
+
+  it("stays within two ticks of the newest tick when the page draws before it reads what arrived", () => {
+    const { clock, step, hide, latest } = client();
+    step(1200);
+    hide(90, false);
+    expect(clock.renderTick()).toBeCloseTo(latest() + PLAYBACK_MAX_AHEAD_TICKS, 6);
+    // then the snapshots are read, and it goes on at the present, not a lag cap behind
+    step(2);
+    expect(latest() - (clock.renderTick() ?? 0)).toBeLessThan(PLAYBACK_START_TICKS + 1);
+  });
+
+  it("does not jump after a hitch of 400 ms", () => {
+    const { clock, step, hide } = client();
+    step(1200);
+    const before = clock.estimateTick() ?? 0;
+    hide(24);
+    // the 250 ms the frame counts as, and at most half a tick of slew
+    expect((clock.estimateTick() ?? 0) - before).toBeLessThanOrEqual(5.5 + 1e-6);
   });
 
   it("anchors the timeline again on the next snapshot after a hello from the same server", () => {
