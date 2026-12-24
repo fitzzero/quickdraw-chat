@@ -16,8 +16,8 @@
  * not hold the target up.
  *
  * The render clock never jumps to a new delay (only the lag cap moves it at
- * once, as snapshots resume after a stall longer than about 0.7 s):
- * WorldClock runs it 5% fast
+ * once, as snapshots resume after a stall longer than about 0.7 s, and the
+ * estimate's own jump after a hidden tab): WorldClock runs it 5% fast
  * while the delay is more than PLAYBACK_DEAD_BAND_MS above the target and
  * 5% slow while it is that much below (`rate`), so a tick of change takes a
  * second of wall time.

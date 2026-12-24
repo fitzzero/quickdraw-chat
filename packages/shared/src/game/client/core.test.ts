@@ -182,7 +182,8 @@ describe("GameClientCore", () => {
     const present = await client(JOINED, false, "present");
     const playback = await client(JOINED);
     for (const { wire, tick } of [present, playback]) {
-      wire.snapshot(snapshot(1, [snapOf(ME, 509, 1), snapOf(OTHER, 100)]));
+      wire.snapshot(snapshot(1, [snapOf(ME, 509, 1), snapOf(OTHER, 91)]));
+      wire.snapshot(snapshot(2, [snapOf(ME, 518, 2), snapOf(OTHER, 100)]));
       tick(0.016);
     }
     const atPresent = present.core.renderFrame(0.016, aim);

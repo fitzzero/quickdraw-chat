@@ -11,6 +11,8 @@
  * is extrapolated along its heading at its speed (dead reckoning: a snake
  * moves at a constant speed with a bounded turn, so a trip's worth is
  * accurate until it turns) for the extrapolation budget, and held past it.
+ * An axis it did not move on between its last two snapshots is not
+ * extrapolated: a wall holds it, or it waits for its first input.
  */
 
 import type { PlayerSnap } from "../../types/game.js";
@@ -89,6 +91,8 @@ export class RemoteInterpolator {
   public pushSnap(tick: number, snap: PlayerSnap): void {
     this.lastSeenTick = tick;
     const before = this.prevTarget;
+    // the same tick again (a stream that starts over) says nothing about how it moves
+    if (this.buffer.at(-1)?.tick === tick) this.buffer.pop();
     this.buffer.push({
       tick,
       x: snap.x,
@@ -98,8 +102,18 @@ export class RemoteInterpolator {
       len: snap.len,
       boost: snap.boost,
     });
-    while (this.buffer.length > BUFFER_LIMIT) this.buffer.shift();
-    if (before !== null) {
+    while (this.buffer.length > BUFFER_LIMIT) {
+      this.buffer.shift();
+      // The last drawn tick left the buffer: nothing was drawn for two
+      // seconds (a hidden tab). There is no drawn head to glide from, and
+      // folding every push would add up to all the way it went meanwhile
+      if ((this.buffer[0]?.tick ?? 0) > this.prevTick) {
+        this.prevTarget = null;
+        this.offsetX = 0;
+        this.offsetY = 0;
+      }
+    }
+    if (before !== null && this.prevTarget !== null) {
       const after = this.renderAt(this.prevTick);
       this.fold(after.x - before.x, after.y - before.y);
       this.prevTarget = after;
@@ -160,7 +174,12 @@ export class RemoteInterpolator {
 
     if (!after) {
       // Underrun: linear extrapolation for the budget, then coast to a stop
-      // over SOFT_STOP_TICKS (velocity ramps to zero — no hard freeze)
+      // over SOFT_STOP_TICKS (velocity ramps to zero — no hard freeze). Never
+      // along an axis it did not move on between its last two snapshots: a
+      // wall holds it, or it stands still until its player's first input
+      const last = this.buffer.at(-2) ?? before;
+      const dx = before.x === last.x ? 0 : before.dx;
+      const dy = before.y === last.y ? 0 : before.dy;
       const overRaw = renderTick - before.tick;
       const speed = before.boost ? this.tunables.boostSpeed : this.tunables.baseSpeed;
       const perTick = speed / this.tickRate;
@@ -173,8 +192,8 @@ export class RemoteInterpolator {
         distanceTicks = MAX_EXTRAPOLATION_TICKS + coast - (coast * coast) / (2 * SOFT_STOP_TICKS);
       }
       return {
-        x: before.x + before.dx * perTick * distanceTicks,
-        y: before.y + before.dy * perTick * distanceTicks,
+        x: before.x + dx * perTick * distanceTicks,
+        y: before.y + dy * perTick * distanceTicks,
       };
     }
 
