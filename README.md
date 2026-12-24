@@ -315,7 +315,8 @@ bun run lint          # oxlint across all packages, with type information (quick
 bun run lint:fix      # Fix lint issues (review the diff: a fix is a change like any other)
 bun run format        # oxfmt auto-format
 bun run format:check  # Check formatting
-bun run check         # lint + typecheck
+bun run check         # formatting, skill links, lint and typecheck
+bun run check:ci      # Everything CI's lint job runs: check, knip and docs:check
 bun run knip          # Unused files, exports and dependencies (knip.json)
 
 # Testing

@@ -1,5 +1,25 @@
 # Changelog
 
+## One command for CI's lint job (2026-12-24)
+
+No migration, and nothing changes for the deploy.
+
+### Changed
+
+- **`bun run check:ci` is CI's lint job.** `check` now also checks
+  formatting and the quickdraw and Conveyor skill links, before lint and
+  typecheck. The new `check:ci` adds `knip` and `docs:check`, and CI's
+  `lint-and-typecheck` job runs that one script, so the two cannot drift
+  apart. The pre-push hook runs `check`.
+
+### Fixed
+
+- **The hook that sends agents to Conveyor's pull request tool**
+  (`.claude/hooks/disallow-direct-pr.sh`) works with macOS's `grep`, gives
+  its reason on stderr, where Claude Code reads it, and lets a `curl` that
+  only reads a pull request pass. `.claude/settings.json` calls the hooks
+  by the project's directory, so they also run from a subfolder.
+
 ## quickdraw 5.1.6 (2026-12-02)
 
 The template on quickdraw 5.1.6 (`@fitzzero/quickdraw-core`, `-lint` and
