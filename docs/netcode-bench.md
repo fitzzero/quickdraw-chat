@@ -147,11 +147,13 @@ respawn, the leaderboard, each holding the server's food, one that missed a
 second of snapshots asking for a keyframe and the other for none, an API
 restart with both reconnecting), then a party a Node client hosts (join by
 code through the dialog, play over the relay, a death on `partyEvents`, the
-host ending it). The page's probe (`apps/web/src/game/probe.ts`, under
-`?probe=1`) records what each client sees and steers its snake; the runner
-is `apps/api/src/bench/web-session.ts`. The web app runs from `apps/web`
-with its own dist dir (`NEXT_DIST_DIR=.next-check`), so the check runs
-beside a developer's dev server.
+host ending it). Before them, a page without script checks the app's first
+frame on a phone's screen and a desktop's. The page's probe
+(`apps/web/src/game/probe.ts`, under `?probe=1`) records what each client
+sees and steers its snake; the runner is
+`apps/api/src/bench/web-session.ts`. The web app runs from `apps/web` with
+its own dist dir (`NEXT_DIST_DIR=.next-check`), so the check runs beside a
+developer's dev server.
 
 ## After a deploy: `bench:play`
 

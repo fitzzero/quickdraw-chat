@@ -1,5 +1,22 @@
 # Changelog
 
+## A phone shows its own layout from the first moment (2026-12-25)
+
+No migration.
+
+### Fixed
+
+- **A phone no longer shows the desktop's side menu until the script has
+  loaded.** The server's HTML always holds the desktop's layout, so CSS now
+  hides the menu below 900 px (`LeftSidebar.tsx`, `AppBar.tsx` and
+  `admin/layout.tsx`). A fork with a shell of its own does the same: put how
+  it looks in `sx` breakpoints, and keep `useIsMobile()` for behavior.
+
+### Added
+
+- **`check:web` checks the first frame:** `/` and `/chats` without script, on
+  a phone's screen and on a desktop's.
+
 ## What is slow shows in the log, and in traces (2026-12-25)
 
 No migration. Run `bun install`: it links one new file,
