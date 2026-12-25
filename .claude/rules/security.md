@@ -144,7 +144,7 @@ included): `DATABASE_URL`, `JWT_SECRET` (32 characters or more),
 any other shape refuses to boot in every environment). The same rule keeps
 localhost out of the allowed origins and the development JWT secret out of
 use there, and refuses to boot with a `SERVICE_DEFAULT_ACCESS` level above
-`Read`.
+`Read` (the MCP server refuses that too).
 
 In every environment the API also refuses to boot without `API_URL` while
 `CLIENT_URL` or an `EXTRA_ALLOWED_ORIGINS` entry is off localhost (sign-ins

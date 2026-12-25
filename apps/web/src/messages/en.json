@@ -242,6 +242,8 @@
     "grantAllAdmin": "Grant All",
     "revokeAllAdmin": "Revoke All",
     "adminAccessFor": "Admin: {service}",
+    "otherAccess": "Other rights of this user, which no switch shows as on:",
+    "otherAccessEntry": "{service}: {level}",
     "saveAccess": "Save Access",
     "cancelChanges": "Cancel"
   },

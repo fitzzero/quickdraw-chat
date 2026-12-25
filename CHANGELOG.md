@@ -1,5 +1,28 @@
 # Changelog
 
+## The admin page keeps only an administrator's own changes (2026-12-25)
+
+No migration. Before you deploy, read the first entry if you run the MCP
+server outside development and test.
+
+### Changed
+
+- **The MCP server checks the default grants too.** Outside development and
+  test, it refuses to start with a `SERVICE_DEFAULT_ACCESS` level above
+  `Read`, as the API does. `DEPLOYMENT.md` and `env.example` name the check.
+
+### Fixed
+
+- **The rights editor keeps only the changes an administrator made.** A save
+  puts them on the user's rights as the page holds them at that moment.
+  "Grant All" and "Revoke All" change only the services with a switch.
+- **The rights editor lists the rights that no switch shows as on:** a level
+  below `Admin`, or a service without a switch there.
+- **A stored level the app doesn't know no longer blocks a save.** The server
+  gives no right for one, and the next save leaves it out.
+- **The admin form saves only the fields an administrator changed.** A
+  save sends no other field.
+
 ## Five sign-in and access fixes the forks made (2026-12-25)
 
 No migration. Before you deploy, read the first entry: a server whose
