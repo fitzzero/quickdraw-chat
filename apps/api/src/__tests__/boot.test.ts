@@ -2,7 +2,7 @@
 // start, before it listens or reaches the database, on a production setting
 // missing outside NODE_ENV development and test, on a development sign-in
 // turned on or a default grant above Read there, and in every NODE_ENV on a TRUST_PROXY it will not take,
-// a web app off localhost without API_URL, and a malformed ENCRYPTION_KEY.
+// a web app off localhost without API_URL, a malformed ENCRYPTION_KEY and a wrong share of traces.
 // The MCP server (`src/mcp-server.ts`) refuses the same default grants.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -105,6 +105,16 @@ describe("the API's boot checks", { timeout: 60_000 }, () => {
     expect(status).toBe(1);
     expect(output).toContain("API_URL is required");
     expect(output).toContain("refusing to start");
+  });
+
+  it("refuses a share of traces that is not from 0 to 1, once traces are on", () => {
+    const { status, output } = boot({
+      NODE_ENV: "development",
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://localhost:4318",
+      OTEL_TRACES_SAMPLER_ARG: "10%",
+    });
+    expect(status).toBe(1);
+    expect(output).toContain('not "10%" — refusing to start');
   });
 
   it("refuses an ENCRYPTION_KEY that is not 64 hex characters", () => {

@@ -1,5 +1,29 @@
 # Changelog
 
+## What is slow shows in the log, and in traces (2026-12-25)
+
+No migration. Run `bun install`: it links one new file,
+`.claude/hooks/no-bare-bun.mjs`. Commit it, since CI checks the links.
+
+### Added
+
+- **The API logs each method's p50, p95 and reply size once a minute**
+  (`callStats` in `apps/api/src/index.ts`). `quickdraw-stats` adds the lines
+  up. They are logged at `info`: with `LOG_LEVEL` above it there are none.
+- **Traces of each call with its database queries**, once
+  `OTEL_EXPORTER_OTLP_ENDPOINT` is set (`apps/api/src/telemetry.ts`).
+  `OTEL_TRACES_SAMPLER_ARG` is the share of calls to trace.
+- **`docs/observability.md`** says where to look for a slow method, a slow
+  call, a slow query and late live updates.
+- **`docker compose --profile traces up -d traces`** starts Jaeger, to look at
+  traces locally.
+
+### Changed
+
+- **The quickdraw packages are at 5.2.0.** The log line of a slow call now ends
+  with its slowest stage (`(handler 1190 ms)`): adjust an alert that matches
+  the end of the line. A slow batch of live updates logs a warning of its own.
+
 ## The admin page keeps only an administrator's own changes (2026-12-25)
 
 No migration. Before you deploy, read the first entry if you run the MCP

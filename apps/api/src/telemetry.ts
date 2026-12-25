@@ -15,7 +15,7 @@ import {
 } from "@opentelemetry/sdk-trace-node";
 import { PrismaInstrumentation } from "@prisma/instrumentation";
 import { isDevelopmentEnv } from "./auth/config.js";
-import { logger } from "./utils/logger.js";
+import { errorMeta, logger } from "./utils/logger.js";
 
 /** How long a stop waits for the last spans to leave: a backend that is down must not hold it. */
 const STOP_TIMEOUT_MS = 3_000;
@@ -43,8 +43,10 @@ function warnOnce(exporter: SpanExporter): SpanExporter {
     export: (spans, done) => {
       exporter.export(spans, (result) => {
         if (result.error !== undefined && !failing) {
+          const { message, code } = errorMeta(result.error);
           logger.warn("Traces are not reaching OTEL_EXPORTER_OTLP_ENDPOINT, and are dropped", {
-            error: result.error.message,
+            // a refused connection to a name with two addresses has a code alone
+            error: message === "" ? code : message,
           });
         }
         failing = result.error !== undefined;

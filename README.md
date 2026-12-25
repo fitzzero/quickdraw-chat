@@ -220,7 +220,7 @@ vs configured, plus a minimal shape illustration of the workflow.
 │   ├── bench/            # Netcode benchmark scenarios + scoring
 <!-- ── quickdraw-game:end ── -->
 │   └── shared/           # Contracts (one per service) and named types
-├── docs/                 # API reference (generated), deployment, PWA, Conveyor guides
+├── docs/                 # API reference (generated), what is slow (observability.md), PWA, Conveyor guides
 ├── .claude/              # Claude Code rules + hooks; quickdraw's rules and skills (linked)
 ├── .devcontainer/conveyor/ # Conveyor agent devcontainer (codespace-ready)
 └── .github/workflows/    # ci.yml, parameterized deploy.yml, conveyor-prebake.yml
