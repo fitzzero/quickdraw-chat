@@ -6,7 +6,7 @@ import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 // Not preloaded: only the landing page's code blocks use it, and the browser
-// fetches it when the first one appears.
+// fetches it when it first draws one (see QuickStart).
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
