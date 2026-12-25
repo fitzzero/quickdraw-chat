@@ -1,5 +1,19 @@
 # Changelog
 
+## `bun run check` passes while the dev server runs (2026-12-25)
+
+No migration. Restart a running `bun run dev`, so that its watchers read the
+new configuration.
+
+### Fixed
+
+- **The watchers of `packages/db`, `packages/shared` and `packages/bench` no
+  longer empty `dist` before each rebuild** (`clean` in their
+  `tsup.config.ts`). A check generates the Prisma client, which makes the
+  watcher rebuild, and a lint that read `dist` at that moment reported many
+  false `no-unsafe-*` errors. `bun run build` still empties the folder. A
+  fork's own package with a `tsup --watch` does the same.
+
 ## A phone shows its own layout from the first moment (2026-12-25)
 
 No migration.
