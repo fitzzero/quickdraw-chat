@@ -67,7 +67,7 @@ Input:
 | Field      | Type                                                           | Notes               |
 | ---------- | -------------------------------------------------------------- | ------------------- |
 | `title`    | `string`                                                       | 1 to 100 characters |
-| `members?` | `{ userId: string; level: "Read" \| "Moderate" \| "Admin" }[]` |                     |
+| `members?` | `{ userId: string; level: "Read" \| "Moderate" \| "Admin" }[]` | at most 100 items   |
 
 Output: `{ id: string }`.
 

@@ -23,6 +23,7 @@ const createChatSchema = z.object({
         level: z.enum(["Read", "Moderate", "Admin"]),
       }),
     )
+    .max(100, "A new chat takes at most 100 members")
     .optional(),
 });
 
