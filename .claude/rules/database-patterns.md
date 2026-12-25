@@ -57,6 +57,11 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   for a user row deleted some other way: it counts out the memberships the
   cascade removes, and after the service's delete finds none. A seed or
   factory that makes chats with members sets the count.
+- Each number of rows in a `createMany` and each length of an `in` list is a
+  query plan of its own, kept in memory (about 0.7 KB a row). Bound every
+  list a caller sends, in its contract. Write a batch that can pass 100 rows
+  and varies in size in fixed steps: as many thousands as fit, then
+  hundreds, then tens, then single rows.
 - **Schema changes need a migration**: after editing `schema.prisma`, run
   `bun run db:migrate` (creates and applies the migration), then
   `bun run db:generate` (Prisma 7, the linked `quickdraw-services.md`).

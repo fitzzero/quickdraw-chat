@@ -48,7 +48,16 @@ function createPrismaClient(): PrismaClient {
   const adapter = new PrismaPg(pool);
 
   globalForPrisma.prismaPool = pool;
-  return new PrismaClient({ adapter, log: logLevels() });
+  return new PrismaClient({
+    adapter,
+    log: logLevels(),
+    // How many compiled query plans stay in memory, one per query shape
+    // (Prisma's default is 1,000). It bounds their number, not their size: a
+    // plan grows with the rows of its createMany and the length of its `in`
+    // list, so lists a caller sends are bounded in their contracts too. 0
+    // turns the cache off, and every query is compiled again.
+    queryPlanCacheMaxSize: 256,
+  });
 }
 
 /**
