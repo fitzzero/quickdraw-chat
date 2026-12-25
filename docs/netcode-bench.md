@@ -220,7 +220,9 @@ about half a tick, so it does not walk the phase around the tick; on a
 link jittery past that, watch `nudgesPerMin` (nudges only move frames
 earlier, and only the queue's hold drains a frame a whole tick early).
 So `starvedRate` now means jitter, a stall or a slow clock, not a phase:
-a few percent on a clean link.
+a few percent on a clean link, and far more with a slow clock, whose frames
+drift late again after every nudge (26 % of the slow bot's ticks in
+`drift-slow-client`, at 40 ticks a second).
 What is never cheap is the ack parting from the steps
 (`stepAckMismatchPerMin`): the queue's first version let a coast be "owed"
 when the stood-in frame came alone, stepped that frame anyway and skipped a

@@ -241,8 +241,10 @@ export const SCENARIOS: Record<string, Scenario> = {
     name: "drift-slow-client",
     durationMs: 120_000,
     description:
-      "Baseline latency, but bot-a's tick clock runs 1% slow: its snake coasts about two " +
-      "ticks in a hundred, with no teleport and no worse prediction.",
+      "Baseline latency, but bot-a's tick clock runs 1% slow: its frames come later and later, " +
+      "until a fifth of its snapshots say late and its frame clock moves them earlier again. So " +
+      "its snake coasts far more often than the 1% its clock loses (26% of its ticks at 40 a " +
+      "second), with no teleport and no worse prediction.",
     clients: [
       {
         name: "bot-a",
