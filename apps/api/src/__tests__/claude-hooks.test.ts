@@ -97,7 +97,8 @@ describe("the root's shell scripts", () => {
       encoding: "utf8",
     })
       .split("\n")
-      .filter((file) => file !== "")
+      // A hook in JavaScript (quickdraw's no-bare-bun.mjs) runs no grep
+      .filter((file) => file !== "" && !file.endsWith(".mjs"))
       // It still uses them. The next quickdraw release ships its replacement:
       // drop this line when the file goes.
       .filter((file) => file !== ".claude/hooks/disallow-bare-bun.sh");
