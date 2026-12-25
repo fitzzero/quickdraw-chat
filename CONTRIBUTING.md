@@ -37,3 +37,4 @@ Always use `bun run <script>`, never bare `bun <script>`. Bare `bun test` and
 - [docs/conveyor-setup.md](docs/conveyor-setup.md) — connecting a fork to
   Conveyor end to end
 - [DEPLOYMENT.md](DEPLOYMENT.md) — production deploys
+A line that somebody added while the upgrade waited.
