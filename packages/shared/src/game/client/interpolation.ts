@@ -18,36 +18,37 @@
 import type { PlayerSnap } from "../../types/game.js";
 
 /**
- * Where a client renders its remotes. `playback`: 1.5–6 ticks behind the
- * estimate, smooth, late by the delay and the trip. `present`: at the
- * estimate of the server's tick now, within a one-way trip of where the
- * server has the snake, at the cost of the overshoot a turn brings and a
- * glide per snapshot. The core picks the tick each interpolator renders at.
+ * Where a client renders its remotes. `playback`: behind the estimate by as
+ * long as the link needs (playback-delay.ts): smooth, and late by that and
+ * the trip. `present`: at the estimate of the server's tick now, within a
+ * one-way trip of where the server has the snake, at the cost of the
+ * overshoot a turn brings and a glide per snapshot. The core picks the tick
+ * each interpolator renders at.
  */
 export type RemotesMode = "playback" | "present";
 export const DEFAULT_REMOTES_MODE: RemotesMode = "playback";
 
-// The render clock runs at most MAX_EXTRAPOLATION_TICKS past the newest tick
-// (PLAYBACK_MAX_AHEAD_TICKS); at the present, a remote extrapolates that far
-// and coasts to a stop past it
-export const MAX_EXTRAPOLATION_TICKS = 2.0;
-const BUFFER_LIMIT = 40;
+// The render clock runs at most this long past the newest tick
+// (MAX_AHEAD_MS); at the present, a remote extrapolates that far and
+// coasts to a stop past it
+export const MAX_EXTRAPOLATION_S = 0.1;
+/** Seconds of snapshots a remote keeps. */
+const BUFFER_S = 2;
 
 // H3b: graceful underrun recovery. The render clock runs at most this
-// budget past the newest tick (world-clock.ts, PLAYBACK_MAX_AHEAD_TICKS):
-// a late snapshot costs a remote a linear extrapolation, a stall holds it
-// at the budget's end, and a remote the newest snapshots lack COASTS to a
-// stop over SOFT_STOP_TICKS instead of freezing. A discontinuity of the raw
-// render target is folded into a fast-decaying render offset (the
-// visual-offset trick the local predictor uses for reconciliation), so
-// remotes glide onto the true path instead of popping: between frames, a
-// jump no motion explains (data back after a stall, a render clock resuming
-// past a long stall of more than PLAYBACK_MAX_LAG_TICKS); and at a
-// snapshot's arrival, however small, the difference it makes at the last
-// rendered tick (a late snapshot replacing an extrapolation on playback;
-// at the present every snapshot, which re-bases the dead reckoning). A
-// respawn-scale jump snaps.
-const SOFT_STOP_TICKS = 3.0;
+// budget past the newest tick (world-clock.ts, MAX_AHEAD_MS): a late
+// snapshot costs a remote a linear extrapolation, a stall holds it at the
+// budget's end, and a remote the newest snapshots lack COASTS to a stop
+// over SOFT_STOP_S instead of freezing. A discontinuity of the raw render
+// target is folded into a fast-decaying render offset (the visual-offset
+// trick the local predictor uses for reconciliation), so remotes glide onto
+// the true path instead of popping: between frames, a jump no motion
+// explains (data back after a stall, a render clock resuming past a long
+// stall of more than MAX_BEHIND_MS); and at a snapshot's arrival, however
+// small, the difference it makes at the last rendered tick (a late snapshot
+// replacing an extrapolation on playback; at the present every snapshot,
+// which re-bases the dead reckoning). A respawn-scale jump snaps.
+const SOFT_STOP_S = 0.15;
 const GLIDE_HALF_LIFE_S = 0.1;
 /** Fold jumps below this into the glide; beyond it, snap (respawn-scale). */
 const MAX_GLIDE_PX = 200;
@@ -102,7 +103,7 @@ export class RemoteInterpolator {
       len: snap.len,
       boost: snap.boost,
     });
-    while (this.buffer.length > BUFFER_LIMIT) {
+    while (this.buffer.length > BUFFER_S * this.tickRate) {
       this.buffer.shift();
       // The last drawn tick left the buffer: nothing was drawn for two
       // seconds (a hidden tab). There is no drawn head to glide from, and
@@ -174,27 +175,23 @@ export class RemoteInterpolator {
 
     if (!after) {
       // Underrun: linear extrapolation for the budget, then coast to a stop
-      // over SOFT_STOP_TICKS (velocity ramps to zero — no hard freeze). Never
+      // over SOFT_STOP_S (velocity ramps to zero — no hard freeze). Never
       // along an axis it did not move on between its last two snapshots: a
       // wall holds it, or it stands still until its player's first input
       const last = this.buffer.at(-2) ?? before;
       const dx = before.x === last.x ? 0 : before.dx;
       const dy = before.y === last.y ? 0 : before.dy;
-      const overRaw = renderTick - before.tick;
+      const overS = (renderTick - before.tick) / this.tickRate;
       const speed = before.boost ? this.tunables.boostSpeed : this.tunables.baseSpeed;
-      const perTick = speed / this.tickRate;
-      let distanceTicks: number;
-      if (overRaw <= MAX_EXTRAPOLATION_TICKS) {
-        distanceTicks = overRaw;
+      let movedS: number;
+      if (overS <= MAX_EXTRAPOLATION_S) {
+        movedS = overS;
       } else {
-        const coast = Math.min(overRaw - MAX_EXTRAPOLATION_TICKS, SOFT_STOP_TICKS);
-        // Integrated distance of a linear speed ramp from 1 → 0
-        distanceTicks = MAX_EXTRAPOLATION_TICKS + coast - (coast * coast) / (2 * SOFT_STOP_TICKS);
+        const coastS = Math.min(overS - MAX_EXTRAPOLATION_S, SOFT_STOP_S);
+        // Seconds at full speed that cover the way of a linear speed ramp from 1 → 0
+        movedS = MAX_EXTRAPOLATION_S + coastS - (coastS * coastS) / (2 * SOFT_STOP_S);
       }
-      return {
-        x: before.x + dx * perTick * distanceTicks,
-        y: before.y + dy * perTick * distanceTicks,
-      };
+      return { x: before.x + dx * speed * movedS, y: before.y + dy * speed * movedS };
     }
 
     const t0 = before.tick;

@@ -5,7 +5,8 @@
  * jitter or a clock running slow or fast, and a queue that grows over the run
  * is one ratcheting toward its cap. And the ack must count the steps: a tick
  * where it moved by anything else is a movement step the client's replay
- * did not predict, a 9 px correction it shows as a surge or a stall.
+ * did not predict: a correction of 4.5 px, or 8 when boosting, which it
+ * shows as a surge or a stall.
  */
 
 import type { ClientTrace, InputQueueReport, ServerTick } from "../types.js";

@@ -88,14 +88,14 @@ export const SCENARIOS: Record<string, Scenario> = {
   "jitter-heavy-3p": {
     ...BASE,
     name: "jitter-heavy-3p",
-    description: "Spiky delay (5% of chunks +30–120ms) — stresses the jitter buffer.",
+    description: "Spiky delay (+30–120ms once a second) — stresses the jitter buffer.",
     clients: [
       {
         name: "bot-a",
         behavior: { kind: "wander" },
         net: symmetric({
           baseMs: 50,
-          jitter: { kind: "spike", probPerChunk: 0.05, minMs: 30, maxMs: 120 },
+          jitter: { kind: "spike", perSecond: 1, minMs: 30, maxMs: 120 },
         }),
       },
       {
@@ -103,7 +103,7 @@ export const SCENARIOS: Record<string, Scenario> = {
         behavior: { kind: "wander" },
         net: symmetric({
           baseMs: 50,
-          jitter: { kind: "spike", probPerChunk: 0.05, minMs: 30, maxMs: 120 },
+          jitter: { kind: "spike", perSecond: 1, minMs: 30, maxMs: 120 },
         }),
       },
       {
@@ -111,7 +111,7 @@ export const SCENARIOS: Record<string, Scenario> = {
         behavior: { kind: "wander" },
         net: symmetric({
           baseMs: 50,
-          jitter: { kind: "spike", probPerChunk: 0.05, minMs: 30, maxMs: 120 },
+          jitter: { kind: "spike", perSecond: 1, minMs: 30, maxMs: 120 },
         }),
       },
     ],
@@ -165,7 +165,7 @@ export const SCENARIOS: Record<string, Scenario> = {
         behavior: { kind: "wander" },
         net: symmetric({
           baseMs: 50,
-          jitter: { kind: "spike", probPerChunk: 0.05, minMs: 30, maxMs: 120 },
+          jitter: { kind: "spike", perSecond: 1, minMs: 30, maxMs: 120 },
         }),
       },
     ],

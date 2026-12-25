@@ -1,5 +1,63 @@
 # Changelog
 
+## The other players in half the time (2026-12-24)
+
+No migration, and nothing changes for the deploy. **Players have to reload a
+game tab that was open before it:** an old page still counts 20 ticks a
+second, and its snake jolts. The web app and the API go out side by side, so
+while only one of them is new, the game jolts even after a reload. In a
+party the host has to reload first, which ends the party; until then its
+guests with a new page jolt too.
+
+### Changed
+
+- **The game runs at 40 ticks a second** (`GAME_TICK_RATE`, 20 before). The
+  next snapshot is 25 ms away instead of 50, so a client has half as much to
+  bridge. At a 100 ms round trip the others are drawn 60 ms late instead of
+  130, and a turn of theirs shows after about 67 ms instead of 133 (the
+  bench's `baseline-3p-100ms`, three runs on one desktop). The player's own
+  snake follows the hand after 21 ms on average instead of 43 (simulated).
+  The price is traffic: in a world of three, a player gets 8.5 KB/s instead
+  of 4.3 and sends 10 instead of 6 (computed).
+- **A client waits only as long as its own link needs**
+  (`playback-delay.ts`). Every snapshot says when it was sent, so its delay
+  is known, and the wait covers 98% of the delays of the last 20 seconds:
+  12 ms on an even link, up to 175 ms on one that stalls. It was the average
+  gap between snapshots and three times its spread, 75 ms on a perfect link.
+- **A display frame sends one input message, with every step it took.** A
+  page that took two steps in one frame sent two, and Socket.IO dropped the
+  second. After a page hung, the message holds up to a quarter second of
+  steps (`GAME_INPUT_FRAMES_MAX`). An aim travels in thousandths, which
+  makes a message almost a third shorter, and the client steps by the
+  rounded aim too.
+- **A turn straight around goes one way.** An aim almost straight behind the
+  snake is sent a little to the side it already turns to, so a server that
+  is a late frame behind doesn't turn it the other way.
+- **Most of the game's windows are times now, not numbers of ticks,** so
+  another tick rate doesn't change what they mean: the food window, the
+  input queue, the spawn and respawn times, how late a tick may come and
+  still be made up for (100 ms), and others. Two are still counts: a message
+  repeats its last four frames (100 ms of them now, 200 before), and a
+  party's page keeps 64 snapshots.
+- **The bench measures how each player sees the others**
+  (`remotes.<client>.`): how late they are, how late their turns show, how
+  far off their path is and how roughly they move. `bench:compare` judges
+  every client on its own, and fails a metric that the candidate lost. A
+  link's delay spikes come once a second on average, whatever the tick rate.
+
+### For a fork that runs the game
+
+- A stored snake definition (`tunables` / `snake`, at
+  `/admin/definitionService`) that sets `foodSpawnIntervalTicks` or
+  `npcRespawnTicks` still counts ticks, so the same number now lasts half as
+  long: double it. The seeded row sets neither.
+- When all of a party host's links go through the server's relay, core lets
+  the host send 943,718 bytes a second. At 40 ticks that carries a party of
+  12: from the 13th player on, the last to join get few snapshots or none
+  (computed, not played). At 20 ticks it carried all 16.
+- `bench-baselines/` is from 20 ticks a second until it is renewed, so a
+  comparison with it says nothing about a change made on top of this.
+
 ## The other players where they are (2026-12-24)
 
 No migration, and nothing changes for the deploy.

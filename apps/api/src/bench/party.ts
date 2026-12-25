@@ -40,8 +40,9 @@ const ROOM = "party:bench";
  * after a tick), one phase for all. A bot's ack waits for the host's next
  * tick, so bots whose clocks step at different phases differ by up to a
  * tick on equal links; joins in a fixed order over seeded links would give
- * each bot the same phase run after run. At 10 ms its frames reach the host
- * mid-tick, on average.
+ * each bot the same phase run after run. At 10 ms, and 40 ticks a second,
+ * about 28% of a bot's frames land after the host's next tick at first, and
+ * its frame clock corrects that during the warm-up.
  */
 const INPUT_PHASE_MS = 10;
 

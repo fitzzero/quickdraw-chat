@@ -3,10 +3,11 @@
  * room and who hosts it. The world itself runs in the host's browser
  * (PartyWorld, in @project/shared), which serves the party's host-served
  * members (partyInput, partyWorld, partyEvents) over peer links: the server
- * never sees that traffic, and trusts nothing the host reports (no party
- * score is stored). What the server tells a party's room is how its host
- * hears who plays (partyPlayer, partyPlayerLeft) and how everyone hears the
- * party end (hostLeft, partyClosed). See .claude/rules/game-patterns.md.
+ * reads none of that traffic (over its relay it only passes it on), and
+ * trusts nothing the host reports (no party score is stored). What the
+ * server tells a party's room is how its host hears who plays (partyPlayer,
+ * partyPlayerLeft) and how everyone hears the party end (hostLeft,
+ * partyClosed). See .claude/rules/game-patterns.md.
  */
 
 import { randomInt, randomUUID } from "node:crypto";

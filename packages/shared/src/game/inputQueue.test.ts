@@ -8,8 +8,6 @@ import {
   MAX_STEPS_PER_TICK,
 } from "./inputQueue.js";
 
-const DT = 1 / 20;
-
 /** Deterministic PRNG (mulberry32), so the arrival sweep below is the same every run. */
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -31,7 +29,7 @@ function seqs(frames: GameInput[]): number[] {
 
 /** Takes as the sim does: a take that gives nothing is a coasted tick. */
 function tick(queue: InputQueue): number[] {
-  const taken = queue.take(DT);
+  const taken = queue.take();
   if (taken.length === 0) queue.coast();
   return seqs(taken);
 }
@@ -142,7 +140,7 @@ describe("InputQueue", () => {
           const newest = arrivals[next]?.seq ?? 0;
           for (let seq = Math.max(1, newest - 3); seq <= newest; seq++) queue.push(frame(seq));
         }
-        const taken = queue.take(DT);
+        const taken = queue.take();
         if (taken.length > 0) {
           fed = true;
           steps += taken.length;
@@ -191,8 +189,8 @@ describe("InputQueue", () => {
       const taken = tick(queue);
       steps += taken.length === 0 ? 1 : taken.length;
     }
-    // the starting credit aside, at most 1 + 3·dt steps a tick (it would be 1.5)
-    expect(steps).toBeLessThanOrEqual(800 * (1 + 3 * DT) + INPUT_CREDIT_CAP);
+    // the starting credit aside, at most 15% faster than real time (it would be 50%)
+    expect(steps).toBeLessThanOrEqual(800 * 1.15 + INPUT_CREDIT_CAP);
   });
 
   it("steps a frame that waited HOLD_TICKS ticks without a tick needing it with the next one", () => {
@@ -222,7 +220,7 @@ describe("InputQueue", () => {
     expect(tick(queue)).toEqual([2]);
   });
 
-  it("drains a sustained backlog at 1 + 3·dt frames a tick (1.15 at 20 Hz)", () => {
+  it("drains a sustained backlog at 1.15 frames a tick", () => {
     const queue = new InputQueue();
     let next = 0;
     const takenPerTick: number[] = [];
@@ -234,7 +232,7 @@ describe("InputQueue", () => {
     // three a tick while the starting credit lasts, then the refill sets the pace
     expect(takenPerTick.slice(0, 3)).toEqual([3, 3, 3]);
     const late = takenPerTick.slice(100).reduce((sum, n) => sum + n, 0);
-    expect(late / 200).toBeCloseTo(1 + 3 * DT, 1);
+    expect(late / 200).toBeCloseTo(1.15, 1);
   });
 
   it("holds a client 1% fast near an empty queue, and coasts for each frame a 1% slow one misses, which numbers past the coast", () => {

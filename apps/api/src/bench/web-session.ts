@@ -100,7 +100,7 @@ const SESSION: Scenario = {
   clients: [{ name: "cy", behavior: { kind: "spectator" } }],
 };
 const CENTRE = { x: 450, y: 450 };
-/** A second without snapshots: 20 ticks, more than the food window, so the client must ask for a keyframe. */
+/** A second without snapshots: longer than the food window, so the client must ask for a keyframe. */
 const BLACKOUT_MS = 1_000;
 /** How long the web app may take to answer /game (its first compile). */
 const WEB_BOOT_MS = 180_000;

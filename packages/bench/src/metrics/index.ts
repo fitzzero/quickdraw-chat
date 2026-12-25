@@ -8,6 +8,7 @@ import { computeDivergence, computeFidelity } from "./divergence.js";
 import { computeFood } from "./food.js";
 import { computeInputQueue, computeOwnQueue } from "./inputQueue.js";
 import { computePacketHealth } from "./packets.js";
+import { computeRemotes, remotesMetrics } from "./remotes.js";
 import { computeSmoothness } from "./smoothness.js";
 import { computeTier2, tier2Metrics } from "./tier2.js";
 import { computeStats } from "./tracks.js";
@@ -46,6 +47,13 @@ export function computeScorecard(
   const clients: Record<string, ClientReport> = {};
   for (const client of traces.clients) {
     const fidelity = computeFidelity(client, traces.server, windowStart, windowEnd);
+    const remotes = computeRemotes(
+      client,
+      traces.server,
+      windowStart,
+      windowEnd,
+      fidelity.perEntity,
+    );
     fidelity.perEntity = Object.fromEntries(
       Object.entries(fidelity.perEntity).map(([id, v]) => [friendly(id), v]),
     );
@@ -56,6 +64,7 @@ export function computeScorecard(
       packet: computePacketHealth(client, windowStart, windowEnd),
       smoothness: computeSmoothness(client, traces.server, windowStart, windowEnd),
       perEntity: fidelity.perEntity,
+      ...remotes,
       ...(fidelity.predictionErrorPx ? { predictionErrorPx: fidelity.predictionErrorPx } : {}),
       effectiveFps:
         windowEnd > windowStart ? frames.length / ((windowEnd - windowStart) / 1000) : 0,
@@ -180,15 +189,17 @@ export function headlineMetrics(card: Scorecard): Record<string, number> {
         }),
     ...stepCorrectionsMetric(clientReports),
     ...foodMetric(clientReports),
+    // What each client shows of the others, on a card that measured it
+    ...remotesMetrics(card),
     // The browser tier's tails and counts, on a card with a Tier-2 block
     ...tier2Metrics(card),
   };
 }
 
 /**
- * The most whole-step corrections a minute any client's local snake took:
- * each is a surge or a stall the player saw. Compared once both cards carry
- * it (scorecards made before it do not).
+ * The most corrections of 8 px or more a minute any client's local snake
+ * took: each is a surge or a stall the player saw. Compared once both cards
+ * carry it (scorecards made before it do not).
  */
 function stepCorrectionsMetric(clients: ClientReport[]): Record<string, number> {
   const rates = clients.flatMap((c) =>
@@ -255,7 +266,8 @@ export function aggregateScorecards(cards: Scorecard[]): Scorecard {
   const firstRun = perRun.at(0);
   if (firstRun !== undefined) {
     for (const key of Object.keys(firstRun)) {
-      const values = perRun.map((r) => r[key] ?? 0);
+      // a run without the metric (no turn to time) says nothing about its spread
+      const values = perRun.flatMap((r) => r[key] ?? []);
       variance[key] = Math.max(...values) - Math.min(...values);
     }
   }

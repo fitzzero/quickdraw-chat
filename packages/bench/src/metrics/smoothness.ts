@@ -16,28 +16,30 @@ import { buildDiscontinuityMask, computeStats } from "./tracks.js";
 /** Legal top speed (boost) — used to size the teleport threshold. */
 const VMAX_PX_PER_S = 320;
 /**
- * A correction of at least this many px is a whole movement step the
- * prediction missed (a base step is 9 px, a boosted one 16): the ones a
- * player sees as a surge or a stall. Below it: the change of intent a coast
- * stood in for, a few px at the turn rate and 7 px when the frame toggled
- * boost (a boosted step against a base one), which a client whose frames
- * land just after the tick takes several times a minute.
+ * A correction of at least this many px (45 ms of motion) is one a player
+ * sees as a surge or a stall, whatever the tick rate. At 20 Hz it is a whole
+ * movement step the prediction missed (a base step is 9 px, a boosted one
+ * 16). Below it: the change of intent a coast stood in for, a few px at the
+ * turn rate and 7 px when the frame toggled boost (a boosted step against a
+ * base one), which a client whose frames land just after the tick takes
+ * several times a minute.
  */
 export const STEP_CORRECTION_PX = 8;
+
 /** Threshold floor so sub-pixel wobble at tiny dt never counts. */
 const TELEPORT_FLOOR_PX = 24;
 /** Frames further apart than this are a render gap, not a movement sample. */
 const MAX_FRAME_GAP_MS = 100;
 
-export function computeSmoothness(
+/** How the snakes a client drew moved, frame by frame, without the moments `leftOut` names. */
+export function computeMotion(
   client: ClientTrace,
   server: ServerTrace,
   windowStart: number,
   windowEnd: number,
-): SmoothnessReport {
+  leftOut: (entityId: string, t: number) => boolean = (): boolean => false,
+): { teleports: number; jerkRms: number } {
   const masked = buildDiscontinuityMask(server);
-  const minutes = (windowEnd - windowStart) / 60_000;
-
   let teleports = 0;
   const accelerations: number[] = [];
 
@@ -52,7 +54,7 @@ export function computeSmoothness(
       if (!p) continue;
       const dtMs = frame.tWall - p.t;
       if (dtMs <= 0 || dtMs > MAX_FRAME_GAP_MS) continue;
-      if (masked(id, frame.tWall)) continue;
+      if (masked(id, frame.tWall) || leftOut(id, frame.tWall)) continue;
 
       const dist = Math.hypot(pos.x - p.x, pos.y - p.y);
       const dtS = dtMs / 1000;
@@ -64,15 +66,25 @@ export function computeSmoothness(
       if (entry) entry.speed = speed;
     }
   }
-
-  const corrections = client.corrections.filter(
-    (c) => c.tWall >= windowStart && c.tWall <= windowEnd,
-  );
-  const perMinute = (count: number): number => (minutes > 0 ? count / minutes : 0);
   const jerkRms =
     accelerations.length > 0
       ? Math.sqrt(accelerations.reduce((s, a) => s + a * a, 0) / accelerations.length)
       : 0;
+  return { teleports, jerkRms };
+}
+
+export function computeSmoothness(
+  client: ClientTrace,
+  server: ServerTrace,
+  windowStart: number,
+  windowEnd: number,
+): SmoothnessReport {
+  const minutes = (windowEnd - windowStart) / 60_000;
+  const { teleports, jerkRms } = computeMotion(client, server, windowStart, windowEnd);
+  const corrections = client.corrections.filter(
+    (c) => c.tWall >= windowStart && c.tWall <= windowEnd,
+  );
+  const perMinute = (count: number): number => (minutes > 0 ? count / minutes : 0);
 
   return {
     teleportsPerMin: perMinute(teleports),

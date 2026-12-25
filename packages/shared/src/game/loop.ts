@@ -52,6 +52,8 @@ export interface TickStats {
 }
 
 const LEADERBOARD_INTERVAL_MS = 1000;
+/** A tick up to this late is made up for: the ticks missed meanwhile follow at once (a party's ticker too, partyHost.ts). */
+export const MAX_TICK_LATE_MS = 100;
 
 export class GameLoop {
   private readonly deps: GameLoopDeps;
@@ -82,17 +84,16 @@ export class GameLoop {
   /**
    * Ticks on a fixed grid of GAME_TICK_RATE a second: each timeout aims at
    * the next grid point, so lateness does not add up (setInterval's does,
-   * about 0.3% at 20 Hz, and a client stepping at the tick rate by its own
+   * a fraction of a percent, and a client stepping at the tick rate by its own
    * clock would run ahead of the world). The next tick is due before this
-   * one runs; a loop that fell more than a tick behind starts the grid
-   * again from now.
+   * one runs, so what a late tick missed follows at once; one more than
+   * MAX_TICK_LATE_MS late starts the grid again from now.
    */
   private scheduleTick(): void {
     if (!this.running) return;
     const period = 1000 / GAME_TICK_RATE;
     const now = performance.now();
-    this.nextTickAt += period;
-    if (this.nextTickAt < now - period) this.nextTickAt = now;
+    this.nextTickAt = now - this.nextTickAt > MAX_TICK_LATE_MS ? now : this.nextTickAt + period;
     this.tickTimer = setTimeout(
       () => {
         this.scheduleTick();

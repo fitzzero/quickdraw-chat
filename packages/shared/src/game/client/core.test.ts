@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { GameDeathEvent, GameInput, PlayerSnap, WorldSnapshot } from "../../types/game.js";
-import { GAME_TICK_RATE } from "../../types/game.js";
+import { GAME_FOOD_WINDOW, GAME_TICK_RATE } from "../../types/game.js";
 import { DEFAULT_TUNABLES } from "../world.js";
 import { GameClientCore, type GameClientHooks } from "./core.js";
 import type { RemotesMode } from "./interpolation.js";
@@ -137,6 +137,16 @@ const JOINED: GameJoin = { bounds: { w: 2000, h: 2000 }, own: snapOf(ME, 500) };
 const aim = (): { dx: number; dy: number; boost: boolean } => ({ dx: 1, dy: 0, boost: false });
 
 describe("GameClientCore", () => {
+  it("sends one message for a display frame of several steps, with every one of them", async () => {
+    const { core, transport, heard, tick } = await client(JOINED);
+    tick(6.1 / GAME_TICK_RATE);
+    core.renderFrame(6.1 / GAME_TICK_RATE, aim);
+    expect(transport.sent.map((frames) => frames.map((frame) => frame.seq))).toEqual([
+      [1, 2, 3, 4, 5, 6],
+    ]);
+    expect(heard.inputs).toEqual([6]);
+  });
+
   it("spawns the local snake with the join and sends one message per step", async () => {
     const { core, transport, heard, tick } = await client(JOINED);
     expect(core.isAlive).toBe(true);
@@ -159,7 +169,7 @@ describe("GameClientCore", () => {
     const { core, wire, heard, tick } = await client(JOINED);
     wire.snapshot(snapshot(1, [snapOf(ME, 509, 1), snapOf(OTHER, 100, 0, { boost: true })]));
     expect(heard.acks).toEqual([1]);
-    // nothing of ours was pending: the server's step is adopted whole, a 9 px correction
+    // nothing of ours was pending: the server's position is adopted whole, 9 px from ours
     expect(heard.corrections[0]).toBeCloseTo(9, 5);
     expect(core.localPredictor?.simPos.x).toBeCloseTo(509, 5);
     expect(core.latestTick).toBe(1);
@@ -250,11 +260,12 @@ describe("GameClientCore", () => {
     wire.keyframe(snapshot(1, [], [{ tick: 1, spawned: [{ id: "f1", x: 0, y: 0, v: 1 }] }]));
     wire.snapshot(snapshot(2, [snapOf(ME, 500, 2)]));
     expect(transport.keyframeAsks).toBe(0);
-    // seven ticks past the food held: changes were lost
-    wire.snapshot(snapshot(9, [snapOf(ME, 500, 9)]));
+    // a tick more than the window past the food held: changes were lost
+    const past = 3 + GAME_FOOD_WINDOW;
+    wire.snapshot(snapshot(past, [snapOf(ME, 500, past)]));
     expect(transport.keyframeAsks).toBe(1);
     // the ask is in flight: the next snapshot past the window asks nothing more
-    wire.snapshot(snapshot(10, [snapOf(ME, 500, 10)]));
+    wire.snapshot(snapshot(past + 1, [snapOf(ME, 500, past + 1)]));
     expect(transport.keyframeAsks).toBe(1);
     expect(core.food.ids()).toEqual(["f1"]);
   });
