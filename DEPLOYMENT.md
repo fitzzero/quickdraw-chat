@@ -54,8 +54,9 @@ NEXT_PUBLIC_SITE_URL=https://your-domain.com
 >
 > Outside `development` and `test`, the API and the MCP server also refuse to
 > start when `SERVICE_DEFAULT_ACCESS` (the rights every signed-in user starts
-> with) gives a level above `Read`. `Read` on a service means every row of it:
-> `documentService:Read` opens private documents to every signed-in user.
+> with) gives a level above `Read`. `Read` counts only where a method accepts
+> it, and there for every row: `documentService:Read` lets every signed-in user
+> open any document by its id, private ones too.
 >
 > `API_URL` is required outside production too, as soon as the web app is not
 > on the API's machine: with `CLIENT_URL` (or an `EXTRA_ALLOWED_ORIGINS` entry)

@@ -14,7 +14,7 @@ import {
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import { useTranslations } from "next-intl";
 import { useAdminServices } from "@fitzzero/quickdraw-core/client";
-import type { AccessLevel } from "@project/shared";
+import { accessLevelSchema, type AccessLevel } from "@project/shared";
 import { useErrorText } from "../../hooks/useErrorText";
 import { qd } from "../../lib/quickdraw";
 
@@ -28,12 +28,18 @@ type GrantChange = "Admin" | null;
 /** The changed grants by service name; a service that is not here is unchanged. */
 type GrantChanges = Readonly<Record<string, GrantChange>>;
 
-/** `saved` with `changes` on top: every grant the user has once they are saved. */
+/**
+ * `saved` with `changes` on top: every grant the user has once they are saved.
+ * A stored level the app does not know is left out: the server reads it as no
+ * grant (`storedGrants` in the API's auth/grants.ts) and refuses a write with it.
+ */
 function withChanges(
   saved: Readonly<Record<string, AccessLevel>> | null | undefined,
   changes: GrantChanges,
 ): Record<string, AccessLevel> {
-  const kept = Object.entries(saved ?? {}).filter(([name]) => !(name in changes));
+  const kept = Object.entries(saved ?? {}).filter(
+    ([name, level]) => !(name in changes) && accessLevelSchema.safeParse(level).success,
+  );
   const granted = Object.entries(changes).filter(
     (entry): entry is [string, "Admin"] => entry[1] !== null,
   );
@@ -48,8 +54,9 @@ function withChanges(
  * Admin) and are written by the admin kit's `adminUpdate`, which writes
  * `serviceAccess` for callers whose own userService grant is Admin (the
  * service passes `grants: true`). The form holds only what the administrator
- * changed, and a save puts that on the live row's grants. The live row shows
- * the saved grants once the write lands, and the user's open sockets get them
+ * changed, and a save puts that on the live row's grants. A grant no switch
+ * shows as on (below Admin, or on a service without a switch here) is listed
+ * under the switches. The live row shows the saved grants once the write lands, and the user's open sockets get them
  * from the server (`qd:access`).
  */
 export function UserServiceAccessEditor({
@@ -57,17 +64,25 @@ export function UserServiceAccessEditor({
 }: UserServiceAccessEditorProps): React.ReactElement {
   const t = useTranslations("Admin");
   const errorText = useErrorText();
+  const unshownLabelId = React.useId();
   const { services: adminServices, isLoading: servicesLoading } = useAdminServices(qd);
   const { data: user } = qd.userService.useEntity(userId);
   const setServiceAccess = qd.userService.admin.adminUpdate.useMutation();
   const isSaving = setServiceAccess.isPending;
 
   // The admin's own changes (a form draft), never a copy of the saved grants:
-  // those stay the live row's, so a change made elsewhere shows here, and
-  // stands when this form is saved
+  // those stay the live row's, so a change made elsewhere shows here once the
+  // row has it, and is part of the next save
   const [changes, setChanges] = React.useState<GrantChanges>({});
   const saved = user?.serviceAccess;
   const access = withChanges(saved, changes);
+  const displayNames = new Map(adminServices.map((s) => [s.serviceName, s.displayName]));
+  // What the user holds, or would hold after a save, that no switch shows as
+  // on: a level below Admin, or a service this administrator has no switch
+  // for (not theirs, or its admin screen did not load)
+  const unshown = Object.entries(access).filter(
+    ([name, level]) => level !== "Admin" || !displayNames.has(name),
+  );
   const hasChanges = Object.keys(changes).length > 0;
 
   // Toggle admin access for a service: a switch back at the saved grant is no change
@@ -158,6 +173,22 @@ export function UserServiceAccessEditor({
           />
         ))}
       </Box>
+
+      {/* The grants no switch shows as on: "Revoke All" can leave some */}
+      {unshown.length > 0 && (
+        <Box sx={{ mt: 2 }}>
+          <Typography id={unshownLabelId} variant="body2" color="text.secondary">
+            {t("otherAccess")}
+          </Typography>
+          <Box component="ul" aria-labelledby={unshownLabelId} sx={{ m: 0, pl: 3 }}>
+            {unshown.map(([name, level]) => (
+              <Typography key={name} component="li" variant="body2">
+                {t("otherAccessEntry", { service: displayNames.get(name) ?? name, level })}
+              </Typography>
+            ))}
+          </Box>
+        </Box>
+      )}
 
       <Divider sx={{ my: 2 }} />
 

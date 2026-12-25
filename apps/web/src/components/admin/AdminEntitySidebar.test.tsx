@@ -270,4 +270,42 @@ describe("AdminEntitySidebar", () => {
       ]);
     });
   });
+
+  it("does not save a JSON field whose content was put back", async () => {
+    const row = { ...CHAT, settings: { size: 1 } };
+    mock.chatService.admin.adminGet.mockResolvedValue(row);
+    mock.chatService.admin.adminUpdate.mockResolvedValue(SAVED);
+    const settings = {
+      name: "settings",
+      type: "json" as const,
+      label: "Settings",
+      required: false,
+      editable: true,
+      showInTable: false,
+      sortable: false,
+    };
+    render(
+      <AdminEntitySidebar
+        admin={admin}
+        adminGet={adminGet}
+        entryId={CHAT.id}
+        meta={{ ...META, fields: [...META.fields, settings] }}
+        onClose={(): void => undefined}
+        onChanged={(): void => undefined}
+        onDeleted={(): void => undefined}
+      />,
+      { wrapper: Providers },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Settings"), { target: { value: '{"size":2}' } });
+    fireEvent.change(screen.getByLabelText("Settings"), { target: { value: '{"size":1}' } });
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(mock.chatService.admin.adminUpdate.calls).toEqual([
+        { id: CHAT.id, data: { title: "Renamed" } },
+      ]);
+    });
+  });
 });
