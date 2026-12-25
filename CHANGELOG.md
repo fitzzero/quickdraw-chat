@@ -1,5 +1,20 @@
 # Changelog
 
+## Four set-up fixes the forks made (2026-12-25)
+
+No migration, and nothing changes for the deploy.
+
+### Fixed
+
+- **Git ignores every environment file and the common key files.**
+  `.env.dev`, `.env.prod` and `.env.temp` were not ignored, nor were `*.pem`,
+  `*.key`, `*.p12`, `*.pfx`, `credentials*.json` and `service-account*.json`,
+  so a new fork's first `git add -A` could commit them. `.env.infra*` and the
+  examples stay tracked. `.gitignore` is a chassis file now
+  (`docs/template-chassis.md`): a fork keeps these patterns and adds its own.
+  A file already tracked stays tracked: `git ls-files -ci --exclude-standard`
+  lists those the new patterns match.
+
 ## A pull request answers for its own advisories (2026-12-25)
 
 No migration, and nothing changes for the deploy or for players.

@@ -23,8 +23,8 @@ git fetch template dev
 git diff --stat template/dev..HEAD -- package.json 'apps/*/package.json' \
   'packages/*/package.json' turbo.json packages/db/turbo.json knip.json \
   .oxlintrc.json tsconfig.json 'apps/*/tsconfig*.json' \
-  'packages/*/tsconfig.json' renovate.json .dockerignore apps/api/Dockerfile \
-  apps/web/Dockerfile .husky scripts/audit.mjs scripts/load-env.sh \
+  'packages/*/tsconfig.json' renovate.json .gitignore .dockerignore \
+  apps/api/Dockerfile apps/web/Dockerfile .husky scripts/audit.mjs scripts/load-env.sh \
   apps/api/src/quickdraw.ts apps/api/src/index.ts apps/api/src/auth \
   apps/api/src/mcp-server.ts apps/web/next.config.mjs apps/web/src/lib/auth.ts \
   .github/workflows/ci.yml .github/workflows/advisories.yml \
@@ -64,6 +64,7 @@ fork owns is the fork's own. Three kinds of difference are in every fork:
 | `.oxlintrc.json`                                              | the `@fitzzero/quickdraw-lint` base, the type-aware rules and their options, the template's overrides                                                                                                                                                 | the overrides it adds                                             |
 | `tsconfig.json`, the root's and each workspace's              | the strict compiler options                                                                                                                                                                                                                           | the paths it adds                                                 |
 | `renovate.json`                                               | the schedule, the groups (the quickdraw packages move together, Prisma's pieces too) and the vulnerability alerts                                                                                                                                     | the groups it adds                                                |
+| `.gitignore`                                                  | the patterns for environment files and for keys                                                                                                                                                                                                       | the patterns it adds                                              |
 | `apps/api/Dockerfile`, `apps/web/Dockerfile`, `.dockerignore` | the stages, the pinned `bun` and `turbo`, the `node` user and the health check                                                                                                                                                                        | none                                                              |
 | `.husky/`, `scripts/audit.mjs`, `scripts/load-env.sh`         | the hooks, the dependency audit and the env layering                                                                                                                                                                                                  | the advisories it ignores, each with its reason                   |
 | `apps/api/src/quickdraw.ts`                                   | the one `initQuickdraw`, `AppPrincipal`, `userPrincipal` and the kinds of principal                                                                                                                                                                   | the context fields it adds                                        |
