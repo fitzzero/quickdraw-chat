@@ -23,6 +23,7 @@ import { serviceNames, services } from "./services/index.js";
 import { configurePush } from "./services/push-subscription/index.js";
 import { registerPushRoutes } from "./services/push-subscription/rest.js";
 import { configureUsers } from "./services/user/index.js";
+import { errorHandler } from "./utils/error-handler.js";
 import { configureLogger, logger } from "./utils/logger.js";
 // ── quickdraw-game:start ──
 import { DEFAULT_TUNABLES, DEFINITION_TYPES, SNAKE_TUNABLES_KEY } from "@project/shared";
@@ -214,6 +215,10 @@ configureUsers({
 // authenticated traffic, so the auth limiter budget fits
 app.use("/api/push", createAuthLimiter());
 registerPushRoutes(app, auth.keys);
+
+// After the last route: a refused body or a thrown error is one log line and
+// a plain answer, not Express's stack trace
+app.use(errorHandler);
 
 // ── quickdraw-game:start ──
 // The authoritative snake sim, with the stored tunables; anyone in the

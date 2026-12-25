@@ -17,6 +17,12 @@ No migration, and nothing changes for the deploy.
 - **A production build never comes out of a development cache.** Turbo's
   cache key for `build` and `build-storybook` now contains `NODE_ENV`, which
   `bun run build:prod` sets. The first build after this one misses the cache.
+- **A refused request is one line in the API's log, not a stack trace.**
+  Broken JSON or a body over 100 kB logs its status, method and path at
+  `info`; an error a route throws logs at `error`, with its stack. The answer
+  is `{ "error": "Bad Request" }`, the status's own words, where it was an
+  HTML page. A fork registers its own routes above `app.use(errorHandler)` in
+  `apps/api/src/index.ts`.
 
 ## A pull request answers for its own advisories (2026-12-25)
 

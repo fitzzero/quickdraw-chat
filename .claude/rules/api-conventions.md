@@ -90,6 +90,10 @@ webhooks. An app REST route:
 - Expected failures throw `QuickdrawError` with a code (`NOT_FOUND`,
   `CONFLICT`, `VALIDATION`, ...); anything else reaches the caller as
   `INTERNAL`.
+- `errorHandler` (`apps/api/src/utils/error-handler.ts`) stays after the last
+  route in `index.ts`: register a new route above it. It answers what a route
+  throws or `express.json` refuses with the status's own words, and logs one
+  line: `info` for a 4xx, `error` with the stack for a 5xx.
 - Log with `logger` or `createServiceLogger(name)` from
   `apps/api/src/utils/logger.ts`, never `console`.
 - `createServer({ stallWatchdog: true })` watches the event loop: a window
@@ -104,7 +108,7 @@ webhooks. An app REST route:
 ## Utilities
 
 `apps/api/src/utils/`: `safeImageUrl` (https avatars only),
-`validateRequest` (a REST route's body) and the logger. Add a helper with
+`validateRequest` (a REST route's body), `errorHandler` and the logger. Add a helper with
 its first caller; git history keeps the template's unused ones (a
 pasted-token sanitizer, a timing-safe compare, slugs). Secrets a user
 pastes go through `encrypt` from `@fitzzero/quickdraw-core/server`.
