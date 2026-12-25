@@ -8,9 +8,9 @@ No migration, and nothing changes for the deploy.
 
 - **Prisma keeps at most 256 query plans in memory, where it kept 1,000.** It
   keeps one for every shape of query, whatever its size, and an insert of 17
-  rows and one of 18 are two shapes. In one fork, large inserts of many sizes
-  restarted the API every 20 minutes. A repeated query is as fast as before.
-  The number is `queryPlanCacheMaxSize` in `packages/db/src/index.ts`.
+  rows and one of 18 are two shapes. Large inserts of many sizes could fill a
+  server's memory. A repeated query is as fast as before. The number is
+  `queryPlanCacheMaxSize` in `packages/db/src/index.ts`.
 - **A new chat takes at most 100 members.** `createChat` took a list of any
   length, and each length is a plan of its own. A longer list is now refused
   with `VALIDATION`; invite the others once the chat exists.
