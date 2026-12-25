@@ -10,6 +10,7 @@ import { disconnectPrisma, prisma } from "@project/db";
 import { createAppAuth } from "./auth/index.js";
 import {
   apiUrlProblem,
+  defaultAccessProblem,
   devAuthFlagProblem,
   encryptionKeyProblem,
   isAllowedOrigin,
@@ -70,6 +71,14 @@ if (!isDevelopmentEnv()) {
 const devAuthError = devAuthFlagProblem();
 if (devAuthError !== null) {
   logger.error(`${devAuthError} — refusing to start`);
+  process.exit(1);
+}
+
+// Outside development and test, the grants every signed-in user starts with
+// (SERVICE_DEFAULT_ACCESS) stop at Read: refuse to boot with a higher one
+const defaultAccessError = defaultAccessProblem();
+if (defaultAccessError !== null) {
+  logger.error(`${defaultAccessError} — refusing to start`);
   process.exit(1);
 }
 

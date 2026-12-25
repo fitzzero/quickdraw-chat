@@ -72,7 +72,9 @@ server root (the API, the tests) signs in the same way:
 - **Settings** (`config.ts`): `jwtSecretFromEnv`, `apiUrl`, `clientUrl` and
   `allowedOriginsFromEnv` (CORS, sign-in returns and cookie-authenticated
   sockets share one list); `apiUrlProblem` (no `API_URL` for a web app off
-  localhost refuses to boot, in every `NODE_ENV`) and `trustProxyFromEnv`
+  localhost refuses to boot, in every `NODE_ENV`), `defaultAccessProblem` (a
+  `SERVICE_DEFAULT_ACCESS` level above `Read` refuses to boot outside
+  development and test) and `trustProxyFromEnv`
   (`TRUST_PROXY`, else 1 in production or for an `https:` `API_URL`).
 
 ## The one credential
@@ -91,7 +93,8 @@ The Discord Activity (`discord-activity.ts`) is the one sign-in outside the
 kit's providers: its page POSTs the Embedded App SDK's code, and the route
 starts a session with `issueSession` and answers its token, which the page
 sends as `auth.token`. It sets no cookie: the page never
-uses one (the iframe drops third-party cookies).
+uses one (the iframe drops third-party cookies). The answer is `no-store`, and
+each request to Discord ends after 10 seconds (the sign-in then answers 401).
 
 <!-- ── quickdraw-game:end ── -->
 

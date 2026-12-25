@@ -1,5 +1,29 @@
 # Changelog
 
+## Five sign-in and access fixes the forks made (2026-12-25)
+
+No migration. Before you deploy, read the first entry: a server whose
+`SERVICE_DEFAULT_ACCESS` names a level above `Read` no longer starts.
+
+### Changed
+
+- **Default grants stop at `Read` outside development and test.** The API
+  refuses to start with a higher level in `SERVICE_DEFAULT_ACCESS`
+  (`defaultAccessProblem` in `apps/api/src/auth/config.ts`). Give a higher
+  level to the users who need it, on the admin page or through
+  `ADMIN_EMAILS`.
+
+### Fixed
+
+- **The admin form saves only the fields it shows.** An edit of a user's name
+  leaves their rights as they are.
+- **A sign-in stores its tokens on its own provider account.** A user's other
+  accounts with the same provider keep theirs. The token's type and scope are
+  stored at each sign-in too.
+- **After a sign-in, the web app goes only to a path of its own site.**
+- **The Discord Activity's sign-in waits 10 seconds at most for each answer
+  from Discord**, and no cache keeps the token it answers.
+
 ## The sign-in page loads only what it shows (2026-12-25)
 
 No migration, and nothing changes for the deploy.

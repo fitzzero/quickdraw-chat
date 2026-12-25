@@ -1,7 +1,7 @@
 // The API's boot checks, in a process of its own: `src/index.ts` refuses to
 // start, before it listens or reaches the database, on a production setting
 // missing outside NODE_ENV development and test, on a development sign-in
-// turned on there, and in every NODE_ENV on a TRUST_PROXY it will not take,
+// turned on or a default grant above Read there, and in every NODE_ENV on a TRUST_PROXY it will not take,
 // a web app off localhost without API_URL, and a malformed ENCRYPTION_KEY.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -63,6 +63,17 @@ describe("the API's boot checks", { timeout: 60_000 }, () => {
     expect(output).toContain(
       "ENABLE_MOCK_OAUTH=true needs NODE_ENV=development (NODE_ENV is staging) — refusing to start",
     );
+  });
+
+  it("refuses a default grant above Read under NODE_ENV production, its settings all there", () => {
+    const { status, output } = boot({
+      ...SETTINGS,
+      NODE_ENV: "production",
+      SERVICE_DEFAULT_ACCESS: "userService:Admin",
+    });
+    expect(status).toBe(1);
+    expect(output).toContain("SERVICE_DEFAULT_ACCESS gives every signed-in user userService:Admin");
+    expect(output).toContain("refusing to start");
   });
 
   it("refuses TRUST_PROXY=true, which would believe any client's address", () => {

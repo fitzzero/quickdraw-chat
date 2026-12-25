@@ -28,6 +28,18 @@ export type SignInProfile = Pick<
   "providerAccountId" | "email" | "emailVerified" | "name" | "image" | "tokens"
 >;
 
+/** A provider's tokens as an Account row stores them. */
+function storedTokens(tokens: SignInProfile["tokens"]) {
+  const expiresIn = tokens.expires_in ?? 0;
+  return {
+    accessToken: maybeEncrypt(tokens.access_token),
+    refreshToken: maybeEncrypt(tokens.refresh_token),
+    expiresAt: expiresIn === 0 ? null : Math.floor(Date.now() / 1000) + expiresIn,
+    tokenType: tokens.token_type,
+    scope: tokens.scope,
+  };
+}
+
 /**
  * The address a user gets when their provider verified none:
  * `<providerAccountId>@<provider>.local`. No provider verifies a `.local`
@@ -104,8 +116,7 @@ export async function upsertOAuthUser(
   provider: string,
 ): Promise<string | null> {
   const { providerAccountId, tokens } = profile;
-  const expiresIn = tokens.expires_in ?? 0;
-  const expiresAt = expiresIn === 0 ? null : Math.floor(Date.now() / 1000) + expiresIn;
+  const stored = storedTokens(tokens);
   // The address this sign-in may use for the user: one its provider verified
   const address = profile.email ?? "";
   const verified = profile.emailVerified && address !== "" ? address : null;
@@ -117,27 +128,17 @@ export async function upsertOAuthUser(
   });
   if (existing) {
     await client.account.updateMany({
-      where: { userId: existing.id, provider },
-      data: {
-        accessToken: maybeEncrypt(tokens.access_token),
-        refreshToken: maybeEncrypt(tokens.refresh_token) ?? undefined,
-        expiresAt,
-      },
+      // this sign-in's account alone: the user may hold others with the provider
+      where: { provider, providerAccountId },
+      // a refresh token or scope the provider leaves out keeps the stored one
+      data: { ...stored, refreshToken: stored.refreshToken ?? undefined },
     });
     await recordVerifiedEmail(client, existing, verified, placeholder);
     logger.info(`Updated ${provider} tokens`, { userId: existing.id });
     return existing.id;
   }
 
-  const account = {
-    provider,
-    providerAccountId,
-    accessToken: maybeEncrypt(tokens.access_token),
-    refreshToken: maybeEncrypt(tokens.refresh_token),
-    expiresAt,
-    tokenType: tokens.token_type,
-    scope: tokens.scope,
-  };
+  const account = { provider, providerAccountId, ...stored };
   // The user, then its account, in one transaction: each through its own
   // delegate, since a nested create is not tracked. quickdraw reloads the
   // grants of a user a tracked write creates when the unit of work flushes

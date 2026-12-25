@@ -3,7 +3,7 @@
 // list to read its page again.
 
 import * as React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { adminOf } from "@fitzzero/quickdraw-core/client";
 import { createMockClient } from "@fitzzero/quickdraw-core/testing/client";
 import { contracts, type AdminServiceMeta } from "@project/shared";
@@ -137,5 +137,72 @@ describe("AdminEntitySidebar", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     expect(screen.getByRole("combobox", { name: "Kind" }).textContent).toBe("group");
+  });
+
+  it("saves only the fields it shows", async () => {
+    const userAdmin = adminOf(mock, "userService");
+    const userGet = userAdmin.adminGet;
+    if (userGet === undefined) throw new Error("the user admin kit exposes adminGet");
+    const user = {
+      id: "user-bob",
+      email: "bob@example.com",
+      name: "Bob",
+      image: null,
+      serviceAccess: { chatService: "Admin" as const },
+      isGuest: false,
+      createdAt: "2026-10-01T09:00:00.000Z",
+      updatedAt: "2026-10-20T09:00:00.000Z",
+    };
+    mock.userService.admin.adminGet.mockResolvedValue(user);
+    mock.userService.admin.adminUpdate.mockResolvedValue({ ...user, name: "Robert" });
+    render(
+      <AdminEntitySidebar
+        admin={userAdmin}
+        adminGet={userGet}
+        entryId={user.id}
+        meta={{
+          serviceName: "userService",
+          displayName: "Users",
+          fields: [
+            {
+              name: "name",
+              type: "string",
+              label: "Name",
+              required: false,
+              editable: true,
+              showInTable: true,
+              sortable: true,
+            },
+            // without its `kind: "grants"`, which renders the grants editor
+            {
+              name: "serviceAccess",
+              type: "json",
+              label: "Service access",
+              required: false,
+              editable: true,
+              showInTable: false,
+              showInForm: false,
+              sortable: false,
+            },
+          ],
+        }}
+        onClose={(): void => undefined}
+        onChanged={(): void => undefined}
+        onDeleted={(): void => undefined}
+      />,
+      { wrapper: Providers },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    act(() => {
+      userGet.setData({ id: user.id }, { ...user, serviceAccess: {} });
+    });
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Robert" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(mock.userService.admin.adminUpdate.calls).toEqual([
+        { id: user.id, data: { name: "Robert" } },
+      ]);
+    });
   });
 });

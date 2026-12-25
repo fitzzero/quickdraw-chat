@@ -3,6 +3,7 @@ import {
   allowedOriginsFromEnv,
   apiUrl,
   apiUrlProblem,
+  defaultAccessProblem,
   devAuthFlagProblem,
   encryptionKeyProblem,
   isAllowedOrigin,
@@ -250,5 +251,42 @@ describe("devAuthFlagProblem", () => {
   it("asks nothing of flags left off", () => {
     expect(devAuthFlagProblem({ NODE_ENV: "production" })).toBeNull();
     expect(devAuthFlagProblem({ NODE_ENV: "production", ENABLE_MOCK_OAUTH: "false" })).toBeNull();
+  });
+});
+
+describe("defaultAccessProblem", () => {
+  it("takes Public and Read defaults, or none, in every NODE_ENV", () => {
+    for (const NODE_ENV of [undefined, "staging", "production", "development"]) {
+      expect(defaultAccessProblem({ NODE_ENV })).toBeNull();
+      expect(defaultAccessProblem({ NODE_ENV, SERVICE_DEFAULT_ACCESS: "" })).toBeNull();
+      expect(
+        defaultAccessProblem({
+          NODE_ENV,
+          SERVICE_DEFAULT_ACCESS: "userService:Read, chatService:Public",
+        }),
+      ).toBeNull();
+    }
+  });
+
+  it("names a default above Read outside development and test, unset included", () => {
+    for (const NODE_ENV of [undefined, "staging", "production"]) {
+      expect(
+        defaultAccessProblem({
+          NODE_ENV,
+          SERVICE_DEFAULT_ACCESS: "userService:Read, chatService:Moderate",
+        }),
+      ).toMatch(/^SERVICE_DEFAULT_ACCESS gives every signed-in user chatService:Moderate/u);
+      expect(
+        defaultAccessProblem({ NODE_ENV, SERVICE_DEFAULT_ACCESS: "userService:Admin" }),
+      ).toMatch(/userService:Admin/u);
+    }
+  });
+
+  it("lets development and test give any default", () => {
+    for (const NODE_ENV of ["development", "test"]) {
+      expect(
+        defaultAccessProblem({ NODE_ENV, SERVICE_DEFAULT_ACCESS: "userService:Admin" }),
+      ).toBeNull();
+    }
   });
 });
