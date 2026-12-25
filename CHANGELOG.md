@@ -1,5 +1,25 @@
 # Changelog
 
+## A pull request answers for its own advisories (2026-12-25)
+
+No migration, and nothing changes for the deploy or for players.
+
+### Changed
+
+- **The dependency audit no longer fails a change that has nothing to do
+  with it.** A pull request into `dev` fails only on the advisories it adds,
+  one into `main` on every open advisory, as before, and a push on none.
+  `scripts/audit.mjs` replaces `scripts/audit.sh`: a fork moves its ignored
+  advisories to the list there. An entry that matches nothing any more fails
+  the audit.
+
+### Added
+
+- **`.github/workflows/advisories.yml` audits `dev` every day.** While an
+  advisory is open it fails and keeps one GitHub issue, "Open dependency
+  advisories", up to date; when none is left it closes the issue. GitHub
+  runs it once the file is on the default branch.
+
 ## The bench measures against the new netcode (2026-12-25)
 
 No migration, and nothing changes for the deploy or for players.
