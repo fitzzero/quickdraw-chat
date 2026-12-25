@@ -1,5 +1,31 @@
 # Changelog
 
+## Four set-up fixes the forks made (2026-12-25)
+
+No migration, and nothing changes for the deploy.
+
+### Fixed
+
+- **Git ignores every environment file and the common key files.**
+  `.env.dev`, `.env.prod` and `.env.temp` were not ignored, nor were `*.pem`,
+  `*.key`, `*.p12`, `*.pfx`, `credentials*.json` and `service-account*.json`,
+  so a new fork's first `git add -A` could commit them. `.env.infra*` and the
+  examples stay tracked. `.gitignore` is a chassis file now
+  (`docs/template-chassis.md`): a fork keeps these patterns and adds its own.
+  A file already tracked stays tracked: `git ls-files -ci --exclude-standard`
+  lists those the new patterns match.
+- **A production build never comes out of a development cache.** Turbo's
+  cache key for `build` and `build-storybook` now contains `NODE_ENV`, which
+  `bun run build:prod` sets. The first build after this one misses the cache.
+- **A refused request is one line in the API's log, not a stack trace.**
+  Broken JSON or a body over 100 kB logs its status, method and path at
+  `info`; an error a route throws logs at `error`, with its stack. The answer
+  is `{ "error": "Bad Request" }`, the status's own words, where it was an
+  HTML page. A fork registers its own routes above `app.use(errorHandler)` in
+  `apps/api/src/index.ts`.
+- **The menus of the admin forms have a name.** A screen reader announces the
+  field's label with the menu, in the create form and in the sidebar.
+
 ## A pull request answers for its own advisories (2026-12-25)
 
 No migration, and nothing changes for the deploy or for players.

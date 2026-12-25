@@ -144,8 +144,9 @@ export function AdminCreateModal({
       case "enum":
         return (
           <FormControl fullWidth size="small" required={field.required}>
-            <InputLabel>{field.label}</InputLabel>
+            <InputLabel id={`admin-create-${field.name}`}>{field.label}</InputLabel>
             <Select
+              labelId={`admin-create-${field.name}`}
               value={value ?? ""}
               label={field.label}
               onChange={(e): void => {

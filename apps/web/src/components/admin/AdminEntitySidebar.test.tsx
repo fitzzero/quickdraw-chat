@@ -105,4 +105,37 @@ describe("AdminEntitySidebar", () => {
     // the list reads its page again
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
+
+  it("names a menu by its field's label", async () => {
+    const row = { ...CHAT, kind: "group" };
+    mock.chatService.admin.adminGet.mockResolvedValue(row);
+    render(
+      <AdminEntitySidebar
+        admin={admin}
+        adminGet={adminGet}
+        entryId={CHAT.id}
+        meta={{
+          ...META,
+          fields: [
+            {
+              name: "kind",
+              type: "enum",
+              label: "Kind",
+              required: true,
+              editable: true,
+              showInTable: true,
+              sortable: false,
+              enumValues: ["direct", "group"],
+            },
+          ],
+        }}
+        onClose={(): void => undefined}
+        onChanged={(): void => undefined}
+        onDeleted={(): void => undefined}
+      />,
+      { wrapper: Providers },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    expect(screen.getByRole("combobox", { name: "Kind" }).textContent).toBe("group");
+  });
 });
