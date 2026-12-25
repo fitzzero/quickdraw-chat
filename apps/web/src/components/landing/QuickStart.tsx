@@ -48,10 +48,11 @@ export function QuickStart(): React.ReactElement {
       maxWidth="md"
       sx={{
         pb: { xs: 6, md: 10 },
-        // Undrawn until it comes near, so that a phone doesn't fetch the code
-        // font at the start. Chromium draws 1.5 screens ahead: a desktop's
-        // screen reaches it, and fetches the font at once. The height it
-        // reserves is its own, without the padding: change it with the content.
+        // Undrawn until it comes near, so that Chromium on a phone doesn't
+        // fetch the code font at the start. It draws 1.5 screens ahead: a
+        // desktop's screen reaches this, and fetches the font at once. Safari
+        // fetches it with the page on every screen, drawn or not. The height
+        // reserved is without the padding: change it with the content.
         contentVisibility: "auto",
         containIntrinsicHeight: { xs: "auto 518px", sm: "auto 456px" },
       }}

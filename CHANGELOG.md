@@ -13,11 +13,12 @@ No migration, and nothing changes for the deploy.
   layout would be missing from the HTML) and without `loading` (a page change
   would show it instead of the old page).
 - **The code font is no longer preloaded.** Only the landing page's code
-  blocks use it, and the browser fetches it when it first draws one. On a
-  phone that is when somebody scrolls towards the quick start, which stays
-  undrawn until then (`content-visibility`). On a tablet or a desktop the
-  quick start is near enough to be drawn at once, and the font still loads
-  with the landing page. A fork that uses `--font-mono` at the top of its
+  blocks use it, and the other pages no longer fetch it. In Chromium on a
+  phone, the landing page fetches it when somebody scrolls towards the quick
+  start, which stays undrawn until then (`content-visibility`). On a tablet
+  or a desktop the quick start is near enough to be drawn at once, and the
+  font still loads with the landing page. Safari still loads it with the
+  landing page on every screen. A fork that uses `--font-mono` at the top of its
   pages removes `preload: false` in `apps/web/src/app/layout.tsx`. One that
   changes the content of `QuickStart` changes the height it reserves.
 
