@@ -29,7 +29,11 @@ function CommandLine({ command }: { command: string }): React.ReactElement {
       <Box component="span" sx={{ color: "primary.light", userSelect: "none" }}>
         {"$"}
       </Box>
-      <Box component="code" sx={{ color: "text.primary", whiteSpace: "nowrap" }}>
+      {/* browsers give <code> a font of their own */}
+      <Box
+        component="code"
+        sx={{ color: "text.primary", fontFamily: "inherit", whiteSpace: "nowrap" }}
+      >
         {command}
       </Box>
     </Box>
@@ -40,7 +44,19 @@ export function QuickStart(): React.ReactElement {
   const t = useTranslations("Landing");
 
   return (
-    <Container maxWidth="md" sx={{ pb: { xs: 6, md: 10 } }}>
+    <Container
+      maxWidth="md"
+      sx={{
+        pb: { xs: 6, md: 10 },
+        // Undrawn until it comes near, so that Chromium on a phone doesn't
+        // fetch the code font at the start. It draws 1.5 screens ahead: a
+        // desktop's screen reaches this, and fetches the font at once. Safari
+        // fetches it with the page on every screen, drawn or not. The height
+        // reserved is without the padding: change it with the content.
+        contentVisibility: "auto",
+        containIntrinsicHeight: { xs: "auto 518px", sm: "auto 456px" },
+      }}
+    >
       <Typography variant="overline" color="primary.light" sx={{ display: "block" }}>
         {t("quickStartOverline")}
       </Typography>

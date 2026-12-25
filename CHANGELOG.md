@@ -24,6 +24,33 @@ No migration. Before you deploy, read the first entry: a server whose
 - **The Discord Activity's sign-in waits 10 seconds at most for each answer
   from Discord**, and no cache keeps the token it answers.
 
+## The sign-in page loads only what it shows (2026-12-25)
+
+No migration, and nothing changes for the deploy.
+
+### Changed
+
+- **The sign-in and admin pages no longer load the app's layout,** which they
+  never show. `ClientShell` loads it with `next/dynamic`, which still names
+  its script in the HTML of every other page. A fork that wraps its pages in
+  another layout there loads it the same way, without `ssr: false` (the
+  layout would be missing from the HTML) and without `loading` (a page change
+  would show it instead of the old page).
+- **The code font is no longer preloaded.** Only the landing page's code
+  blocks use it, and the other pages no longer fetch it. In Chromium on a
+  phone, the landing page fetches it when somebody scrolls towards the quick
+  start, which stays undrawn until then (`content-visibility`). On a tablet
+  or a desktop the quick start is near enough to be drawn at once, and the
+  font still loads with the landing page. Safari still loads it with the
+  landing page on every screen. A fork that uses `--font-mono` at the top of its
+  pages removes `preload: false` in `apps/web/src/app/layout.tsx`. One that
+  changes the content of `QuickStart` changes the height it reserves.
+
+### Fixed
+
+- **The landing page's code shows in the code font.** The commands and the
+  snippets fell back to the browser's own monospace font.
+
 ## Query plans no longer fill the API's memory (2026-12-25)
 
 No migration, and nothing changes for the deploy.

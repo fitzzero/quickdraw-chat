@@ -5,7 +5,13 @@ import { SITE_TAGLINE_LONG } from "../lib/site";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
+// Not preloaded: only the landing page's code blocks use it. When the browser
+// fetches it there depends on the browser and the screen (see QuickStart).
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+  preload: false,
+});
 
 const TAGLINE = SITE_TAGLINE_LONG;
 

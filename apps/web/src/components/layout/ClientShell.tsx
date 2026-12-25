@@ -1,8 +1,12 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { AppLayout } from "./AppLayout";
+
+// Not a plain import: /auth and /admin never show the layout, and would load it anyway.
+// Not React.lazy: only next/dynamic names the script in the HTML of the pages that do.
+const AppLayout = dynamic(() => import("./AppLayout").then((module) => module.AppLayout));
 
 interface ClientShellProps {
   children: React.ReactNode;
