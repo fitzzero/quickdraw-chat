@@ -130,13 +130,14 @@ export function CodeBlock({ code, language }: CodeBlockProps): React.ReactElemen
         color: COLORS.plain,
       }}
     >
-      <code>
+      {/* browsers give <code> a font of their own */}
+      <Box component="code" sx={{ fontFamily: "inherit" }}>
         {tokens.map((token, index) => (
           <Box key={index} component="span" sx={{ color: COLORS[token.kind] }}>
             {token.text}
           </Box>
         ))}
-      </code>
+      </Box>
     </Box>
   );
 }
