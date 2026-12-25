@@ -37,10 +37,31 @@
         "prisma",
         "@prisma/client",
         "@prisma/adapter-pg",
+        "@prisma/instrumentation",
         "pglite-prisma-adapter",
         "@electric-sql/pglite"
       ],
       "groupName": "prisma"
+    },
+    {
+      "description": "OpenTelemetry's packages only work together from one release line, and @opentelemetry/sdk-trace-node has no 3.x: stay on 2.x (the exporter's 0.2xx, the API below 1.10) and move them together",
+      "matchPackageNames": ["@opentelemetry/**"],
+      "groupName": "opentelemetry"
+    },
+    {
+      "description": "OpenTelemetry 2.x: the SDK and its resources",
+      "matchPackageNames": ["@opentelemetry/resources", "@opentelemetry/sdk-trace-node"],
+      "allowedVersions": "<3"
+    },
+    {
+      "description": "OpenTelemetry 2.x: its exporter is numbered below 0.300",
+      "matchPackageNames": ["@opentelemetry/exporter-trace-otlp-proto"],
+      "allowedVersions": "<0.300"
+    },
+    {
+      "description": "OpenTelemetry 2.x: the API it accepts",
+      "matchPackageNames": ["@opentelemetry/api"],
+      "allowedVersions": "<1.10"
     },
     {
       "description": "Toolchain packages are declared in several workspaces. Group them so one PR moves every workspace at once and the versions cannot split across majors.",

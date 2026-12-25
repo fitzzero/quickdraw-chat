@@ -94,7 +94,11 @@ TRUST_PROXY=1
 ADMIN_EMAILS=you@your-domain.com
 
 # Logging
-LOG_LEVEL=info  # debug, info, warn, error
+LOG_LEVEL=info  # debug, info, warn, error (above info, no method statistics)
+
+# Traces (docs/observability.md): off without the endpoint
+OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp.your-backend.com
+OTEL_TRACES_SAMPLER_ARG=0.1  # the share of calls to trace, 0 to 1
 ```
 
 ---
@@ -432,12 +436,9 @@ verified it. Once, before the admins sign in again:
 Logs are JSON with GCP severity fields in production (`LOG_LEVEL` to tune),
 so Cloud Logging picks them up natively.
 
-The API records no metrics or traces. For OpenTelemetry, add
-`@opentelemetry/api` and an SDK with an exporter to `apps/api`, and pass
-`qd.createServer` in `apps/api/src/index.ts` the two hooks from
-`@fitzzero/quickdraw-core/server/otel`, each taking a meter, a tracer or
-both: `onCall: otelOnCall({ meter, tracer })` records every method call
-(`quickdraw.calls` and `quickdraw.call.*`, a span per call), and
-`onCollectionRead: otelOnCollectionRead({ meter, tracer })` every
-collection read (`qd:col:sub`, `qd:col:items`), which never reaches
-`onCall` (`quickdraw.collection.*`, a span per read).
+The API logs each method's p50, p95 and reply size once a minute, and sends
+traces to an OpenTelemetry backend when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+[docs/observability.md](docs/observability.md) says how to find what is slow
+with them. It records no OpenTelemetry metrics: for those, pass
+`onCall: otelOnCall({ meter })` to `qd.createServer`, without a `tracer`,
+which would draw every call twice.
