@@ -22,6 +22,24 @@ interface UserServiceAccessEditorProps {
   userId: string;
 }
 
+/** A change to one service's grant: Admin, or `null` to take the grant away, whatever its level. */
+type GrantChange = "Admin" | null;
+
+/** The changed grants by service name; a service that is not here is unchanged. */
+type GrantChanges = Readonly<Record<string, GrantChange>>;
+
+/** `saved` with `changes` on top: every grant the user has once they are saved. */
+function withChanges(
+  saved: Readonly<Record<string, AccessLevel>> | null | undefined,
+  changes: GrantChanges,
+): Record<string, AccessLevel> {
+  const kept = Object.entries(saved ?? {}).filter(([name]) => !(name in changes));
+  const granted = Object.entries(changes).filter(
+    (entry): entry is [string, "Admin"] => entry[1] !== null,
+  );
+  return Object.fromEntries([...kept, ...granted]);
+}
+
 /**
  * Component for editing a user's service-level admin access.
  * Displays toggles for each service with Admin on/off.
@@ -29,9 +47,10 @@ interface UserServiceAccessEditorProps {
  * The grants come from the user's live row (an administrator reads it at
  * Admin) and are written by the admin kit's `adminUpdate`, which writes
  * `serviceAccess` for callers whose own userService grant is Admin (the
- * service passes `grants: true`). The live row shows the saved grants once
- * the write lands, and the user's open sockets get them from the server
- * (`qd:access`).
+ * service passes `grants: true`). The form holds only what the administrator
+ * changed, and a save puts that on the live row's grants. The live row shows
+ * the saved grants once the write lands, and the user's open sockets get them
+ * from the server (`qd:access`).
  */
 export function UserServiceAccessEditor({
   userId,
@@ -43,42 +62,36 @@ export function UserServiceAccessEditor({
   const setServiceAccess = qd.userService.admin.adminUpdate.useMutation();
   const isSaving = setServiceAccess.isPending;
 
-  // The edited grants (a form draft); null while showing the saved ones
-  const [draft, setDraft] = React.useState<Record<string, AccessLevel> | null>(null);
-  const saved = React.useMemo(() => ({ ...user?.serviceAccess }), [user?.serviceAccess]);
-  const localAccess = draft ?? saved;
-  const hasChanges = draft !== null;
+  // The admin's own changes (a form draft), never a copy of the saved grants:
+  // those stay the live row's, so a change made elsewhere shows here, and
+  // stands when this form is saved
+  const [changes, setChanges] = React.useState<GrantChanges>({});
+  const saved = user?.serviceAccess;
+  const access = withChanges(saved, changes);
+  const hasChanges = Object.keys(changes).length > 0;
 
-  // Toggle admin access for a service
+  // Toggle admin access for a service: a switch back at the saved grant is no change
   const handleToggle = (serviceName: string, checked: boolean): void => {
-    const rest = Object.fromEntries(
-      Object.entries(localAccess).filter(([name]) => name !== serviceName),
-    );
-    setDraft(checked ? { ...rest, [serviceName]: "Admin" } : rest);
+    const isSaved = checked === (saved?.[serviceName] === "Admin");
+    setChanges((prev) => {
+      const { [serviceName]: _previous, ...rest } = prev;
+      return isSaved ? rest : { ...rest, [serviceName]: checked ? "Admin" : null };
+    });
   };
 
-  // Grant admin to all services
-  const handleGrantAll = (): void => {
-    const newAccess: Record<string, AccessLevel> = {};
-    for (const service of adminServices) {
-      newAccess[service.serviceName] = "Admin";
-    }
-    setDraft(newAccess);
+  // Grant or revoke every service shown here; the user's other grants stay
+  const changeAll = (change: GrantChange): void => {
+    setChanges(Object.fromEntries(adminServices.map((s) => [s.serviceName, change])));
   };
 
-  // Revoke admin from all services
-  const handleRevokeAll = (): void => {
-    setDraft({});
-  };
-
-  // Save changes
+  // Save changes: adminUpdate replaces every grant, so the ones the user
+  // keeps go along, as the live row has them now
   const handleSave = (): void => {
-    if (draft === null) return;
     setServiceAccess.mutate(
-      { id: userId, data: { serviceAccess: draft } },
+      { id: userId, data: { serviceAccess: access } },
       {
         onSuccess: () => {
-          setDraft(null);
+          setChanges({});
         },
       },
     );
@@ -86,11 +99,13 @@ export function UserServiceAccessEditor({
 
   // Cancel changes
   const handleCancel = (): void => {
-    setDraft(null);
+    setChanges({});
     setServiceAccess.reset();
   };
 
-  if (servicesLoading || user === undefined) {
+  // Without the saved grants (a row read below Admin leaves them out) there is
+  // nothing to put the changes on: a save would drop every other grant
+  if (servicesLoading || saved === undefined) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", py: 2 }}>
         <CircularProgress size={24} />
@@ -128,7 +143,7 @@ export function UserServiceAccessEditor({
             key={service.key}
             control={
               <Switch
-                checked={localAccess[service.serviceName] === "Admin"}
+                checked={access[service.serviceName] === "Admin"}
                 onChange={(e): void => {
                   handleToggle(service.serviceName, e.target.checked);
                 }}
@@ -148,14 +163,23 @@ export function UserServiceAccessEditor({
 
       {/* Bulk actions */}
       <Box sx={{ display: "flex", gap: 1, mb: 2 }}>
-        <Button variant="outlined" size="small" onClick={handleGrantAll} disabled={isSaving}>
+        <Button
+          variant="outlined"
+          size="small"
+          onClick={(): void => {
+            changeAll("Admin");
+          }}
+          disabled={isSaving}
+        >
           {t("grantAllAdmin")}
         </Button>
         <Button
           variant="outlined"
           size="small"
           color="error"
-          onClick={handleRevokeAll}
+          onClick={(): void => {
+            changeAll(null);
+          }}
           disabled={isSaving}
         >
           {t("revokeAllAdmin")}

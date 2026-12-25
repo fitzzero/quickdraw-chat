@@ -30,6 +30,17 @@ const envFile =
 config({ path: envFile });
 config({ path: path.join(projectRoot, ".env") });
 
+// As index.ts does: outside development and test, refuse to start with a
+// default grant (SERVICE_DEFAULT_ACCESS) above Read. On stderr, since stdout
+// carries the protocol. Imported here, after the .env files: the logger it
+// loads reads them
+const { defaultAccessProblem } = await import("./auth/config.js");
+const defaultAccessError = defaultAccessProblem();
+if (defaultAccessError !== null) {
+  process.stderr.write(`${defaultAccessError} — refusing to start\n`);
+  process.exit(1);
+}
+
 const { db, prisma } = await import("@project/db");
 const { agentPrincipal, qd } = await import("./quickdraw.js");
 const { serviceNames, services } = await import("./services/index.js");

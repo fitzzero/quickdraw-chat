@@ -45,6 +45,11 @@ function toDisplayString(val: unknown, pretty = false): string {
   return "";
 }
 
+/** Whether two values of a field are the same (a parsed JSON field is a new object each time). */
+function sameValue(a: unknown, b: unknown): boolean {
+  return a === b || JSON.stringify(a) === JSON.stringify(b);
+}
+
 /** One field's value, read-only. */
 function FieldView({
   field,
@@ -193,7 +198,7 @@ interface EditActionsProps {
   adminUpdate: NonNullable<AdminScreen["adminUpdate"]>;
   entity: AdminRow;
   meta: AdminServiceMeta;
-  /** The values being edited; null while viewing. */
+  /** The fields the admin changed, by name; null while viewing. */
   editedValues: Record<string, unknown> | null;
   onEdit: () => void;
   onDone: () => void;
@@ -217,13 +222,12 @@ function EditActions({
 
   const handleSave = (): void => {
     if (editedValues === null) return;
-    // Only the editable fields the form shows, where they differ from the
-    // row: the draft also holds the others, as they were when the edit began
+    // Only the fields the admin changed, where they still differ from the row
     const data: Record<string, unknown> = {};
     for (const field of meta.fields) {
-      if (field.editable && inForm(field) && editedValues[field.name] !== entity[field.name]) {
-        data[field.name] = editedValues[field.name];
-      }
+      if (!field.editable || !inForm(field) || !(field.name in editedValues)) continue;
+      const value = editedValues[field.name];
+      if (!sameValue(value, entity[field.name])) data[field.name] = value;
     }
     update.mutate({ id: entity.id, data }, { onSuccess: onSaved });
   };
@@ -351,7 +355,8 @@ export function AdminEntitySidebar({
   const errorText = useErrorText();
 
   const { data: entity, error, isLoading } = adminGet.useQuery({ id: entryId });
-  // The values being edited (a form draft); null while viewing
+  // The fields the admin changed (a form draft), never a copy of the row: an
+  // untouched field shows the row's value as it is now. Null while viewing
   const [editedValues, setEditedValues] = React.useState<Record<string, unknown> | null>(null);
 
   const handleSaved = React.useCallback(
@@ -425,9 +430,16 @@ export function AdminEntitySidebar({
               {editedValues !== null && field.editable ? (
                 <FieldInput
                   field={field}
-                  value={editedValues[field.name]}
+                  value={field.name in editedValues ? editedValues[field.name] : entity[field.name]}
                   onChange={(value): void => {
-                    setEditedValues((prev) => (prev ? { ...prev, [field.name]: value } : prev));
+                    setEditedValues((prev) => {
+                      if (prev === null) return prev;
+                      const { [field.name]: _previous, ...rest } = prev;
+                      // a field put back to the row's value is no change
+                      return sameValue(value, entity[field.name])
+                        ? rest
+                        : { ...rest, [field.name]: value };
+                    });
                   }}
                 />
               ) : (
@@ -470,7 +482,7 @@ export function AdminEntitySidebar({
             meta={meta}
             editedValues={editedValues}
             onEdit={(): void => {
-              setEditedValues({ ...entity });
+              setEditedValues({});
             }}
             onDone={(): void => {
               setEditedValues(null);

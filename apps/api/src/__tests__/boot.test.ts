@@ -3,6 +3,7 @@
 // missing outside NODE_ENV development and test, on a development sign-in
 // turned on or a default grant above Read there, and in every NODE_ENV on a TRUST_PROXY it will not take,
 // a web app off localhost without API_URL, and a malformed ENCRYPTION_KEY.
+// The MCP server (`src/mcp-server.ts`) refuses the same default grants.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,6 +11,7 @@ import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 const ENTRY = resolve(process.cwd(), "src/index.ts");
+const MCP_ENTRY = resolve(process.cwd(), "src/mcp-server.ts");
 const TSX = resolve(process.cwd(), "node_modules/.bin/tsx");
 
 /** An empty working directory: no .env file there for dotenv to load. */
@@ -28,9 +30,16 @@ const SETTINGS = {
   ENCRYPTION_KEY: "0".repeat(64),
 };
 
-/** Starts the API with `env` alone (and PATH, no .env.local), and says how it ended. */
-function boot(env: Record<string, string>): { status: number | null; output: string } {
-  const result = spawnSync(TSX, [ENTRY], {
+/** How a server's process ended: its exit code and what it wrote. */
+interface Ended {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+/** Starts `entry` with `env` alone (and PATH, no .env.local), and says how it ended. */
+function start(entry: string, env: Record<string, string>): Ended {
+  const { status, stdout, stderr } = spawnSync(TSX, [entry], {
     cwd,
     encoding: "utf8",
     timeout: 60_000,
@@ -40,7 +49,13 @@ function boot(env: Record<string, string>): { status: number | null; output: str
       ...env,
     },
   });
-  return { status: result.status, output: `${result.stdout}${result.stderr}` };
+  return { status, stdout, stderr };
+}
+
+/** Starts the API. */
+function boot(env: Record<string, string>): { status: number | null; output: string } {
+  const { status, stdout, stderr } = start(ENTRY, env);
+  return { status, output: `${stdout}${stderr}` };
 }
 
 // Each case starts the whole server module graph under tsx: seconds, more
@@ -96,5 +111,20 @@ describe("the API's boot checks", { timeout: 60_000 }, () => {
     const { status, output } = boot({ NODE_ENV: "development", ENCRYPTION_KEY: "not-a-key" });
     expect(status).toBe(1);
     expect(output).toContain("ENCRYPTION_KEY must be 64 hex characters");
+  });
+});
+
+describe("the MCP server's boot check", { timeout: 60_000 }, () => {
+  it("refuses a default grant above Read under NODE_ENV production, on stderr alone", () => {
+    const { status, stdout, stderr } = start(MCP_ENTRY, {
+      ...SETTINGS,
+      NODE_ENV: "production",
+      SERVICE_DEFAULT_ACCESS: "userService:Admin",
+    });
+    expect(status).toBe(1);
+    expect(stderr).toContain("SERVICE_DEFAULT_ACCESS gives every signed-in user userService:Admin");
+    expect(stderr).toContain("refusing to start");
+    // stdout carries the protocol
+    expect(stdout).toBe("");
   });
 });

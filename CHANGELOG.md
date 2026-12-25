@@ -1,5 +1,24 @@
 # Changelog
 
+## A save on the admin page writes only what changed (2026-12-25)
+
+No migration. Before you deploy, read the first entry if you run the MCP
+server outside development and test.
+
+### Changed
+
+- **The MCP server checks the default grants too.** Outside development and
+  test, it refuses to start with a `SERVICE_DEFAULT_ACCESS` level above
+  `Read`, as the API does. `DEPLOYMENT.md` and `env.example` name the check.
+
+### Fixed
+
+- **The rights editor saves only the rights an administrator changed.** The
+  user's other rights stay as they are at the time of the save. "Grant All"
+  and "Revoke All" change only the services the editor shows.
+- **The admin form saves only the fields an administrator changed.** The
+  other fields stay as they are in the row.
+
 ## Five sign-in and access fixes the forks made (2026-12-25)
 
 No migration. Before you deploy, read the first entry: a server whose
