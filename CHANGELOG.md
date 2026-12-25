@@ -14,6 +14,9 @@ No migration, and nothing changes for the deploy.
   (`docs/template-chassis.md`): a fork keeps these patterns and adds its own.
   A file already tracked stays tracked: `git ls-files -ci --exclude-standard`
   lists those the new patterns match.
+- **A production build never comes out of a development cache.** Turbo's
+  cache key for `build` and `build-storybook` now contains `NODE_ENV`, which
+  `bun run build:prod` sets. The first build after this one misses the cache.
 
 ## A pull request answers for its own advisories (2026-12-25)
 
