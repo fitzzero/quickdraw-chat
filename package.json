@@ -43,8 +43,8 @@
     "prepare": "husky && conveyor-skills link && quickdraw-skills link"
   },
   "devDependencies": {
-    "@fitzzero/quickdraw-lint": "^5.1.6",
-    "@fitzzero/quickdraw-skills": "^5.1.6",
+    "@fitzzero/quickdraw-lint": "^5.2.0",
+    "@fitzzero/quickdraw-skills": "^5.2.0",
     "@rallycry/conveyor-skills": "^1.0.13",
     "@types/node": "^24.0.0",
     "@typescript/native-preview": "^7.0.0-dev",
