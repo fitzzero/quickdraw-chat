@@ -23,6 +23,8 @@ No migration, and nothing changes for the deploy.
   is `{ "error": "Bad Request" }`, the status's own words, where it was an
   HTML page. A fork registers its own routes above `app.use(errorHandler)` in
   `apps/api/src/index.ts`.
+- **The menus of the admin forms have a name.** A screen reader announces the
+  field's label with the menu, in the create form and in the sidebar.
 
 ## A pull request answers for its own advisories (2026-12-25)
 

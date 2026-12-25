@@ -122,8 +122,9 @@ function FieldInput({
     case "enum":
       return (
         <FormControl fullWidth size="small">
-          <InputLabel>{field.label}</InputLabel>
+          <InputLabel id={`admin-field-${field.name}`}>{field.label}</InputLabel>
           <Select
+            labelId={`admin-field-${field.name}`}
             value={toDisplayString(value)}
             label={field.label}
             onChange={(e): void => {
