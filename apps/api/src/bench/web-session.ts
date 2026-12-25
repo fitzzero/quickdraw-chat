@@ -7,7 +7,9 @@
  * /game?probe=1, each playing as a guest through the real dialog and
  * steered to the world's centre by the page's probe
  * (apps/web/src/game/probe.ts, which records what the client sees), and
- * checks a whole session:
+ * checks a whole session. Before them, a page without script checks the
+ * app's first frame: a phone's layout on a phone, the side menu on a desk.
+ *
  *
  *   1. both play as their own users: the guest route, a hello naming the
  *      guest, the world's bootstrap, their own snake in the next snapshot;
@@ -104,6 +106,14 @@ const CENTRE = { x: 450, y: 450 };
 const BLACKOUT_MS = 1_000;
 /** How long the web app may take to answer /game (its first compile). */
 const WEB_BOOT_MS = 180_000;
+
+/** The side menu's width on a desk (DRAWER_WIDTH in the web app's LeftSidebar). */
+const SIDE_MENU_WIDTH = 280;
+/** Where the page starts on each screen, in the shell's pages without script. */
+const FIRST_FRAMES = [
+  { width: 390, height: 844, left: 0 },
+  { width: 1280, height: 800, left: SIDE_MENU_WIDTH },
+];
 
 interface WebApp {
   stop(): void;
@@ -437,6 +447,43 @@ function countsOf(players: Players): string {
     .join("; ");
 }
 
+/**
+ * The server's HTML alone, which is what a visitor sees until the script has
+ * loaded: `main` takes a phone's whole width, and starts beside the side
+ * menu on a desk.
+ */
+async function checkFirstFrame(browser: Browser): Promise<void> {
+  await step("without script, a phone shows its own layout and a desk the side menu", async () => {
+    const wrong: string[] = [];
+    for (const { width, height, left } of FIRST_FRAMES) {
+      const context = await browser.newContext({
+        viewport: { width, height },
+        javaScriptEnabled: false,
+      });
+      try {
+        const page = await context.newPage();
+        for (const path of ["/", "/chats"]) {
+          // the page's first compile is in this time
+          await page.goto(`${WEB_URL}${path}`, { timeout: 60_000 });
+          const box = await page.locator("main").first().boundingBox();
+          if (box?.x !== left || box.width !== width - left) {
+            const seen =
+              box === null
+                ? "is not shown"
+                : `is ${String(box.width)} px wide from ${String(box.x)}`;
+            wrong.push(
+              `${path} at ${String(width)} px: main ${seen}, not ${String(width - left)} px wide from ${String(left)}`,
+            );
+          }
+        }
+      } finally {
+        await context.close();
+      }
+    }
+    if (wrong.length > 0) throw new Error(`the first frame is wrong:\n  ${wrong.join("\n  ")}`);
+  });
+}
+
 /** Two pages of the game, their browser and their web app, released whatever happens. */
 async function withPages(run: (players: Players) => Promise<void>): Promise<Players> {
   const web = await startWebApp();
@@ -452,6 +499,7 @@ async function withPages(run: (players: Players) => Promise<void>): Promise<Play
   try {
     browser = await chromium.launch({ headless: process.env.QD_HEADED !== "1" });
     console.log(`check:web: server on ${API_URL}, web app on ${WEB_URL}; two pages of /game`);
+    await checkFirstFrame(browser);
     const ada = new WebClient("ada", browser, WEB_URL);
     const bo = new WebClient("bo", browser, WEB_URL);
     players = {

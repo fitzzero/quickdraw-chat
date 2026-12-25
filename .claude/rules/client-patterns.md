@@ -107,6 +107,10 @@ how the web app uses it.
   (`authProviders(AUTH_ROUTES)` under a plain TanStack `useQuery`: no
   quickdraw method serves it), each by the `name` the API gives it, never
   ones a `NEXT_PUBLIC_*` flag names.
+- **A phone's layout** is CSS: what differs by screen in how a page looks
+  goes in `sx` breakpoints (`display: { xs: "none", md: "block" }`), which
+  are right in the first frame; `useIsMobile()` decides behavior only, since
+  the server's HTML always holds its answer for a desk.
 - **Errors** shown to people: `useErrorText()` maps a `QuickdrawError`'s
   code to a translated message.
 

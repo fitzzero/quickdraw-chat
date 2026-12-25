@@ -96,11 +96,13 @@ export function LeftSidebar({ appBarHeight = 64 }: LeftSidebarProps): React.Reac
     );
   }
 
-  // Desktop: permanent drawer
+  // Desktop: permanent drawer. The server's HTML holds it on every screen, so
+  // CSS hides it on a phone until the script swaps in the drawer above
   return (
     <Drawer
       variant="permanent"
       sx={{
+        display: { xs: "none", md: "block" },
         width: DRAWER_WIDTH,
         flexShrink: 0,
         "& .MuiDrawer-paper": {
