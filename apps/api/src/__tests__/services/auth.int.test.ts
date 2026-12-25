@@ -15,6 +15,7 @@ import type { AccessLevel } from "@project/shared";
 import { allowedOriginsFromEnv } from "../../auth/config.js";
 import { createGrantsLoader } from "../../auth/grants.js";
 import { createAppAuth } from "../../auth/index.js";
+import type { SignInProfile } from "../../auth/users.js";
 import { services, serviceNames } from "../../services/index.js";
 import {
   createTestAuth,
@@ -380,6 +381,66 @@ describe("sign-in accounts and verified emails", () => {
       email: "later@example.com",
       emailVerified: true,
     });
+  });
+
+  it("stores a sign-in's tokens on the account it came from, not on the user's others", async () => {
+    const other = {
+      provider: "discord",
+      providerAccountId: "discord-second",
+      accessToken: "second-access",
+      refreshToken: "second-refresh",
+      expiresAt: 1_700_000_000,
+      tokenType: "Bearer",
+      scope: "identify",
+    };
+    const user = await testPrisma.user.create({
+      data: {
+        email: "two@example.com",
+        accounts: {
+          create: [
+            {
+              provider: "discord",
+              providerAccountId: "discord-first",
+              accessToken: "first-access",
+              refreshToken: "first-refresh",
+              tokenType: "old",
+              scope: "identify",
+            },
+            other,
+          ],
+        },
+      },
+      select: { id: true },
+    });
+    const accountOf = (providerAccountId: string) =>
+      testPrisma.account.findUniqueOrThrow({
+        where: { provider_providerAccountId: { provider: "discord", providerAccountId } },
+      });
+    const signInWith = (tokens: SignInProfile["tokens"]) =>
+      signIn({ ...signInProfile("discord-first", null, false), tokens }, "discord");
+
+    // the provider sends no refresh token and no scope: the stored ones stay
+    expect(await signInWith({ access_token: "new-access", token_type: "Bearer" })).toBe(user.id);
+    expect(await accountOf("discord-first")).toMatchObject({
+      accessToken: "new-access",
+      refreshToken: "first-refresh",
+      tokenType: "Bearer",
+      scope: "identify",
+    });
+    expect(await accountOf("discord-second")).toMatchObject(other);
+
+    await signInWith({
+      access_token: "newer-access",
+      refresh_token: "newer-refresh",
+      token_type: "Bearer",
+      scope: "identify email",
+    });
+    expect(await accountOf("discord-first")).toMatchObject({
+      accessToken: "newer-access",
+      refreshToken: "newer-refresh",
+      scope: "identify email",
+    });
+    expect(await accountOf("discord-second")).toMatchObject(other);
   });
 });
 

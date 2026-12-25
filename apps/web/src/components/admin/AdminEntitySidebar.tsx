@@ -217,10 +217,11 @@ function EditActions({
 
   const handleSave = (): void => {
     if (editedValues === null) return;
-    // Only the editable fields that changed
+    // Only the editable fields the form shows, where they differ from the
+    // row: the draft also holds the others, as they were when the edit began
     const data: Record<string, unknown> = {};
     for (const field of meta.fields) {
-      if (field.editable && editedValues[field.name] !== entity[field.name]) {
+      if (field.editable && inForm(field) && editedValues[field.name] !== entity[field.name]) {
         data[field.name] = editedValues[field.name];
       }
     }

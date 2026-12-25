@@ -3,6 +3,7 @@
 // (which decides the client's address and whether a request came over HTTPS).
 
 import type { AllowedOrigin } from "@fitzzero/quickdraw-core/server/auth";
+import { defaultServiceAccess } from "./grants.js";
 
 const DEV_JWT_SECRET = "development-secret-DO-NOT-USE-IN-PRODUCTION";
 
@@ -49,6 +50,25 @@ export function devAuthFlagProblem(env: NodeJS.ProcessEnv = process.env): string
   return env.NODE_ENV === "production"
     ? `${flag}=true is not allowed in production`
     : `${flag}=true needs NODE_ENV=development (NODE_ENV is ${env.NODE_ENV ?? "unset"})`;
+}
+
+/**
+ * Why the API must not start with these default grants, or `null`:
+ * SERVICE_DEFAULT_ACCESS gives every signed-in user a level above Read on
+ * some service, under a NODE_ENV other than development or test, unset
+ * included. A higher level is for the users who need it: their own grants,
+ * or ADMIN_EMAILS.
+ */
+export function defaultAccessProblem(env: NodeJS.ProcessEnv = process.env): string | null {
+  if (isDevelopmentEnv(env)) return null;
+  const tooHigh = Object.entries(defaultServiceAccess(env)).find(
+    ([, level]) => level !== "Public" && level !== "Read",
+  );
+  if (tooHigh === undefined) return null;
+  return (
+    `SERVICE_DEFAULT_ACCESS gives every signed-in user ${tooHigh.join(":")}: outside ` +
+    `development and test the highest default is Read`
+  );
 }
 
 /** ENCRYPTION_KEY's shape: 32 bytes as 64 hex characters (`openssl rand -hex 32`). */
