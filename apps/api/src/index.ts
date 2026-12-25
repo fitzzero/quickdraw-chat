@@ -6,6 +6,7 @@ import helmet from "helmet";
 import { config } from "dotenv";
 import { checkEnv } from "@fitzzero/quickdraw-core/server";
 import { createAuthLimiter, createCallLimiter } from "@fitzzero/quickdraw-core/server/express";
+import { otelTracing } from "@fitzzero/quickdraw-core/server/otel";
 import { disconnectPrisma, prisma } from "@project/db";
 import { createAppAuth } from "./auth/index.js";
 import {
@@ -24,6 +25,7 @@ import { serviceNames, services } from "./services/index.js";
 import { configurePush } from "./services/push-subscription/index.js";
 import { registerPushRoutes } from "./services/push-subscription/rest.js";
 import { configureUsers } from "./services/user/index.js";
+import { startTelemetry } from "./telemetry.js";
 import { errorHandler } from "./utils/error-handler.js";
 import { configureLogger, logger } from "./utils/logger.js";
 // ── quickdraw-game:start ──
@@ -47,6 +49,14 @@ import { createGameRuntime } from "./services/game/runtime.js";
 config({ path: process.env.DOTENV_CONFIG_PATH ?? "../../.env.local" });
 config();
 configureLogger();
+
+// Traces, only when OTEL_EXPORTER_OTLP_ENDPOINT is set (docs/observability.md)
+const telemetry = startTelemetry();
+if ("problem" in telemetry) {
+  logger.error(`${telemetry.problem} — refusing to start`);
+  process.exit(1);
+}
+const { tracer, stop: stopTelemetry } = telemetry;
 
 // Outside development and test (NODE_ENV unset or "staging" included), the
 // API needs production's settings, or it refuses to boot
@@ -206,6 +216,12 @@ const server = qd.createServer({
   // logs the slowest methods when a handler holds the event loop (sampled
   // every 20 ms, read every 10 s: about 0.05% of one CPU when idle)
   stallWatchdog: true,
+  // logs each method's count, p50, p95 and size once a minute, for the
+  // `quickdraw-stats` command (docs/observability.md). `top` is how many get a
+  // line of their own: keep it above the number of methods the app has
+  callStats: { top: 200 },
+  // a span per call, with its queries inside
+  ...(tracer === undefined ? {} : { tracing: otelTracing({ tracer }) }),
   // ── quickdraw-game:start ──
   // Peer links between the sockets of an app room, and host mode over them:
   // a party's host serves its world to its players. The server forwards the
@@ -295,7 +311,7 @@ const partyCleanupTimer = setInterval(
 partyCleanupTimer.unref();
 // ── quickdraw-game:end ──
 
-/** Graceful shutdown: stop the timers, close the server (calls in flight finish), then the pool. */
+/** Graceful shutdown: stop the timers, close the server (calls in flight finish), send the last traces, then the pool. */
 async function shutdown(signal: string): Promise<void> {
   logger.info(`${signal}: shutting down`);
   clearInterval(sessionCleanupTimer);
@@ -304,6 +320,7 @@ async function shutdown(signal: string): Promise<void> {
   game.loop.stop();
   // ── quickdraw-game:end ──
   await server.close();
+  await stopTelemetry();
   await disconnectPrisma();
   process.exit(0);
 }
