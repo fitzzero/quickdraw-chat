@@ -293,15 +293,15 @@ editJson("knip.json", (data) => {
   // quickdraw-docs (docs:generate) loads the contracts with the root's tsx,
   // which knip cannot see once no root script runs it (bench:compare did)
   data.workspaces["."].ignoreDependencies = ["tsx"];
-  // The last fork script to run takes the root's script patterns with it:
-  // each one deletes itself, and no other file in scripts/ is a module
+  // The last fork script to run takes the root's script entry with it: each
+  // one deletes itself. The project pattern stays for scripts/audit.mjs, the
+  // one module left there, whose entry is the root's audit script
   const others = readdirSync("scripts").filter(
     (name) => /^strip-.*\.mjs$/.test(name) && name !== "strip-game.mjs",
   );
   if (others.length === 0) {
     const root = data.workspaces["."];
     root.entry = root.entry.filter((glob) => !glob.startsWith("scripts/"));
-    root.project = root.project.filter((glob) => !glob.startsWith("scripts/"));
     if (root.entry.length === 0) delete root.entry;
   }
 });

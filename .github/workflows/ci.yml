@@ -13,8 +13,10 @@ concurrency:
 
 jobs:
   # Both checks block: the secret scan (verified findings only ≈ no false
-  # positives) and the dependency audit (scripts/audit.sh: every advisory not
-  # ignored there with its reason, see .claude/rules/security.md).
+  # positives) on every run, and the dependency audit (scripts/audit.mjs, see
+  # .claude/rules/security.md) on a pull request. One into main, a release,
+  # fails on every open advisory; any other only on the advisories it adds. A
+  # push has nothing left to answer for, and advisories.yml checks dev daily.
   security:
     runs-on: ubuntu-latest
     steps:
@@ -28,14 +30,29 @@ jobs:
           version: 3.100.1
           extra_args: --only-verified
 
+      # No install: the audit reads bun.lock and package.json alone
       - uses: oven-sh/setup-bun@v2
+        if: github.event_name == 'pull_request'
         with:
           bun-version-file: package.json
 
-      - run: bun install --frozen-lockfile --ignore-scripts
+      - uses: actions/setup-node@v6
+        if: github.event_name == 'pull_request'
+        with:
+          node-version-file: ".nvmrc"
 
+      # The checkout is the merge of the pull request into its base, so its
+      # first parent is the base it was merged with: unlike the base branch's
+      # tip, it stays the right one when an old run is started again
       - name: Dependency audit
-        run: bun run audit
+        if: github.event_name == 'pull_request'
+        run: |
+          if [ "$GITHUB_BASE_REF" = main ]; then
+            bun run audit
+          else
+            git fetch --depth=2 origin "$GITHUB_SHA"
+            bun run audit --new-since "$GITHUB_SHA^1"
+          fi
 
   # Fails when schema.prisma changed without a matching migration file —
   # keeps prisma/migrations authoritative for test DBs and deploys.

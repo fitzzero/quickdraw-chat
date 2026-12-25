@@ -1,0 +1,74 @@
+name: Advisories
+
+# The open advisories of dev, every day. A pull request into dev answers only
+# for the advisories it adds (ci.yml), so the ones published for a dependency
+# that is already there show up here: this run fails, and one issue lists them
+# until they are gone.
+#
+# GitHub runs a schedule from the default branch's copy of this file; the
+# lockfile and the script are always dev's.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: advisories
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: dev
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: ".nvmrc"
+
+      # No install: the audit reads bun.lock and package.json alone
+      - name: Audit, and keep the issue up to date
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Open dependency advisories
+          REPORT: ${{ runner.temp }}/report.md
+        run: |
+          status=0
+          bun run audit --markdown > "$REPORT" || status=$?
+          cat "$REPORT"
+
+          # An audit that could not run says nothing: leave the issue alone.
+          # A finding always comes with a report.
+          if [ "$status" -gt 1 ] || { [ "$status" -eq 1 ] && [ ! -s "$REPORT" ]; }; then
+            echo "::error::The audit could not run"
+            exit 1
+          fi
+
+          # Only an issue a workflow wrote: anyone can open one by that title.
+          # (gh's --app github-actions finds none: it asks for another login.)
+          issue=$(gh issue list --author "github-actions[bot]" --state open --limit 100 \
+            --json number,title --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')
+
+          if [ "$status" -eq 0 ]; then
+            if [ -n "$issue" ]; then
+              gh issue close "$issue" --comment "No open advisories on dev any more."
+            fi
+            exit 0
+          fi
+
+          if [ -n "$issue" ]; then
+            gh issue edit "$issue" --body-file "$REPORT"
+          else
+            gh issue create --title "$TITLE" --body-file "$REPORT"
+          fi
+          echo "::error::dev has open advisories, see the issue \"$TITLE\""
+          exit 1
