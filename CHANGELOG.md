@@ -1,5 +1,24 @@
 # Changelog
 
+## The bench measures against the new netcode (2026-12-25)
+
+No migration, and nothing changes for the deploy or for players.
+
+### Changed
+
+- **The netcode baselines are from 40 ticks a second** (`bench-baselines/`,
+  label `forty-ticks`, measured on another machine than the ones before). A
+  fork that measures its own changes with `bench:compare` compares them with
+  the game as it is now. Compare tick times only between runs of one machine.
+- **Two averages of `bench:compare` leave each client's own snake out:**
+  `fidelity.shapeErrorPx.p95` and `fidelity.renderLatencyMs`. The own snake's
+  shape error moves by several pixels between two runs of the same code, and
+  failed a commit that changed nothing.
+- **`bench:play` counts the arrival gaps over 75 ms,** 100 before. A healthy
+  link has none over 75 at 40 ticks a second.
+- The ledger (`docs/netcode-rd/LEDGER.md`) says what the faster netcode kept
+  and what it dropped, and `HYPOTHESES.md` has four new ideas, #11 to #14.
+
 ## The other players in half the time (2026-12-24)
 
 No migration, and nothing changes for the deploy. **Players have to reload a

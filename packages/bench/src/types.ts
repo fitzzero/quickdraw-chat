@@ -245,7 +245,7 @@ export interface InputQueueReport {
 
 /**
  * How a client shows the other snakes, its own left out. The headline
- * averages hold both, and a client's own snake has no lag to lose.
+ * averages mix every client, so one client's bad link hardly moves them.
  */
 export interface RemotesReport {
   /** the largest `renderLatencyMs` of theirs */

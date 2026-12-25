@@ -21,6 +21,8 @@ import { SnapshotDecoder, type WorldSnapshot } from "@project/shared";
 export const LONG_TASK_MS = 50;
 /** The renderer may build its geometry (the grid, the textures) within this long of the player's entry. */
 const SETTLE_MS = 1000;
+/** A healthy link at 40 ticks a second has no arrival gap over this. */
+const LATE_GAP_MS = 75;
 
 export interface CliArgs {
   url: string;
@@ -89,7 +91,8 @@ interface WireAnalysis {
   deaths: number;
   undecodable: number;
   arrivalGaps: Stats;
-  over100: number;
+  /** arrival gaps over LATE_GAP_MS */
+  lateGaps: number;
   missedTicks: number;
   perSecond: number;
   acks: Map<string, number>;
@@ -234,7 +237,7 @@ function analyzeWire(samples: PageSamples, anchor: number): WireAnalysis {
     deaths,
     undecodable,
     arrivalGaps: computeStats(arrivalGaps),
-    over100: arrivalGaps.filter((g) => g > 100).length,
+    lateGaps: arrivalGaps.filter((g) => g > LATE_GAP_MS).length,
     missedTicks: gaps(arrivals.map((s) => s.tick)).reduce((sum, g) => sum + Math.max(0, g - 1), 0),
     perSecond: seconds > 0 ? arrivals.length / seconds : 0,
     acks: ackDeltas(arrivals),
@@ -287,7 +290,7 @@ const orNa = (value: number | null): string => (value === null ? "n/a" : String(
 function wireLines(wire: WireAnalysis, page: PageAnalysis): string[] {
   return [
     `  sockets: ${page.opened} opened over the session (the guest sign-in connects again), ${page.closed} closed while playing; servers seen: ${wire.serverIds.length}; player ${wire.userId ?? "unknown"}`,
-    `  snapshots: ${wire.arrivals.length} (${wire.perSecond.toFixed(1)}/s), arrival gap ${fmt(wire.arrivalGaps)}, over 100 ms: ${wire.over100}, ticks missed: ${wire.missedTicks}, undecodable: ${wire.undecodable}`,
+    `  snapshots: ${wire.arrivals.length} (${wire.perSecond.toFixed(1)}/s), arrival gap ${fmt(wire.arrivalGaps)}, over ${LATE_GAP_MS} ms: ${wire.lateGaps}, ticks missed: ${wire.missedTicks}, undecodable: ${wire.undecodable}`,
     `  own ack deltas: ${[...wire.acks.entries()].map(([k, v]) => `${k} ×${v}`).join(", ")} (healthy: all +1, the odd +2); own snake in ${wire.withOwn} of ${wire.arrivals.length} snapshots, deaths: ${wire.deaths}`,
   ];
 }

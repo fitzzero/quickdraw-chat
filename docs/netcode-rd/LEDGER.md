@@ -25,6 +25,112 @@ Template:
 
 ---
 
+## 2026-12-24 — 40 ticks a second, and a wait as long as the link needs [KEPT; new baselines]
+
+- Branch: the pack "Halve how late you see the other players" (PR #87),
+  merged at `d069ba4`; HYPOTHESES.md #3 (its rule is replaced), #9b (closed).
+- Why: at a 100 ms round trip the others were drawn 130 ms late, 75 ms of it
+  a wait the client added itself. The wait was the mean gap between two
+  snapshots plus three times its spread, at least 1.5 ticks.
+- Change: `GAME_TICK_RATE` 20 → 40, and `playback-delay.ts` waits long
+  enough for 98% of the last 20 s of snapshots, by each one's own delay
+  since it was sent, 12 to 175 ms. The share is taken over the delays and
+  over what each took longer than the fastest of its 4 s; the shorter wait
+  counts, so a route that changes is followed at once in both directions.
+- And three changes to the input. An aim nearly straight behind is sent a
+  quarter second of turning off it, on the side the client turns to
+  (`oneWayRound`): a server one late frame behind turned the other way, 13
+  to 30 px of correction, and at 40 ticks more often than at 20 (asym-2p
+  0 → 4.3 a minute without it). An aim travels in thousandths, and the
+  client steps by the rounded one. A display frame sends one message with
+  every step it took, a quarter second of them at most, and at least the
+  last four.
+- Machine: reaper2, `--all --runs 3`. Before the arrows: the pack's bench at
+  20 ticks. After them: the new baselines, the performance reviewer's sweep
+  of `2f0339e`. The pack's last commit, `450ff9c`, only changed how late a
+  tick may be, and three scenarios measured on it passed against that sweep.
+  The pack was judged by the limits on its card and not by `bench:compare`,
+  since some metrics move on purpose.
+- Per player, lag and turns (p50/p95): baseline-3p-100ms 130 → 60 ms and
+  134/140 → 68/78; jitter-heavy-3p 180 → 125; bursty-3p's stalled players
+  220 → 215, its clean one 115 → 50; asym-2p 115 → 50 and 160 → 95;
+  mixed-3p 95 → 30, 155 → 80, 180 → 125; the parties' players 160 → 65, the
+  host of the lossy one 140 → 70.
+- The own snake follows the hand after 21 ms on average instead of 43
+  (simulated, without mouse and screen): it is drawn one step behind its
+  prediction, and a step is half as long. Its shape error got worse
+  (`perEntity.shapeErrorPx` p95; with it, the average of baseline-3p-100ms
+  went 4.4 → 5.7 px), because the lag is searched from 0 up and the own
+  snake runs ahead of the server. It also moves by several px between two
+  runs of the same code, so since this entry the headline averages
+  `fidelity.shapeErrorPx.p95` and `fidelity.renderLatencyMs` leave it out:
+  the new baseline-3p-100ms reads 1.1 px.
+- Its corrections of 8 px and more are as rare as before, 0.45 a minute on
+  average over the 39 players. Per player the number says little: it is how
+  often a bot ate while it held the boost at the minimum length, and that
+  depends on its path, which another tick rate changes. Two paths of the
+  game at 20 ticks differ by up to 4 a minute, and drift-fast-client's bot-c
+  read 3.1 there, 6.7 in the planner's sweep at 40 ticks and 2.1 in the
+  baselines'. Only the bots that cross never boost: theirs must be 0.
+  Small ones, 1 to 4 px, get more frequent on bad links, with stalls 40 a
+  minute instead of 7 (simulated). The client glides over them, and all
+  pulls together are about as large as before (182 px a minute against 166).
+- The costs. `remotes.*.jerkRms` on even links 40 → 101 to 114: positions
+  travel in tenths of a pixel, and twice as often. The headline
+  `smoothness.jerkRms` reads higher, by a quarter on average over the
+  scenarios against the baselines before these, because a boost's
+  start is drawn up to a tick late and then caught up (at 337 px/s instead
+  of 323 for a moment, simulated). A player gets about 8.5 KB/s instead of
+  4.3 in a world of three, and sends 10 instead of 6 (computed). And players
+  on unequal links see one snake at moments further apart (bursty-3p
+  `remoteVsRemotePx` p95 23 → 39 px), which #3 accepted on 2026-10-22.
+- Tried and dropped, each in a simulation of the client's own code, whose
+  lag, turns and jerk the bench then met within its own spread:
+  - the old rule at 40 ticks: twice the arrivals halve the mean gap and
+    its spread, so it waits too little for a stall (in the spike that
+    still did, bursty-3p's stalled players got a jerk of 1,246);
+  - a share of the delays alone, or of the extra over the fastest alone:
+    each waits about 60 ms too long for up to 20 s after a route changed
+    in one direction;
+  - a longest wait of 160 ms (a 250 ms stall every 2 s shows, jerk 870)
+    or 200 (it hides them no better and costs 25 ms);
+  - a guess that follows the snake's turn, and corrections that start
+    gently: needed with a wait of 8 ms, but with this rule they bring
+    turns 3 ms at the p95 and 0.1 px of shape. At 40 ticks a guess covers
+    25 ms at most, and a straight one is 0.2 px off by then. With
+    `--remotes present` at 20 ticks the arc does help (shape error p95
+    3.58 → 2.63 px): keep it in mind for #10;
+  - positions in hundredths of a pixel: the jerk of the rounding goes, and
+    nobody can see the difference on a screen;
+  - 20 ticks with the new rule: on a link that loses 5% the drawing jolts,
+    since one lost snapshot is a gap of 100 ms;
+  - ten frames in every input message: after a page hung it is no better
+    than sending its steps once, and it costs a third more upload;
+  - `NUDGE_LATE_RATE` as four late frames a second (0.1) instead of a
+    fifth: fewer starved ticks on good links, but with 15 ms and more of
+    jitter the frame clock walks (28 nudges a minute instead of 5).
+- What the headless bench can't see: its players stay 200 px away from the
+  walls, always send input, never hide their tab and never hang. A short
+  wait makes the client guess often, and at a wall the guess ran 20 to
+  35 px out of the world while every headless scorecard passed. `bench:web`
+  shows it, since its pages wander into walls (baseline-3p-100ms, shape
+  error p95 10 to 15 px; 0.9 with the fix). The rule against it (no
+  guess along an axis the snake did not move on) and the jump after a
+  hidden tab have unit tests. Before a change to the drawing, run
+  `bench:web`, and simulate or play a snake in a corner and one that has
+  not had an input yet. Its jerk reads higher there (140 to 200), because
+  a snake that slides along a wall changes its speed by less than
+  `SPEED_CHANGE_PX_PER_S` leaves out.
+- Still open, all simulated. HYPOTHESES.md #11: with 15 ms of jitter 6%
+  of the ticks have no input of their own (2% at 20 ticks). Each costs half
+  as much as it did, so corrections of 8 px and more still fell, 0.6 → 0.3
+  a minute. #12: most of those left (78 of 92) are a snake that eats with
+  the boost held at the minimum length. #13: a page that hangs for 125 to
+  250 ms still pulls its own snake 12 px, 10 at 20 ticks. #14: a stall
+  longer than the longest wait still makes the wait longer.
+
+---
+
 ## 2026-12-02 — H9: A fair link with the players' jitter, on each player's game link [KEPT]
 
 - Branch: conveyor/fair-link-measure-each-player-s-game-lin-mwb4lq (the

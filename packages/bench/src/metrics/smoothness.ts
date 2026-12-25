@@ -20,9 +20,9 @@ const VMAX_PX_PER_S = 320;
  * sees as a surge or a stall, whatever the tick rate. At 20 Hz it is a whole
  * movement step the prediction missed (a base step is 9 px, a boosted one
  * 16). Below it: the change of intent a coast stood in for, a few px at the
- * turn rate and 7 px when the frame toggled boost (a boosted step against a
- * base one), which a client whose frames land just after the tick takes
- * several times a minute.
+ * turn rate and, at 40 ticks, 3.5 px when the frame toggled boost (a boosted
+ * step against a base one), which a client whose frames land just after the
+ * tick takes several times a minute.
  */
 export const STEP_CORRECTION_PX = 8;
 

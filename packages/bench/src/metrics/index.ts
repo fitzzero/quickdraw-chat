@@ -160,8 +160,11 @@ export function headlineMetrics(card: Scorecard): Record<string, number> {
   const clientReports = Object.values(card.clients);
   const avg = (values: number[]) =>
     values.length > 0 ? values.reduce((s, v) => s + v, 0) / values.length : 0;
-  const shapeP95s = clientReports.flatMap((c) =>
-    Object.values(c.perEntity).map((e) => e.shapeErrorPx.p95),
+  // The snakes each client drew, its own left out: that one is predicted, not
+  // played back, and its shape error moves by several px between two runs of
+  // the same code (`ownVsRemotePx` and the acks judge it)
+  const others = Object.entries(card.clients).flatMap(([clientId, c]) =>
+    Object.entries(c.perEntity).flatMap(([id, entity]) => (id === clientId ? [] : [entity])),
   );
   return {
     "divergence.remoteVsRemotePx.p95": card.divergence.remoteVsRemotePx.p95,
@@ -172,10 +175,8 @@ export function headlineMetrics(card: Scorecard): Record<string, number> {
     "smoothness.hardSnapsPerMin": avg(clientReports.map((c) => c.smoothness.hardSnapsPerMin)),
     "packet.gapRate": avg(clientReports.map((c) => c.packet.gapRate)),
     "packet.inputAckRttMs.p95": avg(clientReports.map((c) => c.packet.inputAckRttMs.p95)),
-    "fidelity.shapeErrorPx.p95": avg(shapeP95s),
-    "fidelity.renderLatencyMs": avg(
-      clientReports.flatMap((c) => Object.values(c.perEntity).map((e) => e.renderLatencyMs)),
-    ),
+    "fidelity.shapeErrorPx.p95": avg(others.map((e) => e.shapeErrorPx.p95)),
+    "fidelity.renderLatencyMs": avg(others.map((e) => e.renderLatencyMs)),
     "server.tickDurMs.p95": card.server.tickDurMs.p95,
     // Compared once both cards carry it (scorecards made before the input queue do not)
     ...(card.server.inputQueue

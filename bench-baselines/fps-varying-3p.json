@@ -3,33 +3,35 @@
   "scenario": "fps-varying-3p",
   "seed": 1337,
   "tier": 1,
-  "gitCommit": "d404f87b8641c9032122da32c9a2e7f1fe09087f",
-  "branch": "feat/remotes-at-the-present",
-  "label": "remotes-playback",
-  "createdAt": "2026-10-25T16:20:52.807Z",
-  "durationMs": 56299.408935546875,
+  "gitCommit": "2f0339e07fa3805dbc0e210c6ff31876db323518",
+  "branch": "gate/netcode-5-3",
+  "label": "forty-ticks",
+  "createdAt": "2026-12-24T23:32:03.421Z",
+  "durationMs": 56358.149658203125,
   "runs": 3,
   "server": {
     "tickDurMs": {
-      "n": 1126,
-      "mean": 0.02901668650500119,
-      "p50": 0.026831000111997128,
-      "p95": 0.04432500014081597,
-      "max": 0.12408800004050136
+      "n": 2254,
+      "mean": 0.08869908337053861,
+      "p50": 0.08433300000615418,
+      "p95": 0.14504200010560453,
+      "p99": 0.24349999986588955,
+      "max": 3.6157090000342578
     },
     "snapshotBytes": {
-      "n": 1126,
-      "mean": 150.15985790408527,
+      "n": 2254,
+      "mean": 150.54480922803904,
       "p50": 160,
       "p95": 176,
-      "max": 228
+      "p99": 176,
+      "max": 192
     },
-    "effectiveTickRate": 20.000653260124487,
+    "effectiveTickRate": 39.99978562531707,
     "inputQueue": {
       "depthP95": 1,
-      "starvedRate": 0.013617525162818236,
+      "starvedRate": 0.024253179532682637,
       "multiStepRate": 0,
-      "depthTrend": 0.02333333333333333,
+      "depthTrend": 0.060681629260182945,
       "stepAckMismatchPerMin": 0
     }
   },
@@ -38,33 +40,36 @@
       "kind": "bot",
       "packet": {
         "interArrivalMs": {
-          "n": 1125,
-          "mean": 49.99501636566108,
-          "p50": 50.121337890625,
-          "p95": 57.195068359375,
-          "max": 65.593017578125
+          "n": 2252,
+          "mean": 25.0026353527767,
+          "p50": 24.97021484375,
+          "p95": 32.825927734375,
+          "p99": 37.67333984375,
+          "max": 70.755859375
         },
-        "effectiveRate": 20.000209971814733,
+        "effectiveRate": 39.982039491499265,
         "gapRate": 0,
         "maxConsecutiveMissedTicks": 0,
         "inputAckRttMs": {
-          "n": 1124,
-          "mean": 135.4632909374305,
-          "p50": 137.873779296875,
-          "p95": 154.69482421875,
-          "max": 167.429931640625
+          "n": 2145,
+          "mean": 131.1540350117424,
+          "p50": 132.090087890625,
+          "p95": 143.14990234375,
+          "p99": 149.3994140625,
+          "max": 186.285888671875
         }
       },
       "smoothness": {
         "teleportsPerMin": 0,
-        "jerkRms": 452.967248863375,
+        "jerkRms": 492.02004790418874,
         "hardSnapsPerMin": 0,
         "correctionPx": {
-          "n": 1126,
-          "mean": 0.060760580710593835,
-          "p50": 0.048660085979051394,
-          "p95": 0.09365910205269423,
-          "max": 5.228024059885642
+          "n": 2253,
+          "mean": 0.051997052840512634,
+          "p50": 0.0500685285106471,
+          "p95": 0.09549305585440931,
+          "p99": 0.12032142467726643,
+          "max": 0.2805950375118882
         },
         "stepCorrectionsPerMin": 0
       },
@@ -72,49 +77,66 @@
         "bot-a": {
           "renderLatencyMs": 0,
           "shapeErrorPx": {
-            "n": 3378,
-            "mean": 7.741888910739787,
-            "p50": 9.529063042505642,
-            "p95": 9.74694944508861,
-            "max": 17.115141772713475
+            "n": 3382,
+            "mean": 11.308012725212517,
+            "p50": 11.182758441940063,
+            "p95": 11.637701374852444,
+            "p99": 16.45685221252126,
+            "max": 20.398751101986026
           }
         },
         "bot-b": {
-          "renderLatencyMs": 130,
+          "renderLatencyMs": 65,
           "shapeErrorPx": {
-            "n": 3378,
-            "mean": 0.26937879459106184,
-            "p50": 0.23473546346083915,
-            "p95": 0.5796102374722197,
-            "max": 1.0058217673936014
+            "n": 3382,
+            "mean": 0.5639332894599933,
+            "p50": 0.5176991678124804,
+            "p95": 1.1991324086479203,
+            "p99": 1.6593327499033386,
+            "max": 8.01157055010053
           }
         },
         "bot-c": {
-          "renderLatencyMs": 130,
+          "renderLatencyMs": 65,
           "shapeErrorPx": {
-            "n": 3267,
-            "mean": 0.2645158060983309,
-            "p50": 0.2279730216305453,
-            "p95": 0.5820987018485757,
-            "max": 1.0400405036667235
+            "n": 3382,
+            "mean": 0.5478385549180333,
+            "p50": 0.5202631142720788,
+            "p95": 1.192508798741861,
+            "p99": 1.8345138260753617,
+            "max": 7.146843060307448
           }
         }
       },
-      "predictionErrorPx": {
-        "n": 3378,
-        "mean": 7.741888910739787,
-        "p50": 9.529063042505642,
-        "p95": 9.74694944508861,
-        "max": 17.115141772713475
+      "remotes": {
+        "lagMs": 65,
+        "shapeErrorP95Px": 1.1991324086479203,
+        "jerkRms": 118.50416198416856,
+        "turnLagMs": {
+          "n": 35,
+          "mean": 65.95121951219512,
+          "p50": 66,
+          "p95": 74,
+          "p99": 78,
+          "max": 78
+        }
       },
-      "effectiveFps": 61.510414860030565,
+      "predictionErrorPx": {
+        "n": 3382,
+        "mean": 11.308012725212517,
+        "p50": 11.182758441940063,
+        "p95": 11.637701374852444,
+        "p99": 16.45685221252126,
+        "max": 20.398751101986026
+      },
+      "effectiveFps": 58.37665040376515,
       "inputQueue": {
-        "depthP95": 0,
-        "starvedRate": 0.019538188277087035,
+        "depthP95": 1,
+        "starvedRate": 0.027950310559006212,
         "multiStepRate": 0,
-        "depthTrend": 0.07960199004975124,
+        "depthTrend": 0.06205735660847879,
         "stepAckMismatchPerMin": 0,
-        "nudgesPerMin": 1.0647993899709096
+        "nudgesPerMin": 0
       },
       "foodMismatchAtEnd": 0,
       "foodResyncs": 0
@@ -123,33 +145,36 @@
       "kind": "bot",
       "packet": {
         "interArrivalMs": {
-          "n": 1125,
-          "mean": 49.998985894097224,
-          "p50": 50.0830078125,
-          "p95": 57.293212890625,
-          "max": 64.91650390625
+          "n": 2252,
+          "mean": 25.002745037866177,
+          "p50": 24.97412109375,
+          "p95": 33.13623046875,
+          "p99": 37.0771484375,
+          "max": 66.81884765625
         },
-        "effectiveRate": 20.000209971814733,
+        "effectiveRate": 39.982039491499265,
         "gapRate": 0,
         "maxConsecutiveMissedTicks": 0,
         "inputAckRttMs": {
-          "n": 1124,
-          "mean": 148.4496042923571,
-          "p50": 149.626708984375,
-          "p95": 158.76953125,
-          "max": 167.493896484375
+          "n": 2137,
+          "mean": 129.7675714988155,
+          "p50": 130.062255859375,
+          "p95": 140.66259765625,
+          "p99": 148.097900390625,
+          "max": 184.232666015625
         }
       },
       "smoothness": {
         "teleportsPerMin": 0,
-        "jerkRms": 395.72359861494914,
+        "jerkRms": 499.0786858592025,
         "hardSnapsPerMin": 0,
         "correctionPx": {
-          "n": 1126,
-          "mean": 0.05006874933226625,
-          "p50": 0.04906582609638394,
-          "p95": 0.0922357727293055,
-          "max": 0.1280227211484966
+          "n": 2253,
+          "mean": 0.05300792011735246,
+          "p50": 0.050361404322321716,
+          "p95": 0.09523605753653981,
+          "p99": 0.11593795664340953,
+          "max": 0.3954485754127255
         },
         "stepCorrectionsPerMin": 0
       },
@@ -157,47 +182,64 @@
         "bot-b": {
           "renderLatencyMs": 0,
           "shapeErrorPx": {
-            "n": 3378,
-            "mean": 11.013316445028005,
-            "p50": 9.978139090794,
-            "p95": 17.74162771572839,
-            "max": 18.109312038387987
+            "n": 3382,
+            "mean": 12.02447580228422,
+            "p50": 10.822651087670529,
+            "p95": 19.291072365384014,
+            "p99": 20.353916777600382,
+            "max": 22.420594571166102
           }
         },
         "bot-a": {
-          "renderLatencyMs": 130,
+          "renderLatencyMs": 65,
           "shapeErrorPx": {
-            "n": 3378,
-            "mean": 0.23083227876495582,
-            "p50": 0.2153950413037143,
-            "p95": 0.4980224764094585,
-            "max": 0.9162710796903958
+            "n": 3382,
+            "mean": 0.362263833914169,
+            "p50": 0.2823740185785741,
+            "p95": 0.9976623800853555,
+            "p99": 1.4497926396924081,
+            "max": 7.677748600346478
           }
         },
         "bot-c": {
-          "renderLatencyMs": 130,
+          "renderLatencyMs": 65,
           "shapeErrorPx": {
-            "n": 3267,
-            "mean": 0.26870237893456544,
-            "p50": 0.24593433145710555,
-            "p95": 0.6188577072883835,
-            "max": 1.130971949947656
+            "n": 3382,
+            "mean": 0.38247709066722285,
+            "p50": 0.2914482544723896,
+            "p95": 1.0916578556092569,
+            "p99": 1.6487822331878765,
+            "max": 7.259383341966599
           }
         }
       },
-      "predictionErrorPx": {
-        "n": 3378,
-        "mean": 11.013316445028005,
-        "p50": 9.978139090794,
-        "p95": 17.74162771572839,
-        "max": 18.109312038387987
+      "remotes": {
+        "lagMs": 65,
+        "shapeErrorP95Px": 1.0916578556092569,
+        "jerkRms": 115.47102509978679,
+        "turnLagMs": {
+          "n": 34,
+          "mean": 67.5609756097561,
+          "p50": 68,
+          "p95": 76,
+          "p99": 80,
+          "max": 80
+        }
       },
-      "effectiveFps": 61.279506574387945,
+      "predictionErrorPx": {
+        "n": 3382,
+        "mean": 12.02447580228422,
+        "p50": 10.822651087670529,
+        "p95": 19.291072365384014,
+        "p99": 20.353916777600382,
+        "max": 22.420594571166102
+      },
+      "effectiveFps": 58.500856042922095,
       "inputQueue": {
         "depthP95": 1,
-        "starvedRate": 0,
+        "starvedRate": 0.01685891748003549,
         "multiStepRate": 0,
-        "depthTrend": -0.015000000000000013,
+        "depthTrend": -0.08158977556109731,
         "stepAckMismatchPerMin": 0,
         "nudgesPerMin": 0
       },
@@ -208,33 +250,36 @@
       "kind": "bot",
       "packet": {
         "interArrivalMs": {
-          "n": 1124,
-          "mean": 49.99920697738267,
-          "p50": 50.192626953125,
-          "p95": 57.40478515625,
-          "max": 66.20654296875
+          "n": 2253,
+          "mean": 25.00002893277713,
+          "p50": 24.93212890625,
+          "p95": 32.649658203125,
+          "p99": 37.955078125,
+          "max": 74.68310546875
         },
-        "effectiveRate": 19.982890690621712,
+        "effectiveRate": 39.99421580853697,
         "gapRate": 0,
         "maxConsecutiveMissedTicks": 0,
         "inputAckRttMs": {
-          "n": 1103,
-          "mean": 133.3946646150745,
-          "p50": 130.393798828125,
-          "p95": 153.716064453125,
-          "max": 1219.1884765625
+          "n": 2136,
+          "mean": 129.2379265831651,
+          "p50": 129.70263671875,
+          "p95": 140.155029296875,
+          "p99": 148.643310546875,
+          "max": 182.384521484375
         }
       },
       "smoothness": {
         "teleportsPerMin": 0,
-        "jerkRms": 483.703725794031,
+        "jerkRms": 538.5435724815724,
         "hardSnapsPerMin": 0,
         "correctionPx": {
-          "n": 1106,
-          "mean": 0.0677633077863161,
-          "p50": 0.051521184259364125,
-          "p95": 0.09608264103186114,
-          "max": 7.0635964568308225
+          "n": 2253,
+          "mean": 0.05521018878333726,
+          "p50": 0.051490856592692175,
+          "p95": 0.09550000227649687,
+          "p99": 0.11990750775553327,
+          "max": 3.505639403074928
         },
         "stepCorrectionsPerMin": 0
       },
@@ -242,49 +287,66 @@
         "bot-c": {
           "renderLatencyMs": 0,
           "shapeErrorPx": {
-            "n": 3267,
-            "mean": 7.672085487518716,
-            "p50": 9.320026199789881,
-            "p95": 16.61330889451857,
-            "max": 17.27676610231403
+            "n": 3382,
+            "mean": 11.879362168998505,
+            "p50": 11.19497021933909,
+            "p95": 20.130778055523134,
+            "p99": 20.459555935096564,
+            "max": 22.74703278172284
           }
         },
         "bot-a": {
-          "renderLatencyMs": 130,
+          "renderLatencyMs": 65,
           "shapeErrorPx": {
-            "n": 3378,
-            "mean": 0.24802106356457965,
-            "p50": 0.23219186653011326,
-            "p95": 0.5324631307401471,
-            "max": 0.955484796723552
+            "n": 3382,
+            "mean": 0.6246118284962565,
+            "p50": 0.41786765686211275,
+            "p95": 1.2096599917416515,
+            "p99": 3.962713608558511,
+            "max": 8.0690795001924
           }
         },
         "bot-b": {
-          "renderLatencyMs": 130,
+          "renderLatencyMs": 65,
           "shapeErrorPx": {
-            "n": 3378,
-            "mean": 0.2737376160212159,
-            "p50": 0.243051521702166,
-            "p95": 0.5841649489311423,
-            "max": 1.2693375219369591
+            "n": 3382,
+            "mean": 0.7027588987644805,
+            "p50": 0.4504808369194447,
+            "p95": 1.3701868093010647,
+            "p99": 4.951317378780754,
+            "max": 10.380137476090631
           }
         }
       },
-      "predictionErrorPx": {
-        "n": 3267,
-        "mean": 7.672085487518716,
-        "p50": 9.320026199789881,
-        "p95": 16.61330889451857,
-        "max": 17.27676610231403
+      "remotes": {
+        "lagMs": 65,
+        "shapeErrorP95Px": 1.3701868093010647,
+        "jerkRms": 115.1494130501858,
+        "turnLagMs": {
+          "n": 35,
+          "mean": 66.68571428571428,
+          "p50": 66,
+          "p95": 76,
+          "p99": 80,
+          "max": 80
+        }
       },
-      "effectiveFps": 61.261744398569284,
+      "predictionErrorPx": {
+        "n": 3382,
+        "mean": 11.879362168998505,
+        "p50": 11.19497021933909,
+        "p95": 20.130778055523134,
+        "p99": 20.459555935096564,
+        "max": 22.74703278172284
+      },
+      "effectiveFps": 58.794174930375185,
       "inputQueue": {
-        "depthP95": 0,
-        "starvedRate": 0.013837638376383764,
+        "depthP95": 1,
+        "starvedRate": 0.03308823529411765,
         "multiStepRate": 0,
-        "depthTrend": 0.027932960893854747,
+        "depthTrend": 0.0922693266832918,
         "stepAckMismatchPerMin": 0,
-        "nudgesPerMin": 0
+        "nudgesPerMin": 2.2058225076810873
       },
       "foodMismatchAtEnd": 0,
       "foodResyncs": 0
@@ -292,52 +354,84 @@
   },
   "divergence": {
     "ownVsRemotePx": {
-      "n": 20046,
-      "mean": 34.190457748353076,
-      "p50": 32.74695807776878,
-      "p95": 58.20912795552022,
-      "max": 59.90882194189516
+      "n": 20292,
+      "mean": 23.962691676110122,
+      "p50": 22.374899612791207,
+      "p95": 39.45878421102198,
+      "p99": 40.66866893916324,
+      "max": 45.24473165108375
     },
     "remoteVsRemotePx": {
-      "n": 10023,
-      "mean": 0.3558256460078278,
-      "p50": 0.3399519326374625,
-      "p95": 0.7511381133740813,
-      "max": 1.3310584040875577
+      "n": 10146,
+      "mean": 0.40446111831776976,
+      "p50": 0.29421796058917726,
+      "p95": 0.793855804100212,
+      "p99": 2.401824518434513,
+      "max": 9.044858229958457
     }
   },
   "runVariance": {
-    "divergence.remoteVsRemotePx.p95": 0.19224497127313855,
-    "divergence.remoteVsRemotePx.p50": 0.05398750691275167,
-    "divergence.ownVsRemotePx.p95": 7.926688671184387,
+    "divergence.remoteVsRemotePx.p95": 0.4314302556178924,
+    "divergence.remoteVsRemotePx.p50": 0.14241038964336844,
+    "divergence.ownVsRemotePx.p95": 0.3654026934596004,
     "smoothness.teleportsPerMin": 0,
-    "smoothness.jerkRms": 57.65998278517145,
+    "smoothness.jerkRms": 30.00521851968432,
     "smoothness.hardSnapsPerMin": 0,
     "packet.gapRate": 0,
-    "packet.inputAckRttMs.p95": 5.722086588541657,
-    "fidelity.shapeErrorPx.p95": 0.8658285106779422,
-    "fidelity.renderLatencyMs": 0,
-    "server.tickDurMs.p95": 0.0009230000432580709,
-    "server.inputQueue.depthP95": 1,
+    "packet.inputAckRttMs.p95": 5.377278645833314,
+    "fidelity.shapeErrorPx.p95": 0.462542700965046,
+    "fidelity.renderLatencyMs": 3.3333333333333357,
+    "server.tickDurMs.p95": 0.02558300015516579,
+    "server.inputQueue.depthP95": 0,
     "server.inputQueue.stepAckMismatchPerMin": 0,
-    "smoothness.stepCorrectionsPerMin": 3.1971790306945707,
-    "food.mismatchAtEnd": 0
+    "smoothness.stepCorrectionsPerMin": 0,
+    "food.mismatchAtEnd": 0,
+    "remotes.bot-a.lagMs": 5,
+    "remotes.bot-a.shapeErrorPx.p95": 0.14450600020179838,
+    "remotes.bot-a.jerkRms": 12.706822088680227,
+    "remotes.bot-a.turnLagMs.p50": 2,
+    "remotes.bot-a.turnLagMs.p95": 14,
+    "remotes.bot-b.lagMs": 5,
+    "remotes.bot-b.shapeErrorPx.p95": 0.34138791972823934,
+    "remotes.bot-b.jerkRms": 10.867349038889273,
+    "remotes.bot-b.turnLagMs.p50": 4,
+    "remotes.bot-b.turnLagMs.p95": 4,
+    "remotes.bot-c.lagMs": 5,
+    "remotes.bot-c.shapeErrorPx.p95": 0.6322276834217564,
+    "remotes.bot-c.jerkRms": 5.960631271692222,
+    "remotes.bot-c.turnLagMs.p50": 0,
+    "remotes.bot-c.turnLagMs.p95": 4
   },
   "runWorst": {
-    "divergence.remoteVsRemotePx.p95": 0.8508228071425677,
-    "divergence.remoteVsRemotePx.p50": 0.3455324380861756,
-    "divergence.ownVsRemotePx.p95": 58.65211550470437,
+    "divergence.remoteVsRemotePx.p95": 1.2026224437559552,
+    "divergence.remoteVsRemotePx.p50": 0.4220332604058774,
+    "divergence.ownVsRemotePx.p95": 39.53281909043641,
     "smoothness.teleportsPerMin": 0,
-    "smoothness.jerkRms": 484.77997402200026,
+    "smoothness.jerkRms": 530.0787610375518,
     "smoothness.hardSnapsPerMin": 0,
     "packet.gapRate": 0,
-    "packet.inputAckRttMs.p95": 154.971923828125,
-    "fidelity.shapeErrorPx.p95": 5.278998218881095,
-    "fidelity.renderLatencyMs": 86.66666666666667,
-    "server.tickDurMs.p95": 0.0447269999422133,
+    "packet.inputAckRttMs.p95": 143.18253580729166,
+    "fidelity.shapeErrorPx.p95": 6.58902685149868,
+    "fidelity.renderLatencyMs": 43.333333333333336,
+    "server.tickDurMs.p95": 0.16741700004786253,
     "server.inputQueue.depthP95": 1,
     "server.inputQueue.stepAckMismatchPerMin": 0,
-    "smoothness.stepCorrectionsPerMin": 3.1971790306945707,
-    "food.mismatchAtEnd": 0
+    "smoothness.stepCorrectionsPerMin": 0,
+    "food.mismatchAtEnd": 0,
+    "remotes.bot-a.lagMs": 65,
+    "remotes.bot-a.shapeErrorPx.p95": 1.2445887811438943,
+    "remotes.bot-a.jerkRms": 121.83161971064438,
+    "remotes.bot-a.turnLagMs.p50": 66,
+    "remotes.bot-a.turnLagMs.p95": 86,
+    "remotes.bot-b.lagMs": 65,
+    "remotes.bot-b.shapeErrorPx.p95": 1.2360945862797035,
+    "remotes.bot-b.jerkRms": 120.37292988112488,
+    "remotes.bot-b.turnLagMs.p50": 68,
+    "remotes.bot-b.turnLagMs.p95": 80,
+    "remotes.bot-c.lagMs": 65,
+    "remotes.bot-c.shapeErrorPx.p95": 1.6750440502820583,
+    "remotes.bot-c.jerkRms": 115.89291187779412,
+    "remotes.bot-c.turnLagMs.p50": 66,
+    "remotes.bot-c.turnLagMs.p95": 78
   }
 }

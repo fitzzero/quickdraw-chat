@@ -53,6 +53,10 @@ LEDGER's "Iteration 3"), which PR #70 deleted: the clock is now
 Resolved 2026-10-23 (the netcode pack's G3) and recorded KEPT in
 `LEDGER.md`. Kept here for the record; do not pick it up again.
 
+Its rule was replaced on 2026-12-24: the wait now covers 98% of the last
+20 s of snapshots, by each one's own delay, 12 to 175 ms. See that LEDGER
+entry. What follows is the rule of October.
+
 `INTERP_DELAY_TICKS := 2.5` was fixed, which wasted ~50ms of perceived
 delay on clean links. Each client now renders as far behind as its own
 arrivals need (`PlaybackDelay`): mean + 3σ of the time between them (about
@@ -71,12 +75,15 @@ render clock 5% fast or slow, at most 2 ticks past the newest snapshot.
 ## 4. Velocity-aware (Hermite) interpolation
 
 Remotes lerp positions and IGNORE the `dx,dy` velocity already on the wire.
-Linear segments turn 20Hz samples of a curving snake into a polyline —
+Linear segments turn 40Hz samples (20Hz until 2026-12-24) of a curving
+snake into a polyline —
 visible direction popping at segment boundaries.
 
 - Change: cubic Hermite between bracketing snaps using `dir × speed` as
   tangents (speed from boost flag + tunables).
 - Confirm: `shapeErrorPx` ↓, `jerkRms` ↓ at unchanged `renderLatencyMs`.
+  Since 2026-12-24 the bench can judge it: `remotes.*.jerkRms` measures the
+  other snakes alone, away from the moments they change speed.
 - Wire: none.
 
 ## 4b. Server-coordinated uniform interpolation delay — CLOSED
@@ -140,7 +147,9 @@ base64's third is open: #7b.
 ## 7b. Binary stream items
 
 The packed snapshot travels as base64 in the stream item (`{ b }`, #7), a
-third larger than its bytes. Nothing needs the text any more: the page's
+third larger than its bytes. At 40 ticks a second there are twice as many
+messages as at 20, so that third costs twice as much. Nothing needs the
+text any more: the page's
 transport (`wire/pageTransport.ts`), the bots' (`socket-transport.ts`) and
 `bench:play`'s report hand `SnapshotDecoder.decode` the item's `b` as it
 arrives, and the decoder takes a `Uint8Array` as well as a base64 string.
@@ -211,7 +220,12 @@ kept at the median one-way trip; each player is measured on its
 135 → 140 ms, not to the players' 155–160: most of the players' buffer is
 the 5% snapshot loss of their links, not their jitter (#9b).
 
-## 9b. A fair link with the players' loss
+## 9b. A fair link with the players' loss — CLOSED
+
+Closed 2026-12-24 untested: the wait no longer grows with lost snapshots
+(LEDGER.md). In `party-3p-lossy` the host now sees the others 5 ms later
+than its players do (70 ms against 65), where it was 20 ms earlier. Kept
+here for the record; the rest describes the old rule.
 
 After #9 the host's own user still plays the others back 15–20 ms sooner
 than its players (`party-3p-lossy`: 140 ms against 155–160 ms). A player's
@@ -225,6 +239,10 @@ gap as theirs do. Measure as #9; the trade is the host's own smoothness
 (gapRate 0 → 5%).
 
 ## 10. Remotes at the present: dead reckoning to the world clock — MEASURED
+
+Since 2026-12-24 there is little left to win on a steady link: the default
+is within 10 ms of the present (60 ms late against 50 at a 100 ms round
+trip). The rest of this entry was written at 20 ticks a second.
 
 Remote snakes render on the playback timeline, 1.5–6 ticks behind the world
 clock's estimate (#3), while the local snake is predicted ahead of the
@@ -254,3 +272,63 @@ snake turns.
 - Verdict: `playback` stays the default, `present` behind the flag; the
   LEDGER entry "Remotes at the present: dead reckoning to the world clock"
   (2026-10-25) has the numbers and the follow-ups.
+
+## 11. Redo the step that stood in for a late input frame
+
+A tick without an input frame coasts, and the coast stands in for the late
+frame (#5): the frame then only steers the next tick, and the client
+corrects its change of intent. On a link with 15 ms of wobble 6% of the
+ticks have no frame of their own.
+
+- Change: when a late frame arrives before the next tick, redo the step that
+  stood in for it, with the frame's own intent. Mark the snapshot, so that
+  the client doesn't correct twice.
+- Confirm: `correctionPx` ↓ on the jittery links (`mixed-3p`'s bot-b,
+  `jitter-heavy-3p`), with `stepAckMismatchPerMin` 0.
+- Wire: a mark in the snapshot.
+
+## 12. Let the client foresee its own meals
+
+The client knows where the food is and where its head will be, but it waits
+for the server to say that its snake ate. A snake that eats with the boost
+held at the minimum length speeds up on the server first, and the client's
+jumps 17 to 25 px a round trip later. That is most of the large corrections
+left: 62 of 67 at 50 ms one way with 5 ms of wobble, 90 of 110 at 75 ms
+with 8 (simulated).
+
+- Change: the prediction (`prediction.ts`) eats the food its head reaches
+  and grows by it, and takes it back when the server disagrees.
+- Confirm: `smoothness.stepCorrectionsPerMin` → about 0 on the bots that
+  wander. It depends on a bot's path, so count over several scenarios.
+- Wire: none.
+
+## 13. Handle the snapshots that waited for a hung page after its late frame
+
+When a page hangs, the snapshots that waited are handled before the page's
+late frame. An answer from the server moves the count of the client's steps
+ahead, and the late frame then counts the same steps again. That costs about
+12 px of correction per hang. Handled after the frame, it is about 2
+(simulated, hangs of 125 to 250 ms).
+
+- Change: the client handles the waiting snapshots after its late frame.
+- Open: the page of a hidden tab gets no frames, and has to catch up with
+  the server in one go when it's shown again.
+- Confirm: in a simulation or a unit test. The headless bench's players
+  never hang.
+- Wire: none.
+
+## 14. Don't let a stall that no wait can hide make the wait longer
+
+The wait covers 98% of the last 20 s of snapshots, and after a stall longer
+than the longest wait it grows although it can't hide such a stall. After
+one silence of 0.6 to 3.5 s the others are drawn 191 ms late for 10 to 20 s,
+where the old rule was back near 100. On a link that stalls for 400 ms every
+10 s they are 231 ms late (196 before), and with 1 s every 20 s it is 323
+(277 before). All simulated.
+
+- Change: `playback-delay.ts` doesn't count snapshots later than
+  `PLAYBACK_MAX_MS`. In the simulation the two links then read 144 and
+  252 ms, at about one more rough frame a second in the first case.
+- Confirm: needs a scenario with such stalls. `bursty-3p` stalls for 250 ms;
+  its `remotes.*.lagMs` and `jerkRms` must hold.
+- Wire: none.
