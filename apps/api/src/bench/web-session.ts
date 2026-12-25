@@ -10,7 +10,6 @@
  * checks a whole session. Before them, a page without script checks the
  * app's first frame: a phone's layout on a phone, the side menu on a desk.
  *
- *
  *   1. both play as their own users: the guest route, a hello naming the
  *      guest, the world's bootstrap, their own snake in the next snapshot;
  *   2. each sees the other's snake move: drawn where the world stream's
