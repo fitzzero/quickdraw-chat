@@ -1,5 +1,22 @@
 # Changelog
 
+## The sign-in page loads only what it shows (2026-12-25)
+
+No migration, and nothing changes for the deploy.
+
+### Changed
+
+- **The sign-in and admin pages no longer load the app's layout,** which they
+  never show. `ClientShell` loads it with `next/dynamic`, which still names
+  its script in the HTML of every other page. A fork that wraps its pages in
+  another layout there loads it the same way, without `ssr: false` (the
+  layout would be missing from the HTML) and without `loading` (a page change
+  would show it instead of the old page).
+- **The code font is no longer preloaded.** Only the landing page's code
+  blocks use it, and the browser fetches it when the first one appears. A
+  fork that uses `--font-mono` at the top of its pages removes
+  `preload: false` in `apps/web/src/app/layout.tsx`.
+
 ## Query plans no longer fill the API's memory (2026-12-25)
 
 No migration, and nothing changes for the deploy.
