@@ -45,8 +45,9 @@ export const DEFAULT_THRESHOLDS: CompareThresholds = {
     // A client's queue holds 0 or 1 frames by the phase it connected at; a
     // ratchet toward the cap grows by more
     "server.inputQueue.depthP95": 1,
-    // One correction of 8 px or more a minute on one client is a late frame's
-    // change of intent at a sharp turn, not the queue; a run of them is
+    // Most corrections of 8 px or more come from a snake that eats while it
+    // boosts at its shortest (HYPOTHESES.md #12), which depends on its path:
+    // one a minute more on one client says nothing about the netcode
     "smoothness.stepCorrectionsPerMin": 1,
     // Per client, the other snakes alone: the lag is searched in 5 ms steps
     "remotes.*.lagMs": 5,

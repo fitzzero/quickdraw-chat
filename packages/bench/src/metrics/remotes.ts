@@ -1,9 +1,9 @@
 /**
  * What a client shows of the other snakes, its own left out: how late, how
  * true to their path, how smoothly, and how late it shows a turn. The
- * headline metrics average a client's own snake with the others and every
- * client with the rest, so a change of the remotes' clock on one bad link
- * hardly moves them; these are gated per client.
+ * headline metrics average every client with the rest, so a change of the
+ * remotes' clock on one bad link hardly moves them; these are gated per
+ * client.
  */
 
 import type { ClientReport, ClientTrace, RemotesReport, Scorecard, ServerTrace } from "../types.js";
