@@ -457,7 +457,7 @@ The caller's steering in a party, as input is the world's: to the party's host o
 | Payload   | `{ frames: { seq: integer; dx: number; dy: number; boost: boolean }[] }`        |
 | Rate      | 30 a second per socket                                                          |
 | Burst     | 60                                                                              |
-| Requires  | the sending socket in the app room a function of the payload names              |
+| Requires  | the sending socket in an app room starting with `party:`                        |
 
 ## Events
 
