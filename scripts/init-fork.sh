@@ -3,7 +3,7 @@ set -euo pipefail
 
 # One-shot template initializer. Run once after forking/cloning quickdraw-chat:
 #
-#   ./scripts/init-fork.sh <app-name> [backend-port] [--scope @yourscope] [--without-game] [--without-storybook]
+#   ./scripts/init-fork.sh <app-name> [backend-port] [--scope @yourscope] [--without-game] [--without-storybook] [--with-experimental]
 #   ./scripts/init-fork.sh acme-books 4010
 #   ./scripts/init-fork.sh acme-books --without-game   # non-game fork
 #
@@ -13,7 +13,9 @@ set -euo pipefail
 # itself. --without-game removes the entire game foundation first (the game client,
 # GameService, DefinitionService, Discord Activity — see scripts/strip-game.mjs).
 # --without-storybook removes the component catalog (see
-# scripts/strip-storybook.mjs). Framework references (quickdraw-core,
+# scripts/strip-storybook.mjs). The experimental web app (apps/web-experimental,
+# drawn by quickdraw-ui) goes too, unless --with-experimental keeps it: see
+# scripts/strip-experimental.mjs. Framework references (quickdraw-core,
 # QuickdrawProvider, ...) are untouched.
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -39,6 +41,7 @@ PORT=""
 SCOPE=""
 WITHOUT_GAME=""
 WITHOUT_STORYBOOK=""
+WITH_EXPERIMENTAL=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --scope)
@@ -51,6 +54,10 @@ while [ $# -gt 0 ]; do
       ;;
     --without-storybook)
       WITHOUT_STORYBOOK="1"
+      shift
+      ;;
+    --with-experimental)
+      WITH_EXPERIMENTAL="1"
       shift
       ;;
     *)
@@ -80,6 +87,11 @@ echo "Database:     $DB_NAME (+ ${DB_NAME}_test, ${DB_NAME}_shadow)"
 [ -n "$SCOPE" ] && echo "Pkg scope:    @project -> @$SCOPE"
 [ -n "$WITHOUT_GAME" ] && echo "Game:         removing (the game client, GameService, definitions, Discord Activity)"
 [ -n "$WITHOUT_STORYBOOK" ] && echo "Storybook:    removing (config, stories, docs, CI step)"
+if [ -n "$WITH_EXPERIMENTAL" ]; then
+  echo "Web apps:     the standard one, and the experimental one at /experimental"
+else
+  echo "Web apps:     the standard one (--with-experimental keeps the other one too)"
+fi
 echo ""
 
 # ── 0. Optional carve-outs (game first: its wholesale folder deletions
@@ -89,6 +101,9 @@ if [ -n "$WITHOUT_GAME" ]; then
 fi
 if [ -n "$WITHOUT_STORYBOOK" ]; then
   node scripts/strip-storybook.mjs
+fi
+if [ -z "$WITH_EXPERIMENTAL" ]; then
+  node scripts/strip-experimental.mjs
 fi
 
 # Tracked text files only — never touch node_modules/.git or binaries
@@ -115,7 +130,7 @@ echo "$FILES" | xargs "${SED_I[@]}" \
 # (QuickdrawProvider, useQuickdraw, renderWithQuickdraw, quickdraw-core)
 # never match. The middle pattern runs twice, since one match takes the
 # character the next would start with ("Quickdraw/Quickdraw").
-BRAND_FILES="apps/web/src/messages/en.json apps/web/src/app/layout.tsx apps/web/src/app/opengraph-image.tsx apps/web/public/site.webmanifest README.md"
+BRAND_FILES="apps/web/src/messages/en.json apps/web/src/app/layout.tsx apps/web/src/app/opengraph-image.tsx apps/web/public/site.webmanifest apps/web-experimental/index.html README.md"
 for f in $BRAND_FILES; do
   [ -f "$f" ] || continue
   "${SED_I[@]}" \
@@ -196,7 +211,7 @@ echo "Formatting..."
 bun run format >/dev/null 2>&1 || true
 
 # ── 6. Carve-out sanity: a broken seam must fail HERE, loudly ────────
-if [ -n "$WITHOUT_GAME" ] || [ -n "$WITHOUT_STORYBOOK" ]; then
+if [ -n "$WITHOUT_GAME" ] || [ -n "$WITHOUT_STORYBOOK" ] || [ -z "$WITH_EXPERIMENTAL" ]; then
   echo "Verifying the carve-out (db:generate + build + check + knip + test)..."
   bun run db:generate >/dev/null
   bun run build >/dev/null

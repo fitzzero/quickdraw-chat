@@ -1,0 +1,122 @@
+#!/usr/bin/env node
+/**
+ * Remove the experimental web app (apps/web-experimental, drawn by
+ * quickdraw-ui) and the switch to it from this repo.
+ *
+ * Called by `init-fork.sh <name>` unless it is given `--with-experimental`,
+ * or run standalone:
+ *
+ *   node scripts/strip-experimental.mjs
+ *
+ * It works as the other strip scripts do: whole paths go, and in shared files
+ * what stands between the markers `── quickdraw-experimental:start ──` and
+ * `── quickdraw-experimental:end ──` (any comment syntax). JSON files, which
+ * hold no comments, lose their keys below. Each of these scripts looks for
+ * leftovers of its own part everywhere, so none may name another's part.
+ *
+ * Self-deletes on success.
+ */
+
+import { execSync } from "node:child_process";
+import { existsSync, lstatSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+process.chdir(resolve(dirname(fileURLToPath(import.meta.url)), ".."));
+const SELF = "scripts/strip-experimental.mjs";
+const START = "── quickdraw-experimental:start ──";
+const END = "── quickdraw-experimental:end ──";
+
+// ── 1. Whole paths ──────────────────────────────────────────────────────
+for (const path of [
+  "apps/web-experimental",
+  // what the web app's build makes from it
+  "apps/web/public/experimental",
+  "apps/web/src/components/layout/ExperimentalSwitch.tsx",
+  "apps/web/src/components/layout/ExperimentalSwitch.test.tsx",
+  ".claude/rules/web-experimental.md",
+]) {
+  rmSync(path, { recursive: true, force: true });
+  console.log(`  deleted ${path}`);
+}
+
+// ── 2. Marked blocks in shared files ────────────────────────────────────
+// Regular files only: the skill and rule links (.claude/) are symlinks
+const tracked = execSync("git ls-files", { encoding: "utf8" })
+  .split("\n")
+  .filter((file) => file !== "" && file !== SELF)
+  .filter((file) => existsSync(file) && lstatSync(file).isFile());
+for (const file of tracked) {
+  const content = readFileSync(file, "utf8");
+  if (!content.includes(START)) continue;
+  let inBlock = false;
+  const kept = content.split("\n").filter((line) => {
+    if (line.includes(START)) inBlock = true;
+    const keep = !inBlock;
+    if (line.includes(END)) inBlock = false;
+    return keep;
+  });
+  writeFileSync(file, kept.join("\n"));
+  console.log(`  stripped markers in ${file}`);
+}
+
+// ── 3. JSON files ───────────────────────────────────────────────────────
+function editJson(path, edit) {
+  const data = JSON.parse(readFileSync(path, "utf8"));
+  edit(data);
+  writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
+  console.log(`  edited ${path}`);
+}
+
+editJson("apps/web/package.json", (data) => {
+  data.scripts.build = "next build";
+  delete data.devDependencies["@project/web-experimental"];
+});
+editJson("apps/web/vercel.json", (data) => {
+  data.buildCommand = "next build";
+});
+editJson("apps/web/src/messages/en.json", (data) => {
+  delete data.Common.openExperimental;
+});
+editJson("turbo.json", (data) => {
+  const build = data.tasks["@project/web#build"];
+  for (const key of ["inputs", "outputs"]) {
+    build[key] = build[key].filter((glob) => !glob.includes("public/experimental"));
+  }
+});
+editJson("knip.json", (data) => {
+  delete data.workspaces["apps/web-experimental"];
+  const web = data.workspaces["apps/web"];
+  web.ignoreDependencies = web.ignoreDependencies.filter((name) => !name.includes("experimental"));
+  if (web.ignoreDependencies.length === 0) delete web.ignoreDependencies;
+  // the last strip script to run takes the root's script entry with it
+  const others = readdirSync("scripts").filter(
+    (name) => /^strip-.*\.mjs$/.test(name) && name !== "strip-experimental.mjs",
+  );
+  if (others.length === 0) {
+    const root = data.workspaces["."];
+    root.entry = root.entry.filter((glob) => !glob.startsWith("scripts/"));
+    if (root.entry.length === 0) delete root.entry;
+  }
+});
+
+// ── 4. Leftover references ──────────────────────────────────────────────
+// A changelog is a historical record, docs/template-chassis.md is about the
+// template itself, and bun.lock names the workspace until the install that
+// init-fork.sh runs next.
+const leftovers = execSync(
+  `git grep -lIiE "web-experimental|quickdraw-experimental|quickdraw-ui|public/experimental|ExperimentalSwitch" -- . ":!${SELF}" ":!scripts/init-fork.sh" ":!bun.lock" ":!CHANGELOG.md" ":!docs/template-chassis.md" || true`,
+  { encoding: "utf8" },
+)
+  .split("\n")
+  .filter((file) => file !== "" && existsSync(file));
+if (leftovers.length > 0) {
+  console.error(
+    `\n⚠️  references to the experimental app remain in:\n   ${leftovers.join("\n   ")}`,
+  );
+  process.exit(1);
+}
+console.log("\n✅ Experimental web app removed.");
+
+// Self-delete (one-shot by design)
+rmSync(fileURLToPath(import.meta.url));
