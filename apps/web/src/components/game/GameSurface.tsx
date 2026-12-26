@@ -3,7 +3,8 @@
 import * as React from "react";
 import { Box } from "@mui/material";
 import { useRouter } from "next/navigation";
-import type { QuickdrawError } from "@fitzzero/quickdraw-core";
+import { useTranslations } from "next-intl";
+import { QuickdrawError, type ErrorCode } from "@fitzzero/quickdraw-core";
 import { useJoin, useQuickdraw, type UseJoinResult } from "@fitzzero/quickdraw-core/client";
 import {
   GLOBAL_WORLD_ID,
@@ -183,6 +184,7 @@ function useGameSession(
   fairLink: boolean,
 ): GameSession {
   const router = useRouter();
+  const t = useTranslations("GameDialog");
   const errorText = useErrorText();
   const { userId, connection } = useQuickdraw();
 
@@ -190,6 +192,7 @@ function useGameSession(
   // guest socket cycle or a reload) and their last death there
   const [run, setRun] = React.useState<Run | null>(null);
   const [creatingGuest, setCreatingGuest] = React.useState(false);
+  const [guestError, setGuestError] = React.useState<string | undefined>(undefined);
 
   // Guests get the client only once their session exists (the canvas is
   // keyed by user, so the game starts over as them) — bootCanvas below
@@ -277,8 +280,11 @@ function useGameSession(
   async function createGuestAndReconnect(name: string): Promise<void> {
     if (guestAuthUrl === undefined || guestAuthUrl === "") return;
     setCreatingGuest(true);
-    const created = await createGuestSession(guestAuthUrl, name);
-    if (!created) {
+    setGuestError(undefined);
+    const refusal = await createGuestSession(guestAuthUrl, name);
+    if (refusal !== null) {
+      // the name is all there is to refuse
+      setGuestError(refusal.code === "VALIDATION" ? t("guestNameRefused") : errorText(refusal));
       setCreatingGuest(false);
       return;
     }
@@ -304,6 +310,9 @@ function useGameSession(
     topScores,
     ready,
     needsGuest,
+    guestError,
+    // no guests: the Discord Activity
+    hideScoresLink: !guestFlow,
     starting: creatingGuest || playJoin.status === "joining",
     joinError: joinError === null ? undefined : errorText(joinError),
     loadError: loadState.phase === "error" ? loadState.message : undefined,
@@ -401,6 +410,9 @@ interface DialogInputs {
   topScores: HighScoreEntry[] | undefined;
   ready: boolean;
   needsGuest: boolean;
+  /** Why the last guest was not made, for people. */
+  guestError: string | undefined;
+  hideScoresLink: boolean;
   starting: boolean;
   /** Why the current socket's join was refused, for people. */
   joinError: string | undefined;
@@ -443,6 +455,8 @@ function buildDialog(inputs: DialogInputs): React.ReactElement | null {
       canStart={inputs.needsGuest ? true : inputs.ready}
       starting={inputs.starting}
       needsGuest={inputs.needsGuest}
+      guestError={inputs.guestError}
+      hideScoresLink={inputs.hideScoresLink}
       joinError={inputs.joinError}
       loadError={inputs.loadError}
       onStart={dead ? inputs.onRespawn : inputs.onStart}
@@ -460,7 +474,14 @@ function focusCanvas(): void {
   document.getElementById("game-canvas")?.focus();
 }
 
-async function createGuestSession(url: string, name: string): Promise<boolean> {
+/** What the guest sign-in's refusals mean, by their HTTP status. */
+const GUEST_REFUSALS: Readonly<Partial<Record<number, ErrorCode>>> = {
+  422: "VALIDATION",
+  429: "RATE_LIMITED",
+};
+
+/** Signs in as a new guest; answers why not, or `null` once it did. */
+async function createGuestSession(url: string, name: string): Promise<QuickdrawError | null> {
   try {
     const response = await fetch(url, {
       method: "POST",
@@ -468,8 +489,9 @@ async function createGuestSession(url: string, name: string): Promise<boolean> {
       credentials: "include",
       body: JSON.stringify({ name }),
     });
-    return response.ok;
+    if (response.ok) return null;
+    return new QuickdrawError(GUEST_REFUSALS[response.status] ?? "INTERNAL", "No guest was made");
   } catch {
-    return false;
+    return new QuickdrawError("INTERNAL", "The guest sign-in could not be reached");
   }
 }

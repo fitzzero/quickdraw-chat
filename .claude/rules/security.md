@@ -84,7 +84,7 @@ closed) is the linked `quickdraw-access.md`.
   only fields the admin kit writes (a chat's title, a document's title and
   content, ...), so no owner, chat link or author is rewritten from them;
   any other field is `VALIDATION`, and the forms show it read-only.
-  Messages and documents have no `adminCreate`. Only a person manages a
+  Chats, messages and documents have no `adminCreate`. Only a person manages a
   user there (`kinds: ["user"]` on `userService`'s admin writes, grants
   included): an agent acting for an admin is refused. A user's delete
   removes their rows in every service first, and once it committed ends

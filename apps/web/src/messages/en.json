@@ -22,6 +22,7 @@
     "no": "No",
     "noData": "No data",
     "details": "Details",
+    "openMenu": "Open menu",
     "viewOnGitHub": "View source on GitHub"
   },
   "Errors": {
@@ -39,8 +40,10 @@
   "Nav": {
     "home": "Home",
     "chats": "Chats",
+    "recentChats": "Recent chats",
     "profile": "Profile",
     "account": "Account",
+    "admin": "Admin",
     "game": "Game",
     "scores": "High Scores"
   },
@@ -63,14 +66,17 @@
   "ChatWindow": {
     "createDialogTitle": "Create New Chat",
     "chatTitleLabel": "Chat Title",
+    "renameChat": "Rename chat",
     "selectChat": "Select a chat to start messaging",
     "unavailableTitle": "Chat unavailable",
     "unavailable": "This chat was deleted, or you are not a member of it",
     "notFound": "Chat not found",
+    "loadFailed": "Couldn't load this chat",
     "backToChats": "Back to Chats"
   },
   "MessageInput": {
     "placeholder": "Type a message...",
+    "label": "Message",
     "send": "Send message"
   },
   "MessageList": {
@@ -158,6 +164,7 @@
     "publicProfileTitle": "Public Profile",
     "publicProfileDesc": "This is how others see your profile. Your email is not visible to other users.",
     "editName": "Edit display name",
+    "nameLabel": "Display name",
     "nameTaken": "That name is already taken",
     "displayNameHint": "Your display name is shown to other players in chats, in the game, and on the high-scores board."
   },
@@ -212,12 +219,14 @@
   "ChatSidebar": {
     "membersTitle": "Members",
     "inviteTitle": "Invite User",
+    "inviteLabel": "Username",
     "invitePlaceholder": "Enter username",
     "inviteButton": "Invite",
     "inviteUserNotFound": "User not found",
     "deleteChatButton": "Delete Chat",
     "deleteChatConfirmTitle": "Delete this chat?",
     "deleteChatConfirmMessage": "This action cannot be undone. All messages will be permanently deleted.",
+    "removeMember": "Remove {name}",
     "removeMemberConfirmTitle": "Remove this member?",
     "removeMemberConfirmMessage": "Are you sure you want to remove {name} from this chat?",
     "roleAdmin": "Admin",
@@ -286,6 +295,8 @@
     "lastRun": "That run: {length} segments",
     "bestRun": "Best run: {length} segments",
     "guestNamePlaceholder": "Pick a snake name…",
+    "guestNameLabel": "Snake name",
+    "guestNameRefused": "Use only letters, numbers, spaces and - _ . ' in the name.",
     "start": "Start",
     "playAsGuest": "Play as guest",
     "respawn": "Respawn",

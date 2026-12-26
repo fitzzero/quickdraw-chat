@@ -77,6 +77,9 @@ export function GameChatOverlay({ chatId, partyCode }: GameChatOverlayProps): Re
         zIndex: "fab",
         width: 360,
         height: 480,
+        // Whole on a phone held sideways, its close button too
+        maxWidth: "calc(100% - 48px)",
+        maxHeight: "calc(100% - 48px)",
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",

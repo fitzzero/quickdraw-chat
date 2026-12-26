@@ -272,25 +272,6 @@ Input:
 
 Output: `{ id?: string; title?: string; lastMessageAt?: string; createdAt?: string; updatedAt?: string }`.
 
-### `adminCreate`
-
-Creates a row from data, the new row's field values; the database sets its id and timestamps.
-
-A mutation.
-
-- MCP tool (default name): `chatService_adminCreate`
-- Callable by: `user`, `agent`
-
-Access: `{ service: "Admin" }`: a service-wide grant of Admin or more.
-
-Input:
-
-| Field  | Type                 |
-| ------ | -------------------- |
-| `data` | `{ title?: string }` |
-
-Output: `{ id?: string; title?: string; lastMessageAt?: string; createdAt?: string; updatedAt?: string }`.
-
 ### `adminUpdate`
 
 Changes the given fields of one row; its id and timestamps cannot be changed.

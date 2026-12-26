@@ -138,7 +138,7 @@ export default function AccountPage(): React.ReactElement {
               <DarkModeIcon />
             </ListItemIcon>
             <ListItemText primary={t("darkMode")} secondary={t("darkModeDesc")} />
-            <Switch checked disabled />
+            <Switch checked disabled slotProps={{ input: { "aria-label": t("darkMode") } }} />
           </ListItem>
         </List>
       </Paper>

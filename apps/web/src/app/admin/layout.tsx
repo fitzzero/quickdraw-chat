@@ -136,6 +136,7 @@ export default function AdminLayout({ children }: AdminLayoutProps): React.React
         <ListItemButton
           component={Link}
           href="/"
+          onClick={isMobile ? handleClose : undefined}
           sx={{
             borderRadius: 1,
             "&:hover": { bgcolor: "action.hover" },
@@ -241,7 +242,8 @@ export default function AdminLayout({ children }: AdminLayoutProps): React.React
               bgcolor: "background.default",
             }}
           >
-            {children}
+            {/* For its "Reconnecting…": nobody signed out gets this far */}
+            <AuthGate>{children}</AuthGate>
           </Box>
 
           {/* Right Sidebar (desktop only, mobile uses drawer) */}

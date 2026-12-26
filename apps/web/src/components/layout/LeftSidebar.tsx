@@ -71,7 +71,7 @@ export function LeftSidebar({ appBarHeight = 64 }: LeftSidebarProps): React.Reac
       <Divider />
 
       {/* User Menu */}
-      <UserMenu />
+      <UserMenu onNavigate={isMobile ? handleClose : undefined} />
     </Box>
   );
 

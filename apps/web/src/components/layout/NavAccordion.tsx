@@ -5,6 +5,7 @@ import {
   Accordion,
   AccordionSummary,
   AccordionDetails,
+  Box,
   List,
   ListItem,
   ListItemButton,
@@ -112,38 +113,28 @@ export function NavAccordion({ item, onNavigate }: NavAccordionProps): React.Rea
       sx={{
         bgcolor: "transparent",
         "&:before": { display: "none" },
-        "& .MuiAccordionSummary-root": {
-          minHeight: 48,
-          px: 2,
-          borderRadius: 1,
-          "&:hover": { bgcolor: "action.hover" },
-        },
-        "& .MuiAccordionSummary-content": {
-          my: 0,
-        },
         "& .MuiAccordionDetails-root": {
           p: 0,
           pl: 2,
         },
       }}
     >
-      <AccordionSummary
-        expandIcon={<ExpandMoreIcon />}
+      {/* The page's link and the arrow beside each other: a link inside a
+          button is one a screen reader can't reach */}
+      <Box
         sx={{
+          display: "flex",
+          minHeight: 48,
+          borderRadius: 1,
           bgcolor: isSelected || isChildSelected ? "action.selected" : "transparent",
+          "&:hover": { bgcolor: "action.hover" },
         }}
       >
         <ListItemButton
           component={Link}
           href={item.href}
-          onClick={(e: React.MouseEvent) => {
-            e.stopPropagation();
-            onNavigate?.();
-          }}
-          sx={{
-            p: 0,
-            "&:hover": { bgcolor: "transparent" },
-          }}
+          onClick={onNavigate}
+          sx={{ py: 0, "&:hover": { bgcolor: "transparent" } }}
         >
           {Icon && (
             <ListItemIcon sx={{ minWidth: 40 }}>
@@ -152,7 +143,12 @@ export function NavAccordion({ item, onNavigate }: NavAccordionProps): React.Rea
           )}
           <ListItemText primary={getLabel(item)} />
         </ListItemButton>
-      </AccordionSummary>
+        <AccordionSummary
+          expandIcon={<ExpandMoreIcon />}
+          aria-label={item.dynamicChildren === true ? t("recentChats") : getLabel(item)}
+          sx={{ width: "auto", flexShrink: 0, borderRadius: 1 }}
+        />
+      </Box>
       <AccordionDetails>
         <List dense disablePadding>
           {item.dynamicChildren === true && isLoadingChats ? (

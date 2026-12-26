@@ -24,6 +24,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useQuickdraw } from "@fitzzero/quickdraw-core/client";
 import { LoadFailed } from "../../components/feedback";
+import { useErrorText } from "../../hooks/useErrorText";
+import { isComposing } from "../../lib/keys";
 import { qd } from "../../lib/quickdraw";
 
 export default function ChatsPage(): React.ReactElement {
@@ -32,6 +34,7 @@ export default function ChatsPage(): React.ReactElement {
   const tChatList = useTranslations("ChatList");
   const tChatWindow = useTranslations("ChatWindow");
   const router = useRouter();
+  const errorText = useErrorText();
   const [createDialogOpen, setCreateDialogOpen] = React.useState(false);
   const [newChatTitle, setNewChatTitle] = React.useState("");
 
@@ -55,9 +58,15 @@ export default function ChatsPage(): React.ReactElement {
   });
 
   const handleCreateChat = () => {
-    if (newChatTitle.trim()) {
+    // a second Enter would make a second chat
+    if (newChatTitle.trim() && !createChat.isPending) {
       createChat.mutate({ title: newChatTitle.trim() });
     }
+  };
+
+  const closeCreateDialog = (): void => {
+    setCreateDialogOpen(false);
+    createChat.reset();
   };
 
   return (
@@ -149,14 +158,7 @@ export default function ChatsPage(): React.ReactElement {
       )}
 
       {/* Create Chat Dialog */}
-      <Dialog
-        open={createDialogOpen}
-        onClose={(): void => {
-          setCreateDialogOpen(false);
-        }}
-        maxWidth="xs"
-        fullWidth
-      >
+      <Dialog open={createDialogOpen} onClose={closeCreateDialog} maxWidth="xs" fullWidth>
         <DialogTitle>{tChatWindow("createDialogTitle")}</DialogTitle>
         <DialogContent>
           <TextField
@@ -170,18 +172,15 @@ export default function ChatsPage(): React.ReactElement {
               setNewChatTitle(e.target.value);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter") handleCreateChat();
+              if (e.key === "Enter" && !isComposing(e)) handleCreateChat();
             }}
+            error={createChat.error !== null}
+            helperText={createChat.error === null ? undefined : errorText(createChat.error)}
+            slotProps={{ htmlInput: { maxLength: 100 } }}
           />
         </DialogContent>
         <DialogActions>
-          <Button
-            onClick={(): void => {
-              setCreateDialogOpen(false);
-            }}
-          >
-            {tCommon("cancel")}
-          </Button>
+          <Button onClick={closeCreateDialog}>{tCommon("cancel")}</Button>
           <Button
             onClick={handleCreateChat}
             variant="contained"

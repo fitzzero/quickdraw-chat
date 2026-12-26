@@ -26,8 +26,14 @@ export function RightSidebar({ appBarHeight = 64 }: RightSidebarProps): React.Re
     setRightDrawerOpen(true);
   };
 
-  // Don't render if no content
+  // What the drawer showed is gone (a deleted chat, a closed row): it closes, or
+  // the next page's details would open by themselves
   const hasContent = Boolean(rightSidebar);
+  React.useEffect(() => {
+    if (!hasContent) setRightDrawerOpen(false);
+  }, [hasContent, setRightDrawerOpen]);
+
+  // Don't render if no content
   if (!hasContent) {
     return null;
   }
@@ -54,7 +60,7 @@ export function RightSidebar({ appBarHeight = 64 }: RightSidebarProps): React.Re
           }}
         >
           <Typography variant="h6">{tCommon("details")}</Typography>
-          <IconButton onClick={handleClose} edge="end">
+          <IconButton onClick={handleClose} edge="end" aria-label={tCommon("close")}>
             <CloseIcon />
           </IconButton>
         </Box>

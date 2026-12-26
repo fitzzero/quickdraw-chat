@@ -25,17 +25,6 @@
   },
   "excluded": [],
   "methods": {
-    "chatService.adminCreate": {
-      "admin": "ok",
-      "agent": "FORBIDDEN",
-      "agentAdmin": "ok",
-      "anonymous": "UNAUTHENTICATED",
-      "member": "FORBIDDEN",
-      "moderator": "FORBIDDEN",
-      "owner": "FORBIDDEN",
-      "serviceModerator": "FORBIDDEN",
-      "stranger": "FORBIDDEN"
-    },
     "chatService.adminDelete": {
       "admin": "ok",
       "agent": "FORBIDDEN",

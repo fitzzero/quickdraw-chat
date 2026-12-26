@@ -15,6 +15,7 @@ import {
 import EditIcon from "@mui/icons-material/Edit";
 import { useTranslations } from "next-intl";
 import { useQuickdraw } from "@fitzzero/quickdraw-core/client";
+import { isComposing } from "../../lib/keys";
 import { qd } from "../../lib/quickdraw";
 import { useErrorText } from "../../hooks/useErrorText";
 
@@ -85,7 +86,7 @@ export default function ProfilePage(): React.ReactElement {
                 <Skeleton variant="text" width={200} />
               </>
             ) : editing ? (
-              <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
+              <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 1 }}>
                 <TextField
                   size="small"
                   value={draftName}
@@ -94,12 +95,15 @@ export default function ProfilePage(): React.ReactElement {
                     setNameError(null);
                   }}
                   onKeyDown={(event) => {
+                    if (isComposing(event)) return;
                     if (event.key === "Enter") saveName();
                     if (event.key === "Escape") setEditing(false);
                   }}
                   error={nameError !== null && nameError !== ""}
                   helperText={nameError}
-                  slotProps={{ htmlInput: { maxLength: 50 } }}
+                  slotProps={{ htmlInput: { maxLength: 50, "aria-label": t("nameLabel") } }}
+                  // a line of its own on a phone, the buttons under it
+                  sx={{ flexBasis: { xs: "100%", sm: "auto" } }}
                   autoFocus
                 />
                 <Button

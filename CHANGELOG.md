@@ -1,5 +1,47 @@
 # Changelog
 
+## The small faults that people ran into (2026-12-26)
+
+No migration. Two files stop changing by themselves in every checkout. A fork
+takes `experimental.agentUpgrade: false` in `apps/web/next.config.mjs`, and
+commits the `apps/web/.storybook/storybook.lock` that its own Storybook wrote.
+
+### Fixed
+
+- **On a phone** the menu closes after a choice, a tap on an admin row opens
+  its details, the pencil that renames a chat shows, and the name field on the
+  profile has room to type. With the phone held sideways, the game's dialog
+  scrolls and its chat can be closed.
+- **A guest's name that the server refuses** (an emoji, an exclamation mark) is
+  refused with a reason. The button did nothing.
+- **A chat stays where somebody reads older messages** when another one
+  arrives. A message from another day shows its day.
+- **Enter leaves a word alone that an input method still composes** (Japanese,
+  Chinese, Korean), in every text field: `isComposing` in `lib/keys.ts`. It sent
+  the half-written word.
+- **A chat that didn't load says so,** and an open one stays when the server
+  fails after a reconnect. Both read "Chat not found". A chat that isn't there
+  has no sidebar beside it.
+- **A chat that can't be created says why,** and a second Enter makes no second
+  one.
+- **A crash stays on its own page:** whoever goes to another one leaves it
+  behind (`ErrorBoundary`).
+- **Admin:** "Rows per page" works, deleting the last row of the last page leads
+  to the page before, and "Reconnecting…" shows there too.
+- **Inside Discord** the game's dialog doesn't link to "All high scores", which
+  left the activity.
+- **Every control has a name,** for screen readers and for browser tests
+  (`apps/web/src/__tests__/names.test.tsx`). Admin rows open with the keyboard.
+  In the sidebar, "Chats" is a link beside its arrow and not inside it.
+- **The right sidebar's story** in Storybook draws the sidebar. It showed an
+  error page.
+
+### Removed
+
+- **`chatService.adminCreate`,** and with it "Add New" on the chats' admin page
+  and the MCP tool of that name. A chat made there had no member, so it was in
+  nobody's list. `createChat` makes its caller the chat's Admin.
+
 ## Four small faults that every app copied (2026-12-26)
 
 No migration.

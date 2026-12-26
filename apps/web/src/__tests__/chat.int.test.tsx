@@ -13,7 +13,7 @@ import {
   type QuickdrawRenderResult,
 } from "@fitzzero/quickdraw-core/testing/client";
 import { testPrisma } from "@project/db/testing";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestChat } from "../../../api/src/__tests__/factories/chat-factory";
 import { createTestUser } from "../../../api/src/__tests__/factories/user-factory";
 import { startTestApp, user, type ApiTestApp } from "../../../api/src/__tests__/utils/app";
@@ -22,6 +22,7 @@ import ChatsPage from "../app/chats/page";
 import { ChatSidebar } from "../components/chat/ChatSidebar";
 import { ChatWindow } from "../components/chat/ChatWindow";
 import { AuthGate } from "../components/layout/AuthGate";
+import { RightSidebar } from "../components/layout/RightSidebar";
 import { qd } from "../lib/quickdraw";
 import { IntlProvider } from "../providers/IntlProvider";
 import { LayoutProvider } from "../providers/LayoutProvider";
@@ -44,13 +45,30 @@ function AppProviders({ children }: { readonly children: React.ReactNode }): Rea
 }
 
 let app: ApiTestApp;
+/** While true, every read of a live row fails on the server, as when its database is away. */
+let rowsFail = false;
 
 beforeAll(async () => {
   app = await startTestApp();
+  // each test that steps in between (holdCalls, refuseNextCall, ...) listens too
+  app.server.io.sockets.setMaxListeners(0);
+  app.server.io.on("connection", (socket) => {
+    socket.use(([event, , reply], next) => {
+      if (rowsFail && event === "qd:sub" && isAck(reply)) {
+        reply({ ok: false, e: { code: "INTERNAL", message: "The server failed" } });
+      } else {
+        next();
+      }
+    });
+  });
 });
 
 afterAll(async () => {
   await app.close();
+});
+
+beforeEach(() => {
+  rowsFail = false;
 });
 
 async function renderAs(userId: string, ui: React.ReactElement): Promise<QuickdrawRenderResult> {
@@ -79,9 +97,10 @@ function isAck(field: unknown): field is (answer: unknown) => void {
 /**
  * Holds every call of `method` the server receives until `release()`, as a
  * slow network would: what the client shows meanwhile is what a user sees
- * while the call is on its way.
+ * while the call is on its way. `held()` says how many arrived.
  */
-function holdCalls(method: string): { release: () => void } {
+function holdCalls(method: string): { release: () => void; held: () => number } {
+  let count = 0;
   let release = (): void => undefined;
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -90,6 +109,7 @@ function holdCalls(method: string): { release: () => void } {
     socket.use(([event, envelope], next) => {
       const named = envelopeOf(envelope)?.m;
       if (event === "qd:call" && named === method) {
+        count += 1;
         void held.then(() => {
           next();
         });
@@ -98,7 +118,7 @@ function holdCalls(method: string): { release: () => void } {
       }
     });
   });
-  return { release };
+  return { release, held: () => count };
 }
 
 /**
@@ -241,6 +261,49 @@ describe("the chat list (myChats)", () => {
     });
     await waitFor(() => {
       expect(listedTitles(view)).toEqual(["From Bo", "Older chat", "Newer chat"]);
+    });
+  });
+});
+
+describe("a new chat", () => {
+  /** Opens the dialog and types a title; its field. */
+  async function newChat(view: RenderResult, title: string): Promise<HTMLElement> {
+    fireEvent.click(await view.findByRole("button", { name: "New Chat" }));
+    const field = await view.findByRole("textbox", { name: "Chat Title" });
+    fireEvent.change(field, { target: { value: title } });
+    return field;
+  }
+
+  it("says so when the server made none, until the dialog closes", async () => {
+    const { ada } = await twoMembers();
+    refuseNextCall("createChat");
+    const view = await renderAs(ada, <ChatsPage />);
+    const field = await newChat(view, "Standup");
+    // the server refuses a longer one
+    expect(field.getAttribute("maxlength")).toBe("100");
+    fireEvent.click(view.getByRole("button", { name: "Create" }));
+    await view.findByText("Something went wrong. Try again.");
+
+    fireEvent.click(view.getByRole("button", { name: "Cancel" }));
+    await newChat(view, "Standup");
+    expect(view.queryByText("Something went wrong. Try again.")).toBeNull();
+  });
+
+  it("is one chat, also when Enter is pressed twice", async () => {
+    const { ada } = await twoMembers();
+    const network = holdCalls("createChat");
+    const view = await renderAs(ada, <ChatsPage />);
+    const field = await newChat(view, "Standup");
+    fireEvent.keyDown(field, { key: "Enter" });
+    // the dialog waits for the server
+    await view.findByRole("progressbar");
+    fireEvent.keyDown(field, { key: "Enter" });
+    // answered on the same socket: what the second Enter sent came before it
+    await qd.userService.getMe.call({});
+    expect(network.held()).toBe(1);
+    network.release();
+    await waitFor(() => {
+      expect(view.queryByRole("dialog")).toBeNull();
     });
   });
 });
@@ -504,7 +567,7 @@ describe("the chat sidebar", () => {
 
     const view = await renderAs(ada, <ChatSidebar chatId={chat.id} />);
     await view.findByText("Old title");
-    fireEvent.click(await view.findByRole("button", { name: "Chat Title" }));
+    fireEvent.click(await view.findByRole("button", { name: "Rename chat" }));
     const input = view.getByRole("textbox", { name: "Chat Title" });
     fireEvent.change(input, { target: { value: "New title" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -566,8 +629,60 @@ describe("the chat page", () => {
     const chat = await createTestChat({ title: "Private", members: [{ userId: bo }] });
     route.chatId = chat.id;
 
-    const view = await renderAs(ada, <ChatPage />);
+    const view = await renderAs(
+      ada,
+      <>
+        <ChatPage />
+        <RightSidebar />
+      </>,
+    );
     await view.findByText("This chat was deleted, or you are not a member of it");
+    // and no sidebar beside it, which could only fail too
+    expect(view.queryByText("Members")).toBeNull();
+  });
+
+  it("says that a chat did not load when the server fails, never that there is none", async () => {
+    const { ada } = await twoMembers();
+    const chat = await createTestChat({ title: "Standup", members: [{ userId: ada }] });
+    route.chatId = chat.id;
+    rowsFail = true;
+
+    const view = await renderAs(
+      ada,
+      <>
+        <ChatPage />
+        <RightSidebar />
+      </>,
+    );
+    expect((await view.findByRole("alert")).textContent).toContain("Couldn't load this chat");
+    expect(view.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(view.queryByText("Chat not found")).toBeNull();
+    expect(view.queryByText("Members")).toBeNull();
+  });
+
+  it("keeps an open chat when the server fails after a reconnect", async () => {
+    const { ada } = await twoMembers();
+    const chat = await createTestChat({ title: "Standup", members: [{ userId: ada }] });
+    route.chatId = chat.id;
+    /** The failure as the client holds it: the page has nothing to say about this one. */
+    function RowError(): React.ReactElement {
+      return <output>{qd.chatService.useEntity(chat.id).error?.code}</output>;
+    }
+    const view = await renderAs(
+      ada,
+      <>
+        <ChatPage />
+        <RowError />
+      </>,
+    );
+    await view.findByText("No messages yet. Start the conversation!");
+
+    await view.disconnect();
+    rowsFail = true;
+    await view.reconnect();
+    await view.findByText("INTERNAL");
+    expect(view.getByText("No messages yet. Start the conversation!")).toBeTruthy();
+    expect(view.queryByText("Chat not found")).toBeNull();
   });
 
   it("says the same for a chat deleted while the page was away (FORBIDDEN, not removed)", async () => {

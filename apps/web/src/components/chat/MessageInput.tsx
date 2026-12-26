@@ -4,6 +4,7 @@ import * as React from "react";
 import { Box, TextField, IconButton, CircularProgress } from "@mui/material";
 import SendIcon from "@mui/icons-material/Send";
 import { useTranslations } from "next-intl";
+import { isComposing } from "../../lib/keys";
 
 export interface MessageInputProps {
   /** Sends a message; the field clears at once (the list shows it as sending). */
@@ -30,7 +31,7 @@ export function MessageInput({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey && !isComposing(e)) {
       e.preventDefault();
       handleSend();
     }
@@ -59,6 +60,7 @@ export function MessageInput({
         onKeyDown={handleKeyDown}
         disabled={disabled}
         size="small"
+        slotProps={{ htmlInput: { "aria-label": t("label") } }}
       />
       <IconButton
         color="primary"
