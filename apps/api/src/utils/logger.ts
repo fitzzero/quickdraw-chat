@@ -19,6 +19,19 @@ const gcpSeverity = winston.format((info) => {
   return info;
 });
 
+// ── quickdraw-experimental:start ──
+/**
+ * quickdraw-5.0 finding: core warns of each call that takes longer than a second,
+ * whichever method it is. An agent waits at a board for up to 50 seconds on
+ * purpose, and then again. Nobody has to read of that.
+ */
+const withoutWaits = winston.format((info) => {
+  const { level, category, service, method } = info;
+  const isWait = service === "boardService" && method === "wait";
+  return level === "warn" && category === "quickdraw.call" && isWait ? false : info;
+});
+// ── quickdraw-experimental:end ──
+
 /** The logger's options, from the environment as it is now. */
 function loggerOptions(): winston.LoggerOptions {
   // MCP mode: every log to stderr, so stdout carries only the JSON-RPC
@@ -29,6 +42,9 @@ function loggerOptions(): winston.LoggerOptions {
   return {
     level: process.env.LOG_LEVEL ?? "info",
     format: combine(
+      // ── quickdraw-experimental:start ──
+      withoutWaits(),
+      // ── quickdraw-experimental:end ──
       timestamp({ format: "YYYY-MM-DD HH:mm:ss" }),
       process.env.NODE_ENV === "production"
         ? combine(gcpSeverity(), winston.format.json())

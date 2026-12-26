@@ -12,6 +12,8 @@ function sent(message: object): string {
 it.each([
   ["a text", '"Done:\\n  new \\"Save\\": button"', 'Done:\n  new "Save": button'],
   ["anything else", '{ "n": 1 }', '{ "n": 1 }'],
+  // as core will send a text one day
+  ["a text that is none in JSON", 'Done:\n  new "Save": button', 'Done:\n  new "Save": button'],
 ])("writes %s as it is", (_what, text, arrives) => {
   const answer = (one: string): object => ({
     jsonrpc: "2.0",

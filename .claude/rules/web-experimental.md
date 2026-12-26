@@ -89,13 +89,33 @@ so far (`boardService`) and no page.
 - **Two servers can have a board open, during a deploy.** Whoever finds the row
   written by the other one takes it, and does its own strokes again on it
   (`again.ts`). What can't be done again is in the log.
-- **An agent has no connection that stays.** It reads and writes text with
-  `read` and `change` (`agent.ts`), over HTTP and with a key for boards
-  (`auth.md`). Only agents may call them. The others see it for a minute after each
-  call, and one person has five of them at a board at most. Its lines are read
-  on the drawing as it was at the stroke that it has seen (`at`). The MCP
-  server's tools (`apps/api/src/board-tools.ts`) remember that, and bring the page
-  about the language with the first answer.
+- **An agent has no connection that stays** (`agents.ts`). It calls `read`,
+  `change`, `point`, `ask` and `wait` over HTTP, with a key for boards (`auth.md`),
+  and only agents may. The others see it for a minute after each call, and one
+  person has five of them at a board at most.
+- **Each call says up to which stroke the agent knows the board** (`at`), and each
+  answer tells what the others have done since. Its lines and addresses are read on
+  the drawing as it was then. The server keeps none of that, so an answer that gets
+  lost loses nothing. The MCP server's tools (`apps/api/src/board-tools.ts`)
+  remember it, and bring the page about the language with the first answer.
+- **`wait` answers when it's an agent's turn** (`listeners.ts`): a person has drawn or
+  said something, and everybody has rested for 2.5 seconds. A hand that draws,
+  carries or types isn't resting, until it hasn't moved for 30. Agents don't wake
+  each other. While one waits, nothing asks the database and nothing ticks. As long
+  as it has only looked at a board it doesn't wait there: it's its turn, and people
+  wait for it.
+- **A page says when its hand lets go,** with the next hand or with a stroke.
+  Otherwise the agents wait half a minute longer.
+- **What stands at the end of another answer, `wait` tells again,** because an agent
+  that is busy drawing passes over it. So the tools have two numbers for each board:
+  what the agent has seen, and what it has heard.
+- **An agent's question is a remark with `asks`.** It has one open at a time. Whoever
+  answers takes it away and leaves a remark with words, in one stroke. A question
+  whose box is gone isn't open any more, and nobody has answered it.
+- **`fits.ts` tells an agent what it can't see:** what sticks out, and words that
+  don't fit. quickdraw-ui does the layout, with the widths of one font.
 - **`board-page.ts` in the API's tests is a whole page without a picture,** on
-  the typed client. A test in which somebody waits for their turn takes it with
-  `takeATurn` (`board-turn.ts`). After real strokes the wait depends on the machine.
+  the typed client. A test in which somebody waits because they keep the server busy
+  takes their turn with `takeATurn` (`board-turn.ts`). After real strokes the wait
+  depends on the machine. An agent's own turn has a test with a clock that it moves
+  (`board-wait.int.test.ts`).

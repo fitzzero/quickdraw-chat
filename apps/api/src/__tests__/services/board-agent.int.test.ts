@@ -6,7 +6,7 @@ import express from "express";
 import { PROTOCOL_VERSION } from "@fitzzero/quickdraw-core";
 import { issueSession } from "@fitzzero/quickdraw-core/server/auth";
 import { createTestApp, type TestApp } from "@fitzzero/quickdraw-core/testing";
-import { writeText } from "@fitzzero/quickdraw-ui/bones";
+import { type Change, writeText } from "@fitzzero/quickdraw-ui/bones";
 import { resetDatabase, testDb, testPrisma } from "@project/db/testing";
 import { AGENT, contracts } from "@project/shared";
 import { io } from "socket.io-client";
@@ -18,10 +18,16 @@ import { services } from "../../services/index.js";
 import { registerPushRoutes } from "../../services/push-subscription/rest.js";
 import { createTestUser } from "../factories/user-factory.js";
 import { createTestAuth, TEST_JWT_SECRET, TEST_WEB_ORIGIN } from "../utils/auth.js";
+import { user } from "../utils/app.js";
 import { BoardPage } from "../utils/board-page.js";
 import { takeATurn } from "../utils/board-turn.js";
 
-const auth = createTestAuth();
+// as in index.ts
+const auth = createTestAuth({
+  onRevoke: (userId, sessionId) => {
+    if (sessionId === null) boards.sendAway(userId);
+  },
+});
 let app: TestApp<typeof services>;
 let boards: ReturnType<typeof createBoards>;
 const pages: BoardPage[] = [];
@@ -91,8 +97,8 @@ async function shop() {
 function agentOf(userId: string) {
   const access = { api: () => app.url, web: () => TEST_WEB_ORIGIN, key: () => keyOf(userId) };
   const tools = new Map(boardTools(access).map(({ name, handler }) => [name, handler]));
-  return async (name: string, input: object): Promise<string> =>
-    (await tools.get(name)?.({ arguments: input })) ?? "no such tool";
+  return async (name: string, input: object, signal?: AbortSignal): Promise<string> =>
+    (await tools.get(name)?.({ arguments: input, ...(signal && { signal }) })) ?? "no such tool";
 }
 
 /** A page of a person, that has the board. */
@@ -206,7 +212,7 @@ describe("a key for boards", () => {
       expect(turns).toHaveBeenCalled();
     });
     await testPrisma.session.deleteMany({ where: { provider: "board-key" } });
-    expect((await late).status).toBe(403);
+    expect((await late).status).toBe(401);
     expect(textOf(await pageAt(id, ada, "ada's"))).toBe("");
   });
 
@@ -264,6 +270,157 @@ describe("a key for boards", () => {
   });
 });
 
+describe("an agent that waits for its turn", () => {
+  /** Ben's page at the shop, and an agent of Ada's that has looked at the board and waits there. */
+  async function waiting() {
+    await boards.close();
+    boards = createBoards(testDb, { quiet: 100 });
+    const { id, ada, ben, cleo } = await shop();
+    const [page, tool] = [await pageAt(id, ben, "ben's"), agentOf(ada)];
+    await tool("board_wait", { board: id });
+    const session = new AbortController();
+    const answer = tool("board_wait", { board: id }, session.signal);
+    await vi.waitFor(() => {
+      expect(does(page)).toEqual(["waits"]);
+    });
+    return { id, ada, ben, cleo, page, tool, answer, session };
+  }
+  /** What the agents at the board do, as a page sees them. */
+  const does = (page: BoardPage) =>
+    [...page.hands.values()].filter(({ by }) => by.isAgent).map((hand) => hand.does);
+
+  it("answers once somebody has drawn, and hears who has answered its question", async () => {
+    const { id, page, tool, answer } = await waiting();
+    page.draw([{ do: "add", box: { name: "Home", kind: "screen" } }]);
+    expect(await answer).toBe(
+      "It's your turn.\nBen: new Home: screen, at the top level, first\n\nHere: Ben\n\nAs it is now:\nHome: screen",
+    );
+    const lines = 'add Home.Plant: row, 20 high\nadd Home.Plant.Name: title "Monstera"';
+    expect(await tool("board_change", { board: id, lines })).toBe(
+      [
+        "Done:",
+        "  new Plant: 20 high, row, in Home, first",
+        '  new Name: title "Monstera", in Plant, first',
+        "Doesn't fit:",
+        "  the words in Name are 18 too high: Plant is only 20 high",
+      ].join("\n"),
+    );
+    expect(await tool("board_point", { board: id, box: "Plant" })).toBe(
+      "Everybody sees you at Plant.",
+    );
+    const question = { board: id, box: "Plant", question: "Water it every day?" };
+    expect(await tool("board_point", question)).toContain("Your question stands at Plant");
+    await expect(tool("board_point", question)).rejects.toThrow(
+      "Your question at Plant is still open. Draw on, or wait for the answer.",
+    );
+    const next = tool("board_wait", { board: id });
+    const [asked] = await vi.waitFor(() => {
+      const notes = [...page.copy.notes.values()];
+      expect(notes).toMatchObject([{ asks: true, by: "Ada's agent" }]);
+      return notes;
+    });
+    page.draw([], {
+      notes: [
+        { id: asked?.id ?? "", says: null },
+        { id: "answer", on: "Home.Plant", says: "Once a week" },
+      ],
+    });
+    expect(await next).toContain(
+      'Ben: answers your question at Plant, "Water it every day?": "Once a week"',
+    );
+  });
+
+  it("doesn't wait as long as it has only looked, because then it's its turn", async () => {
+    const { id, ada } = await shop();
+    const [page, first, second] = [await pageAt(id, ada, "ada's"), agentOf(ada), agentOf(ada)];
+    await first("board_read", { board: id });
+    expect(await first("board_wait", { board: id })).toContain('turn.\nThe board "Shop"');
+    // this one has had its turn, and it's somebody else's now
+    await second("board_read", { board: id });
+    await second("board_change", { board: id, lines: HOME });
+    const ends = new AbortController();
+    const wait = expect(second("board_wait", { board: id }, ends.signal)).rejects.toThrow();
+    await vi.waitFor(() => {
+      expect(does(page)).toEqual(["looks", "waits"]);
+    });
+    ends.abort();
+    await wait;
+  });
+
+  it("hears in its next wait what came while it was drawing", async () => {
+    const { id, page, tool, answer } = await waiting();
+    const draws = async (change: Change): Promise<void> => {
+      page.draw([change]);
+      await vi.waitFor(() => {
+        expect(page.isDone).toBe(true);
+      });
+    };
+    await draws({ do: "add", box: { name: "Home", kind: "screen" } });
+    await answer;
+    await draws({ do: "add", into: "Home", box: { name: "Menu" } });
+    const lines = "add Home.Foot";
+    expect(await tool("board_change", { board: id, lines })).toMatch(
+      /Since you looked last:\n {2}Ben: new Menu, .+$/u,
+    );
+    expect(await tool("board_wait", { board: id })).toMatch(/turn\.\nBen: new Menu, .+\n\n/u);
+    await draws({ do: "rename", box: "Home.Menu", name: "List" });
+    expect(await tool("board_wait", { board: id })).toMatch(
+      /turn\.\nBen: Menu is now called List\n\n/u,
+    );
+  });
+
+  it("goes at once when its call or its session ends, and when its key is taken back", async () => {
+    const { id, ada, page, tool, answer, session } = await waiting();
+    const isGone = () =>
+      vi.waitFor(() => {
+        expect(does(page)).toEqual([undefined]);
+      });
+    session.abort();
+    await expect(answer).rejects.toThrow();
+    await isGone();
+
+    const next = expect(tool("board_wait", { board: id })).rejects.toThrow("key was taken back");
+    await vi.waitFor(() => {
+      expect(does(page)).toEqual(["waits"]);
+    });
+    const { token } = await issueSession(auth.keys, ada, { provider: "test" });
+    expect((await post("/auth/logout-all", token)).status).toBe(204);
+    await next;
+    await isGone();
+    await expect(tool("board_wait", { board: id })).rejects.toThrow("key was taken back");
+  });
+
+  it("hears nothing more once its person may not see the board, or its key is gone", async () => {
+    const { id, ada, ben, cleo, page } = await waiting();
+    const isWaiting = () =>
+      vi.waitFor(() => {
+        expect(does(page).at(-1)).toBe("waits");
+      });
+    const cleos = atBoards("wait", await keyOf(cleo), { id, agent: "a", at: 0 });
+    await vi.waitFor(() => {
+      expect(does(page)).toEqual(["waits", "waits"]);
+    });
+    await app.as(user(ada)).boardService.unshare({ id, userId: cleo });
+    expect((await cleos).status).toBe(403);
+
+    // Nobody tells the server what changes in the database itself. But it looks before it answers
+    const key = () =>
+      testPrisma.session.deleteMany({ where: { provider: "board-key", userId: ben } });
+    const level = () => testPrisma.board.update({ where: { id }, data: { acl: [] } });
+    const adas = await pageAt(id, ada, "ada's");
+    for (const [agent, takeAway, status] of [
+      ["b", key, 401],
+      ["c", level, 403],
+    ] as const) {
+      const bens = atBoards("wait", await keyOf(ben), { id, agent, at: adas.copy.n });
+      await isWaiting();
+      await takeAway();
+      adas.draw([{ do: "add", box: { name: `Page ${agent}`, kind: "screen" } }]);
+      expect([agent, (await bens).status]).toEqual([agent, status]);
+    }
+  });
+});
+
 describe("an agent at a board", () => {
   it("makes one, draws on it, and everybody there sees it at once", async () => {
     const { ada } = await shop();
@@ -288,7 +445,9 @@ describe("an agent at a board", () => {
     const { id, ada, ben } = await shop();
     const page = await pageAt(id, ben, "ben's");
     const [mine, other] = [agentOf(ada), agentOf(ada)];
-    await mine("board_change", { board: id, lines: `${HOME}\nadd Home.Menu\nadd Shop: screen` });
+    const boxes = "add Home.Menu\nadd Shop: screen\nadd Shop.Menu\nadd Cart: screen";
+    const arrows = "add Home.Menu -> Shop: opens\nadd Cart -> Home: closes";
+    await mine("board_change", { board: id, lines: `${HOME}\n${boxes}\n${arrows}` });
     await vi.waitFor(() => {
       expect(page.isDone && textOf(page).includes("Menu")).toBe(true);
     });
@@ -298,15 +457,16 @@ describe("an agent at a board", () => {
       // two agents of one person are two
       await other("board_read", { board: id });
       const says = await mine("board_read", { board: id });
-      expect(says).toContain("Here: Ben, Ada's agent\nBen has selected Menu");
+      expect(says).toContain("Here: Ben, Ada's agent\nBen has selected Home.Menu");
       expect(says).toContain('Remarks:\n  Ben at Home.Menu: "Is that all?"');
       expect(says).toContain("\n\nHome: screen, 390 x 844\n  Menu\n");
     });
-    const only = await mine("board_read", { board: id, page: "Shop" });
-    expect(only).toContain("\n\nShop: screen");
-    expect(only).not.toContain("844");
-    expect(await mine("board_read", { board: id, page: "Cart" })).toBe(
-      'There\'s no page "Cart". The pages are: Home, Shop',
+    // a page has the arrows that begin or end there, with addresses that are right on the whole board
+    expect(await mine("board_read", { board: id, page: "Shop" })).toMatch(
+      /, only its page Shop\n(?:.+\n)+\nShop: screen\n {2}Menu\n\nHome\.Menu -> Shop: opens$/u,
+    );
+    expect(await mine("board_read", { board: id, page: "Door" })).toBe(
+      'There\'s no page "Door". The pages are: Home, Shop, Cart',
     );
     // and Ben sees both of them
     await vi.waitFor(() => {

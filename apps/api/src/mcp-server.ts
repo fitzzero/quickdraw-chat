@@ -49,6 +49,14 @@ const { createGrantsLoader } = await import("./auth/grants.js");
 const { boardKeyFor } = await import("./auth/board-keys.js");
 const { allowedOriginsFromEnv, apiUrl, jwtSecretFromEnv } = await import("./auth/config.js");
 const { boardTools, plainText } = await import("./board-tools.js");
+
+// A session ends when its client closes stdin. Whatever still waits at a board
+// then waits for nobody. This has to hear of it before the server below, which
+// lets every call finish
+const session = new AbortController();
+process.stdin.once("end", () => {
+  session.abort();
+});
 // ── quickdraw-experimental:end ──
 
 /** The services whose methods are not tools. */
@@ -110,6 +118,7 @@ const registry = createMcpRegistry({
       // CLIENT_URL
       web: () => String(allowedOriginsFromEnv()[0]),
       key: () => boardKeyFor(process.env.MCP_USER_ID ?? "", prisma, jwtSecretFromEnv()),
+      session: session.signal,
     }),
     // ── quickdraw-experimental:end ──
   ],

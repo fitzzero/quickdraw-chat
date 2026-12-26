@@ -128,6 +128,8 @@ async function seed(): Promise<Fixture> {
     data: {
       title: "Owner's board",
       ownerId: owner.id,
+      n: 1,
+      drawing: "Home: screen\n",
       acl: [
         { userId: moderator.id, level: "Moderate" },
         { userId: member.id, level: "Read" },
@@ -217,6 +219,8 @@ describe("the access snapshot", () => {
           "boardService.share": { id: ref.row, userId: seeded.stranger, level: "Read" },
           "boardService.setLevel": { id: ref.row, userId: seeded.member, level: "Moderate" },
           "boardService.unshare": { id: ref.row, userId: seeded.member },
+          "boardService.point": { id: ref.row, agent: "a", box: "Home" },
+          "boardService.ask": { id: ref.row, agent: "a", box: "Home", question: "This one?" },
           // ── quickdraw-experimental:end ──
         };
         return given[`${ref.service}.${ref.method}`];
