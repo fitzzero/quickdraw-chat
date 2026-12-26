@@ -17,8 +17,11 @@ baking. This guide links to it rather than repeating it.
    ```bash
    ./scripts/init-fork.sh <your-project-name>
    git add -A && git commit -m 'chore: initialize from template' && git push
-   git push origin HEAD:dev   # the pull requests go there; skip it if dev exists
+   git push origin HEAD:dev   # the pull requests go there
    ```
+
+   Push to `dev` also if it exists: until then it has the template's names. If
+   git refuses, see [upgrades.md](upgrades.md#set-it-up-once).
 
    <!-- ── quickdraw-game:start ── -->
 

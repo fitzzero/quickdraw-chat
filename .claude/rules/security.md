@@ -117,7 +117,7 @@ closed) is the linked `quickdraw-access.md`.
   (`quickdraw-upgrade.yml`, which calls quickdraw's own workflow from its
   `main`, with write access and without secrets; a patch merges by itself on
   green CI), small updates of the other packages once a month
-  (`.github/dependabot.yml`). Majors and the chassis's tools come by hand
+  (`.github/dependabot.yml`). Their majors and the chassis's tools come by hand
   (`docs/upgrades.md`). Dependabot's security
   alerts don't cover bun: the daily audit below is the alarm.
 - **Dependency audit** (`bun run audit`, `scripts/audit.mjs`): `bun audit`

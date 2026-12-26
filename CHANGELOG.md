@@ -1,5 +1,30 @@
 # Changelog
 
+## A new app has a green CI, also without the game (2026-12-26)
+
+No migration. An app made with `--without-game` before this changes one line by
+hand, or both of its `test` jobs stay red: in `.github/workflows/ci.yml`, the
+step "Build shared packages" runs
+
+```yaml
+run: bunx turbo build --filter='./packages/*'
+```
+
+An app whose `dev` still has the template's names merges its `main` into it.
+
+### Fixed
+
+- **CI builds the packages that are there.** The step named `@project/bench`,
+  which `--without-game` deletes, and turbo stops at a package it can't find.
+- **`strip-game.mjs` stops when a file still names a package it deleted,** and
+  names the file.
+- **The first-day steps bring the renamed app to `dev` too, also if `dev`
+  exists.** They said to skip that, which left the template's names there. The
+  steps `init-fork.sh` prints now name `git remote set-url` before the push.
+- **`docs/upgrades.md` and `.github/dependabot.yml` say what really comes:**
+  quickdraw's major versions come as a pull request too, and the monthly pull
+  request can need a change to the code.
+
 ## Upgrades come by themselves (2026-12-26)
 
 No migration. Run `bun install`. A fork needs the branch `dev` and one GitHub
