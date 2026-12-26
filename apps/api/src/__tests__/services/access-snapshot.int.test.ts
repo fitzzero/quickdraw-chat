@@ -177,7 +177,6 @@ describe("the access snapshot", () => {
         const given: Readonly<Record<string, unknown>> = {
           "chatService.inviteUser": { id: ref.row, userId: seeded.stranger, level: "Read" },
           "chatService.removeUser": { id: ref.row, userId: seeded.member },
-          "chatService.adminCreate": { data: { title: "Created" } },
           "documentService.share": { id: ref.row, userId: seeded.stranger, level: "Read" },
           "documentService.setLevel": { id: ref.row, userId: seeded.member, level: "Moderate" },
           "documentService.unshare": { id: ref.row, userId: seeded.member },

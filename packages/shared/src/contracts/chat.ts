@@ -162,11 +162,22 @@ export const chatContract = defineContract("chatService", {
     }),
     // ── quickdraw-game:end ──
     // The admin screens: every chat, for holders of a service-wide Admin grant,
-    // who may rename one (its latest activity is messageService's to keep)
+    // who may rename one (its latest activity is messageService's to keep). No
+    // adminCreate: a chat needs a member, which no admin edit writes, or it is
+    // in nobody's list (createChat makes its caller the Admin)
     ...admin.contract({
       entity: chatSchema,
       sort: ["createdAt", "title", "lastMessageAt"],
       editable: ["title"],
+      expose: [
+        "adminList",
+        "adminGet",
+        "adminUpdate",
+        "adminDelete",
+        "adminMeta",
+        "adminSubscribers",
+        "adminReemit",
+      ],
     }),
   },
   collections: {

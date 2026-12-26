@@ -3,6 +3,7 @@
 import * as React from "react";
 import {
   Breadcrumbs as MuiBreadcrumbs,
+  Link as MuiLink,
   Typography,
   Menu,
   MenuItem,
@@ -20,8 +21,10 @@ import { useLayout } from "../../providers/LayoutProvider";
 const TRANSLATABLE_LABELS: Readonly<Record<string, string>> = {
   Home: "home",
   Chats: "chats",
-  Profile: "profile",
-  Account: "account",
+  // pages outside the main menu: their crumb is the word from the address
+  profile: "profile",
+  account: "account",
+  admin: "admin",
   // ── quickdraw-game:start ──
   Game: "game",
   "High Scores": "scores",
@@ -59,6 +62,22 @@ function BreadcrumbLink({ item, isLast, translateLabel }: BreadcrumbLinkProps): 
     );
   }
 
+  // A page above this one: a link, not one inside a button
+  if (!hasSiblings) {
+    return (
+      <MuiLink
+        component={Link}
+        href={item.href}
+        variant="body2"
+        color="text.secondary"
+        underline="hover"
+        sx={{ px: 1 }}
+      >
+        {translatedLabel}
+      </MuiLink>
+    );
+  }
+
   // Clickable with dropdown
   return (
     <>
@@ -75,20 +94,13 @@ function BreadcrumbLink({ item, isLast, translateLabel }: BreadcrumbLinkProps): 
         }}
       >
         <Typography
-          component={hasSiblings ? "span" : Link}
-          href={hasSiblings ? undefined : item.href}
+          component="span"
           variant="body2"
           color={isLast ? "text.primary" : "text.secondary"}
-          sx={{
-            textDecoration: "none",
-            "&:hover": { textDecoration: hasSiblings ? "none" : "underline" },
-          }}
         >
           {translatedLabel}
         </Typography>
-        {hasSiblings && (
-          <ExpandMoreIcon fontSize="small" sx={{ color: "text.secondary", fontSize: 18 }} />
-        )}
+        <ExpandMoreIcon fontSize="small" sx={{ color: "text.secondary", fontSize: 18 }} />
       </ButtonBase>
 
       {hasSiblings && (

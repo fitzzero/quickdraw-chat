@@ -31,7 +31,12 @@ function isSignedIn(userId: string | null): boolean {
   return userId !== null && userId !== "";
 }
 
-export function UserMenu(): React.ReactElement {
+interface UserMenuProps {
+  /** Called when a link of the menu is followed: a phone closes the drawer around it. */
+  onNavigate?: () => void;
+}
+
+export function UserMenu({ onNavigate }: UserMenuProps): React.ReactElement {
   const t = useTranslations("UserMenu");
   const tCommon = useTranslations("Common");
   const tAuth = useTranslations("Auth");
@@ -56,6 +61,11 @@ export function UserMenu(): React.ReactElement {
 
   const handleClose = () => {
     setAnchorEl(null);
+  };
+
+  const handleNavigate = () => {
+    handleClose();
+    onNavigate?.();
   };
 
   const handleSignOut = async (): Promise<void> => {
@@ -90,6 +100,7 @@ export function UserMenu(): React.ReactElement {
         <ButtonBase
           component={Link}
           href="/auth/login"
+          onClick={onNavigate}
           sx={{
             width: "100%",
             p: 1.5,
@@ -150,7 +161,7 @@ export function UserMenu(): React.ReactElement {
         }}
       >
         {hasAdminAccess && [
-          <MenuItem key="admin" component={Link} href="/admin" onClick={handleClose}>
+          <MenuItem key="admin" component={Link} href="/admin" onClick={handleNavigate}>
             <ListItemIcon>
               <AdminPanelSettingsIcon fontSize="small" />
             </ListItemIcon>
@@ -158,13 +169,13 @@ export function UserMenu(): React.ReactElement {
           </MenuItem>,
           <Divider key="admin-divider" />,
         ]}
-        <MenuItem component={Link} href="/profile" onClick={handleClose}>
+        <MenuItem component={Link} href="/profile" onClick={handleNavigate}>
           <ListItemIcon>
             <PersonIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText>{t("profile")}</ListItemText>
         </MenuItem>
-        <MenuItem component={Link} href="/account" onClick={handleClose}>
+        <MenuItem component={Link} href="/account" onClick={handleNavigate}>
           <ListItemIcon>
             <SettingsIcon fontSize="small" />
           </ListItemIcon>

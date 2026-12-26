@@ -46,6 +46,16 @@ export interface MessageListProps {
 const NOTHING_PENDING: ReadonlySet<string> = new Set();
 const NOTHING_FAILED: readonly FailedMessage[] = [];
 
+/** This close to its end, about one message, the list still shows the newest one. */
+const NEAR_END_PX = 80;
+
+/** When a message was sent: the time, and before it the day unless that is today. */
+function sentAt(iso: string): string {
+  const sent = new Date(iso);
+  const isToday = sent.toDateString() === new Date().toDateString();
+  return isToday ? sent.toLocaleTimeString() : sent.toLocaleString();
+}
+
 /** A message as it was typed: its line breaks stay, and a long address wraps inside the bubble. */
 function MessageText({ content }: { content: string }): React.ReactElement {
   return (
@@ -93,6 +103,44 @@ function FailedBubble({ failed }: { failed: FailedMessage }): React.ReactElement
   );
 }
 
+/**
+ * Keeps the newest message in view: the list scrolls to its end when another
+ * one becomes the newest (sent, or delivered), not when older ones are paged
+ * in. Whoever scrolled up to read stays there, unless the newest is their own.
+ */
+function useFollowNewest(
+  newest: string | undefined,
+  isMine: boolean,
+): {
+  listRef: React.RefObject<HTMLDivElement | null>;
+  handleScroll: (event: React.UIEvent<HTMLElement>) => void;
+} {
+  const listRef = React.useRef<HTMLDivElement>(null);
+  const following = React.useRef(true);
+  const lastTop = React.useRef(0);
+
+  // Only scrolling up ends the following. A smooth scroll on its way down
+  // isn't at the end either, and a second message that arrives meanwhile has
+  // to move it on
+  const handleScroll = ({ currentTarget: list }: React.UIEvent<HTMLElement>): void => {
+    const fromEnd = list.scrollHeight - list.clientHeight - list.scrollTop;
+    if (fromEnd <= NEAR_END_PX) following.current = true;
+    else if (list.scrollTop < lastTop.current) following.current = false;
+    lastTop.current = list.scrollTop;
+  };
+
+  React.useEffect(() => {
+    const list = listRef.current;
+    if (!list || newest === undefined || (!following.current && !isMine)) return;
+    following.current = true;
+    // The list itself, never scrollIntoView: that also scrolls every
+    // scrollable ancestor, and shifts the page behind an overlaid chat
+    list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
+  }, [newest, isMine]);
+
+  return { listRef, handleScroll };
+}
+
 export function MessageList({
   messages,
   pending = NOTHING_PENDING,
@@ -106,22 +154,12 @@ export function MessageList({
 }: MessageListProps): React.ReactElement {
   const t = useTranslations("MessageList");
   const tCommon = useTranslations("Common");
-  const listRef = React.useRef<HTMLDivElement>(null);
-
-  // Scroll the list container directly — scrollIntoView would also scroll
-  // every scrollable ancestor, which shifts the page behind an overlaid
-  // chat. Follow the conversation only when the *newest* message changes
-  // (a message sent, or delivered) — paging older history in at the top
-  // must not yank the scroll down.
-  const lastMessageId = messages.length > 0 ? messages[messages.length - 1]?.id : undefined;
-  const lastFailed = failed.length > 0 ? failed[failed.length - 1] : undefined;
-  const newest = lastFailed === undefined ? lastMessageId : `failed:${lastFailed.key}`;
-  React.useEffect(() => {
-    const list = listRef.current;
-    if (list && newest !== undefined && newest !== "") {
-      list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
-    }
-  }, [newest]);
+  const lastFailed = failed.at(-1);
+  const lastMessage = messages.at(-1);
+  const { listRef, handleScroll } = useFollowNewest(
+    lastFailed === undefined ? lastMessage?.id : `failed:${lastFailed.key}`,
+    lastFailed !== undefined || lastMessage?.userId === currentUserId,
+  );
 
   if (isLoading) {
     return (
@@ -154,7 +192,7 @@ export function MessageList({
   }
 
   return (
-    <Box ref={listRef} sx={{ flex: 1, overflow: "auto", p: 2 }}>
+    <Box ref={listRef} onScroll={handleScroll} sx={{ flex: 1, overflow: "auto", p: 2 }}>
       {hasMore && (
         <Box sx={{ display: "flex", justifyContent: "center", mb: 2 }}>
           <Button size="small" variant="outlined" onClick={onLoadOlder} disabled={isLoadingMore}>
@@ -221,7 +259,7 @@ export function MessageList({
                   color="text.secondary"
                   sx={{ display: "block", mt: 0.5 }}
                 >
-                  {isSending ? sendingStatus : new Date(message.createdAt).toLocaleTimeString()}
+                  {isSending ? sendingStatus : sentAt(message.createdAt)}
                 </Typography>
               </Paper>
             </Box>

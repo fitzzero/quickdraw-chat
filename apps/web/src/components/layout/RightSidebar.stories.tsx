@@ -24,7 +24,6 @@ const meta = {
   component: RightSidebar,
   parameters: { layout: "fullscreen" },
   decorators: [
-    withLayoutProvider,
     (Story) => (
       <DemoSidebarContent>
         <Box sx={{ display: "flex", justifyContent: "flex-end", height: "100vh" }}>
@@ -32,6 +31,8 @@ const meta = {
         </Box>
       </DemoSidebarContent>
     ),
+    // last: it goes around the others
+    withLayoutProvider,
   ],
 } satisfies Meta<typeof RightSidebar>;
 

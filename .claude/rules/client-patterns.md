@@ -116,7 +116,9 @@ how the web app uses it.
   `LoadFailed` (`components/feedback/`) in its place, with the read's
   `refresh` or `refetch` behind its "Try again". Ask for the `error` before
   saying that there is nothing: a failed `useCollection` hands back an empty
-  list with `isLoading` false.
+  list with `isLoading` false. A row that failed to load (`useEntity`) has no
+  way to ask again: its "Try again" reloads the page, and a row on the screen
+  stays there whatever a later read says (`app/chats/[chatId]/page.tsx`).
 
 <!-- ── quickdraw-game:start ── -->
 
@@ -184,6 +186,13 @@ telemetry to `window.QuickdrawBench`.
 - No raw strings in `Typography`, `Button` or a `Tooltip`'s `title`
   (lint-enforced): `useTranslations()` from next-intl with keys in
   `apps/web/src/messages/en.json`.
+- Every control has a name: its text or its label, or an `aria-label` where
+  it shows neither (an icon button, a field with a placeholder, a lone
+  switch). Screen readers say it, and browser tests find things by role and
+  name (`__tests__/names.test.tsx`). Never a link inside a button.
+- The key handler of a text field asks `isComposing(event)` (`lib/keys.ts`)
+  before it takes Enter or Escape: an input method (Japanese, Chinese,
+  Korean) uses both for the word it is composing.
 - MUI `sx` with theme tokens (`"text.primary"`, `"grey.800"`), never raw
   hex; the theme is `apps/web/src/theme/index.ts`.
   <!-- ── quickdraw-storybook:start ── -->

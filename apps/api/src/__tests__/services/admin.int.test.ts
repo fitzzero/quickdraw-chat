@@ -7,7 +7,7 @@
 
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { testPrisma } from "@project/db/testing";
-import { documentContract, messageContract } from "@project/shared";
+import { chatContract, documentContract, messageContract } from "@project/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestChat, createTestMessage } from "../factories/chat-factory.js";
 import { createTestUser } from "../factories/user-factory.js";
@@ -63,7 +63,7 @@ function editableOf(meta: {
 }
 
 describe("the admin screens' edit allowlists", () => {
-  it("chats: a rename, never the latest activity messageService keeps", async () => {
+  it("chats: a rename, never the latest activity messageService keeps; no create", async () => {
     const admin = await asAdmin();
     const owner = await createTestUser();
     const chat = await createTestChat({ members: [{ userId: owner.id }] });
@@ -79,18 +79,11 @@ describe("the admin screens' edit allowlists", () => {
         }),
       ),
     ).toBe("VALIDATION");
-    expect(
-      await codeOf(
-        admin.chatService.adminCreate({
-          // @ts-expect-error -- outside the contract's list: refused by the types, and by the input check from a caller without them
-          data: { title: "New", lastMessageAt: new Date(0).toISOString() },
-        }),
-      ),
-    ).toBe("VALIDATION");
     const row = await testPrisma.chat.findUniqueOrThrow({ where: { id: chat.id } });
     expect(row.title).toBe("Renamed");
     expect(row.lastMessageAt.getTime()).not.toBe(0);
-    expect(await testPrisma.chat.count({ where: { title: "New" } })).toBe(0);
+    // a chat needs a member, which no admin edit writes
+    expect(Object.keys(chatContract.methods)).not.toContain("adminCreate");
   });
 
   it("documents: the title and the content, never the owner; no create", async () => {

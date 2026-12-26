@@ -774,11 +774,6 @@ describe("ChatService access matrix", () => {
         { method: "adminList", input: {}, allow: ["chatAdmin", "agentAdmin"] },
         { method: "adminGet", input: { id: chatId }, allow: ["chatAdmin", "agentAdmin"] },
         {
-          method: "adminCreate",
-          input: { data: { title: "Made on the admin screens" } },
-          allow: ["chatAdmin", "agentAdmin"],
-        },
-        {
           method: "adminUpdate",
           input: { id: chatId, data: { title: "Renamed there" } },
           allow: ["chatAdmin", "agentAdmin"],

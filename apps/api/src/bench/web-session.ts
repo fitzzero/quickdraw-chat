@@ -140,8 +140,8 @@ async function startWebApp(): Promise<WebApp> {
     detached: true,
   });
   const onLine = (line: string): void => {
-    // Next marks its own failures with ⨯; the rest is the dev server's chatter
-    if (process.env.QD_TRACE === "1" || line.includes("⨯")) console.log(`  [web] ${line}`);
+    // Next starts a line with ⨯ for its own failures; the rest is the dev server's chatter
+    if (process.env.QD_TRACE === "1" || /^\S*⨯/.test(line)) console.log(`  [web] ${line}`);
   };
   // null without a pipe, and unset when the spawn failed before it made one
   const stdout: NodeJS.ReadableStream | null | undefined = child.stdout;

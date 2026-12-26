@@ -106,8 +106,9 @@ export function ChatWindow({ chatId }: ChatWindowProps): React.ReactElement {
 
   return (
     <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
-      {/* Messages */}
+      {/* Messages. Keyed: another chat starts at its own end */}
       <MessageList
+        key={chatId}
         messages={messages}
         pending={pending}
         checking={checking}
