@@ -76,7 +76,7 @@ The template shows both scope shapes end to end:
 - **Access on every row** — each method declares who may call it (`"authenticated"`, `{ entry: "Moderate" }`, a service-wide grant, ...) and each service a row policy, shown in all three shapes: an owner column (`pushService`), a JSON access list (`documentService`) and a membership table (`chatService`), plus public profiles (`everyone("Read")`). The same policy decides calls, subscriptions, collections and lists, and fails closed.
 - **Kits instead of boilerplate** — the read/write, sharing and admin kits implement documents entirely; every service gets a generic admin screen at `/admin` (grants included) for free.
 <!-- ── quickdraw-game:start ── -->
-- **A multiplayer game foundation** _(optional — carve it out in one command)_ — a TypeScript client in the page (the shared netcode core under a PixiJS renderer), a 20 Hz input channel gated on the world's room, a volatile snapshot stream, client-side prediction + reconciliation, snapshot interpolation, server-side NPCs, guest play, live leaderboards, party worlds a player's browser hosts over peer links, and React overlays driving the same typed API as the game client.
+- **A multiplayer game foundation** _(optional — carve it out in one command)_ — a TypeScript client in the page (the shared netcode core under a PixiJS renderer), a 40 Hz input channel gated on the world's room, a volatile snapshot stream, client-side prediction + reconciliation, snapshot interpolation, server-side NPCs, guest play, live leaderboards, party worlds a player's browser hosts over peer links, and React overlays driving the same typed API as the game client.
 <!-- ── quickdraw-game:end ── -->
 - **Auth, all of it** — quickdraw's auth routes kit over the app's `Session` table: Google, Discord and GitHub OAuth, revocable sessions in an httpOnly cookie, a **mock OAuth** provider for zero-credential local dev, and development credentials for tools. Development sign-in refuses to run in production.
 <!-- ── quickdraw-game:start ── -->
@@ -124,7 +124,17 @@ cd my-new-project
 #          [--without-storybook]
 # ── quickdraw-storybook:end ──
 
-# 3. Start developing
+# 3. Push it to a repository of your own, and to the branch `dev` there, also
+#    if that exists: pull requests and upgrades go into it
+#    (if git refuses the second push: docs/upgrades.md)
+git remote set-url origin <your-repository>  # not after "Use this template"
+git add -A && git commit -m 'chore: initialize from template'
+git push origin main && git push origin main:dev
+
+# 4. On GitHub: Settings → Actions → General → Workflow permissions, turn on
+#    "Allow GitHub Actions to create and approve pull requests"
+
+# 5. Start developing
 docker-compose up -d
 bun run db:generate && bun run db:migrate && bun run db:seed
 bun run dev
@@ -132,6 +142,13 @@ bun run dev
 
 The script only rewrites app identity — framework references
 (`@fitzzero/quickdraw-core`, `QuickdrawProvider`, …) are untouched.
+
+**Upgrades come by themselves:** each day a workflow of quickdraw's own, from
+the `main` of its repository, looks for a new quickdraw version. It has write
+access to your repository, opens the upgrade as a pull request into `dev`, and
+merges a patch release by itself on green CI. Steps 3 and 4 are for it.
+[docs/upgrades.md](docs/upgrades.md) says what else comes, and how to turn it
+off.
 
 **Staying aligned:** [docs/template-chassis.md](docs/template-chassis.md)
 is the sync checklist for a fork: the command that compares it with the
@@ -164,9 +181,10 @@ you), initialize it manually:
 git clone <your-new-repo> && cd <your-new-repo>
 ./scripts/init-fork.sh <your-project-name>
 git add -A && git commit -m 'chore: initialize from template' && git push
+git push origin HEAD:dev  # the pull requests go there; also if dev exists, it has the old names
 ```
 
-Then follow the Quick Start above. Your Conveyor board works against the repo
+Turn on the GitHub setting of step 4 above, then follow the Quick Start. Your Conveyor board works against the repo
 either way — the rename just fixes package/database/display names.
 
 **What's already configured:** strict linting (quickdraw-lint's template
@@ -220,7 +238,7 @@ vs configured, plus a minimal shape illustration of the workflow.
 │   ├── bench/            # Netcode benchmark scenarios + scoring
 <!-- ── quickdraw-game:end ── -->
 │   └── shared/           # Contracts (one per service) and named types
-├── docs/                 # API reference (generated), deployment, PWA, Conveyor guides
+├── docs/                 # API reference (generated), what is slow (observability.md), upgrades, PWA, Conveyor guides
 ├── .claude/              # Claude Code rules + hooks; quickdraw's rules and skills (linked)
 ├── .devcontainer/conveyor/ # Conveyor agent devcontainer (codespace-ready)
 └── .github/workflows/    # ci.yml, parameterized deploy.yml, conveyor-prebake.yml
@@ -315,7 +333,8 @@ bun run lint          # oxlint across all packages, with type information (quick
 bun run lint:fix      # Fix lint issues (review the diff: a fix is a change like any other)
 bun run format        # oxfmt auto-format
 bun run format:check  # Check formatting
-bun run check         # lint + typecheck
+bun run check         # formatting, skill links, lint and typecheck
+bun run check:ci      # Everything CI's lint job runs: check, knip and docs:check
 bun run knip          # Unused files, exports and dependencies (knip.json)
 
 # Testing

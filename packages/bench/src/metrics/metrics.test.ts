@@ -239,10 +239,10 @@ describe("computeInputQueue", () => {
 });
 
 describe("computeSmoothness", () => {
-  it("counts the corrections of a whole movement step a minute", () => {
+  it("counts the corrections of 8 px or more a minute", () => {
     const server = makeServerTrace();
     const client = makeClientTrace("c1", 0);
-    // the window is the server's 5 s: six corrections, three of them a step or more
+    // the window is the server's 5 s: six corrections, three of them 8 px or more
     client.corrections = [0.3, 4.4, STEP_CORRECTION_PX - 0.01, STEP_CORRECTION_PX, 9, 16].map(
       (magnitudePx, i) => ({
         tWall: 1100 + i * 500,
@@ -322,6 +322,29 @@ describe("headlineMetrics", () => {
       meta,
     );
     expect(headlineMetrics(bare)).not.toHaveProperty(["food.mismatchAtEnd"]);
+  });
+
+  it("leaves each client's own snake out of the fidelity averages", () => {
+    const card = computeScorecard(
+      { server: makeServerTrace(), clients: [makeClientTrace("a", 0), makeClientTrace("b", 0)] },
+      scenario,
+      meta,
+    );
+    const drawn = (renderLatencyMs: number, shapePx: number) => ({
+      renderLatencyMs,
+      shapeErrorPx: flat(shapePx),
+    });
+    for (const [id, other] of [
+      ["a", "b"],
+      ["b", "a"],
+    ] as const) {
+      const report = card.clients[id];
+      if (report === undefined) throw new Error(`no report for ${id}`);
+      report.perEntity = { [id]: drawn(0, 17), [other]: drawn(60, 0.7) };
+    }
+    const metrics = headlineMetrics(card);
+    expect(metrics["fidelity.shapeErrorPx.p95"]).toBeCloseTo(0.7, 5);
+    expect(metrics["fidelity.renderLatencyMs"]).toBeCloseTo(60, 5);
   });
 
   it("fails a card whose ack parted from the steps, and headlines the worst client's step corrections", () => {

@@ -76,4 +76,5 @@ picker, plus Google, Discord or GitHub only where their credentials are set.
   provider verifies every address it signs in).
 - `SERVICE_DEFAULT_ACCESS`: grants every signed-in user starts with, under
   their own (format `serviceName:Level,...`; `.env.infra` gives
-  `userService:Read`).
+  `userService:Read`). Under any `NODE_ENV` but development and test, a level
+  above `Read` refuses to boot (`defaultAccessProblem` in `config.ts`).

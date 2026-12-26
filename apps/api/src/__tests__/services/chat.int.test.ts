@@ -224,6 +224,24 @@ describe("ChatService", () => {
     ).toBe("VALIDATION");
     expect(await testPrisma.chat.count()).toBe(before);
   });
+
+  it("takes 100 members in a new chat, and answers VALIDATION for 101 and writes nothing", async () => {
+    // Real users: an unknown one answers VALIDATION too, whatever the list's length
+    const invited = await testPrisma.user.createManyAndReturn({
+      data: Array.from({ length: 101 }, (_, i) => ({ email: `crowd-${i}@test.com` })),
+      select: { id: true },
+    });
+    const members = invited.map(({ id }) => ({ userId: id, level: "Read" as const }));
+    const { chatService: chats } = as(users.regular.id);
+    const before = await testPrisma.chat.count();
+
+    expect(await codeOf(chats.createChat({ title: "Too many", members }))).toBe("VALIDATION");
+    expect(await testPrisma.chat.count()).toBe(before);
+
+    const chat = await chats.createChat({ title: "Full", members: members.slice(0, 100) });
+    // the 100 and the chat's creator
+    expect(await testPrisma.chatMember.count({ where: { chatId: chat.id } })).toBe(101);
+  });
 });
 
 describe("ChatService live updates", () => {

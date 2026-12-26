@@ -18,6 +18,8 @@ const MAX_SAMPLE_GAP_MS = 100;
 /** Mask window around a death/appearance (asymmetric: interp delay renders late). */
 const MASK_BEFORE_MS = 250;
 const MASK_AFTER_MS = 700;
+/** A snake's speed changed when it moved this much faster or slower than the tick before (a boost is 140). */
+const SPEED_CHANGE_PX_PER_S = 60;
 /** Metric grid frequency. */
 export const GRID_HZ = 60;
 
@@ -105,19 +107,30 @@ export function sampleTrack(
   };
 }
 
+/** Moments of an entity, and whether a time falls near one. */
+class MomentMask {
+  private readonly moments = new Map<string, number[]>();
+
+  public add(id: string, t: number): void {
+    const list = this.moments.get(id);
+    if (list) list.push(t);
+    else this.moments.set(id, [t]);
+  }
+
+  public covers(id: string, t: number): boolean {
+    const list = this.moments.get(id) ?? [];
+    return list.some((at) => t >= at - MASK_BEFORE_MS && t <= at + MASK_AFTER_MS);
+  }
+}
+
 /**
  * Per-entity discontinuity mask: true when `t` falls near a death or a
  * (re)appearance of the entity in the authoritative record.
  */
 export function buildDiscontinuityMask(server: ServerTrace): (id: string, t: number) => boolean {
-  const events = new Map<string, number[]>();
-  const push = (id: string, t: number) => {
-    let list = events.get(id);
-    if (!list) events.set(id, (list = []));
-    list.push(t);
-  };
+  const mask = new MomentMask();
 
-  for (const death of server.deaths) push(death.id, death.tWall);
+  for (const death of server.deaths) mask.add(death.id, death.tWall);
 
   let previous = new Set<string>();
   for (const tick of server.ticks) {
@@ -125,14 +138,36 @@ export function buildDiscontinuityMask(server: ServerTrace): (id: string, t: num
     for (const p of tick.players) {
       current.add(p.id);
       // First tick an id is present after absence = appearance/respawn
-      if (!previous.has(p.id)) push(p.id, tick.tWall);
+      if (!previous.has(p.id)) mask.add(p.id, tick.tWall);
     }
     previous = current;
   }
 
-  return (id, t) => {
-    const list = events.get(id);
-    if (!list) return false;
-    return list.some((e) => t >= e - MASK_BEFORE_MS && t <= e + MASK_AFTER_MS);
-  };
+  return (id, t) => mask.covers(id, t);
+}
+
+/**
+ * Per-entity mask of the moments its speed changes on the server: a boost
+ * starts or stops, a backlog of input is caught up. The change is the
+ * world's, not the client's drawing of it.
+ */
+export function buildSpeedChangeMask(server: ServerTrace): (id: string, t: number) => boolean {
+  const mask = new MomentMask();
+  const first = server.ticks.at(0);
+  const last = server.ticks.at(-1);
+  if (first === undefined || last === undefined || last.tick === first.tick) return () => false;
+  const tickS = (last.tWall - first.tWall) / (last.tick - first.tick) / 1000;
+
+  const before = new Map<string, { tick: number; x: number; y: number; speed?: number }>();
+  for (const { tick, tWall, players } of server.ticks) {
+    for (const { id, x, y } of players) {
+      const prev = before.get(id);
+      const speed = prev && Math.hypot(x - prev.x, y - prev.y) / ((tick - prev.tick) * tickS);
+      if (Math.abs((speed ?? 0) - (prev?.speed ?? speed ?? 0)) > SPEED_CHANGE_PX_PER_S) {
+        mask.add(id, tWall);
+      }
+      before.set(id, { tick, x, y, ...(speed === undefined ? {} : { speed }) });
+    }
+  }
+  return (id, t) => mask.covers(id, t);
 }

@@ -29,10 +29,13 @@ function bootstrapAdminEmails(): Set<string> {
 /**
  * Parse SERVICE_DEFAULT_ACCESS ("serviceName:Level,serviceName:Level", e.g.
  * "userService:Read") into the grants every signed-in user starts with.
+ * `defaultAccessProblem` (config.ts) reads it too, at boot.
  */
-function defaultServiceAccess(): Record<string, AccessLevel> {
+export function defaultServiceAccess(
+  env: NodeJS.ProcessEnv = process.env,
+): Record<string, AccessLevel> {
   const defaults: Record<string, AccessLevel> = {};
-  for (const entry of (process.env.SERVICE_DEFAULT_ACCESS ?? "").split(",")) {
+  for (const entry of (env.SERVICE_DEFAULT_ACCESS ?? "").split(",")) {
     const [service, level] = entry.trim().split(":");
     if (service && isAccessLevel(level)) {
       defaults[service] = level;

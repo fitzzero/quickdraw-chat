@@ -104,6 +104,7 @@ export function printSummary(card: Scorecard): string {
     }
     for (const line of ownLines(id, c)) push(line);
   }
+  for (const line of remotesLines(card)) push(line);
   push("");
   push(
     `  Server: tick p95 ${num(card.server.tickDurMs.p95, 2)}ms, ` +
@@ -130,6 +131,22 @@ export function printSummary(card: Scorecard): string {
     );
   }
   return lines.join("\n");
+}
+
+/** What each client shows of the others, its own snake left out; nothing on a card from before it. */
+function remotesLines(card: Scorecard): string[] {
+  const rows = Object.entries(card.clients).flatMap(([id, { remotes }]) => {
+    if (remotes === undefined) return [];
+    const { n, p50, p95 } = remotes.turnLagMs;
+    // a run without a turn has no turn lag, not one of 0 ms
+    const turn = (lagMs: number): string => pad(measured(n === 0 ? null : lagMs, 0));
+    return [
+      `    ${id.padEnd(20)} ${pad(num(remotes.lagMs, 0))} ${turn(p50)} ${turn(p95)} ` +
+        `${pad(num(remotes.shapeErrorP95Px, 2))} ${pad(num(remotes.jerkRms, 0))}`,
+    ];
+  });
+  if (rows.length === 0) return rows;
+  return ["", "  The other snakes         lag ms turn p50 turn p95 shape p95  jerkRMS", ...rows];
 }
 
 /** A client's lines about its own snake: prediction, input phase, food. */

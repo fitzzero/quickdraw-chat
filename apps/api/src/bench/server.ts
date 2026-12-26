@@ -132,6 +132,8 @@ export async function startBenchServer(
     logger: silentLogger,
     cors: { origin, credentials: true },
     auth: auth.server,
+    // as the API counts its calls (index.ts), so the bench measures that too
+    callStats: { top: 200 },
     // a party is host mode, which runs over peer links (the session checks' party)
     peers: true,
   });

@@ -10,8 +10,8 @@
  *
  * The render loop targets 60Hz like a browser; ACTUAL frame times are
  * recorded, so timer wobble shows up in the data instead of being assumed
- * away. The remote interpolator's per-frame nudge is frame-rate dependent —
- * effectiveFps in the scorecard guards against a bot loop that fell behind.
+ * away. The jerk is taken between two frames, so it depends on the frame
+ * rate: effectiveFps in the scorecard shows a bot loop that fell behind.
  */
 
 import type { ClientTrace, Scenario } from "@project/bench";
@@ -191,7 +191,7 @@ export class BotClient {
 
   // ── What the trace records ──────────────────────────────────────────────
 
-  /** One message left: the step's frame last, with up to three unacknowledged ones before it. */
+  /** One message left: the newest step's frame last, with unacknowledged ones before it. */
   private onInputSent(frames: GameInput[], tSent: number): void {
     const frame = frames.at(-1);
     if (!frame) return;

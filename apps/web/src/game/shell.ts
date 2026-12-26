@@ -2,8 +2,8 @@
  * The web game client's shell: the shared GameClientCore (the netcode the
  * bench bots run too) driven by one requestAnimationFrame loop, with the
  * page's input and a renderer behind the GameRenderer boundary. Per display
- * frame: the core steps the local predictor on its own 20 Hz accumulator
- * (sending each step's input), advances the clocks and renders every remote
+ * frame: the core steps the local predictor on its own 40 Hz accumulator
+ * (sending the newest input), advances the clocks and renders every remote
  * at the render tick; the shell points the camera (the local head, or the
  * spectate target) and hands the frame to the renderer. No fixed-rate
  * physics timer anywhere: the local snake moves at the display's rate.

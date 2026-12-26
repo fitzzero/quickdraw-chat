@@ -107,6 +107,10 @@ how the web app uses it.
   (`authProviders(AUTH_ROUTES)` under a plain TanStack `useQuery`: no
   quickdraw method serves it), each by the `name` the API gives it, never
   ones a `NEXT_PUBLIC_*` flag names.
+- **A phone's layout** is CSS: what differs by screen in how a page looks
+  goes in `sx` breakpoints (`display: { xs: "none", md: "block" }`), which
+  are right in the first frame; `useIsMobile()` decides behavior only, since
+  the server's HTML always holds its answer for a desk.
 - **Errors** shown to people: `useErrorText()` maps a `QuickdrawError`'s
   code to a translated message.
 
@@ -123,7 +127,7 @@ not an engine embed, in three layers:
   run the same core, so what the bench measures is the client the page runs.
 - **The shell** (`shell.ts`, `input.ts`, `bench.ts`) owns one
   `requestAnimationFrame` loop. Each display frame the core steps the local
-  predictor on its own 20 Hz accumulator (sending each step's input) and
+  predictor on its own 40 Hz accumulator (sending the newest input) and
   renders every remote at the render tick; the shell points the camera (the
   local head, or the spectate camera's target) and hands the frame to the
   renderer. No fixed-rate physics timer: the local snake moves at the

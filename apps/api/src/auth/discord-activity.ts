@@ -82,6 +82,9 @@ export interface DiscordActivityDeps {
   fetchDiscordUser?: (accessToken: string) => Promise<DiscordUser>;
 }
 
+/** How long Discord has to answer each request, its body included, before the sign-in fails. */
+const DISCORD_TIMEOUT_MS = 10_000;
+
 async function defaultExchangeCode(code: string): Promise<OAuthTokenResponse> {
   const response = await fetch("https://discord.com/api/oauth2/token", {
     method: "POST",
@@ -92,6 +95,7 @@ async function defaultExchangeCode(code: string): Promise<OAuthTokenResponse> {
       grant_type: "authorization_code",
       code,
     }),
+    signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS),
   });
   if (!response.ok) {
     throw new Error(`Discord token exchange failed (${response.status})`);
@@ -102,6 +106,7 @@ async function defaultExchangeCode(code: string): Promise<OAuthTokenResponse> {
 async function defaultFetchDiscordUser(accessToken: string): Promise<DiscordUser> {
   const response = await fetch("https://discord.com/api/users/@me", {
     headers: { Authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS),
   });
   if (!response.ok) {
     throw new Error(`Discord user fetch failed (${response.status})`);
@@ -165,6 +170,7 @@ export function registerDiscordActivityRoutes(app: Express, deps: DiscordActivit
         // The Activity signs in with the body's token (its socket's
         // auth.token): no cookie, which its page never uses
         // (quickdraw's guide since 5.0.0-rc.6 sets none here either)
+        res.set("Cache-Control", "no-store");
         res.json({ token });
       } catch (error) {
         logger.warn("Discord Activity auth failed", {

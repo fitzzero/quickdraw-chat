@@ -1,0 +1,13 @@
+name: Quickdraw upgrade
+on:
+  schedule: [{ cron: "17 9 * * *" }]
+  workflow_dispatch:
+    inputs:
+      to: { description: "latest or a version", default: latest }
+jobs:
+  upgrade:
+    permissions: { contents: write, pull-requests: write, actions: write }
+    uses: fitzzero/quickdraw/.github/workflows/upgrade-app.yml@main
+    with:
+      to: ${{ inputs.to || 'latest' }}
+      merge-patches: true

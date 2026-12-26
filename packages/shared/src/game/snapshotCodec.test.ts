@@ -245,8 +245,9 @@ describe("snapshotCodec", () => {
     decoder.decode(tick(snapshot(2, ["a", "b"])));
     decoder.decode(tick(snapshot(3, ["a"])));
     seed(snapshot(3, ["a", "c"])); // c takes b's index
-    for (let t = 4; t <= 9; t++) tick(snapshot(t, ["a", "c"])); // lost: all six
-    const after = decoder.decode(tick(snapshot(10, ["a", "c"])));
+    const next = 4 + GAME_FOOD_WINDOW;
+    for (let t = 4; t < next; t++) tick(snapshot(t, ["a", "c"])); // lost: the whole window
+    const after = decoder.decode(tick(snapshot(next, ["a", "c"])));
     // b's name must not stand for c
     expect(after.players.map((p) => p.id)).not.toContain("b");
     expect(decoder.needsKeyframe).toBe(true);
@@ -258,8 +259,9 @@ describe("snapshotCodec", () => {
     const decoder = new SnapshotDecoder();
     decoder.decode(seed(snapshot(1, ["a", "b"])));
     tick(snapshot(2, ["a"])); // lost: b leaves
-    for (let t = 3; t <= 8; t++) tick(snapshot(t, ["a", "c"])); // lost: c takes b's index
-    const after = decoder.decode(tick(snapshot(9, ["a", "c"])));
+    const next = 3 + GAME_FOOD_WINDOW;
+    for (let t = 3; t < next; t++) tick(snapshot(t, ["a", "c"])); // lost: c takes b's index
+    const after = decoder.decode(tick(snapshot(next, ["a", "c"])));
     expect(after.players.map((p) => p.id)).not.toContain("b");
     expect(decoder.needsKeyframe).toBe(true);
   });
@@ -271,12 +273,13 @@ describe("snapshotCodec", () => {
     tick(snapshot(3, ["a", "b"]));
     const old = seed(snapshot(3, ["a", "b"])); // a subscription's seed, handled late
     tick(snapshot(4, ["a", "c"])); // b leaves, c takes b's index
-    for (let t = 5; t <= 9; t++) tick(snapshot(t, ["a", "c"]));
+    const newest = 4 + GAME_FOOD_WINDOW;
+    for (let t = 5; t < newest; t++) tick(snapshot(t, ["a", "c"]));
     const decoder = new SnapshotDecoder();
     // a client may handle the seed after the items that came with it
-    decoder.decode(tick(snapshot(10, ["a", "c"])));
+    decoder.decode(tick(snapshot(newest, ["a", "c"])));
     decoder.decode(old);
-    const next = decoder.decode(tick(snapshot(11, ["a", "c"])));
+    const next = decoder.decode(tick(snapshot(newest + 1, ["a", "c"])));
     expect(next.players.map((p) => p.id)).not.toContain("b");
     expect(decoder.needsKeyframe).toBe(true);
   });
@@ -325,8 +328,9 @@ describe("snapshotCodec", () => {
     expect(names(decoder.decode(second.tick(snapshot(8, ["x", "y"]))))).toEqual(["x", "y"]);
     // and a gap there that hides an introduction forgets
     second.tick(snapshot(9, ["x"])); // lost: y leaves
-    for (let t = 10; t <= 15; t++) second.tick(snapshot(t, ["x", "z"])); // lost: z takes y's index
-    const after = decoder.decode(second.tick(snapshot(16, ["x", "z"])));
+    const next = 10 + GAME_FOOD_WINDOW;
+    for (let t = 10; t < next; t++) second.tick(snapshot(t, ["x", "z"])); // lost: z takes y's index
+    const after = decoder.decode(second.tick(snapshot(next, ["x", "z"])));
     expect(after.players.map((p) => p.id)).not.toContain("y");
     expect(decoder.needsKeyframe).toBe(true);
   });
@@ -338,18 +342,18 @@ describe("snapshotCodec", () => {
       encoder.encode({ tick, players: snapshot(tick, ids).players, ...(food ? { food } : {}) })
         .length;
     // past the window, nothing introduced
-    for (let t = 2; t < 8; t++) plain(t, ["a", "b", "c"]);
-    const three = plain(8, ["a", "b", "c"]);
+    const past = 2 + GAME_FOOD_WINDOW;
+    for (let t = 2; t < past; t++) plain(t, ["a", "b", "c"]);
+    const three = plain(past, ["a", "b", "c"]);
     expect(three).toBe(10 + 2 + 2 + 1 + 3 * SNAPSHOT_PLAYER_BYTES);
     const spawned = (k: number): WorldSnapshot["food"] => [
       {
-        tick: 9,
+        tick: past + 1,
         spawned: Array.from({ length: k }, (_, i) => ({ id: `f${i}`, x: i, y: i, v: 1 })),
       },
     ];
-    expect(plain(9, ["a", "b", "c"], spawned(4)) - plain(10, ["a", "b", "c"], spawned(1))).toBe(
-      3 * SNAPSHOT_SPAWNED_BYTES,
-    );
+    const four = plain(past + 1, ["a", "b", "c"], spawned(4));
+    expect(four - plain(past + 2, ["a", "b", "c"], spawned(1))).toBe(3 * SNAPSHOT_SPAWNED_BYTES);
   });
 
   it("asks for no keyframe before its first one, which is on its way", () => {

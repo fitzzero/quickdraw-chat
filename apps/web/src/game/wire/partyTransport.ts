@@ -19,7 +19,7 @@
  * framing, which an app must never hand-write: the React hooks, and
  * 5.1.4's `holdStream`, which needs a live store of its own connection
  * (`liveStoreOf` throws on the provider's, the socket the party's room
- * holds); no channel has a React-free send. So the 20 Hz feed crosses a
+ * holds); no channel has a React-free send. So the 40 Hz feed crosses a
  * React component; and a stream has no refresh, so a keyframe ask is the
  * bridge's to serve (PartyWire).
  * The quickdraw card

@@ -194,6 +194,8 @@ export default function AdminLayout({ children }: AdminLayoutProps): React.React
         <Drawer
           variant="permanent"
           sx={{
+            // as in LeftSidebar: right before the script knows the width
+            display: { xs: "none", md: "block" },
             width: DRAWER_WIDTH,
             flexShrink: 0,
             "& .MuiDrawer-paper": {

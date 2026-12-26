@@ -37,24 +37,24 @@ export function AppBar(): React.ReactElement {
         borderBottom: 1,
         borderColor: "divider",
         // On desktop, offset by left drawer width
-        width: isMobile ? "100%" : `calc(100% - ${LEFT_DRAWER_WIDTH}px)`,
-        ml: isMobile ? 0 : `${LEFT_DRAWER_WIDTH}px`,
+        width: { xs: "100%", md: `calc(100% - ${LEFT_DRAWER_WIDTH}px)` },
+        ml: { xs: 0, md: `${LEFT_DRAWER_WIDTH}px` },
       }}
     >
       <Toolbar sx={{ minHeight: APP_BAR_HEIGHT, gap: 1 }}>
         {/* Mobile: Hamburger menu */}
-        {isMobile && (
-          <IconButton edge="start" onClick={handleOpenLeftDrawer} sx={{ mr: 1 }}>
-            <MenuIcon />
-          </IconButton>
-        )}
+        <IconButton
+          edge="start"
+          onClick={handleOpenLeftDrawer}
+          sx={{ mr: 1, display: { md: "none" } }}
+        >
+          <MenuIcon />
+        </IconButton>
 
         {/* Mobile: App logo */}
-        {isMobile && (
-          <Box sx={{ display: "flex", alignItems: "center", mr: 1 }}>
-            <Logo size={28} />
-          </Box>
-        )}
+        <Box sx={{ display: { xs: "flex", md: "none" }, alignItems: "center", mr: 1 }}>
+          <Logo size={28} />
+        </Box>
 
         {/* Breadcrumbs */}
         <Box sx={{ flex: 1 }}>

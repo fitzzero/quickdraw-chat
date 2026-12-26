@@ -7,7 +7,7 @@
       "dependsOn": ["^build"],
       "inputs": ["src/**", "package.json", "tsconfig.json"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"],
-      "env": ["NEXT_PUBLIC_*"]
+      "env": ["NEXT_PUBLIC_*", "NODE_ENV"]
     },
     "@project/web#build": {
       "dependsOn": ["^build"],
@@ -20,7 +20,7 @@
         "public/**"
       ],
       "outputs": [".next/**", "!.next/cache/**"],
-      "env": ["NEXT_PUBLIC_*"]
+      "env": ["NEXT_PUBLIC_*", "NODE_ENV"]
     },
     "dev": {
       "dependsOn": ["^build"],
@@ -45,7 +45,7 @@
         "public/**"
       ],
       "outputs": ["storybook-static/**"],
-      "env": ["NEXT_PUBLIC_*"]
+      "env": ["NEXT_PUBLIC_*", "NODE_ENV"]
     },
     "lint": {
       "dependsOn": ["^build"],

@@ -1,0 +1,46 @@
+# Minor and patch versions of every package but quickdraw's and the ones ignored
+# below, once a month, together in one pull request. Its CI can still ask for a
+# change to the code: a deprecation in a minor version fails the lint.
+# docs/upgrades.md says how the rest comes in. GitHub reads this file on the
+# default branch only.
+#
+# Dependabot's security alerts don't cover bun: advisories.yml is the alarm.
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+    groups:
+      small-updates:
+        patterns: ["*"]
+    ignore:
+      # A major version needs changes, and often waits for other packages.
+      # Ignored for every package, because one whose newest version is a major
+      # gets no small updates otherwise.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # quickdraw-upgrade.yml brings these, and runs the codemod
+      - dependency-name: "@fitzzero/*"
+      # The chassis's own tools: a new version finds or formats something new,
+      # or brings a skill whose link has to be committed. The template takes
+      # them by hand, and a fork takes them from the template
+      # (docs/template-chassis.md).
+      - dependency-name: oxlint
+      - dependency-name: oxlint-tsgolint
+      - dependency-name: oxfmt
+      - dependency-name: knip
+      - dependency-name: "@rallycry/conveyor-skills"
+      # quickdraw-core accepts it below 0.6
+      - dependency-name: "@electric-sql/pglite"
+        versions: [">=0.6"]
+      # OpenTelemetry's packages only work together from one release line, and
+      # @opentelemetry/sdk-trace-node has no 3.x. So all stay on 2.x, where the
+      # exporter is numbered below 0.300 and the API below 1.10.
+      - dependency-name: "@opentelemetry/resources"
+        versions: [">=3"]
+      - dependency-name: "@opentelemetry/exporter-trace-otlp-proto"
+        versions: [">=0.300"]
+      - dependency-name: "@opentelemetry/api"
+        versions: [">=1.10"]

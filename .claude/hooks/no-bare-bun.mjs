@@ -1,0 +1,1 @@
+../../node_modules/@fitzzero/quickdraw-skills/hooks/no-bare-bun.mjs

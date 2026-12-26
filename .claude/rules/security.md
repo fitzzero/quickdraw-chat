@@ -6,10 +6,10 @@ paths:
   - "env.example"
   - ".env*"
   - "DEPLOYMENT.md"
-  - "scripts/audit.sh"
+  - "scripts/audit.mjs"
   - "scripts/load-env.sh"
   - "package.json"
-  - "renovate.json"
+  - ".github/dependabot.yml"
 ---
 
 # Security
@@ -67,18 +67,18 @@ closed) is the linked `quickdraw-access.md`.
   characters (31^4, about 920,000) that only an open party holds; ten
   wrong codes in a minute and `joinParty` refuses the user for a minute
   (`RATE_LIMITED`), and a party holds at most 16 users. Only a user its
-  room holds plays in it (`playParty`) or joins its chat. What a party's
-  host and its players send each other never reaches the server, and the
-  server trusts none of it: no party score is stored, and the host's word
-  (who died, the leaderboard) stays inside the party. Each player's input
-  is that player's word to the host, which steers only the snake of the
-  user the server named for the link. A host plays on the server's word of
-  who plays (`partyPlayer`), and closing a party is its host's (the row
-  policy's `owner("hostUserId")`) or a service-wide Admin's. A direct
-  (WebRTC) link shows each side's public IP address to the other. And
-  `peers: true` is one switch for the whole server (core 5.1.4): any two
-  signed-in sockets that share an app room may link or relay through the
-  server, the world's room and a chat's roster room included.
+  room holds plays in it (`playParty`) or joins its chat. The server never
+  reads what a party's host and its players send each other (over the relay
+  it only passes it on) and trusts none of it: no party score is stored,
+  and the host's word (who died, the leaderboard) stays inside the party.
+  Each player's input is that player's word to the host, which steers only
+  the snake of the user the server named for the link. A host plays on the
+  server's word of who plays (`partyPlayer`), and closing a party is its
+  host's (the row policy's `owner("hostUserId")`) or a service-wide
+  Admin's. A direct (WebRTC) link shows each side's public IP address to
+  the other. And `peers: true` is one switch for the whole server (core
+  5.1.4): any two signed-in sockets that share an app room may link or relay
+  through the server, the world's room and a chat's roster room included.
   <!-- ── quickdraw-game:end ── -->
 - **Admin screens**: each contract's `admin.contract({ editable })` names the
   only fields the admin kit writes (a chat's title, a document's title and
@@ -111,19 +111,35 @@ closed) is the linked `quickdraw-access.md`.
   It allows self plus the Discord Activity contexts, nothing else.
   <!-- ── quickdraw-game:end ── -->
 - **CI/CD**: a TruffleHog secret scan and a dependency audit, both blocking
-  in CI (the action pinned by commit, its scanner image by version); the scan
-  also gates every deploy, a manual one included; Renovate with
-  vulnerability alerts.
-- **Dependency audit** (`bun run audit`, `scripts/audit.sh`): `bun audit`
-  over `bun.lock`, failing on every advisory except the few ignored there,
-  each with the copy it covers, why it does not reach the app and when it
-  comes out. Bare `bun audit` lists those too. The root `package.json`
-  `overrides` lift a copy that a parent pins narrowly onto a patched
-  release; take each out once its parent's own range reaches the fix:
+  a pull request (the action pinned by commit, its scanner image by
+  version); the scan also runs on every push and gates every deploy, a
+  manual one included. Quickdraw's releases come as pull requests every day
+  (`quickdraw-upgrade.yml`, which calls quickdraw's own workflow from its
+  `main`, with write access and without secrets; a patch merges by itself on
+  green CI), small updates of the other packages once a month
+  (`.github/dependabot.yml`). Their majors and the chassis's tools come by hand
+  (`docs/upgrades.md`). Dependabot's security
+  alerts don't cover bun: the daily audit below is the alarm.
+- **Dependency audit** (`bun run audit`, `scripts/audit.mjs`): `bun audit`
+  over `bun.lock`, without the few advisories ignored there, each with the
+  copy it covers, why it does not reach the app and when it comes out (an
+  entry that matches nothing any more fails the audit). Bare `bun audit`
+  lists those too. A pull request into `dev` fails only on the advisories it
+  adds (`--new-since <ref>`), so a new advisory never fails a change that has
+  nothing to do with it. So does a CI run started with `workflow_dispatch` on
+  any branch but `dev` and `main`, against its merge base with `dev`: that is
+  how `quickdraw-upgrade.yml` tests its pull requests. A pull request into `main`, a release, fails on
+  every open one. A push checks nothing, so a push straight to `main` is not
+  audited. `advisories.yml` audits `dev` every day: it fails while one is
+  open and lists them in one GitHub issue, "Open dependency advisories",
+  which it closes when none is left. The root `package.json` `overrides`
+  lift a copy that a parent pins narrowly onto a patched release; take each
+  out once its parent's own range reaches the fix:
   - `ws` `^8.23.1` (GHSA-37g9-w4hg-h9qr, pong flood): `engine.io-client`
     still takes `ws ~8.21.0`;
   - `tinypool` `^2.1.2`: `oxfmt` 0.37 pins `2.1.0`;
   - `effect` `^3.22.1`: `@prisma/config` pins `3.20.0`;
+  - `mysql2` `^3.24.7` (GHSA-f763-mv98-7rv9): `prisma` 7.10.1 pins `3.24.4`;
   <!-- ── quickdraw-storybook:start ── -->
   - `glob` `^14.0.6`: Storybook's docgen plugin takes `glob ^13`.
   <!-- ── quickdraw-storybook:end ── -->
@@ -135,7 +151,8 @@ included): `DATABASE_URL`, `JWT_SECRET` (32 characters or more),
 `CLIENT_URL`, `API_URL`, `ENCRYPTION_KEY` (64 hex characters; a set key of
 any other shape refuses to boot in every environment). The same rule keeps
 localhost out of the allowed origins and the development JWT secret out of
-use there.
+use there, and refuses to boot with a `SERVICE_DEFAULT_ACCESS` level above
+`Read` (the MCP server refuses that too).
 
 In every environment the API also refuses to boot without `API_URL` while
 `CLIENT_URL` or an `EXTRA_ALLOWED_ORIGINS` entry is off localhost (sign-ins
@@ -161,7 +178,8 @@ starts the API to pin these refusals.
 - Give a new admin kit its `editable` list (`[]` when the screens only read
   and delete): lint fails without one (`quickdraw/require-admin-editable`).
 - Keep the dependency audit green: fix an advisory by an update or an
-  override; ignore one in `scripts/audit.sh` only with its reason and exit.
+  override; ignore one in `scripts/audit.mjs` only with its reason and
+  exit. The daily `advisories.yml` starts once it is on the default branch.
 
 ## Tightening the CSP
 

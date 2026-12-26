@@ -3,7 +3,7 @@
 // list to read its page again.
 
 import * as React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { adminOf } from "@fitzzero/quickdraw-core/client";
 import { createMockClient } from "@fitzzero/quickdraw-core/testing/client";
 import { contracts, type AdminServiceMeta } from "@project/shared";
@@ -104,5 +104,208 @@ describe("AdminEntitySidebar", () => {
     expect(mock.chatService.admin.adminGet.calls).toEqual([{ id: CHAT.id }]);
     // the list reads its page again
     expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("names a menu by its field's label", async () => {
+    const row = { ...CHAT, kind: "group" };
+    mock.chatService.admin.adminGet.mockResolvedValue(row);
+    render(
+      <AdminEntitySidebar
+        admin={admin}
+        adminGet={adminGet}
+        entryId={CHAT.id}
+        meta={{
+          ...META,
+          fields: [
+            {
+              name: "kind",
+              type: "enum",
+              label: "Kind",
+              required: true,
+              editable: true,
+              showInTable: true,
+              sortable: false,
+              enumValues: ["direct", "group"],
+            },
+          ],
+        }}
+        onClose={(): void => undefined}
+        onChanged={(): void => undefined}
+        onDeleted={(): void => undefined}
+      />,
+      { wrapper: Providers },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    expect(screen.getByRole("combobox", { name: "Kind" }).textContent).toBe("group");
+  });
+
+  it("saves only the fields it shows", async () => {
+    const userAdmin = adminOf(mock, "userService");
+    const userGet = userAdmin.adminGet;
+    if (userGet === undefined) throw new Error("the user admin kit exposes adminGet");
+    const user = {
+      id: "user-bob",
+      email: "bob@example.com",
+      name: "Bob",
+      image: null,
+      serviceAccess: { chatService: "Admin" as const },
+      isGuest: false,
+      createdAt: "2026-10-01T09:00:00.000Z",
+      updatedAt: "2026-10-20T09:00:00.000Z",
+    };
+    mock.userService.admin.adminGet.mockResolvedValue(user);
+    mock.userService.admin.adminUpdate.mockResolvedValue({ ...user, name: "Robert" });
+    render(
+      <AdminEntitySidebar
+        admin={userAdmin}
+        adminGet={userGet}
+        entryId={user.id}
+        meta={{
+          serviceName: "userService",
+          displayName: "Users",
+          fields: [
+            {
+              name: "name",
+              type: "string",
+              label: "Name",
+              required: false,
+              editable: true,
+              showInTable: true,
+              sortable: true,
+            },
+            // without its `kind: "grants"`, which renders the grants editor
+            {
+              name: "serviceAccess",
+              type: "json",
+              label: "Service access",
+              required: false,
+              editable: true,
+              showInTable: false,
+              showInForm: false,
+              sortable: false,
+            },
+          ],
+        }}
+        onClose={(): void => undefined}
+        onChanged={(): void => undefined}
+        onDeleted={(): void => undefined}
+      />,
+      { wrapper: Providers },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    act(() => {
+      userGet.setData({ id: user.id }, { ...user, serviceAccess: {} });
+    });
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Robert" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(mock.userService.admin.adminUpdate.calls).toEqual([
+        { id: user.id, data: { name: "Robert" } },
+      ]);
+    });
+  });
+
+  /** The chat's sidebar with a second editable field, "Topic", being edited. */
+  const editChatWithTopic = async (): Promise<{ row: typeof CHAT & { topic: string } }> => {
+    const row = { ...CHAT, topic: "Old topic" };
+    mock.chatService.admin.adminGet.mockResolvedValue(row);
+    mock.chatService.admin.adminUpdate.mockResolvedValue(row);
+    const topic = {
+      name: "topic",
+      type: "string" as const,
+      label: "Topic",
+      required: false,
+      editable: true,
+      showInTable: true,
+      sortable: false,
+    };
+    render(
+      <AdminEntitySidebar
+        admin={admin}
+        adminGet={adminGet}
+        entryId={CHAT.id}
+        meta={{ ...META, fields: [...META.fields, topic] }}
+        onClose={(): void => undefined}
+        onChanged={(): void => undefined}
+        onDeleted={(): void => undefined}
+      />,
+      { wrapper: Providers },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    return { row };
+  };
+
+  it("keeps the new value of a shown field that changed during the edit", async () => {
+    const { row } = await editChatWithTopic();
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed" } });
+    act(() => {
+      adminGet.setData({ id: CHAT.id }, { ...row, topic: "New topic" });
+    });
+    expect(await screen.findByDisplayValue("New topic")).toBeTruthy();
+    expect(screen.getByDisplayValue("Renamed")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(mock.chatService.admin.adminUpdate.calls).toEqual([
+        { id: CHAT.id, data: { title: "Renamed" } },
+      ]);
+    });
+  });
+
+  it("does not save a field that was put back", async () => {
+    const { row } = await editChatWithTopic();
+    fireEvent.change(screen.getByLabelText("Topic"), { target: { value: "Typo" } });
+    fireEvent.change(screen.getByLabelText("Topic"), { target: { value: "Old topic" } });
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed" } });
+    act(() => {
+      adminGet.setData({ id: CHAT.id }, { ...row, topic: "New topic" });
+    });
+    expect(await screen.findByDisplayValue("New topic")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(mock.chatService.admin.adminUpdate.calls).toEqual([
+        { id: CHAT.id, data: { title: "Renamed" } },
+      ]);
+    });
+  });
+
+  it("does not save a JSON field whose content was put back", async () => {
+    const row = { ...CHAT, settings: { size: 1 } };
+    mock.chatService.admin.adminGet.mockResolvedValue(row);
+    mock.chatService.admin.adminUpdate.mockResolvedValue(SAVED);
+    const settings = {
+      name: "settings",
+      type: "json" as const,
+      label: "Settings",
+      required: false,
+      editable: true,
+      showInTable: false,
+      sortable: false,
+    };
+    render(
+      <AdminEntitySidebar
+        admin={admin}
+        adminGet={adminGet}
+        entryId={CHAT.id}
+        meta={{ ...META, fields: [...META.fields, settings] }}
+        onClose={(): void => undefined}
+        onChanged={(): void => undefined}
+        onDeleted={(): void => undefined}
+      />,
+      { wrapper: Providers },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Settings"), { target: { value: '{"size":2}' } });
+    fireEvent.change(screen.getByLabelText("Settings"), { target: { value: '{"size":1}' } });
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(mock.chatService.admin.adminUpdate.calls).toEqual([
+        { id: CHAT.id, data: { title: "Renamed" } },
+      ]);
+    });
   });
 });

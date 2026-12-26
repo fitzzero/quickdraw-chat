@@ -21,5 +21,15 @@ services:
       timeout: 5s
       retries: 5
 
+  # Jaeger, to look at the API's traces (docs/observability.md). Only on
+  # request: docker compose --profile traces up -d traces
+  # It keeps them in memory: a restart forgets them.
+  traces:
+    image: jaegertracing/jaeger:2.23.0
+    profiles: ["traces"]
+    ports:
+      - "127.0.0.1:16686:16686" # the web page
+      - "127.0.0.1:4318:4318" # OTLP over HTTP, where the API sends them
+
 volumes:
   postgres_data:

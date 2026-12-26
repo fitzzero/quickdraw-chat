@@ -16,9 +16,20 @@ packages/db/prisma/generated/
 
 # Environment files
 .env
-.env.local
+.env.*
+# Checked in: the infra settings, which hold no secret, and the examples
+!.env.infra*
+!.env*.example
+# Local overrides stay ignored, those of the infra files too
 .env.*.local
-.env.production
+
+# Keys and credentials
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+service-account*.json
 
 # Machine-local docker overrides (e.g. alternate postgres host port)
 docker-compose.override.yml
@@ -51,6 +62,9 @@ coverage/
 
 # Code graph (rebuilt per-machine, e.g. by the claudespace boot script)
 graphify-out/
+
+# Claude Code's per-person settings (also keeps them out of oxfmt's check)
+.claude/settings.local.json
 
 # Misc
 *.tsbuildinfo

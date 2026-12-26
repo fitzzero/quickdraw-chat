@@ -80,6 +80,9 @@ describe("scripts/load-env.sh", () => {
       PATH: `${bin}:${process.env.PATH ?? "/usr/bin:/bin"}`,
       CODESPACES: "true",
       CODESPACE_NAME: "fork-dev",
+      // ports of its own: init-fork.sh changes the script's default
+      BACKEND_PORT: "5001",
+      FRONTEND_PORT: "5002",
     };
 
     loaded(codespace);
@@ -92,7 +95,7 @@ describe("scripts/load-env.sh", () => {
     loaded({ ...codespace, CODESPACE_PUBLIC_PORTS: "true" });
     await expect.poll(() => existsSync(calls), { timeout: 5000 }).toBe(true);
     expect(readFileSync(calls, "utf8")).toContain(
-      "ports visibility 4000:public 3000:public -c fork-dev",
+      "ports visibility 5001:public 5002:public -c fork-dev",
     );
   });
 });

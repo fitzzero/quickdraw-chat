@@ -52,6 +52,12 @@ NEXT_PUBLIC_SITE_URL=https://your-domain.com
 > without the settings above. These are dev-only flags from `.env.infra` —
 > never set them in production environments.
 >
+> Outside `development` and `test`, the API and the MCP server also refuse to
+> start when `SERVICE_DEFAULT_ACCESS` (the rights every signed-in user starts
+> with) gives a level above `Read`. `Read` counts only where a method accepts
+> it, and there for every row: `documentService:Read` lets every signed-in user
+> open any document by its id, private ones too.
+>
 > `API_URL` is required outside production too, as soon as the web app is not
 > on the API's machine: with `CLIENT_URL` (or an `EXTRA_ALLOWED_ORIGINS` entry)
 > off localhost and no `API_URL`, the API refuses to boot rather than send
@@ -88,7 +94,11 @@ TRUST_PROXY=1
 ADMIN_EMAILS=you@your-domain.com
 
 # Logging
-LOG_LEVEL=info  # debug, info, warn, error
+LOG_LEVEL=info  # debug, info, warn, error (above info, no method statistics)
+
+# Traces (docs/observability.md): off without the endpoint
+OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp.your-backend.com
+OTEL_TRACES_SAMPLER_ARG=0.1  # the share of calls to trace, 0 to 1
 ```
 
 ---
@@ -426,12 +436,9 @@ verified it. Once, before the admins sign in again:
 Logs are JSON with GCP severity fields in production (`LOG_LEVEL` to tune),
 so Cloud Logging picks them up natively.
 
-The API records no metrics or traces. For OpenTelemetry, add
-`@opentelemetry/api` and an SDK with an exporter to `apps/api`, and pass
-`qd.createServer` in `apps/api/src/index.ts` the two hooks from
-`@fitzzero/quickdraw-core/server/otel`, each taking a meter, a tracer or
-both: `onCall: otelOnCall({ meter, tracer })` records every method call
-(`quickdraw.calls` and `quickdraw.call.*`, a span per call), and
-`onCollectionRead: otelOnCollectionRead({ meter, tracer })` every
-collection read (`qd:col:sub`, `qd:col:items`), which never reaches
-`onCall` (`quickdraw.collection.*`, a span per read).
+The API logs each method's p50, p95 and reply size once a minute, and sends
+traces to an OpenTelemetry backend when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+[docs/observability.md](docs/observability.md) says how to find what is slow
+with them. It records no OpenTelemetry metrics: for those, pass
+`onCall: otelOnCall({ meter })` to `qd.createServer`, without a `tracer`,
+which would draw every call twice.

@@ -17,7 +17,8 @@
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "typecheck": "turbo typecheck",
-    "check": "turbo lint typecheck && bun run lint:scripts",
+    "check": "oxfmt --check . && quickdraw-skills link --check --strict && conveyor-skills link --check && turbo lint typecheck && bun run lint:scripts",
+    "check:ci": "bun run check && bun run knip && bun run docs:check",
     "knip": "knip",
     "test": "turbo test:unit test:int",
     "test:unit": "turbo test:unit",
@@ -38,14 +39,14 @@
     "bench:web": "turbo build --filter=@project/shared --filter=@project/bench && bun run --cwd apps/bench-web bench",
     "check:web": "turbo build --filter=@project/shared --filter=@project/bench --filter=@project/db && bun run --cwd apps/api check:web",
     "build:prod": "NODE_ENV=production turbo build",
-    "audit": "bash scripts/audit.sh",
+    "audit": "node scripts/audit.mjs",
     "db:migrate:deploy": "cd packages/db && bun run db:migrate:deploy",
     "prepare": "husky && conveyor-skills link && quickdraw-skills link"
   },
   "devDependencies": {
-    "@fitzzero/quickdraw-lint": "^5.1.6",
-    "@fitzzero/quickdraw-skills": "^5.1.6",
-    "@rallycry/conveyor-skills": "^1.0.13",
+    "@fitzzero/quickdraw-lint": "^5.3.0",
+    "@fitzzero/quickdraw-skills": "^5.3.0",
+    "@rallycry/conveyor-skills": "^1.0.33",
     "@types/node": "^24.0.0",
     "@typescript/native-preview": "^7.0.0-dev",
     "husky": "^9.0.0",
@@ -61,6 +62,7 @@
   "overrides": {
     "effect": "^3.22.1",
     "glob": "^14.0.6",
+    "mysql2": "^3.24.7",
     "tinypool": "^2.1.2",
     "ws": "^8.23.1"
   },

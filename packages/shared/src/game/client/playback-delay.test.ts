@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
-  PLAYBACK_MAX_AHEAD_TICKS,
-  PLAYBACK_MAX_FRAME_MS,
-  PLAYBACK_MAX_LAG_TICKS,
-  PLAYBACK_MAX_TICKS,
-  PLAYBACK_MIN_TICKS,
-  PLAYBACK_START_TICKS,
+  PLAYBACK_DEAD_BAND_MS,
+  PLAYBACK_MAX_MS,
+  PLAYBACK_MEMORY_MS,
+  PLAYBACK_MIN_MS,
+  PLAYBACK_START_MS,
   PLAYBACK_WARP,
   PlaybackDelay,
 } from "./playback-delay.js";
-import { WorldClock } from "./world-clock.js";
+import { MAX_AHEAD_MS, MAX_BEHIND_MS, WorldClock } from "./world-clock.js";
 
-const TICK_MS = 50;
+const TICK_RATE = 40;
+const TICK_MS = 1000 / TICK_RATE;
 const FRAME_MS = 1000 / 60;
 
 /**
@@ -27,225 +27,251 @@ function mulberry32(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-/** One frame's ticks at the warp's fastest, and a rounding error. */
-const FASTEST_FRAME_TICKS = (FRAME_MS / TICK_MS) * (1 + PLAYBACK_WARP) + 1e-9;
 
-/** A delay that saw `count` arrivals `gap(i)` apart, at 60 fps. */
-function fed(count: number, gap: (i: number) => number): PlaybackDelay {
-  const delay = new PlaybackDelay(TICK_MS);
-  let at = 0;
-  for (let i = 0; i < count; i++) {
-    at += gap(i);
-    delay.observe(at);
-    delay.frame(FRAME_MS);
-  }
+/** A delay that saw `count` snapshots, the i-th `extra(i)` ms later than the fastest. */
+function fed(count: number, extra: (i: number) => number): PlaybackDelay {
+  const delay = new PlaybackDelay();
+  for (let i = 0; i < count; i++) delay.observe(i * TICK_MS, 40 + extra(i), 40);
   return delay;
 }
 
 describe("PlaybackDelay", () => {
-  it("starts at the fixed delay before it saw two arrivals", () => {
-    const delay = new PlaybackDelay(TICK_MS);
-    expect(delay.targetTicks()).toBe(PLAYBACK_START_TICKS);
-    delay.observe(0);
-    expect(delay.targetTicks()).toBe(PLAYBACK_START_TICKS);
+  it("starts at the fixed wait before it saw a snapshot", () => {
+    expect(new PlaybackDelay().targetMs(40)).toBe(PLAYBACK_START_MS);
   });
 
-  it("renders a clean 20 Hz link at the floor", () => {
-    expect(fed(100, () => TICK_MS).targetTicks()).toBe(PLAYBACK_MIN_TICKS);
+  it("waits the shortest time on an even link", () => {
+    expect(fed(100, () => 0).targetMs(40)).toBe(PLAYBACK_MIN_MS);
   });
 
-  it("covers the mean gap, three standard deviations of it, and a frame", () => {
-    // gaps of 35 and 65 ms: σ 15, so (50 + 3 × 15 + 16.7) / 50 = 2.23 ticks;
-    // 2σ would give 1.93, no frame 1.9, 4σ 2.53
-    const target = fed(400, (i) => (i % 2 === 0 ? 35 : 65)).targetTicks();
-    expect(target).toBeGreaterThan(2.15);
-    expect(target).toBeLessThan(2.3);
+  it("covers 98 of 100 snapshots", () => {
+    // 100 snapshots, each a millisecond later than another one
+    expect(fed(100, (i) => (i * 37) % 100).targetMs(40)).toBe(98);
   });
 
-  it("holds a spiky link's delay between its spikes (about ten seconds of memory)", () => {
-    const delay = new PlaybackDelay(TICK_MS);
-    let at = 0;
-    const arrive = (gap: number): void => {
-      at += gap;
-      delay.observe(at);
-      delay.frame(FRAME_MS);
-    };
-    // a 200 ms gap every 20 arrivals (a second), the last arrival a spike's
-    for (let i = 0; i < 400; i++) arrive(i % 20 === 19 ? 200 : TICK_MS);
-    const atSpike = delay.targetTicks();
-    // up to the next spike, the target barely sinks (a 1.5 s memory loses a third)
-    for (let i = 0; i < 19; i++) arrive(TICK_MS);
-    expect(delay.targetTicks()).toBeGreaterThan(0.9 * atSpike);
+  it("keeps a spiky link's wait between its spikes, and leaves rare ones out", () => {
+    // a spike a second, and one every five seconds
+    expect(fed(800, (i) => (i % 40 === 0 ? 120 : 0)).targetMs(40)).toBe(120);
+    expect(fed(800, (i) => (i % 200 === 0 ? 120 : 0)).targetMs(40)).toBe(PLAYBACK_MIN_MS);
   });
 
-  it("asks for no more than the ceiling, and counts a gap as the ceiling at most", () => {
-    expect(fed(60, (i) => (i % 2 === 0 ? 0 : 400)).targetTicks()).toBe(PLAYBACK_MAX_TICKS);
-    // one 2 s gap weighs what a 300 ms one does
-    const long = fed(100, (i) => (i === 50 ? 2000 : TICK_MS));
-    const capped = fed(100, (i) => (i === 50 ? PLAYBACK_MAX_TICKS * TICK_MS : TICK_MS));
-    expect(long.targetTicks()).toBe(capped.targetTicks());
+  it("never waits longer than the longest wait", () => {
+    expect(fed(100, (i) => (i % 2 === 0 ? 0 : 400)).targetMs(40)).toBe(PLAYBACK_MAX_MS);
   });
 
-  it("leaves out the gap before an arrival it was told to forget (an outage)", () => {
-    const told = fed(100, () => TICK_MS);
-    told.forgetArrival();
-    told.observe(100 * TICK_MS + 3000);
-    expect(told.targetTicks()).toBe(PLAYBACK_MIN_TICKS);
-    const untold = fed(100, () => TICK_MS);
-    untold.observe(100 * TICK_MS + 3000);
-    expect(untold.targetTicks()).toBeGreaterThan(PLAYBACK_MIN_TICKS);
+  it("forgets a delay after its memory", () => {
+    const delay = fed(400, () => 100);
+    const from = 400 * TICK_MS;
+    for (let at = from; at <= from + PLAYBACK_MEMORY_MS; at += TICK_MS) delay.observe(at, 40, 40);
+    expect(delay.targetMs(40)).toBe(PLAYBACK_MIN_MS);
   });
 
-  it("counts a frame as 250 ms at most", () => {
-    // a link whose target sits above the floor, so the frame term shows
-    const jittery = (): PlaybackDelay => fed(400, (i) => (i % 2 === 0 ? 35 : 65));
-    const hitch = jittery();
-    hitch.frame(5000);
-    const capped = jittery();
-    capped.frame(PLAYBACK_MAX_FRAME_MS);
-    const shorter = jittery();
-    shorter.frame(PLAYBACK_MAX_FRAME_MS / 2);
-    expect(capped.targetTicks()).toBeGreaterThan(PLAYBACK_MIN_TICKS);
-    expect(hitch.targetTicks()).toBe(capped.targetTicks());
-    expect(shorter.targetTicks()).toBeLessThan(capped.targetTicks());
-  });
-
-  it("runs the render clock 5% fast or slow past 5 ms from the target, and at 1 within it", () => {
-    const delay = fed(100, () => TICK_MS);
-    const at = (ms: number): number => delay.rate(PLAYBACK_MIN_TICKS + ms / TICK_MS);
-    expect(at(6)).toBe(1 + PLAYBACK_WARP);
-    expect(at(-6)).toBe(1 - PLAYBACK_WARP);
-    expect(at(4)).toBe(1);
-    expect(at(-4)).toBe(1);
+  it("runs the render clock 5% fast or slow past the dead band, until the wait is right", () => {
+    const delay = new PlaybackDelay();
+    expect(delay.rate(50 + PLAYBACK_DEAD_BAND_MS, 50)).toBe(1);
+    expect(delay.rate(51 + PLAYBACK_DEAD_BAND_MS, 50)).toBe(1 + PLAYBACK_WARP);
+    expect(delay.rate(51, 50)).toBe(1 + PLAYBACK_WARP);
+    expect(delay.rate(49.9, 50)).toBe(1);
+    expect(delay.rate(49 - PLAYBACK_DEAD_BAND_MS, 50)).toBe(1 - PLAYBACK_WARP);
+    expect(delay.rate(49, 50)).toBe(1 - PLAYBACK_WARP);
+    expect(delay.rate(50, 50)).toBe(1);
   });
 });
 
 describe("WorldClock's render timeline", () => {
-  interface TestClient {
-    clock: WorldClock;
-    step: (frames: number, deliver?: boolean) => void;
-    advances: (frames: number, deliver?: boolean) => number[];
-    drop: () => void;
-    latest: () => number;
+  /** One frame's ticks at the warp's fastest, and a rounding error. */
+  const FASTEST_FRAME_TICKS = (FRAME_MS / TICK_MS) * (1 + PLAYBACK_WARP) + 1e-9;
+
+  interface TestLink {
+    /** One snapshot's trip, in ms. */
+    trip: () => number;
+    /** False sends them without `t`. */
+    stamped: boolean;
   }
 
-  /**
-   * A client at 60 fps: snapshots sent every 50 ms from tick 1000 arrive
-   * 40 ms later (plus `jitter()` ms), unless a stall holds them; `stamped`
-   * false sends them without `t` (the H1 fallback).
-   */
-  function client(jitter: () => number = (): number => 0, stamped = true): TestClient {
-    const clock = new WorldClock(20);
+  interface TestClient {
+    clock: WorldClock;
+    link: TestLink;
+    /** `frames` display frames; `deliver` false holds the snapshots back (a stall). */
+    step: (frames: number, deliver?: boolean) => void;
+    /** The render tick's advance over each of `frames` frames. */
+    advances: (frames: number) => number[];
+    /** Nothing is drawn for `ms`, then one frame: a hidden tab, or with `deliver` false a frozen page, which reads what arrived after that frame. */
+    hide: (ms: number, deliver?: boolean) => void;
+    /** A reconnect: what a stall held back never arrives (the stream doesn't replay it). */
+    drop: () => void;
+    latest: () => number;
+    /** How far the render tick is behind the server's, in ms. */
+    lateMs: () => number;
+  }
+
+  function client(link: Partial<TestLink> = {}): TestClient {
+    const used: TestLink = { trip: () => 40, stamped: true, ...link };
+    const clock = new WorldClock(TICK_RATE);
     let now = 10_000;
-    let tick = 1000;
     let latest = 0;
-    let nextSend = now - 40;
+    let nextTick = 1000;
+    let nextSend = now;
+    const firstSend = now;
     let held: { tick: number; sendT: number; at: number }[] = [];
+    let lastAt = 0;
+    /** Time passes: what was sent by now is on its way, what arrived is observed. */
+    const pass = (ms: number, deliver: boolean): void => {
+      now += ms;
+      while (nextSend <= now) {
+        // first in, first out
+        lastAt = Math.max(lastAt, nextSend + used.trip());
+        held.push({ tick: nextTick, sendT: nextSend, at: lastAt });
+        nextTick += 1;
+        nextSend += TICK_MS;
+      }
+      if (!deliver) return;
+      const until = now;
+      for (const snap of held.filter(({ at }) => at <= until)) {
+        clock.observe(
+          snap.tick,
+          used.stamped ? snap.sendT : undefined,
+          Math.max(snap.at, until - ms),
+        );
+        latest = snap.tick;
+      }
+      held = held.filter(({ at }) => at > until);
+    };
     const step = (frames: number, deliver = true): void => {
       for (let f = 0; f < frames; f++) {
-        now += FRAME_MS;
-        while (nextSend + 40 <= now) {
-          held.push({ tick, sendT: nextSend, at: nextSend + 40 + jitter() });
-          tick++;
-          nextSend += TICK_MS;
-        }
-        if (deliver) {
-          const frameAt = now;
-          const due = held.filter((snap) => snap.at <= frameAt);
-          held = held.filter((snap) => snap.at > frameAt);
-          for (const snap of due) {
-            clock.observe(snap.tick, stamped ? snap.sendT : undefined, now);
-            latest = Math.max(latest, snap.tick);
-          }
-        }
+        pass(FRAME_MS, deliver);
         clock.advance(FRAME_MS / 1000, now);
       }
     };
-    /** The render tick's advance over each of `frames` frames. */
-    const advances = (frames: number, deliver = true): number[] => {
-      const out: number[] = [];
-      for (let f = 0; f < frames; f++) {
-        const before = clock.renderTick() ?? 0;
-        step(1, deliver);
-        out.push((clock.renderTick() ?? 0) - before);
-      }
-      return out;
+    return {
+      clock,
+      link: used,
+      step,
+      advances: (frames) => {
+        const out: number[] = [];
+        for (let f = 0; f < frames; f++) {
+          const before = clock.renderTick() ?? 0;
+          step(1);
+          out.push((clock.renderTick() ?? 0) - before);
+        }
+        return out;
+      },
+      hide: (ms, deliver = true) => {
+        pass(ms, deliver);
+        // the page counts a frame as 250 ms at most
+        clock.advance(0.25, now);
+      },
+      drop: () => {
+        held = [];
+      },
+      latest: () => latest,
+      lateMs: () => now - firstSend - ((clock.renderTick() ?? 0) - 1000) * TICK_MS,
     };
-    /** A reconnect: what the outage held never arrives (the stream does not replay it). */
-    const drop = (): void => {
-      held = [];
-    };
-    return { clock, step, advances, drop, latest: (): number => latest };
   }
 
-  /** Within the dead band (5 ms) of the floor, or `slack` ticks. */
-  const atFloor = (delay: number | null, slack = 0.1): boolean =>
-    Math.abs((delay ?? 0) - PLAYBACK_MIN_TICKS) <= slack + 1e-6;
+  /** The wait is the shortest one, give or take the dead band. */
+  const atShortest = (waitMs: number | null): boolean =>
+    Math.abs((waitMs ?? 0) - PLAYBACK_MIN_MS) <= PLAYBACK_DEAD_BAND_MS + 1e-6;
 
-  it("converges on the floor without a jump", () => {
+  it("goes from the fixed wait to the shortest one without a jump", () => {
     const { clock, step, advances } = client();
-    step(1);
-    for (const advance of advances(1200)) {
+    step(4);
+    expect(clock.waitMs()).toBeGreaterThan(PLAYBACK_START_MS - 5);
+    for (const advance of advances(600)) {
       expect(advance).toBeGreaterThanOrEqual(0);
       expect(advance).toBeLessThanOrEqual(FASTEST_FRAME_TICKS);
     }
-    expect(atFloor(clock.delayTicks())).toBe(true);
+    expect(atShortest(clock.waitMs())).toBe(true);
   });
 
-  it("runs at most two ticks past the newest tick it saw, through wobble and stalls", () => {
+  it("waits as long as a jittery link needs, and no longer", () => {
     const rng = mulberry32(3);
-    const { clock, step, latest } = client(() => rng() * 30);
+    const { clock, step } = client({ trip: () => 40 + rng() * 60 });
+    step(1200);
+    expect(clock.waitMs()).toBeGreaterThan(50);
+    expect(clock.waitMs()).toBeLessThan(70);
+  });
+
+  it("runs at most 100 ms past the newest snapshot, through jitter and stalls", () => {
+    const rng = mulberry32(3);
+    const { clock, step, latest } = client({ trip: () => 40 + rng() * 30 });
     let ahead = -Infinity;
     for (let f = 0; f < 2400; f++) {
-      // a 250 ms stall every 2 s
-      step(1, f % 120 >= 15);
-      const past = (clock.renderTick() ?? 0) - latest();
+      // a 250 ms stall every 8 s: too rare for the wait to cover
+      step(1, f % 480 >= 15);
+      const past = ((clock.renderTick() ?? 0) - latest()) * TICK_MS;
       ahead = Math.max(ahead, past);
-      expect(past).toBeLessThanOrEqual(PLAYBACK_MAX_AHEAD_TICKS + 1e-9);
+      expect(past).toBeLessThanOrEqual(MAX_AHEAD_MS + 1e-6);
     }
-    // the stalls did take it past the newest tick
-    expect(ahead).toBeGreaterThan(0);
+    expect(ahead).toBeGreaterThan(MAX_AHEAD_MS / 2);
   });
 
-  it("holds two ticks past the newest through a 250 ms stall, then gives the delay it grew back at the warp's pace", () => {
+  it("holds through a 500 ms stall, then catches up at the warp's pace", () => {
     const { clock, step, advances, latest } = client();
     step(1200);
-    const before = clock.delayTicks() ?? 0;
-    // 250 ms with nothing delivered: the render clock stops two ticks past the newest
-    step(15, false);
-    expect(clock.renderTick()).toBeCloseTo(latest() + PLAYBACK_MAX_AHEAD_TICKS, 6);
-    expect(clock.delayTicks()).toBeGreaterThan(before + 1);
-    // the held snapshots arrive at once; the render clock resumes, never jumping
+    step(30, false);
+    expect(((clock.renderTick() ?? 0) - latest()) * TICK_MS).toBeCloseTo(MAX_AHEAD_MS, 6);
+    const grown = clock.waitMs() ?? 0;
+    expect(grown).toBeGreaterThan(300);
     for (const advance of advances(60)) {
       expect(advance).toBeGreaterThanOrEqual(0);
       expect(advance).toBeLessThanOrEqual(FASTEST_FRAME_TICKS);
     }
-    // once the stall leaves the estimate (its 10 s memory), the delay is back at the floor
-    step(1800);
-    expect(atFloor(clock.delayTicks())).toBe(true);
+    const given = grown - (clock.waitMs() ?? 0);
+    expect(given).toBeGreaterThan(45);
+    expect(given).toBeLessThanOrEqual(1000 * PLAYBACK_WARP + 1e-6);
   });
 
-  it("gives a 500 ms stall's delay back at the warp's pace, a tick a second", () => {
-    const { clock, step } = client();
-    step(1200);
-    step(30, false);
-    step(1);
-    const grown = clock.delayTicks() ?? 0;
-    step(60);
-    const given = grown - (clock.delayTicks() ?? 0);
-    expect(given).toBeGreaterThan(0.9);
-    expect(given).toBeLessThanOrEqual(1 + 1e-6);
-  });
-
-  it("resumes a 3 s stall at most twice the ceiling behind", () => {
+  it("is at most 600 ms late after a long stall", () => {
     const { clock, step } = client();
     step(600);
     step(180, false);
     step(1);
-    // capped against the estimate before the frame's advance
-    const delay = clock.delayTicks() ?? 0;
-    expect(delay).toBeGreaterThanOrEqual(PLAYBACK_MAX_LAG_TICKS);
-    expect(delay).toBeLessThanOrEqual(PLAYBACK_MAX_LAG_TICKS + FASTEST_FRAME_TICKS);
+    expect(clock.waitMs()).toBeGreaterThanOrEqual(MAX_BEHIND_MS);
+    expect(clock.waitMs()).toBeLessThanOrEqual(MAX_BEHIND_MS + FRAME_MS * (1 + PLAYBACK_WARP));
+  });
+
+  it("follows a route that gets slower or faster within a few seconds, and waits no longer than it needs", () => {
+    const { clock, link, step, lateMs } = client();
+    step(1200);
+    // 60 ms slower: the world is shown 60 ms later, the wait is what it was
+    link.trip = (): number => 100;
+    step(420);
+    expect(atShortest(clock.waitMs())).toBe(true);
+    expect(lateMs()).toBeGreaterThan(105);
+    // and back, once the memory holds the slow route alone
+    step(1200);
+    link.trip = (): number => 40;
+    step(180);
+    expect(atShortest(clock.waitMs())).toBe(true);
+    expect(lateMs()).toBeLessThan(65);
+  });
+
+  it("starts again at the present when nothing was drawn for a while (a hidden tab)", () => {
+    const { clock, step, hide, lateMs } = client();
+    step(1200);
+    const before = lateMs();
+    hide(10_000);
+    expect(lateMs()).toBeLessThan(before + 25);
+    // a hitch is no such while: the estimate walks back
+    hide(400);
+    expect(lateMs()).toBeGreaterThan(before + 100);
+    step(180);
+    expect(clock.waitMs()).toBeLessThan(PLAYBACK_START_MS);
+  });
+
+  it("starts again at the present when a frozen page draws before it reads what arrived", () => {
+    const { clock, step, hide, latest, lateMs } = client();
+    step(1200);
+    const before = lateMs();
+    hide(1500, false);
+    step(2, false);
+    expect(((clock.renderTick() ?? 0) - latest()) * TICK_MS).toBeCloseTo(MAX_AHEAD_MS, 6);
+    // the snapshots were read late, but the link brought them in time: the wait is what it was
+    step(2);
+    expect(lateMs()).toBeLessThan(before + 25);
+    step(60);
+    expect(atShortest(clock.waitMs())).toBe(true);
   });
 
   it("anchors the timeline again on the next snapshot after a hello from the same server", () => {
@@ -260,40 +286,35 @@ describe("WorldClock's render timeline", () => {
     expect(clock.renderTick()).toBeNull();
     step(3, false);
     expect(clock.renderTick()).toBeNull();
-    step(3);
-    // then from the fixed delay, back to the floor: the outage was no gap
-    expect(clock.delayTicks()).toBeLessThanOrEqual(PLAYBACK_START_TICKS + FASTEST_FRAME_TICKS);
-    step(600);
-    expect(atFloor(clock.delayTicks())).toBe(true);
+    drop();
+    step(4);
+    // then from the fixed wait, back to the shortest one: the outage was no delay
+    expect(clock.waitMs()).toBeGreaterThan(PLAYBACK_START_MS - 5);
+    step(300);
+    expect(atShortest(clock.waitMs())).toBe(true);
     clock.followServer("two");
     expect(clock.renderTick()).toBeNull();
   });
 
   it("keeps what it learned of the link through the same server's hello, and forgets it on another's", () => {
-    // a jittery link, whose delay sits well above the floor: one that
-    // learned it settles back near it, one that starts over settles lower
-    // for as long as its new memory is short
-    const rng = mulberry32(7);
-    const { clock, step, drop } = client(() => rng() * 60);
+    // a stall a second, which a client that starts over hasn't seen yet
+    let sent = 0;
+    const { clock, step } = client({ trip: () => (sent++ % 40 === 0 ? 160 : 40) });
     clock.followServer("one");
     step(1200);
-    const learned = clock.delayTicks() ?? 0;
-    expect(learned).toBeGreaterThan(PLAYBACK_START_TICKS);
-    const outage = (server: string): number => {
-      step(180, false);
-      drop();
-      clock.followServer(server);
-      step(180);
-      return clock.delayTicks() ?? 0;
-    };
-    expect(outage("one")).toBeGreaterThan(learned - 0.1);
-    expect(outage("two")).toBeLessThan(learned - 0.2);
+    expect(clock.waitMs()).toBeGreaterThan(110);
+    clock.followServer("one");
+    step(30);
+    expect(clock.waitMs()).toBeGreaterThan(110);
+    clock.followServer("two");
+    step(30);
+    expect(clock.waitMs()).toBeLessThan(110);
   });
 
-  it("renders near the floor from arrivals alone when snapshots carry no send time", () => {
-    const { clock, step } = client(() => 0, false);
-    step(1800);
-    // the H1 estimate moves in nudges at each arrival, so the delay sits at the band's edge
-    expect(atFloor(clock.delayTicks(), 0.15)).toBe(true);
+  it("stays at the fixed wait when snapshots carry no send time", () => {
+    const { clock, step } = client({ stamped: false });
+    step(1200);
+    expect(clock.waitMs()).toBeGreaterThan(PLAYBACK_START_MS - 10);
+    expect(clock.waitMs()).toBeLessThan(PLAYBACK_START_MS + 10);
   });
 });

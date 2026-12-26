@@ -6,11 +6,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/disallow-bare-bun.sh"
+            "command": "node \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/no-bare-bun.mjs\""
           },
           {
             "type": "command",
-            "command": "bash .claude/hooks/disallow-direct-pr.sh"
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/disallow-direct-pr.sh\""
           }
         ]
       }

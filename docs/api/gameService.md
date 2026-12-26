@@ -437,13 +437,13 @@ Fire-and-forget messages from clients, dropped over the rate.
 
 ### `input`
 
-The caller's steering, one message per tick: the newest frame (a direction and a boost) last, with up to three unacknowledged ones before it, stepped in order, one a tick unless a backlog builds; dropped unless the sending socket is signed in and joined the world with watchWorld or joinGame.
+The caller's steering, at most one message a tick: the newest frame (a direction and a boost) last, with up to three unacknowledged ones before it (more after a hitch), stepped in order, one a tick unless a backlog builds; dropped unless the sending socket is signed in and joined the world with watchWorld or joinGame.
 
 | Option   | Value                                                                    |
 | -------- | ------------------------------------------------------------------------ |
 | Payload  | `{ frames: { seq: integer; dx: number; dy: number; boost: boolean }[] }` |
-| Rate     | 30 a second per socket                                                   |
-| Burst    | 60                                                                       |
+| Rate     | 60 a second per socket                                                   |
+| Burst    | 120                                                                      |
 | Requires | the sending socket in the app room `world:gameworld_global`              |
 | Access   | `"authenticated"`: any signed-in caller                                  |
 
@@ -455,8 +455,8 @@ The caller's steering in a party, as input is the world's: to the party's host o
 | --------- | ------------------------------------------------------------------------------- |
 | Served by | the room's host (`serve: "host"`), over peer links: the server never handles it |
 | Payload   | `{ frames: { seq: integer; dx: number; dy: number; boost: boolean }[] }`        |
-| Rate      | 30 a second per socket                                                          |
-| Burst     | 60                                                                              |
+| Rate      | 60 a second per socket                                                          |
+| Burst     | 120                                                                             |
 | Requires  | the sending socket in an app room starting with `party:`                        |
 
 ## Events

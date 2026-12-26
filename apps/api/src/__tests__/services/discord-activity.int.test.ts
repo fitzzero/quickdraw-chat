@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from "vitest";
 import express from "express";
 import { createServer, type Server } from "http";
 import { z } from "zod";
@@ -114,6 +114,12 @@ describe("Discord Activity auth", () => {
     }
   });
 
+  it("lets no cache keep the token it answers", async () => {
+    const response = await exchange("good-code");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
   it("reuses the same user across repeated activity logins", async () => {
     await exchange("good-code");
     await exchange("good-code");
@@ -152,5 +158,78 @@ describe("Discord Activity auth", () => {
       body: JSON.stringify({}),
     });
     expect(malformed.status).toBe(400);
+  });
+});
+
+/**
+ * The route's own requests to Discord, with `fetch` stubbed: a request
+ * Discord never answers ends at its time limit, and the sign-in fails.
+ */
+describe("Discord Activity auth when Discord does not answer", () => {
+  const TOKEN_URL = "https://discord.com/api/oauth2/token";
+  const USER_URL = "https://discord.com/api/users/@me";
+  const realFetch = globalThis.fetch;
+  let server: Server;
+  let baseUrl: string;
+
+  beforeAll(async () => {
+    process.env.DISCORD_CLIENT_ID = "test-client-id";
+    process.env.DISCORD_CLIENT_SECRET = "test-secret";
+    const app = express();
+    app.use(express.json());
+    registerDiscordActivityRoutes(app, { keys: createTestAuth().keys, db: testDb });
+    server = createServer(app);
+    await new Promise<void>((resolve) => {
+      server.listen(0, () => {
+        resolve();
+      });
+    });
+    const address = server.address();
+    if (address === null || typeof address === "string") throw new Error("no port");
+    baseUrl = `http://localhost:${address.port}`;
+  });
+
+  afterAll(async () => {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => {
+      server.close(() => {
+        resolve();
+      });
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ["the token exchange", TOKEN_URL, [TOKEN_URL]],
+    ["the user request", USER_URL, [TOKEN_URL, USER_URL]],
+  ])("ends %s at its time limit", async (_name, silentUrl, expectedUrls) => {
+    // the route's 10 seconds, passed at once
+    const limit = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation(() => AbortSignal.abort(new Error("timed out")));
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit): Promise<Response> => {
+      asked.push(url);
+      if (url !== silentUrl) {
+        return Promise.resolve(Response.json({ access_token: "access", token_type: "Bearer" }));
+      }
+      // never answers: only its signal ends it
+      return new Promise((_resolve, reject) => {
+        if (init?.signal?.aborted === true) reject(new Error("timed out"));
+      });
+    });
+
+    const response = await realFetch(`${baseUrl}/auth/discord/activity`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: "good-code" }),
+    });
+    expect(response.status).toBe(401);
+    expect(asked).toEqual(expectedUrls);
+    expect(limit.mock.calls).toEqual(expectedUrls.map(() => [10_000]));
   });
 });

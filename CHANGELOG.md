@@ -1,5 +1,374 @@
 # Changelog
 
+## A new app has a green CI, also without the game (2026-12-26)
+
+No migration. An app made with `--without-game` before this changes one line by
+hand, or both of its `test` jobs stay red: in `.github/workflows/ci.yml`, the
+step "Build shared packages" runs
+
+```yaml
+run: bunx turbo build --filter='./packages/*'
+```
+
+An app whose `dev` still has the template's names merges its `main` into it.
+
+### Fixed
+
+- **CI builds the packages that are there.** The step named `@project/bench`,
+  which `--without-game` deletes, and turbo stops at a package it can't find.
+- **`strip-game.mjs` stops when a file still names a package it deleted,** and
+  names the file.
+- **The first-day steps bring the renamed app to `dev` too, also if `dev`
+  exists.** They said to skip that, which left the template's names there. The
+  steps `init-fork.sh` prints now name `git remote set-url` before the push.
+- **`docs/upgrades.md` and `.github/dependabot.yml` say what really comes:**
+  quickdraw's major versions come as a pull request too, and the monthly pull
+  request can need a change to the code.
+
+## Upgrades come by themselves (2026-12-26)
+
+No migration. Run `bun install`. A fork needs the branch `dev` and one GitHub
+setting: `docs/upgrades.md`, which also says whose code runs there. Both files
+below work only from the default branch, so an app that has them on `dev`
+starts with its next release. A new fork starts with its first push.
+
+### Added
+
+- **`.github/workflows/quickdraw-upgrade.yml` brings each quickdraw release as
+  a pull request into `dev`,** with the codemod's edits. A patch merges by
+  itself once its CI is green.
+- **`.github/dependabot.yml` brings small updates of the other packages once a
+  month,** in one pull request. Major versions, the linter, the formatter, knip
+  and `@rallycry/conveyor-skills` don't come by themselves.
+
+### Changed
+
+- **quickdraw 5.3.0**, with its new skill `quickdraw-upgrade`.
+- **CI audits a run started with `workflow_dispatch` too,** on any branch but
+  `dev` and `main`: it fails on the advisories the branch adds to `dev`.
+- **quickdraw's `no-bare-bun.mjs` replaces `disallow-bare-bun.sh`.** A fork
+  points its line in `.claude/settings.json` at the new file and deletes the
+  old one.
+
+- **The logo's `Image` takes `preload` instead of `priority`,** which Next 16.5
+  deprecates and lint then refuses. It does the same.
+
+### Fixed
+
+- **The unit tests pass in a fork with a port of its own.**
+  `load-env.test.ts` expected port 4000 after `init-fork.sh <name> <port>`.
+
+### Removed
+
+- **`renovate.json`.** Its app was never installed here. A fork that uses
+  Renovate keeps the file, and leaves `.github/dependabot.yml` out.
+
+## `bun run check` passes while the dev server runs (2026-12-25)
+
+No migration. Restart a running `bun run dev`, so that its watchers read the
+new configuration.
+
+### Fixed
+
+- **The watchers of `packages/db`, `packages/shared` and `packages/bench` no
+  longer empty `dist` before each rebuild** (`clean` in their
+  `tsup.config.ts`). A check generates the Prisma client, which makes the
+  watcher rebuild, and a lint that read `dist` at that moment reported many
+  false `no-unsafe-*` errors. `bun run build` still empties the folder. A
+  fork's own package with a `tsup --watch` does the same.
+
+## A phone shows its own layout from the first moment (2026-12-25)
+
+No migration.
+
+### Fixed
+
+- **A phone no longer shows the desktop's side menu until the script has
+  loaded.** The server's HTML always holds the desktop's layout, so CSS now
+  hides the menu below 900 px (`LeftSidebar.tsx`, `AppBar.tsx` and
+  `admin/layout.tsx`). A fork with a shell of its own does the same: put how
+  it looks in `sx` breakpoints, and keep `useIsMobile()` for behavior.
+
+### Added
+
+- **`check:web` checks the first frame:** `/` and `/chats` without script, on
+  a phone's screen and on a desktop's.
+
+## What is slow shows in the log, and in traces (2026-12-25)
+
+No migration. Run `bun install`: it links one new file,
+`.claude/hooks/no-bare-bun.mjs`. Commit it, since CI checks the links.
+
+### Added
+
+- **The API logs each method's p50, p95 and reply size once a minute**
+  (`callStats` in `apps/api/src/index.ts`). `quickdraw-stats` adds the lines
+  up. They are logged at `info`: with `LOG_LEVEL` above it there are none.
+- **Traces of each call with its database queries**, once
+  `OTEL_EXPORTER_OTLP_ENDPOINT` is set (`apps/api/src/telemetry.ts`).
+  `OTEL_TRACES_SAMPLER_ARG` is the share of calls to trace.
+- **`docs/observability.md`** says where to look for a slow method, a slow
+  call, a slow query and late live updates.
+- **`docker compose --profile traces up -d traces`** starts Jaeger, to look at
+  traces locally.
+
+### Changed
+
+- **The quickdraw packages are at 5.2.0.** The log line of a slow call now ends
+  with its slowest stage (`(handler 1190 ms)`): adjust an alert that matches
+  the end of the line. A slow batch of live updates logs a warning of its own.
+
+## The admin page keeps only an administrator's own changes (2026-12-25)
+
+No migration. Before you deploy, read the first entry if you run the MCP
+server outside development and test.
+
+### Changed
+
+- **The MCP server checks the default grants too.** Outside development and
+  test, it refuses to start with a `SERVICE_DEFAULT_ACCESS` level above
+  `Read`, as the API does. `DEPLOYMENT.md` and `env.example` name the check.
+
+### Fixed
+
+- **The rights editor keeps only the changes an administrator made.** A save
+  puts them on the user's rights as the page holds them at that moment.
+  "Grant All" and "Revoke All" change only the services with a switch.
+- **The rights editor lists the rights that no switch shows as on:** a level
+  below `Admin`, or a service without a switch there.
+- **A stored level the app doesn't know no longer blocks a save.** The server
+  gives no right for one, and the next save leaves it out.
+- **The admin form saves only the fields an administrator changed.** A
+  save sends no other field.
+
+## Five sign-in and access fixes the forks made (2026-12-25)
+
+No migration. Before you deploy, read the first entry: a server whose
+`SERVICE_DEFAULT_ACCESS` names a level above `Read` no longer starts.
+
+### Changed
+
+- **Default grants stop at `Read` outside development and test.** The API
+  refuses to start with a higher level in `SERVICE_DEFAULT_ACCESS`
+  (`defaultAccessProblem` in `apps/api/src/auth/config.ts`). Give a higher
+  level to the users who need it, on the admin page or through
+  `ADMIN_EMAILS`.
+
+### Fixed
+
+- **The admin form saves only the fields it shows.** An edit of a user's name
+  leaves their rights as they are.
+- **A sign-in stores its tokens on its own provider account.** A user's other
+  accounts with the same provider keep theirs. The token's type and scope are
+  stored at each sign-in too.
+- **After a sign-in, the web app goes only to a path of its own site.**
+- **The Discord Activity's sign-in waits 10 seconds at most for each answer
+  from Discord**, and no cache keeps the token it answers.
+
+## The sign-in page loads only what it shows (2026-12-25)
+
+No migration, and nothing changes for the deploy.
+
+### Changed
+
+- **The sign-in and admin pages no longer load the app's layout,** which they
+  never show. `ClientShell` loads it with `next/dynamic`, which still names
+  its script in the HTML of every other page. A fork that wraps its pages in
+  another layout there loads it the same way, without `ssr: false` (the
+  layout would be missing from the HTML) and without `loading` (a page change
+  would show it instead of the old page).
+- **The code font is no longer preloaded.** Only the landing page's code
+  blocks use it, and the other pages no longer fetch it. In Chromium on a
+  phone, the landing page fetches it when somebody scrolls towards the quick
+  start, which stays undrawn until then (`content-visibility`). On a tablet
+  or a desktop the quick start is near enough to be drawn at once, and the
+  font still loads with the landing page. Safari still loads it with the
+  landing page on every screen. A fork that uses `--font-mono` at the top of its
+  pages removes `preload: false` in `apps/web/src/app/layout.tsx`. One that
+  changes the content of `QuickStart` changes the height it reserves.
+
+### Fixed
+
+- **The landing page's code shows in the code font.** The commands and the
+  snippets fell back to the browser's own monospace font.
+
+## Query plans no longer fill the API's memory (2026-12-25)
+
+No migration, and nothing changes for the deploy.
+
+### Changed
+
+- **Prisma keeps at most 256 query plans in memory, where it kept 1,000.** It
+  keeps one for every shape of query, whatever its size, and an insert of 17
+  rows and one of 18 are two shapes. Large inserts of many sizes could fill a
+  server's memory. A repeated query is as fast as before. The number is
+  `queryPlanCacheMaxSize` in `packages/db/src/index.ts`.
+- **A new chat takes at most 100 members.** `createChat` took a list of any
+  length, and each length is a plan of its own. A longer list is now refused
+  with `VALIDATION`; invite the others once the chat exists.
+
+A fork bounds the lists its own callers send, and writes its large batches in
+fixed steps: `.claude/rules/database-patterns.md` says how.
+
+## Four set-up fixes the forks made (2026-12-25)
+
+No migration, and nothing changes for the deploy.
+
+### Fixed
+
+- **Git ignores every environment file and the common key files.**
+  `.env.dev`, `.env.prod` and `.env.temp` were not ignored, nor were `*.pem`,
+  `*.key`, `*.p12`, `*.pfx`, `credentials*.json` and `service-account*.json`,
+  so a new fork's first `git add -A` could commit them. `.env.infra*` and the
+  examples stay tracked. `.gitignore` is a chassis file now
+  (`docs/template-chassis.md`): a fork keeps these patterns and adds its own.
+  A file already tracked stays tracked: `git ls-files -ci --exclude-standard`
+  lists those the new patterns match.
+- **A production build never comes out of a development cache.** Turbo's
+  cache key for `build` and `build-storybook` now contains `NODE_ENV`, which
+  `bun run build:prod` sets. The first build after this one misses the cache.
+- **A refused request is one line in the API's log, not a stack trace.**
+  Broken JSON or a body over 100 kB logs its status, method and path at
+  `info`; an error a route throws logs at `error`, with its stack. The answer
+  is `{ "error": "Bad Request" }`, the status's own words, where it was an
+  HTML page. A fork registers its own routes above `app.use(errorHandler)` in
+  `apps/api/src/index.ts`.
+- **The menus of the admin forms have a name.** A screen reader announces the
+  field's label with the menu, in the create form and in the sidebar.
+
+## A pull request answers for its own advisories (2026-12-25)
+
+No migration, and nothing changes for the deploy or for players.
+
+### Changed
+
+- **The dependency audit no longer fails a change that has nothing to do
+  with it.** A pull request into `dev` fails only on the advisories it adds,
+  one into `main` on every open advisory, as before, and a push on none.
+  `scripts/audit.mjs` replaces `scripts/audit.sh`: a fork moves its ignored
+  advisories to the list there. An entry that matches nothing any more fails
+  the audit.
+
+### Added
+
+- **`.github/workflows/advisories.yml` audits `dev` every day.** While an
+  advisory is open it fails and keeps one GitHub issue, "Open dependency
+  advisories", up to date; when none is left it closes the issue. GitHub
+  runs it once the file is on the default branch.
+
+## The bench measures against the new netcode (2026-12-25)
+
+No migration, and nothing changes for the deploy or for players.
+
+### Changed
+
+- **The netcode baselines are from 40 ticks a second** (`bench-baselines/`,
+  label `forty-ticks`, measured on another machine than the ones before). A
+  fork that measures its own changes with `bench:compare` compares them with
+  the game as it is now. Compare tick times only between runs of one machine.
+- **Two averages of `bench:compare` leave each client's own snake out:**
+  `fidelity.shapeErrorPx.p95` and `fidelity.renderLatencyMs`. The own snake's
+  shape error moves by several pixels between two runs of the same code, and
+  failed a commit that changed nothing.
+- **`bench:play` counts the arrival gaps over 75 ms,** 100 before. A healthy
+  link has none over 75 at 40 ticks a second.
+- The ledger (`docs/netcode-rd/LEDGER.md`) says what the faster netcode kept
+  and what it dropped, and `HYPOTHESES.md` has four new ideas, #11 to #14.
+
+## The other players in half the time (2026-12-24)
+
+No migration, and nothing changes for the deploy. **Players have to reload a
+game tab that was open before it:** an old page still counts 20 ticks a
+second, and its snake jolts. The web app and the API go out side by side, so
+while only one of them is new, the game jolts even after a reload. In a
+party the host has to reload first, which ends the party; until then its
+guests with a new page jolt too.
+
+### Changed
+
+- **The game runs at 40 ticks a second** (`GAME_TICK_RATE`, 20 before). The
+  next snapshot is 25 ms away instead of 50, so a client has half as much to
+  bridge. At a 100 ms round trip the others are drawn 60 ms late instead of
+  130, and a turn of theirs shows after about 67 ms instead of 133 (the
+  bench's `baseline-3p-100ms`, three runs on one desktop). The player's own
+  snake follows the hand after 21 ms on average instead of 43 (simulated).
+  The price is traffic: in a world of three, a player gets 8.5 KB/s instead
+  of 4.3 and sends 10 instead of 6 (computed).
+- **A client waits only as long as its own link needs**
+  (`playback-delay.ts`). Every snapshot says when it was sent, so its delay
+  is known, and the wait covers 98% of the delays of the last 20 seconds:
+  12 ms on an even link, up to 175 ms on one that stalls. It was the average
+  gap between snapshots and three times its spread, 75 ms on a perfect link.
+- **A display frame sends one input message, with every step it took.** A
+  page that took two steps in one frame sent two, and Socket.IO dropped the
+  second. After a page hung, the message holds up to a quarter second of
+  steps (`GAME_INPUT_FRAMES_MAX`). An aim travels in thousandths, which
+  makes a message almost a third shorter, and the client steps by the
+  rounded aim too.
+- **A turn straight around goes one way.** An aim almost straight behind the
+  snake is sent a little to the side it already turns to, so a server that
+  is a late frame behind doesn't turn it the other way.
+- **Most of the game's windows are times now, not numbers of ticks,** so
+  another tick rate doesn't change what they mean: the food window, the
+  input queue, the spawn and respawn times, how late a tick may come and
+  still be made up for (100 ms), and others. Two are still counts: a message
+  repeats its last four frames (100 ms of them now, 200 before), and a
+  party's page keeps 64 snapshots.
+- **The bench measures how each player sees the others**
+  (`remotes.<client>.`): how late they are, how late their turns show, how
+  far off their path is and how roughly they move. `bench:compare` judges
+  every client on its own, and fails a metric that the candidate lost. A
+  link's delay spikes come once a second on average, whatever the tick rate.
+
+### For a fork that runs the game
+
+- A stored snake definition (`tunables` / `snake`, at
+  `/admin/definitionService`) that sets `foodSpawnIntervalTicks` or
+  `npcRespawnTicks` still counts ticks, so the same number now lasts half as
+  long: double it. The seeded row sets neither.
+- When all of a party host's links go through the server's relay, core lets
+  the host send 943,718 bytes a second. At 40 ticks that carries a party of
+  12: from the 13th player on, the last to join get few snapshots or none
+  (computed, not played). At 20 ticks it carried all 16.
+- `bench-baselines/` is from 20 ticks a second until it is renewed, so a
+  comparison with it says nothing about a change made on top of this.
+
+## The other players where they are (2026-12-24)
+
+No migration, and nothing changes for the deploy.
+
+### Fixed
+
+- **After a hidden tab, the game draws the other players at the present.**
+  A world clock more than 250 ms behind jumps there instead of catching up
+  at two ticks a second, which took ten times as long as the tab was
+  hidden. A snake last drawn more than two seconds ago appears where it is
+  instead of gliding there from where it was.
+- **A snake at a wall, or one that waits for its player's first input, no
+  longer shakes on a bad link.** Past the newest snapshot the client
+  guesses no way along an axis on which the snake did not move between its
+  last two snapshots.
+
+## One command for CI's lint job (2026-12-24)
+
+No migration, and nothing changes for the deploy.
+
+### Changed
+
+- **`bun run check:ci` is CI's lint job.** `check` now also checks
+  formatting and the quickdraw and Conveyor skill links, before lint and
+  typecheck. The new `check:ci` adds `knip` and `docs:check`, and CI's
+  `lint-and-typecheck` job runs that one script, so the two cannot drift
+  apart. The pre-push hook runs `check`.
+
+### Fixed
+
+- **The hook that sends agents to Conveyor's pull request tool**
+  (`.claude/hooks/disallow-direct-pr.sh`) works with macOS's `grep`, gives
+  its reason on stderr, where Claude Code reads it, and lets a `curl` that
+  only reads a pull request pass. `.claude/settings.json` calls the hooks
+  by the project's directory, so they also run from a subfolder.
+
 ## quickdraw 5.1.6 (2026-12-02)
 
 The template on quickdraw 5.1.6 (`@fitzzero/quickdraw-core`, `-lint` and

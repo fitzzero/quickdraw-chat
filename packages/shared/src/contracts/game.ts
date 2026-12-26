@@ -7,7 +7,7 @@
 import { admin, defineContract, mutation, query } from "@fitzzero/quickdraw-core";
 import { z } from "zod";
 import {
-  GAME_INPUT_FRAMES,
+  GAME_INPUT_FRAMES_MAX,
   GAME_TICK_RATE,
   GLOBAL_WORLD_ROOM,
   PARTY_ROOM_PREFIX,
@@ -47,7 +47,7 @@ const highScoresSchema = z.object({
 
 /**
  * The highest frame seq: far below 2^32, the ack's width in a packed
- * snapshot, which the server's coasts (20 a second) carry the ack on toward.
+ * snapshot, which the server's coasts (one a tick) carry the ack on toward.
  */
 const MAX_INPUT_SEQ = 2 ** 31 - 1;
 
@@ -59,9 +59,9 @@ const gameInputSchema = z.object({
   boost: z.boolean(),
 }) satisfies z.ZodType<GameInput>;
 
-/** One input message: the newest frame last, with up to three unacknowledged ones before it. */
+/** One input message: the newest frame last, with up to three unacknowledged ones before it, more after a hitch. */
 const gameInputsSchema = z.object({
-  frames: z.array(gameInputSchema).min(1).max(GAME_INPUT_FRAMES),
+  frames: z.array(gameInputSchema).min(1).max(GAME_INPUT_FRAMES_MAX),
 }) satisfies z.ZodType<GameInputs>;
 
 const gamePlayerMetaSchema = z.object({
@@ -98,7 +98,7 @@ const foodDeltaSchema = z.object({
 
 /**
  * One tick of the world: every snake's head, and the food changes of the
- * last six ticks. What a world stream item decodes to (SnapshotDecoder).
+ * last GAME_FOOD_WINDOW ticks. What a world stream item decodes to (SnapshotDecoder).
  */
 export const worldSnapshotSchema = z.object({
   tick: z.number().int(),
@@ -331,7 +331,7 @@ export const gameContract = defineContract("gameService", {
     // `{ room: { prefix: "world:" } }` and read the world from `ctx.room`.
     input: {
       describe:
-        "The caller's steering, one message per tick: the newest frame (a direction and a boost) last, with up to three unacknowledged ones before it, stepped in order, one a tick unless a backlog builds; dropped unless the sending socket is signed in and joined the world with watchWorld or joinGame.",
+        "The caller's steering, at most one message a tick: the newest frame (a direction and a boost) last, with up to three unacknowledged ones before it (more after a hitch), stepped in order, one a tick unless a backlog builds; dropped unless the sending socket is signed in and joined the world with watchWorld or joinGame.",
       payload: gameInputsSchema,
       ratePerSecond: GAME_TICK_RATE * 1.5,
       burst: GAME_TICK_RATE * 3,
@@ -351,11 +351,11 @@ export const gameContract = defineContract("gameService", {
   },
   streams: {
     // Every tick of a world, volatile (a backed-up client drops frames), each
-    // repeating the food changes of the last six ticks, packed (a client's
-    // SnapshotDecoder unpacks them). Its seed is the
+    // repeating the food changes of the last GAME_FOOD_WINDOW ticks, packed (a
+    // client's SnapshotDecoder unpacks them). Its seed is the
     // current world, which the service computes for each subscriber (every
     // snake, and all the food in one entry), so a new subscriber places
-    // everything at once, and one that missed more than six ticks subscribes
+    // everything at once, and one that missed more than the window subscribes
     // again. Public: signed-out visitors spectate, and clients subscribe
     // before they join the world's room (a room form, `access: { room }`,
     // would refuse them until then).
@@ -368,7 +368,7 @@ export const gameContract = defineContract("gameService", {
       access: "public",
     },
     // A party's two feeds, pushed by its host over peer links: only the
-    // party room's sockets subscribe, and the server never sees an item
+    // party room's sockets subscribe, and the server never reads an item
     partyWorld: {
       describe:
         "Every tick of a party's world, from its host: a snapshot as the world stream unpacks to, volatile; the seed is the world now. Only sockets in the party's room subscribe.",

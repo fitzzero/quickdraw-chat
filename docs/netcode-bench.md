@@ -112,16 +112,19 @@ runner notes it under the verdict: that card gates the backend it ran on.
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `divergence.remoteVsRemotePx`                                     | Same entity, same instant, two clients that BOTH see it remotely. The purest desync signal.                                                    | ~0–1px on equal links; unequal ones: speed × the delays' gap (10–20px).    |
 | `divergence.ownVsRemotePx`                                        | Owner's predicted-now view vs another client's delayed view.                                                                                   | ≈ (RTT + interp delay) × speed. Dropping it means cutting perceived delay. |
-| `perEntity.renderLatencyMs`                                       | Lag that best aligns a client's render with the server track (staleness incl. the intentional interp delay).                                   | ~transport + the playback delay (75–300ms) for remotes; ~0 for the local.  |
-| `perEntity.shapeErrorPx`                                          | Residual error after removing that lag — trajectory fidelity.                                                                                  | Low single digits. Spikes = warping/snapping.                              |
+| `perEntity.renderLatencyMs`                                       | Lag that best aligns a client's render with the server track (staleness incl. the intentional interp delay).                                   | ~transport + the playback delay (12–175ms) for remotes; ~0 for the local.  |
+| `perEntity.shapeErrorPx`                                          | Residual error after removing that lag — trajectory fidelity. The headline averages (`fidelity.*`) leave each client's own snake out.          | Low single digits. Spikes = warping/snapping.                              |
+| `remotes.<client>.lagMs` / `shapeErrorPx.p95`                     | Per client, its own snake left out: the largest `renderLatencyMs` and `shapeErrorPx` p95 of the others.                                        | As above, for the client's own link.                                       |
+| `remotes.<client>.turnLagMs` (p50, p95)                           | Per client: how much later than the server it shows another snake turn (0.3 rad or more within 150 ms).                                        | About `lagMs`; what a player reacts to.                                    |
+| `remotes.<client>.jerkRms`                                        | Per client: `jerkRms` of the others alone, away from the moments they change speed (a boost would hide the rest). Rounded positions add to it. | 110 (40 at 20 Hz). A stall the wait covers: 105; a longer one: 340 to 630. |
 | `predictionErrorPx`                                               | Local snake raw error vs server (lag 0) — prediction accuracy.                                                                                 | < ~15px under 100ms RTT.                                                   |
 | `smoothness.teleportsPerMin`                                      | Frame-to-frame displacement beyond any legal speed (deaths masked).                                                                            | 0. Any value is user-visible popping.                                      |
 | `smoothness.jerkRms`                                              | RMS frame-to-frame acceleration of rendered motion.                                                                                            | Relative metric — compare across runs, not absolutely.                     |
 | `hardSnapsPerMin` / `correctionPx`                                | Reconciliation events on the local snake.                                                                                                      | Rare / small.                                                              |
-| `smoothness.stepCorrectionsPerMin`                                | Per client: corrections of a whole movement step (≥ 8 px), a surge or a stall the player sees; the worst client gates.                         | 0; at most one a minute from a stood-in frame's change of intent.          |
+| `smoothness.stepCorrectionsPerMin`                                | Per client: corrections of 8 px or more (45 ms of motion), a surge or a stall the player sees; the worst client gates.                         | 0 without boost; else a few, most from meals (HYPOTHESES.md #12).          |
 | `packet.gapRate`                                                  | Fraction of ticks missed between consecutive snapshot arrivals (tick-numbered, so volatile drops are exactly counted).                         | 0 in the server scenarios; a few % over a party's lossy `fast` link.       |
 | `packet.inputAckRttMs`                                            | Input send → first snapshot acking it.                                                                                                         | RTT + up-to-one-tick alignment.                                            |
-| `server.tickDurMs` / `effectiveTickRate`                          | Sim cost and loop health.                                                                                                                      | ≪ 50ms / 20Hz.                                                             |
+| `server.tickDurMs` / `effectiveTickRate`                          | Sim cost and loop health.                                                                                                                      | ≪ 25ms / 40Hz.                                                             |
 | `server.snapshotBytes`                                            | The stream item's JSON: the packed snapshot, base64 in `{ b }`. On the wire each `qd:stream` frame adds 59 bytes.                              | 23 B a player (31 in base64); add fields consciously.                      |
 | `server.inputQueue`                                               | Server's view of client clocks: depth p95, coasted and multi-step tick rates, depth trend, step/ack mismatches a minute.                       | depth 0–1, multi-step < 5%, trend ~0, mismatches 0 (must be; see below).   |
 | `foodMismatchAtEnd` / `foodResyncs`                               | Per client: food ids held at the end that differ from the server's at that tick (the worst gates); keyframes asked.                            | 0 / 0. Tier 1 only; check:web checks the page's.                           |
@@ -144,11 +147,13 @@ respawn, the leaderboard, each holding the server's food, one that missed a
 second of snapshots asking for a keyframe and the other for none, an API
 restart with both reconnecting), then a party a Node client hosts (join by
 code through the dialog, play over the relay, a death on `partyEvents`, the
-host ending it). The page's probe (`apps/web/src/game/probe.ts`, under
-`?probe=1`) records what each client sees and steers its snake; the runner
-is `apps/api/src/bench/web-session.ts`. The web app runs from `apps/web`
-with its own dist dir (`NEXT_DIST_DIR=.next-check`), so the check runs
-beside a developer's dev server.
+host ending it). Before them, a page without script checks the app's first
+frame on a phone's screen and a desktop's. The page's probe
+(`apps/web/src/game/probe.ts`, under `?probe=1`) records what each client
+sees and steers its snake; the runner is
+`apps/api/src/bench/web-session.ts`. The web app runs from `apps/web` with
+its own dist dir (`NEXT_DIST_DIR=.next-check`), so the check runs beside a
+developer's dev server.
 
 ## After a deploy: `bench:play`
 
@@ -158,7 +163,7 @@ The bench plays against a bench server; a deploy is judged by playing it.
 signs in as a guest through the real dialog, plays a human-like wander for
 `--seconds` (60), respawning through the dialog when it dies, and measures
 from inside the page: the world stream's arrival gaps (p50/p95/p99/max, the
-count over 100 ms, the ticks missed) and
+count over 75 ms, the ticks missed) and
 the ack deltas of the player's own snake, decoded from the packed stream
 with the shared `SnapshotDecoder` (healthy: every delta +1, the odd +2 when
 a tick drained two frames; a 0 is a tick that stepped none, a stall; the
@@ -178,8 +183,9 @@ webgl|webgpu` picks the backend, `--hz 144` declares the display's rate
 (read from the frames otherwise, with the half-rate blind spot above),
 `--window-position x,y` the display, `--name` the guest's name.
 
-The healthy shape on a clean link: arrival gap p99 under 80 ms and none
-over 100, ticks missed 0, ack deltas all +1 with a handful of +2, the
+The healthy shape on a clean link at 40 ticks a second: arrival gap p99
+under 55 ms and none over 75 (a gap is a tick, 25 ms, and the link's
+wobble), ticks missed 0, ack deltas all +1 with a handful of +2, the
 player's snake in every snapshot, rAF p99 within the display rate's
 acceptance, long tasks 0, builds 0 after the first second, two sockets
 opened over the session and none closed while playing.
@@ -188,9 +194,10 @@ opened over the session and none closed while playing.
 
 See `packages/bench/src/scenarios.ts`. `control-0ms` is the harness
 self-check: run it after ANY harness change — expect ~0 divergence, 0
-teleports, interArrival ≈ 50ms. The others put ~75–150ms RTT with different
+teleports, interArrival ≈ 25ms. The others put ~75–150ms RTT with different
 jitter shapes (normal wobble, spikes, backpressure stalls, asymmetric peers)
-under wandering or deliberately-crossing bots. `mixed-3p` puts three unequal
+under wandering or deliberately-crossing bots. A spike is an event of the
+link, once a second on average, whatever the tick rate. `mixed-3p` puts three unequal
 links in one world (a clean ~40ms RTT, a wide wobble, spikes): what each
 client's own interpolation delay costs the others (`remoteVsRemotePx`). `drift-fast-client` and
 `drift-slow-client` (120 s each) give one bot a tick clock 1% fast or slow
@@ -208,14 +215,16 @@ coasted often before the clients re-phased (14–28 % of its ticks in a real
 browser): the tick's snapshot after a late frame steered, or after the
 client numbered past a frame a coast stood in for, says `late`, and a
 client that hears it on a fifth of its snapshots (averaged over about a
-second) moves its frame clock half a tick earlier, gained over a quarter
-second, at most once per half second (`inputQueue.nudgesPerMin` per
+second) moves its frame clock half a tick earlier, gained over the next
+five ticks, at most once per half second (`inputQueue.nudgesPerMin` per
 client). Jitter alone stays under that rate while its spread is under
 about half a tick, so it does not walk the phase around the tick; on a
 link jittery past that, watch `nudgesPerMin` (nudges only move frames
 earlier, and only the queue's hold drains a frame a whole tick early).
 So `starvedRate` now means jitter, a stall or a slow clock, not a phase:
-a few percent on a clean link.
+a few percent on a clean link, and far more with a slow clock, whose frames
+drift late again after every nudge (26 % of the slow bot's ticks in
+`drift-slow-client`, at 40 ticks a second).
 What is never cheap is the ack parting from the steps
 (`stepAckMismatchPerMin`): the queue's first version let a coast be "owed"
 when the stood-in frame came alone, stepped that frame anyway and skipped a
@@ -249,7 +258,9 @@ next tick, which depends on where its input clock steps against the host's
 tick grid: bots at different phases differ by up to a tick on equal links.
 So every party bot starts its clock 10 ms after a host tick
 (`INPUT_PHASE_MS` in `party.ts`), and the party line compares links, not
-join times. A respawn starts the clock again at the bot's first snapshot,
+join times. At 40 ticks a second some of a bot's frames land after the
+host's next tick at first, and its frame clock corrects that during the
+warm-up. A respawn starts the clock again at the bot's first snapshot,
 as in the page, so from then on its link sets the phase. Prediction error (the
 own snake against the host's at the same instant) grows with the same trip
 and wait: the party's 5% loss adds coasted ticks, not prediction error (the
@@ -263,10 +274,13 @@ bun run bench:compare <baseline.json> <candidate.json>
 
 All headline metrics are lower-is-better. Verdicts: `improved`, `ok` (below
 absolute floor), `within-noise` (below measured run spread), `warn` (>5%),
-`fail` (>15%). Exit code 1 on any `fail` — CI/loop friendly. Thresholds are
+`fail` (>15%, or a metric only the baseline has). Exit code 1 on any `fail` —
+CI/loop friendly. Thresholds are
 in `packages/bench/src/compare.ts` (`DEFAULT_THRESHOLDS`); pass
-`--thresholds file.json` to override. `food.mismatchAtEnd` (the most food
-any client ended up differing from the server on) must be 0 in every run
+`--thresholds file.json` to override. The `remotes.<client>.` metrics are
+judged per client (`remotes.*.` in a thresholds file), so one client's bad
+link can't hide behind the others. `food.mismatchAtEnd` (the most food any
+client ended up differing from the server on) must be 0 in every run
 (`MUST_BE_ZERO`, judged on an aggregated card's `runWorst`, each headline
 metric's worst run): any other value fails, whatever the baseline and the
 noise, and so does a candidate without it once the baseline has it.
@@ -281,6 +295,12 @@ against `len-tenths`; `remotes-present.json`, the remotes at the present
 (`--remotes present`) against `g1c-phase`, the mode's measured trade, and
 `remotes-playback.json`, the default mode of the same card against
 `g1c-phase`, on another machine.
+
+The baselines are three runs per scenario at 40 ticks a second (label
+`forty-ticks`, commit `2f0339e`, 2026-12-24), measured on reaper2. Its tick
+times (p95) are about four times those of reaper0, where the baselines
+before them came from, so compare `server.tickDurMs` only between runs of
+one machine.
 
 ## Honest limits
 
@@ -297,8 +317,14 @@ against `len-tenths`; `remotes-present.json`, the remotes at the present
   display rate, never as a cross-machine baseline. The rate itself comes
   from the desk (`--hz`): read from the frames, a display at half rate is
   a slower display, and the judge cannot tell them apart.
-- The remote interpolator's convergence is frame-rate dependent (per-frame
-  nudge); bots must hold ~60fps — `effectiveFps` in the scorecard guards this.
+- Tier-1 bots stay 200 px off the walls and always send input, and NPCs
+  avoid walls too. The pages' players (`apps/bench-web/src/wander.ts`) do
+  not, so a fault in drawing a snake that a wall holds shows in `bench:web`
+  alone: as the shape error and the jerk of the others in
+  `baseline-3p-100ms`, not in the frame times it is judged by.
+- The remote interpolator scales by the frame's time, so its convergence
+  does not depend on the frame rate. The jerk does (it is taken between two
+  frames): compare cards whose `effectiveFps` agree. The bots aim at 60.
 
 ## Tests
 

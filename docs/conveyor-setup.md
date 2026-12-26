@@ -17,7 +17,11 @@ baking. This guide links to it rather than repeating it.
    ```bash
    ./scripts/init-fork.sh <your-project-name>
    git add -A && git commit -m 'chore: initialize from template' && git push
+   git push origin HEAD:dev   # the pull requests go there
    ```
+
+   Push to `dev` also if it exists: until then it has the template's names. If
+   git refuses, see [upgrades.md](upgrades.md#set-it-up-once).
 
    <!-- ── quickdraw-game:start ── -->
 
@@ -66,7 +70,9 @@ That is why both commands exist.
 `@rallycry/conveyor-skills` is a devDependency, and the root `prepare` script
 (`husky && conveyor-skills link && quickdraw-skills link`) symlinks its
 `conveyor-*` skills into `.claude/skills/` on every install (and quickdraw's
-rules and skills into `.claude/`). Renovate keeps the package current.
+rules and skills into `.claude/`). A new version of the package often brings a
+skill whose link has to be committed, so none comes by itself. Take it from the
+template, or update the package, run `bun install` and commit the links.
 
 The links are committed and point into `node_modules`, so on a fresh clone
 they dangle until the first install. `scripts/claudespace-start.sh` runs a
@@ -184,7 +190,26 @@ Conveyor does not own. `start.sh` is this repo's: the generated
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for the human-facing version.
 
-## 8. Set up the tag glossary
+## 8. Let the upgrades come in
+
+New versions come as pull requests into `dev`: quickdraw's every day, small
+updates of the other packages once a month. [upgrades.md](upgrades.md) has the
+setup (the branch `dev` and one GitHub setting) and says whose code runs there.
+In a fork made from `main` both start with the first push.
+
+Conveyor makes a card with the tag `external-pr` out of each of these pull
+requests. It doesn't review them, because their author is a bot, so they wait
+for a person: leave **Fallback reviewer account** (**Project settings → Code
+Review**) empty to keep it that way. With such an account and **Auto-merge on
+AI approval** on, Conveyor also merges what its review approves, a minor
+version or Dependabot's updates too. Quickdraw's patches need neither: the
+workflow merges those itself.
+
+Merge a quickdraw pull request that waits for a person on GitHub. GitHub holds
+back its second CI run until somebody presses **Approve workflows to run**, and
+Conveyor's merge refuses the pull request as long as it does.
+
+## 9. Set up the tag glossary
 
 Conveyor tags are the project's glossary: a tag carries a description, an
 overview, and the repo paths that belong to the term. Tagging a card hands an
