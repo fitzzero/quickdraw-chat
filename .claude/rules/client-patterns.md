@@ -41,7 +41,8 @@ how the web app uses it.
   `qd.chatService.myChats.useCollection(userId)` (one item per chat, the
   index holding the whole list), the chat window
   `qd.messageService.byChat.useCollection(chatId)` with `loadMore` for
-  older messages.
+  older messages. `KeepPlace` (`components/chat/`) goes around a list that
+  grows at its top, and leaves what somebody reads where it is.
 - **One row, live**: `qd.<service>.useEntity(id)` (a chat's title, a user's
   profile, a document). Fields tiered in the contract (`email`,
   `serviceAccess`) are optional in its `data`: guard them.
