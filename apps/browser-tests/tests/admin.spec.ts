@@ -1,7 +1,7 @@
 import type { Page } from "playwright/test";
 import { addressOf, describePage, expect, test } from "../fixtures.js";
 
-describePage(["/admin", "/"], "who may enter", () => {
+describePage("/admin", "who may enter", () => {
   test("nobody without a right", async ({ app, open }) => {
     const page = await open("user", "/admin");
     await expect(page.getByRole("heading", { name: "Access Denied" })).toBeVisible();

@@ -42,7 +42,7 @@ describePage(["/chats", "/chats/[chatId]"], "without a mouse", () => {
   });
 });
 
-describePage(["/nowhere", "/"], "an address that no page has", () => {
+describePage("/nowhere", "an address that no page has", () => {
   test("says so, and leads home", async ({ app, open }) => {
     const page = await open(null, "/nowhere/at-all");
     await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();

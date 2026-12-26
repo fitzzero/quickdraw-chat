@@ -33,20 +33,6 @@ describePage("/chats/[chatId]", "two people in one chat", () => {
     await expect(bo.getByRole("banner").getByText("Release day")).toBeVisible();
   });
 
-  test("a deleted chat is gone for both", async ({ demo, open }) => {
-    const path = `/chats/${demo.chatId}`;
-    const [ada, bo] = await Promise.all([open("admin", path), open("user", path)]);
-    await expect(bo.getByText(SEEDED)).toBeVisible();
-    const remove = ada.getByRole("button", { name: "Delete Chat" });
-    await details(ada, remove);
-    await remove.click();
-    const question = ada.getByRole("dialog", { name: "Delete this chat?" });
-    await question.getByRole("button", { name: "Delete" }).click();
-    await expect(ada.getByRole("heading", { name: "Your Chats" })).toBeVisible();
-    await expect(main(ada).getByRole("link", { name: "Welcome 👋" })).toHaveCount(0);
-    await expect(bo.getByText("Chat not found")).toBeVisible();
-  });
-
   test("somebody invited can write at once, and somebody removed is shut out at once", async ({
     open,
     rows,
@@ -111,16 +97,6 @@ describePage("/chats/[chatId]", "when something fails", () => {
     await expect(page.getByText("Never mind")).toHaveCount(0);
   });
 
-  test("a chat of other people's shows nothing of itself", async ({ open, rows }) => {
-    const id = await rows.chat("Secret plans", { moderator: "Admin" });
-    const page = await open("user", `/chats/${id}`);
-    await expect(page.getByRole("heading", { name: "Chat unavailable" })).toBeVisible();
-    await expect(page.getByText("Secret plans")).toHaveCount(0);
-    await expect(page.getByText("Members", { exact: true })).toHaveCount(0);
-    await page.getByRole("link", { name: "Back to Chats" }).click();
-    await expect(page.getByRole("heading", { name: "Your Chats" })).toBeVisible();
-  });
-
   test("a chat that didn't load says so, and Try again loads it", async ({ api, demo, open }) => {
     const mend = api.failRows();
     const page = await open("admin", `/chats/${demo.chatId}`);
@@ -148,6 +124,32 @@ describePage("/chats/[chatId]", "when something fails", () => {
     await expect(page.getByText("Written meanwhile")).toBeVisible({ timeout: 15_000 });
     await expect(field).toBeEnabled();
     await expect(page.getByText("Reconnecting…")).toBeHidden();
+  });
+});
+
+describePage(["/chats/[chatId]", "/chats"], "back to the list", () => {
+  test("a deleted chat is gone for both", async ({ demo, open }) => {
+    const path = `/chats/${demo.chatId}`;
+    const [ada, bo] = await Promise.all([open("admin", path), open("user", path)]);
+    await expect(bo.getByText(SEEDED)).toBeVisible();
+    const remove = ada.getByRole("button", { name: "Delete Chat" });
+    await details(ada, remove);
+    await remove.click();
+    const question = ada.getByRole("dialog", { name: "Delete this chat?" });
+    await question.getByRole("button", { name: "Delete" }).click();
+    await expect(ada.getByRole("heading", { name: "Your Chats" })).toBeVisible();
+    await expect(main(ada).getByRole("link", { name: "Welcome 👋" })).toHaveCount(0);
+    await expect(bo.getByText("Chat not found")).toBeVisible();
+  });
+
+  test("a chat of other people's shows nothing of itself", async ({ open, rows }) => {
+    const id = await rows.chat("Secret plans", { moderator: "Admin" });
+    const page = await open("user", `/chats/${id}`);
+    await expect(page.getByRole("heading", { name: "Chat unavailable" })).toBeVisible();
+    await expect(page.getByText("Secret plans")).toHaveCount(0);
+    await expect(page.getByText("Members", { exact: true })).toHaveCount(0);
+    await page.getByRole("link", { name: "Back to Chats" }).click();
+    await expect(page.getByRole("heading", { name: "Your Chats" })).toBeVisible();
   });
 });
 
