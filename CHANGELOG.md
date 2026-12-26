@@ -25,6 +25,12 @@ No migration. An app that was made from the template before needs none of this.
 - **`init-fork.sh` always checks the new app before it ends.** It did so only
   with a `--without-` option, and takes about a minute longer now.
 
+### Fixed
+
+- **In development, a sign-in comes back to the page that asked for it.** It
+  always ended on the home page there, because React runs an effect twice in
+  development (`apps/web/src/app/auth/callback/page.tsx`).
+
 ## The small faults that people ran into (2026-12-26)
 
 No migration. Two files stop changing by themselves in every checkout. A fork
