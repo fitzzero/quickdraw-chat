@@ -48,7 +48,7 @@ interface EachWorker {
 /**
  * What the browser logs about the network by itself, no error of the page's:
  * a request that failed, and a send in the moment after the server closed the
- * socket (game/client.ts looks closer at that one).
+ * socket.
  */
 const NETWORK_LOG =
   /^(Failed to load resource|WebSocket connection to |WebSocket is already in CLOSING or CLOSED state)/;
