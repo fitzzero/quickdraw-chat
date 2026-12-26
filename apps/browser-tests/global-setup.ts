@@ -23,13 +23,15 @@ function writtenElsewhere(start: number): string[] {
  * a server keeps there has to be gone when the next one starts.
  */
 export default async function globalSetup(): Promise<() => void> {
-  // playwright.config.ts left it there before the web server started
-  if (existsSync(path.join(BUILD, KEPT_PAGES, "of-another-version"))) {
-    throw new Error("next.config.mjs didn't clear the pages that another server had kept.");
-  }
   const start = Date.now();
   await setup();
+  // Both checks come after the last test: Next prints its address, which the
+  // tests wait for, before it reads next.config.mjs
   return () => {
+    // playwright.config.ts left it there before the web server started
+    if (existsSync(path.join(BUILD, KEPT_PAGES, "of-another-version"))) {
+      throw new Error("next.config.mjs didn't clear the pages that another server had kept.");
+    }
     const [file] = writtenElsewhere(start);
     if (file === undefined) return;
     throw new Error(
