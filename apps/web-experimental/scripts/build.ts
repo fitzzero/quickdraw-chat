@@ -1,7 +1,7 @@
 // Makes the experimental app: plain files in the standard app's public folder,
 // which serves them at /experimental. `--watch` makes them again after every
 // change, for `bun run dev`.
-import { existsSync, globSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, globSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { type BuildOptions, type Plugin, build, context } from "esbuild";
 
@@ -42,6 +42,21 @@ function whichUi(): { readonly linked: boolean; readonly name: string } {
   return { linked: false, name: `the pinned commit ${commit}` };
 }
 
+/**
+ * A page asks for its script and style as they are now: `app.js?v=<time>`. The
+ * files keep their names, and a CDN may let a browser hold on to one for minutes
+ * after a deploy, whatever its header says.
+ */
+const fresh: Plugin = {
+  name: "fresh",
+  setup(bundle) {
+    bundle.onLoad({ filter: /\.html$/ }, ({ path }) => ({
+      contents: readFileSync(path, "utf8").replace(/\.(?:css|js)(?=")/g, `$&?v=${Date.now()}`),
+      loader: "copy",
+    }));
+  },
+};
+
 const check: Plugin = {
   name: "check",
   setup(bundle) {
@@ -80,7 +95,6 @@ const options: BuildOptions = {
     })),
   ],
   outdir: out,
-  loader: { ".html": "copy" },
   bundle: true,
   minify: !watching,
   sourcemap: watching,
@@ -89,7 +103,7 @@ const options: BuildOptions = {
   target: "es2022",
   define: { API_URL: JSON.stringify(api) },
   logLevel: "warning",
-  plugins: [check],
+  plugins: [fresh, check],
 };
 
 rmSync(out, { recursive: true, force: true });

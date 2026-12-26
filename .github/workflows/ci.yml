@@ -293,7 +293,7 @@ jobs:
       # ── quickdraw-experimental:start ──
       - name: The image has the experimental app
         run: |
-          curl -fsS http://localhost:3000/experimental | grep -q /experimental/app.js
+          curl -fsS http://localhost:3000/experimental | grep -qF '/experimental/app.js?v='
           curl -fsS http://localhost:3000/experimental/app.js | grep -q http://localhost:4000
       # ── quickdraw-experimental:end ──
 
