@@ -17,7 +17,9 @@ export default defineConfig<ProjectOptions>({
   reporter: [["list"], ["./reporter.ts"]],
   use: { locale: "en-US", timezoneId: "UTC", trace: "retain-on-failure" },
   webServer: {
-    command: "bun run start",
+    // Next keeps the pages it answered with inside its build, and turbo leaves
+    // them there when it brings another build back
+    command: "rm -rf .next-browser/server/route-cache && bun run start",
     cwd: "../web",
     env: { NEXT_DIST_DIR: ".next-browser", PORT: "0" },
     // stored as QD_WEB_PORT, for the workers
