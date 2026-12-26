@@ -1,6 +1,8 @@
-# Small updates of every package but quickdraw's, once a month, together in one
-# pull request that merges without a change to the code. docs/upgrades.md says
-# how the rest comes in. GitHub reads this file on the default branch only.
+# Minor and patch versions of every package but quickdraw's and the ones ignored
+# below, once a month, together in one pull request. Its CI can still ask for a
+# change to the code: a deprecation in a minor version fails the lint.
+# docs/upgrades.md says how the rest comes in. GitHub reads this file on the
+# default branch only.
 #
 # Dependabot's security alerts don't cover bun: advisories.yml is the alarm.
 version: 2

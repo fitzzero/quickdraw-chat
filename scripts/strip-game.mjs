@@ -21,7 +21,7 @@
 
 import { execSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -335,7 +335,13 @@ const LEFTOVER_ALLOWLIST = new Set([
   "CHANGELOG.md",
 ]);
 
+// The workspace packages DELETE_PATHS removes, by folder and by name: a
+// command that still names one fails (turbo stops at an unknown --filter)
+const DELETED_PACKAGES = DELETE_PATHS.filter((path) => /^(apps|packages)\/[^/]+$/.test(path));
+
 const LEFTOVER_PATTERN = [
+  ...DELETED_PACKAGES,
+  ...DELETED_PACKAGES.map((path) => `@project/${basename(path)}`),
   "check:web",
   "quickdraw-game",
   "gameService",
@@ -353,9 +359,11 @@ const LEFTOVER_PATTERN = [
 
 // docs/api is generated from the contracts, whose game-only methods (the chat
 // service's joinWorldChat) are gone now: init-fork.sh generates it again next
-// (as whoever runs this script alone must, with `bun run docs:generate`)
+// (as whoever runs this script alone must, with `bun run docs:generate`).
+// bun.lock names the deleted packages until the next `bun install`, which
+// init-fork.sh runs too.
 const leftovers = execSync(
-  `git grep -lIi "${LEFTOVER_PATTERN}" -- . ":!scripts/strip-game.mjs" ":!scripts/init-fork.sh" ":!docs/api" || true`,
+  `git grep -lIi "${LEFTOVER_PATTERN}" -- . ":!scripts/strip-game.mjs" ":!scripts/init-fork.sh" ":!docs/api" ":!bun.lock" || true`,
   { encoding: "utf8" },
 )
   .split("\n")

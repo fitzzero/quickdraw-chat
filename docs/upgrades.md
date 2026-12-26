@@ -11,18 +11,26 @@ they work from its first push.
 
 ## Set it up once
 
-1. **Make the branch `dev`**, if the repository has none. GitHub's "Use this
-   template" copies only `main`. Without `dev` the daily runs fail.
+1. **Bring the renamed app to the branch `dev`.** Without `dev` the daily runs
+   fail. In a new app, push to it also if it exists: a `dev` from before
+   `init-fork.sh` ran still has the template's names, port and database.
 
    ```bash
    git push origin main:dev
    ```
 
+   With GitHub's "Use this template", leave **Include all branches** off.
+   Otherwise `dev` is a copy of the template's that shares no history with
+   `main`, and git refuses the push. In a new app where nobody has worked on
+   `dev` yet, delete that branch on GitHub and push again. An app that already
+   works on its `dev` skips this step.
+
 2. **Let workflows open pull requests.** On GitHub, open **Settings → Actions →
    General → Workflow permissions** and turn on **Allow GitHub Actions to create
-   and approve pull requests**. It is off by default, and it holds for every
-   workflow in the repository. Without it the daily run fails as soon as there
-   is a new quickdraw version.
+   and approve pull requests**. In a personal account it is off by default. A
+   repository in an organization takes over the organization's setting. It holds
+   for every workflow in the repository. Without it the daily run fails as soon
+   as there is a new quickdraw version.
 3. **Leave Allow squash merging on** (**Settings → General**). The patches merge
    that way.
 4. **Try it:** in the Actions tab, start **Quickdraw upgrade** with "Run
@@ -42,13 +50,15 @@ day, and you trust whoever can push to that branch.
   its CI and merge a patch. The call hands over none of your secrets.
 - **A patch merges with nobody looking:** `merge-patches: true` allows that. Set
   it to `false`, and every upgrade waits for a person.
-- **To stop all of it,** delete `quickdraw-upgrade.yml`. You can still upgrade by
-  hand: `bunx @fitzzero/quickdraw-codemod@latest upgrade .`
+- **To stop all of it,** delete `quickdraw-upgrade.yml`. The daily runs stop once
+  the file is gone from the default branch. You can still upgrade by hand:
+  `bunx @fitzzero/quickdraw-codemod@latest upgrade .`
 
 ## What doesn't come by itself
 
-- **Major versions** of any package. They need changes, and often have to wait
-  for other packages.
+- **Major versions** of any package but quickdraw's. They need changes, and often
+  have to wait for other packages. Quickdraw's own do come as a pull request,
+  and a person merges it.
 - **The linter, the formatter, knip and `@rallycry/conveyor-skills`.** A new
   version finds or formats something new, or brings a skill whose link has to be
   committed. Take them from the template: [template-chassis.md](template-chassis.md).

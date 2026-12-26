@@ -124,8 +124,9 @@ cd my-new-project
 #          [--without-storybook]
 # ── quickdraw-storybook:end ──
 
-# 3. Push it to a repository of your own, and make the branch `dev` there:
-#    pull requests and upgrades go into it
+# 3. Push it to a repository of your own, and to the branch `dev` there, also
+#    if that exists: pull requests and upgrades go into it
+#    (if git refuses the second push: docs/upgrades.md)
 git remote set-url origin <your-repository>  # not after "Use this template"
 git add -A && git commit -m 'chore: initialize from template'
 git push origin main && git push origin main:dev
@@ -180,7 +181,7 @@ you), initialize it manually:
 git clone <your-new-repo> && cd <your-new-repo>
 ./scripts/init-fork.sh <your-project-name>
 git add -A && git commit -m 'chore: initialize from template' && git push
-git push origin HEAD:dev  # the pull requests go there; skip it if dev exists
+git push origin HEAD:dev  # the pull requests go there; also if dev exists, it has the old names
 ```
 
 Turn on the GitHub setting of step 4 above, then follow the Quick Start. Your Conveyor board works against the repo
