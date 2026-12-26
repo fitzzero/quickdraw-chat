@@ -19,7 +19,8 @@ async function openDrawer(page: Page, button: string, inside: Locator): Promise<
   const opener = page.getByRole("button", { name: button });
   await expect(async () => {
     if (await inside.isVisible()) return;
-    await opener.click({ timeout: 500 });
+    // a desk has no such button: what is missing there is `inside`, and the test says so
+    if (await opener.isVisible()) await opener.click({ timeout: 500 });
     await expect(inside).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
 }

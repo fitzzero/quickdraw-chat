@@ -1,5 +1,18 @@
 # Changelog
 
+## A changed name shows in open chats at once (2026-12-26)
+
+No migration. A fork takes the changes in `ChatWindow.tsx` and `ChatSidebar.tsx`
+in `apps/web/src/components/chat/`.
+
+### Fixed
+
+- **An open chat shows a new name or picture at once,** beside everything its owner
+  wrote and among the members. It kept the old one until it was loaded again, so
+  one person could stand there under two names. The page had the new name all
+  along, for the pictures in the list of members, and asks for nothing more now
+  than the authors who have left the chat.
+
 ## "Load older messages" keeps your place (2026-12-26)
 
 No migration. A fork takes `KeepPlace.tsx` and `MessageList.tsx` from

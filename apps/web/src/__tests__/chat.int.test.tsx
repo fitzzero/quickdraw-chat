@@ -17,6 +17,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { createTestChat } from "../../../api/src/__tests__/factories/chat-factory";
 import { createTestUser } from "../../../api/src/__tests__/factories/user-factory";
 import { startTestApp, user, type ApiTestApp } from "../../../api/src/__tests__/utils/app";
+import { qd as server } from "../../../api/src/quickdraw";
 import ChatPage from "../app/chats/[chatId]/page";
 import ChatsPage from "../app/chats/page";
 import { ChatSidebar } from "../components/chat/ChatSidebar";
@@ -450,6 +451,44 @@ describe("a chat's messages (byChat)", () => {
       select: { content: true, userId: true },
     });
     expect(stored).toEqual([{ content: "Second time lucky", userId: ada }]);
+  });
+});
+
+describe("an author whose row isn't there", () => {
+  /** A chat where Bo wrote, as Ada sees it, and what her client knows of Bo's row. */
+  async function writtenByBo(): Promise<{ bo: string; view: QuickdrawRenderResult }> {
+    const { ada, bo } = await twoMembers();
+    const chat = await createTestChat({ members: [{ userId: ada }, { userId: bo }] });
+    await as(bo).messageService.postMessage({ chatId: chat.id, content: "Hello" });
+    function Row(): React.ReactElement {
+      const { error, isRemoved } = qd.userService.useEntity(bo);
+      return <output>{isRemoved ? "removed" : error?.code}</output>;
+    }
+    const view = await renderAs(
+      ada,
+      <>
+        <ChatWindow chatId={chat.id} />
+        <Row />
+      </>,
+    );
+    await view.findByText("Hello");
+    return { bo, view };
+  }
+
+  it("keeps the name the message came with when it doesn't load", async () => {
+    rowsFail = true;
+    const { view } = await writtenByBo();
+    await view.findByText("INTERNAL");
+    expect(view.getByText("Bo")).toBeTruthy();
+  });
+
+  it("keeps it when the account is gone and the message stays", async () => {
+    const { bo, view } = await writtenByBo();
+    await server.run((ctx) => {
+      ctx.touch("user", [bo], { removed: true });
+    });
+    await view.findByText("removed");
+    expect(view.getByText("Bo")).toBeTruthy();
   });
 });
 
