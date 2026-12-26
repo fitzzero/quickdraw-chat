@@ -6,6 +6,10 @@ node_modules/
 dist/
 .next/
 .next-*/
+# ── quickdraw-experimental:start ──
+# The experimental app, which the web app's build puts there
+apps/web/public/experimental/
+# ── quickdraw-experimental:end ──
 # Next writes it on every dev, build and typegen run, differently for each
 next-env.d.ts
 .turbo/

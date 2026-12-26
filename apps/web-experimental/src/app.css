@@ -1,0 +1,53 @@
+html {
+  height: 100%;
+  background: #16161e;
+  color: #e6e6ef;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+
+/* No background here: it would hide the canvas, which lies behind the words. */
+body {
+  height: 100%;
+  margin: 0;
+}
+
+canvas {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+
+nav {
+  position: fixed;
+  top: 12px;
+  right: 16px;
+  display: flex;
+  gap: 16px;
+}
+
+/* as high as a finger needs */
+nav a {
+  padding: 10px 0;
+  color: #b9a7ff;
+}
+
+main {
+  display: grid;
+  gap: 12px;
+  place-content: center;
+  height: 100%;
+  text-align: center;
+}
+
+p {
+  margin: 0;
+}
+
+button {
+  min-height: 44px;
+  font: inherit;
+}

@@ -62,6 +62,10 @@ day, and you trust whoever can push to that branch.
 - **The linter, the formatter, knip and `@rallycry/conveyor-skills`.** A new
   version finds or formats something new, or brings a skill whose link has to be
   committed. Take them from the template: [template-chassis.md](template-chassis.md).
+  <!-- ── quickdraw-experimental:start ── -->
+- **quickdraw-ui,** which draws the experimental web app. It's pinned to one
+  commit in `apps/web-experimental/package.json`, and a person moves it.
+  <!-- ── quickdraw-experimental:end ── -->
 - **Versions that quickdraw or OpenTelemetry's 2.x line don't accept.**
   `dependabot.yml` names each one.
 - **Security fixes.** Dependabot's security alerts don't cover bun. The daily

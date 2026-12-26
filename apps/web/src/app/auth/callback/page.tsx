@@ -13,8 +13,13 @@ import { useTranslations } from "next-intl";
  */
 export default function AuthCallbackPage(): React.ReactElement {
   const t = useTranslations("Auth");
+  const left = React.useRef(false);
 
   React.useEffect(() => {
+    // In development React runs this twice, and the second run would find
+    // nothing stored any more and go home
+    if (left.current) return;
+    left.current = true;
     const returnTo = sessionStorage.getItem("returnTo");
     sessionStorage.removeItem("returnTo");
     // Paths of this site only: "/" or "/x...", where x is no slash, backslash,

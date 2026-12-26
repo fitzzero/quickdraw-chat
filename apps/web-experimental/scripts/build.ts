@@ -1,0 +1,100 @@
+// Makes the experimental app: plain files in the standard app's public folder,
+// which serves them at /experimental. `--watch` makes them again after every
+// change, for `bun run dev`.
+import { existsSync, globSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { relative, resolve } from "node:path";
+import { type BuildOptions, type Plugin, build, context } from "esbuild";
+
+const watching = process.argv.includes("--watch");
+const root = resolve("../..");
+const out = "../web/public/experimental";
+const ui = "node_modules/@fitzzero/quickdraw-ui";
+
+/** A setting from the environment. An empty one (a Docker build argument left out) counts as none. */
+function setting(name: string): string | undefined {
+  const value = process.env[name];
+  return value === "" ? undefined : value;
+}
+const standard = setting("CLIENT_URL") ?? "http://localhost:3000";
+const api = setting("NEXT_PUBLIC_API_URL") ?? "http://localhost:4000";
+const folder = setting("QUICKDRAW_UI");
+
+/**
+ * `bun install` puts the pinned commit of quickdraw-ui into node_modules.
+ * `bun run dev` links the folder in QUICKDRAW_UI there instead, before every
+ * build, since any later install puts the commit back.
+ */
+function linkFolder(): void {
+  if (!watching || folder === undefined) return;
+  const wanted = resolve(root, folder);
+  if (!existsSync(`${wanted}/package.json`)) throw new Error(`QUICKDRAW_UI: nothing in ${wanted}`);
+  if (realpathSync(ui) === wanted) return;
+  rmSync(ui, { recursive: true });
+  symlinkSync(wanted, ui);
+}
+
+/** Which quickdraw-ui is really there: the linked folder, or the pinned commit. */
+function whichUi(): { readonly linked: boolean; readonly name: string } {
+  const path = realpathSync(ui);
+  if (relative(root, path).startsWith("..")) return { linked: true, name: `from disk, ${path}` };
+  // bun names the package's folder after its address
+  const commit = /archive\+(\w{7})/.exec(path)?.[1] ?? "from package.json";
+  return { linked: false, name: `the pinned commit ${commit}` };
+}
+
+const check: Plugin = {
+  name: "check",
+  setup(bundle) {
+    bundle.onStart(linkFolder);
+    bundle.onEnd(({ errors, metafile }) => {
+      if (errors.length > 0) return {};
+      const files = Object.keys(metafile?.inputs ?? {});
+      if (files.some((file) => file.includes("node_modules/react/"))) {
+        const text = "React got in. Import from @fitzzero/quickdraw-core/client/core, not /client.";
+        return { errors: [{ text }] };
+      }
+      const where = watching
+        ? `Standard app: ${standard}  Experimental app: ${standard}/experimental`
+        : `Experimental app: made for the API at ${api}`;
+      console.log(`${where}  quickdraw-ui: ${whichUi().name}`);
+      return {};
+    });
+  },
+};
+
+linkFolder();
+if (!watching && whichUi().linked) {
+  throw new Error(
+    "A build takes the pinned quickdraw-ui, but it's linked here: `bun install` first.",
+  );
+}
+const options: BuildOptions = {
+  entryPoints: [
+    { in: "index.html", out: "index" },
+    { in: "src/app.css", out: "app" },
+    { in: "src/main.ts", out: "app" },
+    // the lab: quickdraw-ui's own demo pages, as they are
+    ...globSync("demo/**/{index.html,main.ts}", { cwd: ui }).map((file) => ({
+      in: `${ui}/${file}`,
+      out: file.replace(/^demo/, "lab").replace(/\.\w+$/, ""),
+    })),
+  ],
+  outdir: out,
+  loader: { ".html": "copy" },
+  bundle: true,
+  minify: !watching,
+  sourcemap: watching,
+  metafile: true,
+  format: "esm",
+  target: "es2022",
+  define: { API_URL: JSON.stringify(api) },
+  logLevel: "warning",
+  plugins: [check],
+};
+
+rmSync(out, { recursive: true, force: true });
+if (watching) {
+  await (await context(options)).watch();
+} else {
+  await build(options);
+}

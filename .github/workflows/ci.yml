@@ -290,6 +290,13 @@ jobs:
           docker logs web
           exit 1
 
+      # ── quickdraw-experimental:start ──
+      - name: The image has the experimental app
+        run: |
+          curl -fsS http://localhost:3000/experimental | grep -q /experimental/app.js
+          curl -fsS http://localhost:3000/experimental/app.js | grep -q http://localhost:4000
+      # ── quickdraw-experimental:end ──
+
   test:
     runs-on: ubuntu-latest
     services:
@@ -381,6 +388,12 @@ jobs:
         run: cd apps/web && bun run test
         env:
           JWT_SECRET: test-secret-for-ci
+
+      # ── quickdraw-experimental:start ──
+      - name: Test the experimental web app
+        if: matrix.shard == 1
+        run: cd apps/web-experimental && bun run test
+      # ── quickdraw-experimental:end ──
 
       # ── quickdraw-game:start ──
       # The netcode bench's scoring (metrics, scenarios, comparisons)

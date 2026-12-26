@@ -27,6 +27,7 @@ git diff --stat template/dev..HEAD -- package.json 'apps/*/package.json' \
   apps/api/Dockerfile apps/web/Dockerfile .husky scripts/audit.mjs scripts/load-env.sh \
   apps/api/src/quickdraw.ts apps/api/src/index.ts apps/api/src/auth \
   apps/api/src/mcp-server.ts apps/web/next.config.mjs apps/web/src/lib/auth.ts \
+  apps/web-experimental/scripts \
   .github/workflows/ci.yml .github/workflows/advisories.yml \
   .github/workflows/deploy.yml .github/workflows/quickdraw-upgrade.yml .claude
 git diff template/dev..HEAD -- <path>
@@ -46,7 +47,9 @@ fork owns is the fork's own. Three kinds of difference are in every fork:
   when you bring a change over.
 - A fork made with one of `init-fork.sh`'s carve-out options lacks the
   blocks it removed: in the diff they are lines of the template the fork
-  does not have. Leave them out.
+  does not have. Leave them out. The experimental web app
+  (`apps/web-experimental`, and the blocks marked `quickdraw-experimental`)
+  is missing in every fork that was made without `--with-experimental`.
 - A carve-out also rewrites JSON the table lists: `.oxlintrc.json` comes
   back without its comments, `knip.json` loses the removed workspaces and
   patterns and may gain an `ignoreDependencies` entry, and the manifests
@@ -73,6 +76,7 @@ fork owns is the fork's own. Three kinds of difference are in every fork:
 | `apps/api/src/auth/`, `apps/web/src/lib/auth.ts`              | `createAppAuth`, the sessions, the grants loader, the settings (`config.ts`), the guards on the development sign-in, and the web's sign-in routes and session check                                                                                   | the providers it adds                                                    |
 | `apps/api/src/mcp-server.ts`                                  | the agent's `kind` and the stdio transport                                                                                                                                                                                                            | none                                                                     |
 | `apps/web/next.config.mjs`                                    | the security headers, the Report-Only CSP, the enforced `frame-ancestors`, and `experimental.agentUpgrade: false` (upgrades come as `upgrades.md` says)                                                                                               | the sources its pages need (`img-src` for its avatar hosts)              |
+| `apps/web-experimental/`, in a fork that kept it              | `scripts/build.ts`, and the commit of quickdraw-ui in `package.json`: nothing else brings a newer one                                                                                                                                                 | its pages                                                                |
 | `.github/workflows/ci.yml`                                    | every gate: the secret scan, the audit (on pull requests, and on runs started for a branch), migration drift, format, lint, typecheck, the link checks, knip, `docs:check`, the build, the images and the tests                                       | the jobs it adds                                                         |
 | `.github/workflows/advisories.yml`                            | the daily audit of `dev` and the issue it keeps                                                                                                                                                                                                       | the hour it runs                                                         |
 | `.github/workflows/quickdraw-upgrade.yml`                     | the call of quickdraw's own workflow, every day                                                                                                                                                                                                       | the hour it runs, and whether a patch merges by itself (`merge-patches`) |
