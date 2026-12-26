@@ -121,15 +121,6 @@ const nextConfig = {
         source: "/sw.js",
         headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }],
       },
-      // ── quickdraw-experimental:start ──
-      // Its files keep their names from deploy to deploy, so a browser has to
-      // ask for each one again. Next's own "max-age=0" is not enough: a CDN may
-      // raise it (Cloudflare does), and a phone would show the last deploy.
-      {
-        source: "/experimental/:path*",
-        headers: [{ key: "Cache-Control", value: "no-cache" }],
-      },
-      // ── quickdraw-experimental:end ──
       { source: "/:path*", headers: securityHeaders },
     ]);
   },
