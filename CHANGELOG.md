@@ -1,5 +1,15 @@
 # Changelog
 
+## The lab has a board to draw on (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **`/experimental/lab/board`:** one draws an app there, with the mouse or a finger. A box
+  on the empty board begins a page, and one on a page lands in it. It's quickdraw-ui's own
+  page, without a server: what somebody draws stays in their browser.
+
 ## An agent takes its turn (2026-12-26)
 
 No migration. It's only for an app that kept the experimental one. Run

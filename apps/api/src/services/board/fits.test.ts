@@ -98,7 +98,11 @@ it("looks only at the pages that have changed, and tells what is new first", () 
 });
 
 it("says nothing about a page that can't be laid out, and doesn't fail", () => {
-  // quickdraw-ui 7b4f116 can't: a page has no box around it that could have a state
-  const { tree } = readText('Hint: text "None", 20 wide, only in empty');
-  expect(misfits(EMPTY, tree)).toEqual([]);
+  const home: Tree["boxes"][number] = {
+    name: "Home",
+    get inside(): never {
+      throw new Error("A mistake in the layout");
+    },
+  };
+  expect(misfits(EMPTY, { boxes: [home], arrows: [] })).toEqual([]);
 });
