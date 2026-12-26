@@ -1,5 +1,25 @@
 # Changelog
 
+## A version that was built before shows its own pages (2026-12-26)
+
+No migration. A fork takes `isrFlushToDisk` in `apps/web/next.config.mjs` and
+`apps/browser-tests/global-setup.ts`.
+
+### Fixed
+
+- **An app that goes back to an earlier version shows that version.** It showed the
+  newer one, on every page that somebody had opened, when both were built in the
+  same folder and turbo brought the earlier build back from its cache. `next start`
+  had kept those pages inside its build. It keeps them in memory now. Vercel, the
+  Docker images and builds with `TURBO_FORCE=true` never had this.
+
+### Changed
+
+- **A page that renews itself (`revalidate`) starts over after a restart,** as it
+  was built. This app has none.
+- **The browser tests fail when the web server writes pages into its build,** so a
+  new version of Next that does so again is noticed.
+
 ## A changed name shows in open chats at once (2026-12-26)
 
 No migration. A fork takes the changes in `ChatWindow.tsx` and `ChatSidebar.tsx`

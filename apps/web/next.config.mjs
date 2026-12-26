@@ -93,9 +93,15 @@ const nextConfig = {
   // `vercel build` (bun symlink layout) and standalone tracing needs it.
   outputFileTracingRoot: workspaceRoot,
   turbopack: { root: workspaceRoot },
-  // Next's own upgrade reminders, which `next dev` also writes into AGENTS.md:
-  // upgrades come as pull requests here (docs/upgrades.md)
-  experimental: { agentUpgrade: false },
+  experimental: {
+    // Next's own upgrade reminders, which `next dev` also writes into AGENTS.md:
+    // upgrades come as pull requests here (docs/upgrades.md)
+    agentUpgrade: false,
+    // `next start` keeps the pages it answered in memory only, not in its
+    // build. Turbo leaves them there when it brings an earlier build back, and
+    // that version's server would answer with pages of the other one
+    isrFlushToDisk: false,
+  },
   // The build's type check leaves out the integration tests
   // (tsconfig.build.json): they import the API's test set-up across apps,
   // which the web image's pruned workspace (turbo prune @project/web) does
