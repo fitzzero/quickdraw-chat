@@ -33,32 +33,38 @@ async function startBackend(status: number): Promise<string[]> {
   return paths;
 }
 
-/** Starts tracing, draws one span and stops, which sends it. */
+/** Starts tracing, runs one call inside a span and stops, which sends it. */
 async function traceOnce(): Promise<void> {
-  const telemetry = startTelemetry();
+  const telemetry = await startTelemetry();
   if ("problem" in telemetry) throw new Error(telemetry.problem);
-  telemetry.tracer?.startSpan("chatService.get").end();
+  const call = {
+    service: "chatService",
+    name: "get",
+    requestId: "1",
+    transport: "socket",
+  } as const;
+  await telemetry.tracing?.run({ kind: "call", ...call }, () => Promise.resolve());
   await telemetry.stop();
 }
 
 describe("startTelemetry", () => {
-  it("has no tracer without the endpoint, whatever the ratio", () => {
+  it("traces nothing without the endpoint, whatever the ratio", async () => {
     vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "");
     vi.stubEnv("OTEL_TRACES_SAMPLER_ARG", "abc");
-    expect(startTelemetry()).toMatchObject({ tracer: undefined });
+    expect(await startTelemetry()).toMatchObject({ tracing: undefined });
   });
 
-  it.each(["abc", "1.5", "-1"])("refuses the ratio %s", (ratio) => {
+  it.each(["abc", "1.5", "-1"])("refuses the ratio %s", async (ratio) => {
     vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318");
     vi.stubEnv("OTEL_TRACES_SAMPLER_ARG", ratio);
-    expect(startTelemetry()).toEqual({
+    expect(await startTelemetry()).toEqual({
       problem: `OTEL_TRACES_SAMPLER_ARG must be a number from 0 to 1, not "${ratio}"`,
     });
   });
 
-  it("refuses an endpoint without http://, which the exporter would replace with localhost", () => {
+  it("refuses an endpoint without http://, which the exporter would replace with localhost", async () => {
     vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "traces.example.com:4318");
-    expect(startTelemetry()).toHaveProperty("problem");
+    expect(await startTelemetry()).toHaveProperty("problem");
   });
 
   it("sends a span to the endpoint when it stops", async () => {
