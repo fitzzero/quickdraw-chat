@@ -208,6 +208,7 @@ fi
 echo ""
 echo "✅ Initialized '$NAME'. Next steps:"
 echo "   1. git add -A && git commit -m 'chore: initialize from template' && git push"
+echo "      (a clone of the template first needs: git remote set-url origin <your-repository>)"
 echo "   2. git push origin HEAD:dev    # pull requests and upgrades go there (skip if it exists)"
 echo "   3. On GitHub, Settings > Actions > General > Workflow permissions, turn on"
 echo "      'Allow GitHub Actions to create and approve pull requests': quickdraw's own"

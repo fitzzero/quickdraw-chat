@@ -67,10 +67,9 @@ That is why both commands exist.
 `@rallycry/conveyor-skills` is a devDependency, and the root `prepare` script
 (`husky && conveyor-skills link && quickdraw-skills link`) symlinks its
 `conveyor-*` skills into `.claude/skills/` on every install (and quickdraw's
-rules and skills into `.claude/`). A new version often
-brings a skill whose link has to be committed, so none comes by itself: take
-it from the template, or update the package, run `bun install` and commit the
-links.
+rules and skills into `.claude/`). A new version of the package often brings a
+skill whose link has to be committed, so none comes by itself. Take it from the
+template, or update the package, run `bun install` and commit the links.
 
 The links are committed and point into `node_modules`, so on a fresh clone
 they dangle until the first install. `scripts/claudespace-start.sh` runs a

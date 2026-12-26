@@ -25,6 +25,9 @@ starts with its next release. A new fork starts with its first push.
   points its line in `.claude/settings.json` at the new file and deletes the
   old one.
 
+- **The logo's `Image` takes `preload` instead of `priority`,** which Next 16.5
+  deprecates and lint then refuses. It does the same.
+
 ### Fixed
 
 - **The unit tests pass in a fork with a port of its own.**
