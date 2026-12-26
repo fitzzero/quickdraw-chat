@@ -4,6 +4,7 @@ import * as React from "react";
 import { Box, Button, Typography, Avatar, Paper, CircularProgress } from "@mui/material";
 import { useTranslations } from "next-intl";
 import type { MessageDTO } from "@project/shared";
+import { KeepPlace } from "./KeepPlace";
 
 /** A message the user sent that the server refused: kept, marked, with a retry. */
 export interface FailedMessage {
@@ -195,80 +196,82 @@ export function MessageList({
     <Box ref={listRef} onScroll={handleScroll} sx={{ flex: 1, overflow: "auto", p: 2 }}>
       {hasMore && (
         <Box sx={{ display: "flex", justifyContent: "center", mb: 2 }}>
-          <Button size="small" variant="outlined" onClick={onLoadOlder} disabled={isLoadingMore}>
-            {isLoadingMore ? <CircularProgress size={18} /> : t("loadOlder")}
+          <Button size="small" variant="outlined" onClick={onLoadOlder} loading={isLoadingMore}>
+            {t("loadOlder")}
           </Button>
         </Box>
       )}
-      {messages.map((message) => {
-        const isOwnMessage = message.userId === currentUserId;
-        // On its way: shown at once, marked, until the server has it; checking
-        // while a lost answer leaves open whether it does
-        const isSending = pending.has(message.id);
-        const sendingStatus = checking.has(message.id) ? t("checking") : t("sending");
+      <KeepPlace list={listRef}>
+        {messages.map((message) => {
+          const isOwnMessage = message.userId === currentUserId;
+          // On its way: shown at once, marked, until the server has it; checking
+          // while a lost answer leaves open whether it does
+          const isSending = pending.has(message.id);
+          const sendingStatus = checking.has(message.id) ? t("checking") : t("sending");
 
-        return (
-          <Box
-            key={message.id}
-            data-testid={isSending ? "pending-message" : undefined}
-            aria-busy={isSending || undefined}
-            sx={{
-              display: "flex",
-              justifyContent: isOwnMessage ? "flex-end" : "flex-start",
-              mb: 2,
-              opacity: isSending ? 0.6 : 1,
-            }}
-          >
+          return (
             <Box
+              key={message.id}
+              data-testid={isSending ? "pending-message" : undefined}
+              aria-busy={isSending || undefined}
               sx={{
                 display: "flex",
-                flexDirection: isOwnMessage ? "row-reverse" : "row",
-                alignItems: "flex-start",
-                maxWidth: "70%",
+                justifyContent: isOwnMessage ? "flex-end" : "flex-start",
+                mb: 2,
+                opacity: isSending ? 0.6 : 1,
               }}
             >
-              <Avatar
-                src={message.user.image ?? undefined}
+              <Box
                 sx={{
-                  width: 32,
-                  height: 32,
-                  mx: 1,
-                  bgcolor: isOwnMessage ? "primary.main" : "secondary.main",
+                  display: "flex",
+                  flexDirection: isOwnMessage ? "row-reverse" : "row",
+                  alignItems: "flex-start",
+                  maxWidth: "70%",
                 }}
               >
-                {message.user.name?.[0] ?? "U"}
-              </Avatar>
-              <Paper
-                elevation={1}
-                sx={{
-                  p: 1.5,
-                  bgcolor: isOwnMessage ? "primary.dark" : "background.paper",
-                  borderRadius: 2,
-                }}
-              >
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ display: "block", mb: 0.5 }}
+                <Avatar
+                  src={message.user.image ?? undefined}
+                  sx={{
+                    width: 32,
+                    height: 32,
+                    mx: 1,
+                    bgcolor: isOwnMessage ? "primary.main" : "secondary.main",
+                  }}
                 >
-                  {message.user.name ?? tCommon("unknownUser")}
-                </Typography>
-                <MessageText content={message.content} />
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ display: "block", mt: 0.5 }}
+                  {message.user.name?.[0] ?? "U"}
+                </Avatar>
+                <Paper
+                  elevation={1}
+                  sx={{
+                    p: 1.5,
+                    bgcolor: isOwnMessage ? "primary.dark" : "background.paper",
+                    borderRadius: 2,
+                  }}
                 >
-                  {isSending ? sendingStatus : sentAt(message.createdAt)}
-                </Typography>
-              </Paper>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ display: "block", mb: 0.5 }}
+                  >
+                    {message.user.name ?? tCommon("unknownUser")}
+                  </Typography>
+                  <MessageText content={message.content} />
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ display: "block", mt: 0.5 }}
+                  >
+                    {isSending ? sendingStatus : sentAt(message.createdAt)}
+                  </Typography>
+                </Paper>
+              </Box>
             </Box>
-          </Box>
-        );
-      })}
-      {failed.map((refused) => (
-        <FailedBubble key={refused.key} failed={refused} />
-      ))}
+          );
+        })}
+        {failed.map((refused) => (
+          <FailedBubble key={refused.key} failed={refused} />
+        ))}
+      </KeepPlace>
     </Box>
   );
 }

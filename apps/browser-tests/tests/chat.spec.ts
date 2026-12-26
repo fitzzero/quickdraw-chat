@@ -154,19 +154,36 @@ describePage(["/chats/[chatId]", "/chats"], "back to the list", () => {
 });
 
 describePage("/chats/[chatId]", "a long talk", () => {
-  const LINES = Array.from({ length: 70 }, (_, index) => `Line ${String(index + 1)}`);
+  /** The oldest is line 1. The page starts with the newest 50. */
+  const lines = (count: number): string[] =>
+    Array.from({ length: count }, (_, index) => `Line ${String(index + 1)}`);
 
-  test("older messages come when I ask for them", async ({ open, rows }) => {
+  test("older messages come when I ask for them, and what I read stays where it is", async ({
+    open,
+    rows,
+  }) => {
     const id = await rows.chat("A long talk", { user: "Read" });
-    await rows.messages(id, "moderator", LINES);
+    await rows.messages(id, "moderator", lines(130));
     const page = await open("user", `/chats/${id}`);
+    const line = (number: number): Locator =>
+      page.getByText(`Line ${String(number)}`, { exact: true });
     const older = page.getByRole("button", { name: "Load older messages" });
-    await expect(page.getByText("Line 70", { exact: true })).toBeInViewport();
-    await expect(page.getByText("Line 1", { exact: true })).toHaveCount(0);
-    await older.click();
-    await expect(page.getByText("Line 1", { exact: true })).toBeAttached();
+    await expect(line(130)).toBeInViewport();
+    await expect(line(80)).toHaveCount(0);
+    await older.scrollIntoViewIfNeeded();
+    // the second press comes before the first one's answer, and brings nothing more
+    await staysPut(line(81), async () => {
+      await older.dblclick();
+      await expect(line(31)).toBeAttached();
+    });
+    await expect(line(30)).toHaveCount(0);
+    // the button goes with the last page
+    await older.scrollIntoViewIfNeeded();
+    await staysPut(line(31), async () => {
+      await older.click();
+      await expect(line(1)).toBeAttached();
+    });
     await expect(older).toHaveCount(0);
-    // known fault: the list then stands at line 1. Once it keeps the place, line 21 is still in view
   });
 
   test("the list stays while I read, whoever writes or deletes, until I write myself", async ({
@@ -176,31 +193,43 @@ describePage("/chats/[chatId]", "a long talk", () => {
     rows,
   }) => {
     const chatId = await rows.chat("A long talk", { admin: "Admin", user: "Read" });
-    await rows.messages(chatId, "user", LINES);
+    await rows.messages(chatId, "user", lines(70));
     const page = await open("user", `/chats/${chatId}`);
     const last = page.getByText("Line 70", { exact: true });
     await expect(last).toBeInViewport();
     const read = page.getByText("Line 40", { exact: true });
     await read.scrollIntoViewIfNeeded();
     await expect(last).not.toBeInViewport();
-    const { id } = await api.as(demo.adminId).messageService.postMessage({
-      id: crypto.randomUUID(),
-      chatId,
-      content: "Somebody else",
+    const id = crypto.randomUUID();
+    await staysPut(read, async () => {
+      const content = "Somebody else";
+      await api.as(demo.adminId).messageService.postMessage({ id, chatId, content });
+      await expect(page.getByText(content)).toBeAttached();
     });
-    await expect(page.getByText("Somebody else")).toBeAttached();
-    await staysInView(read);
     // the one before it is my own, and I didn't write it now
-    await api.as(demo.adminId).messageService.deleteMessage({ id });
-    await expect(page.getByText("Somebody else")).toHaveCount(0);
-    await staysInView(read);
+    await staysPut(read, async () => {
+      await api.as(demo.adminId).messageService.deleteMessage({ id });
+      await expect(page.getByText("Somebody else")).toHaveCount(0);
+    });
     await say(page, "Now I write");
     await expect(page.getByText("Now I write")).toBeInViewport();
   });
 });
 
-/** Longer than a smooth scroll takes: what would go away has gone. */
-async function staysInView(message: Locator): Promise<void> {
+/** What `change` does to the list leaves `message` where it is on the screen, to the pixel. */
+async function staysPut(message: Locator, change: () => Promise<void>): Promise<void> {
+  const before = await topOf(message);
+  await change();
+  // longer than a smooth scroll takes: what would go away has gone
   const until = Date.now() + 700;
-  while (Date.now() < until) await expect(message).toBeInViewport();
+  while (Date.now() < until) {
+    expect(Math.abs((await topOf(message)) - before), "pixels it moved by").toBeLessThan(1);
+  }
+}
+
+/** How far down the screen it stands, in pixels. */
+async function topOf(message: Locator): Promise<number> {
+  const box = await message.boundingBox();
+  if (box === null) throw new Error("the message isn't shown");
+  return box.y;
 }

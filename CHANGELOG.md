@@ -1,5 +1,19 @@
 # Changelog
 
+## "Load older messages" keeps your place (2026-12-26)
+
+No migration. A fork takes `KeepPlace.tsx` and `MessageList.tsx` from
+`apps/web/src/components/chat/`.
+
+### Fixed
+
+- **What you read stays where it is on the screen** when older messages load. The
+  list jumped to the oldest ones, and the line you were at was gone. `KeepPlace`
+  needs no help from the browser for it, which Safari doesn't give. It also holds
+  your place when a message further up is deleted.
+- **The button keeps its height while it loads.** It got shorter with its spinner,
+  and everything below it twitched.
+
 ## Every page in a real browser (2026-12-26)
 
 No migration. A fork takes `apps/browser-tests/` with the server it starts
