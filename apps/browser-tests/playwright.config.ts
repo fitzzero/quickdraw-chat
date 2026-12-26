@@ -17,7 +17,9 @@ export default defineConfig<ProjectOptions>({
   reporter: [["list"], ["./reporter.ts"]],
   use: { locale: "en-US", timezoneId: "UTC", trace: "retain-on-failure" },
   webServer: {
-    command: "bun run start",
+    // the folder stands for what another version's server kept: global-setup.ts
+    // checks that this one starts without it
+    command: "mkdir -p .next-browser/server/route-cache/of-another-version && bun run start",
     cwd: "../web",
     env: { NEXT_DIST_DIR: ".next-browser", PORT: "0" },
     // stored as QD_WEB_PORT, for the workers

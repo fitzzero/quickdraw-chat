@@ -1,21 +1,39 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { setup } from "../api/src/__tests__/utils/global-setup.js";
 
-/** Where Next would keep the pages it answered (`isrFlushToDisk` in apps/web/next.config.mjs). */
-const KEPT_PAGES = path.join(import.meta.dirname, "../web/.next-browser/server/route-cache");
+const BUILD = path.join(import.meta.dirname, "../web/.next-browser");
+/** Where Next keeps the pages it answered. apps/web/next.config.mjs clears it when a server starts. */
+const KEPT_PAGES = "server/route-cache";
+
+/** What the web server wrote into its build since `start`, but for those pages and Next's own cache. */
+function writtenElsewhere(start: number): string[] {
+  return readdirSync(BUILD, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .filter((file) => statSync(file).mtimeMs > start)
+    .map((file) => path.relative(BUILD, file))
+    .filter((file) => !file.startsWith(KEPT_PAGES) && !file.startsWith("cache"));
+}
 
 /**
  * Makes the migrated database that every worker opens a copy of (cached until a
- * migration changes). After the last test, when every page has been opened, the
- * web server must have written nothing into its build.
+ * migration changes). And checks that no version of the web app can show pages
+ * of another one, though turbo may bring both back into the same folder: what
+ * a server keeps there has to be gone when the next one starts.
  */
 export default async function globalSetup(): Promise<() => void> {
+  // playwright.config.ts left it there before the web server started
+  if (existsSync(path.join(BUILD, KEPT_PAGES, "of-another-version"))) {
+    throw new Error("next.config.mjs didn't clear the pages that another server had kept.");
+  }
+  const start = Date.now();
   await setup();
   return () => {
-    if (!existsSync(KEPT_PAGES)) return;
+    const [file] = writtenElsewhere(start);
+    if (file === undefined) return;
     throw new Error(
-      `The web server kept pages in its build (${KEPT_PAGES}). When turbo brings another build back, it leaves them there, and that version shows pages of this one. isrFlushToDisk in apps/web/next.config.mjs should prevent it. If a server from before that setting wrote them, delete apps/web/.next-browser once.`,
+      `Next keeps something in its build that next.config.mjs doesn't clear: ${file}`,
     );
   };
 }
