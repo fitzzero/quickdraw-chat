@@ -26,8 +26,20 @@ export function ChatWindow({ chatId }: ChatWindowProps): React.ReactElement {
   // deltas, and after a reconnect the scope resumes from its revision.
   const byChat = qd.messageService.byChat.useCollection(chatId || null);
   const { items, pending, checking, refused, isLoading, hasMore, isLoadingMore } = byChat;
-  // The window reads oldest first
-  const messages = React.useMemo(() => [...items].reverse(), [items]);
+  // Their authors, live: a changed name or picture shows beside all they wrote.
+  // The list of members holds the same rows, so this asks only for those who
+  // left the chat. Sorted, or each new message would ask for them all again
+  const authorIds = React.useMemo(
+    () => [...new Set(items.map((item) => item.userId))].sort(),
+    [items],
+  );
+  const { byId: authors } = qd.userService.useEntities(authorIds);
+  // The window reads oldest first. A message keeps the name it came with while
+  // its author's row isn't there
+  const messages = React.useMemo(
+    () => items.map((item) => ({ ...item, user: authors.get(item.userId) ?? item.user })).reverse(),
+    [items, authors],
+  );
 
   // Sending shows the message at once: the optimistic add puts it in byChat,
   // newest (its createdAt), flagged in `pending` while the call is on its

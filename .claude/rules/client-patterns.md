@@ -46,6 +46,11 @@ how the web app uses it.
 - **One row, live**: `qd.<service>.useEntity(id)` (a chat's title, a user's
   profile, a document). Fields tiered in the contract (`email`,
   `serviceAccess`) are optional in its `data`: guard them.
+- **Somebody's name or picture beside a list's items** comes from their live
+  row (`qd.userService.useEntities(ids)`, `ChatWindow`): the copy in an item
+  stays as it was when the item loaded, and shows only while the row isn't
+  there. One request asks for all the ids, and a row that is on the page twice
+  is held once. Sort the ids: a new order asks for all of them again.
 - **A send shown at once**: the mutation's `optimistic` adds the row it
   creates with `cache.addItem(collection, scope, item, { onRefused: "keep" })`
   (give it the collection's `order` fields), and the list styles

@@ -368,7 +368,21 @@ export function ChatSidebar({ chatId }: ChatSidebarProps): React.ReactElement {
       qd.chatService.getChatMembers.setData({ chatId }, update.members);
     }
   });
-  const members = React.useMemo(() => queryMembers ?? [], [queryMembers]);
+  // Their names, live, from the rows that their pictures hold (UserAvatar). The
+  // roster's own copy shows while a row isn't there
+  const memberIds = React.useMemo(
+    () => queryMembers?.map((member) => member.userId) ?? [],
+    [queryMembers],
+  );
+  const { byId: people } = qd.userService.useEntities(memberIds);
+  const members = React.useMemo(
+    () =>
+      (queryMembers ?? []).map((member) => ({
+        ...member,
+        user: people.get(member.userId) ?? member.user,
+      })),
+    [queryMembers, people],
+  );
   const rosterError = rosterJoin.status === "error" ? errorText(rosterJoin.error) : null;
   const membersLoading = queryMembers === undefined && rosterError === null;
 
