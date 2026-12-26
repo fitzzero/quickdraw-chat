@@ -1,5 +1,25 @@
 # Changelog
 
+## A version that was built before shows its own pages (2026-12-26)
+
+No migration. A fork takes the function at the end of `apps/web/next.config.mjs`,
+and `global-setup.ts` and `playwright.config.ts` in `apps/browser-tests/`.
+
+### Fixed
+
+- **An app that goes back to an earlier version shows that version.** It showed the
+  newer one, on every page that somebody had opened, when both were built in the
+  same folder and turbo brought the earlier build back from its cache. `next start`
+  keeps those pages inside its build. A server starts without them now. Vercel, the
+  Docker images and builds with `TURBO_FORCE=true` never had this.
+
+### Changed
+
+- **A page that renews itself (`revalidate`) starts over when the server
+  restarts,** as it was built. This app has none.
+- **The browser tests fail when a server starts with another one's pages,** or when
+  a new version of Next keeps them somewhere else.
+
 ## A changed name shows in open chats at once (2026-12-26)
 
 No migration. A fork takes the changes in `ChatWindow.tsx` and `ChatSidebar.tsx`

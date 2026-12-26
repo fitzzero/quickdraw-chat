@@ -50,7 +50,7 @@ how the web app uses it.
   row (`qd.userService.useEntities(ids)`, `ChatWindow`): the copy in an item
   stays as it was when the item loaded, and shows only while the row isn't
   there. One request asks for all the ids, and a row that is on the page twice
-  is held once. Sort the ids: a new order asks for all of them again.
+  is held once.
 - **A send shown at once**: the mutation's `optimistic` adds the row it
   creates with `cache.addItem(collection, scope, item, { onRefused: "keep" })`
   (give it the collection's `order` fields), and the list styles

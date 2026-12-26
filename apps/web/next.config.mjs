@@ -1,7 +1,10 @@
+import { rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { PHASE_PRODUCTION_SERVER } from "next/constants.js";
 
-const workspaceRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const appRoot = path.dirname(fileURLToPath(import.meta.url));
+const workspaceRoot = path.join(appRoot, "../..");
 
 // as src/lib/api.ts reads it: an empty value (a Docker build argument left
 // unset) counts as none
@@ -126,4 +129,18 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
+/**
+ * `next start` keeps each page it has answered inside its build, and from then
+ * on prefers that copy. Turbo leaves them there when it brings an earlier build
+ * back from its cache, and that version would show pages of the one before. So
+ * a server starts without them.
+ *
+ * @param {string} phase
+ */
+export default function config(phase) {
+  if (phase === PHASE_PRODUCTION_SERVER) {
+    const keptPages = path.resolve(appRoot, nextConfig.distDir, "server/route-cache");
+    rmSync(keptPages, { recursive: true, force: true });
+  }
+  return nextConfig;
+}
