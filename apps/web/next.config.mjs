@@ -101,6 +101,18 @@ const nextConfig = {
   // which the web image's pruned workspace (turbo prune @project/web) does
   // not hold. `bun run typecheck` checks them with tsconfig.json.
   typescript: { tsconfigPath: "tsconfig.build.json" },
+  // ── quickdraw-experimental:start ──
+  // The experimental app (apps/web-experimental) is static files in
+  // public/experimental. A file there comes before these rules.
+  redirects() {
+    const lab = "/experimental/lab";
+    return Promise.resolve([{ source: lab, destination: `${lab}/index.html`, permanent: false }]);
+  },
+  rewrites() {
+    const page = "/experimental/index.html";
+    return Promise.resolve([{ source: "/experimental/:path*", destination: page }]);
+  },
+  // ── quickdraw-experimental:end ──
   headers() {
     return Promise.resolve([
       {
@@ -109,6 +121,15 @@ const nextConfig = {
         source: "/sw.js",
         headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }],
       },
+      // ── quickdraw-experimental:start ──
+      // Its files keep their names from deploy to deploy, so a browser has to
+      // ask for each one again. Next's own "max-age=0" is not enough: a CDN may
+      // raise it (Cloudflare does), and a phone would show the last deploy.
+      {
+        source: "/experimental/:path*",
+        headers: [{ key: "Cache-Control", value: "no-cache" }],
+      },
+      // ── quickdraw-experimental:end ──
       { source: "/:path*", headers: securityHeaders },
     ]);
   },

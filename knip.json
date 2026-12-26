@@ -10,7 +10,12 @@
     },
     "apps/web": {
       "entry": ["public/sw.js"],
-      "project": ["src/**/*.{ts,tsx,mdx}", ".storybook/**/*.{ts,tsx}"]
+      "project": ["src/**/*.{ts,tsx,mdx}", ".storybook/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["@project/web-experimental"]
+    },
+    "apps/web-experimental": {
+      "project": ["src/**/*.ts", "scripts/**/*.ts"],
+      "ignoreDependencies": ["@project/db"]
     },
     "apps/bench-web": {
       "project": ["src/**/*.ts"]

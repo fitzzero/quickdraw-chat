@@ -1,5 +1,30 @@
 # Changelog
 
+## A second web app, drawn by quickdraw-ui (2026-12-26)
+
+No migration. An app that was made from the template before needs none of this.
+
+### Added
+
+- **`apps/web-experimental`,** a second web app on the same server, session and
+  live data, without React. quickdraw-ui draws it on a canvas. So far it has one
+  page, which says who you are and how many chats you have. The flask in the
+  standard app's top bar opens the page you're on over there, and a link leads
+  back.
+- **`/experimental/lab`** shows quickdraw-ui's own demo pages.
+- **`init-fork.sh --with-experimental`** keeps the second app in a new one.
+  Without the option it goes, since it's an experiment.
+- **`QUICKDRAW_UI`** in `.env.local` makes `bun run dev` draw with a folder of
+  quickdraw-ui in place of the pinned commit.
+
+### Changed
+
+- **The web app's build makes the experimental app first,** as plain files in
+  `apps/web/public/experimental/`. `apps/web/vercel.json` runs `bun run build`
+  for that, and no longer `next build` alone.
+- **`init-fork.sh` always checks the new app before it ends.** It did so only
+  with a `--without-` option, and takes about a minute longer now.
+
 ## The small faults that people ran into (2026-12-26)
 
 No migration. Two files stop changing by themselves in every checkout. A fork

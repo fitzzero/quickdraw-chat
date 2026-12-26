@@ -22,6 +22,9 @@ quickdraw-chat/
 <!-- ── quickdraw-game:start ── -->
 │   ├── bench-web/    # The netcode bench's browser tier, and bench:play
 <!-- ── quickdraw-game:end ── -->
+<!-- ── quickdraw-experimental:start ── -->
+│   ├── web-experimental/ # A second frontend, drawn by quickdraw-ui; web serves it
+<!-- ── quickdraw-experimental:end ── -->
 │   └── web/          # Next.js frontend (MUI) on the typed client
 ├── packages/
 │   ├── db/           # Prisma schema, migrations, tracked client (@project/db)
@@ -42,6 +45,9 @@ quickdraw-chat/
 ```bash
 # Run (from root)
 bun run dev           # API (4000) + web (3000) dev servers, env via load-env.sh
+# ── quickdraw-experimental:start ──
+#                       and the experimental web app, at localhost:3000/experimental
+# ── quickdraw-experimental:end ──
 bun run reset:dev     # Clean slate: ff-only to origin/dev (RESET_BRANCH overrides), clear caches, reinstall, rebuild, migrate + seed
 bun run build         # Build all packages
 bun run test          # All tests (unit + integration)
@@ -126,4 +132,7 @@ when you work on matching files, beside the linked framework rules:
   <!-- ── quickdraw-game:end ── -->
   <!-- ── quickdraw-storybook:start ── -->
 - `storybook.md`: stories on the mock client
-<!-- ── quickdraw-storybook:end ── -->
+  <!-- ── quickdraw-storybook:end ── -->
+  <!-- ── quickdraw-experimental:start ── -->
+- `web-experimental.md`: the second web app, drawn by quickdraw-ui
+<!-- ── quickdraw-experimental:end ── -->

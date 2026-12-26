@@ -123,6 +123,9 @@ cd my-new-project
 # ── quickdraw-storybook:start ──
 #          [--without-storybook]
 # ── quickdraw-storybook:end ──
+# ── quickdraw-experimental:start ──
+#          [--with-experimental]
+# ── quickdraw-experimental:end ──
 
 # 3. Push it to a repository of your own, and to the branch `dev` there, also
 #    if that exists: pull requests and upgrades go into it
@@ -170,6 +173,15 @@ clean.
 stories, docs, the CI step) the same way.
 
 <!-- ── quickdraw-storybook:end ── -->
+
+<!-- ── quickdraw-experimental:start ── -->
+
+**Curious about quickdraw-ui?** It draws a second web app in this template,
+`apps/web-experimental`, at `/experimental`. That one is an experiment, so a
+new app starts without it. `--with-experimental` keeps it, with the switch
+between the two.
+
+<!-- ── quickdraw-experimental:end ── -->
 
 ### Set up without Conveyor compute
 
@@ -222,6 +234,9 @@ vs configured, plus a minimal shape illustration of the workflow.
 <!-- ── quickdraw-game:start ── -->
 │   ├── bench-web/        # The netcode bench's browser tier, and bench:play
 <!-- ── quickdraw-game:end ── -->
+<!-- ── quickdraw-experimental:start ── -->
+│   ├── web-experimental/ # A second frontend, drawn by quickdraw-ui; web serves it at /experimental
+<!-- ── quickdraw-experimental:end ── -->
 │   └── web/              # Next.js frontend (MUI, dark-tokyo theme)
 <!-- ── quickdraw-storybook:start ── -->
 │       ├── .storybook/   # Component catalog config (bun run storybook, port 6106)

@@ -23,7 +23,8 @@
     "noData": "No data",
     "details": "Details",
     "openMenu": "Open menu",
-    "viewOnGitHub": "View source on GitHub"
+    "viewOnGitHub": "View source on GitHub",
+    "openExperimental": "Open in the experimental app"
   },
   "Errors": {
     "unauthenticated": "Sign in to do that.",

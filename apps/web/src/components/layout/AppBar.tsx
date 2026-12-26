@@ -11,6 +11,9 @@ import { useLayout } from "../../providers/LayoutProvider";
 import { GITHUB_URL } from "../../lib/site";
 import { Logo } from "../common/Logo";
 import { Breadcrumbs } from "./Breadcrumbs";
+// ── quickdraw-experimental:start ──
+import { ExperimentalSwitch } from "./ExperimentalSwitch";
+// ── quickdraw-experimental:end ──
 
 const APP_BAR_HEIGHT = 64;
 const LEFT_DRAWER_WIDTH = 280;
@@ -61,6 +64,10 @@ export function AppBar(): React.ReactElement {
         <Box sx={{ flex: 1 }}>
           <Breadcrumbs />
         </Box>
+
+        {/* ── quickdraw-experimental:start ── */}
+        <ExperimentalSwitch />
+        {/* ── quickdraw-experimental:end ── */}
 
         {/* Source link */}
         <Tooltip title={tCommon("viewOnGitHub")}>

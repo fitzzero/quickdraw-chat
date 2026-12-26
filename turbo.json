@@ -17,9 +17,10 @@
         "tsconfig.json",
         "tsconfig.build.json",
         "next.config.mjs",
-        "public/**"
+        "public/**",
+        "!public/experimental/**"
       ],
-      "outputs": [".next/**", "!.next/cache/**"],
+      "outputs": [".next/**", "!.next/cache/**", "public/experimental/**"],
       "env": ["NEXT_PUBLIC_*", "NODE_ENV"]
     },
     "dev": {
