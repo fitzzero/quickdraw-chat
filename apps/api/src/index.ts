@@ -137,8 +137,13 @@ const auth = createAppAuth({
   prisma,
   db,
   serviceNames,
-  onRevoke: (userId, sessionId) =>
-    server.access.disconnectUser(userId, sessionId === null ? {} : { sessionId }),
+  onRevoke: (userId, sessionId) => {
+    // ── quickdraw-experimental:start ──
+    // whoever signs out everywhere takes the keys of their agents back, too
+    if (sessionId === null) boards.sendAway(userId);
+    // ── quickdraw-experimental:end ──
+    return server.access.disconnectUser(userId, sessionId === null ? {} : { sessionId });
+  },
 });
 
 /**
@@ -241,7 +246,12 @@ const server = qd.createServer({
 // A user the admin screens delete loses their open sockets: their sessions
 // went with them
 configureUsers({
-  disconnectUser: (userId) => server.access.disconnectUser(userId, { reason: "user deleted" }),
+  disconnectUser: (userId) => {
+    // ── quickdraw-experimental:start ──
+    boards.sendAway(userId);
+    // ── quickdraw-experimental:end ──
+    return server.access.disconnectUser(userId, { reason: "user deleted" });
+  },
 });
 
 // Service-worker resubscribe endpoint (REST: SWs have no socket) — rare,

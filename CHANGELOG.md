@@ -1,5 +1,27 @@
 # Changelog
 
+## An agent takes its turn (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one. Run
+`bun run build` once, so that the MCP server has its new tools.
+
+### Added
+
+- **`board_wait`: a conversation instead of orders.** It answers as soon as somebody
+  has drawn on the board and rests for 2.5 seconds, and says who did what. So the agent
+  goes on by itself. After 50 seconds without news it says so, and after three times
+  that the agent can stop.
+- **`board_point`** shows everybody a box, or asks a short question there. The question
+  stays until somebody answers it, and each agent has one open at a time.
+- **An agent hears what it can't see:** what sticks out of its box, and which words don't
+  fit, on the pages that it has changed.
+
+### Changed
+
+- **Signing out everywhere ends an agent's call at once,** also in the middle of a wait.
+  A server root of your own calls `boards.sendAway(userId)` for that, as
+  `apps/api/src/index.ts` does.
+
 ## An agent draws on boards (2026-12-26)
 
 No migration. It's only for an app that kept the experimental one. Run

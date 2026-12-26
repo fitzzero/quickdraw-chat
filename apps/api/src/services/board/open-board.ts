@@ -15,21 +15,20 @@
  *   from the other server.
  */
 
-import { randomUUID } from "node:crypto";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import { change } from "@fitzzero/quickdraw-ui/bones";
 import { type Hand, Room, type Sent, type Start, type Who } from "@fitzzero/quickdraw-ui/board";
 import { boardContract, boardStartSchema } from "@project/shared";
 import type { db as appDb } from "../../db.js";
 import { qd } from "../../quickdraw.js";
 import { createServiceLogger, errorMeta } from "../../utils/logger.js";
 import { again } from "./again.js";
-import { answerOf, lookAt } from "./agent.js";
+import { Agents } from "./agents.js";
+import { Listeners, type Patience } from "./listeners.js";
 
 export type Db = typeof appDb;
 
 /** How long things take, in milliseconds. */
-export interface Times {
+export interface Times extends Patience {
   /** A board is stored after so long without a stroke, */
   readonly rest: number;
   /** and at the latest so long after a stroke that isn't stored yet. */
@@ -47,12 +46,6 @@ interface Page {
   readonly canDraw: boolean;
 }
 
-/** What an agent reads, and up to which stroke it has seen the board with that. */
-interface Seen {
-  readonly n: number;
-  readonly says: string;
-}
-
 /** What a stroke came to. */
 interface Answer {
   readonly n?: number;
@@ -66,9 +59,6 @@ interface Answer {
  * 25,000.
  */
 const MOST_LETTERS = 2_000_000;
-
-/** So many agents of one person are at a board at once. The next one takes the place of the oldest. */
-const MOST_AGENTS = 5;
 
 const logger = createServiceLogger("boardService");
 const strokes = qd.stream(boardContract, "strokes");
@@ -109,11 +99,11 @@ export function notEntered(): never {
 }
 
 export class OpenBoard {
+  public readonly agents: Agents;
+  private readonly listeners: Listeners;
   private room: Room;
   /** By the name that a page gives itself: its strokes, its hand and its undo go by it. */
   private readonly pages = new Map<string, Page & { readonly hand: Hand }>();
-  /** When each agent will have gone, unless it calls again. The one that called last comes last. */
-  private readonly visits = new Map<string, ReturnType<typeof setTimeout>>();
   /** The last stroke that the row has. */
   private kept: number;
   /** The board as it was written down last, for the row or for a page that came. */
@@ -137,6 +127,17 @@ export class OpenBoard {
     this.room = new Room(start);
     this.kept = start.n;
     this.size = JSON.stringify(start).length;
+    this.listeners = new Listeners(times);
+    const board = {
+      room: () => this.room,
+      hands: () => this.hands(),
+      show: (name: string, who: Who, hand: Hand) => {
+        this.show(name, { socketId: undefined, who, canDraw: true }, hand);
+      },
+      goes: (name: string) => this.goes(name),
+      take: (sent: Sent, who: Who) => this.take(sent, who),
+    };
+    this.agents = new Agents(board, this.listeners, times.visit);
   }
 
   /** The whole board. Writing it down costs as much as the board, so that's done once for each stroke. */
@@ -182,62 +183,8 @@ export class OpenBoard {
     if (page === undefined) return;
     this.pages.delete(name);
     this.room.leave(name);
+    this.listeners.moves(name, {});
     hands.push(this.id, { by: page.who, page: name });
-  }
-
-  /** An agent calls. The others see it for a while, because it has no connection that ends. */
-  private visit(name: string, who: Who, does: Hand["does"]): void {
-    const end = (one: string): void => {
-      clearTimeout(this.visits.get(one));
-      this.visits.delete(one);
-    };
-    end(name);
-    const others = [...this.visits.keys()].filter((one) => this.pages.get(one)?.who.id === who.id);
-    // An agent gives itself its name, so nobody can fill the board with hands that way either
-    for (const oldest of others.slice(0, Math.max(0, others.length + 1 - MOST_AGENTS))) {
-      end(oldest);
-      this.forget(oldest);
-    }
-    const gone = setTimeout(() => {
-      end(name);
-      void this.goes(name);
-    }, this.times.visit);
-    this.visits.set(name, gone.unref());
-    this.show(name, { socketId: undefined, who, canDraw: true }, { does });
-  }
-
-  /** What an agent sees when it looks: all of the board, or one page of its drawing. */
-  public read(name: string, who: Who, title: string, page?: string): Seen {
-    this.visit(name, who, "looks");
-    const others = [...this.pages].flatMap(([other, { hand, who: by }]) =>
-      other === name ? [] : [{ ...hand, by }],
-    );
-    return { n: this.room.n, says: lookAt(this.room, title, others, page) };
-  }
-
-  /** Draws what an agent's lines say, on the drawing that it saw at stroke `at`. */
-  public say(name: string, who: Who, lines: string, at = this.room.n): Seen {
-    this.visit(name, who, "draws");
-    const seen = this.room.treeAt(at);
-    if (seen === undefined) {
-      const why =
-        "Nothing was done. Too much has changed since you looked last: read the board again";
-      return { n: this.room.n, says: why };
-    }
-    const { did, wrong } = change(seen, lines);
-    const before = this.room.n;
-    const answer = this.take(
-      { id: randomUUID(), page: name, at, changes: did.map(({ done }) => done) },
-      who,
-    );
-    const [mine] = this.room.since(before);
-    const news = this.room.since(at, name).filter(({ stroke }) => stroke.n <= before);
-    const says = answerOf(
-      mine?.did.map((one) => one.says) ?? [],
-      [...wrong.map(({ line, what }) => `line ${String(line)}: ${what}`), ...answer.wrong],
-      news,
-    );
-    return { n: this.room.n, says };
   }
 
   /** Somebody's level on the board has changed. Whoever may not draw any more holds nothing. */
@@ -259,6 +206,7 @@ export class OpenBoard {
   private show(name: string, page: Page, hand: Hand): void {
     this.pages.set(name, { ...page, hand });
     this.room.hold(hand, page.who, name, Date.now());
+    if (page.who.isAgent !== true) this.listeners.moves(name, hand);
     hands.push(this.id, { ...hand, by: page.who, page: name });
   }
 
@@ -278,6 +226,7 @@ export class OpenBoard {
     if (stroke !== undefined && stroke.n > before) {
       strokes.push(this.id, stroke);
       this.used = Date.now();
+      if (who.isAgent !== true) this.listeners.rests(stroke.page);
       this.soon();
     }
     return {
@@ -368,6 +317,7 @@ export class OpenBoard {
     this.written = undefined;
     this.kept = start.n;
     strokes.push(this.id, this.start());
+    this.listeners.look();
   }
 
   /** Whether nobody has been here for a while, and the row has everything. */

@@ -297,9 +297,12 @@ manually with `bun run mcp` from `apps/api`.
 
 <!-- ── quickdraw-experimental:start ── -->
 
-Three more tools let an agent draw on the boards of the person it works for:
-`board_new`, `board_read` and `board_change`. They call the running API, so
-`bun run dev` has to run, and everybody at the board sees each change at once.
+Five more tools let an agent draw on the boards of the person it works for, together
+with whoever is there. With `board_new`, `board_read` and `board_change` it makes a
+board, reads it and draws on it. `board_wait` answers when somebody has drawn and
+rests, so nobody has to tell the agent when it's its turn. `board_point` shows a box,
+or asks a short question there. They call the running API, so `bun run dev` has to
+run, and everybody at the board sees each change at once.
 
 <!-- ── quickdraw-experimental:end ── -->
 

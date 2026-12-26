@@ -9,7 +9,16 @@ import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import type { AppPrincipal } from "../../quickdraw.js";
 import { type Db, OpenBoard, readBoard, type Times } from "./open-board.js";
 
-const TIMES: Times = { rest: 1_000, latest: 5_000, open: 10 * 60_000, visit: 60_000 };
+const TIMES: Times = {
+  rest: 1_000,
+  latest: 5_000,
+  open: 10 * 60_000,
+  visit: 60_000,
+  quiet: 2_500,
+  still: 30_000,
+  // less than the 100 seconds after which Cloudflare cuts a call, and than the time limit of `wait`
+  wait: 50_000,
+};
 /** How many times longer somebody waits than their last stroke kept the server busy. */
 const WAITS = 10;
 
@@ -93,6 +102,11 @@ class Boards {
     }
   }
 
+  /** Nobody takes keys of this person any more, so their agents leave every board. */
+  public sendAway(userId: string): void {
+    for (const board of this.open.values()) board.agents.sendAway(userId);
+  }
+
   /**
    * Takes no stroke any more, and stores every open board. A server does that
    * before it closes, which can take longer than whoever stops it waits. So
@@ -102,7 +116,9 @@ class Boards {
   public async close(): Promise<void> {
     this.isClosed = true;
     clearInterval(this.sweep);
-    await Promise.all([...this.open.values()].map((board) => board.store()));
+    const open = [...this.open.values()];
+    for (const board of open) board.agents.stop();
+    await Promise.all(open.map((board) => board.store()));
   }
 }
 

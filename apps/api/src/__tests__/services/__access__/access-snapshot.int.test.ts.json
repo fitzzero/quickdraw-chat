@@ -111,6 +111,18 @@
       "serviceModerator": "FORBIDDEN",
       "stranger": "FORBIDDEN"
     },
+    "boardService.ask": {
+      "admin": "FORBIDDEN",
+      "agent": "ok",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "boardAgent": "ok",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "FORBIDDEN",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
     "boardService.change": {
       "admin": "FORBIDDEN",
       "agent": "ok",
@@ -195,6 +207,18 @@
       "serviceModerator": "FORBIDDEN",
       "stranger": "FORBIDDEN"
     },
+    "boardService.point": {
+      "admin": "FORBIDDEN",
+      "agent": "ok",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "boardAgent": "ok",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "FORBIDDEN",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
     "boardService.read": {
       "admin": "FORBIDDEN",
       "agent": "ok",
@@ -264,6 +288,18 @@
       "member": "FORBIDDEN",
       "moderator": "ok",
       "owner": "ok",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.wait": {
+      "admin": "FORBIDDEN",
+      "agent": "ok",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "boardAgent": "ok",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "FORBIDDEN",
       "serviceModerator": "FORBIDDEN",
       "stranger": "FORBIDDEN"
     },

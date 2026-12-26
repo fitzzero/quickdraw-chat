@@ -1,10 +1,11 @@
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import { admin, crud, jsonAcl, sharing } from "@fitzzero/quickdraw-core/server";
+import { admin, type BaseContext, crud, jsonAcl, sharing } from "@fitzzero/quickdraw-core/server";
 import { wrongHand, wrongSent } from "@fitzzero/quickdraw-ui/board";
 import { AGENT, boardContract, boardOfRoom, boardRoom } from "@project/shared";
 import { isStillWelcome } from "../../auth/board-keys.js";
 import { type AppPrincipal, qd } from "../../quickdraw.js";
-import { notEntered } from "./open-board.js";
+import type { Agents, Visitor } from "./agents.js";
+import { type Db, notEntered, type OpenBoard } from "./open-board.js";
 import { boards } from "./rooms.js";
 
 /** The read/write kit, on a board's row. What is drawn on it goes by `enter` and `stroke`. */
@@ -24,10 +25,11 @@ const rows = crud.handlers(boardContract, {
 /** The sharing kit, on the list the policy reads. What it changes counts at once, on the board too. */
 const shares = sharing.handlers(boardContract, {
   onChange: async ({ id, userId, after }) => {
-    boards()
-      .at(id)
-      ?.allow(userId, after === "Moderate" || after === "Admin");
-    if (after === null) await qd.rooms.leave(boardRoom(id), { userId });
+    const board = boards().at(id);
+    board?.allow(userId, after === "Moderate" || after === "Admin");
+    if (after !== null) return;
+    board?.agents.sendAway(userId);
+    await qd.rooms.leave(boardRoom(id), { userId });
   },
 });
 
@@ -45,8 +47,56 @@ function whoIs({ userId, kind }: AppPrincipal, person: string | null | undefined
   return { id: userId, name: `${name}'s agent`, isAgent: true as const };
 }
 
-/** The name of an agent among the pages at a board. Nobody can take the one of somebody else's. */
-const nameOf = ({ userId }: AppPrincipal, agent: string): string => `${AGENT}${userId}:${agent}`;
+/** A call of an agent. */
+type Call = Pick<BaseContext, "access" | "signal"> & { readonly principal: AppPrincipal };
+
+/** An open board. A server that stops has none any more. */
+function boardAt(id: string): OpenBoard {
+  const board = boards().at(id);
+  if (board !== undefined) return board;
+  throw new QuickdrawError("CONFLICT", "The server stops. It may be back in a moment");
+}
+
+/** An agent comes to a board: who it is there, and what the board is called. */
+async function comes(id: string, agent: string, { principal }: Call, db: Db) {
+  const [user, { title }] = await Promise.all([
+    db.user.findUnique({ where: { id: principal.userId }, select: { name: true } }),
+    db.board.findUniqueOrThrow({ where: { id }, select: { title: true } }),
+    boards().load(id),
+  ]);
+  // With its person in its name, nobody can take the one of somebody else's
+  const name = `${AGENT}${principal.userId}:${agent}`;
+  const visitor: Visitor = { name, who: whoIs(principal, user?.name) };
+  return { board: boardAt(id), title, visitor };
+}
+
+/** After a wait, somebody may have taken an agent's key back, or changed its person's level. */
+async function askAgain(id: string, level: "Read" | "Moderate", call: Call, db: Db): Promise<void> {
+  if (!(await isStillWelcome(call.principal, db))) {
+    throw new QuickdrawError("UNAUTHENTICATED", "This key was taken back");
+  }
+  if (!(await call.access.can(boardContract, id, level))) {
+    throw new QuickdrawError("FORBIDDEN", "You may not do that here any more");
+  }
+}
+
+/** An agent draws or asks, once the server has time for its person again. */
+async function draws<Answer>(
+  { id, agent }: { readonly id: string; readonly agent: string },
+  call: Call,
+  db: Db,
+  draw: (agents: Agents, visitor: Visitor) => Answer,
+): Promise<Answer> {
+  const { visitor } = await comes(id, agent, call, db);
+  return boards().inTurn(
+    call,
+    () => draw(boardAt(id).agents, visitor),
+    () => askAgain(id, "Moderate", call, db),
+  );
+}
+
+/** Only an agent may call these. */
+const forAgents = { kinds: ["agent", "board-agent"] } as const;
 
 /**
  * Boards: drawings that people and agents change together. A board has the
@@ -57,8 +107,8 @@ const nameOf = ({ userId }: AppPrincipal, agent: string): string => `${AGENT}${u
  * What is drawn lives in the open boards of the server (`rooms.ts`), and
  * quickdraw-ui knows what it means. An agent has the level of the person it
  * works for, but can neither share a board nor delete one (`kinds: ["user"]`).
- * It comes with a key (`auth/board-keys.ts`), and reads and writes text (`read`,
- * `change`).
+ * It comes with a key (`auth/board-keys.ts`), and reads and writes text
+ * (`agents.ts`).
  */
 export const boardService = qd.defineService(boardContract, {
   model: "board",
@@ -99,39 +149,47 @@ export const boardService = qd.defineService(boardContract, {
       },
     },
     read: {
+      ...forAgents,
       access: { entry: "Read" },
-      kinds: ["agent", "board-agent"],
-      handler: async ({ input: { id, agent, page }, ctx: { principal }, db }) => {
-        const [board, user, row] = await Promise.all([
-          boards().load(id),
-          db.user.findUnique({ where: { id: principal.userId }, select: { name: true } }),
-          db.board.findUniqueOrThrow({ where: { id }, select: { title: true } }),
-        ]);
-        const me = whoIs(principal, user?.name);
-        return board.read(nameOf(principal, agent), me, row.title, page);
+      handler: async ({ input: { id, agent, at, page }, ctx, db }) => {
+        const { board, title, visitor } = await comes(id, agent, ctx, db);
+        return board.agents.read(visitor, title, at, page);
       },
     },
     change: {
+      ...forAgents,
       access: { entry: "Moderate" },
-      kinds: ["agent", "board-agent"],
-      handler: async ({ input: { id, agent, at, lines }, ctx, db }) => {
-        const { principal } = ctx;
-        const user = await db.user.findUnique({
-          where: { id: principal.userId },
-          select: { name: true },
-        });
-        const me = whoIs(principal, user?.name);
-        await boards().load(id);
-        const say = () => {
-          const board = boards().at(id);
-          if (board === undefined) throw new QuickdrawError("CONFLICT", "The server is stopping");
-          return board.say(nameOf(principal, agent), me, lines, at);
-        };
-        return boards().inTurn(ctx, say, async () => {
-          // Somebody may have taken the key back meanwhile, or changed the person's level
-          const may = await ctx.access.can(boardContract, id, "Moderate");
-          if (may && (await isStillWelcome(principal, db))) return;
-          throw new QuickdrawError("FORBIDDEN", "You may not draw here any more");
+      handler: ({ input, ctx, db }) =>
+        draws(input, ctx, db, (agents, visitor) => agents.change(visitor, input.lines, input.at)),
+    },
+    point: {
+      ...forAgents,
+      access: { entry: "Read" },
+      handler: async ({ input: { id, agent, at, box }, ctx, db }) => {
+        const { board, visitor } = await comes(id, agent, ctx, db);
+        return board.agents.point(visitor, box, at);
+      },
+    },
+    ask: {
+      ...forAgents,
+      access: { entry: "Moderate" },
+      handler: ({ input, ctx, db }) =>
+        draws(input, ctx, db, (agents, visitor) =>
+          agents.ask(visitor, input.box, input.question, input.at),
+        ),
+    },
+    wait: {
+      ...forAgents,
+      access: { entry: "Read" },
+      // it answers after 50 seconds by itself
+      timeoutMs: 60_000,
+      handler: async ({ input: { id, agent, at }, ctx, db }) => {
+        const { board, title, visitor } = await comes(id, agent, ctx, db);
+        return board.agents.wait(visitor, {
+          title,
+          at,
+          signal: ctx.signal,
+          askAgain: () => askAgain(id, "Read", ctx, db),
         });
       },
     },

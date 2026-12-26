@@ -16,6 +16,17 @@
           "bytes": 38
         }
       ]
+    },
+    "a wait for nothing": {
+      "statements": 5,
+      "bytes": 115,
+      "calls": [
+        {
+          "call": "boardService.wait",
+          "statements": 4,
+          "bytes": 115
+        }
+      ]
     }
   }
 }

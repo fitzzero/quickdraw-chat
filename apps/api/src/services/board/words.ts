@@ -1,0 +1,231 @@
+/**
+ * A board in words, for an agent: it reads and writes text, and quickdraw-ui
+ * says what the text means. Here is only what an agent has to know besides the
+ * drawing: who is there, the remarks, and what the others have done.
+ */
+
+import { randomUUID } from "node:crypto";
+import { entries, short, type Tree, writeText } from "@fitzzero/quickdraw-ui/bones";
+import type { ActiveNote, Hand, Kept, Note, Room, Who } from "@fitzzero/quickdraw-ui/board";
+
+/** What an agent is told from. */
+export interface Scene {
+  readonly room: Room;
+  /** The agent's name among the pages. */
+  readonly name: string;
+  /** The others who are there, and what their hands do. */
+  readonly others: readonly (Hand & { readonly by: Who })[];
+  /** What the others have done since it was told last, */
+  readonly news: readonly Kept[];
+  /** and whether that is so long ago that nobody can say it any more. */
+  readonly isMissed: boolean;
+}
+
+/** So much of what somebody does in one go is told one by one. The drawing itself has the rest. */
+const MOST_TOLD = 20;
+
+/** The name of a remark that holds a question of this agent, */
+export const newQuestion = (agent: string): string => `asks ${randomUUID().slice(0, 8)} ${agent}`;
+/** and which agent has asked, when a remark holds a question. */
+export const askedBy = ({ id, asks }: ActiveNote): string | undefined =>
+  asks === true ? /^asks \w{8} (.+)$/u.exec(id)?.[1] : undefined;
+
+/** Whether a drawing has a box at exactly this address. */
+export const isThere = (tree: Tree, path: string): boolean =>
+  entries(tree).some((entry) => entry.path === path);
+
+/** Whether somebody can see a remark. On a box that is gone nobody can. */
+const isSeen = (tree: Tree, { on }: ActiveNote): boolean => on === undefined || isThere(tree, on);
+
+/** The question of an agent that nobody has answered yet, and still can. It has one at a time. */
+export function openQuestion({ tree, notes }: Room, agent: string): ActiveNote | undefined {
+  return [...notes.values()].find((note) => askedBy(note) === agent && isSeen(tree, note));
+}
+
+/** Some lines under a heading, or nothing when there are none. */
+const part = (heading: string, lines: readonly string[]): string[] =>
+  lines.length === 0 ? [] : [heading, ...lines.map((line) => `  ${line}`)];
+
+/** Where a remark is. */
+const at = (tree: Tree, on: string | undefined): string =>
+  on === undefined ? "" : ` at ${short(tree, on)}`;
+
+/** What somebody wrote, in quotes and on one line. So it never passes for a line of this text. */
+const quoted = (words: string): string => JSON.stringify(words);
+
+const hasWords = (note: Note): note is ActiveNote => note.says !== null;
+
+/** What somebody did with remarks. */
+function remarksIn({ stroke: { by, beside }, besideBack }: Kept, { room, name }: Scene): string[] {
+  const notes = beside?.notes ?? [];
+  const before = new Map(besideBack?.notes?.filter(hasWords).map((note) => [note.id, note]));
+  const said = notes.filter(hasWords);
+  const lines: string[] = [];
+  // An agent only ever takes away its own old questions
+  for (const { id, says, asks } of by.isAgent === true ? [] : notes) {
+    const old = before.get(id);
+    if (old === undefined || asks === true) continue;
+    if (old.asks === true) {
+      const isMine = askedBy(old) === name;
+      const whose = isMine ? "your question" : `the question of ${old.by ?? "somebody"}`;
+      const question = `${whose}${at(room.tree, old.on)}, ${quoted(old.says)}`;
+      // Whoever answers takes the question away, and says something instead
+      const answer = said.shift();
+      lines.push(
+        answer === undefined
+          ? `takes away ${question}, without an answer`
+          : `answers ${question}: ${quoted(answer.says)}`,
+      );
+    } else if (says === null) {
+      lines.push(`takes away a remark: ${quoted(old.says)}`);
+    }
+  }
+  const others = said.map((note) => {
+    const asks = note.asks ?? by.isAgent;
+    // With undo, somebody can bring back what somebody else has said
+    const does = note.by === undefined || note.by === by.name ? "" : `brings back that ${note.by} `;
+    return `${does}${asks === true ? "asks" : "says"}${at(room.tree, note.on)}: ${quoted(note.says)}`;
+  });
+  return [...lines, ...others];
+}
+
+/** What somebody has done in one go, in a line. */
+function told(kept: Kept, scene: Scene): string {
+  const did = kept.did.map(({ says }) => says);
+  const rest = did.length - MOST_TOLD;
+  const all = [
+    ...did.slice(0, MOST_TOLD),
+    ...(rest > 0 ? [`and ${String(rest)} more changes`] : []),
+    ...remarksIn(kept, scene),
+  ];
+  return `${kept.stroke.by.name}: ${all.join("; ")}`;
+}
+
+/** What the others have done since the agent was told last. */
+function newsIn(scene: Scene): string[] {
+  const { room, name, news, isMissed } = scene;
+  if (isMissed) return ["too much has changed to say it one by one"];
+  // A question whose box was there before one of these strokes, and isn't any more
+  const gone = [...room.notes.values()].filter(
+    (note) =>
+      askedBy(note) === name &&
+      !isSeen(room.tree, note) &&
+      news.some(({ before }) => isSeen(before, note)),
+  );
+  return [
+    ...news.map((kept) => told(kept, scene)),
+    ...gone.map(
+      ({ on }) => `Nobody has answered your question${at(room.tree, on)}: the box is gone.`,
+    ),
+  ];
+}
+
+/** Who else is there, what they have selected, and the agent's question while it's open. */
+function hereIn({ room, name, others }: Scene): string[] {
+  const names = new Set(others.map(({ by }) => by.name));
+  const question = openQuestion(room, name);
+  return [
+    names.size === 0 ? "Nobody else is here." : `Here: ${[...names].join(", ")}`,
+    ...others.flatMap(({ by, box }) =>
+      box === undefined ? [] : [`${by.name} has selected ${short(room.tree, box)}`],
+    ),
+    ...(question
+      ? [`Your question${at(room.tree, question.on)} is still open: ${quoted(question.says)}`]
+      : []),
+  ];
+}
+
+/** What the others have remarked, on the board itself and at the boxes that are there. */
+function remarksOn({ room, name }: Scene): string[] {
+  const { tree, notes } = room;
+  const mine = openQuestion(room, name);
+  return [...notes.values()]
+    .filter((note) => note !== mine && isSeen(tree, note))
+    .map(({ by = "Somebody", on, says, asks }) => {
+      return `${by}${asks === true ? " asks" : ""}${at(tree, on)}: ${quoted(says)}`;
+    });
+}
+
+/**
+ * Some pages of a drawing as short text, with the arrows that begin or end there.
+ * It's taken out of the whole text, so its addresses are right on the whole drawing.
+ */
+function textOf(tree: Tree, pages: ReadonlySet<string>): string {
+  const isHere = (address: string): boolean => pages.has(address.split(".", 1)[0] ?? "");
+  const spots = entries(tree);
+  // First a line for each box, then one for each arrow
+  const lines = writeText(tree)
+    .split("\n")
+    .filter((line) => line !== "");
+  const boxes = spots.flatMap(({ path, box }, k) => {
+    if (!isHere(path)) return [];
+    return box.kind === "screen" ? ["", lines[k]] : [lines[k]];
+  });
+  const arrows = lines
+    .slice(spots.length)
+    .filter((_, k) => [tree.arrows[k]?.from, tree.arrows[k]?.to].some((end = "") => isHere(end)));
+  return [...boxes, ...(arrows.length > 0 ? ["", ...arrows] : [])].join("\n").trim();
+}
+
+/** Everything an agent sees when it looks at a board, or at one page of it. */
+export function lookAt(scene: Scene, title: string, page?: string): string {
+  const { tree } = scene.room;
+  const names = tree.boxes.map(({ name }) => name);
+  if (page !== undefined && !names.includes(page)) {
+    return `There's no page "${page}". The pages are: ${names.join(", ")}`;
+  }
+  const text = textOf(tree, new Set(page === undefined ? names : [page]));
+  return [
+    `The board ${quoted(title)}${page === undefined ? "" : `, only its page ${page}`}`,
+    ...hereIn(scene),
+    ...part("Remarks:", remarksOn(scene)),
+    ...part("Since you looked last:", newsIn(scene)),
+    "",
+    text === "" ? "(It's empty.)" : text,
+  ].join("\n");
+}
+
+/** What came of an agent's lines. */
+export function answerOf(
+  scene: Scene,
+  did: readonly string[],
+  wrong: readonly string[],
+  misfits: readonly string[],
+): string {
+  return [
+    ...(did.length === 0 ? ["Nothing was done."] : part("Done:", did)),
+    ...part("Not done:", wrong),
+    ...part("Doesn't fit:", misfits),
+    ...part("Since you looked last:", newsIn(scene)),
+  ].join("\n");
+}
+
+/** Something short, and what the others have done since. */
+export function sayTo(scene: Scene, says: string): string {
+  return [says, ...part("Since you looked last:", newsIn(scene))].join("\n");
+}
+
+/** What an agent hears first when it's its turn. */
+export const YOUR_TURN = "It's your turn.";
+
+/** It's the agent's turn: what the others have done, and the pages that have changed since. */
+export function turnOf(scene: Scene, before: Tree): string {
+  const { tree } = scene.room;
+  const changed = tree.boxes.filter((box) => !before.boxes.includes(box)).map(({ name }) => name);
+  return [
+    YOUR_TURN,
+    ...newsIn(scene),
+    "",
+    ...hereIn(scene),
+    ...(changed.length === 0 ? [] : ["", "As it is now:", textOf(tree, new Set(changed))]),
+  ].join("\n");
+}
+
+/** Nobody has done anything while the agent waited, for so many times by now. */
+export function quietOf(scene: Scene, times: number, enough: number): string {
+  const says =
+    times < enough
+      ? "Nobody has drawn yet. They may still be thinking, so wait again."
+      : "Nobody has drawn for a while, so you can stop. Say that you'll go on when you're called.";
+  return [sayTo(scene, says), ...hereIn(scene)].join("\n");
+}

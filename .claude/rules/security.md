@@ -70,7 +70,8 @@ closed) is the linked `quickdraw-access.md`.
   sockets, `/qd` and the REST routes refuse a key, and the entrance refuses a
   session. It has its person's rights on a board and no service-wide grant,
   and it can't share or delete one. It lasts 30 days, or until its row in
-  `sessions` goes ("Sign Out All Devices" takes it along).
+  `sessions` goes ("Sign Out All Devices" takes it along). A call that has
+  waited asks for both once more, before it draws or answers.
   <!-- ── quickdraw-experimental:end ── -->
   <!-- ── quickdraw-game:start ── -->
 - **Party worlds** (host mode): `joinParty` admits a signed-in user who

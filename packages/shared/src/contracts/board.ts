@@ -4,7 +4,7 @@
 // and a limit. Who may do what is decided as for documents, by one policy on
 // the service (`jsonAcl("acl", { owner: "ownerId" })`).
 
-import { admin, crud, defineContract, mutation, sharing } from "@fitzzero/quickdraw-core";
+import { admin, crud, defineContract, mutation, query, sharing } from "@fitzzero/quickdraw-core";
 import type { Hand, Sent, Start, Stroke, Who } from "@fitzzero/quickdraw-ui/board";
 import { z } from "zod";
 import { aceSchema, isoDateSchema } from "./helpers.js";
@@ -61,11 +61,20 @@ const pageSchema = z
   .max(100)
   .refine((name) => !name.startsWith(AGENT), { error: "Only an agent's name begins like that" });
 
-/** An agent that visits a board. It gives itself a name, so two agents of one person are two. */
-const visitSchema = z.object({ id: z.string().min(1), agent: z.string().min(1).max(60) });
+/** An agent that calls at a board. */
+const visitSchema = z.object({
+  id: z.string().min(1),
+  /** The name that it gives itself, so two agents of one person are two. */
+  agent: z.string().min(1).max(60),
+  /** The last stroke that it knows, from an answer that it got. */
+  at: z.number().int().nonnegative().optional(),
+});
 
-/** What an agent reads, and up to which stroke it has seen the board with that. */
-const seenSchema = z.object({ n: z.number().int(), says: z.string() });
+/** What an agent is told, and up to which stroke it knows the board with that. */
+const toldSchema = z.object({ n: z.number().int(), says: z.string() });
+
+/** The box that an agent means. */
+const boxSchema = z.string().min(1).max(2_000);
 
 /** What a hand does in one go, on its way to the server. */
 const sentSchema: z.ZodType<Sent, Sent> = z
@@ -147,21 +156,36 @@ export const boardContract = defineContract("boardService", {
       describe:
         "Draws a stroke, for a page that has entered the board on this socket (CONFLICT for any other). Answers the stroke's number in the board's order and what couldn't be done. Without a number, nothing was done. A stroke that is sent again with the same id is answered again, and drawn only once.",
     }),
-    // An agent reads and writes text, and has no connection that stays
+    // An agent reads and writes text, and has no connection that stays. Each answer
+    // tells what the others have done since stroke `at`, and `n` is the next `at`
     read: mutation({
       input: visitSchema.extend({ page: z.string().min(1).max(120).optional() }),
-      output: seenSchema,
+      output: toldSchema,
       describe:
-        "Shows a board to an agent, in words: who is there and what they have selected, the remarks, and the drawing as short text, or only one page of it. `n` says up to which stroke it has seen the board now, for its next change.",
+        "Shows a board to an agent, in words: who is there and what they have selected, the remarks, what the others have done since stroke `at`, and the drawing as short text, or only one page of it. `n` is the last stroke that the agent knows with this answer, so it's the `at` of the next call.",
     }),
     change: mutation({
-      input: visitSchema.extend({
-        at: z.number().int().nonnegative().optional(),
-        lines: z.string().min(1).max(20_000),
-      }),
-      output: seenSchema,
+      input: visitSchema.extend({ lines: z.string().min(1).max(20_000) }),
+      output: toldSchema,
       describe:
-        "Draws what an agent's lines say, as one stroke, such as `add Toolbar.Save: button \"Save\"`. The lines are read on the drawing as it was at stroke `at`, which the agent has seen, and follow what others have renamed or moved since. Answers in words: what was done, what wasn't and why, and what the others have done meanwhile.",
+        "Draws what an agent's lines say, as one stroke, such as `add Toolbar.Save: button \"Save\"`. The lines are read on the drawing as it was at stroke `at`, which the agent has seen, and follow what others have renamed or moved since. Answers in words: what was done, what wasn't and why, what doesn't fit on the pages that it changed, and what the others have done meanwhile.",
+    }),
+    point: mutation({
+      input: visitSchema.extend({ box: boxSchema }),
+      output: toldSchema,
+      describe: "Shows everybody the box that an agent means, by the address that it knows.",
+    }),
+    ask: mutation({
+      input: visitSchema.extend({ box: boxSchema, question: z.string().min(1).max(300) }),
+      output: toldSchema,
+      describe:
+        "Asks a question at a box. It stands there as a remark until somebody answers it, and the next answer that the agent gets says who did. While one question of an agent is open, its next one is refused (CONFLICT). One whose box is gone isn't open any more, and nobody has answered it.",
+    }),
+    wait: query({
+      input: visitSchema,
+      output: toldSchema.partial({ n: true }),
+      describe:
+        "Answers when it's an agent's turn: somebody has drawn or said something since stroke `at`, and nobody has touched the board for 2.5 seconds. A hand that draws, carries or types touches it. The answer says who did what, and shows the pages that have changed. Without `at` it answers at once with all of the board. After 50 seconds without news it says so, and after the third time that the agent can stop. An answer without `n` has told nothing, so `at` stays. It ends with the request, when the agent's key is taken back, and when the server stops.",
     }),
     // The sharing kit, on the access list the policy reads
     ...sharing.contract({ mode: "acl", methods: ["share", "unshare", "setLevel", "listShares"] }),

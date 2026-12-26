@@ -697,11 +697,19 @@ describe("who may do what on a board", () => {
         { method: "update", input: { id, title: "Shop 2" }, allow: mayDraw },
         { method: "enter", input: { id, page: "p" }, expect: says(mayLook, "VALIDATION") },
         { method: "stroke", input: { id, sent }, expect: says(mayDraw, "CONFLICT") },
-        // these two are for agents only
+        // these are for agents only
         { method: "read", input: { id, agent: "a" }, allow: ["agent", "key"] },
+        { method: "wait", input: { id, agent: "a" }, allow: ["agent", "key"] },
         {
           method: "change",
           input: { id, agent: "a", lines: "add Box" },
+          allow: ["agent", "key"],
+        },
+        { method: "point", input: { id, agent: "a", box: "Box" }, allow: ["agent", "key"] },
+        {
+          method: "ask",
+          // each of them has one question at a time
+          input: ({ name }) => ({ id, agent: name, box: "Box", question: "This one?" }),
           allow: ["agent", "key"],
         },
         { method: "listShares", input: { id }, allow: mayLook },
@@ -927,7 +935,8 @@ describe("who may do what on a board", () => {
     const { data } = await app.frames.waitFor({ event: "qd:e", socketId: watcher.socket.id });
     const said = JSON.stringify([data, await owner.get({ id }), await owner.list({})]);
     expect(said).toContain("Shop");
-    for (const word of ["drawing", "beside", "844"]) expect(said).not.toContain(word);
+    // no number: an id or a time can have any of them
+    for (const word of ["drawing", "beside", "screen"]) expect(said).not.toContain(word);
   });
 });
 
@@ -999,6 +1008,15 @@ describe("what a board costs", () => {
       },
       { name: "a hand that two see" },
     );
+  });
+
+  it("asks it before an agent waits and after that, and never in between", async () => {
+    await app.close();
+    await start({ boards: { wait: 300 } });
+    const { id, ada } = await shop();
+    const { wait } = app.as(agent(ada)).boardService;
+    const { n: at } = await wait({ id, agent: "a" });
+    await expectBudget(() => wait({ id, agent: "a", at }), { name: "a wait for nothing" });
   });
 
   async function hearAll(connection: ApiConnection, scope: string): Promise<void> {
