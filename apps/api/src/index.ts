@@ -40,6 +40,7 @@ import { deleteExpiredParties } from "./services/game/party.js";
 import { createGameRuntime } from "./services/game/runtime.js";
 // ── quickdraw-game:end ──
 // ── quickdraw-experimental:start ──
+import { createAgentsRouter, takesBoardKeys } from "./auth/board-keys.js";
 import { createBoards } from "./services/board/rooms.js";
 // ── quickdraw-experimental:end ──
 
@@ -247,6 +248,14 @@ configureUsers({
 // authenticated traffic, so the auth limiter budget fits
 app.use("/api/push", createAuthLimiter());
 registerPushRoutes(app, auth.keys);
+
+// ── quickdraw-experimental:start ──
+// Agents draw on boards by an entrance of their own, with a key
+if (takesBoardKeys()) {
+  const { jwtSecret } = auth.keys;
+  app.use(createAgentsRouter({ dispatcher: server.dispatcher, prisma, jwtSecret }));
+}
+// ── quickdraw-experimental:end ──
 
 // After the last route: a refused body or a thrown error is one log line and
 // a plain answer, not Express's stack trace

@@ -26,7 +26,6 @@ import {
   type Wire,
 } from "@fitzzero/quickdraw-ui/board";
 import { boardContract } from "@project/shared";
-import type { AppPrincipal } from "../../quickdraw.js";
 
 type SeenHand = Hand & { by: Who; page: string };
 
@@ -99,12 +98,12 @@ export class BoardPage {
     url: string,
     board: string,
     public readonly name: string,
-    principal: AppPrincipal,
+    auth: Record<string, unknown>,
   ) {
     this.copy = new Copy(name);
     this.connection = createQuickdrawConnection({
       url,
-      auth: { principal },
+      auth,
       transports: ["websocket"],
       socketOptions: { reconnectionDelay: 20, reconnectionDelayMax: 50 },
     });
@@ -119,6 +118,11 @@ export class BoardPage {
   public close(): void {
     this.leave();
     this.connection.close();
+  }
+
+  /** Its connection, as the server knows it. */
+  public get socketId(): string {
+    return this.connection.socket.id ?? "";
   }
 
   /** Whether everything drawn here has reached the server and come back. */

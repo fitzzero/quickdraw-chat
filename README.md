@@ -295,6 +295,14 @@ Claude Code — build once (`bun run build`), and the server runs through
 `scripts/load-env.sh` so it sees the same database as `bun run dev`. Run it
 manually with `bun run mcp` from `apps/api`.
 
+<!-- ── quickdraw-experimental:start ── -->
+
+Three more tools let an agent draw on the boards of the person it works for:
+`board_new`, `board_read` and `board_change`. They call the running API, so
+`bun run dev` has to run, and everybody at the board sees each change at once.
+
+<!-- ── quickdraw-experimental:end ── -->
+
 <!-- ── quickdraw-game:start ── -->
 
 | Game service        | Purpose                                          | Access                                                        |

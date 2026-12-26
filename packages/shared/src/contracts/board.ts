@@ -51,8 +51,21 @@ const whoSchema = z.object({
   isAgent: z.literal(true).optional(),
 }) satisfies z.ZodType<Who>;
 
+/** What the name of an agent begins with among the pages at a board. */
+export const AGENT = "agent:";
+
 /** The name of an open page, which it gives itself. No two pages at a board have the same one. */
-const pageSchema = z.string().min(1).max(100);
+const pageSchema = z
+  .string()
+  .min(1)
+  .max(100)
+  .refine((name) => !name.startsWith(AGENT), { error: "Only an agent's name begins like that" });
+
+/** An agent that visits a board. It gives itself a name, so two agents of one person are two. */
+const visitSchema = z.object({ id: z.string().min(1), agent: z.string().min(1).max(60) });
+
+/** What an agent reads, and up to which stroke it has seen the board with that. */
+const seenSchema = z.object({ n: z.number().int(), says: z.string() });
 
 /** What a hand does in one go, on its way to the server. */
 const sentSchema: z.ZodType<Sent, Sent> = z
@@ -133,6 +146,22 @@ export const boardContract = defineContract("boardService", {
       }),
       describe:
         "Draws a stroke, for a page that has entered the board on this socket (CONFLICT for any other). Answers the stroke's number in the board's order and what couldn't be done. Without a number, nothing was done. A stroke that is sent again with the same id is answered again, and drawn only once.",
+    }),
+    // An agent reads and writes text, and has no connection that stays
+    read: mutation({
+      input: visitSchema.extend({ page: z.string().min(1).max(120).optional() }),
+      output: seenSchema,
+      describe:
+        "Shows a board to an agent, in words: who is there and what they have selected, the remarks, and the drawing as short text, or only one page of it. `n` says up to which stroke it has seen the board now, for its next change.",
+    }),
+    change: mutation({
+      input: visitSchema.extend({
+        at: z.number().int().nonnegative().optional(),
+        lines: z.string().min(1).max(20_000),
+      }),
+      output: seenSchema,
+      describe:
+        "Draws what an agent's lines say, as one stroke, such as `add Toolbar.Save: button \"Save\"`. The lines are read on the drawing as it was at stroke `at`, which the agent has seen, and follow what others have renamed or moved since. Answers in words: what was done, what wasn't and why, and what the others have done meanwhile.",
     }),
     // The sharing kit, on the access list the policy reads
     ...sharing.contract({ mode: "acl", methods: ["share", "unshare", "setLevel", "listShares"] }),

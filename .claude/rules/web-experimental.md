@@ -2,6 +2,8 @@
 paths:
   - "apps/web-experimental/**/*"
   - "apps/api/src/services/board/**/*"
+  - "apps/api/src/board-tools*"
+  - "apps/api/src/auth/board-keys.ts"
   - "apps/api/src/__tests__/**/board*"
   - "packages/shared/src/contracts/board.ts"
 ---
@@ -87,5 +89,12 @@ so far (`boardService`) and no page.
 - **Two servers can have a board open, during a deploy.** Whoever finds the row
   written by the other one takes it, and does its own strokes again on it
   (`again.ts`). What can't be done again is in the log.
+- **An agent has no connection that stays.** It reads and writes text with
+  `read` and `change` (`agent.ts`), over HTTP and with a key for boards
+  (`auth.md`). Only agents may call them. The others see it for a minute after each
+  call, and one person has five of them at a board at most. Its lines are read
+  on the drawing as it was at the stroke that it has seen (`at`). The MCP
+  server's tools (`apps/api/src/board-tools.ts`) remember that, and bring the page
+  about the language with the first answer.
 - **`board-page.ts` in the API's tests is a whole page without a picture,** on
   the typed client.

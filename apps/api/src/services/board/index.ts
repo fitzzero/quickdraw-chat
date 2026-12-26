@@ -1,7 +1,8 @@
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { admin, crud, jsonAcl, sharing } from "@fitzzero/quickdraw-core/server";
 import { wrongHand, wrongSent } from "@fitzzero/quickdraw-ui/board";
-import { boardContract, boardOfRoom, boardRoom } from "@project/shared";
+import { AGENT, boardContract, boardOfRoom, boardRoom } from "@project/shared";
+import { isStillWelcome } from "../../auth/board-keys.js";
 import { type AppPrincipal, qd } from "../../quickdraw.js";
 import { notEntered } from "./open-board.js";
 import { boards } from "./rooms.js";
@@ -37,14 +38,15 @@ function refuse(why: string | undefined): void {
   if (why !== undefined) throw new QuickdrawError("VALIDATION", why);
 }
 
-/** Who somebody is to the others at a board. */
-function whoIs({ userId, kind }: AppPrincipal, name: string | null | undefined) {
-  return {
-    id: userId,
-    name: name ?? "Someone",
-    ...(kind === "agent" && { isAgent: true as const }),
-  };
+/** Who somebody is to the others at a board. An agent is named after the person it works for. */
+function whoIs({ userId, kind }: AppPrincipal, person: string | null | undefined) {
+  const name = person ?? "Someone";
+  if (kind === "user") return { id: userId, name };
+  return { id: userId, name: `${name}'s agent`, isAgent: true as const };
 }
+
+/** The name of an agent among the pages at a board. Nobody can take the one of somebody else's. */
+const nameOf = ({ userId }: AppPrincipal, agent: string): string => `${AGENT}${userId}:${agent}`;
 
 /**
  * Boards: drawings that people and agents change together. A board has the
@@ -55,10 +57,14 @@ function whoIs({ userId, kind }: AppPrincipal, name: string | null | undefined) 
  * What is drawn lives in the open boards of the server (`rooms.ts`), and
  * quickdraw-ui knows what it means. An agent has the level of the person it
  * works for, but can neither share a board nor delete one (`kinds: ["user"]`).
+ * It comes with a key (`auth/board-keys.ts`), and reads and writes text (`read`,
+ * `change`).
  */
 export const boardService = qd.defineService(boardContract, {
   model: "board",
   access: jsonAcl("acl", { owner: "ownerId" }),
+  // the only service that a key for boards opens
+  kinds: ["user", "agent", "board-agent"],
   methods: {
     ...rows,
     delete: { ...rows.delete, kinds: ["user"] },
@@ -89,6 +95,43 @@ export const boardService = qd.defineService(boardContract, {
           // open, since the page has entered it
           const board = boards().at(id) ?? notEntered();
           return board.draw(ctx.socketId, sent);
+        });
+      },
+    },
+    read: {
+      access: { entry: "Read" },
+      kinds: ["agent", "board-agent"],
+      handler: async ({ input: { id, agent, page }, ctx: { principal }, db }) => {
+        const [board, user, row] = await Promise.all([
+          boards().load(id),
+          db.user.findUnique({ where: { id: principal.userId }, select: { name: true } }),
+          db.board.findUniqueOrThrow({ where: { id }, select: { title: true } }),
+        ]);
+        const me = whoIs(principal, user?.name);
+        return board.read(nameOf(principal, agent), me, row.title, page);
+      },
+    },
+    change: {
+      access: { entry: "Moderate" },
+      kinds: ["agent", "board-agent"],
+      handler: async ({ input: { id, agent, at, lines }, ctx, db }) => {
+        const { principal } = ctx;
+        const user = await db.user.findUnique({
+          where: { id: principal.userId },
+          select: { name: true },
+        });
+        const me = whoIs(principal, user?.name);
+        await boards().load(id);
+        const say = () => {
+          const board = boards().at(id);
+          if (board === undefined) throw new QuickdrawError("CONFLICT", "The server is stopping");
+          return board.say(nameOf(principal, agent), me, lines, at);
+        };
+        return boards().inTurn(ctx, say, async () => {
+          // Somebody may have taken the key back meanwhile, or changed the person's level
+          const may = await ctx.access.can(boardContract, id, "Moderate");
+          if (may && (await isStillWelcome(principal, db))) return;
+          throw new QuickdrawError("FORBIDDEN", "You may not draw here any more");
         });
       },
     },

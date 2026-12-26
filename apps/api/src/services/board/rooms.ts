@@ -9,7 +9,7 @@ import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import type { AppPrincipal } from "../../quickdraw.js";
 import { type Db, OpenBoard, readBoard, type Times } from "./open-board.js";
 
-const TIMES: Times = { rest: 1_000, latest: 5_000, open: 10 * 60_000 };
+const TIMES: Times = { rest: 1_000, latest: 5_000, open: 10 * 60_000, visit: 60_000 };
 /** How many times longer somebody waits than their last stroke kept the server busy. */
 const WAITS = 10;
 
@@ -68,14 +68,22 @@ class Boards {
    * nothing else meanwhile. So whoever draws gets a tenth of its time at most,
    * and waits for the next stroke. It goes by person, since anybody can enter
    * under a new page name, and an agent has a turn of its own.
+   *
+   * After each wait it calls `askAgain`, which throws when somebody may not draw
+   * any more. That takes a while, so the turn may be somebody else's by then.
+   * `draw` is never async: with a pause in it, all who wait would get through.
    */
   public async inTurn<Answer>(
     { principal, signal }: { principal: AppPrincipal; signal: AbortSignal },
     draw: () => Answer,
+    askAgain?: () => Promise<void>,
   ): Promise<Answer> {
-    const who = `${principal.kind ?? ""}:${principal.userId}`;
+    const who = `${principal.kind}:${principal.userId}`;
     const left = (): number => (this.waiting.get(who) ?? 0) - performance.now();
-    for (let wait = left(); wait > 0; wait = left()) await pause(wait, undefined, { signal });
+    for (let wait = left(); wait > 0; wait = left()) {
+      await pause(wait, undefined, { signal });
+      await askAgain?.();
+    }
     const from = performance.now();
     try {
       return draw();

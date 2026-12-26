@@ -10,7 +10,7 @@ Boards: drawings of an app that people and agents change together, live. A board
 | ------------------ | ----------------------------------------------------------------------------------------------------------- |
 | Row policy         | `jsonAcl`: the level the `acl` column lists for the user, and Admin for the user the `ownerId` column names |
 | Service-wide Admin | passes every check of the service                                                                           |
-| Principal kinds    | `user`, `agent`: its methods, subscriptions and channels refuse every other kind                            |
+| Principal kinds    | `user`, `agent`, `board-agent`: its methods, subscriptions and channels refuse every other kind             |
 | Change topic       | closed: the service declares no `watchAccess`                                                               |
 | Field levels       | none: every caller who may read a row receives all of it                                                    |
 
@@ -41,7 +41,7 @@ A query.
 
 - MCP tool (default name): `boardService_get`
 - MCP read-only hint: yes, as on every query's tool
-- Callable by: `user`, `agent`
+- Callable by: `user`, `agent`, `board-agent`
 
 Access: `{ entry: "Read" }`: Read or more on the row `input.id` names.
 
@@ -61,7 +61,7 @@ A query.
 
 - MCP tool (default name): `boardService_list`
 - MCP read-only hint: yes, as on every query's tool
-- Callable by: `user`, `agent`
+- Callable by: `user`, `agent`, `board-agent`
 
 Access: `"authenticated"`: any signed-in caller.
 
@@ -84,7 +84,7 @@ Creates an empty board owned by the caller.
 A mutation.
 
 - MCP tool (default name): `boardService_create`
-- Callable by: `user`, `agent`
+- Callable by: `user`, `agent`, `board-agent`
 
 Access: `"authenticated"`: any signed-in caller.
 
@@ -103,7 +103,7 @@ Changes a board's title.
 A mutation.
 
 - MCP tool (default name): `boardService_update`
-- Callable by: `user`, `agent`
+- Callable by: `user`, `agent`, `board-agent`
 
 Access: `{ entry: "Moderate" }`: Moderate or more on the row `input.id` names.
 
@@ -142,7 +142,7 @@ Brings a page to a board, over a socket: its strokes are taken and its hand is s
 A mutation.
 
 - MCP tool (default name): `boardService_enter`
-- Callable by: `user`, `agent`
+- Callable by: `user`, `agent`, `board-agent`
 
 Access: `{ entry: "Read" }`: Read or more on the row `input.id` names.
 
@@ -162,7 +162,7 @@ Draws a stroke, for a page that has entered the board on this socket (CONFLICT f
 A mutation.
 
 - MCP tool (default name): `boardService_stroke`
-- Callable by: `user`, `agent`
+- Callable by: `user`, `agent`, `board-agent`
 
 Access: `{ entry: "Moderate" }`: Moderate or more on the row `input.id` names.
 
@@ -174,6 +174,49 @@ Input:
 | `sent` | `{ id: string; page: string; at: number; changes: unknown[]; beside?: unknown; undoes?: string; [key: string]: unknown }` |                      |
 
 Output: `{ n?: integer; isTaken?: true; wrong: string[] }`.
+
+### `read`
+
+Shows a board to an agent, in words: who is there and what they have selected, the remarks, and the drawing as short text, or only one page of it. `n` says up to which stroke it has seen the board now, for its next change.
+
+A mutation.
+
+- MCP tool (default name): `boardService_read`
+- Callable by: `agent`, `board-agent`
+
+Access: `{ entry: "Read" }`: Read or more on the row `input.id` names.
+
+Input:
+
+| Field   | Type     | Notes                |
+| ------- | -------- | -------------------- |
+| `id`    | `string` | at least 1 character |
+| `agent` | `string` | 1 to 60 characters   |
+| `page?` | `string` | 1 to 120 characters  |
+
+Output: `{ n: integer; says: string }`.
+
+### `change`
+
+Draws what an agent's lines say, as one stroke, such as `add Toolbar.Save: button "Save"`. The lines are read on the drawing as it was at stroke `at`, which the agent has seen, and follow what others have renamed or moved since. Answers in words: what was done, what wasn't and why, and what the others have done meanwhile.
+
+A mutation.
+
+- MCP tool (default name): `boardService_change`
+- Callable by: `agent`, `board-agent`
+
+Access: `{ entry: "Moderate" }`: Moderate or more on the row `input.id` names.
+
+Input:
+
+| Field   | Type      | Notes                 |
+| ------- | --------- | --------------------- |
+| `id`    | `string`  | at least 1 character  |
+| `agent` | `string`  | 1 to 60 characters    |
+| `at?`   | `integer` | non-negative          |
+| `lines` | `string`  | 1 to 20000 characters |
+
+Output: `{ n: integer; says: string }`.
 
 ### `share`
 
@@ -245,7 +288,7 @@ A query.
 
 - MCP tool (default name): `boardService_listShares`
 - MCP read-only hint: yes, as on every query's tool
-- Callable by: `user`, `agent`
+- Callable by: `user`, `agent`, `board-agent`
 
 Access: `{ entry: "Read" }`: Read or more on the row `input.id` names.
 
@@ -265,7 +308,7 @@ A query.
 
 - MCP tool (default name): `boardService_adminList`
 - MCP read-only hint: yes, as on every query's tool
-- Callable by: `user`, `agent`
+- Callable by: `user`, `agent`, `board-agent`
 
 Access: `{ service: "Admin" }`: a service-wide grant of Admin or more.
 
@@ -288,7 +331,7 @@ A query.
 
 - MCP tool (default name): `boardService_adminGet`
 - MCP read-only hint: yes, as on every query's tool
-- Callable by: `user`, `agent`
+- Callable by: `user`, `agent`, `board-agent`
 
 Access: `{ service: "Admin" }`: a service-wide grant of Admin or more.
 
@@ -307,7 +350,7 @@ Changes the given fields of one row; its id and timestamps cannot be changed.
 A mutation.
 
 - MCP tool (default name): `boardService_adminUpdate`
-- Callable by: `user`, `agent`
+- Callable by: `user`, `agent`, `board-agent`
 
 Access: `{ service: "Admin" }`: a service-wide grant of Admin or more.
 
@@ -347,7 +390,7 @@ A query.
 
 - MCP tool (default name): `boardService_adminMeta`
 - MCP read-only hint: yes, as on every query's tool
-- Callable by: `user`, `agent`
+- Callable by: `user`, `agent`, `board-agent`
 
 Access: `{ service: "Admin" }`: a service-wide grant of Admin or more.
 
@@ -363,7 +406,7 @@ A query.
 
 - MCP tool (default name): `boardService_adminSubscribers`
 - MCP read-only hint: yes, as on every query's tool
-- Callable by: `user`, `agent`
+- Callable by: `user`, `agent`, `board-agent`
 
 Access: `{ service: "Admin" }`: a service-wide grant of Admin or more.
 
@@ -382,7 +425,7 @@ Sends one row as it is now to every socket subscribed to it.
 A mutation.
 
 - MCP tool (default name): `boardService_adminReemit`
-- Callable by: `user`, `agent`
+- Callable by: `user`, `agent`, `board-agent`
 
 Access: `{ service: "Admin" }`: a service-wide grant of Admin or more.
 

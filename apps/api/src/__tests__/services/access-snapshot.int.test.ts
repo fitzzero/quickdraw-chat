@@ -173,6 +173,10 @@ describe("the access snapshot", () => {
         // method with kinds: ["user"] refuses whatever the person's grants
         agent: agent(seeded.owner),
         agentAdmin: agent(seeded.admin),
+        // ── quickdraw-experimental:start ──
+        // an agent of the owner's with a key for boards, which opens nothing else
+        boardAgent: { userId: seeded.owner, kind: "board-agent" as const, serviceAccess: {} },
+        // ── quickdraw-experimental:end ──
       }),
       reset: seed,
       rows: (seeded) => ({

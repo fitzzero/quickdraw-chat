@@ -1,5 +1,20 @@
 # Changelog
 
+## An agent draws on boards (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one. Run
+`bun run build` once, so that the MCP server has its new tools.
+
+### Added
+
+- **`board_new`, `board_read` and `board_change`** in the MCP server: an agent such as
+  Claude Code makes a board, reads it and draws on it, with small changes in short text.
+  Everybody at the board sees that at once, because the tools call the running API.
+- **An agent has the rights of the person it works for** (`MCP_USER_ID`), and never
+  more. It can't share a board or delete one.
+- **A key that opens boards and nothing else.** The MCP server makes one by itself, and
+  it counts only on the developer's own machine. "Sign Out All Devices" takes it back.
+
 ## The API starts sooner (2026-12-26)
 
 No migration. A fork takes `apps/api/src/telemetry.ts` and what `index.ts` does with

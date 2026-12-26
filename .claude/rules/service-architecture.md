@@ -96,6 +96,11 @@ server's memory while somebody is at the board: `web-experimental.md`, "Boards".
   thing). Never check the kind in a handler. A test principal carries one
   too (`user(id)` and `agent(id)` in `__tests__/utils/app.ts`): without it
   every call is `FORBIDDEN`.
+  <!-- ── quickdraw-experimental:start ── -->
+  A third kind is `"board-agent"`, an agent with a key for boards. It's no
+  default kind, so a service that names no kinds refuses it, and only
+  `boardService` names it.
+  <!-- ── quickdraw-experimental:end ── -->
 - What a service needs configured at start-up is module state set by each
   root, not constructor arguments: `configurePush` (the push transport),
   `configureUsers` (the server a deleted user's sockets end on).

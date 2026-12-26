@@ -45,6 +45,11 @@ const { db, prisma } = await import("@project/db");
 const { agentPrincipal, qd } = await import("./quickdraw.js");
 const { serviceNames, services } = await import("./services/index.js");
 const { createGrantsLoader } = await import("./auth/grants.js");
+// ── quickdraw-experimental:start ──
+const { boardKeyFor } = await import("./auth/board-keys.js");
+const { allowedOriginsFromEnv, apiUrl, jwtSecretFromEnv } = await import("./auth/config.js");
+const { boardTools, plainText } = await import("./board-tools.js");
+// ── quickdraw-experimental:end ──
 
 /** The services whose methods are not tools. */
 const notServed = new Set<string>([
@@ -59,7 +64,7 @@ const notServed = new Set<string>([
   // ── quickdraw-game:end ──
   // ── quickdraw-experimental:start ──
   // boardService: a board that somebody draws on lives in the API's memory, and
-  // this process would write past it
+  // this process would write past it. board-tools.ts calls the API instead
   "boardService",
   // ── quickdraw-experimental:end ──
 ]);
@@ -98,9 +103,27 @@ const registry = createMcpRegistry({
     }
     return { ...agentPrincipal(userId), serviceAccess: await loadServiceAccess(userId) };
   },
+  customTools: [
+    // ── quickdraw-experimental:start ──
+    ...boardTools({
+      api: apiUrl,
+      // CLIENT_URL
+      web: () => String(allowedOriginsFromEnv()[0]),
+      key: () => boardKeyFor(process.env.MCP_USER_ID ?? "", prisma, jwtSecretFromEnv()),
+    }),
+    // ── quickdraw-experimental:end ──
+  ],
 });
 
+// ── quickdraw-experimental:start ──
+const output = plainText();
+output.pipe(process.stdout);
+// ── quickdraw-experimental:end ──
+
 createMcpStdioServer({
+  // ── quickdraw-experimental:start ──
+  output,
+  // ── quickdraw-experimental:end ──
   name: "quickdraw-chat-mcp",
   version: "0.1.0",
   registry,

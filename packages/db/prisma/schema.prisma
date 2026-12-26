@@ -85,6 +85,9 @@ model Session {
   // ── quickdraw-game:start ──
   // (the game's sign-ins too: "guest", "discord-activity")
   // ── quickdraw-game:end ──
+  // ── quickdraw-experimental:start ──
+  // Or it's no sign-in but an agent's key for boards: "board-key"
+  // ── quickdraw-experimental:end ──
   provider  String
   // The sign-in request's User-Agent and IP, for a list of where a user is signed in
   userAgent String?  @map("user_agent")

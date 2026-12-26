@@ -26,8 +26,8 @@ export { definitionContract, gameContract, worldSnapshotSchema };
 // ── quickdraw-game:end ──
 // ── quickdraw-experimental:start ──
 export { boardContract };
-// What a stored board is read with, and the app room of the pages at one
-export { boardOfRoom, boardRoom, boardStartSchema } from "./board.js";
+// What a stored board is read with, the app room of the pages at one, and an agent's name there
+export { AGENT, boardOfRoom, boardRoom, boardStartSchema } from "./board.js";
 // ── quickdraw-experimental:end ──
 
 export const contracts = {
