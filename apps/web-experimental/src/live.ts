@@ -29,7 +29,10 @@ export function follow(connection: QuickdrawConnection, show: (seen: Seen) => vo
   }
 
   function seen(): Seen {
-    const { hello, status } = connection.getState();
+    const { hello, status, refusal } = connection.getState();
+    // The server was updated and this page is from before: signing in again
+    // would not help, a reload does
+    if (refusal?.code === "PROTOCOL_MISMATCH") return { is: "failed" };
     if (hello === null) {
       const ended = status === "disconnected" || status === "refused";
       return { is: ended ? "signed out" : "connecting" };

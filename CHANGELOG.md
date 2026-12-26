@@ -22,8 +22,9 @@ No migration. An app that was made from the template before needs none of this.
 - **The web app's build makes the experimental app first,** as plain files in
   `apps/web/public/experimental/`. `apps/web/vercel.json` runs `bun run build`
   for that, and no longer `next build` alone.
-- **`init-fork.sh` always checks the new app before it ends.** It did so only
-  with a `--without-` option, and takes about a minute longer now.
+- **`init-fork.sh` checks the new app before it ends, also without options.** It
+  did so only with a `--without-` option, and takes about a minute longer now.
+  With `--with-experimental` alone nothing is taken out, so nothing is checked.
 
 ### Fixed
 

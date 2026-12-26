@@ -72,3 +72,20 @@ it("says so when the server ends the session", async () => {
     expect(last()).toEqual({ is: "signed out" });
   });
 });
+
+it("doesn't ask for a sign-in when the server speaks a newer protocol", async () => {
+  const connection = createQuickdrawConnection({ url: app.url });
+  connection.socket.auth = { qd: { protocol: 0, client: "0.0.0" } };
+  onTestFinished(() => {
+    connection.close();
+  });
+  let last: Seen | undefined;
+  follow(connection, (seen) => {
+    last = seen;
+  });
+  connection.open();
+  await vi.waitFor(() => {
+    expect(connection.getState().refusal?.code).toBe("PROTOCOL_MISMATCH");
+  });
+  expect(last).toEqual({ is: "failed" });
+});
