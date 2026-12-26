@@ -208,6 +208,10 @@ jobs:
           # game to its own service: several API nodes behind Valkey
           # (quickdraw's createServer cluster) share data, not the sim.
           # ── quickdraw-game:end ──
+          # ── quickdraw-experimental:start ──
+          # max-instances=1: a board that somebody is at lives in one process
+          # (apps/api/src/services/board/).
+          # ── quickdraw-experimental:end ──
           flags: >-
             --port=8080
             --cpu=1

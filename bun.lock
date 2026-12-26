@@ -47,6 +47,7 @@
       },
       "devDependencies": {
         "@electric-sql/pglite": "^0.5.17",
+        "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/7b4f11683112d50d2264e1e6a68a9182272d883d.tar.gz",
         "@types/cookie-parser": "^1.4.10",
         "@types/cors": "^2.8.17",
         "@types/express": "^4.17.21",
@@ -129,7 +130,7 @@
       "version": "0.0.1",
       "dependencies": {
         "@fitzzero/quickdraw-core": "^5.3.0",
-        "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/9f302eb97cc32d904ba4d4340e3e3264d48f6214.tar.gz",
+        "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/7b4f11683112d50d2264e1e6a68a9182272d883d.tar.gz",
         "@project/shared": "workspace:*",
         "socket.io-client": "^4.8.0",
       },
@@ -176,6 +177,7 @@
         "zod": "^4.2.0",
       },
       "devDependencies": {
+        "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/7b4f11683112d50d2264e1e6a68a9182272d883d.tar.gz",
         "tsup": "^8.0.0",
         "typescript": "^5.9.0",
         "vitest": "^4.0.17",
@@ -352,7 +354,7 @@
 
     "@fitzzero/quickdraw-skills": ["@fitzzero/quickdraw-skills@5.3.0", "", { "bin": { "quickdraw-skills": "bin/cli.mjs" } }, "sha512-UZg8Ri/CQS0ybrb20wkFalTXBIHW1qyOTfvG/H/A9YUHpYs8WkQJHXllxo70GnGKRsmj/CXMHhCX14r5g5JKkw=="],
 
-    "@fitzzero/quickdraw-ui": ["@fitzzero/quickdraw-ui@https://github.com/fitzzero/quickdraw-ui/archive/9f302eb97cc32d904ba4d4340e3e3264d48f6214.tar.gz", {}, "sha512-WlvEsXUFLwgVLktbulgaao0vxQL8jdwImkdqn6vPgFNRRv3MONz5hHHWVYfm1c8orEgDk0E6maC2G59as0HumQ=="],
+    "@fitzzero/quickdraw-ui": ["@fitzzero/quickdraw-ui@https://github.com/fitzzero/quickdraw-ui/archive/7b4f11683112d50d2264e1e6a68a9182272d883d.tar.gz", {}, "sha512-qiiezJXAhshGeKrpZcX8Y4o48Px9KMprllPk/QsvCY+4frl+gmgTUhGajrtbtyqB2xqLtwE2QYkh2UwgjuqrAw=="],
 
     "@formatjs/fast-memoize": ["@formatjs/fast-memoize@3.1.8", "", {}, "sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA=="],
 

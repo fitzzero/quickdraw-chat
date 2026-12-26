@@ -103,6 +103,9 @@ export const userService = qd.defineService(userContract, {
     "gameScore",
     "gameWorld",
     // ── quickdraw-game:end ──
+    // ── quickdraw-experimental:start ──
+    "board",
+    // ── quickdraw-experimental:end ──
   ],
   methods: {
     getMe: {

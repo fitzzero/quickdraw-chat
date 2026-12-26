@@ -27,6 +27,7 @@
     "zod": "^4.2.0"
   },
   "devDependencies": {
+    "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/7b4f11683112d50d2264e1e6a68a9182272d883d.tar.gz",
     "tsup": "^8.0.0",
     "typescript": "^5.9.0",
     "vitest": "^4.0.17"

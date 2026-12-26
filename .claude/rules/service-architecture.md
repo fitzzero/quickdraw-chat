@@ -65,6 +65,13 @@ the running sim (`onChanged`).
 
 <!-- ── quickdraw-game:end ── -->
 
+<!-- ── quickdraw-experimental:start ── -->
+
+`boardService` has the rights of a document, and a drawing that lives in the
+server's memory while somebody is at the board: `web-experimental.md`, "Boards".
+
+<!-- ── quickdraw-experimental:end ── -->
+
 ## Conventions here
 
 - A method a kit implements but this app writes by hand says why, right
@@ -96,6 +103,9 @@ the running sim (`onChanged`).
   The game's too: `createGameRuntime` (the sim), `onChanged` (definition
   edits).
   <!-- ── quickdraw-game:end ── -->
+  <!-- ── quickdraw-experimental:start ── -->
+  And `createBoards` (the open boards), which a root closes before its server.
+  <!-- ── quickdraw-experimental:end ── -->
 - A delete removes first the rows the database would cascade with its row
   (`onDelete: Cascade`), through the tracked client, in its own transaction
   (the admin kit's `prepare`, with `transaction: { timeoutMs }` for a large

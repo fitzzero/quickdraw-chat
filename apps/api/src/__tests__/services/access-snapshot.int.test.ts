@@ -46,6 +46,9 @@ interface Fixture {
   readonly world: string;
   readonly definition: string;
   // ── quickdraw-game:end ──
+  // ── quickdraw-experimental:start ──
+  readonly board: string;
+  // ── quickdraw-experimental:end ──
 }
 
 /** A service-wide grant of `level` on every service the API serves. */
@@ -120,6 +123,19 @@ async function seed(): Promise<Fixture> {
     }),
   ]);
   // ── quickdraw-game:end ──
+  // ── quickdraw-experimental:start ──
+  const board = await testPrisma.board.create({
+    data: {
+      title: "Owner's board",
+      ownerId: owner.id,
+      acl: [
+        { userId: moderator.id, level: "Moderate" },
+        { userId: member.id, level: "Read" },
+      ],
+    },
+    select: { id: true },
+  });
+  // ── quickdraw-experimental:end ──
   return {
     owner: owner.id,
     moderator: moderator.id,
@@ -135,6 +151,9 @@ async function seed(): Promise<Fixture> {
     world: world.id,
     definition: definition.id,
     // ── quickdraw-game:end ──
+    // ── quickdraw-experimental:start ──
+    board: board.id,
+    // ── quickdraw-experimental:end ──
   };
 }
 
@@ -169,6 +188,10 @@ describe("the access snapshot", () => {
         gameService: seeded.world,
         definitionService: seeded.definition,
         // ── quickdraw-game:end ──
+        // ── quickdraw-experimental:start ──
+        // scripts/strip-experimental.mjs drops the boards' cells from the file
+        boardService: seeded.board,
+        // ── quickdraw-experimental:end ──
       }),
       // a real user to invite, remove or share with, and a row to create:
       // made inputs name no user and hold no data, so a cell access lets
@@ -186,6 +209,11 @@ describe("the access snapshot", () => {
             data: { type: "items", key: "pear", data: { points: 2 } },
           },
           // ── quickdraw-game:end ──
+          // ── quickdraw-experimental:start ──
+          "boardService.share": { id: ref.row, userId: seeded.stranger, level: "Read" },
+          "boardService.setLevel": { id: ref.row, userId: seeded.member, level: "Moderate" },
+          "boardService.unshare": { id: ref.row, userId: seeded.member },
+          // ── quickdraw-experimental:end ──
         };
         return given[`${ref.service}.${ref.method}`];
       },

@@ -1,5 +1,29 @@
 # Changelog
 
+## A board lives on the server (2026-12-26)
+
+One migration adds the table `boards`. It's only for an app that kept the
+experimental one. The page for it comes next.
+
+### Added
+
+- **`boardService` keeps drawings that people and agents change together, live.** A
+  board belongs to somebody and is shared like a document: to look, to draw, or to
+  share and delete it. Every page at a board sees each stroke and each hand at once.
+- **Nothing that was drawn gets lost** when the server restarts or a page loses its
+  connection. Only a crash costs something: the last five seconds, and what was drawn
+  until the server is back. The page says so.
+
+### Changed
+
+- **A server makes its open boards itself,** with `createBoards(db)`, and closes them
+  before it closes itself, as in `apps/api/src/index.ts`. A server root of your own
+  does the same.
+- **Boards need a single API process,** as the game does. The deploy has one already
+  (`--max-instances=1`).
+- **The app, the API and the shared package name the same commit of quickdraw-ui.**
+  `ui:update` moves it in all three.
+
 ## The lab shows every drawing as a page (2026-12-26)
 
 No migration. It's only for an app that kept the experimental one.

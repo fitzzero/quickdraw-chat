@@ -14,8 +14,8 @@ set -euo pipefail
 # GameService, DefinitionService, Discord Activity — see scripts/strip-game.mjs).
 # --without-storybook removes the component catalog (see
 # scripts/strip-storybook.mjs). The experimental web app (apps/web-experimental,
-# drawn by quickdraw-ui) goes too, unless --with-experimental keeps it: see
-# scripts/strip-experimental.mjs. Framework references (quickdraw-core,
+# drawn by quickdraw-ui) and its boards go too, unless --with-experimental keeps
+# them: see scripts/strip-experimental.mjs. Framework references (quickdraw-core,
 # QuickdrawProvider, ...) are untouched.
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -202,7 +202,7 @@ fi
 # ── 5. Refresh lockfile + formatting ─────────────────────────────────
 echo "Installing dependencies (refreshes lockfile)..."
 bun install >/dev/null
-if [ -n "$WITHOUT_GAME" ]; then
+if [ -n "$WITHOUT_GAME" ] || [ -z "$WITH_EXPERIMENTAL" ]; then
   # The API reference indexes every service: generate it for the ones left
   echo "Regenerating the API reference (docs/api)..."
   bun run docs:generate >/dev/null

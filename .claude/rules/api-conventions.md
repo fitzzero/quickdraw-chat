@@ -52,6 +52,10 @@ dispatcher, access checks and tracked writes:
   `gameService` is not served there: every game method acts on the live
   sim and its players' sockets, and the MCP process runs no sim.
   <!-- ── quickdraw-game:end ── -->
+  <!-- ── quickdraw-experimental:start ── -->
+  `boardService` is not served there: an open board lives in the API's
+  memory, and the MCP process would write past it.
+  <!-- ── quickdraw-experimental:end ── -->
 
 ## Data goes through services, not REST
 

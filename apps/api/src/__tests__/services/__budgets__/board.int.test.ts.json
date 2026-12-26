@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "budgets": {
+    "a hand that two see": {
+      "statements": 0,
+      "bytes": 362,
+      "calls": []
+    },
+    "a stroke that two hear": {
+      "statements": 1,
+      "bytes": 494,
+      "calls": [
+        {
+          "call": "boardService.stroke",
+          "statements": 0,
+          "bytes": 38
+        }
+      ]
+    }
+  }
+}

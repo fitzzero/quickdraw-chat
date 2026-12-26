@@ -53,6 +53,9 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   The user's game scores go too, and the parties they host end; a game
   world's chat stays as it is, and nobody becomes its Admin.
   <!-- ── quickdraw-game:end ── -->
+  <!-- ── quickdraw-experimental:start ── -->
+  Their boards go too.
+  <!-- ── quickdraw-experimental:end ── -->
   The `users_count_out_of_chats` trigger stays as the database's own net
   for a user row deleted some other way: it counts out the memberships the
   cascade removes, and after the service's delete finds none. A seed or
@@ -83,3 +86,6 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   <!-- ── quickdraw-game:start ── -->
   The game adds `GameWorld`, `GameScore` and `Definition`.
   <!-- ── quickdraw-game:end ── -->
+  <!-- ── quickdraw-experimental:start ── -->
+  The experimental app adds `Board`.
+  <!-- ── quickdraw-experimental:end ── -->

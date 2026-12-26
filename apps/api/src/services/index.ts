@@ -8,6 +8,9 @@
  * The netcode bench takes its list from here too, and each root sets up the
  * game's seed and tunables (`createGameRuntime`).
  * ── quickdraw-game:end ──
+ * ── quickdraw-experimental:start ──
+ * Each root also makes the open boards of its server (`createBoards`).
+ * ── quickdraw-experimental:end ──
  */
 
 import { chatService } from "./chat/index.js";
@@ -19,6 +22,9 @@ import { userService } from "./user/index.js";
 import { definitionService } from "./definition/index.js";
 import { gameService } from "./game/index.js";
 // ── quickdraw-game:end ──
+// ── quickdraw-experimental:start ──
+import { boardService } from "./board/index.js";
+// ── quickdraw-experimental:end ──
 
 export const services = [
   userService,
@@ -30,6 +36,9 @@ export const services = [
   gameService,
   definitionService,
   // ── quickdraw-game:end ──
+  // ── quickdraw-experimental:start ──
+  boardService,
+  // ── quickdraw-experimental:end ──
 ] as const;
 
 /** The service names, as grants and the wire name them. */

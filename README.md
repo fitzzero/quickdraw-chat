@@ -275,6 +275,13 @@ API reference, generated from the contracts and the services (who may call
 each method, the row policies, the field levels), is
 [docs/api](docs/api/README.md) (`bun run docs:generate`).
 
+<!-- ── quickdraw-experimental:start ── -->
+
+The experimental web app brings one more: `boardService`, drawings that people
+and agents change together, live. A board is shared like a document.
+
+<!-- ── quickdraw-experimental:end ── -->
+
 ## MCP Server
 
 `apps/api/src/mcp-server.ts` serves the service methods as MCP tools over
