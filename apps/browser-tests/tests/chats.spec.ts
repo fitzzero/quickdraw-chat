@@ -1,5 +1,5 @@
 import { describePage, expect, test } from "../fixtures.js";
-import { main, menu } from "../steps.js";
+import { main, menu, staysPut } from "../steps.js";
 
 describePage("/chats", "the list of chats", () => {
   test("nobody's chats yet: the page offers to make the first", async ({ open, rows }) => {
@@ -56,5 +56,35 @@ describePage(["/chats", "/chats/[chatId]"], "a new chat", () => {
     await expect(form.getByText("Something went wrong. Try again.")).toBeVisible();
     await form.getByRole("button", { name: "Create" }).click();
     await expect(page.getByText("No messages yet. Start the conversation!")).toBeVisible();
+  });
+});
+
+describePage(["/chats", "/chats/[chatId]"], "a long list of chats", () => {
+  test("a menu leaves me where I am in it, and Back returns there", async ({
+    isMobile,
+    open,
+    rows,
+  }) => {
+    for (let number = 1; number <= 40; number += 1) {
+      await rows.chat(`Talk ${String(number).padStart(2, "0")}`, { user: "Read" });
+    }
+    const page = await open("user", "/chats");
+    // the newest come first
+    const talk = main(page).getByRole("link", { name: "Talk 05" });
+    await talk.scrollIntoViewIfNeeded();
+    await expect(main(page).getByRole("heading", { name: "Your Chats" })).not.toBeInViewport();
+    // the page can't scroll while something lies over it
+    await staysPut(talk, async () => {
+      await page.getByRole("button", { name: isMobile ? "Open menu" : "Demo User" }).click();
+      await expect(talk).toBeHidden();
+      await page.keyboard.press("Escape");
+      await expect(talk).toBeVisible();
+    });
+    await staysPut(talk, async () => {
+      await talk.click();
+      await expect(page.getByText("No messages yet. Start the conversation!")).toBeVisible();
+      await page.goBack();
+      await expect(talk).toBeVisible();
+    });
   });
 });

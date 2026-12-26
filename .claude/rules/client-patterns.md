@@ -43,6 +43,11 @@ how the web app uses it.
   `qd.messageService.byChat.useCollection(chatId)` with `loadMore` for
   older messages. `KeepPlace` (`components/chat/`) goes around a list that
   grows at its top, and leaves what somebody reads where it is.
+- **The page scrolls, never a box around it** (`app/globals.css`): only the
+  window's place comes back with "Back", and Next starts a new page at the
+  window's top. `scroll-padding-top` there is the top bar's height, so nothing
+  comes to stand under it. A list with a box of its own (a chat's messages)
+  looks after its place itself.
 - **One row, live**: `qd.<service>.useEntity(id)` (a chat's title, a user's
   profile, a document). Fields tiered in the contract (`email`,
   `serviceAccess`) are optional in its `data`: guard them.

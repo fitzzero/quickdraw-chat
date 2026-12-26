@@ -1,5 +1,6 @@
 import type { Page } from "playwright/test";
 import { addressOf, describePage, expect, test } from "../fixtures.js";
+import { staysPut } from "../steps.js";
 
 describePage("/admin", "who may enter", () => {
   test("nobody without a right", async ({ app, open }) => {
@@ -83,6 +84,22 @@ describePage("/admin/[serviceName]", "a table of rows", () => {
     await expect(people).toContainText(["Demo Admin", "Demo Moderator", "Demo User"]);
     await page.getByRole("columnheader", { name: "Name" }).getByRole("button").click();
     await expect(people).toContainText(["Demo User", "Demo Moderator", "Demo Admin"]);
+  });
+
+  test("the details stay beside a long one", async ({ isMobile, open, rows }) => {
+    test.skip(isMobile, "a phone shows them over the table");
+    const drafts = Array.from({ length: 40 }, (_, index) => String(index + 1).padStart(2, "0"));
+    await rows.documents(drafts.map((number) => `Draft ${number}`));
+    const page = await open("admin", "/admin/documentService");
+    await page.getByRole("columnheader", { name: "Title" }).getByRole("button").click();
+    await page.getByRole("combobox", { name: "Rows per page" }).click();
+    await page.getByRole("option", { name: "50" }).click();
+    await page.getByRole("row", { name: "Draft 01" }).click();
+    const last = page.getByRole("row", { name: "Draft 40" });
+    await expect(last).not.toBeInViewport();
+    await staysPut(page.getByRole("button", { name: "Delete" }), () =>
+      last.scrollIntoViewIfNeeded(),
+    );
   });
 
   test("a new entry shows in the table; chats offer none", async ({ app, open }) => {
