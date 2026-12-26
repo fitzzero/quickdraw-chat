@@ -10,9 +10,10 @@ experimental one. The page for it comes next.
 - **`boardService` keeps drawings that people and agents change together, live.** A
   board belongs to somebody and is shared like a document: to look, to draw, or to
   share and delete it. Every page at a board sees each stroke and each hand at once.
-- **Nothing that was drawn gets lost** when the server restarts or a page loses its
-  connection. Only a crash costs something: the last five seconds, and what was drawn
-  until the server is back. The page says so.
+- **Nothing that was drawn gets lost** when the server restarts, when a page loses its
+  connection, or when two servers run side by side during a deploy. Only a crash costs
+  something: the last five seconds, and what was drawn until the server is back. The
+  page says so.
 
 ### Changed
 

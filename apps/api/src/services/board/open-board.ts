@@ -21,6 +21,7 @@ import { boardContract, boardStartSchema } from "@project/shared";
 import type { db as appDb } from "../../db.js";
 import { qd } from "../../quickdraw.js";
 import { createServiceLogger, errorMeta } from "../../utils/logger.js";
+import { again } from "./again.js";
 
 export type Db = typeof appDb;
 
@@ -89,7 +90,7 @@ function onlyLooks({ at, box, does }: Hand): Hand {
 export function notEntered(): never {
   throw new QuickdrawError(
     "CONFLICT",
-    "This page hasn't entered the board on this connection. Enter it, then send the stroke again",
+    "This page has to enter the board on this connection first. Then send the stroke again",
   );
 }
 
@@ -185,9 +186,9 @@ export class OpenBoard {
   /** Draws a stroke, and everybody hears it. One that was drawn before is only answered again. */
   public draw(socketId: string | undefined, sent: Sent): Answer {
     const page = this.pages.get(sent.page);
-    if (page === undefined || page.socketId !== socketId) notEntered();
-    // The level may have changed while the stroke waited for its turn
-    if (!page.canDraw) throw new QuickdrawError("FORBIDDEN", "You may only look at this board");
+    // Its level let this stroke in. If the page may only look, the level has changed meanwhile, and
+    // entering again asks for it
+    if (page?.socketId !== socketId || page?.canDraw !== true) notEntered();
     if (this.size > MOST_LETTERS) return { wrong: ["This board is full. Begin a new one."] };
     const before = this.room.n;
     const { stroke, isTaken, wrong } = this.room.take(sent, page.who, Date.now());
@@ -265,7 +266,10 @@ export class OpenBoard {
     await this.write();
   }
 
-  /** The row isn't as this server left it: another one has written it, or it's gone. */
+  /**
+   * The row isn't as this server left it: another one has written it, or it's
+   * gone. The row counts, and what only this server has is done again on it.
+   */
   private async catchUp(): Promise<void> {
     const start = await readBoard(this.db, this.id);
     if (start === undefined) {
@@ -273,14 +277,13 @@ export class OpenBoard {
       return;
     }
     logger.warn("Another server has this board open too", { board: this.id });
-    const mine = this.room.since(this.kept);
-    this.room = new Room(start);
+    const { room, lost } = again(this.room, this.kept, start);
+    for (const one of lost) {
+      logger.warn("A stroke got lost between two servers", { board: this.id, ...one });
+    }
+    this.room = room;
     this.written = undefined;
     this.kept = start.n;
-    for (const { stroke } of mine) {
-      const { n: _, by, ...sent } = stroke;
-      this.room.take({ ...sent, at: this.room.n }, by);
-    }
     strokes.push(this.id, this.start());
   }
 

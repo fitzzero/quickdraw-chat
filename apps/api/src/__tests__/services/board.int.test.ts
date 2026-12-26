@@ -11,7 +11,7 @@ import {
   streamFrames,
 } from "@fitzzero/quickdraw-core/testing";
 import { type Change, writeText } from "@fitzzero/quickdraw-ui/bones";
-import { Room, type Sent } from "@fitzzero/quickdraw-ui/board";
+import { Room, type Sent, type Start } from "@fitzzero/quickdraw-ui/board";
 import { testDb, testPrisma } from "@project/db/testing";
 import { boardContract, boardStartSchema } from "@project/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +19,7 @@ import type { AppPrincipal } from "../../quickdraw.js";
 import { boardService } from "../../services/board/index.js";
 import { readBoard } from "../../services/board/open-board.js";
 import { createBoards } from "../../services/board/rooms.js";
+import { logger } from "../../utils/logger.js";
 import { createTestUser } from "../factories/user-factory.js";
 import {
   agent,
@@ -49,6 +50,7 @@ beforeEach(async () => {
 afterEach(async () => {
   for (const close of closing.splice(0)) close();
   await app.close();
+  vi.restoreAllMocks();
 });
 
 /** A board of Ada's, on which Ben may draw and Cleo may look. */
@@ -80,6 +82,21 @@ type Opened = Awaited<ReturnType<typeof open>>;
 const textOf = ({ page }: Opened): string => writeText(page.copy.shown).trim();
 const rowOf = (id: string) => testPrisma.board.findUniqueOrThrow({ where: { id } });
 const drawingOf = async (id: string): Promise<string> => (await rowOf(id)).drawing.trim();
+
+/** Writes a board to its row, past the server. */
+async function writeRow(id: string, { n, text, ...others }: Start): Promise<void> {
+  const data = { n, drawing: text, beside: JSON.stringify(others) };
+  await testPrisma.board.update({ where: { id }, data });
+}
+
+/** The whole board as the server has it, stored or not. */
+async function seedOf(id: string, userId: string): Promise<Start> {
+  const watcher = await app.connect(user(userId));
+  const frame = { s: "boardService", stream: "strokes", scope: id };
+  const reply = await emitWithAck<StreamSubscribeReply>(watcher.socket, "qd:stream:sub", frame);
+  watcher.close();
+  return boardStartSchema.parse(reply.ok ? reply.seed[0] : undefined);
+}
 
 /** The boxes on the page Home, by their names. */
 function boxesIn(text: string): string[] {
@@ -380,38 +397,114 @@ describe("nothing that was drawn gets lost", () => {
   });
 
   describe("during a deploy, when another server has the board open too", () => {
+    beforeEach(async () => {
+      await app.close();
+      await start({ boards: { rest: 300 } });
+    });
+
     /** What the other server has, from the row, and stores there. */
     async function elsewhere(id: string) {
       await vi.waitFor(async () => {
         expect((await rowOf(id)).n).toBeGreaterThan(0);
       }, 3_000);
       const room = new Room(await readBoard(testDb, id));
-      const draw = async (name: string): Promise<void> => {
-        const sent: Sent = { id: name, page: "there", at: room.n, changes: [inHome(name)] };
-        room.take(sent, { id: "dan", name: "Dan" });
-        const { n, text, ...others } = room.start();
-        const data = { n, drawing: text, beside: JSON.stringify(others) };
-        await testPrisma.board.update({ where: { id }, data });
+      const draw = async (...changes: Change[]): Promise<void> => {
+        const sent: Sent = { id: `there ${String(room.n)}`, page: "there", at: room.n, changes };
+        expect(room.take(sent, { id: "dan", name: "Dan" }).wrong).toEqual([]);
+        await writeRow(id, room.start());
       };
       return { room, draw };
+    }
+    /** This server has stored as well, and everybody has what is in the row. */
+    async function settled(id: string, ...pages: Opened[]): Promise<string> {
+      await vi.waitFor(async () => {
+        const { drawing, beside } = await rowOf(id);
+        expect(pages.map(textOf)).toEqual(pages.map(() => drawing.trim()));
+        // the remark that is drawn here each time
+        expect(beside).toContain("here");
+      }, 5_000);
+      return agreed(...pages);
     }
 
     it("and both have drawn on it", async () => {
       const { id, pageA, pageB } = await together();
       const other = await elsewhere(id);
-      await other.draw("Theirs");
-      pageB.page.draw([inHome("Ours")]);
-      await vi.waitFor(async () => {
-        expect(boxesIn(await drawingOf(id))).toEqual(["Ours", "Theirs"]);
-        expect(textOf(pageA)).toBe(await drawingOf(id));
-      }, 5_000);
-      expect(await agreed(pageA, pageB)).toBe(await drawingOf(id));
+      await other.draw(inHome("Theirs"));
+      pageB.page.draw([inHome("Ours")], { notes: [{ id: "n", says: "here", on: "Home.Ours" }] });
+      const text = await settled(id, pageA, pageB);
+      expect(boxesIn(text)).toEqual(["Ours", "Theirs"]);
+    });
+
+    it("and both have drawn a box with the same name", async () => {
+      const { id, pageA, pageB } = await together();
+      const other = await elsewhere(id);
+      await other.draw({ do: "add", into: "Home", box: { name: "Box", wide: 200 } });
+      pageB.page.draw([{ do: "add", into: "Home", box: { name: "Box", wide: 120 } }]);
+      pageB.page.draw([{ do: "add", into: "Home.Box", box: { name: "Save" } }], {
+        notes: [{ id: "n", says: "here", on: "Home.Box.Save" }],
+      });
+      await agreed(pageA, pageB);
+      // what goes into ours doesn't land in theirs, and the remark goes along
+      expect(await settled(id, pageA, pageB)).toBe(
+        "Home: screen, 390 x 844\n  Box: 200 wide\n  Box 2: 120 wide\n    Save",
+      );
+      expect(pageA.page.copy.notes.get("n")?.on).toBe("Home.Box 2.Save");
+    });
+
+    it("and one was drawn into that has another name there", async () => {
+      const { id, pageA, pageB } = await together(inHome("Menu"), inHome("Foot"));
+      const other = await elsewhere(id);
+      await other.draw({ do: "rename", box: "Home.Menu", name: "List" });
+      await other.draw({ do: "move", box: "Home.List", into: "Home.Foot" });
+      pageB.page.draw([{ do: "add", into: "Home.Menu", box: { name: "Save" } }], {
+        notes: [{ id: "n", says: "here", on: "Home.Menu" }],
+      });
+      await agreed(pageA, pageB);
+      expect(await settled(id, pageA, pageB)).toBe(
+        "Home: screen, 390 x 844\n  Foot\n    List\n      Save",
+      );
+      expect(pageA.page.copy.notes.get("n")?.on).toBe("Home.Foot.List");
+    });
+
+    it("and that one knows more of this one's strokes than this one thinks", async () => {
+      const { id, ada, pageA, pageB } = await together(inHome("Menu"));
+      const draw = await atBoard(id, ada, "ada's phone");
+      const names = Array.from({ length: 60 }, (_, k) => `Box ${String(k + 1)}`);
+      for (const name of names) await draw(inHome(name));
+      await draw({ do: "rename", box: "Home.Menu", name: "List" }, inHome("Menu"));
+      // a write has reached the database, and only its answer got lost
+      await writeRow(id, await seedOf(id, ada));
+      const other = await elsewhere(id);
+      await other.draw(inHome("Theirs"));
+      // so this is the new Menu, and not the one that was renamed
+      pageB.page.draw([{ do: "add", into: "Home.Menu", box: { name: "Save" } }], {
+        notes: [{ id: "n", says: "here" }],
+      });
+      const text = await settled(id, pageA, pageB);
+      expect(boxesIn(text)).toEqual([...names, "List", "Menu", "Save", "Theirs"].sort());
+      expect(text).toContain("  Menu\n    Save");
+    });
+
+    it("and what can't be done again is in the log", async () => {
+      const warned = vi.spyOn(logger, "warn").mockReturnValue(logger);
+      const { id, pageA, pageB } = await together(inHome("Menu"));
+      const other = await elsewhere(id);
+      await other.draw({ do: "remove", box: "Home.Menu" });
+      pageB.page.draw([inHome("Foot"), { do: "add", into: "Home.Menu", box: { name: "Save" } }], {
+        notes: [{ id: "n", says: "here" }],
+      });
+      await agreed(pageA, pageB);
+      expect(await settled(id, pageA, pageB)).toBe("Home: screen, 390 x 844\n  Foot");
+      expect(warned.mock.calls).toContainEqual([
+        "A stroke got lost between two servers",
+        expect.objectContaining({ board: id, why: ['no box is called "Home.Menu"'] }),
+      ]);
     });
 
     it("and a page comes over from there, with something it hasn't sent yet", async () => {
       const { id, ben, pageA, pageB } = await together();
       const other = await elsewhere(id);
-      await other.draw("Theirs");
+      await other.draw(inHome("Theirs"));
       const over = await open(id, ben, "ben's phone");
       over.page.copy.open(other.room.start());
       over.page.draw([inHome("Unsent")]);
@@ -427,17 +520,8 @@ describe("an open board", () => {
     await app.close();
     await start({ boards: { rest: 60_000, latest: 60_000 } });
     const { id, ada, pageA, pageB } = await together(inHome("Menu"));
-    const watcher = await app.connect(user(ada));
-    const reply = await emitWithAck<StreamSubscribeReply>(watcher.socket, "qd:stream:sub", {
-      s: "boardService",
-      stream: "strokes",
-      scope: id,
-    });
     // the row has everything, but the server has never heard that
-    const [seed] = reply.ok ? reply.seed : [];
-    const { n, text, ...beside } = boardStartSchema.parse(seed);
-    const data = { n, drawing: text, beside: JSON.stringify(beside) };
-    await testPrisma.board.update({ where: { id }, data });
+    await writeRow(id, await seedOf(id, ada));
 
     pageA.page.draw([{ do: "rename", box: "Home.Menu", name: "List" }, inHome("Menu")]);
     const drawn = await agreed(pageA, pageB);
@@ -492,14 +576,15 @@ describe("an open board", () => {
     expect(await adas(inHome("Menu"))).toEqual({ n: 2, wrong: [] });
     expect(await second).toEqual({ n: 3, wrong: [] });
 
-    // What waits is drawn only if he still may when it's his turn
+    // What waits is drawn only if he still may when it's his turn. The page asks for that by entering
     await bens(...names.map((name): Change => ({ do: "remove", box: `Home.${name}` })));
-    const last = expect(bens(inHome("Last"))).rejects.toThrow("You may only look at this board");
+    const last = expect(bens(inHome("Last"))).rejects.toMatchObject({ code: "CONFLICT" });
     await new Promise((resolve) => {
       setTimeout(resolve, 30);
     });
     await owner.setLevel({ id, userId: ben, level: "Read" });
     await last;
+    await expect(bens(inHome("Last"))).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
   it("takes nothing more when it's full", async () => {
@@ -743,12 +828,24 @@ describe("who may do what on a board", () => {
     expect(pageB.page.said).toHaveLength(1);
   });
 
+  it("is asked for again when the board has missed a change of somebody's level", async () => {
+    const { id, cleo, pageA } = await together();
+    const reader = await open(id, cleo, "cleo's");
+    await agreed(pageA, reader);
+    // as if the change and the page had crossed each other
+    const acl = [{ userId: cleo, level: "Moderate" }];
+    await testPrisma.board.update({ where: { id }, data: { acl } });
+    reader.page.draw([inHome("Mine")]);
+    expect(await agreed(pageA, reader)).toBe("Home: screen, 390 x 844\n  Mine");
+    expect(reader.page.said).toEqual([]);
+  });
+
   it("goes by the page: one that hasn't entered, or has somebody else's name, draws nothing", async () => {
     const { id, ada, ben } = await shop();
     const [first, second] = [await app.connect(user(ada)), await app.connect(user(ben))];
     const stroke = (page: string) => ({ id, sent: { id: "s1", page, at: 0, changes: [HOME] } });
     await expect(first.call.boardService.stroke(stroke("tab"))).rejects.toThrow(
-      "This page hasn't entered the board on this connection",
+      "This page has to enter the board on this connection first",
     );
 
     await first.call.boardService.enter({ id, page: "tab" });
@@ -763,7 +860,7 @@ describe("who may do what on a board", () => {
     // one page for each connection: a second name takes the place of the first
     await second.call.boardService.enter({ id, page: "one" });
     await second.call.boardService.enter({ id, page: "two" });
-    await expect(second.call.boardService.stroke(stroke("one"))).rejects.toThrow("hasn't entered");
+    await expect(second.call.boardService.stroke(stroke("one"))).rejects.toThrow("has to enter");
     // and nobody moves the hand of somebody else's page
     for (const page of ["tab", "two"]) {
       const hand = { at: [page.length, 0], does: "draws" };

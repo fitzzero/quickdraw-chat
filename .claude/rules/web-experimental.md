@@ -71,7 +71,7 @@ so far (`boardService`) and no page.
   `id`, also on another connection and after a restart, and is drawn once.
 - **`FORBIDDEN`, `NOT_FOUND` and `VALIDATION` are final:** the page takes the
   stroke back and says why. After any other error it keeps it. `CONFLICT` says
-  that it has to enter first.
+  that it has to enter first, or once more, because its level has changed.
 - **Whoever keeps the server busy waits** (`inTurn` in `rooms.ts`), ten times as
   long as their last stroke took. A hand never notices.
 - **`strokes` begins with the whole board** and goes on with every stroke. The
@@ -84,5 +84,8 @@ so far (`boardService`) and no page.
   process has boards: the MCP server doesn't serve them. A server root makes
   them with `createBoards`, and closes them before its server, as `index.ts` does.
   From then on it takes no stroke, so everything that was answered is stored.
+- **Two servers can have a board open, during a deploy.** Whoever finds the row
+  written by the other one takes it, and does its own strokes again on it
+  (`again.ts`). What can't be done again is in the log.
 - **`board-page.ts` in the API's tests is a whole page without a picture,** on
   the typed client.

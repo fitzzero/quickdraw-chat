@@ -69,11 +69,11 @@ export const boardService = qd.defineService(boardContract, {
         if (socketId === undefined) {
           throw new QuickdrawError("VALIDATION", "Enter a board over a socket");
         }
-        const [board, user, canDraw] = await Promise.all([
+        const [board, user] = await Promise.all([
           boards().load(input.id),
           db.user.findUnique({ where: { id: principal.userId }, select: { name: true } }),
-          ctx.access.can(boardContract, input.id, "Moderate"),
         ]);
+        const canDraw = await ctx.access.can(boardContract, input.id, "Moderate");
         const me = whoIs(principal, user?.name);
         board.enter(input.page, { socketId, who: me, canDraw });
         // false for a socket that has gone meanwhile, whose leaving nobody would hear
