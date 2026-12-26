@@ -203,10 +203,12 @@ default branch (`main`, so after the fork's first release):
 3. After the release, start **Quickdraw upgrade** once in the Actions tab.
 
 Conveyor makes a card with the tag `external-pr` out of each of these pull
-requests, and reviews those into `dev`. Their author is a bot, so the review
-runs on the project's **fallback reviewer** account. With **merge on approval**
-on, an approved one merges, a minor or major version too: turn it off if a
-person should decide.
+requests. It doesn't review them, because their author is a bot, so they wait
+for a person: leave **Fallback reviewer account** (**Project settings → Code
+Review**) empty to keep it that way. With such an account and **Auto-merge on
+AI approval** on, Conveyor also merges what its review approves, a minor
+version or Dependabot's updates too. Quickdraw's patches need neither: the
+workflow merges those itself.
 
 The linked skill `quickdraw-upgrade` says how to finish an upgrade that has
 something left to do by hand.
