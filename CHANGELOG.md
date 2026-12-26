@@ -1,5 +1,24 @@
 # Changelog
 
+## The lab shows every drawing as a page (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **`/experimental/lab` shows each drawing of quickdraw-ui as a real page,** light
+  and dark, with its states, on a desk and on a phone. The box that the engine
+  draws so far moved to `/experimental/lab/box`.
+- **Each page of the lab leads back to the app.** There was no way out on a phone.
+- **`bun run --cwd apps/web-experimental ui:update`** takes the newest
+  quickdraw-ui. It checks the types and opens each page of the lab in a real
+  browser.
+
+### Changed
+
+- **quickdraw-ui's type `Box` is called `Shape`.** Code that draws takes the new
+  name.
+
 ## The page itself scrolls (2026-12-26)
 
 No migration. A fork takes the rules for `html` and `body` in

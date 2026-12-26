@@ -34,6 +34,7 @@ for (const path of [
   "apps/web/public/experimental",
   "apps/web/src/components/layout/ExperimentalSwitch.tsx",
   "apps/web/src/components/layout/ExperimentalSwitch.test.tsx",
+  "apps/browser-tests/tests/lab.spec.ts",
   ".claude/rules/web-experimental.md",
 ]) {
   rmSync(path, { recursive: true, force: true });
