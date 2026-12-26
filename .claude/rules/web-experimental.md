@@ -21,6 +21,12 @@ standard one in `apps/web`. Both have the same server, session and live data.
   a function of the screen's size and the data, as in `src/home.ts`. Its live
   data is a file that knows no page, as `src/live.ts`, so a test runs it
   against the real server (`src/live.int.test.ts`).
+- **The browser tests of the standard app are this app's too**
+  (`apps/browser-tests`). A page that does what the standard one does goes into
+  the list in `apps.ts`, and its tests have to pass. They need real links,
+  buttons, fields, headings, rows, dialogs and a `main`, with the standard app's
+  names. These may be invisible, but they lie where the thing is drawn, or a
+  click goes nowhere.
 - **Sign-in is the standard app's:** leave the page's address in
   `sessionStorage` under `returnTo` and go to `/auth/login`.
 

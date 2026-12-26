@@ -1,0 +1,208 @@
+/**
+ * What every browser test starts with: a server and a database of its
+ * worker's own, the demo's three people in fresh rows, and pages that fail
+ * the test when they log an error.
+ */
+
+import { test as base, expect, type BrowserContext, type Page } from "playwright/test";
+import type { AccessLevel } from "@project/shared";
+import type { BrowserServer } from "../api/src/__tests__/utils/browser-server.js";
+import { API_URL, STANDARD, webUrl, type App, type AppPage } from "./apps.js";
+
+/** The demo's people. Their rights: packages/db/src/demo.ts. */
+const PEOPLE = ["admin", "moderator", "user"] as const;
+export type Person = (typeof PEOPLE)[number];
+type Demo = Awaited<ReturnType<BrowserServer["reset"]>>;
+
+export interface ProjectOptions {
+  /** The app under test (playwright.config.ts). */
+  app: App;
+}
+
+/** Rows a test needs before its page opens. Nobody hears of them: what has to arrive live goes through `api.as()`. */
+interface Rows {
+  /** A new user, by name; the id. */
+  user(name: string, serviceAccess?: Readonly<Record<string, AccessLevel>>): Promise<string>;
+  /** A chat of these people, each at a level; the id. */
+  chat(title: string, members: Partial<Record<Person, AccessLevel>>): Promise<string>;
+  /** Messages, oldest first, one a minute until now. The demo's chat has four from this moment: a long talk takes a chat of its own. */
+  messages(chatId: string, from: Person, texts: readonly string[]): Promise<void>;
+  /** Documents of the admin's. The demo has one, "Getting started". */
+  documents(titles: readonly string[]): Promise<void>;
+  // ── quickdraw-game:start ──
+  /** Best runs in the server's world. */
+  scores(runs: Partial<Record<Person, number>>): Promise<void>;
+  // ── quickdraw-game:end ──
+}
+
+interface EachTest {
+  demo: Demo;
+  rows: Rows;
+  /** Opens a page of the app in a browser window of its own, for one of the demo's people, any user's id, or a visitor (`null`). */
+  open: (who: Person | { readonly id: string } | null, path: string) => Promise<Page>;
+}
+interface EachWorker {
+  api: BrowserServer;
+}
+
+/**
+ * What the browser logs about the network by itself, no error of the page's:
+ * a request that failed, and a send in the moment after the server closed the
+ * socket (game/client.ts looks closer at that one).
+ */
+const NETWORK_LOG =
+  /^(Failed to load resource|WebSocket connection to |WebSocket is already in CLOSING or CLOSED state)/;
+
+export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
+  app: [STANDARD, { option: true }],
+
+  api: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's needs from this pattern
+    async ({}, use) => {
+      // before the API's modules load: the logger reads the environment then
+      Object.assign(process.env, {
+        NODE_ENV: "test",
+        LOG_LEVEL: "error",
+        ENABLE_MOCK_OAUTH: "true",
+        ENABLE_DEV_CREDENTIALS: "true",
+        SERVICE_DEFAULT_ACCESS: "userService:Read",
+        JWT_SECRET: "test-jwt-secret-of-at-least-32-characters",
+      });
+      const { BrowserServer } = await import("../api/src/__tests__/utils/browser-server.js");
+      const api = await BrowserServer.open({ webUrl: webUrl(), apiUrl: API_URL });
+      await use(api);
+      await api.close();
+    },
+    { scope: "worker" },
+  ],
+
+  // The build has one address of the API in it, and every worker has a server
+  // of its own: the browser is led from the one to the other
+  launchOptions: [
+    async ({ launchOptions, api }, use) => {
+      const rule = `MAP ${new URL(API_URL).host} 127.0.0.1:${String(api.port)}`;
+      const args = [...(launchOptions.args ?? []), `--host-resolver-rules=${rule}`];
+      await use({ ...launchOptions, args });
+    },
+    { scope: "worker" },
+  ],
+
+  demo: [
+    async ({ api }, use) => {
+      await use(await api.reset());
+    },
+    { auto: true },
+  ],
+
+  rows: async ({ demo }, use) => {
+    const { testPrisma } = await import("@project/db/testing");
+    const idOf = (person: Person): string => demo[`${person}Id`];
+    await use({
+      user: async (name, serviceAccess) => {
+        const email = `${name.toLowerCase().replaceAll(/\W+/g, ".")}@demo.local`;
+        const { id } = await testPrisma.user.create({ data: { name, email, serviceAccess } });
+        return id;
+      },
+      chat: async (title, members) => {
+        const rows = PEOPLE.flatMap((person) => {
+          const level = members[person];
+          return level === undefined ? [] : [{ userId: idOf(person), level }];
+        });
+        const { id } = await testPrisma.chat.create({
+          data: { title, memberCount: rows.length, members: { create: rows } },
+        });
+        return id;
+      },
+      messages: async (chatId, from, texts) => {
+        const start = Date.now() - (texts.length - 1) * 60_000;
+        await testPrisma.message.createMany({
+          data: texts.map((content, index) => ({
+            chatId,
+            content,
+            userId: idOf(from),
+            createdAt: new Date(start + index * 60_000),
+          })),
+        });
+      },
+      documents: async (titles) => {
+        await testPrisma.document.createMany({
+          data: titles.map((title) => ({ title, content: "", ownerId: demo.adminId, acl: [] })),
+        });
+      },
+      // ── quickdraw-game:start ──
+      scores: async (runs) => {
+        const { GLOBAL_WORLD_ID } = await import("@project/shared");
+        await testPrisma.gameScore.createMany({
+          data: PEOPLE.flatMap((person) => {
+            const bestLength = runs[person];
+            return bestLength === undefined
+              ? []
+              : [{ worldId: GLOBAL_WORLD_ID, userId: idOf(person), bestLength }];
+          }),
+        });
+      },
+      // ── quickdraw-game:end ──
+    });
+  },
+
+  open: async (
+    { api, app, browser, demo, viewport, isMobile, hasTouch, locale, timezoneId },
+    use,
+  ) => {
+    const windows: BrowserContext[] = [];
+    const errors: string[] = [];
+    await use(async (who, path) => {
+      const window = await browser.newContext({
+        viewport,
+        isMobile,
+        hasTouch,
+        locale,
+        timezoneId,
+      });
+      windows.push(window);
+      if (who !== null) {
+        const userId = typeof who === "string" ? demo[`${who}Id`] : who.id;
+        const value = await api.sessionFor(userId);
+        await window.addCookies([{ name: "session", value, domain: "localhost", path: "/" }]);
+      }
+      const page = await window.newPage();
+      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("console", (message) => {
+        const text = message.text();
+        if (message.type() === "error" && !NETWORK_LOG.test(text)) errors.push(text);
+      });
+      await page.goto(addressOf(app, path));
+      return page;
+    });
+    for (const window of windows) await window.close();
+    expect(errors, "what the pages logged as errors").toEqual([]);
+  },
+});
+
+/** Where `app` has the page that the standard app has at `path`. */
+export function addressOf(app: App, path: string): string {
+  return `${webUrl()}${app.path}${path === "/" && app.path !== "" ? "" : path}`;
+}
+
+/** Why a test is left out: the page it needs isn't in the app's list (reporter.ts counts them). */
+export const NOT_BUILT = "not built: ";
+
+/** The tests of a page. An app that lacks one of the pages they need leaves them out. */
+export function describePage(
+  page: AppPage | readonly AppPage[],
+  title: string,
+  tests: () => void,
+): void {
+  const needed = typeof page === "string" ? [page] : page;
+  test.describe(`${needed[0] ?? ""}: ${title}`, () => {
+    for (const each of needed) {
+      test.skip(
+        ({ app }) => app.pages !== "all" && !app.pages.includes(each),
+        `${NOT_BUILT}${each}`,
+      );
+    }
+    tests();
+  });
+}
+
+export { expect };

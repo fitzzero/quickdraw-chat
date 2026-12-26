@@ -127,7 +127,7 @@ runner notes it under the verdict: that card gates the backend it ran on.
 | `server.tickDurMs` / `effectiveTickRate`                          | Sim cost and loop health.                                                                                                                      | ≪ 25ms / 40Hz.                                                             |
 | `server.snapshotBytes`                                            | The stream item's JSON: the packed snapshot, base64 in `{ b }`. On the wire each `qd:stream` frame adds 59 bytes.                              | 23 B a player (31 in base64); add fields consciously.                      |
 | `server.inputQueue`                                               | Server's view of client clocks: depth p95, coasted and multi-step tick rates, depth trend, step/ack mismatches a minute.                       | depth 0–1, multi-step < 5%, trend ~0, mismatches 0 (must be; see below).   |
-| `foodMismatchAtEnd` / `foodResyncs`                               | Per client: food ids held at the end that differ from the server's at that tick (the worst gates); keyframes asked.                            | 0 / 0. Tier 1 only; check:web checks the page's.                           |
+| `foodMismatchAtEnd` / `foodResyncs`                               | Per client: food ids held at the end that differ from the server's at that tick (the worst gates); keyframes asked.                            | 0 / 0. Tier 1 only; the browser tests, the page's.                         |
 | `tier2.frameTimeMs` (p95, p99)                                    | Tier 2: the time between the page's rendered frames; the tails are the headline, never the mean or the fps.                                    | Within the display rate's acceptance (the table above).                    |
 | `tier2.longTasksPerMin` / `geometryBuildsPerMin` / `pausesPerMin` | Tier 2: the pages' main-thread stalls of 50 ms or more, geometry the renderers built within the window, and seconds without a frame, a minute. | 0, 0 and 0 (must be).                                                      |
 | `tier2.drawCalls` / `tier2.backend`                               | Tier 2: draw calls per frame where the backend reports them (WebGL), and the GPU API the pages ran on.                                         | Reported, not gated.                                                       |
@@ -137,23 +137,21 @@ Aggregated runs (`--runs 3`, on either tier) report element-wise medians plus `r
 (max−min of headline metrics across runs). `bench:compare` treats deltas
 inside the noise band as `within-noise` — don't ship a "win" that lives there.
 
-## The real client: `check:web`
+## The real client: the browser tests
 
-The bots run the page's netcode without its page; `bun run check:web` runs
-the real thing: two Playwright pages of `/game` (headless Chromium) against
-the same bench server, each playing as a guest through the real dialog,
+The bots run the page's netcode without its page; one of the browser tests
+(`bun run test:browser -- -g "whole session"`) runs the real thing: two
+Playwright pages of `/game` (headless Chromium) against the API's services with
+the game loop running, each playing as a guest through the real dialog,
 checking a whole session (join, each sees the other move, a death and a
 respawn, the leaderboard, each holding the server's food, one that missed a
 second of snapshots asking for a keyframe and the other for none, an API
 restart with both reconnecting), then a party a Node client hosts (join by
 code through the dialog, play over the relay, a death on `partyEvents`, the
-host ending it). Before them, a page without script checks the app's first
-frame on a phone's screen and a desktop's. The page's probe
-(`apps/web/src/game/probe.ts`, under `?probe=1`) records what each client
-sees and steers its snake; the runner is
-`apps/api/src/bench/web-session.ts`. The web app runs from `apps/web` with
-its own dist dir (`NEXT_DIST_DIR=.next-check`), so the check runs beside a
-developer's dev server.
+host ending it). The page's probe (`apps/web/src/game/probe.ts`, under
+`?probe=1`) records what each client sees and steers its snake; the steps are
+in `apps/browser-tests/game/session.ts`. The web app is a build of its own
+(`.next-browser`), so the tests run beside a developer's dev server.
 
 ## After a deploy: `bench:play`
 
@@ -241,7 +239,7 @@ each bot plays over a loopback link to it (core's `createLoopbackPeerLink`):
 `packet.gapRate` measures real loss. The bots and the host exchange the
 app's payloads over the ends (`apps/api/src/bench/party.ts`: input and raw
 snapshots on `fast`, the party's events and keyframes on `rel`); host
-mode's own framing is `check:web`'s to check. The bot
+mode's own framing is the browser tests' to check. The bot
 `host` is the host's own user, whose game runs on the host's machine: it
 plays over a link no network slows (0 ms, no loss). In `party-3p-lossy`
 the harness lags that link as the host's page does, with the page's own

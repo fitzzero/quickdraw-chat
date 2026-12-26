@@ -32,6 +32,7 @@ class ShownList {
   private readonly view: RenderResult;
   private readonly list: Element;
   private messages: MessageDTO[];
+  private pending: ReadonlySet<string> = new Set();
 
   constructor(messages: MessageDTO[]) {
     this.messages = messages;
@@ -57,8 +58,27 @@ class ShownList {
     this.view.rerender(this.element());
   }
 
+  /** Somebody's message is deleted. */
+  public loses(id: string): void {
+    this.messages = this.messages.filter((shown) => shown.id !== id);
+    this.view.rerender(this.element());
+  }
+
+  /** I send one: it shows at once, on its way. */
+  public sends(next: MessageDTO): void {
+    this.pending = new Set([next.id]);
+    this.arrives(next);
+  }
+
   private element(): React.ReactElement {
-    return <MessageList messages={this.messages} isLoading={false} currentUserId={ME} />;
+    return (
+      <MessageList
+        messages={this.messages}
+        pending={this.pending}
+        isLoading={false}
+        currentUserId={ME}
+      />
+    );
   }
 }
 
@@ -85,12 +105,20 @@ describe("MessageList", () => {
     expect(list.scrollTo).toHaveBeenCalledWith({ top: 2200, behavior: "smooth" });
   });
 
-  it("goes to one's own message from anywhere", () => {
+  it("goes to the message somebody sends, from anywhere", () => {
     const list = new ShownList(tenMessages());
     list.at(1600);
     list.at(300);
-    list.arrives(message("mine", ME));
+    list.sends(message("mine", ME));
     expect(list.scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays when the newest message is deleted and the one before it is one's own", () => {
+    const list = new ShownList([...tenMessages(), message("mine", ME), message("last", BO)]);
+    list.at(2000);
+    list.at(300);
+    list.loses("last");
+    expect(list.scrollTo).not.toHaveBeenCalled();
   });
 
   it("follows a second message that arrives on the way down to the first", () => {

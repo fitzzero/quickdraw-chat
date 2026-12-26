@@ -32,12 +32,31 @@
       }
     },
     {
-      "files": ["**/src/bench/**", "**/apps/bench-web/**", "**/packages/bench/src/cli/**"],
+      "files": [
+        "**/src/bench/**",
+        "**/apps/bench-web/**",
+        "**/packages/bench/src/cli/**",
+        "**/apps/browser-tests/game/**"
+      ],
       "rules": {
         "no-console": "off",
         "import/max-dependencies": "off",
         // the netcode bench's bots drive raw sockets on purpose, as a game client does
         "quickdraw/no-raw-socket": "off"
+      }
+    },
+    {
+      "files": ["**/apps/browser-tests/**"],
+      "rules": {
+        // Playwright hands a fixture on with `use`, which is no React hook
+        "react-hooks/rules-of-hooks": "off"
+      }
+    },
+    {
+      "files": ["**/apps/browser-tests/tests/**", "**/apps/browser-tests/steps.ts"],
+      "rules": {
+        // the same tests run against every web app, however it is drawn
+        "project/by-role-and-name": "error"
       }
     },
     {

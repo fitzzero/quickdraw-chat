@@ -1,14 +1,13 @@
 /**
  * One browser page of the game (the web client at /game?probe=1), driven
- * over Playwright, and what `check:web` reads of it: every entry its probe
- * recorded (apps/web/src/game/probe.ts), drained every 200 ms. The world
- * session (web-session.ts) and the party session (web-party.ts) drive two
- * each. A page plays as a guest through the real dialog, and clicks
+ * over Playwright, and what the session reads of it: every entry its probe
+ * recorded (apps/web/src/game/probe.ts), drained every 200 ms. The world's
+ * session (session.ts) and the party's (party.ts) drive two each. A page plays as a guest through the real dialog, and clicks
  * Respawn a second after its own death, as the headless check's session
  * script respawned.
  */
 
-import type { Browser, BrowserContext, Page } from "playwright";
+import { test, type Browser, type BrowserContext, type Page } from "playwright/test";
 
 const STEP_TIMEOUT_MS = 45_000;
 /** How long after its death a page clicks Respawn. */
@@ -252,8 +251,9 @@ export function sawMove(client: WebClient, other: WebClient, from: number): bool
   return places.size >= 3;
 }
 
+/** One step of the session, by name in the report. */
 export async function step(label: string, check: () => unknown): Promise<void> {
-  const started = Date.now();
-  await check();
-  console.log(`  ✓ ${label} (${String(Date.now() - started)} ms)`);
+  await test.step(label, async () => {
+    await check();
+  });
 }

@@ -53,7 +53,7 @@ export interface GameCanvasProps {
 }
 
 const TUNABLES_KEY = { type: "tunables", key: "snake" };
-/** The probe (`?probe=1`, check:web) is for development and bench builds, as bench mode is. */
+/** The probe (`?probe=1`, the browser tests) is for development and bench builds, as bench mode is. */
 const PROBE_ALLOWED =
   process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_ENABLE_BENCH === "1";
 /** Bench mode respawns the snake itself this long after a death (no dialog in a driven page). */
@@ -81,7 +81,7 @@ export function GameCanvas({
   const [stats, setStats] = React.useState<GameStats | null>(null);
   const flags = React.useMemo(readFlags, []);
   const partyWorldId = party?.worldId ?? null;
-  // check:web's probe: one per client (the canvas remounts per user and world)
+  // the browser tests' probe: one per client (the canvas remounts per user and world)
   const probe = React.useMemo(() => (flags.probe ? new GameProbe() : null), [flags]);
   useProbeOfConnection(probe, connection, status);
   qd.gameService.leaderboard.useEvent((entries) => {
@@ -246,7 +246,7 @@ interface ClientInputs {
   bootstrap: () => WorldBootstrap | null;
   /** The party's transport, fed by PartyWire; null for the server's world. */
   party: PartyTransport | null;
-  /** check:web's probe, or null. */
+  /** The browser tests' probe, or null. */
   probe: GameProbe | null;
   tunables: GameTunables;
   flags: GameFlags;
@@ -323,8 +323,8 @@ interface GameFlags {
 
 /**
  * The page's flags: `?gpu=webgl|webgpu` picks the backend, `?debug=1` shows
- * the renderer's stats, `?probe=1` records what the client sees for
- * check:web (development and bench builds only), `?remotes=playback|present`
+ * the renderer's stats, `?probe=1` records what the client sees for the
+ * browser tests (development and bench builds only), `?remotes=playback|present`
  * picks where the remotes render (A/B play).
  */
 function readFlags(): GameFlags {

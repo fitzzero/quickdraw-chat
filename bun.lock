@@ -55,7 +55,6 @@
         "@vitest/coverage-v8": "^4.0.17",
         "pg": "^8.13.0",
         "pglite-prisma-adapter": "^0.7.2",
-        "playwright": "1.66.1",
         "socket.io-client": "^4.8.0",
         "tsup": "^8.0.0",
         "tsx": "^4.23.16",
@@ -71,6 +70,17 @@
         "@project/shared": "workspace:*",
         "playwright": "1.66.1",
         "tsx": "^4.23.16",
+        "typescript": "^5.9.0",
+      },
+    },
+    "apps/browser-tests": {
+      "name": "@project/browser-tests",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@project/bench": "workspace:*",
+        "@project/db": "workspace:*",
+        "@project/shared": "workspace:*",
+        "playwright": "1.66.1",
         "typescript": "^5.9.0",
       },
     },
@@ -743,6 +753,8 @@
     "@project/bench": ["@project/bench@workspace:packages/bench"],
 
     "@project/bench-web": ["@project/bench-web@workspace:apps/bench-web"],
+
+    "@project/browser-tests": ["@project/browser-tests@workspace:apps/browser-tests"],
 
     "@project/db": ["@project/db@workspace:packages/db"],
 

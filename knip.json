@@ -30,6 +30,10 @@
     },
     "packages/bench": {
       "project": ["src/**/*.ts"]
+    },
+    "apps/browser-tests": {
+      "entry": ["playwright.config.ts", "global-setup.ts", "reporter.ts", "tests/*.spec.ts"],
+      "project": ["**/*.ts"]
     }
   }
 }

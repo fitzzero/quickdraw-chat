@@ -3,6 +3,8 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { trackPrisma, type Tracked } from "@fitzzero/quickdraw-core/prisma";
 import { resetDatabase as coreResetDatabase } from "@fitzzero/quickdraw-core/testing/prisma";
 
+export { seedDemo, type DemoRows } from "./demo.js";
+
 let _testPrisma: PrismaClient | undefined;
 let _testDb: Tracked<PrismaClient> | undefined;
 

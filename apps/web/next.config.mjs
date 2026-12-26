@@ -84,8 +84,8 @@ const securityHeaders = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Next allows one dev server per dist dir: a second instance (a browser
-  // session check) runs beside a developer's with NEXT_DIST_DIR=.next-check
+  // The browser tests' build goes beside a developer's own .next, which a
+  // running `next dev` holds (NEXT_DIST_DIR=.next-browser)
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   transpilePackages: ["@project/shared"],
   output: "standalone",

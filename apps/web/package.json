@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev -H 0.0.0.0 -p ${PORT:-3000}",
     "build": "bun run --cwd ../web-experimental bundle && next build",
+    "build:browser": "NEXT_DIST_DIR=.next-browser NEXT_PUBLIC_API_URL= NEXT_PUBLIC_ENABLE_BENCH=1 bun run build",
     "start": "next start -H 0.0.0.0 -p ${PORT:-3000}",
     "lint": "oxlint --type-aware -c ../../.oxlintrc.json .",
     "lint:fix": "oxlint --type-aware --fix -c ../../.oxlintrc.json .",

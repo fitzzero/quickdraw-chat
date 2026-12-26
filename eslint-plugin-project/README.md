@@ -9,8 +9,12 @@ unchanged, so forks keep and extend it.
 
 ## Rules
 
-None at the moment. Its one rule, `project/no-prisma-in-routes`, moved
-upstream as `quickdraw/no-prisma-in-routes`, which the base config turns on
+- `project/by-role-and-name`, for `apps/browser-tests`: a test finds things by
+  role, name and text, and waits for what the page shows. CSS selectors, test
+  ids, places in a list (`first()`, `nth()`) and waits by the clock are refused,
+  because the same tests run against every web app, however it is drawn.
+
+An earlier one, `project/no-prisma-in-routes`, moved upstream as `quickdraw/no-prisma-in-routes`, which the base config turns on
 for `**/routes/**` and `**/routes.*` (the local copy only checked files named
 `routes.ts`).
 

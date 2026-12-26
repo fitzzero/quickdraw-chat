@@ -73,7 +73,8 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   a fingerprint of the migrations and rebuilds when they change.
 - Seeding: `packages/db/src/seed.ts` (`bun run db:seed`) creates the demo
   users the mock sign-in picker shows, a welcome chat and a document; keep
-  it idempotent.
+  it idempotent. The rows are `seedDemo` in `demo.ts`, which every browser test
+  starts from too.
 - Test helpers: `packages/db/src/testing.ts` (`@project/db/testing`):
   `testPrisma` (untracked, for seeding), `testDb` (tracked, for
   `createTestApp`), `resetDatabase()` and `seedTestUsers()`.

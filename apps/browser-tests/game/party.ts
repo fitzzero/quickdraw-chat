@@ -1,6 +1,6 @@
 /**
- * check:web's party session (host mode): a Node host (party-host.ts) hosts
- * a party on the bench server, and the two pages join it by its code
+ * The session's party (host mode): a Node host (apps/api/src/bench/party-host.ts)
+ * hosts one on the worker's server, and the two pages join it by its code
  * through the pre-game dialog, over the server's relay to the host (a
  * Node host has no WebRTC):
  *
@@ -13,8 +13,8 @@
  *   4. the host ends the party (closeParty): both pages say so.
  */
 
-import { hostNodeParty } from "./party-host.js";
-import { sawMove, step, type Probe, type WebClient } from "./web-client.js";
+import { hostNodeParty } from "../../api/src/bench/party-host.js";
+import { sawMove, step, type Probe, type WebClient } from "./client.js";
 
 /** The party's world is the default size; its centre is where the snakes meet. */
 const PARTY_CENTRE = { x: 1200, y: 1200 };
@@ -93,7 +93,6 @@ async function checkDeath({ both }: Guests, marks: Map<WebClient, number>): Prom
 export async function checkParty(url: string, guests: Guests, hostUserId: string): Promise<void> {
   // no NPCs: the only snakes are the two players', which meet in the centre
   const host = await hostNodeParty(url, hostUserId, { npcCount: 0 });
-  console.log(`check:web: party ${host.party.code}, hosted by a Node client`);
   const marks = new Map<WebClient, number>();
   try {
     await checkJoin(guests, host.party.code, marks);

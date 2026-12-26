@@ -22,11 +22,14 @@ runs the unit and integration lanes.
 A husky pre-push hook runs `check` for you, but not `knip`, `docs:check` or
 the tests — run them yourself.
 
+A change to a web app, or to what its pages read and write, also runs
+`bun run test:browser`: every page in a real Chromium, on a desk and a phone
+(`bun run --cwd apps/browser-tests playwright:install` once). CI runs it too.
+
 <!-- ── quickdraw-game:start ── -->
 
-A change to the game client or its netcode also runs `bun run check:web`:
-two real browser pages of the client against the bench server, through an
-API restart, then a party (Playwright's Chromium, `bun run --cwd apps/api playwright:install` once). CI runs it too.
+It plays the game as well, so a change to the game client or its netcode runs
+it too: two pages in one world, through an API restart, then in a party.
 
 <!-- ── quickdraw-game:end ── -->
 
