@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Remove the experimental web app (apps/web-experimental, drawn by
- * quickdraw-ui) and the switch to it from this repo.
+ * quickdraw-ui), the switch to it, and the boards that only it shows.
  *
  * Called by `init-fork.sh <name>` unless it is given `--with-experimental`,
  * or run standalone:
@@ -18,7 +18,15 @@
  */
 
 import { execSync } from "node:child_process";
-import { existsSync, lstatSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  globSync,
+  lstatSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -36,6 +44,15 @@ for (const path of [
   "apps/web/src/components/layout/ExperimentalSwitch.test.tsx",
   "apps/browser-tests/tests/lab.spec.ts",
   ".claude/rules/web-experimental.md",
+  "packages/shared/src/contracts/board.ts",
+  "apps/api/src/services/board",
+  "apps/api/src/__tests__/services/board.int.test.ts",
+  "apps/api/src/__tests__/services/__budgets__/board.int.test.ts.json",
+  "apps/api/src/__tests__/utils/board-page.ts",
+  "apps/api/src/__tests__/utils/line.ts",
+  "docs/api/boardService.md",
+  // safe: a fork starts on a fresh database
+  ...globSync("packages/db/prisma/migrations/*_boards"),
 ]) {
   rmSync(path, { recursive: true, force: true });
   console.log(`  deleted ${path}`);
@@ -73,6 +90,19 @@ editJson("apps/web/package.json", (data) => {
   data.scripts.build = "next build";
   delete data.devDependencies["@project/web-experimental"];
 });
+for (const path of ["apps/api/package.json", "packages/shared/package.json"]) {
+  editJson(path, (data) => {
+    delete data.devDependencies["@fitzzero/quickdraw-ui"];
+  });
+}
+// Under CI the snapshot fails for a cell that nobody records any more
+editJson("apps/api/src/__tests__/services/__access__/access-snapshot.int.test.ts.json", (data) => {
+  for (const cells of [data.methods, data.subscriptions, data.collections]) {
+    for (const key of Object.keys(cells ?? {})) {
+      if (key.startsWith("boardService")) delete cells[key];
+    }
+  }
+});
 editJson("apps/web/vercel.json", (data) => {
   data.buildCommand = "next build";
 });
@@ -104,11 +134,29 @@ editJson("knip.json", (data) => {
 });
 
 // ── 4. Leftover references ──────────────────────────────────────────────
+const WORDS = [
+  "web-experimental",
+  "quickdraw-experimental",
+  "quickdraw-ui",
+  "public/experimental",
+  "ExperimentalSwitch",
+  "boardService",
+  "boardContract",
+  "createBoards",
+];
 // A changelog is a historical record, docs/template-chassis.md is about the
-// template itself, and bun.lock names the workspace until the install that
-// init-fork.sh runs next.
+// template itself, and the last two name the workspace and the boards until
+// `bun install` and `bun run docs:generate`, which init-fork.sh runs next.
+const NOT_IN = [
+  SELF,
+  "scripts/init-fork.sh",
+  "CHANGELOG.md",
+  "docs/template-chassis.md",
+  "bun.lock",
+  "docs/api",
+];
 const leftovers = execSync(
-  `git grep -lIiE "web-experimental|quickdraw-experimental|quickdraw-ui|public/experimental|ExperimentalSwitch" -- . ":!${SELF}" ":!scripts/init-fork.sh" ":!bun.lock" ":!CHANGELOG.md" ":!docs/template-chassis.md" || true`,
+  `git grep -lIiE "${WORDS.join("|")}" -- . ${NOT_IN.map((path) => `":!${path}"`).join(" ")} || true`,
   { encoding: "utf8" },
 )
   .split("\n")
@@ -119,7 +167,7 @@ if (leftovers.length > 0) {
   );
   process.exit(1);
 }
-console.log("\n✅ Experimental web app removed.");
+console.log("\n✅ Experimental web app and its boards removed.");
 
 // Self-delete (one-shot by design)
 rmSync(fileURLToPath(import.meta.url));

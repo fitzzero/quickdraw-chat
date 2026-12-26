@@ -212,3 +212,9 @@ limiters a shared store before scaling out.
 The game sim also requires a single instance (see game-patterns.md).
 
 <!-- ── quickdraw-game:end ── -->
+
+<!-- ── quickdraw-experimental:start ── -->
+
+So does a board: the process that has it open puts its strokes in order.
+
+<!-- ── quickdraw-experimental:end ── -->

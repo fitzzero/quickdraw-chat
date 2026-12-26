@@ -39,6 +39,9 @@ import {
 import { deleteExpiredParties } from "./services/game/party.js";
 import { createGameRuntime } from "./services/game/runtime.js";
 // ── quickdraw-game:end ──
+// ── quickdraw-experimental:start ──
+import { createBoards } from "./services/board/rooms.js";
+// ── quickdraw-experimental:end ──
 
 // Load environment variables (scripts/load-env.sh sets them for `bun run dev`;
 // these are the fallback for a bare `node dist/index.js`): .env.local, then
@@ -196,6 +199,11 @@ configurePush();
 await ensureGlobalWorld(db);
 // ── quickdraw-game:end ──
 
+// ── quickdraw-experimental:start ──
+// The boards that somebody is at, in memory
+const boards = createBoards(db);
+// ── quickdraw-experimental:end ──
+
 // Every service on Socket.IO (protocol 5) and HTTP (POST /qd/{service}/{method}),
 // on this Express app.
 const server = qd.createServer({
@@ -318,6 +326,11 @@ async function shutdown(signal: string): Promise<void> {
   clearInterval(partyCleanupTimer);
   game.loop.stop();
   // ── quickdraw-game:end ──
+  // ── quickdraw-experimental:start ──
+  // Before the server, which waits for calls in flight as it closes: whoever
+  // stops this process may not wait that long
+  await boards.close();
+  // ── quickdraw-experimental:end ──
   await server.close();
   await stopTelemetry();
   await disconnectPrisma();

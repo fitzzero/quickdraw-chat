@@ -25,6 +25,204 @@
   },
   "excluded": [],
   "methods": {
+    "boardService.adminDelete": {
+      "admin": "ok",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "FORBIDDEN",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "FORBIDDEN",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.adminGet": {
+      "admin": "ok",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "FORBIDDEN",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.adminList": {
+      "admin": "ok",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "FORBIDDEN",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.adminMeta": {
+      "admin": "ok",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "FORBIDDEN",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.adminReemit": {
+      "admin": "ok",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "FORBIDDEN",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.adminSubscribers": {
+      "admin": "ok",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "FORBIDDEN",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.adminUpdate": {
+      "admin": "ok",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "FORBIDDEN",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.create": {
+      "admin": "ok",
+      "agent": "ok",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "ok",
+      "moderator": "ok",
+      "owner": "ok",
+      "serviceModerator": "ok",
+      "stranger": "ok"
+    },
+    "boardService.delete": {
+      "admin": "ok",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "FORBIDDEN",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "ok",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.enter": {
+      "admin": "VALIDATION",
+      "agent": "VALIDATION",
+      "agentAdmin": "VALIDATION",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "VALIDATION",
+      "moderator": "VALIDATION",
+      "owner": "VALIDATION",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.get": {
+      "admin": "ok",
+      "agent": "ok",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "ok",
+      "moderator": "ok",
+      "owner": "ok",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.list": {
+      "admin": "ok",
+      "agent": "ok",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "ok",
+      "moderator": "ok",
+      "owner": "ok",
+      "serviceModerator": "ok",
+      "stranger": "ok"
+    },
+    "boardService.listShares": {
+      "admin": "ok",
+      "agent": "ok",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "ok",
+      "moderator": "ok",
+      "owner": "ok",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.setLevel": {
+      "admin": "ok",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "FORBIDDEN",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "ok",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.share": {
+      "admin": "ok",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "FORBIDDEN",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "ok",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.stroke": {
+      "admin": "CONFLICT",
+      "agent": "CONFLICT",
+      "agentAdmin": "CONFLICT",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "FORBIDDEN",
+      "moderator": "CONFLICT",
+      "owner": "CONFLICT",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.unshare": {
+      "admin": "ok",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "FORBIDDEN",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "ok",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.update": {
+      "admin": "ok",
+      "agent": "ok",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "FORBIDDEN",
+      "moderator": "ok",
+      "owner": "ok",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
     "chatService.adminDelete": {
       "admin": "ok",
       "agent": "FORBIDDEN",
@@ -1088,6 +1286,17 @@
     }
   },
   "subscriptions": {
+    "boardService": {
+      "admin": "ok",
+      "agent": "ok",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "member": "ok",
+      "moderator": "ok",
+      "owner": "ok",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
     "chatService": {
       "admin": "ok",
       "agent": "ok",

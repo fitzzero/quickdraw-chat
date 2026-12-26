@@ -38,6 +38,9 @@ import {
 /** A world without bots: nothing moves in it that a test didn't ask for. */
 const QUIET_WORLD: GameRuntimeOptions = { simSeed: 42, tunables: { npcCount: 0 } };
 // ── quickdraw-game:end ──
+// ── quickdraw-experimental:start ──
+import { createBoards } from "../../services/board/rooms.js";
+// ── quickdraw-experimental:end ──
 
 type CorsOrigin = (
   from: string | undefined,
@@ -106,6 +109,9 @@ export class BrowserServer {
   public game: GameRuntime | null = null;
   // ── quickdraw-game:end ──
   private running: { readonly server: Server; readonly auth: AppAuth } | null = null;
+  // ── quickdraw-experimental:start ──
+  private boards: ReturnType<typeof createBoards> | null = null;
+  // ── quickdraw-experimental:end ──
   private readonly refusals = new Set<Refusal>();
 
   private constructor(
@@ -161,6 +167,9 @@ export class BrowserServer {
     this.game = createGameRuntime(testDb, world);
     this.game.loop.start();
     // ── quickdraw-game:end ──
+    // ── quickdraw-experimental:start ──
+    this.boards = createBoards(testDb);
+    // ── quickdraw-experimental:end ──
     await new Promise<void>((resolve) => {
       server.httpServer.listen(this.port, resolve);
     });
@@ -172,6 +181,9 @@ export class BrowserServer {
     // ── quickdraw-game:start ──
     this.game?.loop.stop();
     // ── quickdraw-game:end ──
+    // ── quickdraw-experimental:start ──
+    await this.boards?.close();
+    // ── quickdraw-experimental:end ──
     await this.running?.server.close();
     this.running = null;
   }

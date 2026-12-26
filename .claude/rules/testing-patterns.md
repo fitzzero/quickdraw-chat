@@ -125,6 +125,9 @@ Close it in `afterAll`. Then:
   <!-- ── quickdraw-game:start ── -->
   The game's suite has a player's first join of the world.
   <!-- ── quickdraw-game:end ── -->
+  <!-- ── quickdraw-experimental:start ── -->
+  The boards' has a stroke (one statement) and a hand (none).
+  <!-- ── quickdraw-experimental:end ── -->
   Commit the file `expectBudget` writes; under CI a step that grows (or
   shrinks without a commit) fails.
 
