@@ -1,6 +1,5 @@
 name: Quickdraw upgrade
 on:
-  push: { branches: [conveyor/the-template-upgrades-itself-and-so-does-i4el5l] }
   schedule: [{ cron: "17 9 * * *" }]
   workflow_dispatch:
     inputs:
