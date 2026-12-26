@@ -210,6 +210,10 @@ AI approval** on, Conveyor also merges what its review approves, a minor
 version or Dependabot's updates too. Quickdraw's patches need neither: the
 workflow merges those itself.
 
+Merge a quickdraw pull request that waits for a person on GitHub. GitHub holds
+back its second CI run until somebody presses **Approve workflows to run**, and
+Conveyor's merge refuses the pull request as long as it does.
+
 The linked skill `quickdraw-upgrade` says how to finish an upgrade that has
 something left to do by hand.
 
