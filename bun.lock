@@ -129,7 +129,7 @@
       "version": "0.0.1",
       "dependencies": {
         "@fitzzero/quickdraw-core": "^5.3.0",
-        "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/a94bc1f01e64ecd16e1d0f59580b5c3c84938b70.tar.gz",
+        "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/dc70ab4f688b633b34a2e8acb6e99ebd32610bbd.tar.gz",
         "@project/shared": "workspace:*",
         "socket.io-client": "^4.8.0",
       },
@@ -352,7 +352,7 @@
 
     "@fitzzero/quickdraw-skills": ["@fitzzero/quickdraw-skills@5.3.0", "", { "bin": { "quickdraw-skills": "bin/cli.mjs" } }, "sha512-UZg8Ri/CQS0ybrb20wkFalTXBIHW1qyOTfvG/H/A9YUHpYs8WkQJHXllxo70GnGKRsmj/CXMHhCX14r5g5JKkw=="],
 
-    "@fitzzero/quickdraw-ui": ["@fitzzero/quickdraw-ui@https://github.com/fitzzero/quickdraw-ui/archive/a94bc1f01e64ecd16e1d0f59580b5c3c84938b70.tar.gz", {}, "sha512-3j8AmDwdwhXJJ6Y5SOVMivAaJYwZN1v2GYJuKxtLMB+YPDsPJ23vV8ea9DLIlkHHQ/3IvzKUzb4wMTNWCyRfbw=="],
+    "@fitzzero/quickdraw-ui": ["@fitzzero/quickdraw-ui@https://github.com/fitzzero/quickdraw-ui/archive/dc70ab4f688b633b34a2e8acb6e99ebd32610bbd.tar.gz", {}, "sha512-NmTHeOe4xaHyCfmPfh33XZvXuWpJ7B1ztEDEl2Kn49AASaeLSqJRj4SLsC5ygvcjiRyuggECv7L/zwmoaP55pQ=="],
 
     "@formatjs/fast-memoize": ["@formatjs/fast-memoize@3.1.8", "", {}, "sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA=="],
 
