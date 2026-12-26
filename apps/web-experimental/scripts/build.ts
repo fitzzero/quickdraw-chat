@@ -2,7 +2,7 @@
 // which serves them at /experimental. `--watch` makes them again after every
 // change, for `bun run dev`.
 import { existsSync, globSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
-import { relative, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import { type BuildOptions, type Plugin, build, context } from "esbuild";
 
 const watching = process.argv.includes("--watch");
@@ -64,16 +64,27 @@ function withWayBack(html: string): string {
 /**
  * A page asks for its script and style as they are now: `app.js?v=<time>`. The
  * files keep their names, and a CDN may let a browser hold on to one for minutes
- * after a deploy, whatever its header says.
+ * after a deploy, whatever its header says. What several scripts share is in
+ * `chunks`, where a file with something else in it has another name.
  */
 const pages: Plugin = {
   name: "pages",
   setup(bundle) {
     bundle.onLoad({ filter: /\.html$/ }, ({ path }) => {
       const html = readFileSync(path, "utf8").replace(/\.(?:css|js)(?=")/g, `$&?v=${Date.now()}`);
-      const isOurs = path === resolve("index.html");
+      const isOurs = dirname(path) === resolve(".");
       return { contents: isOurs ? html : withWayBack(html), loader: "copy" };
     });
+  },
+};
+
+/** zod has its messages in some fifty languages, a quarter of what a page downloads, and no page shows them. */
+const oneLanguage: Plugin = {
+  name: "one language",
+  setup(bundle) {
+    bundle.onLoad({ filter: /zod\/v4\/locales\/[\w-]+\.js$/ }, ({ path }) =>
+      /\/(?:en|index)\.js$/.test(path) ? undefined : { contents: "export default undefined" },
+    );
   },
 };
 
@@ -105,9 +116,16 @@ if (!watching && whichUi().linked) {
 }
 const options: BuildOptions = {
   entryPoints: [
+    // each page with its own script, so none brings along what only another one needs
     { in: "index.html", out: "index" },
     { in: "src/app.css", out: "app" },
     { in: "src/main.ts", out: "app" },
+    { in: "boards.html", out: "boards" },
+    { in: "src/board/boards.css", out: "boards" },
+    { in: "src/board/boards-page.ts", out: "boards" },
+    { in: "board.html", out: "board" },
+    { in: "src/board/board.css", out: "board" },
+    { in: "src/board/board-page.ts", out: "board" },
     // the lab: quickdraw-ui's own demo pages, as they are
     ...globSync("demo/**/{index.html,main.ts}", { cwd: ui }).map((file) => ({
       in: `${ui}/${file}`,
@@ -116,14 +134,16 @@ const options: BuildOptions = {
   ],
   outdir: out,
   bundle: true,
+  splitting: true,
+  chunkNames: "chunks/[hash]",
   minify: !watching,
   sourcemap: watching,
   metafile: true,
   format: "esm",
   target: "es2022",
-  define: { API_URL: JSON.stringify(api) },
+  define: { API_URL: JSON.stringify(api), WATCHING: String(watching) },
   logLevel: "warning",
-  plugins: [pages, check],
+  plugins: [pages, oneLanguage, check],
 };
 
 rmSync(out, { recursive: true, force: true });

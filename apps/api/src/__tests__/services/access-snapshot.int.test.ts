@@ -130,6 +130,17 @@ async function seed(): Promise<Fixture> {
       ownerId: owner.id,
       n: 1,
       drawing: "Home: screen\n",
+      // for `answer`: a question of each agent called "a"
+      beside: JSON.stringify({
+        beside: {
+          notes: [owner, admin].map((person) => ({
+            id: `asks 12345678 agent:${person.id}:a`,
+            on: "Home",
+            says: "This one?",
+            asks: true,
+          })),
+        },
+      }),
       acl: [
         { userId: moderator.id, level: "Moderate" },
         { userId: member.id, level: "Read" },
@@ -220,7 +231,8 @@ describe("the access snapshot", () => {
           "boardService.setLevel": { id: ref.row, userId: seeded.member, level: "Moderate" },
           "boardService.unshare": { id: ref.row, userId: seeded.member },
           "boardService.point": { id: ref.row, agent: "a", box: "Home" },
-          "boardService.ask": { id: ref.row, agent: "a", box: "Home", question: "This one?" },
+          "boardService.ask": { id: ref.row, agent: "b", box: "Home", question: "This one?" },
+          "boardService.answer": { id: ref.row, agent: "a", answer: "Yes" },
           // ── quickdraw-experimental:end ──
         };
         return given[`${ref.service}.${ref.method}`];

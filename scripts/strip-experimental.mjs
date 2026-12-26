@@ -43,8 +43,10 @@ for (const path of [
   "apps/web/src/components/layout/ExperimentalSwitch.tsx",
   "apps/web/src/components/layout/ExperimentalSwitch.test.tsx",
   "apps/browser-tests/tests/lab.spec.ts",
+  "apps/browser-tests/tests/board.spec.ts",
   ".claude/rules/web-experimental.md",
   "packages/shared/src/contracts/board.ts",
+  "packages/shared/src/board-wire.ts",
   "apps/api/src/services/board",
   "apps/api/src/auth/board-keys.ts",
   "apps/api/src/board-tools.ts",
@@ -53,6 +55,7 @@ for (const path of [
   "apps/api/src/__tests__/services/board-agent.int.test.ts",
   "apps/api/src/__tests__/services/board-wait.int.test.ts",
   "apps/api/src/__tests__/services/__budgets__/board.int.test.ts.json",
+  "apps/api/src/__tests__/utils/board-agent.ts",
   "apps/api/src/__tests__/utils/board-page.ts",
   "apps/api/src/__tests__/utils/board-turn.ts",
   "apps/api/src/__tests__/utils/line.ts",
@@ -99,6 +102,7 @@ editJson("apps/web/package.json", (data) => {
 for (const path of ["apps/api/package.json", "packages/shared/package.json"]) {
   editJson(path, (data) => {
     delete data.devDependencies["@fitzzero/quickdraw-ui"];
+    delete data.exports?.["./board-wire"];
   });
 }
 // Under CI the snapshot fails for a cell that nobody records any more
@@ -154,6 +158,7 @@ const WORDS = [
   "createBoards",
   "board-keys",
   "board-agent",
+  "board-wire",
   "boardTools",
 ];
 // A changelog is a historical record, docs/template-chassis.md is about the

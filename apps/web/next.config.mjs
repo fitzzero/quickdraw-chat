@@ -114,8 +114,15 @@ const nextConfig = {
     return Promise.resolve([{ source: lab, destination: file, permanent: false }]);
   },
   rewrites() {
-    const page = "/experimental/index.html";
-    return Promise.resolve([{ source: "/experimental/:path*", destination: page }]);
+    const page = (address, file) => ({
+      source: `/experimental/${address}`,
+      destination: `/experimental/${file}.html`,
+    });
+    return Promise.resolve([
+      page("board", "boards"),
+      page("board/:id", "board"),
+      page(":path*", "index"),
+    ]);
   },
   // ── quickdraw-experimental:end ──
   headers() {

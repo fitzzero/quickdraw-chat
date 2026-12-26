@@ -264,6 +264,28 @@ Input:
 
 Output: `{ n: integer; says: string }`.
 
+### `answer`
+
+Brings onto the board what the agent's person told it in its chat, as the answer to its open question. The question goes, and a remark in the person's name stands in its place. Without an open question it's refused (CONFLICT).
+
+A mutation.
+
+- MCP tool (default name): `boardService_answer`
+- Callable by: `agent`, `board-agent`
+
+Access: `{ entry: "Moderate" }`: Moderate or more on the row `input.id` names.
+
+Input:
+
+| Field    | Type      | Notes                |
+| -------- | --------- | -------------------- |
+| `id`     | `string`  | at least 1 character |
+| `agent`  | `string`  | 1 to 60 characters   |
+| `at?`    | `integer` | non-negative         |
+| `answer` | `string`  | 1 to 2000 characters |
+
+Output: `{ n: integer; says: string }`.
+
 ### `wait`
 
 Answers when it's an agent's turn: somebody has drawn or said something since stroke `at`, and nobody has touched the board for 2.5 seconds. A hand that draws, carries or types touches it. The answer says who did what, and shows the pages that have changed. Without `at` it answers at once with all of the board. After 50 seconds without news it says so, and after the third time that the agent can stop. An answer without `n` has told nothing, so `at` stays. It ends with the request, when the agent's key is taken back, and when the server stops.
@@ -550,3 +572,15 @@ What the hand of a page does that has entered the board, 20 times a second at mo
 | Burst    | 60 (default)                                                       |
 | Requires | the sending socket in the app room a function of the payload names |
 | Access   | `"authenticated"`: any signed-in caller                            |
+
+## Events
+
+Typed events the server sends to the sockets in a room.
+
+### `level`
+
+Whether somebody may draw on a board has changed, because its owner gave them another level. It goes to all of their sockets. Who may not see the board any more hears of it by the end of its streams instead.
+
+| Option  | Value                              |
+| ------- | ---------------------------------- |
+| Payload | `{ id: string; canDraw: boolean }` |

@@ -1,0 +1,198 @@
+/* What lies on top of a board: a way back, its title, and a few words when
+   there's no board. The colors are those of the board's own bar. */
+:root {
+  --ground: light-dark(#e3e7f1, #0c0b11);
+  --raised: light-dark(#fff, #1b1926);
+  --edge: light-dark(#8b9ac0, #6d638f);
+  --ink: light-dark(#1b2440, #e3def4);
+  --hand: light-dark(#5b50d6, #9b87e6);
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--ground);
+  color: var(--ink);
+  font:
+    14px/20px system-ui,
+    sans-serif;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#board {
+  position: fixed;
+  inset: 0;
+}
+
+/* Until the board has come, nobody knows whether it's empty. */
+body:not(.there) #board {
+  visibility: hidden;
+}
+
+header {
+  position: fixed;
+  z-index: 1;
+  top: calc(8px + env(safe-area-inset-top));
+  left: calc(8px + env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 6px 22px #0000002e;
+}
+
+header a,
+header button,
+#instead button {
+  all: unset;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+header a {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  padding: 0;
+}
+
+header svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A title that one knows takes no more of the board than this. */
+header div {
+  max-width: calc(60vw - 52px);
+}
+
+h1 {
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+}
+
+h1 button {
+  max-width: 100%;
+  overflow: hidden;
+  line-height: 36px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+h1 button:disabled {
+  cursor: default;
+}
+
+header input {
+  box-sizing: border-box;
+  width: min(260px, 100vw - 120px);
+  height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  outline: 2px solid var(--hand);
+  outline-offset: -2px;
+  background: var(--raised);
+  color: inherit;
+  font: inherit;
+  /* below 16, an iPhone zooms in when somebody taps on it */
+  font-size: 16px;
+}
+
+header input[aria-invalid="true"] {
+  outline-color: light-dark(#c62f4b, #ff8a9b);
+}
+
+/* It stands below the title, and both are as high as the title alone. */
+#only {
+  margin: 0;
+  padding: 0 10px;
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+  opacity: 0.7;
+}
+
+h1:has(+ #only:not([hidden])) button {
+  height: 20px;
+  line-height: 20px;
+}
+
+:is(header, #instead) :is(a, button):focus-visible {
+  outline: 2px solid var(--hand);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  :is(header, #instead) :is(a, button):hover:not(:disabled) {
+    background: color-mix(in srgb, var(--hand) 14%, transparent);
+  }
+}
+
+#instead {
+  position: fixed;
+  top: 45%;
+  left: 50%;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  width: max-content;
+  max-width: 86%;
+  transform: translate(-50%, -50%);
+  font-size: 17px;
+  line-height: 27px;
+  text-align: center;
+}
+
+#instead p {
+  margin: 0;
+}
+
+#instead button {
+  height: 44px;
+  padding: 0 16px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--hand);
+  color: var(--hand);
+  font-weight: 600;
+  line-height: 44px;
+}
+
+/* The board is still there, and one can't go on with it. */
+body.there #instead {
+  padding: 18px 22px;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 6px 22px #0000002e;
+}
+
+/* a finger needs more room */
+@media (max-width: 760px) {
+  header a {
+    width: 44px;
+    height: 44px;
+  }
+}

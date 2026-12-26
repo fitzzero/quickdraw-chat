@@ -19,6 +19,7 @@ import { registerPushRoutes } from "../../services/push-subscription/rest.js";
 import { createTestUser } from "../factories/user-factory.js";
 import { createTestAuth, TEST_JWT_SECRET, TEST_WEB_ORIGIN } from "../utils/auth.js";
 import { user } from "../utils/app.js";
+import { agentWith } from "../utils/board-agent.js";
 import { BoardPage } from "../utils/board-page.js";
 import { takeATurn } from "../utils/board-turn.js";
 
@@ -93,13 +94,9 @@ async function shop() {
   return { id, ada: ada.id, ben: ben.id, cleo: cleo.id, dan: dan.id };
 }
 
-/** One session of an agent, with its tools. */
-function agentOf(userId: string) {
-  const access = { api: () => app.url, web: () => TEST_WEB_ORIGIN, key: () => keyOf(userId) };
-  const tools = new Map(boardTools(access).map(({ name, handler }) => [name, handler]));
-  return async (name: string, input: object, signal?: AbortSignal): Promise<string> =>
-    (await tools.get(name)?.({ arguments: input, ...(signal && { signal }) })) ?? "no such tool";
-}
+/** One session of somebody's agent. */
+const agentOf = (userId: string) =>
+  agentWith({ api: () => app.url, web: () => TEST_WEB_ORIGIN, key: () => keyOf(userId) });
 
 /** A page of a person, that has the board. */
 async function pageAt(id: string, userId: string, name: string): Promise<BoardPage> {
@@ -535,6 +532,27 @@ describe("an agent at a board", () => {
     );
   });
 
+  it("brings onto the board what its person has answered in the chat", async () => {
+    const { id, ada, ben } = await shop();
+    const [page, tool] = [await pageAt(id, ben, "ben's"), agentOf(ada)];
+    await tool("board_change", { board: id, lines: `${HOME}\nadd Home.Plant` });
+    const plant = { board: id, box: "Plant" };
+    await tool("board_point", { ...plant, question: "Water it every day?" });
+    const answer = { ...plant, answer: "Once a week" };
+    expect(await tool("board_point", answer)).toBe(
+      "The answer of Ada stands there now, in place of your question.",
+    );
+    await vi.waitFor(() => {
+      const notes = [...page.copy.notes.values()];
+      expect(notes).toMatchObject([
+        { on: "Home.Plant", says: "Once a week", by: "Ada, in the chat" },
+      ]);
+    });
+    await expect(tool("board_point", answer)).rejects.toThrow("no open question");
+    const both = tool("board_point", { ...answer, question: "Why?" });
+    await expect(both).rejects.toThrow("one at a time");
+  });
+
   it("has to read again when it has missed too much, or the server has restarted", async () => {
     const { id, ada } = await shop();
     const tool = agentOf(ada);
@@ -614,6 +632,8 @@ describe("an agent at a board", () => {
     // nor does a page come under such a name
     const other = new BoardPage(app.url, id, name, { userId: ben });
     pages.push(other);
-    await expect(other.wire.enter()).rejects.toMatchObject({ code: "VALIDATION" });
+    await vi.waitFor(() => {
+      expect(other.refused?.code).toBe("VALIDATION");
+    });
   });
 });

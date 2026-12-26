@@ -278,7 +278,8 @@ each method, the row policies, the field levels), is
 <!-- ── quickdraw-experimental:start ── -->
 
 The experimental web app brings one more: `boardService`, drawings that people
-and agents change together, live. A board is shared like a document.
+and agents change together, live. A board is shared like a document. The list of
+one's boards is at `/experimental/board`, and each board has an address of its own.
 
 <!-- ── quickdraw-experimental:end ── -->
 
@@ -301,8 +302,9 @@ Five more tools let an agent draw on the boards of the person it works for, toge
 with whoever is there. With `board_new`, `board_read` and `board_change` it makes a
 board, reads it and draws on it. `board_wait` answers when somebody has drawn and
 rests, so nobody has to tell the agent when it's its turn. `board_point` shows a box,
-or asks a short question there. They call the running API, so `bun run dev` has to
-run, and everybody at the board sees each change at once.
+or asks a short question there. When somebody answers that in the chat, it brings the
+answer onto the board. The tools call the running API, so `bun run dev` has to run, and
+everybody at the board sees each change at once.
 
 <!-- ── quickdraw-experimental:end ── -->
 

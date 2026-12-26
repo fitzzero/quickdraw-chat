@@ -73,6 +73,7 @@ function agent(name = "a") {
   const visitor = {
     name: `${AGENT}Ada:${name}`,
     who: { id: "Ada", name: "Ada's agent", isAgent: true as const },
+    person: "Ada",
   };
   let seen: number | undefined;
   let heard: number | undefined;
@@ -110,6 +111,7 @@ function agent(name = "a") {
     changes: (lines: string): string => does(board.agents.change(visitor, lines, seen)),
     asksAt: (box: string, question: string): string =>
       does(board.agents.ask(visitor, box, question, seen)),
+    answers: (says: string): string => does(board.agents.answer(visitor, says, seen)),
   };
 }
 
@@ -365,6 +367,29 @@ describe("an agent's question", () => {
     );
     expect(says).not.toContain("still open");
     expect(again()).toContain("Your question stands at Home");
+  });
+
+  it("can be answered in the chat, and the agent brings that onto the board", async () => {
+    const { ada, claude, question } = await asked();
+    const other = agent("b");
+    await other.asks();
+    expect(claude.answers('Yes, only "today"')).toBe(
+      "The answer of Ada stands there now, in place of your question.",
+    );
+    const [remark, ...rest] = board.start().beside.notes ?? [];
+    expect(rest).toEqual([]);
+    expect(remark).toMatchObject({ on: "Home.Plant", says: 'Yes, only "today"' });
+    expect(remark).toMatchObject({ by: "Ada, in the chat" });
+    expect(remark).not.toHaveProperty("asks");
+    // so there can be a next one, but no second answer to the first one
+    expect(() => claude.answers("No")).toThrow("no open question");
+    expect(claude.asksAt("Plant", "And at night?")).toContain("stands at Plant");
+
+    ada.draws([inHome("Foot")]);
+    await passes(2.5 * SECOND);
+    expect(await other.asks()).toContain(
+      `Ada's agent: answers the question of Ada's agent at Plant, "${question.says ?? ""}": "Yes, only \\"today\\"" (Ada, in the chat)\n`,
+    );
   });
 
   it("is answered as well when somebody writes over it", async () => {

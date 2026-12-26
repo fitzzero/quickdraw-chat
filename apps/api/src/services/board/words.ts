@@ -55,36 +55,42 @@ const quoted = (words: string): string => JSON.stringify(words);
 
 const hasWords = (note: Note): note is ActiveNote => note.says !== null;
 
+/** Somebody has taken a question away. Whoever answers one says something instead, in the same stroke. */
+function settled(
+  question: ActiveNote,
+  answer: ActiveNote | undefined,
+  by: Who,
+  { room, name }: Scene,
+): string {
+  const isMine = askedBy(question) === name;
+  const whose = isMine ? "your question" : `the question of ${question.by ?? "somebody"}`;
+  const what = `${whose}${at(room.tree, question.on)}, ${quoted(question.says)}`;
+  if (answer === undefined) return `takes away ${what}, without an answer`;
+  // An agent brings what its person has said in the chat
+  const from = answer.by === undefined || answer.by === by.name ? "" : ` (${answer.by})`;
+  return `answers ${what}: ${quoted(answer.says)}${from}`;
+}
+
 /** What somebody did with remarks. */
-function remarksIn({ stroke: { by, beside }, besideBack }: Kept, { room, name }: Scene): string[] {
+function remarksIn({ stroke: { by, beside }, besideBack }: Kept, scene: Scene): string[] {
+  const { tree } = scene.room;
   const notes = beside?.notes ?? [];
   const before = new Map(besideBack?.notes?.filter(hasWords).map((note) => [note.id, note]));
   const said = notes.filter(hasWords);
+  // An agent's next question takes the place of its last one, and doesn't answer it
+  const isNext = by.isAgent === true && said.some((note) => note.by === undefined);
   const lines: string[] = [];
-  // An agent only ever takes away its own old questions
-  for (const { id, says, asks } of by.isAgent === true ? [] : notes) {
+  for (const { id, says, asks } of isNext ? [] : notes) {
     const old = before.get(id);
     if (old === undefined || asks === true) continue;
-    if (old.asks === true) {
-      const isMine = askedBy(old) === name;
-      const whose = isMine ? "your question" : `the question of ${old.by ?? "somebody"}`;
-      const question = `${whose}${at(room.tree, old.on)}, ${quoted(old.says)}`;
-      // Whoever answers takes the question away, and says something instead
-      const answer = said.shift();
-      lines.push(
-        answer === undefined
-          ? `takes away ${question}, without an answer`
-          : `answers ${question}: ${quoted(answer.says)}`,
-      );
-    } else if (says === null) {
-      lines.push(`takes away a remark: ${quoted(old.says)}`);
-    }
+    if (old.asks === true) lines.push(settled(old, said.shift(), by, scene));
+    else if (says === null) lines.push(`takes away a remark: ${quoted(old.says)}`);
   }
   const others = said.map((note) => {
-    const asks = note.asks ?? by.isAgent;
+    const does = (note.asks ?? by.isAgent) === true ? "asks" : "says";
     // With undo, somebody can bring back what somebody else has said
-    const does = note.by === undefined || note.by === by.name ? "" : `brings back that ${note.by} `;
-    return `${does}${asks === true ? "asks" : "says"}${at(room.tree, note.on)}: ${quoted(note.says)}`;
+    const back = note.by === undefined || note.by === by.name ? "" : `brings back that ${note.by} `;
+    return `${back}${does}${at(tree, note.on)}: ${quoted(note.says)}`;
   });
   return [...lines, ...others];
 }

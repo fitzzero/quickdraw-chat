@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Board</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/experimental/board.css" />
+    <script type="module" src="/experimental/board.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/experimental/board" aria-label="Boards">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      </a>
+      <div>
+        <h1 hidden><button id="title"></button></h1>
+        <p id="only" hidden>Only to look at</p>
+      </div>
+      <input id="name" aria-label="Title" maxlength="200" autocomplete="off" hidden />
+    </header>
+    <main>
+      <div id="board"></div>
+      <div id="instead">
+        <p role="status">Connecting…</p>
+        <button hidden></button>
+      </div>
+    </main>
+  </body>
+</html>

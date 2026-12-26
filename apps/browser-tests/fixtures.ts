@@ -48,6 +48,10 @@ interface Rows {
   messages(chatId: string, from: Person, texts: readonly string[]): Promise<void>;
   /** Documents of the admin's. The demo has one, "Getting started". */
   documents(titles: readonly string[]): Promise<void>;
+  // ── quickdraw-experimental:start ──
+  /** An empty board of the admin's, shared with these people; the id. The demo has none. */
+  board(title: string, others: Partial<Record<Person, AccessLevel>>): Promise<string>;
+  // ── quickdraw-experimental:end ──
   // ── quickdraw-game:start ──
   /** Best runs in the server's world. */
   scores(runs: Partial<Record<Person, number>>): Promise<void>;
@@ -151,6 +155,17 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
           data: titles.map((title) => ({ title, content: "", ownerId: demo.adminId, acl: [] })),
         });
       },
+      // ── quickdraw-experimental:start ──
+      board: async (title, others) => {
+        const acl = PEOPLE.flatMap((person) => {
+          const level = others[person];
+          return level === undefined ? [] : [{ userId: idOf(person), level }];
+        });
+        const data = { title, ownerId: demo.adminId, acl };
+        const { id } = await testPrisma.board.create({ data });
+        return id;
+      },
+      // ── quickdraw-experimental:end ──
       // ── quickdraw-game:start ──
       scores: async (runs) => {
         const { GLOBAL_WORLD_ID } = await import("@project/shared");

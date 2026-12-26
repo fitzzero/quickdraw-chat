@@ -9,6 +9,10 @@
     ".": {
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
+    },
+    "./board-wire": {
+      "import": "./dist/board-wire.js",
+      "types": "./dist/board-wire.d.ts"
     }
   },
   "scripts": {
@@ -27,7 +31,7 @@
     "zod": "^4.2.0"
   },
   "devDependencies": {
-    "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/8004d005b0e361c1d27fe651cee2e8fde5766835.tar.gz",
+    "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/2090bef5a87b5314c90a6e8bc3ae3e366c413bca.tar.gz",
     "tsup": "^8.0.0",
     "typescript": "^5.9.0",
     "vitest": "^4.0.17"

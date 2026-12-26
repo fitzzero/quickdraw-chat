@@ -43,10 +43,11 @@ interface Board {
   readonly take: (sent: Sent, who: Who) => { readonly wrong: readonly string[] };
 }
 
-/** An agent that calls: its name among the pages, and who it is to the others. */
+/** An agent that calls: its name among the pages, who it is to the others, and for whom it works. */
 export interface Visitor {
   readonly name: string;
   readonly who: Who;
+  readonly person: string;
 }
 
 /** What an agent is told, and up to which stroke it knows the board with that. */
@@ -167,6 +168,30 @@ export class Agents {
     if (wrong[0] !== undefined) throw new QuickdrawError("CONFLICT", wrong[0]);
     return this.tell(visitor, at, (scene) =>
       sayTo(scene, `Your question stands at ${short(room.tree, on)} until somebody answers it.`),
+    );
+  }
+
+  /** Brings the answer to this agent's question onto the board, which its person gave it in the chat. */
+  public answer(visitor: Visitor, says: string, at?: number): Told {
+    const room = this.board.room();
+    const open = openQuestion(room, visitor.name);
+    if (open === undefined) {
+      throw new QuickdrawError(
+        "CONFLICT",
+        "You have no open question here, so nothing was changed",
+      );
+    }
+    const { id, on } = open;
+    this.comes(visitor, { does: "thinks" });
+    const said = { id: randomUUID(), says, by: `${visitor.person}, in the chat` };
+    const notes = [
+      { id, says: null },
+      { ...said, ...(on !== undefined && { on }) },
+    ];
+    const { wrong } = this.draw(visitor, { at: room.n, changes: [], beside: { notes } });
+    if (wrong[0] !== undefined) throw new QuickdrawError("CONFLICT", wrong[0]);
+    return this.tell(visitor, at, (scene) =>
+      sayTo(scene, `The answer of ${visitor.person} stands there now, in place of your question.`),
     );
   }
 
