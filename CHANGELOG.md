@@ -2,17 +2,19 @@
 
 ## Upgrades come by themselves (2026-12-26)
 
-No migration. Run `bun install`. In a fork, turn on one GitHub setting:
-`docs/conveyor-setup.md`, step 8. Both files below work only from the default
-branch, so they start with the next release.
+No migration. Run `bun install`. A fork needs the branch `dev` and one GitHub
+setting: `docs/upgrades.md`, which also says whose code runs there. Both files
+below work only from the default branch, so an app that has them on `dev`
+starts with its next release. A new fork starts with its first push.
 
 ### Added
 
 - **`.github/workflows/quickdraw-upgrade.yml` brings each quickdraw release as
   a pull request into `dev`,** with the codemod's edits. A patch merges by
   itself once its CI is green.
-- **`.github/dependabot.yml` brings all other packages once a month.**
-  OpenTelemetry stays on 2.x.
+- **`.github/dependabot.yml` brings small updates of the other packages once a
+  month,** in one pull request. Major versions, the linter, the formatter, knip
+  and `@rallycry/conveyor-skills` don't come by themselves.
 
 ### Changed
 
@@ -22,6 +24,11 @@ branch, so they start with the next release.
 - **quickdraw's `no-bare-bun.mjs` replaces `disallow-bare-bun.sh`.** A fork
   points its line in `.claude/settings.json` at the new file and deletes the
   old one.
+
+### Fixed
+
+- **The unit tests pass in a fork with a port of its own.**
+  `load-env.test.ts` expected port 4000 after `init-fork.sh <name> <port>`.
 
 ### Removed
 

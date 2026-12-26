@@ -17,6 +17,7 @@ baking. This guide links to it rather than repeating it.
    ```bash
    ./scripts/init-fork.sh <your-project-name>
    git add -A && git commit -m 'chore: initialize from template' && git push
+   git push origin HEAD:dev   # the pull requests go there; skip it if dev exists
    ```
 
    <!-- ── quickdraw-game:start ── -->
@@ -66,8 +67,10 @@ That is why both commands exist.
 `@rallycry/conveyor-skills` is a devDependency, and the root `prepare` script
 (`husky && conveyor-skills link && quickdraw-skills link`) symlinks its
 `conveyor-*` skills into `.claude/skills/` on every install (and quickdraw's
-rules and skills into `.claude/`). Dependabot updates the package with the
-others, once a month (step 8).
+rules and skills into `.claude/`). A new version often
+brings a skill whose link has to be committed, so none comes by itself: take
+it from the template, or update the package, run `bun install` and commit the
+links.
 
 The links are committed and point into `node_modules`, so on a fresh clone
 they dangle until the first install. `scripts/claudespace-start.sh` runs a
@@ -187,20 +190,10 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for the human-facing version.
 
 ## 8. Let the upgrades come in
 
-Two files bring new versions as pull requests into `dev`, once they are on the
-default branch (`main`, so after the fork's first release):
-
-- `.github/workflows/quickdraw-upgrade.yml`: quickdraw's packages, every day.
-  A patch release merges by itself once its CI is green, on a later run.
-- `.github/dependabot.yml`: all other packages, once a month.
-
-1. On GitHub, open **Settings → Actions → General → Workflow permissions** and
-   turn on **Allow GitHub Actions to create and approve pull requests**. It is
-   off by default, and it holds for every workflow in the repository. Without
-   it the quickdraw upgrade can't open a pull request.
-2. In **Settings → General**, leave **Allow squash merging** on: the patches
-   merge that way.
-3. After the release, start **Quickdraw upgrade** once in the Actions tab.
+New versions come as pull requests into `dev`: quickdraw's every day, small
+updates of the other packages once a month. [upgrades.md](upgrades.md) has the
+setup (the branch `dev` and one GitHub setting) and says whose code runs there.
+In a fork made from `main` both start with the first push.
 
 Conveyor makes a card with the tag `external-pr` out of each of these pull
 requests. It doesn't review them, because their author is a bot, so they wait
@@ -213,9 +206,6 @@ workflow merges those itself.
 Merge a quickdraw pull request that waits for a person on GitHub. GitHub holds
 back its second CI run until somebody presses **Approve workflows to run**, and
 Conveyor's merge refuses the pull request as long as it does.
-
-The linked skill `quickdraw-upgrade` says how to finish an upgrade that has
-something left to do by hand.
 
 ## 9. Set up the tag glossary
 
