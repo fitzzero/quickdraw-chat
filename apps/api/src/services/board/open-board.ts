@@ -67,6 +67,9 @@ interface Answer {
  */
 const MOST_LETTERS = 2_000_000;
 
+/** So many agents of one person are at a board at once. The next one takes the place of the oldest. */
+const MOST_AGENTS = 5;
+
 const logger = createServiceLogger("boardService");
 const strokes = qd.stream(boardContract, "strokes");
 const hands = qd.stream(boardContract, "hands");
@@ -109,7 +112,7 @@ export class OpenBoard {
   private room: Room;
   /** By the name that a page gives itself: its strokes, its hand and its undo go by it. */
   private readonly pages = new Map<string, Page & { readonly hand: Hand }>();
-  /** When each agent will have gone, unless it calls again. */
+  /** When each agent will have gone, unless it calls again. The one that called last comes last. */
   private readonly visits = new Map<string, ReturnType<typeof setTimeout>>();
   /** The last stroke that the row has. */
   private kept: number;
@@ -184,9 +187,19 @@ export class OpenBoard {
 
   /** An agent calls. The others see it for a while, because it has no connection that ends. */
   private visit(name: string, who: Who, does: Hand["does"]): void {
-    clearTimeout(this.visits.get(name));
+    const end = (one: string): void => {
+      clearTimeout(this.visits.get(one));
+      this.visits.delete(one);
+    };
+    end(name);
+    const others = [...this.visits.keys()].filter((one) => this.pages.get(one)?.who.id === who.id);
+    // An agent gives itself its name, so nobody can fill the board with hands that way either
+    for (const oldest of others.slice(0, Math.max(0, others.length + 1 - MOST_AGENTS))) {
+      end(oldest);
+      this.forget(oldest);
+    }
     const gone = setTimeout(() => {
-      this.visits.delete(name);
+      end(name);
       void this.goes(name);
     }, this.times.visit);
     this.visits.set(name, gone.unref());

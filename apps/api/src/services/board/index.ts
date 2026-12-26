@@ -100,6 +100,7 @@ export const boardService = qd.defineService(boardContract, {
     },
     read: {
       access: { entry: "Read" },
+      kinds: ["agent", "board-agent"],
       handler: async ({ input: { id, agent, page }, ctx: { principal }, db }) => {
         const [board, user, row] = await Promise.all([
           boards().load(id),
@@ -112,6 +113,7 @@ export const boardService = qd.defineService(boardContract, {
     },
     change: {
       access: { entry: "Moderate" },
+      kinds: ["agent", "board-agent"],
       handler: async ({ input: { id, agent, at, lines }, ctx, db }) => {
         const { principal } = ctx;
         const user = await db.user.findUnique({
@@ -120,16 +122,16 @@ export const boardService = qd.defineService(boardContract, {
         });
         const me = whoIs(principal, user?.name);
         await boards().load(id);
-        return boards().inTurn(ctx, async (hasWaited) => {
-          // Somebody may have taken the key back meanwhile, or changed the person's level
-          const mayStill =
-            !hasWaited ||
-            ((await isStillWelcome(principal, db)) &&
-              (await ctx.access.can(boardContract, id, "Moderate")));
-          if (!mayStill) throw new QuickdrawError("FORBIDDEN", "You may not draw here any more");
+        const say = () => {
           const board = boards().at(id);
           if (board === undefined) throw new QuickdrawError("CONFLICT", "The server is stopping");
           return board.say(nameOf(principal, agent), me, lines, at);
+        };
+        return boards().inTurn(ctx, say, async () => {
+          // Somebody may have taken the key back meanwhile, or changed the person's level
+          const may = await ctx.access.can(boardContract, id, "Moderate");
+          if (may && (await isStillWelcome(principal, db))) return;
+          throw new QuickdrawError("FORBIDDEN", "You may not draw here any more");
         });
       },
     },

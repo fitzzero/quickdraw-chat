@@ -120,6 +120,11 @@ export class BoardPage {
     this.connection.close();
   }
 
+  /** Its connection, as the server knows it. */
+  public get socketId(): string {
+    return this.connection.socket.id ?? "";
+  }
+
   /** Whether everything drawn here has reached the server and come back. */
   public get isDone(): boolean {
     return this.isOpen && this.copy.mine.length === 0;

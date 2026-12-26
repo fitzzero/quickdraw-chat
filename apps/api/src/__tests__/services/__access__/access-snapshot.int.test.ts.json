@@ -112,14 +112,14 @@
       "stranger": "FORBIDDEN"
     },
     "boardService.change": {
-      "admin": "ok",
+      "admin": "FORBIDDEN",
       "agent": "ok",
       "agentAdmin": "ok",
       "anonymous": "UNAUTHENTICATED",
       "boardAgent": "ok",
       "member": "FORBIDDEN",
-      "moderator": "ok",
-      "owner": "ok",
+      "moderator": "FORBIDDEN",
+      "owner": "FORBIDDEN",
       "serviceModerator": "FORBIDDEN",
       "stranger": "FORBIDDEN"
     },
@@ -196,14 +196,14 @@
       "stranger": "FORBIDDEN"
     },
     "boardService.read": {
-      "admin": "ok",
+      "admin": "FORBIDDEN",
       "agent": "ok",
       "agentAdmin": "ok",
       "anonymous": "UNAUTHENTICATED",
       "boardAgent": "ok",
-      "member": "ok",
-      "moderator": "ok",
-      "owner": "ok",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "FORBIDDEN",
       "serviceModerator": "FORBIDDEN",
       "stranger": "FORBIDDEN"
     },

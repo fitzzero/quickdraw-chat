@@ -318,6 +318,22 @@ describe("an agent at a board", () => {
     }, 2_000);
   });
 
+  it("isn't there more than five times for one person", async () => {
+    const { id, ada, cleo } = await shop();
+    const page = await pageAt(id, ada, "ada's");
+    // she may only look
+    const key = await keyOf(cleo);
+    for (let k = 1; k <= 8; k++) await atBoards("read", key, { id, agent: String(k) });
+    await vi.waitFor(() => {
+      const there = [...page.hands].flatMap(([name, { does }]) =>
+        does === undefined ? [] : [name],
+      );
+      expect(there).toEqual([4, 5, 6, 7, 8].map((k) => `${AGENT}${cleo}:${String(k)}`));
+    });
+    const { token } = await issueSession(auth.keys, ada, { provider: "test" });
+    expect((await post("/qd/boardService/read", token, { id, agent: "a" })).status).toBe(403);
+  });
+
   it("draws on what it has seen, and hears what the others did meanwhile", async () => {
     const { id, ada, ben } = await shop();
     const tool = agentOf(ada);
@@ -383,6 +399,19 @@ describe("an agent at a board", () => {
     await expect(read(`${app.url}/elsewhere`)).rejects.toThrow("takes no keys");
   });
 
+  it("asks for its key again when it couldn't get it at first", async () => {
+    const { id, ada } = await shop();
+    let isUp = false;
+    const [read] = boardTools({
+      api: () => app.url,
+      web: () => TEST_WEB_ORIGIN,
+      key: () => (isUp ? keyOf(ada) : Promise.reject(new Error("no database"))),
+    });
+    await expect(read?.handler({ arguments: {} })).rejects.toThrow("no database");
+    isUp = true;
+    expect(await read?.handler({ arguments: {} })).toContain(id);
+  });
+
   it("can't be anybody else: neither a page nor another person's agent", async () => {
     const { id, ada, ben } = await shop();
     await agentOf(ada)("board_change", { board: id, lines: HOME });
@@ -408,5 +437,9 @@ describe("an agent at a board", () => {
       }
     }
     expect(textOf(page)).toBe("Home: screen, 390 x 844");
+    // nor does a page come under such a name
+    const other = new BoardPage(app.url, id, name, { userId: ben });
+    pages.push(other);
+    await expect(other.wire.enter()).rejects.toMatchObject({ code: "VALIDATION" });
   });
 });

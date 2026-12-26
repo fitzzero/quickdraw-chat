@@ -67,20 +67,26 @@ class Boards {
    * hundreds of changes on a big page can take a second, and the server does
    * nothing else meanwhile. So whoever draws gets a tenth of its time at most,
    * and waits for the next stroke. It goes by person, since anybody can enter
-   * under a new page name, and an agent has a turn of its own. `draw` hears
-   * whether it had to wait, since much can change meanwhile.
+   * under a new page name, and an agent has a turn of its own.
+   *
+   * After each wait it calls `askAgain`, which throws when somebody may not draw
+   * any more. That takes a while, so the turn may be somebody else's by then.
+   * `draw` is never async: with a pause in it, all who wait would get through.
    */
   public async inTurn<Answer>(
     { principal, signal }: { principal: AppPrincipal; signal: AbortSignal },
-    draw: (hasWaited: boolean) => Answer | Promise<Answer>,
+    draw: () => Answer,
+    askAgain?: () => Promise<void>,
   ): Promise<Answer> {
     const who = `${principal.kind}:${principal.userId}`;
     const left = (): number => (this.waiting.get(who) ?? 0) - performance.now();
-    const hasWaited = left() > 0;
-    for (let wait = left(); wait > 0; wait = left()) await pause(wait, undefined, { signal });
+    for (let wait = left(); wait > 0; wait = left()) {
+      await pause(wait, undefined, { signal });
+      await askAgain?.();
+    }
     const from = performance.now();
     try {
-      return await draw(hasWaited);
+      return draw();
     } finally {
       const now = performance.now();
       this.waiting.set(who, now + WAITS * (now - from));

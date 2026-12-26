@@ -141,7 +141,9 @@ async function together(...changes: Change[]) {
   ada.page.draw([HOME, ...changes]);
   await vi.waitFor(() => {
     expect(textOf(ben)).toContain("Home");
-  });
+    // and each of them sees the other one's hand
+    expect([ada.page.hands.has("ben's"), ben.page.hands.has("ada's")]).toEqual([true, true]);
+  }, 3_000);
   await agreed(ada, ben);
   return { ...board, pageA: ada, pageB: ben };
 }
@@ -532,6 +534,29 @@ describe("an open board", () => {
     });
   });
 
+  it("lets nobody pass who waits, also when it takes a while to ask again", async () => {
+    const turns = createBoards(testDb);
+    const drawn: { from: number; to: number }[] = [];
+    const twentyMs = (): void => {
+      const from = performance.now();
+      while (performance.now() < from + 20) continue;
+      drawn.push({ from, to: performance.now() });
+    };
+    const ask = async (): Promise<void> => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 15);
+      });
+    };
+    const { signal } = new AbortController();
+    const turn = () => turns.inTurn({ principal: agent("ada"), signal }, twentyMs, ask);
+    await turn();
+    await Promise.all([turn(), turn(), turn()]);
+    const pauses = drawn.slice(1).map(({ from }, k) => from - (drawn[k]?.to ?? 0));
+    // ten times as long as each of them took
+    expect(pauses.map((pause) => pause >= 199)).toEqual([true, true, true]);
+    await turns.close();
+  });
+
   it("refuses what no drawing can have, and says why", async () => {
     const { id, ben, pageA, pageB } = await together();
     const { call, socket } = await app.connect(user(ben));
@@ -672,8 +697,13 @@ describe("who may do what on a board", () => {
         { method: "update", input: { id, title: "Shop 2" }, allow: mayDraw },
         { method: "enter", input: { id, page: "p" }, expect: says(mayLook, "VALIDATION") },
         { method: "stroke", input: { id, sent }, expect: says(mayDraw, "CONFLICT") },
-        { method: "read", input: { id, agent: "a" }, allow: mayLook },
-        { method: "change", input: { id, agent: "a", lines: "add Box" }, allow: mayDraw },
+        // these two are for agents only
+        { method: "read", input: { id, agent: "a" }, allow: ["agent", "key"] },
+        {
+          method: "change",
+          input: { id, agent: "a", lines: "add Box" },
+          allow: ["agent", "key"],
+        },
         { method: "listShares", input: { id }, allow: mayLook },
         {
           method: "share",
@@ -785,8 +815,7 @@ describe("who may do what on a board", () => {
     const { id, ben, owner, pageA, pageB } = await together(inHome("Title"));
     const heardBy = (socketId: string): number =>
       app.frames({ event: "qd:stream", socketId }).length;
-    const [frame] = app.frames({ event: "qd:stream", userId: ben });
-    const socketId = frame?.socketId ?? "";
+    const { socketId } = pageB.page;
     pageB.page.wire.hand({ box: "Home.Title", does: "types" });
     await vi.waitFor(() => {
       expect(pageA.page.hands.get("ben's")?.does).toBe("types");

@@ -91,7 +91,8 @@ so far (`boardService`) and no page.
   (`again.ts`). What can't be done again is in the log.
 - **An agent has no connection that stays.** It reads and writes text with
   `read` and `change` (`agent.ts`), over HTTP and with a key for boards
-  (`auth.md`). The others see it for a minute after each call. Its lines are read
+  (`auth.md`). Only agents may call them. The others see it for a minute after each
+  call, and one person has five of them at a board at most. Its lines are read
   on the drawing as it was at the stroke that it has seen (`at`). The MCP
   server's tools (`apps/api/src/board-tools.ts`) remember that, and bring the page
   about the language with the first answer.

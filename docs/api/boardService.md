@@ -182,7 +182,7 @@ Shows a board to an agent, in words: who is there and what they have selected, t
 A mutation.
 
 - MCP tool (default name): `boardService_read`
-- Callable by: `user`, `agent`, `board-agent`
+- Callable by: `agent`, `board-agent`
 
 Access: `{ entry: "Read" }`: Read or more on the row `input.id` names.
 
@@ -203,7 +203,7 @@ Draws what an agent's lines say, as one stroke, such as `add Toolbar.Save: butto
 A mutation.
 
 - MCP tool (default name): `boardService_change`
-- Callable by: `user`, `agent`, `board-agent`
+- Callable by: `agent`, `board-agent`
 
 Access: `{ entry: "Moderate" }`: Moderate or more on the row `input.id` names.
 

@@ -48,7 +48,7 @@ class Boards {
   /** Up to which stroke the agent has seen each board. */
   private readonly seen = new Map<string, number>();
   private knowsTheLanguage = false;
-  private key: Promise<string> | undefined;
+  private key: string | undefined;
 
   constructor(private readonly access: BoardAccess) {}
 
@@ -64,10 +64,10 @@ class Boards {
     const fail = (code: ErrorCode, why: string): never => {
       throw new QuickdrawError(code, why);
     };
-    this.key ??= this.access.key();
+    this.key ??= await this.access.key();
     const response = await fetch(`${api}${AGENTS_PATH}/boardService/${method}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${await this.key}` },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.key}` },
       body: JSON.stringify(input),
     }).catch(() => fail("NOT_FOUND", `The API doesn't answer at ${api}. "bun run dev" starts it`));
     const reply = replySchema.safeParse(await response.json().catch(() => undefined));
