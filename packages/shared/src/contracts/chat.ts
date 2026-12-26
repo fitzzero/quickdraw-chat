@@ -135,9 +135,12 @@ export const chatContract = defineContract("chatService", {
     }),
     inviteByName: mutation({
       input: inviteByNameSchema,
-      output: z.union([idResultSchema, z.object({ error: z.literal("user_not_found") })]),
+      output: z.union([
+        idResultSchema,
+        z.object({ error: z.enum(["user_not_found", "already_member"]) }),
+      ]),
       describe:
-        'Adds a user to a chat by their unique name, as inviteUser does; answers { error: "user_not_found" } when nobody has it.',
+        'Adds a user to a chat by their unique name, never above the caller\'s own level; answers { error: "user_not_found" } when nobody has it, and { error: "already_member" } for a member, whose level stays as it is.',
     }),
     removeUser: mutation({
       input: removeUserSchema,

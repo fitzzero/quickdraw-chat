@@ -44,6 +44,11 @@ describePage("/chats/[chatId]", "two people in one chat", () => {
     await username.fill("Nobody Here");
     await username.press("Enter");
     await expect(ada.getByText("User not found")).toBeVisible();
+    // my own name: I stay its admin
+    await username.fill("Demo Admin");
+    await username.press("Enter");
+    await expect(ada.getByText("Demo Admin is in this chat already")).toBeVisible();
+    await expect(ada.getByRole("button", { name: "Delete Chat" })).toBeVisible();
     await username.fill("Demo User");
     await username.press("Enter");
     const remove = ada.getByRole("button", { name: "Remove Demo User" });

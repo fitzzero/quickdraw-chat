@@ -29,8 +29,9 @@ turns the notification features on.
    `/account` page — then use **Send test**.
 
 Without the keys the API boots normally, `pushService` logs one line and
-every send is a no-op; the account-page toggle stays disabled because the
-client sees no `NEXT_PUBLIC_VAPID_PUBLIC_KEY`.
+every send is a no-op; the account-page toggle stays disabled, and says that
+notifications aren't set up, because the client sees no
+`NEXT_PUBLIC_VAPID_PUBLIC_KEY`.
 
 In production the private key belongs in your secret store (GCP Secret
 Manager for the Cloud Run deploy); the public key and subject are non-secret

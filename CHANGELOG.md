@@ -1,5 +1,25 @@
 # Changelog
 
+## What goes wrong says so (2026-12-26)
+
+No migration. `chatService.inviteByName` can answer `{ error: "already_member" }`: a
+client of your own that calls it shows that too. `usePushNotifications` gives `support`
+instead of `supported`, and its `subscribe` and `unsubscribe` reject when they fail.
+
+### Fixed
+
+- **An invitation by name never changes a member.** Whoever typed the name of a moderator
+  or an admin into "Invite User" made them a reader. Now their level stays, and the field
+  says that they are in the chat already. `inviteUser` still changes levels, on purpose.
+- **What can't be loaded says so, and can be tried again:** the recent chats in the
+  sidebar, my profile, my account, and a user's rights in the admin screens. They looked
+  empty, or loaded forever.
+- **Notifications:** the line below the switch says when the browser can't show them, or
+  the server isn't set up for them. When switching them on or off fails, or the test
+  does, a toast says why. The switch shows "on" only once the server knows the device.
+- **The Discord activity** that can't sign in says so in plain words and has "Try again".
+  The technical reason is in the console.
+
 ## The lab has a board to draw on (2026-12-26)
 
 No migration. It's only for an app that kept the experimental one.

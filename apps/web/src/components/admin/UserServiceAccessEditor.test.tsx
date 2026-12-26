@@ -193,6 +193,16 @@ describe("UserServiceAccessEditor", () => {
     expect(screen.queryByRole("button", { name: "Save Access" })).toBeNull();
   });
 
+  it("says so when the user can't be read, instead of waiting", async () => {
+    mock.userService.useEntity.mockError(BOB, new QuickdrawError("FORBIDDEN", "no"));
+    render(<UserServiceAccessEditor userId={BOB} />, { wrapper: Providers });
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Couldn't load this user's rights");
+    expect(alert.textContent).toContain("You don't have permission to do that.");
+    expect(within(alert).getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
   it("keeps the changes after a failed save, and drops them after a good one", async () => {
     await openEditor({});
     mock.userService.admin.adminUpdate.mockRejectedValue(new QuickdrawError("INTERNAL", "down"));

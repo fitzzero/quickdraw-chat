@@ -48,6 +48,8 @@ export interface MembershipChange {
   readonly level: AccessLevel | null;
   /** The caller leaving the chat themself: only the last-Admin rule applies. */
   readonly leaving?: boolean;
+  /** Only adds: whoever is a member already stays as they are, whatever their level. */
+  readonly onlyAdd?: boolean;
 }
 
 /**
@@ -61,6 +63,9 @@ export interface MembershipChange {
  *    The kit lets equal levels change each other; a chat does not.
  * 3. The chat keeps an Admin: its last Admin member cannot be removed,
  *    demoted or leave (`CONFLICT`).
+ *
+ * A change that only adds (`onlyAdd`) does nothing to a member, so rules 2
+ * and 3 don't ask about one.
  *
  * Reads inside the change's transaction; answers the member's level before
  * the change (`null` for none).
@@ -89,6 +94,7 @@ async function checkChange(
     if (own === null || (level !== null && !meetsLevel(own, level))) {
       throw new QuickdrawError("FORBIDDEN", "Nobody may give a level above their own on a chat");
     }
+    if (change.onlyAdd === true) return before;
     if (before !== null && own !== "Admin" && meetsLevel(before, own)) {
       throw new QuickdrawError(
         "FORBIDDEN",
@@ -186,7 +192,7 @@ export async function deleteChatRows(
  * (`checkChange`), in a SERIALIZABLE transaction: two changes at once
  * cannot both pass the rules (two last Admins leaving together). Answers
  * whether it wrote anything: a member set to the level they hold is left
- * as they are. Removing (or leaving as) a non-member is `NOT_FOUND`, as is
+ * as they are, and so is any member when the change only adds (`onlyAdd`). Removing (or leaving as) a non-member is `NOT_FOUND`, as is
  * inviting an unknown user.
  */
 export async function changeMembership(
@@ -202,7 +208,7 @@ export async function changeMembership(
         if (level === null && before === null) {
           throw new QuickdrawError("NOT_FOUND", "That user is not a member of this chat");
         }
-        if (level === before) return false;
+        if (level === before || (change.onlyAdd === true && before !== null)) return false;
         if (level === null) {
           await removeMember(tx, chatId, userId);
         } else if (before === null) {

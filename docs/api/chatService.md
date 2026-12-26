@@ -153,7 +153,7 @@ Output: `{ id: string }`.
 
 ### `inviteByName`
 
-Adds a user to a chat by their unique name, as inviteUser does; answers { error: "user_not_found" } when nobody has it.
+Adds a user to a chat by their unique name, never above the caller's own level; answers { error: "user_not_found" } when nobody has it, and { error: "already_member" } for a member, whose level stays as it is.
 
 A mutation.
 
@@ -170,7 +170,7 @@ Input:
 | `userName` | `string`                          | at least 1 character |
 | `level`    | `"Read" \| "Moderate" \| "Admin"` |                      |
 
-Output: `{ id: string } | { error: "user_not_found" }`.
+Output: `{ id: string } | { error: "user_not_found" | "already_member" }`.
 
 ### `removeUser`
 
