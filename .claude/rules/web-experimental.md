@@ -32,13 +32,15 @@ standard one in `apps/web`. Both have the same server, session and live data.
 
 ## quickdraw-ui
 
-- **Pinned:** `package.json` names one commit of its repository. For a newer
-  one, change the commit in that line and run `bun install`. `bun add` writes
-  a second line beside it.
+- **Pinned:** `package.json` names one commit of its repository.
+  `bun run --cwd apps/web-experimental ui:update` takes the newest one, checks
+  the types and opens each page of the lab in a real browser. Then have a look
+  at `/experimental/lab` yourself.
 - **From disk:** with `QUICKDRAW_UI=../quickdraw-ui` in `.env.local`,
   `bun run dev` links that folder instead, and a change there is on the page
   after a reload. Its types count too: when they are red, the folder may be
   half-finished. `bun install` brings the commit back, and a build takes
   nothing else.
-- **The lab** (`/experimental/lab`) is quickdraw-ui's own `demo/` folder:
-  every `index.html` with the `main.ts` beside it.
+- **The lab** (`/experimental/lab`) is quickdraw-ui's own `demo/` folder: each
+  `index.html` with the `main.ts` beside it. `scripts/build.ts` finds them, and
+  gives each page its way back to the app. `demo/box/` is `/experimental/lab/box`.

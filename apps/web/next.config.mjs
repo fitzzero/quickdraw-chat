@@ -106,10 +106,12 @@ const nextConfig = {
   typescript: { tsconfigPath: "tsconfig.build.json" },
   // ── quickdraw-experimental:start ──
   // The experimental app (apps/web-experimental) is static files in
-  // public/experimental. A file there comes before these rules.
+  // public/experimental. A file there comes before the rewrite.
   redirects() {
-    const lab = "/experimental/lab";
-    return Promise.resolve([{ source: lab, destination: `${lab}/index.html`, permanent: false }]);
+    // Each page of the lab is a folder, and asks for its files from there
+    const lab = "/experimental/lab/:page([\\w-]+)*";
+    const file = "/experimental/lab/:page*/index.html";
+    return Promise.resolve([{ source: lab, destination: file, permanent: false }]);
   },
   rewrites() {
     const page = "/experimental/index.html";

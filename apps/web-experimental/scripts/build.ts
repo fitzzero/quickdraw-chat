@@ -43,17 +43,34 @@ function whichUi(): { readonly linked: boolean; readonly name: string } {
 }
 
 /**
+ * The way back to this app, for the lab: its pages are quickdraw-ui's own and
+ * know no app. In a page's header it looks like the lab's buttons (`switch`).
+ */
+const wayBack = `<a class="switch icon" href="/experimental" aria-label="Back to the app"
+  style="display: grid; place-items: center; width: 44px; height: 44px; color: inherit"><span
+  ><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentcolor"
+  stroke-width="1.8" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /></svg
+  ></span></a>`;
+
+function withWayBack(html: string): string {
+  if (html.includes("<header>")) return html.replace("<header>", `$&${wayBack}`);
+  const corner = `<nav style="position: fixed; top: 0; left: 0">${wayBack}</nav>`;
+  return html.replace("<body>", `$&${corner}`);
+}
+
+/**
  * A page asks for its script and style as they are now: `app.js?v=<time>`. The
  * files keep their names, and a CDN may let a browser hold on to one for minutes
  * after a deploy, whatever its header says.
  */
-const fresh: Plugin = {
-  name: "fresh",
+const pages: Plugin = {
+  name: "pages",
   setup(bundle) {
-    bundle.onLoad({ filter: /\.html$/ }, ({ path }) => ({
-      contents: readFileSync(path, "utf8").replace(/\.(?:css|js)(?=")/g, `$&?v=${Date.now()}`),
-      loader: "copy",
-    }));
+    bundle.onLoad({ filter: /\.html$/ }, ({ path }) => {
+      const html = readFileSync(path, "utf8").replace(/\.(?:css|js)(?=")/g, `$&?v=${Date.now()}`);
+      const isOurs = path === resolve("index.html");
+      return { contents: isOurs ? html : withWayBack(html), loader: "copy" };
+    });
   },
 };
 
@@ -103,7 +120,7 @@ const options: BuildOptions = {
   target: "es2022",
   define: { API_URL: JSON.stringify(api) },
   logLevel: "warning",
-  plugins: [fresh, check],
+  plugins: [pages, check],
 };
 
 rmSync(out, { recursive: true, force: true });

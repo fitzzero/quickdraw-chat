@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node scripts/build.ts --watch",
     "bundle": "node scripts/build.ts",
+    "ui:update": "node scripts/update-ui.ts && bun run typecheck && bun run --cwd ../.. test:browser -g 'the lab shows'",
     "lint": "oxlint --type-aware -c ../../.oxlintrc.json .",
     "lint:fix": "oxlint --type-aware --fix -c ../../.oxlintrc.json .",
     "typecheck": "tsgo --noEmit",
@@ -14,7 +15,7 @@
   },
   "dependencies": {
     "@fitzzero/quickdraw-core": "^5.3.0",
-    "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/c02e6a5f4e2397bb457d598ad208fe29ded596e9.tar.gz",
+    "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/a94bc1f01e64ecd16e1d0f59580b5c3c84938b70.tar.gz",
     "@project/shared": "workspace:*",
     "socket.io-client": "^4.8.0"
   },
