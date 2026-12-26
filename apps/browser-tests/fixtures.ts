@@ -8,6 +8,25 @@ import { test as base, expect, type BrowserContext, type Page } from "playwright
 import type { AccessLevel } from "@project/shared";
 import type { BrowserServer } from "../api/src/__tests__/utils/browser-server.js";
 import { API_URL, STANDARD, webUrl, type App, type AppPage } from "./apps.js";
+// ── quickdraw-experimental:start ──
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+
+/** quickdraw-ui comes as TypeScript, which Node reads anywhere but inside `node_modules`. */
+async function readQuickdrawUi(): Promise<void> {
+  const { default: ts } = await import("typescript");
+  const compilerOptions = { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext };
+  registerHooks({
+    load: (url, context, next) => {
+      if (!/\/@fitzzero\/quickdraw-ui\/.+\.ts$/.test(url)) return next(url, context);
+      const { outputText } = ts.transpileModule(readFileSync(new URL(url), "utf8"), {
+        compilerOptions,
+      });
+      return { format: "module", source: outputText, shortCircuit: true };
+    },
+  });
+}
+// ── quickdraw-experimental:end ──
 
 /** The demo's people. Their rights: packages/db/src/demo.ts. */
 const PEOPLE = ["admin", "moderator", "user"] as const;
@@ -68,6 +87,9 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
         SERVICE_DEFAULT_ACCESS: "userService:Read",
         JWT_SECRET: "test-jwt-secret-of-at-least-32-characters",
       });
+      // ── quickdraw-experimental:start ──
+      await readQuickdrawUi();
+      // ── quickdraw-experimental:end ──
       const { BrowserServer } = await import("../api/src/__tests__/utils/browser-server.js");
       const api = await BrowserServer.open({ webUrl: webUrl(), apiUrl: API_URL });
       await use(api);

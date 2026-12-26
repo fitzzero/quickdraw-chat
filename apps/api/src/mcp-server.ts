@@ -57,6 +57,11 @@ const notServed = new Set<string>([
   // .claude/rules/api-conventions.md.
   "gameService",
   // ── quickdraw-game:end ──
+  // ── quickdraw-experimental:start ──
+  // boardService: a board that somebody draws on lives in the API's memory, and
+  // this process would write past it
+  "boardService",
+  // ── quickdraw-experimental:end ──
 ]);
 const mcpServices = services.filter((service) => !notServed.has(service.name));
 

@@ -6,4 +6,8 @@ export default defineConfig({
   dts: true,
   clean: true,
   sourcemap: true,
+  // ── quickdraw-experimental:start ──
+  // It comes as TypeScript, which Node refuses inside node_modules
+  noExternal: ["@fitzzero/quickdraw-ui"],
+  // ── quickdraw-experimental:end ──
 });

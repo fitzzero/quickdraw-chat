@@ -46,6 +46,9 @@ model User {
   // ── quickdraw-game:start ──
   gameScores    GameScore[]
   // ── quickdraw-game:end ──
+  // ── quickdraw-experimental:start ──
+  boards        Board[]
+  // ── quickdraw-experimental:end ──
 
   @@map("users")
 }
@@ -210,6 +213,42 @@ model Document {
   @@index([ownerId])
   @@map("documents")
 }
+
+// ── quickdraw-experimental:start ──
+// ============================================================================
+// Board Models
+// ============================================================================
+
+// One drawing that people and agents change together. While somebody is at a
+// board, the API's memory holds it and this row follows a second or a few
+// later (apps/api/src/services/board/open-board.ts), so nothing else may write the
+// three columns of the drawing. Who may do what is in `acl`, as on Document.
+
+model Board {
+  id        String   @id @default(cuid())
+  title     String
+  ownerId   String   @map("owner_id")
+  acl       Json?
+
+  // The drawing as quickdraw-ui's short text: one line is one box
+  drawing   String   @default("")
+  // The rest of what quickdraw-ui starts a board from, whatever is in it: where
+  // the pages lie, the remarks, what a page that comes back has missed. JSON as
+  // text, since the database's own kind refuses letters that a remark may have
+  beside    String   @default("{}")
+  // The number of its last stroke
+  n         Int      @default(0)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@map("boards")
+}
+// ── quickdraw-experimental:end ──
 
 // ============================================================================
 // Push Subscriptions - Web Push (PWA)

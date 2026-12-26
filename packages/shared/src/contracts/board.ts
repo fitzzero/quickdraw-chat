@@ -1,0 +1,184 @@
+// The contract of boardService: drawings of an app that people and agents
+// change together, live. What is in a stroke, a hand or a drawing, only
+// quickdraw-ui says (`@fitzzero/quickdraw-ui/board`). Here they have its types
+// and a limit. Who may do what is decided as for documents, by one policy on
+// the service (`jsonAcl("acl", { owner: "ownerId" })`).
+
+import { admin, crud, defineContract, mutation, sharing } from "@fitzzero/quickdraw-core";
+import type { Hand, Sent, Start, Stroke, Who } from "@fitzzero/quickdraw-ui/board";
+import { z } from "zod";
+import { aceSchema, isoDateSchema } from "./helpers.js";
+
+/** The most changes in one stroke. */
+const MOST_CHANGES = 500;
+/** The most letters in one stroke, as JSON. */
+const LONGEST_STROKE = 100_000;
+/** The same for a hand, which is sent up to 20 times a second. */
+const LONGEST_HAND = 10_000;
+
+const ROOM = "board:";
+
+/** The app room of a board: the sockets of the pages that entered it. */
+export function boardRoom(id: string): string {
+  return `${ROOM}${id}`;
+}
+
+/** The board whose room this is, or undefined for any other room. */
+export function boardOfRoom(room: string): string | undefined {
+  return room.startsWith(ROOM) ? room.slice(ROOM.length) : undefined;
+}
+
+const titleSchema = z.string().min(1).max(200);
+
+/**
+ * A board's row, without what is drawn on it: a drawing never travels with a
+ * list or a title, only on the `strokes` stream. Its owner holds Admin, and
+ * `acl` lists everyone else it is shared with (`[{ userId, level }]`).
+ */
+const boardSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  ownerId: z.string(),
+  acl: z.array(aceSchema).nullable(),
+  createdAt: isoDateSchema,
+  /** When it was drawn on last, a few seconds late, or its row changed. */
+  updatedAt: isoDateSchema,
+});
+
+const whoSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  isAgent: z.literal(true).optional(),
+}) satisfies z.ZodType<Who>;
+
+/** The name of an open page, which it gives itself. No two pages at a board have the same one. */
+const pageSchema = z.string().min(1).max(100);
+
+/** What a hand does in one go, on its way to the server. */
+const sentSchema: z.ZodType<Sent, Sent> = z
+  .looseObject({
+    id: z.string(),
+    page: pageSchema,
+    at: z.number(),
+    changes: z.array(z.any()).max(MOST_CHANGES),
+    beside: z.any().optional(),
+    undoes: z.string().optional(),
+  })
+  .refine((sent) => JSON.stringify(sent).length <= LONGEST_STROKE, {
+    error: `A stroke has at most ${LONGEST_STROKE} letters: send it in parts`,
+  });
+
+/** The same for everybody, in the server's order and as it was done. */
+const strokeSchema: z.ZodType<Stroke, Stroke> = z.looseObject({
+  n: z.number().int(),
+  id: z.string(),
+  page: z.string(),
+  by: whoSchema,
+  changes: z.array(z.any()),
+  beside: z.any().optional(),
+  undoes: z.string().optional(),
+});
+
+/** The whole board. The server reads a stored one with this too, whatever else is in it. */
+export const boardStartSchema: z.ZodType<Start, Start> = z.looseObject({
+  n: z.number().int(),
+  text: z.string(),
+  beside: z.any(),
+});
+
+/** What a hand is doing right now. */
+const handSchema: z.ZodType<Hand, Hand> = z
+  .looseObject({})
+  .refine((hand) => JSON.stringify(hand).length <= LONGEST_HAND, {
+    error: `A hand has at most ${LONGEST_HAND} letters`,
+  });
+
+const seenHandSchema: z.ZodType<
+  Hand & { by: Who; page: string },
+  Hand & { by: Who; page: string }
+> = z.looseObject({ by: whoSchema, page: z.string() });
+
+export const boardContract = defineContract("boardService", {
+  describe:
+    "Boards: drawings of an app that people and agents change together, live. A board belongs to somebody and is shared like a document: to look (Read), to draw (Moderate), or to share and delete it (Admin).",
+  entity: boardSchema,
+  methods: {
+    // The read/write kit, on the board's row
+    ...crud.contract({
+      entity: boardSchema,
+      get: { describe: "Reads one board's title, owner and access list, not its drawing." },
+      list: { filter: ["ownerId"], sort: ["updatedAt", "title", "createdAt"] },
+      create: {
+        input: z.object({ title: titleSchema }),
+        describe: "Creates an empty board owned by the caller.",
+      },
+      update: {
+        input: z.object({ title: titleSchema.optional() }),
+        describe: "Changes a board's title.",
+      },
+      delete: { describe: "Deletes a board with everything on it. Only a person may." },
+    }),
+    enter: mutation({
+      input: z.object({ id: z.string().min(1), page: pageSchema }),
+      output: z.object({ me: whoSchema, canDraw: z.boolean() }),
+      describe:
+        "Brings a page to a board, over a socket: its strokes are taken and its hand is seen until that socket goes. A page enters on every new connection, before it follows the streams and sends anything, since it may come from another server with strokes that this one has to fetch first. Answers who the caller is to the others there, and whether they may draw. That can change with their level on the board, and entering again tells.",
+    }),
+    stroke: mutation({
+      input: z.object({ id: z.string().min(1), sent: sentSchema }),
+      output: z.object({
+        n: z.number().int().optional(),
+        isTaken: z.literal(true).optional(),
+        wrong: z.array(z.string()),
+      }),
+      describe:
+        "Draws a stroke, for a page that has entered the board on this socket (CONFLICT for any other). Answers the stroke's number in the board's order and what couldn't be done. Without a number, nothing was done. A stroke that is sent again with the same id is answered again, and drawn only once.",
+    }),
+    // The sharing kit, on the access list the policy reads
+    ...sharing.contract({ mode: "acl", methods: ["share", "unshare", "setLevel", "listShares"] }),
+    // The admin screens: every board, for holders of a service-wide Admin
+    // grant, who may change its title and delete it. No adminCreate: a board
+    // needs an owner, which no admin edit writes
+    ...admin.contract({
+      entity: boardSchema,
+      filter: ["ownerId"],
+      sort: ["updatedAt", "title", "createdAt"],
+      editable: ["title"],
+      expose: [
+        "adminList",
+        "adminGet",
+        "adminUpdate",
+        "adminDelete",
+        "adminMeta",
+        "adminSubscribers",
+        "adminReemit",
+      ],
+    }),
+  },
+  streams: {
+    strokes: {
+      describe:
+        "The whole board, then every stroke on it, one number (`n`) after the other. The whole board, an item with a `text`, can also come again in the middle: then it begins anew from there. A stroke can arrive twice, so skip a number that is known already.",
+      item: z.union([boardStartSchema, strokeSchema]),
+      scope: "id",
+      access: { entry: "Read" },
+    },
+    hands: {
+      describe:
+        "What the hands at a board do, the subscriber's own among them. It begins with what every page there did last. A hand with nothing in it but `by` and `page` has gone.",
+      item: seenHandSchema,
+      scope: "id",
+      volatile: true,
+      access: { entry: "Read" },
+    },
+  },
+  channels: {
+    hand: {
+      describe:
+        "What the hand of a page does that has entered the board, 20 times a second at most. Nobody stores it. A box that it types in or carries is its own for the next 4 seconds: others can't move or remove it. Whoever may only look is seen where they point, and holds nothing.",
+      payload: z.object({ id: z.string().min(1), page: pageSchema, hand: handSchema }),
+      ratePerSecond: 30,
+      requires: { room: ({ id }) => boardRoom(id) },
+    },
+  },
+});

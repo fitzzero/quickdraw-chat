@@ -11,6 +11,9 @@ import { userContract } from "./user.js";
 import { definitionContract } from "./definition.js";
 import { gameContract, worldSnapshotSchema } from "./game.js";
 // ── quickdraw-game:end ──
+// ── quickdraw-experimental:start ──
+import { boardContract } from "./board.js";
+// ── quickdraw-experimental:end ──
 
 export { chatContract, documentContract, messageContract, pushContract, userContract };
 // The push subscription's payload, which the service worker's REST renewal
@@ -21,6 +24,11 @@ export { accessLevelSchema, pushSubscriptionSchema } from "./helpers.js";
 // The schema of what a world stream item decodes to (SnapshotDecoder)
 export { definitionContract, gameContract, worldSnapshotSchema };
 // ── quickdraw-game:end ──
+// ── quickdraw-experimental:start ──
+export { boardContract };
+// What a stored board is read with, and the app room of the pages at one
+export { boardOfRoom, boardRoom, boardStartSchema } from "./board.js";
+// ── quickdraw-experimental:end ──
 
 export const contracts = {
   chatService: chatContract,
@@ -32,4 +40,7 @@ export const contracts = {
   definitionService: definitionContract,
   gameService: gameContract,
   // ── quickdraw-game:end ──
+  // ── quickdraw-experimental:start ──
+  boardService: boardContract,
+  // ── quickdraw-experimental:end ──
 };
