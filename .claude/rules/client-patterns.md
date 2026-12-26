@@ -112,7 +112,11 @@ how the web app uses it.
   are right in the first frame; `useIsMobile()` decides behavior only, since
   the server's HTML always holds its answer for a desk.
 - **Errors** shown to people: `useErrorText()` maps a `QuickdrawError`'s
-  code to a translated message.
+  code to a translated message. A list that failed to load shows
+  `LoadFailed` (`components/feedback/`) in its place, with the read's
+  `refresh` or `refetch` behind its "Try again". Ask for the `error` before
+  saying that there is nothing: a failed `useCollection` hands back an empty
+  list with `isLoading` false.
 
 <!-- ── quickdraw-game:start ── -->
 
