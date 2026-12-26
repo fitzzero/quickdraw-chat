@@ -54,7 +54,8 @@ dispatcher, access checks and tracked writes:
   <!-- ── quickdraw-game:end ── -->
   <!-- ── quickdraw-experimental:start ── -->
   `boardService` is not served there: an open board lives in the API's
-  memory, and the MCP process would write past it.
+  memory, and the MCP process would write past it. Its tools for boards
+  (`board-tools.ts`) call the API instead, with a key (`auth.md`).
   <!-- ── quickdraw-experimental:end ── -->
 
 ## Data goes through services, not REST

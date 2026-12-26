@@ -46,7 +46,11 @@ for (const path of [
   ".claude/rules/web-experimental.md",
   "packages/shared/src/contracts/board.ts",
   "apps/api/src/services/board",
+  "apps/api/src/auth/board-keys.ts",
+  "apps/api/src/board-tools.ts",
+  "apps/api/src/board-tools.test.ts",
   "apps/api/src/__tests__/services/board.int.test.ts",
+  "apps/api/src/__tests__/services/board-agent.int.test.ts",
   "apps/api/src/__tests__/services/__budgets__/board.int.test.ts.json",
   "apps/api/src/__tests__/utils/board-page.ts",
   "apps/api/src/__tests__/utils/line.ts",
@@ -97,11 +101,14 @@ for (const path of ["apps/api/package.json", "packages/shared/package.json"]) {
 }
 // Under CI the snapshot fails for a cell that nobody records any more
 editJson("apps/api/src/__tests__/services/__access__/access-snapshot.int.test.ts.json", (data) => {
-  for (const cells of [data.methods, data.subscriptions, data.collections]) {
-    for (const key of Object.keys(cells ?? {})) {
-      if (key.startsWith("boardService")) delete cells[key];
+  /** The boards' own cells, and the caller with a key for boards in all the others. */
+  const drop = (cells) => {
+    for (const [key, value] of Object.entries(cells ?? {})) {
+      if (key.startsWith("boardService") || key === "boardAgent") delete cells[key];
+      else if (typeof value === "object") drop(value);
     }
-  }
+  };
+  drop(data);
 });
 editJson("apps/web/vercel.json", (data) => {
   data.buildCommand = "next build";
@@ -143,6 +150,9 @@ const WORDS = [
   "boardService",
   "boardContract",
   "createBoards",
+  "board-keys",
+  "board-agent",
+  "boardTools",
 ];
 // A changelog is a historical record, docs/template-chassis.md is about the
 // template itself, and the last two name the workspace and the boards until

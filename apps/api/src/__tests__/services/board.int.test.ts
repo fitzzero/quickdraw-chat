@@ -70,7 +70,7 @@ async function shop() {
 /** A page at a board, and the line it hangs on. */
 async function open(id: string, userId: string, name: string) {
   const line = await Line.open(app.url);
-  const page = new BoardPage(line.url, id, name, user(userId));
+  const page = new BoardPage(line.url, id, name, { principal: user(userId) });
   closing.push(() => {
     page.close();
     line.close();
@@ -644,7 +644,7 @@ describe("who may do what on a board", () => {
       await createTestUser(),
       await createTestUser({ serviceAccess: { boardService: "Admin" } }),
     ];
-    const mayDraw = ["owner", "editor", "admin", "agent"] as const;
+    const mayDraw = ["owner", "editor", "admin", "agent", "key"] as const;
     const mayLook = [...mayDraw, "reader"] as const;
     const everybody = [...mayLook, "stranger", "moderator"] as const;
     const sent: Sent = { id: "s", page: "p", at: 0, changes: [] };
@@ -662,6 +662,8 @@ describe("who may do what on a board", () => {
         // a grant below Admin opens nobody's board
         moderator: { ...user(dan.id), serviceAccess: { boardService: "Moderate" } },
         agent: agent(ada),
+        // an agent that came with a key for boards
+        key: { userId: ada, kind: "board-agent", serviceAccess: {} },
       },
       cases: [
         { method: "get", input: { id }, allow: mayLook },
@@ -670,6 +672,8 @@ describe("who may do what on a board", () => {
         { method: "update", input: { id, title: "Shop 2" }, allow: mayDraw },
         { method: "enter", input: { id, page: "p" }, expect: says(mayLook, "VALIDATION") },
         { method: "stroke", input: { id, sent }, expect: says(mayDraw, "CONFLICT") },
+        { method: "read", input: { id, agent: "a" }, allow: mayLook },
+        { method: "change", input: { id, agent: "a", lines: "add Box" }, allow: mayDraw },
         { method: "listShares", input: { id }, allow: mayLook },
         {
           method: "share",

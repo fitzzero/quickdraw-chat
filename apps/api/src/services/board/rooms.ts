@@ -9,7 +9,7 @@ import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import type { AppPrincipal } from "../../quickdraw.js";
 import { type Db, OpenBoard, readBoard, type Times } from "./open-board.js";
 
-const TIMES: Times = { rest: 1_000, latest: 5_000, open: 10 * 60_000 };
+const TIMES: Times = { rest: 1_000, latest: 5_000, open: 10 * 60_000, visit: 60_000 };
 /** How many times longer somebody waits than their last stroke kept the server busy. */
 const WAITS = 10;
 
@@ -67,18 +67,20 @@ class Boards {
    * hundreds of changes on a big page can take a second, and the server does
    * nothing else meanwhile. So whoever draws gets a tenth of its time at most,
    * and waits for the next stroke. It goes by person, since anybody can enter
-   * under a new page name, and an agent has a turn of its own.
+   * under a new page name, and an agent has a turn of its own. `draw` hears
+   * whether it had to wait, since much can change meanwhile.
    */
   public async inTurn<Answer>(
     { principal, signal }: { principal: AppPrincipal; signal: AbortSignal },
-    draw: () => Answer,
+    draw: (hasWaited: boolean) => Answer | Promise<Answer>,
   ): Promise<Answer> {
-    const who = `${principal.kind ?? ""}:${principal.userId}`;
+    const who = `${principal.kind}:${principal.userId}`;
     const left = (): number => (this.waiting.get(who) ?? 0) - performance.now();
+    const hasWaited = left() > 0;
     for (let wait = left(); wait > 0; wait = left()) await pause(wait, undefined, { signal });
     const from = performance.now();
     try {
-      return draw();
+      return await draw(hasWaited);
     } finally {
       const now = performance.now();
       this.waiting.set(who, now + WAITS * (now - from));

@@ -15,13 +15,16 @@
  *   from the other server.
  */
 
+import { randomUUID } from "node:crypto";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
+import { change } from "@fitzzero/quickdraw-ui/bones";
 import { type Hand, Room, type Sent, type Start, type Who } from "@fitzzero/quickdraw-ui/board";
 import { boardContract, boardStartSchema } from "@project/shared";
 import type { db as appDb } from "../../db.js";
 import { qd } from "../../quickdraw.js";
 import { createServiceLogger, errorMeta } from "../../utils/logger.js";
 import { again } from "./again.js";
+import { answerOf, lookAt } from "./agent.js";
 
 export type Db = typeof appDb;
 
@@ -33,13 +36,21 @@ export interface Times {
   readonly latest: number;
   /** A board stays open for so long when nobody is there: whoever comes back can still undo. */
   readonly open: number;
+  /** An agent is still seen at a board for so long after its last call. */
+  readonly visit: number;
 }
 
-/** A page at a board: one open tab, on one connection. */
+/** A page at a board: one open tab on one connection, or an agent, which has none. */
 interface Page {
-  readonly socketId: string;
+  readonly socketId: string | undefined;
   readonly who: Who;
   readonly canDraw: boolean;
+}
+
+/** What an agent reads, and up to which stroke it has seen the board with that. */
+interface Seen {
+  readonly n: number;
+  readonly says: string;
 }
 
 /** What a stroke came to. */
@@ -98,6 +109,8 @@ export class OpenBoard {
   private room: Room;
   /** By the name that a page gives itself: its strokes, its hand and its undo go by it. */
   private readonly pages = new Map<string, Page & { readonly hand: Hand }>();
+  /** When each agent will have gone, unless it calls again. */
+  private readonly visits = new Map<string, ReturnType<typeof setTimeout>>();
   /** The last stroke that the row has. */
   private kept: number;
   /** The board as it was written down last, for the row or for a page that came. */
@@ -135,30 +148,83 @@ export class OpenBoard {
   }
 
   /** A page comes, or comes back on a new connection. */
-  public enter(name: string, page: Page): void {
+  public enter(name: string, page: Page & { readonly socketId: string }): void {
     const there = this.pages.get(name);
     if (there !== undefined && there.who.id !== page.who.id) {
       throw new QuickdrawError("CONFLICT", "Somebody else's page at this board has that name");
     }
     // One page for each connection, so nobody can fill the board with hands
-    if (there?.socketId !== page.socketId) this.forget(page.socketId);
+    if (there?.socketId !== page.socketId) this.forget(this.pageOf(page.socketId));
     this.show(name, page, { does: "looks" });
   }
 
   /** A connection ends, or loses its rights. The board is stored when nobody is left. */
   public async leave(socketId: string): Promise<void> {
-    this.forget(socketId);
+    await this.goes(this.pageOf(socketId));
+  }
+
+  private async goes(name: string | undefined): Promise<void> {
+    this.forget(name);
     this.used = Date.now();
     if (this.pages.size === 0) await this.store();
   }
 
-  /** The page of a connection lets go of what it holds, and the others hear that it has gone. */
-  private forget(socketId: string): void {
-    const [name, page] = [...this.pages].find(([, one]) => one.socketId === socketId) ?? [];
-    if (name === undefined || page === undefined) return;
+  private pageOf(socketId: string): string | undefined {
+    return [...this.pages].find(([, page]) => page.socketId === socketId)?.[0];
+  }
+
+  /** A page lets go of what it holds, and the others hear that it has gone. */
+  private forget(name = ""): void {
+    const page = this.pages.get(name);
+    if (page === undefined) return;
     this.pages.delete(name);
     this.room.leave(name);
     hands.push(this.id, { by: page.who, page: name });
+  }
+
+  /** An agent calls. The others see it for a while, because it has no connection that ends. */
+  private visit(name: string, who: Who, does: Hand["does"]): void {
+    clearTimeout(this.visits.get(name));
+    const gone = setTimeout(() => {
+      this.visits.delete(name);
+      void this.goes(name);
+    }, this.times.visit);
+    this.visits.set(name, gone.unref());
+    this.show(name, { socketId: undefined, who, canDraw: true }, { does });
+  }
+
+  /** What an agent sees when it looks: all of the board, or one page of its drawing. */
+  public read(name: string, who: Who, title: string, page?: string): Seen {
+    this.visit(name, who, "looks");
+    const others = [...this.pages].flatMap(([other, { hand, who: by }]) =>
+      other === name ? [] : [{ ...hand, by }],
+    );
+    return { n: this.room.n, says: lookAt(this.room, title, others, page) };
+  }
+
+  /** Draws what an agent's lines say, on the drawing that it saw at stroke `at`. */
+  public say(name: string, who: Who, lines: string, at = this.room.n): Seen {
+    this.visit(name, who, "draws");
+    const seen = this.room.treeAt(at);
+    if (seen === undefined) {
+      const why =
+        "Nothing was done. Too much has changed since you looked last: read the board again";
+      return { n: this.room.n, says: why };
+    }
+    const { did, wrong } = change(seen, lines);
+    const before = this.room.n;
+    const answer = this.take(
+      { id: randomUUID(), page: name, at, changes: did.map(({ done }) => done) },
+      who,
+    );
+    const [mine] = this.room.since(before);
+    const news = this.room.since(at, name).filter(({ stroke }) => stroke.n <= before);
+    const says = answerOf(
+      mine?.did.map((one) => one.says) ?? [],
+      [...wrong.map(({ line, what }) => `line ${String(line)}: ${what}`), ...answer.wrong],
+      news,
+    );
+    return { n: this.room.n, says };
   }
 
   /** Somebody's level on the board has changed. Whoever may not draw any more holds nothing. */
@@ -187,11 +253,15 @@ export class OpenBoard {
   public draw(socketId: string | undefined, sent: Sent): Answer {
     const page = this.pages.get(sent.page);
     // Its level let this stroke in. If the page may only look, the level has changed meanwhile, and
-    // entering again asks for it
-    if (page?.socketId !== socketId || page?.canDraw !== true) notEntered();
+    // entering again asks for it. An agent's strokes come by `say`, never without a connection
+    if (socketId === undefined || page?.socketId !== socketId || !page.canDraw) notEntered();
+    return this.take(sent, page.who);
+  }
+
+  private take(sent: Sent, who: Who): Answer {
     if (this.size > MOST_LETTERS) return { wrong: ["This board is full. Begin a new one."] };
     const before = this.room.n;
-    const { stroke, isTaken, wrong } = this.room.take(sent, page.who, Date.now());
+    const { stroke, isTaken, wrong } = this.room.take(sent, who, Date.now());
     if (stroke !== undefined && stroke.n > before) {
       strokes.push(this.id, stroke);
       this.used = Date.now();

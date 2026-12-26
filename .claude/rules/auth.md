@@ -98,6 +98,23 @@ each request to Discord ends after 10 seconds (the sign-in then answers 401).
 
 <!-- ── quickdraw-game:end ── -->
 
+<!-- ── quickdraw-experimental:start ── -->
+
+## Keys for boards
+
+An agent draws on boards with a key (`auth/board-keys.ts`), and that's no
+sign-in. `POST /agents/boardService/{method}` is a second `createHttpRouter` on the
+server's dispatcher, whose `authenticate` knows keys and nothing else. Never wrap
+`socketAuth` for something like this: core knows its function, and only that one
+gets the session cookie on `/qd`.
+
+A key is `board_` and a JWT over a row in `sessions` with the provider `board-key`,
+signed with a secret made from `JWT_SECRET`. The MCP server takes the last one
+again (`boardKeyFor`), because every session of an agent starts one. What it may do
+is in `security.md`.
+
+<!-- ── quickdraw-experimental:end ── -->
+
 ## REST routes
 
 An app route that needs a signed-in user takes
