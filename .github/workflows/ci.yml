@@ -16,9 +16,13 @@ jobs:
   # positives) on every run, and the dependency audit (scripts/audit.mjs, see
   # .claude/rules/security.md) on a pull request. One into main, a release,
   # fails on every open advisory; any other only on the advisories it adds. A
-  # push has nothing left to answer for, and advisories.yml checks dev daily.
+  # run started by hand or by quickdraw-upgrade.yml, whose pull requests start
+  # no CI by themselves, counts as one into dev, unless it is on dev or main.
+  # A push has nothing left to answer for, and advisories.yml checks dev daily.
   security:
     runs-on: ubuntu-latest
+    env:
+      AUDIT: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main') }}
     steps:
       - uses: actions/checkout@v6
 
@@ -32,22 +36,27 @@ jobs:
 
       # No install: the audit reads bun.lock and package.json alone
       - uses: oven-sh/setup-bun@v2
-        if: github.event_name == 'pull_request'
+        if: env.AUDIT == 'true'
         with:
           bun-version-file: package.json
 
       - uses: actions/setup-node@v6
-        if: github.event_name == 'pull_request'
+        if: env.AUDIT == 'true'
         with:
           node-version-file: ".nvmrc"
 
-      # The checkout is the merge of the pull request into its base, so its
-      # first parent is the base it was merged with: unlike the base branch's
-      # tip, it stays the right one when an old run is started again
+      # On a pull request the checkout is its merge into the base, so its first
+      # parent is the base it was merged with: unlike the base branch's tip, it
+      # stays the right one when an old run is started again. A started run
+      # checks out the branch itself, whose base is where it left dev.
       - name: Dependency audit
-        if: github.event_name == 'pull_request'
+        if: env.AUDIT == 'true'
         run: |
-          if [ "$GITHUB_BASE_REF" = main ]; then
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            git fetch --unshallow origin "$GITHUB_SHA" +refs/heads/dev:refs/remotes/origin/dev
+            base=$(git merge-base origin/dev "$GITHUB_SHA")
+            bun run audit --new-since "$base"
+          elif [ "$GITHUB_BASE_REF" = main ]; then
             bun run audit
           else
             git fetch --depth=2 origin "$GITHUB_SHA"

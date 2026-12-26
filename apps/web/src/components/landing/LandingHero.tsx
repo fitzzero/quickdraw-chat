@@ -72,7 +72,7 @@ export function LandingHero(): React.ReactElement {
         sx={{ position: "relative", textAlign: "center", px: 3, pointerEvents: "none" }}
       >
         <Box sx={{ ...entrance(0), filter: "drop-shadow(0 0 24px rgba(124,77,255,0.55))" }}>
-          <Image src="/logo.png" alt="" width={104} height={104} priority />
+          <Image src="/logo.png" alt="" width={104} height={104} preload />
         </Box>
 
         <Typography

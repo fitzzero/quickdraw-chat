@@ -10,5 +10,5 @@ export interface LogoProps {
 export function Logo({ size = 32 }: LogoProps): React.ReactElement {
   // unoptimized: the source is a small pre-sized PNG; skipping the optimizer
   // keeps it dependency-free on self-hosted deploys
-  return <Image src="/logo.png" alt="" width={size} height={size} priority unoptimized />;
+  return <Image src="/logo.png" alt="" width={size} height={size} preload unoptimized />;
 }
