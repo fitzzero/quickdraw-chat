@@ -407,13 +407,12 @@ jobs:
         run: cd packages/shared && bun run test
       # ── quickdraw-game:end ──
 
-  # ── quickdraw-game:start ──
-  # The game client in two real browser pages against the bench server: a
-  # whole session through an API restart, then a party (check:web,
-  # apps/api/src/bench/web-session.ts). PGlite, no database service.
-  check-web:
+  # The web apps in a real browser, page by page, as people use them
+  # (apps/browser-tests): every worker has a server and a database of its own,
+  # in memory. No database service.
+  browser-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     env:
       DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
     steps:
@@ -440,22 +439,23 @@ jobs:
 
       - run: bun install --frozen-lockfile --ignore-scripts
 
-      - name: Generate Prisma client
-        run: bun run db:generate
-
-      - name: Cache Playwright's Chromium
+      - name: Cache Playwright's browser
         uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          key: playwright-shell-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
-      # Through the API package's own script: `bunx playwright` at the root
-      # fetches another playwright from npm and installs the browsers of a
-      # revision the session's playwright does not look for
-      - run: bun run --cwd apps/api playwright:install -- --with-deps
+      # Through the package's own script: `bunx playwright` at the root fetches
+      # another playwright from npm, and the browser of another revision
+      - run: bun run --cwd apps/browser-tests playwright:install -- --with-deps
 
-      - run: bun run check:web
-        env:
-          # the sign-in routes refuse a secret under 32 characters
-          JWT_SECRET: test-jwt-secret-of-at-least-32-characters
-  # ── quickdraw-game:end ──
+      - run: bun run test:browser
+
+      # each failed test: the page as text, and a trace to step through
+      - name: Keep what a failed test saw
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-tests
+          path: apps/browser-tests/test-results
+          retention-days: 7

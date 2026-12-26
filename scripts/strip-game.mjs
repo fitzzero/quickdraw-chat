@@ -63,6 +63,8 @@ const DELETE_PATHS = [
   "packages/bench",
   "apps/api/src/bench",
   "apps/bench-web",
+  "apps/browser-tests/game",
+  "apps/browser-tests/tests/game.spec.ts",
   "bench-baselines",
   "bench-results",
   "docs/netcode-bench.md",
@@ -232,17 +234,17 @@ editJson("package.json", (data) => {
   delete data.scripts?.["bench:compare"];
   delete data.scripts?.["bench:play"];
   delete data.scripts?.["bench:web"];
-  delete data.scripts?.["check:web"];
 });
 
 editJson("apps/api/package.json", (data) => {
   delete data.scripts?.["bench:netcode"];
   delete data.scripts?.["bench:server"];
-  delete data.scripts?.["check:web"];
   delete data.dependencies?.["@project/bench"];
-  // check:web drove browsers with it
-  delete data.scripts?.["playwright:install"];
-  delete data.devDependencies?.playwright;
+});
+
+editJson("apps/browser-tests/package.json", (data) => {
+  // the game's session compares with the bench's record of the world
+  delete data.devDependencies["@project/bench"];
 });
 
 // The shared package's tests are the game's (packages/shared/src/game):
@@ -342,7 +344,6 @@ const DELETED_PACKAGES = DELETE_PATHS.filter((path) => /^(apps|packages)\/[^/]+$
 const LEFTOVER_PATTERN = [
   ...DELETED_PACKAGES,
   ...DELETED_PACKAGES.map((path) => `@project/${basename(path)}`),
-  "check:web",
   "quickdraw-game",
   "gameService",
   "definitionService",

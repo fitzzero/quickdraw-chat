@@ -2,10 +2,8 @@
 **/node_modules
 **/dist
 **/.next
-# ── quickdraw-game:start ──
-# check:web's second dev server (NEXT_DIST_DIR=.next-check)
+# the browser tests' build of the web app (NEXT_DIST_DIR=.next-browser)
 **/.next-*
-# ── quickdraw-game:end ──
 **/.turbo
 **/coverage
 packages/db/prisma/generated

@@ -231,6 +231,7 @@ vs configured, plus a minimal shape illustration of the workflow.
 │   │       ├── services/     # One directory per service (qd.defineService)
 │   │       ├── auth/         # The auth routes kit's wiring: providers, sessions, grants
 │   │       └── __tests__/    # Integration tests, factories, budgets
+│   ├── browser-tests/    # The web apps in a real browser, page by page (Playwright)
 <!-- ── quickdraw-game:start ── -->
 │   ├── bench-web/        # The netcode bench's browser tier, and bench:play
 <!-- ── quickdraw-game:end ── -->
@@ -317,8 +318,8 @@ DB-driven tunables editable in the admin UI, and a Discord Activity entry at
   bench's bots call them identically; only tick-rate traffic uses the
   realtime kit's channel and stream. The pre-game dialog is the showcase:
   React drives the world the client renders, through the same typed API.
-- `bun run check:web` runs two real browser pages of the client in one
-  world, through an API restart, then in a party a Node client hosts.
+- The browser tests (`bun run test:browser`) play it in two real pages: one
+  world, through an API restart, then a party a Node client hosts.
 - **Not building a game?** `./scripts/init-fork.sh <name> --without-game`
 removes all of it (or run `node scripts/strip-game.mjs` standalone).
 <!-- ── quickdraw-game:end ── -->
@@ -356,6 +357,7 @@ bun run knip          # Unused files, exports and dependencies (knip.json)
 bun run test          # All tests (unit + integration)
 bun run test:unit     # Unit tests only (no database)
 bun run test:int      # Integration tests (PGlite locally, PostgreSQL when TEST_DATABASE_URL is set)
+bun run test:browser  # Every page in a real browser, on a desk and a phone
 bun run test:coverage # With coverage
 
 # API reference

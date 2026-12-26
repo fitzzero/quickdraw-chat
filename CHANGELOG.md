@@ -1,5 +1,37 @@
 # Changelog
 
+## Every page in a real browser (2026-12-26)
+
+No migration. A fork takes `apps/browser-tests/` with the server it starts
+(`apps/api/src/__tests__/utils/browser-server.ts`), the demo's rows
+(`packages/db/src/demo.ts`), the lint rule `project/by-role-and-name` and the CI
+job `browser-tests`, then changes the tests with its pages.
+
+### Added
+
+- **`bun run test:browser`:** 41 tests use every page the way people do, on a
+  desk and on a phone, in Chromium. They sign in, write to each other, get
+  refused, lose the connection and look after the admin tables. Each worker has
+  the real server and a database in memory, so nothing else is needed.
+- **The same tests judge the experimental app.** A page it doesn't have counts as
+  "not built". Once it's in the list (`apps/browser-tests/apps.ts`), its tests
+  have to pass.
+
+### Changed
+
+- **`check:web` is gone.** Its session of the game is one of the browser tests
+  (`bun run test:browser -- -g "whole session"`), and the CI job `check-web` is
+  now `browser-tests`, in every app and not only in those with the game.
+- **`bun run --cwd apps/api playwright:install` moved** to `apps/browser-tests`,
+  and for `bench:web` to `apps/bench-web`.
+
+### Fixed
+
+- **A chat stays where somebody reads older messages, also when the newest one is
+  deleted.** It jumped to its end when the message before that one was their own.
+- **An address that no page has** no longer shows "\_not-found" in the top bar for
+  a moment. The bar is empty there.
+
 ## A second web app, drawn by quickdraw-ui (2026-12-26)
 
 No migration. An app that was made from the template before needs none of this.

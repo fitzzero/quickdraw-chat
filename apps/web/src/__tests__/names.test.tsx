@@ -30,6 +30,7 @@ vi.mock("../lib/quickdraw", () => ({ qd: mock }));
 const route = vi.hoisted(() => ({ pathname: "/" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => route.pathname,
+  useSelectedLayoutSegments: () => [],
   useRouter: () => ({ push: vi.fn() }),
 }));
 

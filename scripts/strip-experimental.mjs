@@ -79,9 +79,11 @@ editJson("apps/web/src/messages/en.json", (data) => {
   delete data.Common.openExperimental;
 });
 editJson("turbo.json", (data) => {
-  const build = data.tasks["@project/web#build"];
-  for (const key of ["inputs", "outputs"]) {
-    build[key] = build[key].filter((glob) => !glob.includes("public/experimental"));
+  for (const name of ["@project/web#build", "@project/web#build:browser"]) {
+    const build = data.tasks[name];
+    for (const key of ["inputs", "outputs"]) {
+      build[key] = build[key].filter((glob) => !glob.includes("public/experimental"));
+    }
   }
 });
 editJson("knip.json", (data) => {

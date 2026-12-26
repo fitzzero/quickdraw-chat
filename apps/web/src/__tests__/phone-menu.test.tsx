@@ -18,7 +18,10 @@ const { qd: mock } = await vi.hoisted(async () => {
   return { qd: createMockClient(shared.contracts, { userId: "user-ada" }) };
 });
 vi.mock("../lib/quickdraw", () => ({ qd: mock }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useSelectedLayoutSegments: () => [],
+}));
 // A link that leads nowhere: jsdom can't change the page
 vi.mock("next/link", () => ({
   default: ({ onClick, ...link }: React.ComponentProps<"a">) =>

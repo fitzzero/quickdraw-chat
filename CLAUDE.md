@@ -19,6 +19,7 @@ starting point for new projects (`scripts/init-fork.sh`).
 quickdraw-chat/
 ├── apps/
 │   ├── api/          # Express + quickdraw server (Socket.IO, HTTP, MCP)
+│   ├── browser-tests/ # The web apps in a real browser, page by page (Playwright)
 <!-- ── quickdraw-game:start ── -->
 │   ├── bench-web/    # The netcode bench's browser tier, and bench:play
 <!-- ── quickdraw-game:end ── -->
@@ -53,6 +54,7 @@ bun run build         # Build all packages
 bun run test          # All tests (unit + integration)
 bun run test:unit     # Unit tests only (no database)
 bun run test:int      # Integration tests (PGlite locally, PostgreSQL in CI)
+bun run test:browser  # Every page in a real browser, on a desk and a phone (-- -g "a test's name" for one)
 bun run lint          # Lint all packages (oxlint on @fitzzero/quickdraw-lint's template config, with type information, see .claude/rules/linting.md)
 bun run typecheck     # Type-check all packages (tsgo)
 bun run check         # formatting, skill links, lint and typecheck
@@ -81,7 +83,6 @@ bun run bench:netcode -- --all --runs 3    # full sweep, median-of-3
 bun run bench:compare <baseline> <candidate>
 bun run bench:web                          # the browser tier on a desk: frame-time tails, long tasks, geometry builds, both GPU backends
 bun run bench:play -- --url <game url>     # a guest session on a deployed instance, judged the same way
-bun run check:web     # two browser pages of the game client in one world, through an API restart, then a party
 # ── quickdraw-game:end ──
 ```
 

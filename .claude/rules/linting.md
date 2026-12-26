@@ -29,7 +29,8 @@ and `eslint-plugin-project/`), in two layers:
    <!-- ── quickdraw-game:start ── -->
    (the netcode bench drives raw sockets and prints, on purpose)
    <!-- ── quickdraw-game:end ── -->
-   and the local `project` plugin (`eslint-plugin-project/`, no rules yet).
+   and the local `project` plugin (`eslint-plugin-project/`), whose one rule,
+   `by-role-and-name`, holds for the browser tests.
    `quickdraw/require-describe` is raised from the base's warning to an
    error, so a contract member without a `describe` fails lint;
    `import/no-cycle` and `import/no-duplicates` are raised from the base's

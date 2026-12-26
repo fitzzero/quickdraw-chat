@@ -1,0 +1,237 @@
+/**
+ * The API for one worker of the browser tests (apps/browser-tests): every
+ * service and the sign-in routes, put together as index.ts does it, over a
+ * database of the worker's own (PGlite, in the test's process). A test can so
+ * write rows, act for somebody without a page, refuse a call, and stop the
+ * server and start it again on its port, all without the protocol.
+ */
+
+import { createServer as createNetServer } from "node:net";
+import cookieParser from "cookie-parser";
+import cors from "cors";
+import express, { type Express } from "express";
+import type { ErrorCode } from "@fitzzero/quickdraw-core";
+import { issueSession } from "@fitzzero/quickdraw-core/server/auth";
+import { openPgliteFromTemplate, withSavepoints } from "@fitzzero/quickdraw-core/testing/prisma";
+import { PrismaClient } from "@project/db";
+import {
+  resetDatabase,
+  seedDemo,
+  setTestPrisma,
+  testDb,
+  testPrisma,
+  type DemoRows,
+} from "@project/db/testing";
+import { isAllowedOrigin } from "../../auth/config.js";
+import { createAppAuth, type AppAuth } from "../../auth/index.js";
+import { qd, userPrincipal } from "../../quickdraw.js";
+import { serviceNames, services } from "../../services/index.js";
+import { configureUsers } from "../../services/user/index.js";
+import { TEST_TEMPLATE } from "./test-template.js";
+// ── quickdraw-game:start ──
+import {
+  createGameRuntime,
+  type GameRuntime,
+  type GameRuntimeOptions,
+} from "../../services/game/runtime.js";
+
+/** A world without bots: nothing moves in it that a test didn't ask for. */
+const QUIET_WORLD: GameRuntimeOptions = { simSeed: 42, tunables: { npcCount: 0 } };
+// ── quickdraw-game:end ──
+
+type CorsOrigin = (
+  from: string | undefined,
+  callback: (error: Error | null, allow?: boolean) => void,
+) => void;
+
+const silent = (): void => undefined;
+/** Errors only: what a test provokes on purpose is refused before a service runs. */
+const quietLogger = {
+  info: silent,
+  warn: silent,
+  debug: silent,
+  error: (message: string, meta?: unknown) => {
+    // oxlint-disable-next-line no-console -- the test's own output is the console
+    console.error(`[API] ${message}`, meta ?? "");
+  },
+  child: () => quietLogger,
+};
+
+function serve(app: Express, auth: AppAuth, origin: CorsOrigin) {
+  return qd.createServer({
+    app,
+    services,
+    db: testDb,
+    logger: quietLogger,
+    cors: { origin, credentials: true },
+    auth: auth.server,
+    // ── quickdraw-game:start ──
+    // a party is host mode, which runs over peer links (as in production)
+    peers: true,
+    // ── quickdraw-game:end ──
+  });
+}
+type Server = ReturnType<typeof serve>;
+type Caller = ReturnType<Server["dispatcher"]["caller"]>;
+
+/** What a packet is stopped for, if it is: the answer the page gets instead. */
+type Refusal = (event: string, method: unknown) => ErrorCode | undefined;
+
+function methodOf(envelope: unknown): unknown {
+  return typeof envelope === "object" && envelope !== null && "m" in envelope
+    ? envelope.m
+    : undefined;
+}
+function isReply(value: unknown): value is (answer: unknown) => void {
+  return typeof value === "function";
+}
+
+/** A free TCP port of this machine. The server keeps it, also after a restart. */
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = createNetServer();
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const address = probe.address();
+      probe.close(() => {
+        resolve(typeof address === "object" && address !== null ? address.port : 0);
+      });
+    });
+  });
+}
+
+export class BrowserServer {
+  // ── quickdraw-game:start ──
+  /** The world that runs: a quiet one, or what a game's test gave to `start()`. */
+  public game: GameRuntime | null = null;
+  // ── quickdraw-game:end ──
+  private running: { readonly server: Server; readonly auth: AppAuth } | null = null;
+  private readonly refusals = new Set<Refusal>();
+
+  private constructor(
+    public readonly port: number,
+    private readonly closeDatabase: () => Promise<void>,
+  ) {}
+
+  /** Opens a database and starts a server on it, which the pages of `webUrl` reach as `apiUrl`. */
+  public static async open(urls: { webUrl: string; apiUrl: string }): Promise<BrowserServer> {
+    const port = await freePort();
+    // The sign-in reads these when it is built. The mock provider's own calls
+    // go to the port; everything the browser follows goes to API_URL
+    process.env.BACKEND_PORT = String(port);
+    process.env.API_URL = urls.apiUrl;
+    process.env.CLIENT_URL = urls.webUrl;
+    const { PrismaPGlite } = await import("pglite-prisma-adapter");
+    const pglite = await openPgliteFromTemplate(TEST_TEMPLATE);
+    setTestPrisma(new PrismaClient({ adapter: withSavepoints(new PrismaPGlite(pglite)), log: [] }));
+    const opened = new BrowserServer(port, () => pglite.close());
+    await opened.start();
+    return opened;
+  }
+
+  /** Starts the server, on the same port each time. */
+  public async start(
+    // ── quickdraw-game:start ──
+    world: GameRuntimeOptions = QUIET_WORLD,
+    // ── quickdraw-game:end ──
+  ): Promise<void> {
+    const auth = createAppAuth({
+      prisma: testPrisma,
+      db: testDb,
+      serviceNames,
+      onRevoke: (userId, sessionId) =>
+        server.access.disconnectUser(userId, sessionId === null ? {} : { sessionId }),
+    });
+    const origin: CorsOrigin = (from, callback) => {
+      callback(null, from === undefined || isAllowedOrigin(auth.allowedOrigins, from));
+    };
+    const app = express();
+    app.use(cors({ origin, credentials: true }));
+    app.use(cookieParser());
+    app.use(express.json({ limit: "100kb" }));
+    app.use(auth.routes);
+    const server = serve(app, auth, origin);
+    configureUsers({ disconnectUser: (userId) => server.access.disconnectUser(userId) });
+    server.io.on("connection", (socket) => {
+      socket.use((packet, next) => {
+        this.pass(packet, next);
+      });
+    });
+    // ── quickdraw-game:start ──
+    this.game = createGameRuntime(testDb, world);
+    this.game.loop.start();
+    // ── quickdraw-game:end ──
+    await new Promise<void>((resolve) => {
+      server.httpServer.listen(this.port, resolve);
+    });
+    this.running = { server, auth };
+  }
+
+  /** The server goes away, as in a deploy. */
+  public async stop(): Promise<void> {
+    // ── quickdraw-game:start ──
+    this.game?.loop.stop();
+    // ── quickdraw-game:end ──
+    await this.running?.server.close();
+    this.running = null;
+  }
+
+  public async close(): Promise<void> {
+    await this.stop();
+    await this.closeDatabase();
+  }
+
+  /** What every test starts from: a running server that refuses nothing, and the demo's rows. */
+  public async reset(): Promise<DemoRows> {
+    this.refusals.clear();
+    if (this.running === null) await this.start();
+    await resetDatabase();
+    return seedDemo(testPrisma);
+  }
+
+  /** Calls the server as `userId` without a page: somebody else who writes, invites or deletes. */
+  public as(userId: string): Caller {
+    return this.current().server.dispatcher.caller(userPrincipal(userId));
+  }
+
+  /** The session cookie's value for a user, as a finished sign-in sets it. */
+  public async sessionFor(userId: string): Promise<string> {
+    const { token } = await issueSession(this.current().auth.keys, userId, { provider: "test" });
+    return token;
+  }
+
+  /** Refuses the next call of `method`, once, as when its handler fails. */
+  public refuseNext(method: string, code: ErrorCode = "INTERNAL"): void {
+    const refusal: Refusal = (event, called) => {
+      if (event !== "qd:call" || called !== method) return undefined;
+      this.refusals.delete(refusal);
+      return code;
+    };
+    this.refusals.add(refusal);
+  }
+
+  /** No live row can be read until the returned function runs, as when the database is away. */
+  public failRows(): () => void {
+    const refusal: Refusal = (event) => (event === "qd:sub" ? "INTERNAL" : undefined);
+    this.refusals.add(refusal);
+    return () => {
+      this.refusals.delete(refusal);
+    };
+  }
+
+  private pass([event, envelope, reply]: unknown[], next: () => void): void {
+    for (const refusal of this.refusals) {
+      const code = refusal(String(event), methodOf(envelope));
+      if (code !== undefined && isReply(reply)) {
+        reply({ ok: false, e: { code, message: "Refused by the test" } });
+        return;
+      }
+    }
+    next();
+  }
+
+  private current(): { readonly server: Server; readonly auth: AppAuth } {
+    if (this.running === null) throw new Error("the server is stopped");
+    return this.running;
+  }
+}

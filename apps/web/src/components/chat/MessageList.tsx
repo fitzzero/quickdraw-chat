@@ -106,11 +106,11 @@ function FailedBubble({ failed }: { failed: FailedMessage }): React.ReactElement
 /**
  * Keeps the newest message in view: the list scrolls to its end when another
  * one becomes the newest (sent, or delivered), not when older ones are paged
- * in. Whoever scrolled up to read stays there, unless the newest is their own.
+ * in. Whoever scrolled up to read stays there, unless they send one.
  */
 function useFollowNewest(
   newest: string | undefined,
-  isMine: boolean,
+  isSending: boolean,
 ): {
   listRef: React.RefObject<HTMLDivElement | null>;
   handleScroll: (event: React.UIEvent<HTMLElement>) => void;
@@ -131,12 +131,12 @@ function useFollowNewest(
 
   React.useEffect(() => {
     const list = listRef.current;
-    if (!list || newest === undefined || (!following.current && !isMine)) return;
+    if (!list || newest === undefined || (!following.current && !isSending)) return;
     following.current = true;
     // The list itself, never scrollIntoView: that also scrolls every
     // scrollable ancestor, and shifts the page behind an overlaid chat
     list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
-  }, [newest, isMine]);
+  }, [newest, isSending]);
 
   return { listRef, handleScroll };
 }
@@ -158,7 +158,7 @@ export function MessageList({
   const lastMessage = messages.at(-1);
   const { listRef, handleScroll } = useFollowNewest(
     lastFailed === undefined ? lastMessage?.id : `failed:${lastFailed.key}`,
-    lastFailed !== undefined || lastMessage?.userId === currentUserId,
+    lastFailed !== undefined || pending.size > 0,
   );
 
   if (isLoading) {

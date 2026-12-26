@@ -28,7 +28,7 @@ Everything outside `render/pixi/` is engine-neutral:
 - **The input** (`input.ts`): the pointer, aimed through the renderer's
   `worldPointAt`.
 - **The wire and the page**: `wire/`, `GameCanvas.tsx`, `PartyWire.tsx`,
-  the bench telemetry (`bench.ts`) and `check:web`'s probe (`probe.ts`).
+  the bench telemetry (`bench.ts`) and the browser tests' probe (`probe.ts`).
 - **Three files beside the interface**, in `render/`: `bodyPath.ts` (a
   snake's body, walked back from where its head has been, as the server
   derives it), `palette.ts` (the game's colors, as `0xRRGGBB` numbers that
@@ -209,8 +209,8 @@ Keep the game as its players see it:
 On a desk with a real display:
 
 1. `bun run test:unit`: the boundary test, rewritten for the new folder.
-2. `bun run check:web`: two real pages of the client in one world, through
-   an API restart, then a party.
+2. `bun run test:browser -- -g "whole session"`: two real pages of the client
+   in one world, through an API restart, then a party.
 3. `bun run bench:web -- --hz <display>`: the default list, with
    `render-stress-8p` (the renderer's load test), on both backends where
    the engine has them (`--gpu both`, the default). The frame-time tails

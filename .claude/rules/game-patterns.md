@@ -17,6 +17,8 @@ paths:
   - "apps/web/src/__tests__/game-transport.int.test.tsx"
   - "apps/web/src/hooks/useNewItems.ts"
   - "apps/bench-web/**/*"
+  - "apps/browser-tests/game/**/*"
+  - "apps/browser-tests/tests/game.spec.ts"
   - "packages/shared/src/game/**/*"
   - "packages/shared/src/contracts/game.ts"
   - "packages/shared/src/contracts/definition.ts"
@@ -194,7 +196,7 @@ place of them: one member is served by the server or by a host, never both.
   (`apps/web/src/components/game/partyHost.ts`) while the server names its
   socket the room's host (`qd:host`). Players reach the host over peer
   links: WebRTC where it connects, the server's relay otherwise (always,
-  from a Node client: the bench's host, `check:web`'s). Over the relay the
+  from a Node client: the bench's host, the browser tests'). Over the relay the
   server passes that traffic on without reading it; over WebRTC it never
   sees it.
 - **The methods**: `hostParty` (the calling socket joins the room and
@@ -332,10 +334,10 @@ place of them: one member is served by the server or by a host, never both.
 - `bun run --filter @project/api test`: the game over real protocol 5
   sockets (`game.int.test.ts`, its frames matched with `streamFrames` and
   `eventFrames`).
-- `bun run check:web`: two real browser pages of the game client in one
-  world (Playwright, headless Chromium), through an API restart, then in a
-  party a Node client hosts, over the relay
-  (`apps/api/src/bench/web-session.ts`; the page's probe, `?probe=1`,
+- `bun run test:browser -- -g "whole session"`: two real browser pages of the
+  game client in one world (Playwright, headless Chromium), through an API
+  restart, then in a party a Node client hosts, over the relay
+  (`apps/browser-tests/game/session.ts`; the page's probe, `?probe=1`,
   records what each client sees).
 - `bun run --filter @project/api test` covers the party's server half
   (`party.int.test.ts`): the host frame, joins by code, who may link to the

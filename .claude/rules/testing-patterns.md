@@ -4,6 +4,7 @@ paths:
   - "**/*.test.tsx"
   - "apps/api/src/__tests__/**/*"
   - "apps/web/src/__tests__/**/*"
+  - "apps/browser-tests/**/*"
   - "apps/**/__budgets__/**/*"
   - "apps/**/__access__/**/*"
   - "packages/db/src/testing.ts"
@@ -30,6 +31,8 @@ error codes) and the testing helpers (`createTestApp`, `describeAccessMatrix`,
   `apps/api/src/__tests__/services/*.int.test.ts` (CI shards them by file,
   discovered at run time); the web's is `apps/web/src/__tests__/*.int.test.tsx`.
 - `bun run test` runs both. Always through `bun run`, never bare `bun test`.
+- **Browser** (`apps/browser-tests/tests/*.spec.ts`): every page in a real
+  Chromium (`bun run test:browser`, below).
 
 ## The database (dual mode)
 
@@ -140,3 +143,29 @@ Close it in `afterAll`. Then:
   <!-- ── quickdraw-storybook:start ── -->
   Storybook renders on it too, a provider per story (`storybook.md`).
   <!-- ── quickdraw-storybook:end ── -->
+
+## Browser tests
+
+`bun run test:browser` uses every page as people do, on a desk and a phone. It
+builds the web app into `.next-browser` first. Its Chromium comes with
+`bun run --cwd apps/browser-tests playwright:install`, once.
+
+- **A test finds things by role, name and text,** because the same tests run
+  against every web app; lint refuses the rest. When a name is there twice, look
+  inside `main(page)`: a phone's closed drawer keeps its words in the page. No
+  brand names, which `init-fork.sh` changes.
+- **It says which pages it needs** (`describePage`), and `apps.ts` says which
+  pages each app has. The tests of a page that isn't in the list are left out as
+  "not built".
+- **Each worker has a server and a database of its own, in memory**
+  (`apps/api/src/__tests__/utils/browser-server.ts`). `api.as(id)` acts for
+  somebody without a page, `api.refuseNext(method)` fails a call, `api.stop()`
+  and `api.start()` are a deploy.
+- **Each test starts from the demo's rows** (`packages/db/src/demo.ts`), written
+  that moment: they are newer than any row dated back, and an app without a
+  carve-out's part has fewer. A test that counts or scrolls brings its own.
+- **Wait for what the page shows,** never by the clock, also between a click that
+  leads elsewhere and the next step.
+- A page that logs an error fails its test, and there are no retries: a test that
+  fails now and then is a fault to find. `test-results/` has the page as text and
+  a trace of each failure; CI uploads it.

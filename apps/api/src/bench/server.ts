@@ -10,9 +10,6 @@
  * (see run.ts) — the app's sign-in reads ENABLE_DEV_CREDENTIALS when built.
  */
 
-import cookieParser from "cookie-parser";
-import cors from "cors";
-import express from "express";
 import { PrismaClient } from "@project/db";
 import { setTestPrisma, testDb, testPrisma } from "@project/db/testing";
 import type { Scenario } from "@project/bench";
@@ -23,7 +20,7 @@ import {
 } from "@fitzzero/quickdraw-core/testing/prisma";
 import { TEST_TEMPLATE } from "../__tests__/utils/test-template.js";
 import { isAllowedOrigin } from "../auth/config.js";
-import { createAppAuth, type AppAuth } from "../auth/index.js";
+import { createAppAuth } from "../auth/index.js";
 import { qd } from "../quickdraw.js";
 import { serviceNames, services } from "../services/index.js";
 import { ensureGlobalWorld } from "../services/game/bootstrap.js";
@@ -66,24 +63,12 @@ async function ensureDatabase(): Promise<void> {
 export interface BenchServerOptions {
   /** The port to listen on; default any free one. The session checks restart on the same one. */
   readonly port?: number;
-  /** Also serve the sign-in routes (the guest route among them), for browser pages that sign in by cookie: check:web's. */
-  readonly routes?: boolean;
 }
 
 type CorsOrigin = (
   origin: string | undefined,
   callback: (err: Error | null, allow?: boolean) => void,
 ) => void;
-
-/** An Express app with the sign-in routes, as the API mounts them (CORS, cookies, JSON bodies). */
-function routesApp(auth: AppAuth, origin: CorsOrigin): express.Express {
-  const app = express();
-  app.use(cors({ origin, credentials: true }));
-  app.use(cookieParser());
-  app.use(express.json({ limit: "100kb" }));
-  app.use(auth.routes);
-  return app;
-}
 
 export async function startBenchServer(
   scenario: Scenario,
@@ -116,17 +101,14 @@ export async function startBenchServer(
     child: () => silentLogger,
   };
 
-  // bots sign in with development credentials (auth.userId); check:web's
-  // pages as guests, by cookie, through the routes
+  // bots sign in with development credentials (auth.userId)
   const auth = createAppAuth({ prisma: testPrisma, db: testDb, serviceNames });
-  // Real browsers connect (Tier 2's pages from the web dev server, check:web's
-  // from its own): the auth's allowed origins, CLIENT_URL and localhost
+  // Real browsers connect (Tier 2's pages, from the web dev server): the
+  // auth's allowed origins, CLIENT_URL and localhost
   const origin: CorsOrigin = (from, callback) => {
     callback(null, from === undefined || isAllowedOrigin(auth.allowedOrigins, from));
   };
-  const app = options.routes === true ? routesApp(auth, origin) : undefined;
   const server = qd.createServer({
-    ...(app === undefined ? {} : { app }),
     services,
     db: testDb,
     logger: silentLogger,

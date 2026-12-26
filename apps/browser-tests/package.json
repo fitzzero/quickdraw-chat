@@ -1,0 +1,20 @@
+{
+  "name": "@project/browser-tests",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:browser": "playwright test",
+    "playwright:install": "playwright install --only-shell chromium",
+    "lint": "oxlint --type-aware -c ../../.oxlintrc.json .",
+    "lint:fix": "oxlint --type-aware --fix -c ../../.oxlintrc.json .",
+    "typecheck": "tsgo --noEmit"
+  },
+  "devDependencies": {
+    "@project/bench": "workspace:*",
+    "@project/db": "workspace:*",
+    "@project/shared": "workspace:*",
+    "playwright": "1.66.1",
+    "typescript": "^5.9.0"
+  }
+}

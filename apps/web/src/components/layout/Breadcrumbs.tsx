@@ -12,7 +12,7 @@ import {
 import NavigateNextIcon from "@mui/icons-material/NavigateNext";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSelectedLayoutSegments } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { buildBreadcrumbs, type BreadcrumbItem } from "../../lib/navigation";
 import { useLayout } from "../../providers/LayoutProvider";
@@ -131,6 +131,8 @@ export function Breadcrumbs(): React.ReactElement {
   const t = useTranslations("Nav");
   const pathname = usePathname();
   const { pageTitle } = useLayout();
+  // One HTML page serves every address that no page has, and it can't know which one
+  const isUnknown = useSelectedLayoutSegments()[0] === "/_not-found";
 
   // Translate label if it's a known navigation label
   const translateLabel = React.useCallback(
@@ -145,7 +147,7 @@ export function Breadcrumbs(): React.ReactElement {
   );
 
   const items = React.useMemo(() => {
-    const breadcrumbs = buildBreadcrumbs(pathname);
+    const breadcrumbs = isUnknown ? [] : buildBreadcrumbs(pathname);
 
     // Replace last item's label with pageTitle if set (for dynamic pages)
     if (pageTitle !== null && pageTitle !== "" && breadcrumbs.length > 0) {
@@ -157,7 +159,7 @@ export function Breadcrumbs(): React.ReactElement {
     }
 
     return breadcrumbs;
-  }, [pathname, pageTitle]);
+  }, [pathname, pageTitle, isUnknown]);
 
   return (
     <MuiBreadcrumbs

@@ -62,6 +62,7 @@ logs/
 .pm2/
 
 # Testing
+test-results/
 coverage/
 
 # Code graph (rebuilt per-machine, e.g. by the claudespace boot script)

@@ -1,0 +1,123 @@
+import type { Page } from "playwright/test";
+import { addressOf, describePage, expect, test } from "../fixtures.js";
+
+describePage("/admin", "who may enter", () => {
+  test("nobody without a right", async ({ app, open }) => {
+    const page = await open("user", "/admin");
+    await expect(page.getByRole("heading", { name: "Access Denied" })).toBeVisible();
+    await page.getByRole("link", { name: "Go Home" }).click();
+    await expect(page).toHaveURL(addressOf(app, "/"));
+  });
+});
+
+describePage(["/admin", "/admin/[serviceName]"], "one right", () => {
+  test("leads straight to its page", async ({ open, rows }) => {
+    const keeper = await rows.user("Chat Keeper", { chatService: "Admin" });
+    const page = await open({ id: keeper }, "/admin");
+    await expect(page.getByRole("heading", { name: "Chats", level: 1 })).toBeVisible();
+  });
+
+  test("given to somebody, works for them at once", async ({ open }) => {
+    const [page, other] = await Promise.all([
+      open("admin", "/admin/userService"),
+      open("user", "/admin"),
+    ]);
+    await expect(other.getByRole("heading", { name: "Access Denied" })).toBeVisible();
+    await page.getByRole("row", { name: "user@demo.local" }).click();
+    await page.getByRole("switch", { name: "Chats" }).click();
+    await page.getByRole("button", { name: "Save Access" }).click();
+    await expect(other.getByRole("heading", { name: "Chats", level: 1 })).toBeVisible();
+  });
+});
+
+describePage(["/admin/[serviceName]", "/chats/[chatId]"], "what people see of it", () => {
+  test("a chat renamed here has its new title in the chat at once", async ({ demo, open }) => {
+    const [page, member] = await Promise.all([
+      open("admin", "/admin/chatService"),
+      open("user", `/chats/${demo.chatId}`),
+    ]);
+    await page.getByRole("row", { name: "Welcome 👋" }).click();
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("textbox", { name: "Title" }).fill("Lobby");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("button", { name: "Edit" })).toBeVisible();
+    await expect(member.getByRole("banner").getByText("Lobby")).toBeVisible();
+  });
+
+  test("a message deleted here leaves the chat at once", async ({ demo, open }) => {
+    const [page, member] = await Promise.all([
+      open("admin", "/admin/messageService"),
+      open("user", `/chats/${demo.chatId}`),
+    ]);
+    const message = "Open two browsers with different demo users";
+    await expect(member.getByText(message)).toBeVisible();
+    await page.getByRole("row", { name: message }).click();
+    await deleteSelected(page);
+    await expect(member.getByText(message)).toHaveCount(0);
+    await expect(page.getByRole("row", { name: message })).toHaveCount(0);
+  });
+});
+
+describePage("/admin/[serviceName]", "a table of rows", () => {
+  test("pages: how many rows, the next page, and back when its last row goes", async ({
+    open,
+    rows,
+  }) => {
+    await rows.documents(Array.from({ length: 20 }, (_, index) => `Draft ${String(index + 1)}`));
+    const page = await open("admin", "/admin/documentService");
+    await expect(page.getByText("1–20 of 21")).toBeVisible();
+    await page.getByRole("button", { name: "Go to next page" }).click();
+    await expect(page.getByText("21–21 of 21")).toBeVisible();
+    await page.getByRole("row", { name: "Getting started" }).click();
+    await deleteSelected(page);
+    await expect(page.getByText("1–20 of 20")).toBeVisible();
+    await page.getByRole("combobox", { name: "Rows per page" }).click();
+    await page.getByRole("option", { name: "10" }).click();
+    await expect(page.getByText("1–10 of 20")).toBeVisible();
+  });
+
+  test("a head sorts the rows, up and then down", async ({ open }) => {
+    const page = await open("admin", "/admin/userService");
+    const people = page.getByRole("row", { name: "@demo.local" });
+    await page.getByRole("columnheader", { name: "Name" }).getByRole("button").click();
+    await expect(people).toContainText(["Demo Admin", "Demo Moderator", "Demo User"]);
+    await page.getByRole("columnheader", { name: "Name" }).getByRole("button").click();
+    await expect(people).toContainText(["Demo User", "Demo Moderator", "Demo Admin"]);
+  });
+
+  test("a new entry shows in the table; chats offer none", async ({ app, open }) => {
+    const page = await open("admin", "/admin/userService");
+    await page.getByRole("button", { name: "Add New" }).click();
+    const form = page.getByRole("dialog", { name: "Create New Entry" });
+    await form.getByRole("textbox", { name: "Email" }).fill("new@demo.local");
+    await form.getByRole("textbox", { name: "Name" }).fill("New Person");
+    await form.getByRole("button", { name: "Create" }).click();
+    await expect(page.getByRole("row", { name: "New Person" })).toBeVisible();
+    await page.goto(addressOf(app, "/admin/chatService"));
+    await expect(page.getByRole("row", { name: "Welcome 👋" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add New" })).toHaveCount(0);
+  });
+
+  test("a refused change says why, and what I typed stays", async ({ api, open }) => {
+    const page = await open("admin", "/admin/chatService");
+    await page.getByRole("row", { name: "Welcome 👋" }).click();
+    await page.getByRole("button", { name: "Edit" }).click();
+    const title = page.getByRole("textbox", { name: "Title" });
+    await title.fill("Lobby");
+    api.refuseNext("adminUpdate");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Something went wrong. Try again.")).toBeVisible();
+    await expect(title).toHaveValue("Lobby");
+  });
+
+  test("a service that doesn't exist says so", async ({ open }) => {
+    const page = await open("admin", "/admin/nothingService");
+    await expect(page.getByText("Service not found")).toBeVisible();
+  });
+});
+
+async function deleteSelected(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Delete" }).click();
+  const question = page.getByRole("dialog", { name: "Delete this entry?" });
+  await question.getByRole("button", { name: "Delete" }).click();
+}
