@@ -54,8 +54,11 @@ const wayBack = `<a class="switch icon" href="/experimental" aria-label="Back to
 
 function withWayBack(html: string): string {
   if (html.includes("<header>")) return html.replace("<header>", `$&${wayBack}`);
-  const corner = `<nav style="position: fixed; top: 0; left: 0">${wayBack}</nav>`;
-  return html.replace("<body>", `$&${corner}`);
+  // A page that fills the screen has its title in the corner, so there it's a tab at the edge
+  const tab = `<nav style="position: fixed; z-index: 9; top: calc(50% - 23px); left: 0;
+  border: 1px solid; border-left: 0; border-radius: 0 12px 12px 0;
+  background: canvas; color: canvastext; opacity: 0.8">${wayBack}</nav>`;
+  return html.replace("<body>", `$&${tab}`);
 }
 
 /**

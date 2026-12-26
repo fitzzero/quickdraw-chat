@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@fitzzero/quickdraw-core": "^5.3.0",
-    "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/dc70ab4f688b633b34a2e8acb6e99ebd32610bbd.tar.gz",
+    "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/9f302eb97cc32d904ba4d4340e3e3264d48f6214.tar.gz",
     "@project/shared": "workspace:*",
     "socket.io-client": "^4.8.0"
   },
