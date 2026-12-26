@@ -97,4 +97,5 @@ so far (`boardService`) and no page.
   server's tools (`apps/api/src/board-tools.ts`) remember that, and bring the page
   about the language with the first answer.
 - **`board-page.ts` in the API's tests is a whole page without a picture,** on
-  the typed client.
+  the typed client. A test in which somebody waits for their turn takes it with
+  `takeATurn` (`board-turn.ts`). After real strokes the wait depends on the machine.

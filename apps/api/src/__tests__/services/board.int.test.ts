@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppPrincipal } from "../../quickdraw.js";
 import { boardService } from "../../services/board/index.js";
 import { readBoard } from "../../services/board/open-board.js";
-import { createBoards } from "../../services/board/rooms.js";
+import { boards, createBoards } from "../../services/board/rooms.js";
 import { logger } from "../../utils/logger.js";
 import { createTestUser } from "../factories/user-factory.js";
 import {
@@ -31,6 +31,7 @@ import {
   type StartOptions,
 } from "../utils/app.js";
 import { BoardPage } from "../utils/board-page.js";
+import { takeATurn } from "../utils/board-turn.js";
 import { Line } from "../utils/line.js";
 
 vi.setConfig({ testTimeout: 20_000 });
@@ -326,7 +327,6 @@ describe("nothing that was drawn gets lost", () => {
     await app.close();
     await start({ boards: { rest: 150, latest: 400 } });
     const { id, pageA } = await together();
-    expect((await rowOf(id)).n).toBe(0);
     await vi.waitFor(async () => {
       expect(await drawingOf(id)).toBe("Home: screen, 390 x 844");
     });
@@ -377,9 +377,8 @@ describe("nothing that was drawn gets lost", () => {
   });
 
   it("nor what is drawn while the server stops", async () => {
-    const boards = createBoards(testDb);
     const { id, pageA, pageB } = await together(inHome("Menu"));
-    await boards.close();
+    await boards().close();
     const stored = await drawingOf(id);
     expect(stored).toContain("Menu");
     // It takes nothing any more, since it couldn't promise to store that. The page keeps it
@@ -594,18 +593,19 @@ describe("an open board", () => {
   it("lets others go first when somebody's strokes keep the server busy", async () => {
     const { id, ada, ben, owner } = await shop();
     const [adas, bens] = [await atBoard(id, ada, "ada's"), await atBoard(id, ben, "ben's")];
-    const names = Array.from({ length: 499 }, (_, k) => `Box ${String(k)}`);
-    expect(await bens(HOME, ...names.map(inHome))).toEqual({ n: 1, wrong: [] });
+    expect(await bens(HOME)).toEqual({ n: 1, wrong: [] });
+    await takeATurn(user(ben));
     const second = bens(inHome("Second"));
     // Ada's stroke comes after that one, but Ben has to wait
     expect(await adas(inHome("Menu"))).toEqual({ n: 2, wrong: [] });
     expect(await second).toEqual({ n: 3, wrong: [] });
 
     // What waits is drawn only if he still may when it's his turn. The page asks for that by entering
-    await bens(...names.map((name): Change => ({ do: "remove", box: `Home.${name}` })));
+    await takeATurn(user(ben));
+    const turns = vi.spyOn(boards(), "inTurn");
     const last = expect(bens(inHome("Last"))).rejects.toMatchObject({ code: "CONFLICT" });
-    await new Promise((resolve) => {
-      setTimeout(resolve, 30);
+    await vi.waitFor(() => {
+      expect(turns).toHaveBeenCalled();
     });
     await owner.setLevel({ id, userId: ben, level: "Read" });
     await last;

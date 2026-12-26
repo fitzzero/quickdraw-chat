@@ -19,6 +19,7 @@ import { registerPushRoutes } from "../../services/push-subscription/rest.js";
 import { createTestUser } from "../factories/user-factory.js";
 import { createTestAuth, TEST_JWT_SECRET, TEST_WEB_ORIGIN } from "../utils/auth.js";
 import { BoardPage } from "../utils/board-page.js";
+import { takeATurn } from "../utils/board-turn.js";
 
 const auth = createTestAuth();
 let app: TestApp<typeof services>;
@@ -40,7 +41,7 @@ beforeEach(async () => {
     peers: true,
     // ── quickdraw-game:end ──
   });
-  boards = createBoards(testDb, { rest: 200, visit: 400 });
+  boards = createBoards(testDb);
   registerPushRoutes(routes, auth.keys);
   const { dispatcher } = app.server;
   routes.use(createAgentsRouter({ dispatcher, prisma: testPrisma, jwtSecret: TEST_JWT_SECRET }));
@@ -197,18 +198,16 @@ describe("a key for boards", () => {
   it("ends in the middle of a call, too", async () => {
     const { id, ada } = await shop();
     const key = await keyOf(ada);
-    const many = Array.from({ length: 400 }, (_, k) => `add Home.Box ${String(k)}`);
-    await atBoards("change", key, { id, agent: "a", lines: [HOME, ...many].join("\n") });
-    // the next one waits for its turn, and meanwhile the key is taken back
-    const late = atBoards("change", key, { id, agent: "a", lines: "add Home.Late" });
-    await new Promise((resolve) => {
-      setTimeout(resolve, 60);
+    await takeATurn({ userId: ada, kind: "board-agent", serviceAccess: {} });
+    const turns = vi.spyOn(boards, "inTurn");
+    const late = atBoards("change", key, { id, agent: "a", lines: HOME });
+    // it waits for its turn, and meanwhile the key is taken back
+    await vi.waitFor(() => {
+      expect(turns).toHaveBeenCalled();
     });
     await testPrisma.session.deleteMany({ where: { provider: "board-key" } });
     expect((await late).status).toBe(403);
-    const page = await pageAt(id, ada, "ada's");
-    expect(textOf(page)).toContain("Box 399");
-    expect(textOf(page)).not.toContain("Late");
+    expect(textOf(await pageAt(id, ada, "ada's"))).toBe("");
   });
 
   it("gives an agent the rights of its person, and never more", async () => {
@@ -309,13 +308,28 @@ describe("an agent at a board", () => {
     expect(await mine("board_read", { board: id, page: "Cart" })).toBe(
       'There\'s no page "Cart". The pages are: Home, Shop',
     );
-    // Ben sees both of them, and that they have gone after a while
-    const agents = () => [...page.hands.keys()].filter((name) => name.startsWith(AGENT));
-    expect(agents()).toHaveLength(2);
-    expect([...page.hands.values()][0]?.by).toMatchObject({ name: "Ada's agent", isAgent: true });
+    // and Ben sees both of them
     await vi.waitFor(() => {
-      expect([...page.hands.values()].every(({ does }) => does === undefined)).toBe(true);
-    }, 2_000);
+      const agents = [...page.hands].filter(([name]) => name.startsWith(AGENT));
+      expect(agents.map(([, { by }]) => by)).toEqual([
+        { id: ada, name: "Ada's agent", isAgent: true },
+        { id: ada, name: "Ada's agent", isAgent: true },
+      ]);
+    });
+  });
+
+  it("has gone a while after its last call", async () => {
+    await boards.close();
+    boards = createBoards(testDb, { visit: 200 });
+    const { id, ada, ben } = await shop();
+    const page = await pageAt(id, ben, "ben's");
+    await agentOf(ada)("board_read", { board: id });
+    // the others have seen it, and hear that it has gone
+    await vi.waitFor(() => {
+      const [agent] = [...page.hands].filter(([name]) => name.startsWith(AGENT));
+      expect(agent?.[1].by.name).toBe("Ada's agent");
+      expect(agent?.[1].does).toBeUndefined();
+    });
   });
 
   it("isn't there more than five times for one person", async () => {
