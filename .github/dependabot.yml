@@ -1,0 +1,49 @@
+# Every package but quickdraw's, once a month. GitHub reads this file on the
+# default branch only.
+#
+# Its security alerts don't cover bun: advisories.yml is the alarm for those.
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    # A package goes into the first group that it matches. All minor and patch
+    # updates move together, so packages that need each other do too. A major
+    # update comes by itself, except for the packages in the groups below.
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      # The client, the adapters and the CLI only work together
+      prisma:
+        patterns:
+          - prisma
+          - "@prisma/*"
+          - pglite-prisma-adapter
+          - "@electric-sql/pglite"
+      # Declared in several workspaces, which must not split across majors
+      toolchain:
+        patterns:
+          - vitest
+          - "@vitest/coverage-v8"
+          - typescript
+          - zod
+          - "@types/node"
+    ignore:
+      # quickdraw-upgrade.yml brings these, and runs the codemod
+      - dependency-name: "@fitzzero/*"
+      # OpenTelemetry's packages only work together from one release line, and
+      # @opentelemetry/sdk-trace-node has no 3.x. So all stay on 2.x, where the
+      # exporter is numbered below 0.300 and the API below 1.10. Their updates
+      # are then all minor or patch, and move together in the first group.
+      - dependency-name: "@opentelemetry/resources"
+        versions: [">=3"]
+      - dependency-name: "@opentelemetry/sdk-trace-node"
+        versions: [">=3"]
+      - dependency-name: "@opentelemetry/exporter-trace-otlp-proto"
+        versions: [">=0.300"]
+      - dependency-name: "@opentelemetry/api"
+        versions: [">=1.10"]

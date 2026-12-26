@@ -1,5 +1,33 @@
 # Changelog
 
+## Upgrades come by themselves (2026-12-26)
+
+No migration. Run `bun install`. In a fork, turn on one GitHub setting:
+`docs/conveyor-setup.md`, step 8. Both files below work only from the default
+branch, so they start with the next release.
+
+### Added
+
+- **`.github/workflows/quickdraw-upgrade.yml` brings each quickdraw release as
+  a pull request into `dev`,** with the codemod's edits. A patch merges by
+  itself once its CI is green.
+- **`.github/dependabot.yml` brings all other packages once a month.**
+  OpenTelemetry stays on 2.x.
+
+### Changed
+
+- **quickdraw 5.3.0**, with its new skill `quickdraw-upgrade`.
+- **CI audits a run started with `workflow_dispatch` too,** on any branch but
+  `dev` and `main`: it fails on the advisories the branch adds to `dev`.
+- **quickdraw's `no-bare-bun.mjs` replaces `disallow-bare-bun.sh`.** A fork
+  points its line in `.claude/settings.json` at the new file and deletes the
+  old one.
+
+### Removed
+
+- **`renovate.json`.** Its app was never installed here. A fork that uses
+  Renovate keeps the file, and leaves `.github/dependabot.yml` out.
+
 ## `bun run check` passes while the dev server runs (2026-12-25)
 
 No migration. Restart a running `bun run dev`, so that its watchers read the

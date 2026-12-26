@@ -66,7 +66,8 @@ That is why both commands exist.
 `@rallycry/conveyor-skills` is a devDependency, and the root `prepare` script
 (`husky && conveyor-skills link && quickdraw-skills link`) symlinks its
 `conveyor-*` skills into `.claude/skills/` on every install (and quickdraw's
-rules and skills into `.claude/`). Renovate keeps the package current.
+rules and skills into `.claude/`). Dependabot updates the package with the
+others, once a month (step 8).
 
 The links are committed and point into `node_modules`, so on a fresh clone
 they dangle until the first install. `scripts/claudespace-start.sh` runs a
@@ -184,7 +185,33 @@ Conveyor does not own. `start.sh` is this repo's: the generated
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for the human-facing version.
 
-## 8. Set up the tag glossary
+## 8. Let the upgrades come in
+
+Two files bring new versions as pull requests into `dev`, once they are on the
+default branch (`main`, so after the fork's first release):
+
+- `.github/workflows/quickdraw-upgrade.yml`: quickdraw's packages, every day.
+  A patch release merges by itself once its CI is green, on a later run.
+- `.github/dependabot.yml`: all other packages, once a month.
+
+1. On GitHub, open **Settings → Actions → General → Workflow permissions** and
+   turn on **Allow GitHub Actions to create and approve pull requests**. It is
+   off by default, and it holds for every workflow in the repository. Without
+   it the quickdraw upgrade can't open a pull request.
+2. In **Settings → General**, leave **Allow squash merging** on: the patches
+   merge that way.
+3. After the release, start **Quickdraw upgrade** once in the Actions tab.
+
+Conveyor makes a card with the tag `external-pr` out of each of these pull
+requests, and reviews those into `dev`. Their author is a bot, so the review
+runs on the project's **fallback reviewer** account. With **merge on approval**
+on, an approved one merges, a minor or major version too: turn it off if a
+person should decide.
+
+The linked skill `quickdraw-upgrade` says how to finish an upgrade that has
+something left to do by hand.
+
+## 9. Set up the tag glossary
 
 Conveyor tags are the project's glossary: a tag carries a description, an
 overview, and the repo paths that belong to the term. Tagging a card hands an

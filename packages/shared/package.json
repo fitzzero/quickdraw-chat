@@ -23,7 +23,7 @@
     "docs:check": "quickdraw-docs src/index.ts --services ../../apps/api/src/services/index.ts --out ../../docs/api --check"
   },
   "dependencies": {
-    "@fitzzero/quickdraw-core": "^5.2.0",
+    "@fitzzero/quickdraw-core": "^5.3.0",
     "zod": "^4.2.0"
   },
   "devDependencies": {

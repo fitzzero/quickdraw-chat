@@ -9,7 +9,7 @@ paths:
   - "scripts/audit.mjs"
   - "scripts/load-env.sh"
   - "package.json"
-  - "renovate.json"
+  - ".github/dependabot.yml"
 ---
 
 # Security
@@ -113,14 +113,19 @@ closed) is the linked `quickdraw-access.md`.
 - **CI/CD**: a TruffleHog secret scan and a dependency audit, both blocking
   a pull request (the action pinned by commit, its scanner image by
   version); the scan also runs on every push and gates every deploy, a
-  manual one included; Renovate with vulnerability alerts.
+  manual one included. Quickdraw's releases come as pull requests every day
+  (`quickdraw-upgrade.yml`; a patch merges by itself on green CI), all other
+  packages once a month (`.github/dependabot.yml`). Dependabot's security
+  alerts don't cover bun: the daily audit below is the alarm.
 - **Dependency audit** (`bun run audit`, `scripts/audit.mjs`): `bun audit`
   over `bun.lock`, without the few advisories ignored there, each with the
   copy it covers, why it does not reach the app and when it comes out (an
   entry that matches nothing any more fails the audit). Bare `bun audit`
   lists those too. A pull request into `dev` fails only on the advisories it
   adds (`--new-since <ref>`), so a new advisory never fails a change that has
-  nothing to do with it. A pull request into `main`, a release, fails on
+  nothing to do with it. So does a CI run started with `workflow_dispatch` on
+  any branch but `dev` and `main`, against its merge base with `dev`: that is
+  how `quickdraw-upgrade.yml` tests its pull requests. A pull request into `main`, a release, fails on
   every open one. A push checks nothing, so a push straight to `main` is not
   audited. `advisories.yml` audits `dev` every day: it fails while one is
   open and lists them in one GitHub issue, "Open dependency advisories",
