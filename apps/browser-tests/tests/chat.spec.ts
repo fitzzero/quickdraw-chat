@@ -1,6 +1,6 @@
 import type { Locator } from "playwright/test";
 import { describePage, expect, test } from "../fixtures.js";
-import { details, main, say } from "../steps.js";
+import { details, main, say, staysPut } from "../steps.js";
 
 const SEEDED = "Sign in as any of us through the mock OAuth picker on the login page.";
 
@@ -215,21 +215,3 @@ describePage("/chats/[chatId]", "a long talk", () => {
     await expect(page.getByText("Now I write")).toBeInViewport();
   });
 });
-
-/** What `change` does to the list leaves `message` where it is on the screen, to the pixel. */
-async function staysPut(message: Locator, change: () => Promise<void>): Promise<void> {
-  const before = await topOf(message);
-  await change();
-  // longer than a smooth scroll takes: what would go away has gone
-  const until = Date.now() + 700;
-  while (Date.now() < until) {
-    expect(Math.abs((await topOf(message)) - before), "pixels it moved by").toBeLessThan(1);
-  }
-}
-
-/** How far down the screen it stands, in pixels. */
-async function topOf(message: Locator): Promise<number> {
-  const box = await message.boundingBox();
-  if (box === null) throw new Error("the message isn't shown");
-  return box.y;
-}

@@ -1,5 +1,27 @@
 # Changelog
 
+## The page itself scrolls (2026-12-26)
+
+No migration. A fork takes the rules for `html` and `body` in
+`apps/web/src/app/globals.css`. If its top bar isn't 64 px high,
+`scroll-padding-top` there takes the bar's height.
+
+### Fixed
+
+- **"Back" returns to the old place in a long list.** It led to the top.
+- **A new page starts with its title in view.** A list that was loaded already
+  started with its title and its buttons under the top bar, for whoever came from
+  further down on another page.
+- **A dialog doesn't push a long page to the side any more,** on a desk that shows
+  scrollbars. It moved by 5 px.
+
+### Changed
+
+- **The window scrolls now, not `body`.** Code that reads or sets
+  `document.body.scrollTop` takes `window.scrollY` and `window.scrollTo`.
+- **The icons in the top bar stand 10 px further left on a long page,** on a desk
+  that shows scrollbars: the window's own takes that room.
+
 ## A version that was built before shows its own pages (2026-12-26)
 
 No migration. A fork takes the function at the end of `apps/web/next.config.mjs`,

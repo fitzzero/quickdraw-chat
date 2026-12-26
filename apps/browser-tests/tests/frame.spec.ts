@@ -1,5 +1,5 @@
 import { addressOf, describePage, expect, test } from "../fixtures.js";
-import { main, menu, tabTo, userMenu } from "../steps.js";
+import { main, menu, tabTo, topOf, userMenu } from "../steps.js";
 
 describePage(
   ["/", "/chats", "/chats/[chatId]", "/profile", "/account", "/admin"],
@@ -25,6 +25,48 @@ describePage(
     });
   },
 );
+
+describePage(["/account", "/chats"], "from one long page to the next", () => {
+  test("it starts with its title below the bar, however far down I was", async ({
+    open,
+    rows,
+    viewport,
+  }) => {
+    for (let number = 1; number <= 20; number += 1) {
+      await rows.chat(`Talk ${String(number)}`, { user: "Read" });
+    }
+    const page = await open("user", "/account");
+    // so low that both pages are longer
+    const width = viewport?.width ?? 1280;
+    await page.setViewportSize({ width, height: 400 });
+    const wheel = async (by: number): Promise<void> => {
+      // over the page: a click in the menu left the mouse there
+      await page.mouse.move(width * 0.6, 200);
+      await page.mouse.wheel(0, by);
+    };
+    const bar = await page.getByRole("banner").boundingBox();
+    const belowTheBar = (bar?.y ?? 0) + (bar?.height ?? 0);
+    const account = main(page).getByRole("heading", { name: "Account Settings" });
+    const chats = main(page).getByRole("heading", { name: "Your Chats" });
+
+    // from the very end
+    const end = page.getByRole("button", { name: "Sign Out All Devices" });
+    await expect(end).toBeAttached();
+    await wheel(5_000);
+    await expect(end).toBeInViewport();
+    await menu(page, "Chats");
+    await expect(chats).toBeVisible();
+    expect(await topOf(chats)).toBeGreaterThanOrEqual(belowTheBar);
+
+    // from a little way down, where the next title would lie half under the bar
+    const before = await topOf(chats);
+    await wheel(50);
+    await expect.poll(() => topOf(chats)).toBe(before - 50);
+    await userMenu(page, "Demo User", "Account");
+    await expect(account).toBeVisible();
+    expect(await topOf(account)).toBeGreaterThanOrEqual(belowTheBar);
+  });
+});
 
 describePage(["/chats", "/chats/[chatId]"], "without a mouse", () => {
   test("into a chat, a message, and back, with the keyboard alone", async ({ isMobile, open }) => {

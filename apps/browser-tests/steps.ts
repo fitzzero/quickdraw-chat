@@ -58,3 +58,21 @@ export async function tabTo(page: Page, target: Locator): Promise<void> {
     await expect(target).toBeFocused({ timeout: 50 });
   }).toPass({ intervals: [0], timeout: 10_000 });
 }
+
+/** How far down the screen it stands, in pixels. */
+export async function topOf(what: Locator): Promise<number> {
+  const box = await what.boundingBox();
+  if (box === null) throw new Error("it isn't shown");
+  return box.y;
+}
+
+/** What `change` does leaves `what` where it is on the screen, to the pixel. */
+export async function staysPut(what: Locator, change: () => Promise<void>): Promise<void> {
+  const before = await topOf(what);
+  await change();
+  // longer than a smooth scroll takes: what would go away has gone
+  const until = Date.now() + 700;
+  while (Date.now() < until) {
+    expect(Math.abs((await topOf(what)) - before), "pixels it moved by").toBeLessThan(1);
+  }
+}
