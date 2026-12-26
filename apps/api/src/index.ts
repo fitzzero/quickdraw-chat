@@ -6,7 +6,6 @@ import helmet from "helmet";
 import { config } from "dotenv";
 import { checkEnv } from "@fitzzero/quickdraw-core/server";
 import { createAuthLimiter, createCallLimiter } from "@fitzzero/quickdraw-core/server/express";
-import { otelTracing } from "@fitzzero/quickdraw-core/server/otel";
 import { disconnectPrisma, prisma } from "@project/db";
 import { createAppAuth } from "./auth/index.js";
 import {
@@ -51,12 +50,12 @@ config();
 configureLogger();
 
 // Traces, only when OTEL_EXPORTER_OTLP_ENDPOINT is set (docs/observability.md)
-const telemetry = startTelemetry();
+const telemetry = await startTelemetry();
 if ("problem" in telemetry) {
   logger.error(`${telemetry.problem} — refusing to start`);
   process.exit(1);
 }
-const { tracer, stop: stopTelemetry } = telemetry;
+const { tracing, stop: stopTelemetry } = telemetry;
 
 // Outside development and test (NODE_ENV unset or "staging" included), the
 // API needs production's settings, or it refuses to boot
@@ -221,7 +220,7 @@ const server = qd.createServer({
   // line of their own: keep it above the number of methods the app has
   callStats: { top: 200 },
   // a span per call, with its queries inside
-  ...(tracer === undefined ? {} : { tracing: otelTracing({ tracer }) }),
+  ...(tracing !== undefined && { tracing }),
   // ── quickdraw-game:start ──
   // Peer links between the sockets of an app room, and host mode over them:
   // a party's host serves its world to its players. The server forwards the

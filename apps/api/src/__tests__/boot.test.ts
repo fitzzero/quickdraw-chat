@@ -1,11 +1,12 @@
-// The API's boot checks, in a process of its own: `src/index.ts` refuses to
+// The API's start, in a process of its own. It loads what traces need only when
+// they are on. And its boot checks: `src/index.ts` refuses to
 // start, before it listens or reaches the database, on a production setting
 // missing outside NODE_ENV development and test, on a development sign-in
 // turned on or a default grant above Read there, and in every NODE_ENV on a TRUST_PROXY it will not take,
 // a web app off localhost without API_URL, a malformed ENCRYPTION_KEY and a wrong share of traces.
 // The MCP server (`src/mcp-server.ts`) refuses the same default grants.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -57,6 +58,50 @@ function boot(env: Record<string, string>): { status: number | null; output: str
   const { status, stdout, stderr } = start(ENTRY, env);
   return { status, output: `${stdout}${stderr}` };
 }
+
+/** Makes a server say which packages for traces it loads. */
+const SAYS_WHAT_IT_LOADS = join(cwd, "says-what-it-loads.mjs");
+writeFileSync(
+  SAYS_WHAT_IT_LOADS,
+  `import { registerHooks } from "node:module";
+  registerHooks({
+    load(url, context, next) {
+      const [, name] = /node_modules\\/(@opentelemetry\\/[^/]+|@prisma\\/instrumentation)\\//.exec(url) ?? [];
+      if (name) console.log("loads " + name);
+      return next(url, context);
+    },
+  });`,
+);
+
+it.each([
+  ["off", {}, []],
+  [
+    "on",
+    { OTEL_EXPORTER_OTLP_ENDPOINT: "http://localhost:4318" },
+    [
+      "@opentelemetry/exporter-trace-otlp-proto",
+      "@opentelemetry/resources",
+      "@opentelemetry/sdk-trace-node",
+      "@prisma/instrumentation",
+    ],
+  ],
+])(
+  "loads what traces need only when they are on: %s",
+  { timeout: 60_000 },
+  (_what, env, packages) => {
+    // it ends by itself, at a check that comes after the traces
+    const { output } = boot({
+      NODE_ENV: "development",
+      TRUST_PROXY: "true",
+      NODE_OPTIONS: `--import ${SAYS_WHAT_IT_LOADS}`,
+      ...env,
+    });
+    expect(output).toContain("refusing to start");
+    const loaded = new Set([...output.matchAll(/^loads (.+)$/gmu)].map(([, name]) => name));
+    if (packages.length === 0) expect([...loaded]).toEqual([]);
+    else expect([...loaded]).toEqual(expect.arrayContaining(packages));
+  },
+);
 
 // Each case starts the whole server module graph under tsx: seconds, more
 // while the other suites run beside it
