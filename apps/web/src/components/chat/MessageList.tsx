@@ -46,6 +46,15 @@ export interface MessageListProps {
 const NOTHING_PENDING: ReadonlySet<string> = new Set();
 const NOTHING_FAILED: readonly FailedMessage[] = [];
 
+/** A message as it was typed: its line breaks stay, and a long address wraps inside the bubble. */
+function MessageText({ content }: { content: string }): React.ReactElement {
+  return (
+    <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+      {content}
+    </Typography>
+  );
+}
+
 /** One of the user's own messages the server refused, at the end of the list. */
 function FailedBubble({ failed }: { failed: FailedMessage }): React.ReactElement {
   const t = useTranslations("MessageList");
@@ -63,7 +72,7 @@ function FailedBubble({ failed }: { failed: FailedMessage }): React.ReactElement
           borderRadius: 2,
         }}
       >
-        <Typography variant="body2">{failed.content}</Typography>
+        <MessageText content={failed.content} />
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.5 }}>
           <Typography variant="caption" color="error">
             {t("notSent", { reason: failed.reason })}
@@ -206,7 +215,7 @@ export function MessageList({
                 >
                   {message.user.name ?? tCommon("unknownUser")}
                 </Typography>
-                <Typography variant="body2">{message.content}</Typography>
+                <MessageText content={message.content} />
                 <Typography
                   variant="caption"
                   color="text.secondary"

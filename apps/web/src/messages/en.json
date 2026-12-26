@@ -99,6 +99,9 @@
     "title": "Not Found",
     "defaultMessage": "The page you're looking for doesn't exist"
   },
+  "LoadFailed": {
+    "tryAgain": "Try again"
+  },
   "Landing": {
     "title": "quickdraw",
     "tagline": "The realtime fullstack starter for quickdraw-core",
@@ -147,6 +150,7 @@
     "title": "Your Chats",
     "noChats": "You don't have any chats yet.",
     "createFirst": "Create Your First Chat",
+    "loadFailed": "Couldn't load your chats",
     "lastMessage": "Last message {date}"
   },
   "ProfilePage": {
@@ -316,6 +320,7 @@
     "best": "Best",
     "guest": "Guest",
     "anonymous": "Anonymous",
-    "empty": "No scores yet — go play!"
+    "empty": "No scores yet — go play!",
+    "loadFailed": "Couldn't load the high scores"
   }
 }

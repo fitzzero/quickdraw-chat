@@ -21,8 +21,8 @@ interface GameChatOverlayProps {
  *
  * Membership in this chat is granted server-side by gameService.watchWorld
  * (the page's spectate join) and joinGame, so this overlay mounts as soon as
- * the client reports ready — spectators can chat from behind the pre-game
- * dialog. ChatWindow is reused as-is — this wrapper adds the unread badge
+ * the client reports ready — spectators can chat while the pre-game dialog
+ * shows. ChatWindow is reused as-is — this wrapper adds the unread badge
  * and expand/minimize with canvas focus handoff.
  */
 export function GameChatOverlay({ chatId, partyCode }: GameChatOverlayProps): React.ReactElement {
@@ -73,6 +73,8 @@ export function GameChatOverlay({ chatId, partyCode }: GameChatOverlayProps): Re
         position: "absolute",
         bottom: 24,
         right: 24,
+        // The closed button's layer: over the pre-game dialog's, which covers the game
+        zIndex: "fab",
         width: 360,
         height: 480,
         display: "flex",

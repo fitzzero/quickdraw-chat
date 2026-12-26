@@ -46,8 +46,9 @@ export function LandingHero(): React.ReactElement {
       sx={{
         position: "relative",
         overflow: "hidden",
-        minHeight: 480,
-        height: "76vh",
+        // The smallest height, not the height: on a short phone the content needs more
+        minHeight: "max(480px, 76vh)",
+        py: 4,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",

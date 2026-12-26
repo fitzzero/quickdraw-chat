@@ -1,5 +1,22 @@
 # Changelog
 
+## Four small faults that every app copied (2026-12-26)
+
+No migration.
+
+### Fixed
+
+- **The game's chat opens over the start dialog,** and over the one after a
+  death. It lay under them, where nobody could use it or close it.
+- **"Chats" and "High Scores" say so when their list didn't load, and offer
+  "Try again".** They showed "You don't have any chats yet." and a table
+  without rows. The new `LoadFailed` in `components/feedback/` does it for any
+  list, and `FeedbackPanel` takes a button (`onAction`) as well as a link.
+- **A chat message keeps its line breaks,** and a long address wraps inside its
+  bubble.
+- **A short phone shows the whole logo on the landing page.** The top section
+  grows with its content, with 32 px free above and below.
+
 ## A new app has a green CI, also without the game (2026-12-26)
 
 No migration. An app made with `--without-game` before this changes one line by

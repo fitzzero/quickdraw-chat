@@ -387,7 +387,7 @@ function isSignedIn(userId: string | null): boolean {
 /**
  * The chat the overlay shows: a party's (hostParty and joinParty put the
  * user in it), or the world's (watchWorld does, on the page's spectate
- * join, so it works behind the pre-game dialog).
+ * join, so it works while the pre-game dialog shows).
  */
 function chatOf(party: PartyState | null, worldChatId: string | null | undefined): string | null {
   return (party === null ? worldChatId : party.chatId) ?? null;
