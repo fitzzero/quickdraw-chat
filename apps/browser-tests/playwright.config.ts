@@ -14,6 +14,8 @@ export default defineConfig<ProjectOptions>({
   fullyParallel: true,
   forbidOnly: process.env.CI !== undefined,
   timeout: 30_000,
+  // No picture is kept: a test takes one, and compares another with it (first-here.spec.ts)
+  snapshotPathTemplate: "test-results/pictures/{projectName}/{testName}/{arg}{ext}",
   reporter: [["list"], ["./reporter.ts"]],
   use: { locale: "en-US", timezoneId: "UTC", trace: "retain-on-failure" },
   webServer: {

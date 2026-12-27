@@ -9,18 +9,27 @@ import { main, staysPut } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app does all of this");
 
-/** Each of its own pages, and the title that one finds there. */
+/**
+ * Each of its own pages, and the title that one finds there. A browser may put letters on whole pixels, and
+ * the engine never does, so for small words between two pixels, so many are a little lighter or darker.
+ */
 const PAGES = [
-  ["/", "quickdraw"],
-  ["/chats", "Your Chats"],
-  ["/auth/login", "Welcome"],
+  ["/", "quickdraw", 400],
+  ["/chats", "Your Chats", 40],
+  ["/auth/login", "Welcome", 40],
   // ── quickdraw-game:start ──
-  ["/scores", "High Scores"],
+  ["/scores", "High Scores", 40],
   // ── quickdraw-game:end ──
 ] as const;
 
 /** Opens a page whose server says nothing, so it only knows what it brings along. */
 async function openSilent(page: Page, app: App, path: string): Promise<void> {
+  // However long this takes on a busy computer, nothing says so
+  await page.addInitScript(() => {
+    const later = globalThis.setTimeout.bind(globalThis);
+    const soon = (what: () => void, wait = 0) => (wait < 2000 ? later(what, wait) : 0);
+    Object.assign(globalThis, { setTimeout: soon });
+  });
   await page.routeWebSocket(/\/socket\.io\//u, () => undefined);
   await page.route(/\/auth\/providers/u, () => undefined);
   await page.goto(addressOf(app, path), { waitUntil: "commit" });
@@ -46,21 +55,63 @@ const isTaken = (page: Page): Promise<void> =>
   // oxlint-disable-next-line project/by-role-and-name -- nobody can see or hear of it
   expect(page.locator("#page > [data-in]")).toHaveCount(0);
 
-for (const [path, title] of PAGES) {
-  test(`${path} is there without its script, and is the same with it`, async ({ app, context }) => {
-    const before = await context.newPage();
-    await holdScripts(before);
-    await openSilent(before, app, path);
-    await expect(before.getByRole("heading", { name: title, exact: true })).toBeVisible();
+/** The color of the bar that a phone's browser has, by day and at night. */
+const barsOf = (page: Page): Promise<(string | null)[]> =>
+  page
+    // oxlint-disable-next-line project/by-role-and-name -- only the browser reads it
+    .locator('meta[name="theme-color"]')
+    .evaluateAll((all) => all.map((one) => one.getAttribute("content")));
+
+/** Looks at a page with this title. What comes back says whether it's still the same, but for a few pixels. */
+async function lookAt(page: Page, title: string, most: number): Promise<() => Promise<void>> {
+  const heading = page.getByRole("heading", { name: title, exact: true });
+  const all = async () => ({
+    ...{ name: await page.title(), bars: await barsOf(page), places: await places(page) },
+  });
+  await expect(heading).toBeVisible();
+  const before = await all();
+  await page.screenshot({ path: test.info().snapshotPath("before.png") });
+  return async () => {
+    await expect(heading).toBeVisible();
+    expect(await all()).toEqual(before);
+    await expect(page).toHaveScreenshot("before.png", { maxDiffPixels: most });
+  };
+}
+
+for (const [path, title, most] of PAGES) {
+  test(`${path} is there without its script, and is the same with it`, async ({
+    app,
+    context,
+    isMobile,
+  }) => {
+    const page = await context.newPage();
+    // Both have to be right, and neither depends on how wide the window is
+    await page.emulateMedia({ colorScheme: isMobile ? "dark" : "light" });
+    const { letGo } = await holdScripts(page);
+    await openSilent(page, app, path);
+    const isAsBefore = await lookAt(page, title, most);
+    letGo();
+    await isTaken(page);
+    await isAsBefore();
     // With a question behind its address, the script writes the page itself
-    const after = await context.newPage();
-    await openSilent(after, app, `${path}?anew`);
-    await isTaken(after);
-    await expect(after.getByRole("heading", { name: title, exact: true })).toBeVisible();
-    expect(await places(before)).toEqual(await places(after));
-    await expect(after).toHaveTitle(await before.title());
+    await openSilent(page, app, `${path}?anew`);
+    await isTaken(page);
+    await isAsBefore();
   });
 }
+
+test("somebody who has chosen another ink never sees the usual one", async ({ app, context }) => {
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    localStorage.setItem("quickdraw-ink", "blue");
+  });
+  const { letGo } = await holdScripts(page);
+  await openSilent(page, app, "/chats");
+  const isAsBefore = await lookAt(page, "Your Chats", 40);
+  letGo();
+  await isTaken(page);
+  await isAsBefore();
+});
 
 test("nothing moves when the script comes, and then the page works", async ({ app, context }) => {
   const page = await context.newPage();
@@ -90,4 +141,38 @@ test("its links lead on before the script has come, also those of a chat", async
   await openSilent(page, app, "/");
   await standard.click();
   await expect(page).toHaveURL(addressOf(STANDARD, "/"));
+});
+
+test("what somebody has typed before the script has come isn't lost", async ({
+  app,
+  demo,
+  open,
+}) => {
+  const page = await open("user", "/nowhere");
+  const { letGo } = await holdScripts(page);
+  await page.goto(addressOf(app, `/chats/${demo.chatId}`), { waitUntil: "commit" });
+  const field = page.getByRole("textbox", { name: "Message" });
+  await field.pressSequentially("I was quicker");
+  letGo();
+  await isTaken(page);
+  await expect(field).toHaveValue("I was quicker");
+  await expect(field).toBeFocused();
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText("I was quicker")).toBeVisible();
+  await expect(field).toHaveValue("");
+});
+
+test("what somebody has pressed before the script has come happens then", async ({ app, open }) => {
+  const page = await open("user", "/nowhere");
+  const { letGo } = await holdScripts(page);
+  await page.goto(addressOf(app, "/chats"), { waitUntil: "commit" });
+  await page.getByRole("button", { name: "Chats", exact: true }).click();
+  await page.getByRole("button", { name: "New Chat" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create New Chat" });
+  await expect(dialog).toBeHidden();
+  letGo();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.type("Weekend");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("No messages yet. Start the conversation!")).toBeVisible();
 });
