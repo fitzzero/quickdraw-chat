@@ -6,12 +6,14 @@ import {
   AccordionSummary,
   AccordionDetails,
   Box,
+  Button,
   List,
   ListItem,
   ListItemButton,
   ListItemIcon,
   ListItemText,
   Skeleton,
+  Typography,
 } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import Link from "next/link";
@@ -38,6 +40,49 @@ const TRANSLATABLE_NAV_IDS = [
   // ── quickdraw-game:end ──
 ] as const;
 
+interface RecentChatsFailedProps {
+  myChats: ReturnType<typeof qd.chatService.myChats.useCollection>;
+}
+
+/**
+ * One line where the recent chats would be when they didn't load (`LoadFailed`
+ * is too big for the sidebar), else nothing. A failed load hands back an empty
+ * list; chats on screen stay there.
+ */
+function RecentChatsFailed({ myChats }: RecentChatsFailedProps): React.ReactElement | null {
+  const t = useTranslations("Nav");
+  const [retrying, setRetrying] = React.useState(false);
+
+  const retry = async (): Promise<void> => {
+    setRetrying(true);
+    try {
+      await myChats.refresh();
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  if (myChats.error === null || myChats.items.length > 0) return null;
+  return (
+    <Box role="alert" sx={{ display: "flex", alignItems: "center", gap: 1, pl: 2, pr: 1 }}>
+      <Typography variant="caption" color="error" sx={{ flex: 1 }}>
+        {t("recentChatsFailed")}
+      </Typography>
+      <Button
+        size="small"
+        color="error"
+        disabled={retrying}
+        onClick={() => {
+          void retry();
+        }}
+        sx={{ flexShrink: 0 }}
+      >
+        {t("recentChatsRetry")}
+      </Button>
+    </Box>
+  );
+}
+
 export function NavAccordion({ item, onNavigate }: NavAccordionProps): React.ReactElement {
   const t = useTranslations("Nav");
   const pathname = usePathname();
@@ -47,9 +92,10 @@ export function NavAccordion({ item, onNavigate }: NavAccordionProps): React.Rea
   // page — one subscription), most recent activity first: its first page
   // holds the latest chats
   const { userId } = useQuickdraw();
-  const { items: chats, isLoading: isLoadingChats } = qd.chatService.myChats.useCollection(
+  const myChats = qd.chatService.myChats.useCollection(
     item.dynamicChildren === true && item.id === "chats" ? userId : null,
   );
+  const { items: chats, isLoading: isLoadingChats } = myChats;
 
   // Get translated label for nav items, fall back to original label
   const getLabel = (navItem: NavItem): string => {
@@ -150,6 +196,7 @@ export function NavAccordion({ item, onNavigate }: NavAccordionProps): React.Rea
         />
       </Box>
       <AccordionDetails>
+        <RecentChatsFailed myChats={myChats} />
         <List dense disablePadding>
           {item.dynamicChildren === true && isLoadingChats ? (
             <>
