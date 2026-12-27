@@ -30,7 +30,7 @@ nav {
 }
 
 /* as high as a finger needs */
-nav a {
+:is(nav, main) a {
   padding: 10px 0;
   color: #b9a7ff;
 }
