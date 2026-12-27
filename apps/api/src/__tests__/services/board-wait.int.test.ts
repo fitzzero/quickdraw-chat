@@ -39,17 +39,18 @@ function person(name: string) {
   board.enter(page, { socketId: page, who, canDraw: true });
   let k = 0;
   return {
-    draws: (changes: Change[], notes?: Note[]): void => {
+    /** Draws a stroke, or takes one back, and says how it's called. */
+    draws: (changes: Change[], notes?: Note[], undoes?: string): string => {
       k += 1;
       const { n: at } = board.start();
+      const id = `${name} ${String(k)}`;
       const sent = {
-        id: `${name} ${String(k)}`,
-        page,
-        at,
-        changes,
+        ...{ id, page, at, changes },
         ...(notes && { beside: { notes } }),
+        ...(undoes !== undefined && { undoes }),
       };
       expect(board.draw(page, sent).wrong).toEqual([]);
+      return id;
     },
     hand: (hand: Hand): void => {
       board.hand(page, page, hand);
@@ -406,13 +407,12 @@ describe("an agent's question", () => {
 
   it("isn't answered when somebody takes it away, or its box", async () => {
     const { ada, claude, question } = await asked();
-    ada.draws([], [{ id: question.id, says: null }]);
+    const stroke = ada.draws([], [{ id: question.id, says: null }]);
     await passes(2.5 * SECOND);
     expect(await claude.asks()).toContain(
       `Ada: takes away your question at Plant, "${QUESTION}", without an answer\n`,
     );
-    // that was undone
-    ada.draws([], [{ ...question, by: "Ada's agent", asks: true }]);
+    ada.draws([], [{ ...question, by: "Ada's agent", asks: true }], stroke);
     await passes(2.5 * SECOND);
     const back = await claude.asks();
     expect(back).toContain(`Ada: brings back that Ada's agent asks at Plant: "${QUESTION}"\n`);

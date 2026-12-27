@@ -132,20 +132,6 @@ test.describe("one board", () => {
     await hasInTheMiddle(other, "List");
   });
 
-  test("an agent puts pages in a row, and takes that back", async ({ api, demo, open, rows }) => {
-    const board = await rows.board("Shop", {});
-    const page = await open("admin", `/board/${board}`);
-    await expect(page.getByRole("heading", { name: "Shop" })).toBeVisible();
-    const agent = api.agentOf(demo.adminId);
-    const screens = ["Home", "Pay", "Cart"].map((name) => `add ${name}: screen, 390 x 844`);
-    await agent("board_change", { board, lines: screens.join("\n") });
-    await hasInTheMiddle(page, "Pay");
-    await agent("board_change", { board, lines: 'line up "1 Shop": Home, Cart, Pay' });
-    await hasInTheMiddle(page, "Cart");
-    expect(await agent("board_undo", { board })).toContain('Taken back:\n  "1 Shop" is gone');
-    await hasInTheMiddle(page, "Pay");
-  });
-
   test("what somebody draws without a connection isn't lost", async ({ api, demo, open, rows }) => {
     const board = await rows.board("Shop", { user: "Moderate" });
     const [one, other] = [
@@ -182,6 +168,39 @@ test.describe("one board", () => {
     await expect(other.getByRole("heading", { name: "Corner shop" })).toBeVisible();
     await expect(other).toHaveTitle("Corner shop");
     await expect(field).toBeHidden();
+  });
+});
+
+test.describe("an agent at a board", () => {
+  test("it puts pages in a row, and takes that back", async ({ api, demo, open, rows }) => {
+    const board = await rows.board("Shop", {});
+    const page = await open("admin", `/board/${board}`);
+    await expect(page.getByRole("heading", { name: "Shop" })).toBeVisible();
+    const agent = api.agentOf(demo.adminId);
+    const screens = ["Home", "Pay", "Cart"].map((name) => `add ${name}: screen, 390 x 844`);
+    await agent("board_change", { board, lines: screens.join("\n") });
+    await hasInTheMiddle(page, "Pay");
+    await agent("board_change", { board, lines: 'line up "1 Shop": Home, Cart, Pay' });
+    await hasInTheMiddle(page, "Cart");
+    expect(await agent("board_undo", { board })).toContain('Taken back:\n  "1 Shop" is gone');
+    await hasInTheMiddle(page, "Pay");
+  });
+
+  test("it asks at a box, and hears what one answers there", async ({ api, demo, open, rows }) => {
+    const board = await rows.board("Shop", {});
+    const page = await open("admin", `/board/${board}`);
+    const agent = api.agentOf(demo.adminId);
+    await agent("board_wait", { board });
+    await agent("board_change", { board, lines: "add Home: screen, 390 x 844\n  Plant: row" });
+    await agent("board_point", { board, box: "Plant", question: "Water it every day?" });
+    const asks = page.getByRole("group", { name: "Demo Admin's agent: Water it every day?" });
+    await asks.getByRole("button", { name: "Answer" }).click();
+    await page.keyboard.type("Once a week");
+    await page.keyboard.press("Enter");
+    expect(await agent("board_wait", { board })).toContain(
+      'Demo Admin: answers your question at Plant, "Water it every day?": "Once a week"',
+    );
+    await expect(asks).toHaveCount(0);
   });
 });
 
@@ -363,6 +382,17 @@ test("of many at the door one sees three, and how many more there are", async ({
   await ann.getByRole("button", { name: "No" }).click();
   await expect(cards).toHaveText([/^Bea/, /^Cem/, /^Dora/]);
   await expect(atDoor.getByText("And 1 more")).toBeVisible();
+});
+
+test("somebody's knock leaves room for whoever is there", async ({ open, rows }) => {
+  const address = `/board/${await rows.board("Shop", { user: "Moderate" })}`;
+  const host = await open("admin", address);
+  await open("user", address);
+  const guest = await open("moderator", address);
+  await guest.getByRole("button", { name: "Knock" }).click();
+  await expect(host.getByText("Demo Moderator would like to come in")).toBeVisible();
+  await host.getByRole("button", { name: "Follow Demo User" }).click();
+  await expect(host.getByRole("button", { name: "You follow Demo User" })).toBeVisible();
 });
 
 test("nobody learns whether there's a board at an address", async ({ open, rows }) => {

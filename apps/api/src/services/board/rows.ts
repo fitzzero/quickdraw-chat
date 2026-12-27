@@ -7,14 +7,12 @@
 
 import { change, type Tree } from "@fitzzero/quickdraw-ui/bones";
 import {
-  type Beside,
   type BoardRow,
   type Kept,
   type Lies,
   now,
   type Room,
   rowsOf,
-  type Who,
 } from "@fitzzero/quickdraw-ui/board";
 import { sizeOf } from "./fits.js";
 
@@ -38,18 +36,9 @@ export function liesFor(room: Room, seen: Tree, missed: readonly Kept[]): Lies {
   return {
     tree,
     places: new Map([...room.places].map(([page, place]) => [now(page, moved), place])),
-    notes: room.notes,
+    notes: [...room.notes.values()].map((note) =>
+      note.on === undefined ? note : { ...note, on: now(note.on, moved) },
+    ),
     sizeOf,
-  };
-}
-
-/** What an agent's lines do beside the drawing, in its name. A sentence without one would be a question. */
-export function signed({ places, notes }: Beside, { name }: Who): Beside | undefined {
-  if (places === undefined && notes === undefined) return undefined;
-  return {
-    ...(places && { places }),
-    ...(notes && {
-      notes: notes.map((note) => (note.says === null ? note : { by: name, ...note })),
-    }),
   };
 }

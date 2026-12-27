@@ -75,7 +75,8 @@ A board is a drawing that people and agents change together. Its pages are in
   belongs over there. The contract only says who may do what, and how much at once.
 - **What lies on top of a board is ordinary HTML** (`board.html`): the way back, the
   title, and a few words where there's no board. `openBoard` hears with `cover` how much of
-  the upper edge that takes, so nothing of the board hides behind it.
+  the upper edge that takes, so nothing of the board hides behind it. Right below, at the
+  right, it shows who is there. On a phone, the cards of those who knock leave that row free.
 - **`BoardWire` is a page's line to a board** (`packages/shared/src/board-wire.ts`).
   On every new connection it enters first, with `enter({ id, page })`, then it follows
   `strokes` and `hands`, and only then the line is up. By `enter` the server knows whose
@@ -160,8 +161,8 @@ A board is a drawing that people and agents change together. Its pages are in
   quickdraw-ui knows the words. One `change` can draw pages and line them up: both are one
   stroke, and one undo takes back both. The places are those on the board as it lies now,
   but a page has the name under which the agent has seen it.
-- **What an agent writes on a board has its name with it** (`by`). quickdraw-ui takes words
-  of an agent without a name for a question.
+- **The room writes who has said something** (`by`), so no page can use somebody else's name.
+  Only an agent's stroke can name another one, and `answer` does: "Ada, in the chat".
 - **Where something lies is no news to an agent.** A page or a sentence that is only moved
   wakes nobody, and no answer tells it. `read` says how the pages lie in rows.
 - **`board-page.ts` in the API's tests is a whole page without a picture,** and

@@ -251,8 +251,9 @@ body.there #instead {
 
 /* a finger needs more room, and a phone has none for words that a sign can say */
 @media (max-width: 760px) {
+  /* Right below the title, the board shows who is there. */
   #knocks {
-    top: calc(68px + env(safe-area-inset-top));
+    top: calc(120px + env(safe-area-inset-top));
     width: min(420px, 100% - 16px);
   }
 
