@@ -768,6 +768,10 @@ describe("who may do what on a board", () => {
           },
           allow: ["owner", "admin"],
         },
+        // anybody knocks, wherever that is, but only over a socket
+        { method: "knock", input: { id }, expect: says(people, "VALIDATION") },
+        { method: "knock", input: { id: "nowhere" }, expect: says(people, "VALIDATION") },
+        { method: "turnAway", input: { id, userId: dan.id }, allow: ["owner", "admin"] },
         {
           method: "delete",
           input: async () => ({ id: (await owner.create({ title: "Gone" })).id }),

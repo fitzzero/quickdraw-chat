@@ -1,5 +1,16 @@
 # Changelog
 
+## Knock at a board (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **Whoever has the address of a board can knock.** Whoever may share the board sees who
+  it is, and lets them draw, only look, or neither. Then their page opens by itself.
+- **From outside, nobody learns whether there's a board.** The page and the server say the
+  same in both cases, and also when somebody has said no. A knock is never stored.
+
 ## Share a board by name (2026-12-26)
 
 No migration. It's only for an app that kept the experimental one.

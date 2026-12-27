@@ -3,10 +3,10 @@
 // of it, as ordinary HTML in board.html.
 import { bones } from "@fitzzero/quickdraw-ui/skin";
 import { type Board, openBoard } from "@fitzzero/quickdraw-ui/web/board";
-import { HERE, connect, find, reload, signIn } from "../app";
+import { connect, find, reload, signIn } from "../app";
 import { offerAgents } from "./agents";
 import { type OneBoard, type Seen, openOne } from "./board";
-import { type AtDoor, waitAt } from "./door";
+import { type AtDoor, Door } from "./door";
 import { offerShare } from "./share";
 import { titleOf } from "./title";
 
@@ -20,13 +20,12 @@ const WORDS: Readonly<
   connecting: ["Connecting…"],
   "signed out": ["You are signed out.", "Sign in", signIn],
   failed: ["This board didn't load.", "Try again", reload],
-  closed: [
-    "This board isn't shared with you, or there's none here.",
-    "Your boards",
-    () => {
-      location.assign(`${HERE}/board`);
-    },
+  closed: ["This board isn't shared with you, or there's none here.", "Knock", knock],
+  knocked: [
+    "Whoever can let you in sees that you're here, if they're at the board. Then this page opens by itself.",
   ],
+  nobody: ["Nobody has opened yet.", "Knock again", knock],
+  unheard: ["That didn't work. Try again in a minute.", "Knock", knock],
 };
 const instead = find("#instead", HTMLElement);
 const words = find("#instead p", HTMLElement);
@@ -36,6 +35,8 @@ const connection = connect();
 const id = decodeURIComponent(location.pathname.split("/").at(-1) ?? "");
 /** What this page has at the board, for as long as it's there. */
 let there: { readonly one: OneBoard; readonly board: Board } | undefined;
+/** The closed door, where it waits instead. */
+let door: Door | undefined;
 const title = titleOf(async (name) => {
   await there?.one.rename(name);
 });
@@ -72,7 +73,7 @@ function tell(seen: Seen): void {
   }
   leave();
   if (seen.is === "not here") {
-    waitAt(connection, id, { onOpen: come, show: say });
+    door = new Door(connection, id, { onOpen: come, show: say });
     return;
   }
   agents.close();
@@ -94,6 +95,10 @@ function say(what: keyof typeof WORDS): void {
   [words.textContent, next.textContent] = [says, button];
   next.hidden = button === "";
   next.onclick = press;
+}
+
+function knock(): void {
+  void door?.knock();
 }
 
 // What was drawn without a connection is only on this page

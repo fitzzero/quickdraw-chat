@@ -207,6 +207,18 @@
       "serviceModerator": "ok",
       "stranger": "ok"
     },
+    "boardService.knock": {
+      "admin": "VALIDATION",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "FORBIDDEN",
+      "anonymous": "UNAUTHENTICATED",
+      "boardAgent": "FORBIDDEN",
+      "member": "VALIDATION",
+      "moderator": "VALIDATION",
+      "owner": "VALIDATION",
+      "serviceModerator": "VALIDATION",
+      "stranger": "VALIDATION"
+    },
     "boardService.list": {
       "admin": "ok",
       "agent": "ok",
@@ -338,6 +350,18 @@
       "owner": "ok",
       "serviceModerator": "ok",
       "stranger": "ok"
+    },
+    "boardService.turnAway": {
+      "admin": "ok",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "FORBIDDEN",
+      "anonymous": "UNAUTHENTICATED",
+      "boardAgent": "FORBIDDEN",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "ok",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
     },
     "boardService.unshare": {
       "admin": "ok",

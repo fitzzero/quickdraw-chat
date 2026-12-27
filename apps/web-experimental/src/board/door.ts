@@ -1,53 +1,94 @@
 // The closed door of a board: somebody has its address, but nobody has shared it with
-// them. It looks the same where there's no board at all, so a stranger learns nothing.
+// them. They can knock, and wait until somebody lets them in. All of that looks the same
+// where there's no board at all, so a stranger learns nothing.
 import {
   type QuickdrawConnection,
   callData,
   liveStoreOf,
 } from "@fitzzero/quickdraw-core/client/core";
-import { boardContract } from "@project/shared";
+import { KNOCK_LASTS, boardContract } from "@project/shared";
 import { sessionOf } from "../session";
 
-/** How it stands at the door: it's closed, or this person can't wait here any longer. */
-export type AtDoor = "closed" | "signed out" | "failed";
+/**
+ * How it stands at the door: this person hasn't knocked, or somebody may see it, or
+ * nobody has opened for a while, or the knock didn't get through. Or they can't wait
+ * here any longer.
+ */
+export type AtDoor = "closed" | "knocked" | "nobody" | "unheard" | "signed out" | "failed";
 
 interface Around {
   /** Somebody has let this person in. It's called once, and then the door is over. */
   readonly onOpen: () => void;
   readonly show: (now: AtDoor) => void;
+  readonly lasts?: number;
 }
 
-/** Waits until somebody shares the board. Answers with how to go away. */
-export function waitAt(
-  connection: QuickdrawConnection,
-  id: string,
-  { onOpen, show }: Around,
-): () => void {
-  const { events, name: service } = boardContract;
-  const leave = (): void => {
-    for (const end of ends.splice(0)) end();
-  };
-  const open = (): void => {
-    if (ends.length === 0) return;
-    leave();
-    onOpen();
-  };
-  const ends = [
-    liveStoreOf(connection).events.on(service, "level", (said) => {
-      if (events.level.payload.parse(said).id === id) open();
-    }),
-    // It can also have happened while this page had no connection
-    connection.onHello(() => {
-      callData(connection, { service, method: "get", kind: "query", input: { id } }).then(
-        open,
-        () => undefined,
-      );
-    }),
-    connection.subscribe(() => {
-      const { is } = sessionOf(connection.getState());
-      if (is === "signed out" || is === "failed") show(is);
-    }),
-  ];
-  show("closed");
-  return leave;
+const { events, name: service } = boardContract;
+
+export class Door {
+  private now: AtDoor = "closed";
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly ends: (() => void)[];
+
+  constructor(
+    private readonly connection: QuickdrawConnection,
+    private readonly id: string,
+    private readonly around: Around,
+  ) {
+    this.ends = [
+      liveStoreOf(connection).events.on(service, "level", (said) => {
+        if (events.level.payload.parse(said).id === id) this.open();
+      }),
+      connection.onHello(() => void this.look(this.now === "knocked")),
+      connection.subscribe(() => {
+        const { is } = sessionOf(connection.getState());
+        if (is === "signed out" || is === "failed") this.turn(is);
+      }),
+    ];
+    around.show(this.now);
+  }
+
+  /** Whoever can let this person in sees that they are here. */
+  public async knock(): Promise<void> {
+    this.turn("knocked");
+    const { lasts = KNOCK_LASTS } = this.around;
+    this.timer = setTimeout(() => {
+      this.turn("nobody");
+    }, lasts);
+    try {
+      const input = { id: this.id };
+      await callData(this.connection, { service, method: "knock", kind: "mutation", input });
+    } catch {
+      this.turn("unheard");
+    }
+  }
+
+  public leave(): void {
+    clearTimeout(this.timer);
+    for (const end of this.ends.splice(0)) end();
+  }
+
+  /** On a new connection: it may have opened meanwhile, and nobody there knows of an earlier knock. */
+  private async look(hadKnocked: boolean): Promise<void> {
+    try {
+      const input = { id: this.id };
+      await callData(this.connection, { service, method: "get", kind: "query", input });
+      this.open();
+    } catch {
+      if (hadKnocked && this.now === "knocked") await this.knock();
+    }
+  }
+
+  private open(): void {
+    if (this.ends.length === 0) return;
+    this.leave();
+    this.around.onOpen();
+  }
+
+  private turn(now: AtDoor): void {
+    if (this.ends.length === 0) return;
+    clearTimeout(this.timer);
+    this.now = now;
+    this.around.show(now);
+  }
 }

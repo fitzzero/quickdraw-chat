@@ -15,7 +15,7 @@ export default drawing({
       Heading: title("Share").rest,
       Close: button("Close"),
     }),
-    About: text("Only these people can open this board."),
+    About: text("Only these people can open this board. Others who have its address can knock."),
     New: row({
       Name: field("Name").rest,
       Add: button("Add"),

@@ -53,7 +53,8 @@ header {
 
 header a,
 header button,
-#instead button {
+#instead button,
+#knocks button {
   all: unset;
   box-sizing: border-box;
   height: 36px;
@@ -150,13 +151,13 @@ h1:has(+ #only:not([hidden])) button {
   line-height: 20px;
 }
 
-:is(header, #instead) :is(a, button):focus-visible {
+:is(header, #instead, #knocks) :is(a, button):focus-visible {
   outline: 2px solid var(--hand);
   outline-offset: -2px;
 }
 
 @media (hover: hover) {
-  :is(header, #instead) :is(a, button):hover:not(:disabled) {
+  :is(header, #instead, #knocks) :is(a, button):hover:not(:disabled) {
     background: color-mix(in srgb, var(--hand) 14%, transparent);
   }
 }
@@ -200,8 +201,61 @@ body.there #instead {
     0 6px 22px #0000002e;
 }
 
+/* Also above a panel: whoever has just copied the address there waits for somebody. */
+#knocks {
+  position: fixed;
+  z-index: 3;
+  top: calc(60px + env(safe-area-inset-top));
+  left: calc(8px + env(safe-area-inset-left));
+  display: grid;
+  gap: 8px;
+  width: 360px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#knocks li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 6px 22px #0000002e;
+}
+
+#knocks p {
+  flex: 1 0 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+#knocks button {
+  height: 44px;
+  padding: 0 14px;
+  background: color-mix(in srgb, var(--hand) 12%, transparent);
+  color: var(--hand);
+  font-weight: 600;
+}
+
+#knocks button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* a finger needs more room, and a phone has none for words that a sign can say */
 @media (max-width: 760px) {
+  #knocks {
+    top: calc(68px + env(safe-area-inset-top));
+    width: min(420px, 100% - 16px);
+  }
+
   header a,
   :is(#share, #agents) {
     justify-content: center;

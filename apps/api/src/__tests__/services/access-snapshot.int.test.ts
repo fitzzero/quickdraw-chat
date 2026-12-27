@@ -231,6 +231,7 @@ describe("the access snapshot", () => {
           "boardService.shareByName": { id: ref.row, name: "Stranger", level: "Read" },
           "boardService.setLevel": { id: ref.row, userId: seeded.member, level: "Moderate" },
           "boardService.unshare": { id: ref.row, userId: seeded.member },
+          "boardService.turnAway": { id: ref.row, userId: seeded.stranger },
           "boardService.point": { id: ref.row, agent: "a", box: "Home" },
           "boardService.ask": { id: ref.row, agent: "b", box: "Home", question: "This one?" },
           "boardService.answer": { id: ref.row, agent: "a", answer: "Yes" },

@@ -237,6 +237,28 @@ export const boardService = qd.defineService(boardContract, {
       },
     },
     ...shares,
+    knock: {
+      ...forPeople,
+      access: "authenticated",
+      // they have no level there, and don't learn whether anybody has one
+      rowless: true,
+      handler: async ({ input: { id }, ctx, db }) => {
+        const { userId } = ctx.principal;
+        const { doors } = boards();
+        doors.count(userId);
+        const user = await db.user.findUnique({ where: { id: userId }, select: { name: true } });
+        doors.knock(id, whoIs(ctx.principal, user?.name), ctx.rooms);
+        return {};
+      },
+    },
+    turnAway: {
+      ...forPeople,
+      access: { entry: "Admin" },
+      handler: ({ input: { id, userId } }) => {
+        boards().doors.turnAway(id, userId);
+        return {};
+      },
+    },
     ...screens,
     adminDelete: { ...screens.adminDelete, kinds: ["user"] },
   },
@@ -252,6 +274,15 @@ export const boardService = qd.defineService(boardContract, {
       seed: (id) => boards().at(id)?.hands() ?? [],
       validate: "development",
     },
+    knocks: {
+      seed: (id, { principal }) => {
+        // quickdraw-5.0 finding: a stream can't say which kinds of principal it's for
+        if (principal?.kind !== "user") {
+          throw new QuickdrawError("FORBIDDEN", "Only a person lets somebody in");
+        }
+        return [{ people: boards().doors.at(id) }];
+      },
+    },
   },
   channels: {
     hand: ({ id, page, hand }, ctx) => {
@@ -259,12 +290,14 @@ export const boardService = qd.defineService(boardContract, {
       boards().at(id)?.hand(ctx.socketId, page, hand);
     },
   },
-  // A socket goes, or loses its rights: its pages let go of what they hold
+  // A socket goes, or loses its rights: its pages let go of what they hold. And whoever
+  // has closed their last page at a door isn't there any more
   onRoomLeave: async ({ socketId, rooms }) => {
     await Promise.all(
-      rooms.map(async ({ room }) => {
+      rooms.map(async ({ room, last }) => {
         const id = boardOfRoom(room);
         if (id !== undefined) await boards().at(id)?.leave(socketId);
+        if (last) boards().doors.leaveRoom(room);
       }),
     );
   },
