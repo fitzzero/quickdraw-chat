@@ -52,10 +52,10 @@ function gate(): { readonly held: Promise<void>; readonly letGo: () => void } {
   };
 }
 /** What the build has written has a mark, until the script takes it over or writes the page itself. */
-const written = (page: Page): Locator =>
+const drawnBy = (page: Page, by: "the build" | "the script"): Locator =>
   // oxlint-disable-next-line project/by-role-and-name -- nobody can see or hear of it
-  page.locator("#page > [data-in]");
-const isTaken = (page: Page): Promise<void> => expect(written(page)).toHaveCount(0);
+  page.locator(by === "the build" ? ".qd[data-in]" : ".qd:not([data-in])");
+const isTaken = (page: Page): Promise<void> => expect(drawnBy(page, "the script")).toHaveCount(1);
 /** No script of this page comes until somebody calls `letGo`, and then that waits until it has the page. */
 async function holdScripts(page: Page): Promise<{ readonly letGo: () => Promise<void> }> {
   const { held, letGo } = gate();
@@ -65,7 +65,7 @@ async function holdScripts(page: Page): Promise<{ readonly letGo: () => Promise<
   });
   return {
     letGo: async () => {
-      await expect(written(page)).toHaveCount(1);
+      await expect(drawnBy(page, "the build")).toHaveCount(1);
       letGo();
       await isTaken(page);
     },
