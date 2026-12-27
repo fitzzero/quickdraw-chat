@@ -21,6 +21,7 @@ import { createServiceLogger, errorMeta } from "../../utils/logger.js";
 import { type Db, newQueue } from "./database.js";
 import { helperFor, type Here } from "./helper.js";
 import {
+  isStored,
   lookAtMatters,
   type Matter,
   MOST_DONE,
@@ -244,11 +245,25 @@ export class Talk {
       this.isSaying = true;
       try {
         return await this.write({ id, thread, ...saying }, there);
+      } catch (error) {
+        return await this.find({ id, thread, by: saying.by }, error);
       } finally {
         this.isSaying = false;
         this.settle();
       }
     });
+  }
+
+  /**
+   * The thread of a word that couldn't be stored, because it is already. It came so long ago that
+   * nobody here knew it any more, or only the database's answer got lost.
+   */
+  private async find(word: Pick<Said, "id" | "thread" | "by">, error: unknown): Promise<Matter> {
+    if (await isStored(this.db, word)) await this.read(() => this.matters);
+    else throw error;
+    const matter = this.matters.get(word.thread);
+    if (matter === undefined) throw error;
+    return matter;
   }
 
   private async write(saying: Saying, there: Matter | undefined): Promise<Matter> {

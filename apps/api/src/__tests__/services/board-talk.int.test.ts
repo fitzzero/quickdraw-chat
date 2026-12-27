@@ -289,12 +289,20 @@ describe("what a person says", () => {
   });
 
   it("is said once, also when it arrives twice", async () => {
-    const { bens } = await hoard();
+    const { id, ada, bens } = await hoard();
     const word = { id: "w", thread: "t", says: "Hello" };
     await bens.talk.say(word);
     await bens.talk.say(word);
     await bens.sees("Hello", { count: 1 });
     expect(await testPrisma.boardWord.count()).toBe(1);
+    // also so late that the server has only the words after it in its memory
+    for (let k = 1; k <= 20; k++) await bens.says("t", String(k));
+    await bens.talk.say(word);
+    await bens.sees("Hello", { count: 21, last: { says: "20" } });
+    expect(await testPrisma.boardWord.count()).toBe(21);
+    // but a word of somebody else is another one, whatever it's called
+    const adas = await pageAt(id, ada, "ada's");
+    await expect(adas.talk.say(word)).rejects.toMatchObject({ code: "CONFLICT" });
   });
 });
 
@@ -588,9 +596,10 @@ describe("what an agent says", () => {
     await claude.draws("add Magic.Hat");
     await claude.says("[Hat] is new", "News");
     expect(await claude.undoes()).toBe("Taken back:\n  Hat is gone");
-    const { pins, last } = await bens.sees("News", { pins: [{ n: 1 }] });
-    expect(pins[0]?.on).toBeUndefined();
-    expect(last?.says).toBe("[1] is new");
+    await vi.waitFor(() => {
+      expect(bens.list()).toMatchObject([{ title: "News", last: { says: "[1] is new" } }]);
+      expect(bens.list()[0]?.pins).toEqual([{ n: 1 }]);
+    });
   });
 });
 

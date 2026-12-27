@@ -200,6 +200,14 @@ export function storeWord(
   });
 }
 
+/** Whether this word is stored already. */
+export async function isStored(
+  db: Db,
+  { id, thread, by }: Pick<Said, "id" | "thread" | "by">,
+): Promise<boolean> {
+  return (await db.boardWord.count({ where: { id, threadId: thread, userId: by.id } })) > 0;
+}
+
 /** Lets go of the oldest words of a thread, if it has more than it keeps. */
 export async function shorten(db: Db, threadId: string): Promise<void> {
   const [last] = await db.boardWord.findMany({
