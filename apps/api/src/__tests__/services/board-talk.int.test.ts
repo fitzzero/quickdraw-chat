@@ -655,6 +655,15 @@ describe("what an agent says", () => {
     expect(await claude.says("A thought", "Later")).toContain('begins the thread "Later"');
   });
 
+  it("stands where it was asked as long as nothing of what it draws is taken", async () => {
+    const { bens, claude } = await claudeAt();
+    await bens.says("t", "make this bigger", "Hoard.Dragon");
+    await claude.reads();
+    expect(await claude.undoes()).toContain("Nothing was taken back");
+    expect(await claude.draws("set Hoard.Nothing: 300 high")).toContain("Nothing was done");
+    expect(await claude.says("Which one?", "Size")).toContain('told in "make this bigger"');
+  });
+
   it("stands in the thread that has nearly this title, if that's its own", async () => {
     const { ada, bens, claude, agentOf } = await claudeAt();
     await bens.says("t", "make this bigger", "Hoard.Dragon");

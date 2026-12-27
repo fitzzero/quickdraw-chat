@@ -17,7 +17,7 @@ import {
 } from "@fitzzero/quickdraw-ui/board";
 import type { Here } from "./helper.js";
 import type { End, Listeners } from "./listeners.js";
-import { drawLines, takeBack } from "./pen.js";
+import { drawLines, type Pen, takeBack } from "./pen.js";
 import { isThere } from "./pins.js";
 import type { Matter, Piece, Talk } from "./talk.js";
 import {
@@ -170,11 +170,11 @@ export class Agents {
   /** Draws what an agent's lines say, on the drawing that it knows, and puts things where they say. */
   public change(visitor: Visitor, lines: string, at?: string): Told {
     this.comes(visitor, at, { does: "thinks" });
-    this.answers(visitor);
     const seen = this.seen(at);
     if (seen === undefined) return this.tell(visitor, at, () => `Nothing was done. ${MISSED}`);
     const knows = { at: this.strokeOf(at), seen };
-    return this.did(visitor, at, drawLines(this.penOf(visitor), lines, knows));
+    const says = this.draws(visitor, (pen) => drawLines(pen, lines, knows));
+    return this.did(visitor, at, says);
   }
 
   /**
@@ -183,8 +183,7 @@ export class Agents {
    */
   public undo(visitor: Visitor, at?: string): Told {
     this.comes(visitor, at, { does: "thinks" });
-    this.answers(visitor);
-    return this.did(visitor, at, takeBack(this.penOf(visitor)));
+    return this.did(visitor, at, this.draws(visitor, takeBack));
   }
 
   /** Shows everybody a box. */
@@ -372,6 +371,14 @@ export class Agents {
     await this.board.goes(name);
   }
 
+  /** Lets an agent draw. Only a stroke that the board has taken is an answer to what it was told. */
+  private draws(visitor: Visitor, stroke: (pen: Pen) => (scene: Scene) => string) {
+    const { n } = this.board.room();
+    const says = stroke(this.penOf(visitor));
+    if (this.board.room().n > n) this.answers(visitor);
+    return says;
+  }
+
   /** An agent has drawn something, or said something in this thread. So it has answered what it was told there. */
   private answers({ name }: Visitor, thread?: string): void {
     const visit = this.visits.get(name);
@@ -389,7 +396,7 @@ export class Agents {
       .find(({ id }) => id === last);
   }
 
-  private penOf({ name, who }: Visitor): Parameters<typeof takeBack>[0] {
+  private penOf({ name, who }: Visitor): Pen {
     return { room: this.board.room(), name, who, take: this.board.take };
   }
 
