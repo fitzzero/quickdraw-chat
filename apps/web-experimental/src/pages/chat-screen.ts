@@ -44,14 +44,15 @@ const Row = (message: Message, me: string | undefined): MessageRow => {
   if (by === me) {
     const mine = { "Mine.Side": is, "Mine.Side.Face": face, "Mine.Beside.Bubble": is };
     const says = { "My name": name, "What I wrote": words, "When it went": when };
-    return { is: "mine", ...NOT_THEIRS, ...mine, ...says };
+    return { is: is ? [is, "mine"] : "mine", ...NOT_THEIRS, ...mine, ...says };
   }
   const theirs = { "Theirs.Side": is, "Theirs.Side.Face": face, "Theirs.Beside.Bubble": is };
-  return { is: "theirs", ...NOT_MINE, ...theirs, Who: name, "What they wrote": words, When: when };
+  const says = { Who: name, "What they wrote": words, When: when };
+  return { is: is ? [is, "theirs"] : "theirs", ...NOT_MINE, ...theirs, ...says };
 };
 const Coming = (message: Message): Fill<typeof Drawing, "Coming"> => {
   const { is, name, face } = whoIn(message);
-  const mine = { Side: is, Face: face, Bubble: is, "My own name": name };
+  const mine = { is, Side: is, Face: face, Bubble: is, "My own name": name };
   return { ...mine, "What I'm sending": message.words };
 };
 

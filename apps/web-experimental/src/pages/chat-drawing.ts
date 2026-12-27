@@ -26,7 +26,9 @@ export default drawing({
           Messages: column.rest.scrolls({
             Talk: column.wide(800).at("top middle")({
               "Load older messages": button("Load older messages").at("top middle").onlyIn("older"),
+              // Messages of one run stand close together, and what begins a new one has more room above it
               Message: column.many.states({
+                first: { Room: box.high(8) },
                 theirs: {
                   Theirs: row.wide(604)({
                     Side: column.wide(36)({
@@ -58,35 +60,43 @@ export default drawing({
               }),
               // Only my own are ever on their way or refused, and they stand below all others. In
               // lists of their own, they cost the many messages above nothing
-              Coming: row.many.wide(604).at("top right")({
-                Beside: column.rest({
-                  Bubble: column.at("top right")({
-                    "My own name": text("Ada Moss").example.onlyIn("first"),
-                    "What I'm sending": text("I'll come by at three.").example,
-                    Sending: text("Sending…"),
-                  }),
-                }),
-                Side: column.wide(36)({
-                  Face: picture.wide(36).high(36).onlyIn("first"),
-                }),
-              }),
-              Refused: row.many.wide(604).at("top right")({
-                Beside: column.rest({
-                  Bubble: column.at("top right")({
-                    "What didn't go": text("See you on Saturday").example,
-                    "Why not": text("Not sent: Too many requests.").example,
-                    Then: row.at("top right")({
-                      Dismiss: button("Dismiss"),
-                      Retry: button("Retry"),
+              Coming: column.many({
+                Room: box.high(8).onlyIn("first"),
+                "On its way": row.wide(604).at("top right")({
+                  Beside: column.rest({
+                    Bubble: column.at("top right")({
+                      "My own name": text("Ada Moss").example.onlyIn("first"),
+                      "What I'm sending": text("I'll come by at three.").example,
+                      Sending: text("Sending…"),
                     }),
                   }),
+                  Side: column.wide(36)({
+                    Face: picture.wide(36).high(36).onlyIn("first"),
+                  }),
                 }),
-                // No face, but as much room
-                Space: box.wide(36),
               }),
-              "Gray theirs": box.wide(300).high(84).at("top left").onlyIn("loading"),
-              "Gray mine": box.wide(220).high(84).at("top right").onlyIn("loading"),
-              "Gray theirs too": box.wide(260).high(106).at("top left").onlyIn("loading"),
+              Refused: column.many({
+                Room: box.high(8),
+                "Not sent": row.wide(604).at("top right")({
+                  Beside: column.rest({
+                    Bubble: column.at("top right")({
+                      "What didn't go": text("See you on Saturday").example,
+                      "Why not": text("Not sent: Too many requests.").example,
+                      Then: row.at("top right")({
+                        Dismiss: button("Dismiss"),
+                        Retry: button("Retry"),
+                      }),
+                    }),
+                  }),
+                  // No face, but as much room
+                  Space: box.wide(36),
+                }),
+              }),
+              Loading: column.onlyIn("loading")({
+                "Gray theirs": box.wide(300).high(84).at("top left"),
+                "Gray mine": box.wide(220).high(84).at("top right"),
+                "Gray theirs too": box.wide(260).high(106).at("top left"),
+              }),
               "No messages yet": text("No messages yet. Start the conversation!")
                 .at("top middle")
                 .onlyIn("empty"),
