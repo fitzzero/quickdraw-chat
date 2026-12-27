@@ -12,7 +12,7 @@ import { type AppPrincipal, qd } from "../../quickdraw.js";
 import { addressOf, type Agents, type Visitor } from "./agents.js";
 import { type Db, notEntered, type OpenBoard } from "./open-board.js";
 import { boards } from "./rooms.js";
-import { shares } from "./shares.js";
+import { leaveBoard, shares } from "./shares.js";
 
 /** The read/write kit, on a board's row. What is drawn on it goes by `enter` and `stroke`. */
 const rows = crud.handlers(boardContract, {
@@ -237,6 +237,14 @@ export const boardService = qd.defineService(boardContract, {
       },
     },
     ...shares,
+    leave: {
+      ...forPeople,
+      access: { entry: "Read" },
+      handler: async (call) => {
+        await leaveBoard(call);
+        return {};
+      },
+    },
     knock: {
       ...forPeople,
       access: "authenticated",

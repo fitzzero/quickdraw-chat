@@ -94,6 +94,10 @@ A board is a drawing that people and agents change together. Its pages are in
   name. Names are compared without their capital letters, because a phone writes them its
   own way. Nobody is found by an email address: anybody can make a board, and so they
   could find out who has an account. Sharing only adds people, and `setLevel` changes them.
+- **Whoever is on somebody else's board can leave it** (`leave`), and its owner can only
+  delete it. Whoever is at a board while it's deleted hears that right after its streams have
+  ended. So a page that has been there asks the server once more before it says that the
+  board isn't shared any more.
 - **A closed door says the same everywhere** (`door.ts`): that the board isn't shared, or
   that there's none. It opens by itself with the event `level`. After every new connection
   it asks once, because it may have missed that, and knocks again if it had.

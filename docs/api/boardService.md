@@ -487,6 +487,25 @@ Input:
 
 Output: `{ userId: string; level: "Public" | "Read" | "Moderate" | "Admin" }[]`.
 
+### `leave`
+
+Takes the caller off a board that somebody else has shared with them. They don't see it any more, until it's shared with them again. Its owner can't leave it, only delete it (CONFLICT).
+
+A mutation.
+
+- MCP tool (default name): `boardService_leave`
+- Callable by: `user`
+
+Access: `{ entry: "Read" }`: Read or more on the row `input.id` names.
+
+Input:
+
+| Field | Type     | Notes                |
+| ----- | -------- | -------------------- |
+| `id`  | `string` | at least 1 character |
+
+Output: `{}`.
+
 ### `knock`
 
 Knocks at the door of a board that isn't shared with the caller, over a socket. Whoever may share the board and is there sees who it is, for five minutes or until the caller's page goes. The answer is always the same, whether there is such a board or not, and whether somebody has said no. A person can knock five times a minute (RATE_LIMITED).

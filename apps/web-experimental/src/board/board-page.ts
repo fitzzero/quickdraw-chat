@@ -3,7 +3,7 @@
 // of it, as ordinary HTML in board.html.
 import { bones } from "@fitzzero/quickdraw-ui/skin";
 import { type Board, openBoard } from "@fitzzero/quickdraw-ui/web/board";
-import { connect, find, reload, signIn } from "../app";
+import { HERE, connect, find, reload, signIn } from "../app";
 import { offerAgents } from "./agents";
 import { type OneBoard, type Seen, openOne } from "./board";
 import { type AtDoor, Door } from "./door";
@@ -20,6 +20,13 @@ const WORDS: Readonly<
   connecting: ["Connecting…"],
   "signed out": ["You are signed out.", "Sign in", signIn],
   failed: ["This board didn't load.", "Try again", reload],
+  deleted: [
+    "This board was deleted.",
+    "Your boards",
+    () => {
+      location.assign(`${HERE}/board`);
+    },
+  ],
   closed: ["This board isn't shared with you, or there's none here.", "Knock", knock],
   knocked: [
     "Whoever can let you in sees that you're here, if they're at the board. Then this page opens by itself.",

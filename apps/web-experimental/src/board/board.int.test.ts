@@ -111,8 +111,11 @@ it("is there once all of the board has come, and follows its title and one's lev
 
   await owner.unshare({ id, userId: ben });
   await says(page, { is: "not here" });
+  // whoever was there hears what has become of it, and everybody else only that there's nothing
   await owner.delete({ id });
-  await says(other, { is: "not here" });
+  await says(other, { is: "deleted" });
+  expect(other.all.filter(({ is }) => is === "not here")).toEqual([]);
+  await says(open(ada), { is: "not here" });
 });
 
 it("stays there while the line is gone, and knows whether something is only on this page", async () => {

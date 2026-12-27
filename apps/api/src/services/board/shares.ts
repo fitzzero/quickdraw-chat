@@ -5,9 +5,16 @@
  */
 
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import { type KitHandler, type KitHandlerArgs, sharing } from "@fitzzero/quickdraw-core/server";
+import {
+  type KitContext,
+  type KitHandler,
+  type KitHandlerArgs,
+  sharing,
+  type SharingChange,
+  type SharingUserLookup,
+} from "@fitzzero/quickdraw-core/server";
 import { boardContract, boardRoom } from "@project/shared";
-import { qd } from "../../quickdraw.js";
+import { type AppPrincipal, qd } from "../../quickdraw.js";
 import type { Db } from "./open-board.js";
 import { boards } from "./rooms.js";
 
@@ -33,17 +40,17 @@ async function whoIsCalled(name: string, db: Pick<Db, "user">): Promise<string |
 const afterwards = new WeakMap<object, () => void>();
 
 /** What the kit changes counts at once, on the open board too. */
-const kit = sharing.handlers(boardContract, {
+const hooks = {
   // Anybody can make a board. So nobody is found by an email address here, or
   // everybody could find out who has an account.
-  resolveUser: async ({ name }, { principal }, db: Db) => {
+  resolveUser: async ({ name }: SharingUserLookup, { principal }: KitContext, db: Db) => {
     const id = name === undefined ? undefined : await whoIsCalled(name, db);
     if (id !== undefined && id === principal?.userId) {
       throw new QuickdrawError("CONFLICT", "That's you");
     }
     return id ?? null;
   },
-  onChange: async ({ kind, id, userId, before, after }, ctx) => {
+  onChange: async ({ kind, id, userId, before, after }: SharingChange, ctx: KitContext) => {
     // Two people answer the same knock, or somebody types the name of an admin. That lowers nobody
     if (kind === "share" && before !== null) {
       throw new QuickdrawError("CONFLICT", "They are on this board already");
@@ -62,7 +69,10 @@ const kit = sharing.handlers(boardContract, {
     board?.agents.sendAway(userId);
     await qd.rooms.leave(boardRoom(id), { userId });
   },
-});
+};
+const kit = sharing.handlers(boardContract, hooks);
+/** The same for one's own place on the list, for which nobody has to be an admin. */
+const own = sharing.handlers(boardContract, { ...hooks, access: { unshare: { entry: "Read" } } });
 
 /** A method of the kit, for people only. `onChange` runs before the change is stored, so the rest waits for the end. */
 function byPeople<Access>(method: { readonly access: Access; readonly handler: KitHandler<Db> }) {
@@ -75,6 +85,24 @@ function byPeople<Access>(method: { readonly access: Access; readonly handler: K
       return answer;
     },
   };
+}
+
+/** Somebody goes. Their pages and agents hear it as if they had been taken off. */
+export async function leaveBoard({
+  input: { id },
+  ctx,
+  db,
+}: {
+  readonly input: { readonly id: string };
+  readonly ctx: KitHandlerArgs["ctx"] & { readonly principal: AppPrincipal };
+  readonly db: Db;
+}): Promise<void> {
+  const { userId } = ctx.principal;
+  const board = await db.board.findUnique({ where: { id }, select: { ownerId: true } });
+  if (board?.ownerId === userId) {
+    throw new QuickdrawError("CONFLICT", "It's yours. You can only delete it");
+  }
+  await own.unshare.handler({ input: { id, userId }, ctx, db });
 }
 
 export const shares = {

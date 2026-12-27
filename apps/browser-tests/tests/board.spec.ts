@@ -67,6 +67,50 @@ test.describe("the list of boards", () => {
   });
 });
 
+test("one deletes one's own board, or leaves another's, and everybody there sees it", async ({
+  api,
+  demo,
+  open,
+  rows,
+}) => {
+  const shop = await rows.board("Shop", { user: "Moderate" });
+  const others = api.as(demo.userId).boardService;
+  const { id } = await others.create({ title: "Garden" });
+  await others.share({ id, userId: demo.adminId, level: "Moderate" });
+  const [list, elsewhere, guest] = [
+    await open("admin", "/board"),
+    await open("admin", "/board"),
+    await open("user", `/board/${shop}`),
+  ];
+  await expect(guest.getByRole("heading", { name: "Shop" })).toBeVisible();
+
+  const more = list.getByRole("button", { name: "Delete Shop" });
+  const asks = list.getByRole("dialog", { name: "Delete “Shop”?" });
+  await more.click();
+  await expect(asks.getByText("Demo User loses it too.")).toBeVisible();
+  await asks.getByRole("button", { name: "Keep it" }).click();
+  await expect(asks).toBeHidden();
+  await expect(more).toBeFocused();
+  await more.click();
+  api.refuseNext("delete");
+  await asks.getByRole("button", { name: "Delete" }).click();
+  await expect(asks.getByText("That didn't work. Try again.")).toBeVisible();
+  await asks.getByRole("button", { name: "Delete" }).click();
+  await expect(guest.getByText("This board was deleted.")).toBeVisible();
+  await expect(guest.getByRole("toolbar")).toHaveCount(0);
+  for (const page of [list, elsewhere]) {
+    await expect(page.getByRole("list").getByRole("link")).toHaveText([/^Garden/]);
+  }
+
+  await elsewhere.getByRole("button", { name: "Leave Garden" }).click();
+  const leaves = elsewhere.getByRole("dialog", { name: "Leave “Garden”?" });
+  await expect(leaves.getByText("Demo User can let you in again.")).toBeVisible();
+  await leaves.getByRole("button", { name: "Leave" }).click();
+  for (const page of [list, elsewhere]) {
+    await expect(page.getByText("No boards yet. Make one, and draw.")).toBeVisible();
+  }
+});
+
 test.describe("one board", () => {
   test("two people and an agent draw on it, and see each other's strokes at once", async ({
     api,

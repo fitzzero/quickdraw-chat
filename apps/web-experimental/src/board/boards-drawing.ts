@@ -19,9 +19,14 @@ export default drawing({
     }),
     List: column.rest.scrolls.states({
       there: {
-        Board: link.column.many({
-          Name: text,
-          About: text,
+        Board: row.many({
+          Open: link.column.rest({
+            Name: text,
+            About: text,
+          }),
+          More: button.row.wide(44).to("Goodbye", "opens")({
+            Dots: text("⋯").at("middle"),
+          }),
         }),
       },
       more: {
@@ -47,6 +52,17 @@ export default drawing({
       Title: field("Title"),
       Create: button("Create"),
       Wrong: text("It wasn't made. Try again.").onlyIn("wrong"),
+    }),
+    Goodbye: column.wide(300).over("Boards").at("middle")({
+      Question: title,
+      Forever: text("Nobody can bring it back.").onlyIn("mine"),
+      Others: text.onlyIn("with others"),
+      Owner: text.onlyIn("somebody else's"),
+      Delete: button("Delete").onlyIn("mine"),
+      Keep: button("Keep it").onlyIn("mine"),
+      Leave: button("Leave").onlyIn("somebody else's"),
+      Stay: button("Stay").onlyIn("somebody else's"),
+      Failed: text("That didn't work. Try again.").onlyIn("wrong"),
     }),
   }),
 });

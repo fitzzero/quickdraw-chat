@@ -12,6 +12,10 @@ export function companyOf(owner: string | undefined, others: readonly string[]):
   return together?.replace("with", "With") ?? "";
 }
 
+/** What it means for these when their board is deleted. */
+export const lossOf = (names: readonly string[]): string =>
+  `${list.format(names)} ${names.length === 1 ? "loses" : "lose"} it too.`;
+
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const UNITS = [

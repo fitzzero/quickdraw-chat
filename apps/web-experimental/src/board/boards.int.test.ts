@@ -196,3 +196,31 @@ it("says when the boards didn't load, and shows them once they do", async () => 
   list.boards.refresh();
   await says(list, [["Mine", "Just now"]]);
 });
+
+it("lets go of a board, on every list at once, when it's deleted or somebody leaves it", async () => {
+  const [ada = "", ben = "", cleo = ""] = await people("Ada", "Ben", "Cleo");
+  const shop = await board("Shop", ada, [ben, cleo], DAY);
+  const plants = await board("Plants", ben, [ada], 2 * DAY);
+  const [here, elsewhere, bens] = [open(ada), open(ada), open(ben)];
+  await says(here, [
+    ["Shop", "With Ben and Cleo · 1 day ago"],
+    ["Plants", "Ben's · 2 days ago"],
+  ]);
+  const seen = here.all.at(-1);
+  expect(seen?.is === "there" && seen.rows.map(({ owner, others }) => [owner, others])).toEqual([
+    [undefined, ["Ben", "Cleo"]],
+    ["Ben", []],
+  ]);
+  await says(bens, [
+    ["Shop", "Ada's, with Cleo · 1 day ago"],
+    ["Plants", "With Ada · 2 days ago"],
+  ]);
+
+  await expect(here.boards.delete(plants)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await expect(here.boards.goFrom(shop)).rejects.toThrow("It's yours");
+  await here.boards.delete(shop);
+  for (const list of [here, elsewhere]) await says(list, [["Plants", "Ben's · 2 days ago"]]);
+  await elsewhere.boards.goFrom(plants);
+  for (const list of [here, elsewhere]) await says(list, []);
+  await says(bens, [["Plants", expect.not.stringContaining("Ada")]]);
+});
