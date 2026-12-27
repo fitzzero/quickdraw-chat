@@ -17,7 +17,7 @@ import { liesFor } from "./rows.js";
 import { answerOf, type Scene, takenBack, wrongIn } from "./words.js";
 
 /** An agent with its pen at a board. */
-interface Pen {
+export interface Pen {
   /** The board as it is before the stroke. */
   readonly room: Room;
   /** The agent's name among the pages, and who it is to the others. */

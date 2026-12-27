@@ -68,24 +68,11 @@ export function newsFor(ear: Omit<Ear, "tree">): News[] {
     .sort((one, other) => one.word.when - other.word.when);
 }
 
-/**
- * A thread in which a person has told an agent something, and it hasn't said anything since. Its
- * next word belongs there, whatever title it gives, also when it has drawn first. Once it waits
- * again, what it has drawn was its answer.
- */
-export interface Asked {
-  readonly thread: string;
-  readonly hasDrawn: boolean;
-}
-
-/** The same with those in which it's told something now. The one with the last word comes last. */
-export function askedWith(before: readonly Asked[], news: readonly News[]): Asked[] {
-  const all = news.flatMap(({ matter, word }) => (word.by.isAgent === true ? [] : [matter.id]));
-  const threads = all.filter((thread, k) => all.lastIndexOf(thread) === k);
-  return [
-    ...before.filter(({ thread }) => !threads.includes(thread)),
-    ...threads.map((thread) => ({ thread, hasDrawn: false })),
-  ];
+/** The threads in which a person has told it something, before or now. The one with the last word comes last. */
+export function askedWith(before: readonly string[], news: readonly News[]): string[] {
+  const now = news.flatMap(({ matter, word }) => (word.by.isAgent === true ? [] : [matter.id]));
+  const all = [...before, ...now];
+  return all.filter((thread, k) => all.lastIndexOf(thread) === k);
 }
 
 /** The question of an agent in a thread that no person has answered, up to this time. */
@@ -175,16 +162,24 @@ export function threadsIn({ tree, matters, name }: Ear): string[] {
   ];
 }
 
+/** Whether one title is in the other, and most of it. An agent may write "Ada: make this bigger". */
+function isNear(one: string, other: string): boolean {
+  const [part, whole] = one.length < other.length ? [one, other] : [other, one];
+  return whole.includes(part) && 2 * part.length > whole.length;
+}
+
 /**
  * The thread that an agent means: the one with this title, or else the one in which it was told
- * something last. When several have that title, it's its own one, or the newest.
+ * something last. When several have that title, it's its own one, or the newest. Of its own ones,
+ * nearly the same title does as well.
  */
 export function threadFor(ear: Omit<Ear, "tree">, title: string | undefined): Matter | undefined {
   const { matters, name, known = 0 } = ear;
   const mine = matters.filter(({ helper }) => helper?.page === name);
   if (title !== undefined) {
-    const isIt = (one: Matter): boolean => one.title.toLowerCase() === title.toLowerCase();
-    return mine.find(isIt) ?? matters.find(isIt);
+    const meant = title.toLowerCase();
+    const same = [...mine, ...matters].find((one) => one.title.toLowerCase() === meant);
+    return same ?? mine.find((one) => isNear(one.title.toLowerCase(), meant));
   }
   const last = ({ words }: Matter): number =>
     words.filter(({ when, by }) => when <= known && by.isAgent !== true).at(-1)?.when ?? 0;
