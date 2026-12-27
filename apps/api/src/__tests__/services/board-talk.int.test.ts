@@ -683,6 +683,23 @@ describe("what an agent says", () => {
     expect(await other.says("Hm", "Ben: make this bigger")).toContain("begins the thread");
   });
 
+  it("stands in the thread about a box, if it gives the address of that one for a title", async () => {
+    const { bens, claude } = await claudeAt();
+    await bens.says("t", "what if there's no gold?", "Hoard");
+    await claude.draws('add Hoard.Hint: text "Nothing here yet"');
+    // the box that it was asked about, and what it has drawn in there
+    for (const title of ["Hoard.Gold", "Hoard.Hint"]) {
+      expect(await claude.says("Like this", title)).toContain(
+        'read it in "what if there\'s no gold?"',
+      );
+    }
+    await bens.sees("what if there's no gold?", { count: 3 });
+    // another page, an address that nobody has, and one word that is also the name of a box
+    for (const title of ["Magic.Book", "Hoard.Nothing", "Gold"]) {
+      expect(await claude.says("Hm", title)).toContain(`begins the thread "${title}"`);
+    }
+  });
+
   it("stands in a thread whose title is only the beginning of what it writes", async () => {
     const { bens, claude } = await claudeAt();
     const long = "Draw what this list looks like when nobody has a single coin, and while it loads";
@@ -691,6 +708,11 @@ describe("what an agent says", () => {
     const cut = "Draw what this list looks like when nobody has a single…";
     expect(await claude.says("Like this", long)).toContain(`can read it in "${cut}"`);
     await bens.sees(cut, { count: 2 });
+    // not every title with three dots is a cut one
+    await bens.says("u", "Hm…", "Hoard.Dragon");
+    await claude.reads();
+    await claude.draws("set Dragon: 300 high");
+    expect(await claude.says("Red ones?", "Hm, and which colors")).toContain("begins the thread");
   });
 
   it("isn't the end, and it hears that as long as a person is there", async () => {

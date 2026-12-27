@@ -18,7 +18,8 @@ const around = (path: string): string => path.slice(0, Math.max(0, path.lastInde
 const nameIn = (path: string): string => path.slice(path.lastIndexOf(".") + 1);
 const join = (into: string, name: string): string => (into === "" ? name : `${into}.${name}`);
 /** Whether a box is this one, or in it. */
-const isIn = (path: string, box: string): boolean => path === box || path.startsWith(`${box}.`);
+export const isIn = (path: string, box: string): boolean =>
+  path === box || path.startsWith(`${box}.`);
 
 /** The address of a pin's box, as long as that's there. */
 export const whereIs = (spot: Spot): string | undefined => ("on" in spot ? spot.on : undefined);

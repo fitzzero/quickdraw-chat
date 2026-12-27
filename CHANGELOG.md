@@ -7,7 +7,10 @@ No migration. It's only for an app that kept the experimental one.
 ### Added
 
 - **A box can look another way,** such as a list that is empty or still loads. Its states are small
-  words at its corner, and a press on one shows that state to whoever has pressed.
+  words at its corner, and a press on one shows that state to whoever has pressed. Until then, one
+  sees the rows of a list, and no errors.
+- **Whatever one pulls at a board snaps into place,** beside its neighbors or as large as they are.
+  Thin lines say why, and the others see them, too. `Alt` lets go of all of it.
 - **One editor for whatever is selected.** On a desk it stands at the left by itself. In a narrower
   window, `E` or "Everything about it" opens it.
 - **One chooses the ink in the menu of a board.** It stays on the device, and the list of boards has
@@ -26,7 +29,7 @@ No migration. It's only for an app that kept the experimental one.
 ### Fixed
 
 - **An agent that wrote the whole first word of a thread began another one,** when the title was
-  only the beginning of that.
+  only the beginning of that. So did one that wrote the address of the thread's box as its title.
 
 ## A page that is opened during a deploy (2026-12-27)
 

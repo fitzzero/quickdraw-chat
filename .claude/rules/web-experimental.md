@@ -167,6 +167,8 @@ A board is a drawing that people and agents change together. Its pages are in
   board it doesn't wait there: it's its turn, and people wait for it.
 - **Which state of a box somebody looks at is their own view,** such as an empty list. The
   server never hears of it, and an agent reads all of them in the text (`only in empty`).
+  Which one people see at first, only quickdraw-ui says, and it tells the agents, too
+  (`BOARD_PAGE`). A second rule about that here would soon be a wrong one.
 - **A page says when its hand lets go,** with the next hand or with a stroke.
   Otherwise the agents wait half a minute longer.
 - **What stands at the end of another answer, `wait` tells again,** because an agent
@@ -185,7 +187,8 @@ A board is a drawing that people and agents change together. Its pages are in
 - **An agent hears a word once** (`told.ts`), in front of its next answer, whichever that is.
   Its mark says what it has heard, so a word whose answer got lost is told again. What it
   says first after that stands in the same thread, whatever title it gives. Once it has drawn,
-  only nearly the same title does that, since a finding of its own has a thread of its own.
+  only nearly the same title does that, or the address of a box that the thread is about, since a
+  finding of its own has a thread of its own.
 - **As long as a person is there, whatever an agent does ends with "wait again".** Without
   that, a small model left after its first answer, and nobody heard the next word.
 - **A deploy takes a few seconds, and nobody has to do anything about it.** A word that

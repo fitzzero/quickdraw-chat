@@ -87,7 +87,8 @@ describe("a pin", () => {
     },
   );
 
-  // `Room.follow` only follows the box that was deleted, and not the one in it that undo moves home
+  // `Room.follow` only follows the box that was deleted, and not the one in it that undo moves home.
+  // Once quickdraw-ui does that, this test says so, and is no known fault any more
   it.fails("is back when its box was moved into the one that was deleted in the same stroke", () => {
     const { draws, undoes, at } = hoard();
     draws([{ do: "move", box: "Hoard.Head.Dragon", into: "Magic.Head" }, remove("Magic.Head")]);
