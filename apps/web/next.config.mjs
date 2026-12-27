@@ -123,7 +123,8 @@ const nextConfig = {
     return Promise.resolve([
       page("board", "boards"),
       page("board/:id", "board"),
-      page(":path([^.]+)*", "index"),
+      // Without "/" in there, or one long address would hold the server for minutes
+      page(":path([^./]+)*", "index"),
     ]);
   },
   // ── quickdraw-experimental:end ──

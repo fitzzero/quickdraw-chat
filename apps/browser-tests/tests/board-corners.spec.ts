@@ -60,7 +60,7 @@ test("Agents has a word only where the board has one for its threads", async ({
   }
 });
 
-test("the editor of a box stands below the title, in every window", async ({
+test("the editor of a box stands below both corners, in every window", async ({
   isMobile,
   open,
   rows,
@@ -68,6 +68,8 @@ test("the editor of a box stands below the title, in every window", async ({
   const title = "Plants, an app for people who forget to water them";
   const page = await open("admin", `/board/${await rows.board(title, {})}`);
   const heading = page.getByRole("heading", { name: title });
+  const share = page.getByRole("button", { name: "Share" });
+  const agents = page.getByRole("button", { name: "Agents" });
   await expect(heading).toBeVisible();
   await drawPage(page, "Home");
   for (const width of isMobile ? [390] : [1440, 1100, 960, 700]) {
@@ -75,8 +77,11 @@ test("the editor of a box stands below the title, in every window", async ({
     await page.getByRole("button", { name: "Whole board" }).click();
     await pressTheMiddle(page);
     const editor = await openEditor(page);
-    const [above, below] = [await heading.boundingBox(), await editor.boundingBox()];
-    expect(below?.y).toBeGreaterThan((above?.y ?? 0) + (above?.height ?? 0));
+    const top = (await editor.boundingBox())?.y;
+    for (const one of [heading, share, agents]) {
+      const { y, height } = (await one.boundingBox()) ?? { y: Number.NaN, height: 0 };
+      expect(top).toBeGreaterThan(y + height);
+    }
     await page.keyboard.press("Escape");
   }
 });

@@ -35,6 +35,12 @@ const missing = `${web}/experimental/chunks/none.js`;
 const { status } = await fetch(missing);
 if (status !== 404) throw new Error(`${missing} isn't there, and it answers ${status}`);
 
+// For as long as the server compares an address with its patterns, nobody else gets an answer
+const long = `${web}/experimental${"/a".repeat(30)}.`;
+await fetch(long, { signal: AbortSignal.timeout(1000) }).catch(() => {
+  throw new Error(`${long} isn't answered within a second`);
+});
+
 for (const [page, script] of Object.entries(PAGES)) {
   const address = `${web}/experimental${page}`;
   const html = await load(address, "html");
