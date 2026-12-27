@@ -24,6 +24,34 @@ an app that kept the experimental one.
 - **`board_ask` asks in a thread,** and the next word of a person there is the answer. Before,
   `board_point` asked with a remark in the drawing.
 
+## Find a page at a board, and copy to any agent (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **"Copy for an agent" takes a board into any chat,** and Ctrl+V draws what comes back, as
+  one step. Everybody at the board sees it at once. Ctrl+C and Ctrl+X take a page or a box
+  along, also to another board. On a phone, both are behind "More".
+- **"Pages" finds a page by its name** on a board with more than three. From afar, one can
+  read the headings of the rows, and two presses on a page go there.
+- **One watches an agent draw,** box by box. Nobody has to wait for that: any press shows all
+  of it.
+- **A button can be on, such as a tab, or disabled.** "What it is" has both, and an agent
+  reads and writes them.
+- **A board prints on one sheet,** in light colors, also at night. A window that moves to
+  another screen stays sharp.
+
+### Changed
+
+- **Arrows go around the pages in between,** and their words lie on nothing.
+- **In a row, a button is only as high as it needs,** and stands in the middle.
+
+### Fixed
+
+- **No typed letter gets lost** in a field of a page where something else comes in at the same
+  moment.
+
 ## Arrows, questions, and who is there (2026-12-26)
 
 No migration. It's only for an app that kept the experimental one.

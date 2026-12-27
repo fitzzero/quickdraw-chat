@@ -28,6 +28,16 @@ async function hasInTheMiddle(page: Page, name: string): Promise<void> {
   await page.keyboard.press("Escape");
 }
 
+/** Presses a button of the bar. On a phone, some of them are behind "More". */
+async function pressInBar(page: Page, name: string): Promise<void> {
+  const button = page.getByRole("button", { name, exact: true });
+  const more = page.getByRole("button", { name: "More", exact: true });
+  await expect(async () => {
+    if (!(await button.isVisible())) await more.click({ timeout: 500 });
+    await button.click({ timeout: 500 });
+  }).toPass();
+}
+
 test.describe("the list of boards", () => {
   test("signed out: it leads to the sign-in and back", async ({ app, open }) => {
     const page = await open(null, "/board");
@@ -171,6 +181,58 @@ test.describe("one board", () => {
   });
 });
 
+test("a board goes into any chat, and the answer is there for everybody, as one step", async ({
+  open,
+  rows,
+}) => {
+  const board = await rows.board("Shop", { user: "Moderate" });
+  const [one, other] = [
+    await open("admin", `/board/${board}`),
+    await open("user", `/board/${board}`),
+  ];
+  await drawPage(other, "Home");
+  await hasInTheMiddle(one, "Home");
+  const context = one.context();
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await pressInBar(one, "Copy for an agent");
+  await expect(one.getByText("The whole board is copied.")).toBeVisible();
+  // some other program with a field to write in
+  const chat = await context.newPage();
+  await chat.setContent("<textarea></textarea>");
+  const field = chat.getByRole("textbox");
+  await field.press("ControlOrMeta+v");
+  // the drawing, and the language that an answer has to be in
+  await expect(field).toHaveValue(/^Home: screen/mu);
+  await expect(field).toHaveValue(/line up/u);
+
+  const lines = ["Help", "Map", "Cart"].map((name) => `add ${name}: screen, 390 x 844`);
+  await field.fill(`Three pages:\n\`\`\`\n${lines.join("\n")}\n\`\`\`\nPaste that on the board.`);
+  await field.press("ControlOrMeta+a");
+  await field.press("ControlOrMeta+c");
+  await one.bringToFront();
+  await pressInBar(one, "Paste");
+  // with so many pages, one finds each of them by its name
+  const pages = other.getByRole("button", { name: "Pages", exact: true });
+  await pages.click();
+  await other.getByRole("textbox", { name: "Find a page" }).fill("he");
+  await other.keyboard.press("Enter");
+  await expect(other.getByRole("button", { name: "Name: Help" })).toBeVisible();
+  await one.getByRole("button", { name: "Undo" }).click();
+  await expect(pages).toBeHidden();
+  await expect(other.getByRole("button", { name: "Name: Help" })).toBeHidden();
+});
+
+test("on paper there's only the board", async ({ open, rows }) => {
+  const page = await open("admin", `/board/${await rows.board("Shop", {})}`);
+  const title = page.getByRole("heading", { name: "Shop" });
+  await expect(title).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(title).toBeHidden();
+  await expect(page.getByRole("toolbar")).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await expect(title).toBeVisible();
+});
+
 test.describe("an agent at a board", () => {
   test("it puts pages in a row, and takes that back", async ({ api, demo, open, rows }) => {
     const board = await rows.board("Shop", {});
@@ -184,6 +246,24 @@ test.describe("an agent at a board", () => {
     await hasInTheMiddle(page, "Cart");
     expect(await agent("board_undo", { board })).toContain('Taken back:\n  "1 Shop" is gone');
     await hasInTheMiddle(page, "Pay");
+  });
+
+  test("it reads which button is on, or can't be used", async ({ api, demo, open, rows }) => {
+    const board = await rows.board("Shop", {});
+    const page = await open("admin", `/board/${board}`);
+    const agent = api.agentOf(demo.adminId);
+    const save = "add Home.Save: button, rest";
+    await agent("board_change", { board, lines: `add Home: screen, 390 x 844\n${save}` });
+    const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+    await hasInTheMiddle(page, "Save");
+    await page.mouse.click(width / 2, height / 2);
+    for (const fact of ["On", "Disabled"]) {
+      await pressInBar(page, "What it is");
+      await page.getByRole("button", { name: fact, exact: true }).click();
+    }
+    await expect
+      .poll(() => agent("board_read", { board }))
+      .toMatch(/^ {2}Save: button, rest, on, disabled$/mu);
   });
 });
 
