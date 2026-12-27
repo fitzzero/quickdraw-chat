@@ -147,7 +147,9 @@ test.describe("High Scores", () => {
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByText("No scores yet — go play!")).toBeVisible();
   });
+});
 
+test.describe("a page whose code is still on its way", () => {
   test("the last press counts, however long this page takes to come", async ({ app, open }) => {
     const page = await open("user", "/nowhere");
     await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
@@ -187,6 +189,26 @@ test.describe("High Scores", () => {
     await expect(page.getByText("No scores yet — go play!")).toBeVisible();
     await expect(page).toHaveURL(addressOf(app, "/scores"));
     expect(loads.times).toBe(1);
+  });
+
+  test("opened during a deploy, it gets well by itself", async ({ app, open }) => {
+    const page = await open("user", "/nowhere");
+    // What this page has of its own comes last, when the script that all of them share runs already
+    const shared = new Set<string>();
+    page.on("request", (request) => shared.add(request.url()));
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
+    page.removeAllListeners("request");
+    const server = { isWhole: false };
+    await page.route(/\/experimental\/chunks\//u, (route) =>
+      server.isWhole || shared.has(route.request().url())
+        ? route.continue()
+        : route.fulfill({ status: 502, body: "Bad gateway" }),
+    );
+    await page.goto(addressOf(app, "/scores"));
+    await expect(page.getByText("Connecting…")).toBeVisible();
+    server.isWhole = true;
+    await expect(page.getByText("No scores yet — go play!")).toBeVisible();
   });
 
   test("while the web server is away, the page before it stays", async ({ app, open }) => {

@@ -1,5 +1,29 @@
 # Changelog
 
+## The first pages in the frame of the experimental app (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **High Scores runs on quickdraw-ui,** at `/experimental/scores`: with live data, on a desk and a
+  phone, by day and at night. Around it is the frame that all other pages get: the sidebar with the
+  latest chats and whoever is signed in, and the bar with the way to the other pages.
+- **One goes from page to page without loading anything,** and Back and forward do what they always
+  do. After a deploy, the next page is loaded for real.
+- **An address that nobody has says "Not Found",** and one that only the standard app has so far
+  leads there. The build reads those addresses from the standard app's folders.
+
+### Changed
+
+- **`index.html` is the home page only.** All other addresses below `/experimental` that aren't a
+  board or the lab get `pages.html` (`apps/web/next.config.mjs`).
+
+### Fixed
+
+- **A thread's pin at a box stayed gone** when one stroke had moved that box into another one and
+  deleted it, and somebody took that back.
+
 ## A die turns the board (2026-12-27)
 
 No migration. It's only for an app that kept the experimental one.
