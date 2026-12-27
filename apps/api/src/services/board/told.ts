@@ -40,7 +40,7 @@ const meantIn = (says: string): number[] =>
   [...says.matchAll(/\[(\d+)\]/gu)].map(([, n]) => Number(n));
 
 /** What a thread points at, or only these of its pins: ", 1 = Home.Menu, 2 is gone". */
-export function pinsIn(tree: Tree, { pins }: Matter, only: readonly number[] = []): string {
+function pinsIn(tree: Tree, { pins }: Matter, only: readonly number[] = []): string {
   const some = pins.filter(({ n }) => only.includes(n));
   return (some.length > 0 ? some : pins)
     .map(({ n, spot }) => {
@@ -67,6 +67,10 @@ export function newsFor(ear: Omit<Ear, "tree">): News[] {
     })
     .sort((one, other) => one.word.when - other.word.when);
 }
+
+/** The threads in which a person has told it something. */
+export const askedOf = (news: readonly News[]): string[] =>
+  news.flatMap(({ matter, word }) => (word.by.isAgent === true ? [] : [matter.id]));
 
 /** The question of an agent in a thread that no person has answered, up to this time. */
 export function openQuestion({ words }: Matter, name: string, before = Infinity): Said | undefined {
@@ -110,6 +114,22 @@ export function toldTo(ear: Ear): string[] {
 /** Whether a person has told this agent something. */
 export const isTold = (ear: Omit<Ear, "tree">): boolean =>
   newsFor(ear).some(({ word }) => word.by.isAgent !== true);
+
+/** What an agent hears once it has said something, or asked it, in this thread. */
+export function saidIn(
+  tree: Tree,
+  matter: Matter,
+  how: "asks" | "answers" | "goes on" | "begins",
+): string {
+  const where = `${quoted(matter.title)}${pinsIn(tree, matter, matter.words.at(-1)?.pins)}`;
+  const read = "Everybody at the board can read it";
+  return {
+    asks: `Your question stands in ${where}, until a person answers it there.`,
+    answers: `It answers what you were told in ${where}, so it stands there. ${read}.`,
+    "goes on": `${read} in ${where}.`,
+    begins: `It begins the thread ${where}. ${read} there.`,
+  }[how];
+}
 
 /** The boxes that these words are about. */
 export const boxesIn = (news: readonly News[]): string[] =>

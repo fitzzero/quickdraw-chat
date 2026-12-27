@@ -44,6 +44,8 @@ for (const path of [
   "apps/web/src/components/layout/ExperimentalSwitch.test.tsx",
   "apps/browser-tests/tests/lab.spec.ts",
   "apps/browser-tests/tests/board.spec.ts",
+  "apps/browser-tests/tests/board-talk.spec.ts",
+  "apps/browser-tests/board-steps.ts",
   ".claude/rules/web-experimental.md",
   "packages/shared/src/contracts/board.ts",
   "packages/shared/src/board-wire.ts",

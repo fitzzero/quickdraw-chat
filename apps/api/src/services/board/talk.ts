@@ -41,6 +41,8 @@ import {
 } from "./matters.js";
 import { canMove, finderIn, follow, nowAt, type Spot } from "./pins.js";
 
+export type { Matter };
+
 /** What somebody is about to say. */
 interface Saying {
   /** The page's own, so a word that arrives twice is only said once. */

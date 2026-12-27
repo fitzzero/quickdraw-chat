@@ -19,14 +19,15 @@ import type { Here } from "./helper.js";
 import type { End, Listeners } from "./listeners.js";
 import { drawLines, takeBack } from "./pen.js";
 import { isThere } from "./pins.js";
-import type { Piece, Talk } from "./talk.js";
+import type { Matter, Piece, Talk } from "./talk.js";
 import {
+  askedOf,
   boxesIn,
   type Ear,
   isTold,
   newsFor,
   openQuestion,
-  pinsIn,
+  saidIn,
   threadFor,
   threadsIn,
   toldTo,
@@ -78,8 +79,10 @@ interface Speech {
 /** An agent that is there. */
 interface Visit extends Pick<Visitor, "who" | "key" | "canDraw"> {
   readonly leaves: ReturnType<typeof setTimeout>;
-  /** Up to when it was told what somebody has said to it. */
+  /** Up to when it was told what somebody has said to it, */
   readonly told: number;
+  /** and in which threads, as long as it has neither drawn nor said anything about that. The last one comes last. */
+  readonly asked: readonly string[];
   /** How many times it has waited for nothing, */
   readonly quiet: number;
   /** and since when it only waits. */
@@ -166,6 +169,7 @@ export class Agents {
   /** Draws what an agent's lines say, on the drawing that it knows, and puts things where they say. */
   public change(visitor: Visitor, lines: string, at?: string): Told {
     this.comes(visitor, at, { does: "thinks" });
+    this.answers(visitor);
     const seen = this.seen(at);
     if (seen === undefined) return this.tell(visitor, at, () => `Nothing was done. ${MISSED}`);
     const knows = { at: this.strokeOf(at), seen };
@@ -178,6 +182,7 @@ export class Agents {
    */
   public undo(visitor: Visitor, at?: string): Told {
     this.comes(visitor, at, { does: "thinks" });
+    this.answers(visitor);
     return this.tell(visitor, at, takeBack(this.penOf(visitor)));
   }
 
@@ -197,7 +202,9 @@ export class Agents {
   public async say(visitor: Visitor, speech: Speech, at?: string): Promise<Told> {
     const { name, who } = visitor;
     const { says, box, asks, in: title } = speech;
-    const there = threadFor(this.ear(name, at), title);
+    const named = threadFor(this.ear(name, at), title);
+    // Whoever was asked something answers that first, whatever they call it
+    const there = named ?? this.askedIn(name);
     const open = there && openQuestion(there, name);
     if (asks === true && open !== undefined) {
       const still = `Your question ${JSON.stringify(open.says)} there is still open`;
@@ -211,15 +218,10 @@ export class Agents {
       ...{ thread: there?.id, title, by: who, page: name, says: pieces, on },
       ...(asks && { asks }),
     });
-    return this.tell(visitor, at, (scene) => {
-      const pins = pinsIn(scene.room.tree, matter, matter.words.at(-1)?.pins);
-      const where = `${JSON.stringify(matter.title)}${pins}`;
-      const read = `Everybody at the board can read it`;
-      const began = `It begins the thread ${where}. ${read} there.`;
-      const stands = `Your question stands in ${where}, until a person answers it there.`;
-      const said = there === undefined ? began : `${read} in ${where}.`;
-      return sayTo(scene, asks === true ? stands : said);
-    });
+    this.answers(visitor, matter.id);
+    const isElsewhere = named === undefined && there !== undefined;
+    const how = asks === true ? "asks" : isElsewhere ? "answers" : there ? "goes on" : "begins";
+    return this.tell(visitor, at, (scene) => sayTo(scene, saidIn(scene.room.tree, matter, how)));
   }
 
   /** Brings the answer to this agent's last question to the board, which its person gave it in the chat. */
@@ -343,8 +345,8 @@ export class Agents {
       void this.goes(oldest, "no room");
     }
     const leaves = setTimeout(() => void this.goes(name, "gone"), this.lasts).unref();
-    const told = before?.told ?? 0;
-    this.visits.set(name, { who, key, canDraw, leaves, told, quiet, since });
+    const { told, asked } = before ?? { told: 0, asked: [] };
+    this.visits.set(name, { who, key, canDraw, leaves, told, asked, quiet, since });
     const talk = this.board.talk();
     talk.hears(name, heardIn(at) ?? 0);
     // It gets what somebody has said while nobody was there
@@ -367,6 +369,23 @@ export class Agents {
     talk.hears(name, visit.told);
     talk.settle();
     await this.board.goes(name);
+  }
+
+  /** An agent has drawn something, or said something in this thread. So it has answered what it was told there. */
+  private answers({ name }: Visitor, thread?: string): void {
+    const visit = this.visits.get(name);
+    if (visit === undefined) return;
+    const asked = visit.asked.filter((one) => thread !== undefined && one !== thread);
+    this.visits.set(name, { ...visit, asked });
+  }
+
+  /** Where somebody has told it something that it hasn't answered yet. */
+  private askedIn(name: string): Matter | undefined {
+    const last = this.visits.get(name)?.asked.at(-1);
+    return this.board
+      .talk()
+      .all()
+      .find(({ id }) => id === last);
   }
 
   private penOf({ name, who }: Visitor): Parameters<typeof takeBack>[0] {
@@ -399,7 +418,10 @@ export class Agents {
     const lines = [...toldTo(ear), says({ room, others, news, isMissed })];
     const { last } = this.board.talk();
     const visit = this.visits.get(name);
-    if (visit !== undefined) this.visits.set(name, { ...visit, told: last });
+    if (visit !== undefined) {
+      const asked = [...new Set([...visit.asked, ...askedOf(newsFor(ear))])];
+      this.visits.set(name, { ...visit, told: last, asked });
+    }
     return { at: markOf(room, last), says: lines.join("\n") };
   }
 

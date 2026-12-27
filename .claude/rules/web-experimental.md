@@ -160,9 +160,11 @@ A board is a drawing that people and agents change together. Its pages are in
 - **Each thread is the matter of one agent** (`helper.ts`), or two would draw the same. It's
   the one that has drawn at its boxes last, or else the one that has waited longest. When it
   goes, somebody else gets the thread with the next word, or at once if it hasn't heard the
-  last one. With no agent there, a word waits for whoever comes.
+  last one. That one also goes on to an agent that waits after five seconds, since nobody can
+  see whether the first one still draws. With no agent there, a word waits for whoever comes.
 - **An agent hears a word once** (`told.ts`), in front of its next answer, whichever that is.
-  Its mark says what it has heard, so a word whose answer got lost is told again.
+  Its mark says what it has heard, so a word whose answer got lost is told again. What it
+  says first after that stands in the same thread, whatever title it gives.
 - **A thread points at boxes with numbers that never change** (`pins.ts`). The server counts
   them, and a pin follows its box through every stroke. A pin whose box is deleted has no
   address, until somebody takes that back. An agent writes `[Home.Menu]` where people read

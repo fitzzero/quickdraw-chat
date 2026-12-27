@@ -571,6 +571,38 @@ describe("what an agent says", () => {
     await bens.sees("make this bigger", { count: 3, last: { says: "It is" } });
   });
 
+  it("stands where it was asked, whatever title it gives", async () => {
+    const { ada, bens, claude, agentOf } = await claudeAt();
+    await bens.says("t", "why is this one so large?", "Hoard.Dragon");
+    await claude.reads();
+    expect(await claude.says("It's all that one comes for", "Size")).toBe(
+      'It answers what you were told in "why is this one so large?", 1 = Hoard.Dragon, so it stands there. Everybody at the board can read it.',
+    );
+    await bens.sees("why is this one so large?", { count: 2 });
+    expect(bens.list()).toHaveLength(1);
+    // the next one is about something else
+    expect(await claude.says("[Gold] is hard to see", "Review")).toContain(
+      'begins the thread "Review"',
+    );
+    // of two that it was told at once, the last one comes first
+    await bens.says("t", "and this?", "Magic.Book");
+    await bens.says("u", "is it red?");
+    await claude.reads();
+    await claude.says("Yes", "Color");
+    await bens.sees("is it red?", { count: 2, last: { says: "Yes" } });
+    await claude.says("It's a book", "Book");
+    await bens.sees("why is this one so large?", { count: 4, last: { says: "It's a book" } });
+    // and whoever draws has answered with that
+    await bens.says("u", "make it green then");
+    await claude.reads();
+    await claude.draws("set Dragon: 300 high");
+    expect(await claude.says("[Book] has no name", "Names")).toContain('begins the thread "Names"');
+    // what another agent says there asks for nothing
+    await (await agentOf(ada, "other")).says("I know", "Names");
+    expect(await claude.reads()).toContain('Ada\'s agent says in "Names"');
+    expect(await claude.says("A thought", "Later")).toContain('begins the thread "Later"');
+  });
+
   it("begins a thread when nobody has told it anything", async () => {
     const { ada, bens, agentOf } = await hoard();
     const [one, other] = [await agentOf(ada, "one"), await agentOf(ada, "other")];
