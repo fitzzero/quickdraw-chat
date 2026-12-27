@@ -30,7 +30,6 @@ export const look = lookOf(Drawing, "High Scores", {
     "High Scores.Page.Main.Best.Runs.Run.Place.Second": medal,
     "High Scores.Page.Main.Best.Runs.Run.Place.Third": medal,
     "High Scores.Page.Main.Best.Runs.Run.Face": { round: 16 },
-    "High Scores.Page.Main.Best.Runs.Run.Face.Letter": { words: { weight: 600, size: 14 } },
     "High Scores.Page.Main.Best.Runs.Run.Guest": chip,
     "High Scores.Page.Main.Best.Runs.Run.You": chip,
     "High Scores.Page.Main.Best.Runs.Run.Longest.Length": { words: { weight: 600 } },

@@ -74,7 +74,8 @@ export const KINDS = {
   box: { round: 10, line: 0 },
   title: { words: { size: 20, weight: 700, line: 28 } },
   text: {},
-  picture: { wide: 28, high: 28, round: 8 },
+  // A face, or the letter of a name until it has come, and the logo. Neither has an edge
+  picture: { wide: 28, high: 28, round: 8, line: 0, crossed: false, words: { weight: 600 } },
   button: {
     ...{ pad: [8, 16], wide: 44, high: 44, round: 12, middle: true },
     words: { weight: 600 },
@@ -108,7 +109,6 @@ const FRAME: By<typeof Frame, Size> = {
   "Frame.Sidebar.User": { pad: 12, gap: 8 },
   "Frame.Sidebar.User.Me": { pad: [8, 12], round: 14 },
   "Frame.Sidebar.User.Me.Face": { round: 18 },
-  "Frame.Sidebar.User.Me.Face.Letter": { words: { weight: 600 } },
   "Frame.Sidebar.User.Me.Called.Name": { words: { weight: 600, line: 20 } },
   "Frame.Sidebar.User.Me.Called.Email": { words: small },
   "Frame.Page.Bar.Looks": { pad: 3, gap: 2, round: 25 },

@@ -4,7 +4,7 @@ import { type Fill, each } from "@fitzzero/quickdraw-ui/draw";
 import { signOut } from "@fitzzero/quickdraw-core/client/core";
 import { API, HERE, SIGN_IN_AT, here, reload } from "../app";
 import { LOOKS, type LookName } from "../looks/kept";
-import { APP, CODE, letterOf, whyOf } from "../standard";
+import { APP, CODE, LOGO, whyOf } from "../standard";
 import type { Around, Chat, Frame } from "./frame";
 import type Drawing from "./frame-drawing";
 
@@ -93,11 +93,12 @@ function whoIs({ who, isSlow }: Around) {
 }
 /** Whoever is here. */
 function user(around: Around, frame: Frame) {
-  const { name, email } = typeof around.who === "string" ? { name: "", email: "" } : around.who;
+  const nobody = { name: "", email: "", face: null };
+  const { name, email, face } = typeof around.who === "string" ? nobody : around.who;
   return {
     User: whoIs(around),
     Me: { says: name, onPress: opening(frame, "me") },
-    Letter: letterOf(name),
+    Face: { src: face, letter: name },
     Name: name,
     Email: email,
     // It leads back to this page (go.ts)
@@ -108,6 +109,7 @@ function user(around: Around, frame: Frame) {
 
 const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
   is: around.isPhone ? "on a phone" : null,
+  Logo: LOGO,
   App: APP,
   Looks: { Look: looks(around, frame) },
   Home: leads("/", around),
@@ -188,6 +190,7 @@ export const onPhone = (around: Around, frame: Frame) => ({
   Bar: {
     ...bar(around, frame),
     Open: { says: "Open menu", onPress: opening(frame, "menu") },
+    Logo: LOGO,
   },
   Sidebar:
     around.open === "menu" || around.open === "me"

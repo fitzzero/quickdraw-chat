@@ -21,6 +21,8 @@ interface Person {
   readonly name: string;
   /** What stands below the name: the address, or that somebody is a guest. */
   readonly email: string;
+  /** The address of their picture, if they have one. */
+  readonly face: string | null;
   /** Has only come to play, so the chats aren't there for them. */
   readonly isGuest: boolean;
   /** Has a service to look after. */
@@ -149,14 +151,14 @@ export class Frame {
     const isAdmin = Object.values(this.connection.getState().serviceAccess ?? {}).includes("Admin");
     if (user === undefined) {
       // Without that row, one can still do everything else
-      const unnamed = { id: this.held.userId, name: "User", email: "", isGuest: false, isAdmin };
-      return error === null ? "connecting" : unnamed;
+      const unnamed = { id: this.held.userId, name: "User", email: "", face: null };
+      return error === null ? "connecting" : { ...unnamed, isGuest: false, isAdmin };
     }
-    const { id, name, email = "" } = user;
+    const { id, name, email = "", image: face } = user;
     // The one of a guest only says that they are one
     const hasOnlyCome = isGuest(user);
     const address = hasOnlyCome ? "Guest" : email;
-    return { id, name: name ?? "User", email: address, isGuest: hasOnlyCome, isAdmin };
+    return { id, name: name ?? "User", email: address, face, isGuest: hasOnlyCome, isAdmin };
   }
 
   private chats(): Around["chats"] {

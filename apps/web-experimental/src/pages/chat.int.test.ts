@@ -68,7 +68,7 @@ async function before(chatId: string, userId: string, count: number): Promise<vo
   });
 }
 
-it("is live: what others write, take back, and call it, and what they're called", async () => {
+it("is live: what others write, take back, and call it, and their names and faces", async () => {
   const { ada, ben, id, connection, page } = await together();
   expect(page.now()).toEqual({});
   connection.open();
@@ -85,8 +85,11 @@ it("is live: what others write, take back, and call it, and what they're called"
   await bens.deleteMessage({ id: first });
   await says(page, "Ben: And a table?");
   await app.as(user(ada)).chatService.updateTitle({ id, title: "Lake" });
-  await app.as(user(ben)).userService.updateUser({ id: ben, data: { name: "Benjamin" } });
+  expect(page.now().messages?.[0]?.face).toBeNull();
+  const image = "https://example.com/benjamin.png";
+  await app.as(user(ben)).userService.updateUser({ id: ben, data: { name: "Benjamin", image } });
   await says(page, "Benjamin: And a table?");
+  expect(page.now().messages?.[0]?.face).toBe(image);
   await vi.waitFor(() => {
     expect(page.now().title).toBe("Lake");
   });

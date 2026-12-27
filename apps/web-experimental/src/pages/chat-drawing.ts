@@ -5,6 +5,7 @@ import {
   drawing,
   field,
   link,
+  picture,
   row,
   same,
   screen,
@@ -29,9 +30,7 @@ export default drawing({
                 theirs: {
                   Theirs: row.wide(604)({
                     Side: column.wide(36)({
-                      Face: column.wide(36).high(36).onlyIn("first")({
-                        Letter: text("B").example.at("middle"),
-                      }),
+                      Face: picture.wide(36).high(36).onlyIn("first"),
                     }),
                     Beside: column.rest({
                       Bubble: column.at("top left")({
@@ -52,9 +51,7 @@ export default drawing({
                       }),
                     }),
                     Side: column.wide(36)({
-                      Face: column.wide(36).high(36).onlyIn("first")({
-                        Letter: text("A").example.at("middle"),
-                      }),
+                      Face: picture.wide(36).high(36).onlyIn("first"),
                     }),
                   }),
                 },
@@ -70,9 +67,7 @@ export default drawing({
                   }),
                 }),
                 Side: column.wide(36)({
-                  Face: column.wide(36).high(36).onlyIn("first")({
-                    Letter: text("A").example.at("middle"),
-                  }),
+                  Face: picture.wide(36).high(36).onlyIn("first"),
                 }),
               }),
               Refused: row.many.wide(604).at("top right")({

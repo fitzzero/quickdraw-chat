@@ -6,7 +6,6 @@ import Drawing from "./chat-drawing";
 const bubble = { pad: [10, 14], gap: 2, round: 16 } as const;
 const beside = { gap: 8 } as const;
 const face = { round: 18 } as const;
-const letter = { words: { weight: 600 } } as const;
 const who = { words: { size: 13, line: 18, weight: 600 } } as const;
 const when = { words: { size: 12, line: 16 } } as const;
 const gray = { round: 16 } as const;
@@ -25,19 +24,16 @@ export const look = lookOf(Drawing, "One chat", {
     "One chat.Page.Main.Messages.Talk.Message": { pad: 0, gap: 16 },
     "One chat.Page.Main.Messages.Talk.Message.Theirs": beside,
     "One chat.Page.Main.Messages.Talk.Message.Theirs.Side.Face": face,
-    "One chat.Page.Main.Messages.Talk.Message.Theirs.Side.Face.Letter": letter,
     "One chat.Page.Main.Messages.Talk.Message.Theirs.Beside.Bubble": bubble,
     "One chat.Page.Main.Messages.Talk.Message.Theirs.Beside.Bubble.Who": who,
     "One chat.Page.Main.Messages.Talk.Message.Theirs.Beside.Bubble.When": when,
     "One chat.Page.Main.Messages.Talk.Message.Mine": beside,
     "One chat.Page.Main.Messages.Talk.Message.Mine.Side.Face": face,
-    "One chat.Page.Main.Messages.Talk.Message.Mine.Side.Face.Letter": letter,
     "One chat.Page.Main.Messages.Talk.Message.Mine.Beside.Bubble": bubble,
     "One chat.Page.Main.Messages.Talk.Message.Mine.Beside.Bubble.My name": who,
     "One chat.Page.Main.Messages.Talk.Message.Mine.Beside.Bubble.When it went": when,
     "One chat.Page.Main.Messages.Talk.Coming": { ...beside, pad: 0 },
     "One chat.Page.Main.Messages.Talk.Coming.Side.Face": face,
-    "One chat.Page.Main.Messages.Talk.Coming.Side.Face.Letter": letter,
     "One chat.Page.Main.Messages.Talk.Coming.Beside.Bubble": bubble,
     "One chat.Page.Main.Messages.Talk.Coming.Beside.Bubble.My own name": who,
     "One chat.Page.Main.Messages.Talk.Coming.Beside.Bubble.Sending": when,
@@ -69,7 +65,6 @@ export const look = lookOf(Drawing, "One chat", {
     "One chat.Page.Main.Messages.Talk.Message.Mine.Beside.Bubble.My name": quiet,
     "One chat.Page.Main.Messages.Talk.Message.Mine.Beside.Bubble.When it went": quiet,
     "One chat.Page.Main.Messages.Talk.Coming.Side.Face": surface,
-    "One chat.Page.Main.Messages.Talk.Coming.Side.Face.Letter": quiet,
     "One chat.Page.Main.Messages.Talk.Coming.Beside.Bubble": surface,
     "One chat.Page.Main.Messages.Talk.Coming.Beside.Bubble.My own name": quiet,
     "One chat.Page.Main.Messages.Talk.Coming.Beside.Bubble.What I'm sending": quiet,

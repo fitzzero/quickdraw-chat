@@ -17,8 +17,8 @@ export const SIGN_IN = {
   with: (name: string): string => LoginPage.continueWith.replace("{provider}", name),
 };
 
-/** The first letter of a name, for as long as nobody has a picture here. */
-export const letterOf = (name: string): string => Array.from(name)[0]?.toUpperCase() ?? "?";
+/** The app's sign. Nobody hears of it, because its name always stands beside it, and one sees through it. */
+export const LOGO = { src: "/logo.png", says: "", letter: "" } as const;
 
 /** Why something didn't work, as a sentence. */
 export function whyOf(error: unknown): string {

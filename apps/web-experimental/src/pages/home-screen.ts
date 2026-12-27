@@ -4,7 +4,7 @@ import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
 // ── quickdraw-game:start ──
 import { here } from "../app";
 // ── quickdraw-game:end ──
-import { CODE } from "../standard";
+import { CODE, LOGO } from "../standard";
 import type { Code } from "./addresses";
 import type { Around, Frame } from "./frame";
 import { onDesk, onPhone } from "./frame-screen";
@@ -92,6 +92,7 @@ const LineOf = ({ pieces }: Line): Fill<typeof Drawing, "Line"> => ({
 function page({ around }: State, open: (feature: Feature) => void) {
   const { across } = around;
   return {
+    "Large logo": LOGO,
     Name: WORDS.title,
     Tagline: WORDS.tagline,
     Subtitle: WORDS.subtitle,

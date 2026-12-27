@@ -2,7 +2,7 @@
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
 import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
 import { here } from "../app";
-import { letterOf, whyOf } from "../standard";
+import { whyOf } from "../standard";
 import type { Code, Stand } from "./addresses";
 import { LONGEST, LiveChat, type Message, type Refused, type Talk } from "./chat";
 import Drawing from "./chat-drawing";
@@ -26,36 +26,32 @@ const whenOf = (at: Date): string =>
 type MessageRow = Fill<typeof Drawing, "Message">;
 /** Nothing of the state that isn't there, or its words would stand in the page unseen. */
 const NOT_THEIRS = {
-  ...{ "Theirs.Side": undefined, "Theirs.Side.Face.Letter": undefined },
-  ...{ "Theirs.Beside.Bubble": undefined, Who: undefined },
+  ...{ "Theirs.Side": undefined, "Theirs.Beside.Bubble": undefined, Who: undefined },
   ...{ "What they wrote": undefined, When: undefined },
 } as const;
 const NOT_MINE = {
-  ...{ "Mine.Side": undefined, "Mine.Side.Face.Letter": undefined },
-  ...{ "Mine.Beside.Bubble": undefined, "My name": undefined },
+  ...{ "Mine.Side": undefined, "Mine.Beside.Bubble": undefined, "My name": undefined },
   ...{ "What I wrote": undefined, "When it went": undefined },
 } as const;
 /** Who has written it: that's only there where it doesn't go on from the one above it. */
-const whoIn = ({ name, isFirst }: Message) =>
+const whoIn = ({ name, face, isFirst }: Message) =>
   isFirst
-    ? ({ is: "first", name, letter: letterOf(name) } as const)
-    : ({ is: null, name: undefined, letter: undefined } as const);
+    ? ({ is: "first", name, face: { src: face, letter: name } } as const)
+    : ({ is: null, name: undefined, face: undefined } as const);
 const Row = (message: Message, me: string | undefined): MessageRow => {
   const { by, words } = message;
-  const [{ is, name, letter }, when] = [whoIn(message), whenOf(message.at)];
+  const [{ is, name, face }, when] = [whoIn(message), whenOf(message.at)];
   if (by === me) {
-    const mine = { "Mine.Side": is, "Mine.Side.Face.Letter": letter, "Mine.Beside.Bubble": is };
+    const mine = { "Mine.Side": is, "Mine.Side.Face": face, "Mine.Beside.Bubble": is };
     const says = { "My name": name, "What I wrote": words, "When it went": when };
     return { is: "mine", ...NOT_THEIRS, ...mine, ...says };
   }
-  const theirs = {
-    ...{ "Theirs.Side": is, "Theirs.Side.Face.Letter": letter, "Theirs.Beside.Bubble": is },
-  };
+  const theirs = { "Theirs.Side": is, "Theirs.Side.Face": face, "Theirs.Beside.Bubble": is };
   return { is: "theirs", ...NOT_MINE, ...theirs, Who: name, "What they wrote": words, When: when };
 };
 const Coming = (message: Message): Fill<typeof Drawing, "Coming"> => {
-  const { is, name, letter } = whoIn(message);
-  const mine = { Side: is, Letter: letter, Bubble: is, "My own name": name };
+  const { is, name, face } = whoIn(message);
+  const mine = { Side: is, Face: face, Bubble: is, "My own name": name };
   return { ...mine, "What I'm sending": message.words };
 };
 

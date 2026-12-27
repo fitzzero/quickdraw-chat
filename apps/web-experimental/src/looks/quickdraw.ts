@@ -37,12 +37,15 @@ const quiet: BoxLook = {
   hover: { fill: 0x7aa2f724, edge: NONE, ink: 0xffffffff, glow: "none" },
   press: { fill: 0x7aa2f740, edge: NONE, glow: "none" },
 };
-/** The first letter of a name, on a small light. */
+/** The first letter of a name, on a small light, until the face has come. */
 const face: BoxLook = {
+  ink: 0x14162aff,
   fill: { from: 0x8fdcffff, via: BLUE, to: VIOLET, goes: "down right" },
   glow: { soft: 10, strong: 0.4 },
   light: VIOLET,
 };
+/** One sees through it, so there's no light around its box. */
+const logo: BoxLook = { fill: NONE, glow: "none" };
 const soft: BoxLook = { ink: 0xa3adcfff };
 /** What one mostly presses on a page. */
 const first: BoxLook = {
@@ -65,6 +68,7 @@ const panes: Panes = { surface, top, soft, sign, loud, wrong: { ink: 0xff9d94ff 
 
 const frame: { readonly [address in Address<typeof Frame>]?: BoxLook } = {
   "Frame.Sidebar": { ...pane, fill: { from: 0x24284aff, to: 0x14162aff }, edge: rim },
+  "Frame.Sidebar.Head.Logo": logo,
   "Frame.Sidebar.Menu.Chats.Head.Fold": quiet,
   "Frame.Sidebar.User.Me": {
     ...{ line: 1, fill: { from: 0x2d325780, to: 0x1f224080 }, edge: faint, glow: "none" },
@@ -72,7 +76,6 @@ const frame: { readonly [address in Address<typeof Frame>]?: BoxLook } = {
     press: { fill: 0x7aa2f740 },
   },
   "Frame.Sidebar.User.Me.Face": face,
-  "Frame.Sidebar.User.Me.Face.Letter": { ink: 0x14162aff },
   "Frame.Sidebar.User.Me.Called.Email": soft,
   "Frame.Sidebar.User.Wait": soft,
   "Frame.Sidebar.User.Slow": soft,
@@ -93,6 +96,7 @@ const frame: { readonly [address in Address<typeof Frame>]?: BoxLook } = {
   "Frame.Page.Bar.Where.Here.Title": { ink: 0xf3f5ffff },
   "Frame phone.Bar": bar,
   "Frame phone.Bar.Open": quiet,
+  "Frame phone.Bar.Logo": logo,
   "Frame phone.Bar.Where.Here": quiet,
   "Frame phone.Bar.Where.Here.Title": { ink: 0xf3f5ffff },
   "Frame.User menu": top,

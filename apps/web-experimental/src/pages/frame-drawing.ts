@@ -52,7 +52,7 @@ export const frame = {
       User: column.states({
         "signed in": {
           Me: button.row({
-            Face: column.wide(36).high(36)({ Letter: text("A").example.at("middle") }),
+            Face: picture.wide(36).high(36),
             Called: column.rest({
               Name: text("Ada Moss").example,
               Email: text("ada@example.com").example,

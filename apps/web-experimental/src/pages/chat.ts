@@ -18,6 +18,8 @@ export interface Message {
   /** The id of whoever has written it. */
   readonly by: string;
   readonly name: string;
+  /** The address of their picture, if they have one. */
+  readonly face: string | null;
   readonly words: string;
   readonly at: Date;
   /** It doesn't go on from the one above it, so it says who has written it. */
@@ -51,7 +53,9 @@ const goesOn = (from: Message | undefined, by: string, at: Date): boolean =>
   at.getTime() - from.at.getTime() < PAUSE &&
   at.toDateString() === from.at.toDateString();
 
-type Item = EntityOf<typeof messageContract> & { readonly user: { readonly name: string | null } };
+type Item = EntityOf<typeof messageContract> & {
+  readonly user: { readonly name: string | null; readonly image: string | null };
+};
 const refusedOf = ({ id, content }: Item, error: unknown): Refused => ({
   id,
   words: content,
@@ -103,7 +107,15 @@ export class LiveChat {
   public send(content: string): void {
     const { id: chatId, me: userId } = this.at;
     const [id, createdAt] = [newId(), new Date().toISOString()];
-    const item = { id, chatId, userId, content, role: "user", createdAt, user: { name: null } };
+    const item = {
+      id,
+      chatId,
+      userId,
+      content,
+      role: "user",
+      createdAt,
+      user: { name: null, image: null },
+    };
     this.coming = [...this.coming, item];
     this.tell();
     const call = {
@@ -185,11 +197,13 @@ export class LiveChat {
   private messageOf(item: Item, above: Message | undefined): Message {
     const { id, userId: by, content: words, createdAt } = item;
     const name = this.people.nameOf(by, item.user.name ?? "User");
+    const face = this.people.faceOf(by, item.user.image);
     const at = new Date(createdAt);
     const isFirst = !goesOn(above, by, at);
     const { item: was, message: last } = this.known.get(id) ?? {};
-    if (was === item && last?.name === name && last.isFirst === isFirst) return last;
-    const message = { id, by, name, words, at, isFirst };
+    const isSame = last?.name === name && last.face === face && last.isFirst === isFirst;
+    if (was === item && isSame) return last;
+    const message = { id, by, name, face, words, at, isFirst };
     this.known.set(id, { item, message });
     return message;
   }
