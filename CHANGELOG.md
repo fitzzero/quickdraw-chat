@@ -9,8 +9,9 @@ No migration. It's only for an app that kept the experimental one.
 - **`/experimental/chats/[chatId]` runs on quickdraw-ui,** in both looks: one reads and writes there,
   live. It opens at the newest message, and what one reads stays where it is, whoever writes or
   deletes. What one sends is there at once, and what the server refuses stays with "Retry" and
-  "Dismiss". Several messages in a row by the same person show the face and the name once. Who's in the
-  chat, and what one may do there, is still in the standard app.
+  "Dismiss", also for whoever has left the chat meanwhile and comes back. Several messages in a row by
+  the same person show the face and the name once. Who's in the chat, and what one may do there, is
+  still in the standard app.
 
 ### Changed
 

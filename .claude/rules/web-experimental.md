@@ -102,8 +102,8 @@ standard one in `apps/web`. Both have the same server, session and live data.
   `looks.spec.ts` compares the place of everything on a page. A page says its own sizes, and
   then its colors for each look, in one file (`scores-look.ts`). The compiler knows the
   addresses in there.
-- **A box called `Main` is the page's `<main>`,** on a desk and on a phone. So every page has one
-  that is always there, and has its states inside of it.
+- **A box called `Main` is the page's `<main>`, and `Header` its `<header>`,** on a desk and on a
+  phone. So every page has a `Main` that is always there, and has its states inside of it.
 - **A menu stands at its button** (`above` and `below` in `frame-drawing.ts`), and so it does on
   every page that borrows both of them. On a phone, what is about oneself opens at a button in the
   sidebar, so that stays open meanwhile (`onPhone`).
@@ -119,6 +119,11 @@ standard one in `apps/web`. Both have the same server, session and live data.
 - **A message is the same object as long as nothing in it changes** (`chat.ts`), so a new one costs one
   row and not a thousand. What is on its way and what was refused stand in lists of their own below
   the others, because a row has the boxes of all its states in the page, also those that aren't there.
+- **What a page holds from the server ends when somebody leaves it, and a late answer changes nothing
+  on the page after that.** What they have done there outlives it, in the closure of its screen: a
+  message that is refused meanwhile is still there for whoever comes back (`outbox.ts`). And what
+  says its first word at once does that in a `start` of its own, because that word can lead back to
+  the place where it's just being made (`LiveChat`).
 - **Who has written a message** is said once for as long as they go on: within five minutes, and on
   the same day. Each message looks at the one above it. So when that one goes, or older ones come in,
   the next one says it.
