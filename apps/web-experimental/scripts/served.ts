@@ -5,6 +5,7 @@
 // CI asks the web image with it. The pages share files, and nothing would fail for want of
 // one of them before somebody opens a page.
 import { argv } from "node:process";
+import { gzipSync } from "node:zlib";
 
 const [web = "http://localhost:3000", api = "http://localhost:4000"] = argv.slice(2);
 
@@ -75,6 +76,10 @@ for (const [page, [script, file]] of Object.entries(PAGES)) {
     if (!html.includes(`<div id="page" data-file="${file}"><div class="qd"`)) {
       throw new Error(`${address} is empty before its script: next.config.mjs sends another HTML`);
     }
+    // One waits for it before one sees anything
+    const weight = gzipSync(html).length / 1024;
+    if (weight > 20)
+      throw new Error(`${address} weighs ${weight.toFixed(1)} KB, and 20 is the most`);
     // For whoever has chosen the other look
     await load(`${web}/experimental/first/${file}.glass.css`, "css");
   }

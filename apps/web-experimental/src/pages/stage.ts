@@ -29,6 +29,24 @@ export interface Shown {
   readonly path: string | undefined;
 }
 
+/**
+ * Somebody can be quicker than this script: they have typed something by now, or pressed a button. The
+ * HTML remembers which one was the last (scripts/written.ts). The page hears of it once it runs.
+ */
+function whatWasDoneIn(written: HTMLElement): () => void {
+  const fields = [...written.querySelectorAll("input")].filter(({ value }) => value !== "");
+  const typed = fields.map((field) => [field, field.value] as const);
+  const pressed = written.querySelector<HTMLElement>("[data-early]");
+  return () => {
+    for (const [field, words] of typed) {
+      field.value = words;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    pressed?.removeAttribute("data-early");
+    pressed?.click();
+  };
+}
+
 export class Stage {
   private playing: Playing | undefined;
   private page: PageLook | undefined;
@@ -51,9 +69,11 @@ export class Stage {
     }
     const written = this.takeWritten(shown.path);
     if (written) {
+      const goOn = whatWasDoneIn(written);
       this.playing = play(written, this.beginning(screen), { skin, checks });
       // Then the next picture shows whatever has come since
       this.frame.set({});
+      goOn();
     } else {
       for (const sheet of document.querySelectorAll("style[data-qd]")) sheet.remove();
       this.root.replaceChildren();

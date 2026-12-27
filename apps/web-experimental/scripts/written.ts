@@ -47,27 +47,40 @@ function scriptsFor(sources: readonly string[], { out, metafile }: Made): readon
   return [...all].map((path) => path.replace(out, HERE));
 }
 
-/** Style sheets for whoever has chosen another look or ink, in the place of the usual ones. */
-const inLook = (page: Written, version: string): string => `<script>
+/** For whoever has chosen another look or ink: its style sheets in the place of the usual ones, and the color of a phone's bar. */
+function inLook({ file, others }: Written, version: string): string {
+  const bars = Object.fromEntries(Object.entries(others).map(([name, one]) => [name, one.bars]));
+  return `<script>
       {
         const { classList, dataset } = document.documentElement;
         const name = classList.contains("glass") ? "glass" : dataset.ink;
-        if (${JSON.stringify(Object.keys(page.others))}.includes(name)) {
+        const bars = ${JSON.stringify(bars)}[name];
+        if (bars) {
+          document.querySelectorAll("meta[name=theme-color]").forEach((bar, k) => (bar.content = bars[k]));
           for (const sheet of document.querySelectorAll("style[data-qd]")) sheet.remove();
-          const href = \`${HERE}/first/${page.file}.\${name}.css?${version}\`;
+          const href = \`${HERE}/first/${file}.\${name}.css?${version}\`;
           document.write(\`<link id="look" rel="stylesheet" onerror="comeAgain()" href="\${href}" />\`);
         }
       }
     </script>`;
+}
 /**
  * What the build can't know: how wide this window is, the address of this very chat, and that the other
  * look is chosen in the switch. Without any script, the style sheets hide the pages for other windows.
+ * And a button that somebody presses before the page's own script has taken it over gets a mark, so that
+ * it happens then (stage.ts).
  */
 const LAST = `<script>
       for (const page of document.querySelectorAll("#page > [data-in]")) {
         if (!matchMedia(page.dataset.in).matches) page.remove();
       }
       document.querySelector("#windows").remove();
+      document.querySelector("#page").addEventListener("click", ({ target }) => {
+        const button = target.closest("[data-in] button");
+        if (!button) return;
+        document.querySelector("[data-early]")?.removeAttribute("data-early");
+        button.setAttribute("data-early", "");
+      });
       for (const link of document.querySelectorAll('#page a[href*="["]')) {
         link.href = location.pathname.slice(${String(HERE.length)}).replace(/\\/$/, "");
       }
@@ -109,7 +122,7 @@ export async function writePages(made: Made): Promise<void> {
       html = html.replace(place, () => words);
     }
     writeFileSync(`${out}/${page.file}.html`, html);
-    for (const [name, rules] of Object.entries(page.others)) {
+    for (const [name, { rules }] of Object.entries(page.others)) {
       writeFileSync(`${out}/first/${page.file}.${name}.css`, rules);
     }
   }

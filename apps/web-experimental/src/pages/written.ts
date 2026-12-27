@@ -1,11 +1,8 @@
 // The HTML that each page has before any script, for the build (scripts/build.ts). It runs in Node, and
 // takes the same code and the same drawings as a browser does. So nobody keeps a second page.
-import { INKS } from "@fitzzero/quickdraw-ui/skin";
 import { write } from "@fitzzero/quickdraw-ui/twin";
 import { connect } from "../app";
-import { bones } from "../looks/bones";
-import type { Puts } from "../looks/look";
-import { quickdraw } from "../looks/quickdraw";
+import { EVERY_LOOK } from "../looks/every";
 import { OURS } from "./addresses";
 import { firstOf } from "./first";
 import { Frame } from "./frame";
@@ -18,14 +15,14 @@ export interface Written {
   readonly body: string;
   /** Its style sheets in the usual look and ink. */
   readonly head: string;
-  /** The rules of all its sheets in every other look, by name. Only whoever has chosen one asks for it. */
-  readonly others: Readonly<Record<string, string>>;
+  /** The same in every other look, by its name. Only whoever has chosen one asks for it. */
+  readonly others: Readonly<Record<string, Other>>;
 }
-/** The bones in every ink, the usual one first, and the look "Quickdraw", which is called as its class is (pages.html). */
-const LOOKS: readonly (readonly [name: string, puts: Puts])[] = [
-  ...INKS.map((ink) => [ink.name, bones(ink)] as const),
-  ["glass", quickdraw],
-];
+interface Other {
+  readonly rules: string;
+  /** The color of the bar that a phone's browser has, by day and at night. */
+  readonly bars: readonly [day: string, night: string];
+}
 
 /** A style sheet as quickdraw-ui writes it. */
 interface Sheet {
@@ -68,10 +65,9 @@ async function shownIn(address: string, window: (typeof WINDOWS)[number]): Promi
   const stand = { path: address, connection, frame: new Frame(connection), go: () => undefined };
   let shown: Shown | undefined;
   own?.open(stand)((screen) => {
-    const all = LOOKS.map(([name, puts]) => {
-      const look = name === "glass" ? "quickdraw" : "bones";
-      return write(firstOf(screen, { path: address, isPhone, across, look }), puts(own.look));
-    });
+    const all = EVERY_LOOK.map(({ look, puts }) =>
+      write(firstOf(screen, { path: address, isPhone, across, look }), puts(own.look)),
+    );
     const [body = "", ...others] = all.map((one) => one.body);
     if (others.some((other, k) => other !== (k === others.length - 1 ? inGlass(body) : body))) {
       throw new Error(`${address} doesn't say the same in all looks`);
@@ -122,12 +118,10 @@ async function pageAt(address: string): Promise<Written> {
       ),
     ].join("\n"),
     others: Object.fromEntries(
-      LOOKS.slice(1).map(([name], k) => [
-        name,
-        sheets(k + 1)
-          .map(({ media, rules }) => `@media ${media}{${rules}}`)
-          .join("\n"),
-      ]),
+      EVERY_LOOK.slice(1).map(({ name, bars }, k) => {
+        const rules = sheets(k + 1).map((sheet) => `@media ${sheet.media}{${sheet.rules}}`);
+        return [name, { bars, rules: rules.join("\n") }];
+      }),
     ),
   };
 }
