@@ -1,7 +1,7 @@
 // What stands around a drawing: our own things in the board's corners, and whoever knocks. Nothing
 // of that lies over anything else.
 
-import { standInARow } from "../board-steps.js";
+import { drawPage, openEditor, pressTheMiddle, standInARow } from "../board-steps.js";
 import { expect, test } from "../fixtures.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app has boards");
@@ -32,9 +32,9 @@ test("the title and Share stand in the corners, beside whoever is there", async 
   for (const who of ["user", "moderator"] as const) await open(who, `/board/${board}`);
   await expect(here.getByRole("button")).toHaveCount(2);
   await standInARow(page, ...corners, here, share, agents, threads);
-  // with two more, a phone has no room for "Agents", and a desk none for the words
+  // with two more, a phone has a number for them and no room for "Agents", and a desk none for the words
   for (const id of [demo.userId, demo.adminId]) await api.agentOf(id)("board_wait", { board });
-  await expect(here.getByRole("button")).toHaveCount(4);
+  await expect(here.getByRole("button")).toHaveCount(isMobile ? 3 : 4);
   await standInARow(page, ...corners, here, share, threads);
   await expect(agents).toBeVisible({ visible: !isMobile });
 });
@@ -57,6 +57,27 @@ test("Agents has a word only where the board has one for its threads", async ({
   ] as const) {
     await page.setViewportSize({ width, height: 800 });
     for (const word of words) await expect(word).toBeVisible({ visible });
+  }
+});
+
+test("the editor of a box stands below the title, in every window", async ({
+  isMobile,
+  open,
+  rows,
+}) => {
+  const title = "Plants, an app for people who forget to water them";
+  const page = await open("admin", `/board/${await rows.board(title, {})}`);
+  const heading = page.getByRole("heading", { name: title });
+  await expect(heading).toBeVisible();
+  await drawPage(page, "Home");
+  for (const width of isMobile ? [390] : [1440, 1100, 960, 700]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.getByRole("button", { name: "Whole board" }).click();
+    await pressTheMiddle(page);
+    const editor = await openEditor(page);
+    const [above, below] = [await heading.boundingBox(), await editor.boundingBox()];
+    expect(below?.y).toBeGreaterThan((above?.y ?? 0) + (above?.height ?? 0));
+    await page.keyboard.press("Escape");
   }
 });
 

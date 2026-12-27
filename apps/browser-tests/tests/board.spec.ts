@@ -1,6 +1,14 @@
 import type { Page } from "playwright/test";
 import { STANDARD } from "../apps.js";
-import { drawPage, hasInTheMiddle, pageTool, pressInBar, pressTheMiddle } from "../board-steps.js";
+import {
+  drawPage,
+  hasInTheMiddle,
+  openEditor,
+  pageTool,
+  pressInBar,
+  pressTheMiddle,
+  selected,
+} from "../board-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app has boards");
@@ -171,10 +179,10 @@ test("a board goes into any chat, and the answer is there for everybody, as one 
   await pages.click();
   await other.getByRole("textbox", { name: "Find a page" }).fill("he");
   await other.keyboard.press("Enter");
-  await expect(other.getByRole("button", { name: "Name: Help" })).toBeVisible();
+  await expect(selected(other, "Help")).toBeVisible();
   await one.getByRole("button", { name: "Undo" }).click();
   await expect(pages).toBeHidden();
-  await expect(other.getByRole("button", { name: "Name: Help" })).toBeHidden();
+  await expect(selected(other, "Help")).toBeHidden();
 });
 
 test.describe("an agent at a board", () => {
@@ -200,9 +208,9 @@ test.describe("an agent at a board", () => {
     await agent("board_change", { board, lines: `add Home: screen, 390 x 844\n${save}` });
     await hasInTheMiddle(page, "Save");
     await pressTheMiddle(page);
+    const editor = await openEditor(page);
     for (const fact of ["On", "Disabled"]) {
-      await pressInBar(page, "Selected", "What it is");
-      await page.getByRole("button", { name: fact, exact: true }).click();
+      await editor.getByRole("button", { name: fact, exact: true }).click();
     }
     await expect
       .poll(() => agent("board_read", { board }))
