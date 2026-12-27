@@ -96,6 +96,7 @@ const FRAME: By<typeof Frame, Size> = {
   "Frame.Sidebar.Head": { pad: [0, 20] },
   "Frame.Sidebar.Head.App": { words: { size: 17, weight: 600, line: 24 } },
   "Frame.Sidebar.Menu": { pad: [4, 12], gap: 2 },
+  "Frame.Sidebar.Menu.Only here": { pad: [14, 0], gap: 2 },
   "Frame.Sidebar.Menu.Chats": { gap: 2 },
   "Frame.Sidebar.Menu.Chats.Head": { gap: 0 },
   "Frame.Sidebar.Menu.Chats.Latest": { pad: [0, 12], gap: 2 },

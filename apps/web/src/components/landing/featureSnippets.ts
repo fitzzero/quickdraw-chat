@@ -1,4 +1,5 @@
-import type { SnippetLanguage } from "./CodeBlock";
+import { GITHUB_URL } from "../../lib/site";
+import type { SnippetLanguage } from "./tokens";
 
 // ============================================================================
 // Curated code excerpts for the feature-card dialogs — real code from this
@@ -14,6 +15,12 @@ export interface FeatureSnippet {
   lines?: [number, number];
   language: SnippetLanguage;
   code: string;
+}
+
+/** Where the code of a snippet is on GitHub. */
+export function sourceUrl(snippet: FeatureSnippet): string {
+  const base = `${GITHUB_URL}/blob/main/${snippet.path}`;
+  return snippet.lines ? `${base}#L${snippet.lines[0]}-L${snippet.lines[1]}` : base;
 }
 
 export const FEATURE_SNIPPETS: Record<string, FeatureSnippet> = {

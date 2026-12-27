@@ -42,6 +42,10 @@ export const frame = {
         Play: link("Game"),
         Scores: link("High Scores"),
         // ── quickdraw-game:end ──
+        "Only here": column({
+          Boards: link("Boards"),
+          Lab: link("Lab"),
+        }),
       }),
       Looks: same("Frame.Page.Bar.Looks").at("top middle").onlyIn("on a phone"),
       User: column.states({

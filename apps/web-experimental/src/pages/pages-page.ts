@@ -1,4 +1,4 @@
-// All pages of the app that quickdraw-ui draws in the frame, below /experimental. One HTML and one
+// All pages of the app that quickdraw-ui draws, at /experimental and below. One HTML and one
 // line to the server for all of them. The code of each comes when somebody goes there.
 import { watch } from "@fitzzero/quickdraw-ui/checks";
 import type { Screen } from "@fitzzero/quickdraw-ui/engine";
@@ -22,10 +22,13 @@ const frame = new Frame(connection);
 const ink = keptInk();
 
 const phone = matchMedia("(max-width: 899.95px)");
+/** From each of these widths on, one more card has room beside the others. */
+const wider = [matchMedia("(min-width: 600px)"), matchMedia("(min-width: 1180px)")];
 const measure = (): void => {
-  frame.set({ isPhone: phone.matches });
+  const across = 1 + wider.filter(({ matches }) => matches).length;
+  frame.set({ isPhone: phone.matches, across });
 };
-phone.addEventListener("change", measure);
+for (const width of [phone, ...wider]) width.addEventListener("change", measure);
 measure();
 
 const checks = WATCHING
@@ -84,7 +87,7 @@ const pathOf = ({ pathname }: URL): string =>
     .replace(/^\/+/, "/")
     .replace(/(?<=.)\/$/, "") || "/";
 /** These have an HTML of their own, and what has a dot in its name is a file. */
-const isElsewhere = (path: string): boolean => /^\/(?:$|(?:board|lab)(?:\/|$))|\./.test(path);
+const isElsewhere = (path: string): boolean => /^\/(?:board|lab)(?:\/|$)|\./.test(path);
 /**
  * One of its files hasn't come: all browsers say something about an import then. Whatever else goes
  * wrong is a mistake in the page, and loading it again doesn't help.
@@ -119,7 +122,8 @@ const opened = new Map<string, Draws>();
 let locked: Draws | undefined;
 
 const router = new Router<Place>({
-  isOurs: (address) => address.pathname.startsWith(`${HERE}/`) && !isElsewhere(pathOf(address)),
+  isOurs: (address) =>
+    `${address.pathname}/`.startsWith(`${HERE}/`) && !isElsewhere(pathOf(address)),
   load: async (address) => {
     const path = pathOf(address);
     const next = pageAt(path, ADDRESSES);

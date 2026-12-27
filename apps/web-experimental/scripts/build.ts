@@ -4,6 +4,7 @@
 import { existsSync, globSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { type BuildOptions, type Plugin, build, context } from "esbuild";
+import messages from "../../web/src/messages/en.json" with { type: "json" };
 
 const watching = process.argv.includes("--watch");
 const root = resolve("../..");
@@ -172,9 +173,6 @@ if (!watching && whichUi().linked) {
 const options: BuildOptions = {
   entryPoints: [
     // each page with its own script, so none brings along what only another one needs
-    { in: "index.html", out: "index" },
-    { in: "src/app.css", out: "app" },
-    { in: "src/main.ts", out: "app" },
     { in: "boards.html", out: "boards" },
     { in: "src/board/boards.css", out: "boards" },
     { in: "src/board/boards-page.ts", out: "boards" },
@@ -203,6 +201,8 @@ const options: BuildOptions = {
     API_URL: JSON.stringify(api),
     WATCHING: String(watching),
     ADDRESSES: JSON.stringify(addresses),
+    // Only the home page needs these. What pages import ends up in a file that all of them load
+    LANDING: JSON.stringify(messages.Landing),
   },
   logLevel: "warning",
   plugins: [pages, oneLanguage, check],

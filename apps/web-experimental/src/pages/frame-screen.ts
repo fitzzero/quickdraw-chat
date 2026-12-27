@@ -137,6 +137,9 @@ const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
   Play: leads("/game", around),
   Scores: leads("/scores", around),
   // ── quickdraw-game:end ──
+  // These aren't pages in the frame, so they come as documents of their own
+  Boards: here("/board"),
+  Lab: here("/lab"),
   ...user(around, frame),
 });
 

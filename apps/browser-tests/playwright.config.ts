@@ -38,7 +38,7 @@ export default defineConfig<ProjectOptions>({
     ...APPS.filter(({ path }) => path === "/experimental").flatMap((app) =>
       SCREENS.map(({ name, ...screen }) => ({
         name: `${app.name} ${name}, glass`,
-        testMatch: /(?:chats|frame|not-built|pages|sign-in)(?:-here)?\.spec\.ts$/u,
+        testMatch: /(?:chats|frame|landing|not-built|pages|sign-in)(?:-here)?\.spec\.ts$/u,
         use: { ...screen, app, look: "quickdraw" as const },
       })),
     ),

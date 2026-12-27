@@ -35,10 +35,9 @@ async function isClear(page: Page, ...all: readonly Locator[]): Promise<void> {
   }
 }
 
-test("the start page leads to one page that wears three looks", async ({ app, open }) => {
+test("one page of the lab wears three looks", async ({ app, open }) => {
   test.skip(app.name !== "experimental", "only the experimental app has the lab");
-  const page = await open(null, "/");
-  await page.getByRole("link", { name: "One page in three looks" }).click();
+  const page = await open(null, "/lab/garden");
   await expect(page.getByRole("heading", { name: "Your chats" })).toBeVisible();
   const looks = page.getByRole("navigation", { name: "The look of this page" });
   await expect(looks.getByRole("button")).toHaveCount(3);
