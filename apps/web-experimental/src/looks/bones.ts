@@ -83,7 +83,7 @@ export const bones =
       kinds: merged(kindsBy(light, ink.day), KINDS),
       many: { ...light.many, ...MANY },
       over: { ...light.over, ...OVER },
-      boxes: merged(FRAME, pageOf(name), own.sizes, LINES, colorsBy(ink.day)),
+      boxes: merged<Look>(FRAME, pageOf(name), own.sizes, LINES, colorsBy(ink.day)),
       ...(dark && {
         dark: {
           ...dark,
