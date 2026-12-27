@@ -1,11 +1,6 @@
 /** What the tests of the experimental app's pages have in common: how things look, and their code. */
 
-import type {
-  Locator,
-  // ── quickdraw-game:start ──
-  Page,
-  // ── quickdraw-game:end ──
-} from "playwright/test";
+import type { Locator, Page } from "playwright/test";
 import { expect } from "./fixtures.js";
 
 /** A picture of it, once nothing moves in there any more. */
@@ -47,3 +42,37 @@ export async function holdCode(page: Page): Promise<{
   };
 }
 // ── quickdraw-game:end ──
+
+/** Holds what the server answers to these calls, on the next page that this one loads. */
+export async function holdAnswers(
+  page: Page,
+  method: string,
+): Promise<{ readonly letGo: () => void }> {
+  const line = { isHeld: true, held: [] as (() => void)[], asked: new Set<string>() };
+  await page.routeWebSocket(/\/socket\.io\//u, (socket) => {
+    const server = socket.connectToServer();
+    socket.onMessage((message) => {
+      const text = message.toString();
+      const id = /^42(?<id>\d+)\[/u.exec(text)?.groups?.id;
+      if (id !== undefined && text.includes(method)) line.asked.add(id);
+      server.send(message);
+    });
+    server.onMessage((message) => {
+      const id = /^43(?<id>\d+)\[/u.exec(message.toString())?.groups?.id ?? "";
+      const go = (): void => {
+        socket.send(message);
+      };
+      // What it changes comes to a list by itself, and that's held with the answer
+      const isMeant =
+        line.asked.has(id) || (line.asked.size > 0 && /"qd:c"/u.test(message.toString()));
+      if (line.isHeld && isMeant) line.held.push(go);
+      else go();
+    });
+  });
+  return {
+    letGo: () => {
+      line.isHeld = false;
+      for (const go of line.held) go();
+    },
+  };
+}

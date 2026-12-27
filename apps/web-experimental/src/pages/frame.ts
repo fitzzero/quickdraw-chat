@@ -21,6 +21,8 @@ interface Person {
   readonly name: string;
   /** What stands below the name: the address, or that somebody is a guest. */
   readonly email: string;
+  /** The address of their picture, if they have one. */
+  readonly face: string | null;
   /** Has only come to play, so the chats aren't there for them. */
   readonly isGuest: boolean;
   /** Has a service to look after. */
@@ -29,9 +31,13 @@ interface Person {
 export interface Around {
   /** Where somebody is, as the standard app calls that address. */
   readonly path: string;
+  /** What the chat is called that somebody is in. */
+  readonly chat: string | undefined;
   readonly isPhone: boolean;
   /** So many cards have room beside each other: one, two or three. */
   readonly across: number;
+  /** Whose session it is, as soon as the server has said that. What they're called comes later. */
+  readonly me: string | undefined;
   /**
    * "too old": the server was updated, and this page is from before. It has loaded again by itself
    * already (quickdraw-core does that once), and that didn't help.
@@ -65,8 +71,8 @@ const READING = 6_000;
 
 export class Frame {
   public now: Around = {
-    ...{ path: "/", isPhone: false, across: 3, look: "bones" },
-    ...{ who: "connecting", chats: "loading" },
+    ...{ path: "/", chat: undefined, isPhone: false, across: 3, look: "bones" },
+    ...{ me: undefined, who: "connecting", chats: "loading" },
     ...{ isSlow: false, isLost: false, isWaiting: false, isFolded: false, open: null, says: null },
   };
   private readonly heard = new Set<(now: Around) => void>();
@@ -134,20 +140,25 @@ export class Frame {
     }
     const who = this.who(session.is);
     this.wait(who === "connecting");
-    this.set({ who, chats: this.chats(), isLost: state.reconnecting });
+    this.set({ me: userId, who, chats: this.chats(), isLost: state.reconnecting });
   };
 
   private who(is: Session["is"]): Around["who"] {
     if (is === "signed out") return "nobody";
     if (is === "failed") return "too old";
-    const user = this.held?.user.current().data;
-    if (user === undefined) return "connecting";
-    const { id, name, email = "" } = user;
+    if (this.held === undefined) return "connecting";
+    const { data: user, error } = this.held.user.current();
     const isAdmin = Object.values(this.connection.getState().serviceAccess ?? {}).includes("Admin");
+    if (user === undefined) {
+      // Without that row, one can still do everything else
+      const unnamed = { id: this.held.userId, name: "User", email: "", face: null };
+      return error === null ? "connecting" : { ...unnamed, isGuest: false, isAdmin };
+    }
+    const { id, name, email = "", image: face } = user;
     // The one of a guest only says that they are one
     const hasOnlyCome = isGuest(user);
     const address = hasOnlyCome ? "Guest" : email;
-    return { id, name: name ?? "User", email: address, isGuest: hasOnlyCome, isAdmin };
+    return { id, name: name ?? "User", email: address, face, isGuest: hasOnlyCome, isAdmin };
   }
 
   private chats(): Around["chats"] {

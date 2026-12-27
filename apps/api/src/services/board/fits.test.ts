@@ -111,6 +111,13 @@ describe("a box that can look another way", () => {
       ],
     ],
     [
+      "what needs two states at once, once",
+      `  List: 100 high
+    Row: 60 high, only in filled
+    Slow: 150 high, only in loading, only in slow`,
+      ['when List is "loading", Slow sticks out of List by 64 below: List is only 100 high'],
+    ],
+    [
       "what is in a state of a box that is only there in another one",
       `  List: 200 high
     Row: 60 high, only in filled

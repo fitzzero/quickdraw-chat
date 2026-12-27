@@ -113,7 +113,7 @@ test.describe("the frame", () => {
     await page.getByRole("link", { name: "Demo Moderator" }).click();
     await expect(page).toHaveURL(addressOf(app, "/nowhere/at-all"));
     await menu(page, "Welcome 👋");
-    await expect(page.getByText("This page isn't here yet.")).toBeVisible();
+    await expect(page).toHaveTitle("Welcome 👋");
   });
 
   test("signs out, or says why not", async ({ app, open }) => {

@@ -152,14 +152,17 @@ function writtenAt(laid: Laid, { box, within }: Cell): string {
   return partAt(tree, path, box);
 }
 
-/** What one doesn't see here because its box shows another state: the address of that box, and the state. */
+/**
+ * What one doesn't see here because its box shows another state: the address of that box, and the state.
+ * What needs several at once is there on a board as soon as one looks at any of them.
+ */
 function hiddenOn(laid: Laid): (readonly [path: string, is: string])[] {
   const { cells } = laid.page;
   const { isThere } = laid.part;
   return cells.flatMap(({ at, box: { onlyIn }, within }) => {
     const outer = cells[within];
     if (onlyIn === undefined || isThere[at] || outer === undefined || !isThere[within]) return [];
-    return [[writtenAt(laid, outer), onlyIn] as const];
+    return [onlyIn].flat().map((is) => [writtenAt(laid, outer), is] as const);
   });
 }
 

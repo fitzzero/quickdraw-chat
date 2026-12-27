@@ -28,6 +28,7 @@ function open(userId: string | null): Frame {
   });
   return frame;
 }
+const isReply = (one: unknown): one is (answer: object) => void => typeof one === "function";
 const says = (frame: Frame, what: object): Promise<void> =>
   vi.waitFor(() => {
     expect(frame.now).toMatchObject(what);
@@ -46,6 +47,34 @@ it("says who is here, and whether they have something to look after", async () =
   await says(open(ben.id), { who: { name: "Ben", isAdmin: true } });
 });
 
+it("says whose session it is before their name has come, and also when that never comes", async () => {
+  const ada = await createTestUser({ name: "Ada" });
+  await createTestChat({ title: "Garden", members: [{ userId: ada.id }] });
+  const frame = open(ada.id);
+  const first: unknown[] = [];
+  frame.follow(({ me, who }) => {
+    if (me !== undefined) first.push(who);
+  });
+  await says(frame, { me: ada.id, who: { name: "Ada" } });
+  expect(first[0]).toBe("connecting");
+
+  const server = { isAway: true };
+  onTestFinished(() => {
+    server.isAway = false;
+  });
+  app.server.io.on("connection", (socket) => {
+    socket.use(([event, , reply], next) => {
+      if (!server.isAway || event !== "qd:sub" || !isReply(reply)) next();
+      else reply({ ok: false, e: { code: "INTERNAL", message: "The database is away" } });
+    });
+  });
+  const other = open(ada.id);
+  await says(other, { me: ada.id, who: { id: ada.id, name: "User" } });
+  await vi.waitFor(() => {
+    expect(titles(other)).toEqual(["Garden"]);
+  });
+});
+
 it("says that nobody is here any more, once the server ends the session", async () => {
   const ada = await createTestUser({ name: "Ada" });
   const frame = open(ada.id);
@@ -53,7 +82,7 @@ it("says that nobody is here any more, once the server ends the session", async 
   await app.as(user(ada.id)).userService.updateUser({ id: ada.id, data: { name: "Ada L" } });
   await says(frame, { who: { name: "Ada L" } });
   app.server.access.disconnectUser(ada.id);
-  await says(frame, { who: "nobody" });
+  await says(frame, { me: undefined, who: "nobody" });
 });
 
 it("asks for no sign-in when the server speaks a newer protocol", async () => {

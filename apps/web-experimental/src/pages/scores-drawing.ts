@@ -3,6 +3,7 @@ import {
   button,
   column,
   drawing,
+  picture,
   row,
   same,
   screen,
@@ -17,7 +18,7 @@ export default drawing({
   "High Scores": screen.row.wide(1280).high(800)({
     Sidebar: same("Frame.Sidebar"),
     Page: column.rest({
-      Bar: same("Frame.Page.Bar"),
+      Header: same("Frame.Page.Header"),
       Main: column.rest.scrolls({
         Title: row.wide(640).at("top middle")({
           Cup: text("🏆"),
@@ -43,7 +44,7 @@ export default drawing({
                       second: { Second: text("2").wide(34).high(34).at("middle") },
                       third: { Third: text("3").wide(34).high(34).at("middle") },
                     }),
-                    Face: column.wide(32).high(32)({ Letter: text("A").example.at("middle") }),
+                    Face: picture.wide(32).high(32),
                     Name: text("Ada Moss").example.rest,
                     Guest: text("Guest").at("right middle").onlyIn("guest"),
                     You: text("You").at("right middle").onlyIn("you"),
@@ -69,7 +70,7 @@ export default drawing({
   }),
 
   "High Scores phone": screen.wide(390).high(844)({
-    Bar: same("Frame phone.Bar"),
+    Header: same("Frame phone.Header"),
     Main: same("High Scores.Page.Main"),
     Sidebar: same("Frame.Sidebar").over("High Scores phone").at("left"),
     "User menu": same("Frame.User menu").over("High Scores phone"),

@@ -8,6 +8,8 @@ import type { PageLook } from "../looks/look";
 
 /** What a page is made with. */
 export interface Stand {
+  /** Where it is, by the standard app's address: a page such as a chat finds its id in there. */
+  readonly path: string;
   readonly connection: QuickdrawConnection;
   readonly frame: Frame;
   /** Goes to a page of this app, by the standard app's address, as a press on a link does. */
@@ -38,6 +40,12 @@ const OURS: Readonly<Record<string, Page>> = {
   "/chats": {
     title: "Your Chats",
     load: async () => (await import("./chats-screen")).chats,
+    isPrivate: true,
+  },
+  "/chats/[chatId]": {
+    // Until it says its own
+    title: "Chat",
+    load: async () => (await import("./chat-screen")).chat,
     isPrivate: true,
   },
   "/auth/login": {
@@ -73,6 +81,6 @@ const isLike = (path: string, address: string): boolean => {
 
 /** `standard` are the addresses of the standard app. */
 export function pageAt(path: string, standard: readonly string[]): Page {
-  const ours = Object.hasOwn(OURS, path) ? OURS[path] : undefined;
-  return ours ?? (standard.some((address) => isLike(path, address)) ? NOT_YET : NOWHERE);
+  const address = standard.find((one) => isLike(path, one));
+  return address === undefined ? NOWHERE : (OURS[address] ?? NOT_YET);
 }

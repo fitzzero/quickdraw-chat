@@ -19,7 +19,7 @@ export default drawing({
   "Your chats": screen.row.wide(1280).high(800)({
     Sidebar: same("Frame.Sidebar"),
     Page: column.rest({
-      Bar: same("Frame.Page.Bar"),
+      Header: same("Frame.Page.Header"),
       Main: column.rest.scrolls({
         Top: row.wide(800).at("top middle")({
           "Your Chats": title("Your Chats").rest,
@@ -77,7 +77,7 @@ export default drawing({
   }),
 
   "Your chats phone": screen.wide(390).high(844)({
-    Bar: same("Frame phone.Bar"),
+    Header: same("Frame phone.Header"),
     Main: same("Your chats.Page.Main"),
     Sidebar: same("Frame.Sidebar").over("Your chats phone").at("left"),
     "User menu": same("Frame.User menu").over("Your chats phone"),

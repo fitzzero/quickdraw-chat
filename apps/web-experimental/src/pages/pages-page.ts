@@ -99,9 +99,9 @@ function whenMissing(error: unknown): undefined {
 }
 
 type Draws = (coming: Coming) => void;
-async function drawsOf(load: Page["load"]): Promise<Draws> {
+async function drawsOf(path: string, load: Page["load"]): Promise<Draws> {
   const { look: own, open: begin } = await load();
-  const shows = begin({ connection, frame, go });
+  const shows = begin({ path, connection, frame, go });
   return (coming) => {
     shows((screen) => {
       show(screen, own, coming);
@@ -109,9 +109,9 @@ async function drawsOf(load: Page["load"]): Promise<Draws> {
   };
 }
 /** Whoever isn't signed in gets another page in the place of a private one. */
-async function open({ load, isPrivate }: Page): Promise<Draws> {
-  const gate = isPrivate && drawsOf(SIGNED_OUT);
-  const [own, closed] = await Promise.all([drawsOf(load), gate]);
+async function open(path: string, { load, isPrivate }: Page): Promise<Draws> {
+  const gate = isPrivate && drawsOf(path, SIGNED_OUT);
+  const [own, closed] = await Promise.all([drawsOf(path, load), gate]);
   return (coming) => {
     (frame.now.who === "nobody" && closed ? closed : own)(coming);
   };
@@ -120,6 +120,8 @@ async function open({ load, isPrivate }: Page): Promise<Draws> {
 const opened = new Map<string, Draws>();
 /** The private page that is there. */
 let locked: Draws | undefined;
+/** What the page is called that is there. */
+let name = "";
 
 const router = new Router<Place>({
   isOurs: (address) =>
@@ -128,7 +130,7 @@ const router = new Router<Place>({
     const path = pathOf(address);
     const next = pageAt(path, ADDRESSES);
     const come = async () => {
-      const draw = await (opened.get(path) ?? open(next));
+      const draw = await (opened.get(path) ?? open(path, next));
       // Only now, because somebody can choose another look while the page is on its way
       return { draw, puts: await chosenLook() };
     };
@@ -137,8 +139,8 @@ const router = new Router<Place>({
     const { draw, puts } = both;
     opened.set(path, draw);
     return {
-      title: next.title,
       show: (at) => {
+        name = next.title;
         frame.set({ path, open: null });
         locked = next.isPrivate && draw;
         draw({ puts, at });
@@ -159,7 +161,9 @@ function go(path: string): void {
 router.start();
 /** Somebody has signed out, here or elsewhere. */
 let isOut = false;
-frame.follow(({ look: chosen, who }) => {
+frame.follow(({ look: chosen, who, chat }) => {
+  // Its page takes that back when it goes, also when the session has ended
+  if (document.title !== (chat ?? name)) document.title = chat ?? name;
   if ((who === "nobody") !== isOut) {
     isOut = !isOut;
     void chosenLook().then((puts) => locked?.({ puts, at: undefined }));
@@ -171,6 +175,15 @@ frame.follow(({ look: chosen, who }) => {
     });
   }
 });
+// quickdraw-ui, to go with fields of many lines: Shift+Enter begins a new one there. Until then it does
+// nothing, because whoever presses it isn't done yet, and doesn't want to send anything
+document.addEventListener(
+  "keydown",
+  (event) => {
+    if (event.key === "Enter" && event.shiftKey) event.stopPropagation();
+  },
+  { capture: true },
+);
 // Whatever is there belongs to whoever was signed in, so somebody else begins anew
 let known: string | null | undefined;
 connection.onHello(({ userId }) => {

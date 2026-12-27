@@ -11,6 +11,7 @@ import {
   same,
   screen,
   text,
+  title,
 } from "@fitzzero/quickdraw-ui/draw";
 
 export const frame = {
@@ -47,11 +48,11 @@ export const frame = {
           Lab: link("Lab"),
         }),
       }),
-      Looks: same("Frame.Page.Bar.Looks").at("top middle").onlyIn("on a phone"),
+      Looks: same("Frame.Page.Header.Looks").at("top middle").onlyIn("on a phone"),
       User: column.states({
         "signed in": {
           Me: button.row({
-            Face: column.wide(36).high(36)({ Letter: text("A").example.at("middle") }),
+            Face: picture.wide(36).high(36),
             Called: column.rest({
               Name: text("Ada Moss").example,
               Email: text("ada@example.com").example,
@@ -68,12 +69,15 @@ export const frame = {
       }),
     }),
     Page: column.rest({
-      Bar: row.high(64)({
+      Header: row.high(64)({
         Where: row.rest({
           Here: button.row.high(44).at("left middle").onlyIn("on a page")({
             Title: text("High Scores").example,
             More: text("⌄"),
           }),
+          // quickdraw-ui, to go with a later version: it goes on in the next line where there's no
+          // room, and with `linesUpTo(2)` it will end in "…"
+          "This chat": title("Weekend trip").example.rest.onlyIn("in a chat"),
         }),
         Looks: row.at("right middle")({ Look: button("Bones").example.many }),
         Standard: link.row.wide(44).high(44).at("right middle")({
@@ -89,7 +93,7 @@ export const frame = {
       Account: link("Account"),
       "Sign Out": button("Sign Out"),
     }),
-    "Page menu": column.wide(220).over("Frame").below("Frame.Page.Bar.Where.Here")({
+    "Page menu": column.wide(220).over("Frame").below("Frame.Page.Header.Where.Here")({
       "Other page": link("Game").example.many,
     }),
     "Lost connection": column.over("Frame").at("bottom middle")({
@@ -101,7 +105,7 @@ export const frame = {
   }),
 
   "Frame phone": screen.wide(390).high(844)({
-    Bar: row.high(64)({
+    Header: row.high(64)({
       Open: button.row.wide(44).high(44).at("left middle")({ Lines: text("☰").at("middle") }),
       Logo: picture.wide(28).high(28).at("left middle"),
       Where: row.rest({
@@ -109,13 +113,14 @@ export const frame = {
           Title: text("High Scores").example,
           More: text("⌄"),
         }),
+        "This chat": title("Weekend trip").example.rest.onlyIn("in a chat"),
       }),
       Standard: link.row.wide(44).high(44).at("right middle")({ Flask: text("⚗").at("middle") }),
       Code: link("GitHub"),
     }),
     Main: box.rest,
     Sidebar: same("Frame.Sidebar").over("Frame phone").at("left"),
-    "Page menu": same("Frame.Page menu").over("Frame phone").below("Frame phone.Bar.Where.Here"),
+    "Page menu": same("Frame.Page menu").over("Frame phone").below("Frame phone.Header.Where.Here"),
   }),
 };
 

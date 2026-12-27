@@ -24,7 +24,6 @@ export const look = lookOf(Drawing, "Home", {
   sizes: {
     "Home.Page.Main.Top": { pad: [40, 0] },
     "Home.Page.Main.Top.Pitch": { pad: [24, 0], gap: 18, round: 220 },
-    "Home.Page.Main.Top.Pitch.Large logo": { round: 24 },
     "Home.Page.Main.Top.Pitch.Name": { words: { size: 60, weight: 800, line: 68, track: -2 } },
     "Home.Page.Main.Top.Pitch.Tagline": {
       middle: true,
@@ -112,7 +111,7 @@ export const look = lookOf(Drawing, "Home", {
       ...{ fill: 0x7c4dff29, light: 0x7c4dffff },
       glow: { soft: 300, strong: 0.4 },
     },
-    "Home.Page.Main.Top.Pitch.Large logo": { glow: { far: 10, soft: 120, strong: 0.7 } },
+    "Home.Page.Main.Top.Pitch.Large logo": { fill: 0, glow: "none" as const },
     "Home.Page.Main.Top.Pitch.Name": ink(0xd9deffff),
     "Home.Page.Main.Top.Pitch.Tagline": ink(0xf3f5ffff),
     "Home.Page.Main.Top.Pitch.Subtitle": ink(0xb4bde2ff),

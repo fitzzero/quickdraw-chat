@@ -4,7 +4,7 @@ import { type Fill, each } from "@fitzzero/quickdraw-ui/draw";
 import { signOut } from "@fitzzero/quickdraw-core/client/core";
 import { API, HERE, SIGN_IN_AT, here, reload } from "../app";
 import { LOOKS, type LookName } from "../looks/kept";
-import { APP, CODE, letterOf, whyOf } from "../standard";
+import { APP, CODE, LOGO, whyOf } from "../standard";
 import type { Around, Chat, Frame } from "./frame";
 import type Drawing from "./frame-drawing";
 
@@ -24,7 +24,7 @@ const MENU: readonly Entry[] = [
   // ── quickdraw-game:end ──
 ];
 /** A link to a page, and whether somebody is on it. */
-const leads = (path: string, { path: at }: Around) => ({ to: here(path), on: at === path });
+export const leads = (path: string, { path: at }: Around) => ({ to: here(path), on: at === path });
 
 const ChatLink = ({ id, title }: Chat, around: string): Part<"Chat"> => ({
   to: here(`/chats/${id}`),
@@ -93,11 +93,12 @@ function whoIs({ who, isSlow }: Around) {
 }
 /** Whoever is here. */
 function user(around: Around, frame: Frame) {
-  const { name, email } = typeof around.who === "string" ? { name: "", email: "" } : around.who;
+  const nobody = { name: "", email: "", face: null };
+  const { name, email, face } = typeof around.who === "string" ? nobody : around.who;
   return {
     User: whoIs(around),
     Me: { says: name, onPress: opening(frame, "me") },
-    Letter: letterOf(name),
+    Face: { src: face, letter: name },
     Name: name,
     Email: email,
     // It leads back to this page (go.ts)
@@ -108,6 +109,7 @@ function user(around: Around, frame: Frame) {
 
 const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
   is: around.isPhone ? "on a phone" : null,
+  Logo: LOGO,
   App: APP,
   Looks: { Look: looks(around, frame) },
   Home: leads("/", around),
@@ -122,13 +124,19 @@ const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
   ...user(around, frame),
 });
 
-function bar(around: Around, frame: Frame): Omit<Part<"Frame.Page.Bar">, "Look"> {
-  const { path } = around;
+function bar(around: Around, frame: Frame): Omit<Part<"Frame.Page.Header">, "Look"> {
+  const { path, chat, isPhone } = around;
   const at = MENU.find(({ id }) => id === path || (id !== "/" && path.startsWith(`${id}/`)));
+  // A phone has room for one of both, and its menu leads to the pages, too
+  const page = isPhone && chat !== undefined ? undefined : at;
   return {
-    Where: at === undefined ? null : "on a page",
-    Here: at && { says: at.name, onPress: opening(frame, "pages") },
-    Title: at?.name,
+    Where: [
+      ...(page === undefined ? [] : ["on a page" as const]),
+      ...(chat === undefined ? [] : ["in a chat" as const]),
+    ],
+    Here: page && { says: page.name, onPress: opening(frame, "pages") },
+    Title: page?.name,
+    "This chat": chat,
     Standard: { to: path, says: "Open in the standard app" },
     Code: CODE,
   };
@@ -175,13 +183,14 @@ function over(around: Around, frame: Frame) {
 
 export const onDesk = (around: Around, frame: Frame) => ({
   Sidebar: sidebar(around, frame),
-  Bar: { ...bar(around, frame), Look: looks(around, frame) },
+  Header: { ...bar(around, frame), Look: looks(around, frame) },
   ...over(around, frame),
 });
 export const onPhone = (around: Around, frame: Frame) => ({
-  Bar: {
+  Header: {
     ...bar(around, frame),
     Open: { says: "Open menu", onPress: opening(frame, "menu") },
+    Logo: LOGO,
   },
   Sidebar:
     around.open === "menu" || around.open === "me"
@@ -190,8 +199,8 @@ export const onPhone = (around: Around, frame: Frame) => ({
   ...over(around, frame),
 });
 
-/** What a page says that has nothing to show, and what its button does then. */
+/** What a page says that has nothing to show, and what its button does then. All is well without an error. */
 export const sorry = ({ who }: Around, error: unknown, again: () => void) =>
   who === "too old"
     ? { Why: "There's a new version of this page.", "Try again": reload }
-    : { Why: whyOf(error), "Try again": again };
+    : { Why: error === undefined ? undefined : whyOf(error), "Try again": again };

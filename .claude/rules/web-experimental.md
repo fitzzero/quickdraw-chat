@@ -102,16 +102,31 @@ standard one in `apps/web`. Both have the same server, session and live data.
   `looks.spec.ts` compares the place of everything on a page. A page says its own sizes, and
   then its colors for each look, in one file (`scores-look.ts`). The compiler knows the
   addresses in there.
-- **A box called `Main` is the page's `<main>`,** on a desk and on a phone. So every page has one
-  that is always there, and has its states inside of it.
+- **A box called `Main` is the page's `<main>`, and `Header` its `<header>`,** on a desk and on a
+  phone. So every page has a `Main` that is always there, and has its states inside of it.
 - **A menu stands at its button** (`above` and `below` in `frame-drawing.ts`), and so it does on
   every page that borrows both of them. On a phone, what is about oneself opens at a button in the
   sidebar, so that stays open meanwhile (`onPhone`).
 - **A page that's only for whoever is signed in** says `isPrivate` in the table of addresses, and
   knows nothing else about it. `pages-page.ts` shows another page in its place to everybody else
   (`SIGNED_OUT`), and changes them when a session begins or ends.
+- **`me` is known before `who`** (`frame.ts`): whose session it is, before what they're called. A page
+  asks for its data with `me`, so it waits for no name, and it's there when that never comes.
+- **What the chat is called that somebody is in** stands in the bar and in the browser's tab: its page
+  says it to the frame (`chat`), and whoever goes on takes it away.
 - **`myChats` is one subscription,** for the sidebar and the list. So nobody asks for it with a
   `limit`: the first who holds a list says how large its pages are.
+- **A message is the same object as long as nothing in it changes** (`chat.ts`), so a new one costs one
+  row and not a thousand. What is on its way and what was refused stand in lists of their own below
+  the others, because a row has the boxes of all its states in the page, also those that aren't there.
+- **What a page holds from the server ends when somebody leaves it, and a late answer changes nothing
+  on the page after that.** What they have done there outlives it, in the closure of its screen: a
+  message that is refused meanwhile is still there for whoever comes back (`outbox.ts`). And what
+  says its first word at once does that in a `start` of its own, because that word can lead back to
+  the place where it's just being made (`LiveChat`).
+- **Who has written a message** is said once for as long as they go on: within five minutes, and on
+  the same day. Each message looks at the one above it. So when that one goes, or older ones come in,
+  the next one says it.
 - **What a page says that has nothing to show** is `sorry` (`frame-screen.ts`), with the button
   that helps then.
 - **A page can have no frame,** such as the one where one signs in. Then its look has no name

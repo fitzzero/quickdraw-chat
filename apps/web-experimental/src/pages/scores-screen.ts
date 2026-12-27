@@ -1,7 +1,6 @@
 // What High Scores shows for each state.
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
 import type { Screen } from "@fitzzero/quickdraw-ui/engine";
-import { letterOf } from "../standard";
 import type { Code, Stand } from "./addresses";
 import type { Around } from "./frame";
 import { onDesk, onPhone, sorry } from "./frame-screen";
@@ -16,13 +15,13 @@ interface State {
 
 const PLACES = ["first", "second", "third"] as const;
 const Run = (
-  { id, rank, name, isGuest, bestLength }: Ranked,
+  { id, rank, name, image, isGuest, bestLength }: Ranked,
   me: string | undefined,
 ): Fill<typeof Drawing, "Run"> => ({
   is: [...(isGuest ? (["guest"] as const) : []), ...(id === me ? (["you"] as const) : [])],
   Place: PLACES[rank - 1] ?? "one of many",
   Rank: String(rank),
-  Letter: letterOf(name ?? "?"),
+  Face: { src: image, letter: name ?? "?" },
   Name: name ?? "Anonymous",
   Length: String(bestLength),
 });
@@ -40,7 +39,7 @@ function best({ around, runs }: State, again: () => void) {
     Title: rows === undefined && around.isSlow ? "slow" : null,
     Best: hasFailed ? "failed" : "there",
     Runs: rows === undefined ? "loading" : filled,
-    Run: each(rows, Run, typeof around.who === "string" ? undefined : around.who.id),
+    Run: each(rows, Run, around.me),
     "Gray row": each([1, 2, 3, 4, 5], Gray),
     ...sorry(around, error, again),
   } as const;

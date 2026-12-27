@@ -6,7 +6,7 @@ import type { BoxLook } from "@fitzzero/quickdraw-ui/flesh";
 import type { Colors, Look, Off, Skin } from "@fitzzero/quickdraw-ui/skin";
 import type Frame from "../pages/frame-drawing";
 
-type Size = Pick<Look, "pad" | "gap" | "round" | "wide" | "high" | "middle" | "words">;
+type Size = Pick<Look, "pad" | "gap" | "round" | "line" | "wide" | "high" | "middle" | "words">;
 /** By the addresses of boxes, and the compiler knows them. */
 type By<D, L> = { readonly [address in Address<D>]?: L };
 
@@ -14,6 +14,8 @@ type By<D, L> = { readonly [address in Address<D>]?: L };
 export interface Tones {
   /** What stands out from the ground. */
   readonly surface: Colors;
+  /** The same, a little stronger, such as what I have written myself. */
+  readonly mine: Colors;
   /** What opens over a page. */
   readonly top: Colors;
   readonly quiet: Colors;
@@ -74,7 +76,8 @@ export const KINDS = {
   box: { round: 10, line: 0 },
   title: { words: { size: 20, weight: 700, line: 28 } },
   text: {},
-  picture: { wide: 28, high: 28, round: 8 },
+  // A face, or the letter of a name until it has come, and the logo. Neither has an edge
+  picture: { wide: 28, high: 28, round: 8, line: 0, crossed: false, words: { weight: 600 } },
   button: {
     ...{ pad: [8, 16], wide: 44, high: 44, round: 12, middle: true },
     words: { weight: 600 },
@@ -108,21 +111,22 @@ const FRAME: By<typeof Frame, Size> = {
   "Frame.Sidebar.User": { pad: 12, gap: 8 },
   "Frame.Sidebar.User.Me": { pad: [8, 12], round: 14 },
   "Frame.Sidebar.User.Me.Face": { round: 18 },
-  "Frame.Sidebar.User.Me.Face.Letter": { words: { weight: 600 } },
   "Frame.Sidebar.User.Me.Called.Name": { words: { weight: 600, line: 20 } },
   "Frame.Sidebar.User.Me.Called.Email": { words: small },
-  "Frame.Page.Bar.Looks": { pad: 3, gap: 2, round: 25 },
-  "Frame.Page.Bar.Looks.Look": { pad: [8, 16], round: 22, words: { size: 14, weight: 600 } },
+  "Frame.Page.Header.Looks": { pad: 3, gap: 2, round: 25 },
+  "Frame.Page.Header.Looks.Look": { pad: [8, 16], round: 22, words: { size: 14, weight: 600 } },
   "Frame.Page": { gap: 12 },
-  "Frame.Page.Bar": { round: 20, pad: [0, 12], gap: 4 },
-  "Frame.Page.Bar.Where.Here": place,
-  "Frame.Page.Bar.Where.Here.Title": { words: { weight: 600 } },
-  "Frame.Page.Bar.Standard": only,
-  "Frame phone.Bar": { round: 20, pad: [0, 8], gap: 8 },
-  "Frame phone.Bar.Open": only,
-  "Frame phone.Bar.Where.Here": place,
-  "Frame phone.Bar.Where.Here.Title": { words: { weight: 600 } },
-  "Frame phone.Bar.Standard": only,
+  "Frame.Page.Header": { round: 20, pad: [0, 12], gap: 4 },
+  "Frame.Page.Header.Where.Here": place,
+  "Frame.Page.Header.Where.Here.Title": { words: { weight: 600 } },
+  "Frame.Page.Header.Where.This chat": { words: { size: 17, line: 24 } },
+  "Frame.Page.Header.Standard": only,
+  "Frame phone.Header": { round: 20, pad: [0, 8], gap: 8 },
+  "Frame phone.Header.Open": only,
+  "Frame phone.Header.Where.Here": place,
+  "Frame phone.Header.Where.Here.Title": { words: { weight: 600 } },
+  "Frame phone.Header.Where.This chat": { words: { size: 16, line: 20 } },
+  "Frame phone.Header.Standard": only,
   "Frame.User menu": menu,
   "Frame.User menu.Sign Out": entry,
   "Frame.Page menu": menu,
