@@ -384,7 +384,7 @@ export function boardTools(access: BoardAccess): Tool[] {
     {
       name: "board_say",
       description:
-        "Says something in a thread beside the drawing, where people and agents talk at a board. Answer with your pen. Say something only when it can't be drawn, in one or two sentences. When somebody tells you what they want, draw it right away instead of announcing it. Everybody sees that you're there, and watches your boxes come. So don't greet them, and don't say what you have drawn. When somebody asks you something, answer it right there, without `in`. Point at a box with its address in brackets: `[Hoard.Dragon] is too small`. People see a number there, and at the box. What you find in a drawing without being asked goes into one thread of its own, with a title.",
+        "Says something in a thread beside the drawing, where people and agents talk at a board. Answer with your pen. Say something only when it can't be drawn, in one or two sentences. When somebody tells you what they want, draw it right away instead of announcing it. Everybody sees that you're there, and watches your boxes come. So don't greet them, and don't say what you have drawn. Point at a box with its address in brackets: `[Hoard.Dragon] is too small`. People see a number there, and at the box. What you find in a drawing without being asked goes into one thread of its own, with a title.",
       inputSchema: saySchema,
       handler: (call) => {
         const { board, ...speech } = saySchema.parse(call.arguments);

@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { boards } from "../../services/board/rooms.js";
 import { createTestUser } from "../factories/user-factory.js";
 import { agent, startTestApp, user, type ApiTestApp, type StartOptions } from "../utils/app.js";
+import { beforeWaiting, WAIT_AGAIN } from "../utils/board-agent.js";
 import { BoardPage } from "../utils/board-page.js";
 import { Line } from "../utils/line.js";
 
@@ -109,7 +110,7 @@ function agentAt(id: string, userId: string, name = "a") {
   const hears = async (answer: Promise<{ at?: string; says: string }>): Promise<string> => {
     const told = await answer;
     at = told.at ?? at;
-    return told.says;
+    return beforeWaiting(told.says);
   };
   return {
     reads: () => hears(boardService.read(visit())),
@@ -643,15 +644,10 @@ describe("what an agent says", () => {
     await bens.sees("what's this?", { count: 3, last: { says: "Yes" } });
     await claude.says("It's gold", "Gold");
     await bens.sees("why is this one so large?", { count: 4, last: { says: "It's gold" } });
-    // also when it has drawn first, but then it's only one word
-    await bens.says("t", "make it bigger");
-    await claude.reads();
+    // and whoever draws has answered with that
     await bens.says("u", "make it green then");
     await claude.reads();
     await claude.draws("set Dragon: 300 high");
-    expect(await claude.says("It's green", "Ben: what's this?")).toContain(
-      `told in "what's this?"`,
-    );
     expect(await claude.says("[Book] has no name", "Names")).toContain('begins the thread "Names"');
     // what another agent says there asks for nothing
     await (await agentOf(ada, "other")).says("I know", "Names");
@@ -659,23 +655,44 @@ describe("what an agent says", () => {
     expect(await claude.says("A thought", "Later")).toContain('begins the thread "Later"');
   });
 
-  it("stands where it was asked until it waits again, once it has drawn", async () => {
-    const { id, bens, claude } = await claudeAt();
+  it("stands in the thread that has nearly this title, if that's its own", async () => {
+    const { ada, bens, claude, agentOf } = await claudeAt();
     await bens.says("t", "make this bigger", "Hoard.Dragon");
-    await claude.reads();
     await claude.draws("set Dragon: 300 high");
-    const first = claude.waits();
-    await waitsAt(id);
-    expect(await claude.says("[Gold] is hard to see", "Review")).toContain('begins the thread "Re');
-    // but a question stays open
-    await bens.says("t", "why is it still so small?");
-    await first.answer;
-    const second = claude.waits();
-    await waitsAt(id);
-    expect(await claude.says("It's as wide as its page", "Size")).toContain("It answers what you");
-    await bens.sees("make this bigger", { count: 3 });
-    await bens.says("t", "I see");
-    await second.answer;
+    for (const title of ["Ben: Make this bigger", '"make this bigger", 1 = Dragon', "make this"]) {
+      expect(await claude.says("It is", title)).toContain('can read it in "make this bigger"');
+    }
+    await bens.sees("make this bigger", { count: 4 });
+    // a short one in a long one is about something else
+    expect(await claude.says("There's room", "this")).toContain('begins the thread "this"');
+    const long = "make this bigger, and then everything else on this page as well";
+    expect(await claude.says("Hm", long)).toContain("begins the thread");
+    // and for the thread of another agent it has to be the same
+    const other = await agentOf(ada, "other");
+    expect(await other.says("Hm", "Make This Bigger")).toContain('read it in "make this bigger"');
+    expect(await other.says("Hm", "Ben: make this bigger")).toContain("begins the thread");
+  });
+
+  it("isn't the end, and it hears that as long as a person is there", async () => {
+    const { id, ada, bens, agentOf } = await hoard();
+    const { boardService } = app.as(agent(ada));
+    const visit = { id, agent: "a" };
+    const endsWith = async (answer: Promise<{ says: string }>) =>
+      (await answer).says.split("\n").at(-1);
+    const changes = { ...visit, lines: "add Magic.Hat" };
+    expect(await endsWith(boardService.change(changes))).toBe(WAIT_AGAIN);
+    expect(await endsWith(boardService.undo(visit))).toBe(WAIT_AGAIN);
+    expect(await endsWith(boardService.speak({ ...visit, says: "Hm" }))).toBe(WAIT_AGAIN);
+    expect(await endsWith(boardService.ask({ ...visit, question: "Why?" }))).toBe(WAIT_AGAIN);
+    // somebody who only looks hasn't begun yet
+    expect((await boardService.read(visit)).says).not.toContain(WAIT_AGAIN);
+    // another agent has nothing to say to this one
+    await agentOf(ada, "other");
+    bens.page.close();
+    await vi.waitFor(async () => {
+      expect((await boardService.read(visit)).says).toContain("Here: Ada's agent\n");
+    });
+    expect((await boardService.change(changes)).says).not.toContain(WAIT_AGAIN);
   });
 
   it("begins a thread when nobody has told it anything", async () => {

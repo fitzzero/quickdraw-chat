@@ -21,7 +21,6 @@ import { drawLines, takeBack } from "./pen.js";
 import { isThere } from "./pins.js";
 import type { Matter, Piece, Talk } from "./talk.js";
 import {
-  type Asked,
   askedWith,
   boxesIn,
   type Ear,
@@ -82,8 +81,8 @@ interface Visit extends Pick<Visitor, "who" | "key" | "canDraw"> {
   readonly leaves: ReturnType<typeof setTimeout>;
   /** Up to when it was told what somebody has said to it, */
   readonly told: number;
-  /** and in which threads its next word belongs. */
-  readonly asked: readonly Asked[];
+  /** and in which threads, as long as it has neither drawn nor said anything about that. The last one comes last. */
+  readonly asked: readonly string[];
   /** How many times it has waited for nothing, */
   readonly quiet: number;
   /** and since when it only waits. */
@@ -107,6 +106,7 @@ const MOST_AGENTS = 5;
 const ENOUGH = 3;
 
 const MISSED = "Too much has changed since you looked last: read the board again";
+const WAIT_AGAIN = "Once you're done, wait again, or you won't hear what they say next.";
 /** What an agent hears that doesn't wait any more, although it hasn't had its turn. */
 const ENDS: Partial<Record<End, string>> = {
   gone: "",
@@ -170,11 +170,11 @@ export class Agents {
   /** Draws what an agent's lines say, on the drawing that it knows, and puts things where they say. */
   public change(visitor: Visitor, lines: string, at?: string): Told {
     this.comes(visitor, at, { does: "thinks" });
-    this.draws(visitor.name);
+    this.answers(visitor);
     const seen = this.seen(at);
     if (seen === undefined) return this.tell(visitor, at, () => `Nothing was done. ${MISSED}`);
     const knows = { at: this.strokeOf(at), seen };
-    return this.tell(visitor, at, drawLines(this.penOf(visitor), lines, knows));
+    return this.did(visitor, at, drawLines(this.penOf(visitor), lines, knows));
   }
 
   /**
@@ -183,8 +183,8 @@ export class Agents {
    */
   public undo(visitor: Visitor, at?: string): Told {
     this.comes(visitor, at, { does: "thinks" });
-    this.draws(visitor.name);
-    return this.tell(visitor, at, takeBack(this.penOf(visitor)));
+    this.answers(visitor);
+    return this.did(visitor, at, takeBack(this.penOf(visitor)));
   }
 
   /** Shows everybody a box. */
@@ -204,7 +204,7 @@ export class Agents {
     const { name, who } = visitor;
     const { says, box, asks, in: title } = speech;
     const named = threadFor(this.ear(name, at), title);
-    // Whoever was told something answers that first, whatever they call it
+    // Whoever was asked something answers that first, whatever they call it
     const there = named ?? this.askedIn(name);
     const open = there && openQuestion(there, name);
     if (asks === true && open !== undefined) {
@@ -219,12 +219,10 @@ export class Agents {
       ...{ thread: there?.id, title, by: who, page: name, says: pieces, on },
       ...(asks && { asks }),
     });
-    this.setAsked(name, (asked) =>
-      asked.filter(({ thread, hasDrawn }) => thread !== matter.id && !hasDrawn),
-    );
+    this.answers(visitor, matter.id);
     const isElsewhere = named === undefined && there !== undefined;
     const how = asks === true ? "asks" : isElsewhere ? "answers" : there ? "goes on" : "begins";
-    return this.tell(visitor, at, (scene) => sayTo(scene, saidIn(scene.room.tree, matter, how)));
+    return this.did(visitor, at, (scene) => sayTo(scene, saidIn(scene.room.tree, matter, how)));
   }
 
   /** Brings the answer to this agent's last question to the board, which its person gave it in the chat. */
@@ -256,7 +254,6 @@ export class Agents {
     };
     if (drawingIn(at) === "" || this.seen(at) === undefined) return all();
     const { name } = visitor;
-    this.setAsked(name, (asked) => asked.filter(({ hasDrawn }) => !hasDrawn));
     // Whoever has pointed at a box is still there while they wait
     const box = this.board.hands().find(({ page }) => page === name)?.box;
     const hand = { does: "waits", ...(box !== undefined && { box }) } as const;
@@ -375,20 +372,17 @@ export class Agents {
     await this.board.goes(name);
   }
 
-  /** In which threads an agent's next word belongs from now on. */
-  private setAsked(name: string, to: (asked: readonly Asked[]) => readonly Asked[]): void {
+  /** An agent has drawn something, or said something in this thread. So it has answered what it was told there. */
+  private answers({ name }: Visitor, thread?: string): void {
     const visit = this.visits.get(name);
-    if (visit !== undefined) this.visits.set(name, { ...visit, asked: to(visit.asked) });
+    if (visit === undefined) return;
+    const asked = visit.asked.filter((one) => thread !== undefined && one !== thread);
+    this.visits.set(name, { ...visit, asked });
   }
 
-  /** It has drawn. That may be its answer, or it says something about it first. */
-  private draws(name: string): void {
-    this.setAsked(name, (asked) => asked.map((one) => ({ ...one, hasDrawn: true })));
-  }
-
-  /** The thread in which its next word belongs, if somebody has told it something. */
+  /** Where somebody has told it something that it hasn't answered yet. */
   private askedIn(name: string): Matter | undefined {
-    const last = this.visits.get(name)?.asked.at(-1)?.thread;
+    const last = this.visits.get(name)?.asked.at(-1);
     return this.board
       .talk()
       .all()
@@ -408,6 +402,14 @@ export class Agents {
   private ear(name: string, at: string | undefined): Ear {
     const matters = this.board.talk().all();
     return { tree: this.board.room().tree, matters, name, known: heardIn(at) };
+  }
+
+  /** The answer to an agent that has done something. Some leave with that, and whoever is there has more to say. */
+  private did(visitor: Visitor, at: string | undefined, says: (scene: Scene) => string): Told {
+    return this.tell(visitor, at, (scene) => {
+      const isAnybodyThere = scene.others.some(({ by }) => isPerson(by));
+      return `${says(scene)}${isAnybodyThere ? `\n${WAIT_AGAIN}` : ""}`;
+    });
   }
 
   /** An answer, with everything that it's made of. What somebody has told this agent comes first. */
