@@ -234,23 +234,56 @@ test.describe("in a window that gets another width", () => {
   });
 });
 
-test("nobody reads that they have to sign in before it's known", async ({
-  app,
-  isMobile,
-  open,
-}) => {
-  test.skip(isMobile, "there, that's in the closed menu");
-  const page = await open("user", "/nowhere");
-  const { letGo } = await holdScripts(page);
-  await page.goto(addressOf(app, "/chats"), { waitUntil: "commit" });
-  await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
-  const [me, signIn] = [
-    page.getByRole("button", { name: "Demo User" }),
-    page.getByRole("link", { name: "Sign In" }),
-  ];
-  expect(await signIn.isVisible()).toBe(false);
-  await letGo();
-  while (!(await me.isVisible())) expect(await signIn.isVisible()).toBe(false);
+test.describe("the menu on a desk, for somebody who is signed in", () => {
+  test.skip(({ isMobile }) => isMobile, "on a phone, it's closed");
+  /** The page of all chats has the same names, and that comes behind the menu. */
+  const inMenu = (page: Page, name: string): Locator =>
+    page.getByRole("group", { name: "Menu" }).getByRole("link", { name, exact: true });
+
+  test("nobody reads that they have to sign in before it's known", async ({ app, open }) => {
+    const page = await open("user", "/nowhere");
+    const { letGo } = await holdScripts(page);
+    await page.goto(addressOf(app, "/chats"), { waitUntil: "commit" });
+    await expect(inMenu(page, "Home")).toBeVisible();
+    const [me, signIn] = [
+      page.getByRole("button", { name: "Demo User" }),
+      page.getByRole("link", { name: "Sign In" }),
+    ];
+    expect(await signIn.isVisible()).toBe(false);
+    await letGo();
+    while (!(await me.isVisible())) expect(await signIn.isVisible()).toBe(false);
+  });
+
+  test("it stands still from the first picture on, once they have been here", async ({
+    app,
+    open,
+  }) => {
+    const page = await open("user", "/");
+    const [chat, below] = [inMenu(page, "Welcome 👋"), inMenu(page, "Lab")];
+    await expect(chat).toBeVisible();
+    const at = await topOf(below);
+    const { letGo } = await holdScripts(page);
+    await page.goto(addressOf(app, "/chats"), { waitUntil: "commit" });
+    await expect(inMenu(page, "Chats")).toBeVisible();
+    await expect(chat).toBeHidden();
+    expect(await topOf(below)).toBe(at);
+    await staysPut(below, async () => {
+      await letGo();
+      await expect(chat).toBeVisible();
+    });
+  });
+
+  test("whoever has signed out leaves nothing of that behind", async ({ app, open }) => {
+    const page = await open("user", "/");
+    await expect(inMenu(page, "Welcome 👋")).toBeVisible();
+    await openMine(page, "Demo User");
+    await page.getByRole("button", { name: "Sign Out" }).click();
+    await expect(page.getByRole("link", { name: "Sign In" })).toBeVisible();
+    await holdScripts(page);
+    await page.goto(addressOf(app, "/chats"), { waitUntil: "commit" });
+    await expect(inMenu(page, "Home")).toBeVisible();
+    await expect(inMenu(page, "Chats")).toBeHidden();
+  });
 });
 
 /** Opens a page. Its own code, which has these words in it, only comes once the server has said this. */

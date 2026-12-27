@@ -67,8 +67,9 @@ function inLook({ file, windows, others }: Written, version: string): string {
 }
 /**
  * What the build can't know about the page that is there: the address of this very chat, that the other
- * look is chosen in the switch, and how far somebody had scrolled who comes back now (src/places.ts). This
- * stands right behind the page for a phone, which one sees before the rest of the HTML has come.
+ * look is chosen in the switch, how many chats will stand in the menu, if any (src/pages/awaited.ts), and how far
+ * somebody had scrolled who comes back now (src/places.ts). This stands right behind the page for a phone,
+ * which one sees before the rest of the HTML has come.
  */
 const HERE_NOW = `<script>
       function hereNow() {
@@ -82,6 +83,14 @@ const HERE_NOW = `<script>
             next.querySelector("button").setAttribute("aria-pressed", "true");
           }
         }
+        try {
+          const link = document.querySelector('#page [aria-label=Menu] a[href="${HERE}/chats"]');
+          const chats = link?.parentElement.parentElement;
+          const awaited = localStorage.getItem("quickdraw-chats");
+          if (chats) chats.hidden = awaited === null;
+          const places = chats?.querySelectorAll("[role=listitem]") ?? [];
+          for (const place of [...places].slice(awaited)) place.remove();
+        } catch {}
         try {
           const places = new Map(JSON.parse(sessionStorage.getItem("quickdraw-places")));
           const { views = [] } = places.get(history.state?.entry) ?? {};

@@ -5,7 +5,7 @@ import { connect } from "../app";
 import { EVERY_LOOK } from "../looks/every";
 import { OURS } from "./addresses";
 import { firstOf } from "./first";
-import { Frame } from "./frame";
+import { Frame, LATEST } from "./frame";
 import { WINDOWS, mediaOf } from "./windows";
 
 export interface Written {
@@ -71,7 +71,11 @@ async function shownIn(address: string, window: (typeof WINDOWS)[number]): Promi
   let shown: Shown | undefined;
   own?.open(stand)((screen) => {
     const all = EVERY_LOOK.map(({ look, puts }) =>
-      write(firstOf(screen, { path: address, isPhone, across, look }), puts(own.look)),
+      // The most chats that can stand there. A script takes away those that aren't awaited
+      write(
+        firstOf(screen, { path: address, isPhone, across, look, awaited: LATEST }),
+        puts(own.look),
+      ),
     );
     const [body = "", ...others] = all.map((one) => one.body);
     if (others.some((other, k) => other !== (k === others.length - 1 ? inGlass(body) : body))) {

@@ -7,7 +7,7 @@ import { keptInk } from "../ink";
 import { type LookName, keepLook, keptLook, loadLook, surround } from "../looks/kept";
 import type { Puts } from "../looks/look";
 import { type Page, SIGNED_OUT, pageAt } from "./addresses";
-import { Frame } from "./frame";
+import { frameOn } from "./awaited";
 import { type Coming, Stage } from "./stage";
 import { WINDOWS } from "./windows";
 
@@ -17,7 +17,7 @@ declare const ADDRESSES: readonly string[];
 declare function comeAgain(): Promise<void>;
 
 const connection = connect();
-const frame = new Frame(connection);
+const frame = frameOn(connection);
 const ink = keptInk();
 
 /** Each window that is wider than the one before. */

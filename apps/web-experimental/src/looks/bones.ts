@@ -47,7 +47,7 @@ const frame: Own<typeof Frame>["bones"] = ({ surface, mine, top, quiet, sign, lo
   "Frame.Sidebar.Head.Logo": { fill: NONE },
   "Frame.Sidebar.Menu.Chats.Head.Fold": can,
   // On a surface, what is gray has to be a little stronger
-  "Frame.Sidebar.Menu.Chats.Latest.Gray line": mine,
+  "Frame.Sidebar.Menu.Chats.Latest.Gray chat.Gray line": mine,
   "Frame.Sidebar.User.Gray me": mine,
   "Frame.Sidebar.User.Me": can,
   "Frame.Sidebar.User.Me.Face": sign,

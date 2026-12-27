@@ -44,6 +44,8 @@ export interface Around {
    */
   readonly who: "connecting" | "nobody" | "too old" | Person;
   readonly chats: "loading" | "failed" | readonly Chat[];
+  /** So many of them stood in the menu when somebody was signed in on this device the last time. */
+  readonly awaited: number | undefined;
   /** It has taken so long that somebody wonders. */
   readonly isSlow: boolean;
   /** The line was there, and is on its way again. */
@@ -63,7 +65,7 @@ export interface Around {
 const isGuest = (user: object): boolean => "isGuest" in user && user.isGuest === true;
 
 /** So many chats stand in the sidebar. */
-const LATEST = 3;
+export const LATEST = 3;
 /** A normal connection is there long before that, in milliseconds. */
 const SLOW = 2_500;
 /** So long one can read what it says. */
@@ -72,7 +74,7 @@ const READING = 6_000;
 /** Nothing has come from the server yet, and nobody has done anything. */
 export const NOTHING_YET: Around = {
   ...{ path: "/", chat: undefined, isPhone: false, across: 3, look: "bones" },
-  ...{ me: undefined, who: "connecting", chats: "loading" },
+  ...{ me: undefined, who: "connecting", chats: "loading", awaited: undefined },
   ...{ isSlow: false, isLost: false, isWaiting: false, isFolded: false, open: null, says: null },
 };
 

@@ -98,8 +98,9 @@ export class Stage {
 
   /** The same screen, but its first picture says what the build has written, whatever has come by now. */
   private beginning<S extends Framed>(screen: Screen<S>): Screen<S> {
-    const { path, isPhone, across, look } = this.frame.now;
-    let first: Filled | undefined = firstOf(screen, { path, isPhone, across, look });
+    const { path, isPhone, across, look, awaited } = this.frame.now;
+    const known = { path, isPhone, across, look, awaited };
+    let first: Filled | undefined = firstOf(screen, known);
     return {
       ...screen,
       show: (now, set) => {

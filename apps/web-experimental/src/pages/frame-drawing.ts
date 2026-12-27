@@ -30,7 +30,12 @@ export const frame = {
           }),
           Latest: column.states({
             filled: { Chat: link("Weekend trip").example.many },
-            loading: { "Gray line": box.many.high(20) },
+            // As high as a chat, so nothing below it moves when that comes
+            loading: {
+              "Gray chat": row.many.high(44)({
+                "Gray line": box.wide(160).high(20).at("left middle"),
+              }),
+            },
             failed: {
               Failed: row({
                 Sorry: text("Couldn't load your chats").rest,
