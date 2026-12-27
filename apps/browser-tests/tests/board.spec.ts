@@ -185,23 +185,6 @@ test.describe("an agent at a board", () => {
     expect(await agent("board_undo", { board })).toContain('Taken back:\n  "1 Shop" is gone');
     await hasInTheMiddle(page, "Pay");
   });
-
-  test("it asks at a box, and hears what one answers there", async ({ api, demo, open, rows }) => {
-    const board = await rows.board("Shop", {});
-    const page = await open("admin", `/board/${board}`);
-    const agent = api.agentOf(demo.adminId);
-    await agent("board_wait", { board });
-    await agent("board_change", { board, lines: "add Home: screen, 390 x 844\n  Plant: row" });
-    await agent("board_point", { board, box: "Plant", question: "Water it every day?" });
-    const asks = page.getByRole("group", { name: "Demo Admin's agent: Water it every day?" });
-    await asks.getByRole("button", { name: "Answer" }).click();
-    await page.keyboard.type("Once a week");
-    await page.keyboard.press("Enter");
-    expect(await agent("board_wait", { board })).toContain(
-      'Demo Admin: answers your question at Plant, "Water it every day?": "Once a week"',
-    );
-    await expect(asks).toHaveCount(0);
-  });
 });
 
 test.describe("who may see a board", () => {

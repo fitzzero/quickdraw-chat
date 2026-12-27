@@ -18,12 +18,12 @@
       ]
     },
     "a wait for nothing": {
-      "statements": 5,
+      "statements": 7,
       "bytes": 122,
       "calls": [
         {
           "call": "boardService.wait",
-          "statements": 4,
+          "statements": 6,
           "bytes": 122
         }
       ]

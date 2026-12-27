@@ -48,6 +48,8 @@ model User {
   // ── quickdraw-game:end ──
   // ── quickdraw-experimental:start ──
   boards        Board[]
+  boardThreads  BoardThread[]
+  boardWords    BoardWord[]
   // ── quickdraw-experimental:end ──
 
   @@map("users")
@@ -249,10 +251,93 @@ model Board {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   // Relations
-  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner     User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  threads   BoardThread[]
 
   @@index([ownerId])
   @@map("boards")
+}
+
+// One conversation at a board, beside the drawing (apps/api/src/services/board/talk.ts).
+// A board has 200 open ones at most, and keeps its last 100 that are done.
+
+model BoardThread {
+  id        String   @id // the page's own, so one that arrives twice is the same thread
+  boardId   String   @map("board_id")
+  title     String
+
+  // Who has begun it, by the name that they had then
+  userId    String   @map("user_id")
+  name      String
+  isAgent   Boolean  @default(false) @map("is_agent")
+
+  // The agent whose matter it is, by its name among the pages, and by the one for people
+  agent     String?
+  agentName String?   @map("agent_name")
+  // Since when, and up to when an agent has heard what was said there
+  given     DateTime?
+  heard     DateTime?
+
+  isDone    Boolean  @default(false) @map("is_done")
+  // How many words were ever said there. It never goes down, so a page can tell how many are new
+  count     Int      @default(0)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  board     Board       @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  words     BoardWord[]
+  pins      BoardPin[]
+
+  @@index([boardId, updatedAt])
+  @@index([userId])
+  @@map("board_threads")
+}
+
+// What somebody says in one. A thread keeps its last 500.
+
+model BoardWord {
+  id        String   @id // the page's own as well
+  threadId  String   @map("thread_id")
+
+  userId    String   @map("user_id")
+  name      String
+  isAgent   Boolean  @default(false) @map("is_agent")
+  // An agent's name among the pages, since a person can have several
+  page      String?
+
+  says      String
+  // The numbers of the pins that came with it
+  pins      Int[]    @default([])
+  asks      Boolean  @default(false)
+  // No two words at a board have the same. So an agent can say up to when it has heard everything
+  createdAt DateTime @map("created_at")
+
+  // Relations
+  thread    BoardThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+  @@index([userId])
+  @@map("board_words")
+}
+
+// What a thread points at: a number that never changes, and the address of its box.
+
+model BoardPin {
+  id        String   @id @default(cuid())
+  threadId  String   @map("thread_id")
+  n         Int
+  // As the box is called now. Without one, the box is gone
+  on        String?
+
+  // Relations
+  thread    BoardThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@unique([threadId, n])
+  @@map("board_pins")
 }
 
 // What somebody calls a key for their agents, and when one used it last. The key

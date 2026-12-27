@@ -1,49 +1,37 @@
 /**
  * The agents at one board. An agent has no connection that stays, only calls. So
  * the others see it for a while after each of them, and each answer tells it what
- * the others have done since the last one. `words.ts` has the words for that, and
- * `listeners.ts` knows when it's an agent's turn.
+ * the others have done since the last one. `words.ts` and `told.ts` have the words
+ * for that, and `listeners.ts` knows when it's an agent's turn.
  */
 
-import { randomUUID } from "node:crypto";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { change, find, short, type Tree } from "@fitzzero/quickdraw-ui/bones";
 import {
-  type Beside,
   type Hand,
   type Kept,
   now,
   type Room,
   type Sent,
-  tellBoard,
-  type UndoPlan,
   type Who,
 } from "@fitzzero/quickdraw-ui/board";
-import { AGENT } from "@project/shared";
-import { allowedOriginsFromEnv } from "../../auth/config.js";
-import { misfits } from "./fits.js";
+import type { Here } from "./helper.js";
 import type { End, Listeners } from "./listeners.js";
-import { liesFor } from "./rows.js";
+import { drawLines, takeBack } from "./pen.js";
+import { isThere } from "./pins.js";
+import type { Piece, Talk } from "./talk.js";
 import {
-  answerOf,
-  askedBy,
-  isThere,
-  lookAt,
-  newQuestion,
+  boxesIn,
+  type Ear,
+  isTold,
+  newsFor,
   openQuestion,
-  quietOf,
-  sayTo,
-  type Scene,
-  takenBack,
-  turnOf,
-  wordsIn,
-  wrongIn,
-  YOUR_TURN,
-} from "./words.js";
-
-/** Where people see a board, for an agent to tell its person. The first allowed origin is the web app's. */
-export const addressOf = (id: string): string =>
-  `${String(allowedOriginsFromEnv()[0])}/experimental/board/${id}`;
+  pinsIn,
+  threadFor,
+  threadsIn,
+  toldTo,
+} from "./told.js";
+import { lookAt, quietOf, sayTo, type Scene, turnOf, wordsIn, YOUR_TURN } from "./words.js";
 
 /** The board they're at. */
 interface Board {
@@ -53,6 +41,8 @@ interface Board {
   readonly show: (name: string, who: Who, hand: Hand) => void;
   readonly goes: (name: string) => Promise<void>;
   readonly take: (sent: Sent, who: Who) => { readonly wrong: readonly string[] };
+  /** What is said beside the drawing. */
+  readonly talk: () => Pick<Talk, "all" | "last" | "say" | "hears" | "settle">;
 }
 
 /** An agent that calls: its name among the pages, who it is to the others, and for whom it works. */
@@ -60,11 +50,13 @@ export interface Visitor {
   readonly name: string;
   readonly who: Who;
   readonly person: string;
+  /** Its person may draw, and not only look. */
+  readonly canDraw: boolean;
   /** The key that it came with, by its id. */
   readonly key?: string | undefined;
 }
 
-/** What an agent is told, and which drawing it knows with that (`stampOf`). */
+/** What an agent is told, and what it knows with that (`markOf`). */
 interface Told {
   readonly at: string;
   readonly says: string;
@@ -73,10 +65,31 @@ interface Told {
 /** The same after a wait. Without `at` there was nothing to tell. */
 type Heard = Pick<Told, "says"> & Partial<Told>;
 
+/** What an agent wants to say. */
+interface Speech {
+  readonly says: string;
+  /** In which thread, by its title. */
+  readonly in?: string | undefined;
+  /** What it's about, by the address that the agent knows. */
+  readonly box?: string | undefined;
+  readonly asks?: true;
+}
+
+/** An agent that is there. */
+interface Visit extends Pick<Visitor, "who" | "key" | "canDraw"> {
+  readonly leaves: ReturnType<typeof setTimeout>;
+  /** Up to when it was told what somebody has said to it. */
+  readonly told: number;
+  /** How many times it has waited for nothing, */
+  readonly quiet: number;
+  /** and since when it only waits. */
+  readonly since: number;
+}
+
 /** What it takes to wait. */
 interface Wait {
   readonly title: string;
-  /** The drawing that the agent was told of. Without one it has just come. */
+  /** What the agent was told until now. Without it, it has just come. */
   readonly at: string | undefined;
   /** Ends when the agent goes. */
   readonly signal: AbortSignal;
@@ -100,8 +113,6 @@ const ENDS: Partial<Record<End, string>> = {
 
 /** A stroke that no board has. */
 const NEVER = -1;
-/** What it takes to take nothing back. */
-const NOTHING: UndoPlan = { undoes: "", changes: [], stays: [] };
 
 /**
  * One word for a drawing that an agent knows: the stroke up to which it goes, and
@@ -113,23 +124,30 @@ const stampOf = (room: Room, n = room.n): string =>
   // An empty board is the same one in each run
   n === 0 ? "0" : `${room.runAt(n) ?? ""}:${String(n)}`;
 
+/** All that an agent knows: the drawing, and up to when it has heard what was said. */
+const markOf = (room: Room, heard: number): string => `${stampOf(room)} ${String(heard)}`;
+/** Nothing is drawn yet, and nobody has said anything. */
+export const NOTHING_YET = "0 0";
+/** The drawing in a mark. Without one, the agent has just come. */
+const drawingIn = (mark = ""): string => mark.split(" ")[0] ?? "";
+function heardIn(mark = ""): number | undefined {
+  const heard = Number(mark.split(" ")[1]);
+  return Number.isNaN(heard) ? undefined : heard;
+}
+/** What an agent knows that hears of a stroke twice, but no word: this drawing, and the words up to the last mark. */
+export const knownFrom = (mark: string | undefined, last = mark): string | undefined =>
+  last === undefined
+    ? undefined
+    : `${drawingIn(mark)} ${String(heardIn(last) ?? heardIn(mark) ?? 0)}`;
+
 /** Whether an agent has to hear of it. Where something lies on the board is nothing to it. */
 const isNews = (kept: Kept): boolean => kept.did.length > 0 || wordsIn(kept).length > 0;
 /** Agents don't wake each other. Two of them would keep each other busy forever. */
 const isPerson = ({ isAgent }: Who): boolean => isAgent !== true;
 
 export class Agents {
-  /**
-   * Who is there, and how many times each has waited for nothing. The one that
-   * called last comes last.
-   */
-  private readonly visits = new Map<
-    string,
-    Pick<Visitor, "who" | "key"> & {
-      readonly leaves: ReturnType<typeof setTimeout>;
-      readonly quiet: number;
-    }
-  >();
+  /** Who is there. The one that called last comes last. */
+  private readonly visits = new Map<string, Visit>();
 
   constructor(
     private readonly board: Board,
@@ -140,112 +158,86 @@ export class Agents {
 
   /** What an agent sees when it looks: all of the board, or one page of its drawing. */
   public read(visitor: Visitor, title: string, at?: string, page?: string): Told {
-    this.comes(visitor, { does: "looks" });
-    return this.tell(visitor, at, (scene) => lookAt(scene, title, page));
+    this.comes(visitor, at, { does: "looks" });
+    const threads = threadsIn(this.ear(visitor.name, at));
+    return this.tell(visitor, at, (scene) => lookAt(scene, title, { page, threads }));
   }
 
   /** Draws what an agent's lines say, on the drawing that it knows, and puts things where they say. */
   public change(visitor: Visitor, lines: string, at?: string): Told {
-    this.comes(visitor, { does: "thinks" });
-    const room = this.board.room();
+    this.comes(visitor, at, { does: "thinks" });
     const seen = this.seen(at);
-    if (seen === undefined) return { at: stampOf(room), says: `Nothing was done. ${MISSED}` };
-    const { n, tree } = room;
-    const knows = this.strokeOf(at);
-    // It takes the lines that are about the board. The others draw
-    const lies = liesFor(room, seen, room.since(knows, visitor.name));
-    const { beside, ...board } = tellBoard(lies, lines, randomUUID);
-    const { did, wrong } = change(seen, board.others);
-    const changes = did.map(({ done }) => done);
-    const answer = this.draw(visitor, { at: knows, changes, beside });
-    const [mine] = room.since(n);
-    // Without a stroke, what is on the board was like that before, or nothing of it was taken
-    const isRefused = mine === undefined && answer.wrong.length > 0;
-    return this.tell(visitor, at, (scene) =>
-      answerOf(
-        scene,
-        [...(mine?.did.map(({ says }) => says) ?? []), ...(isRefused ? [] : board.did)],
-        [...wrongIn([...wrong, ...board.wrong]), ...answer.wrong],
-        misfits(tree, room.tree),
-      ),
-    );
+    if (seen === undefined) return this.tell(visitor, at, () => `Nothing was done. ${MISSED}`);
+    const knows = { at: this.strokeOf(at), seen };
+    return this.tell(visitor, at, drawLines(this.penOf(visitor), lines, knows));
   }
 
   /**
-   * Takes back the last stroke of this agent that still stands, as a hand does with undo.
-   * What others have worked on since then stays.
+   * Takes back the last stroke of this agent that still stands. What others have worked
+   * on since then stays.
    */
   public undo(visitor: Visitor, at?: string): Told {
-    this.comes(visitor, { does: "thinks" });
-    const room = this.board.room();
-    const { n } = room;
-    const { undoes, changes, beside, stays } = room.undo(visitor.name) ?? NOTHING;
-    const isEmpty = changes.length === 0 && beside === undefined;
-    // While somebody has a part of it in hand, nothing of it goes, and the next call tries it again
-    const { wrong } = isEmpty
-      ? { wrong: [] }
-      : this.draw(visitor, { at: n, undoes, changes, beside, whole: true });
-    const [mine] = room.since(n);
-    return this.tell(visitor, at, (scene) => takenBack(scene, mine, [...stays, ...wrong]));
+    this.comes(visitor, at, { does: "thinks" });
+    return this.tell(visitor, at, takeBack(this.penOf(visitor)));
   }
 
   /** Shows everybody a box. */
   public point(visitor: Visitor, address: string, at?: string): Told {
     const box = this.boxAt(address, at);
-    this.comes(visitor, { does: "looks", box });
+    this.comes(visitor, at, { does: "looks", box });
     return this.tell(visitor, at, (scene) =>
       sayTo(scene, `Everybody sees you at ${short(scene.room.tree, box)}.`),
     );
   }
 
-  /** Asks something at a box. It stays there until somebody answers, and an agent has one at a time. */
-  public ask(visitor: Visitor, address: string, question: string, at?: string): Told {
+  /**
+   * Says something in a thread beside the drawing, or asks it. An address in brackets points
+   * at its box there.
+   */
+  public async say(visitor: Visitor, speech: Speech, at?: string): Promise<Told> {
     const { name, who } = visitor;
-    const room = this.board.room();
-    const open = openQuestion(room, name);
-    if (open !== undefined) {
-      const where = open.on === undefined ? "" : ` at ${short(room.tree, open.on)}`;
-      const says = `Your question${where} is still open. Draw on, or wait for the answer.`;
-      throw new QuickdrawError("CONFLICT", says);
+    const { says, box, asks, in: title } = speech;
+    const there = threadFor(this.ear(name, at), title);
+    const open = there && openQuestion(there, name);
+    if (asks === true && open !== undefined) {
+      const still = `Your question ${JSON.stringify(open.says)} there is still open`;
+      throw new QuickdrawError("CONFLICT", `${still}. Draw on, or wait for the answer.`);
     }
-    const on = this.boxAt(address, at);
-    this.comes(visitor, { does: "looks", box: on });
-    // Its last one can go, whose box is gone. And since an agent has a new name when it comes back,
-    // nobody can fill the board with old questions either
-    const all = [...room.notes.values()].filter(
-      (note) => askedBy(note)?.startsWith(`${AGENT}${who.id}:`) === true,
-    );
-    const old = all.filter((note, k) => askedBy(note) === name || k <= all.length - MOST_AGENTS);
-    const notes = [...old.map(({ id }) => ({ id, says: null })), newQuestion(name, on, question)];
-    const { wrong } = this.draw(visitor, { at: room.n, changes: [], beside: { notes } });
-    if (wrong[0] !== undefined) throw new QuickdrawError("CONFLICT", wrong[0]);
-    return this.tell(visitor, at, (scene) =>
-      sayTo(scene, `Your question stands at ${short(room.tree, on)} until somebody answers it.`),
-    );
+    const pieces = this.piecesOf(says, there?.pins.map(({ n }) => n) ?? [], at);
+    const on = box === undefined ? [] : [this.boxAt(box, at)];
+    const [first] = [...pieces.flatMap((one) => (typeof one === "string" ? [] : [one.on])), ...on];
+    this.comes(visitor, at, { does: "looks", ...(first !== undefined && { box: first }) });
+    const matter = await this.board.talk().say({
+      ...{ thread: there?.id, title, by: who, page: name, says: pieces, on },
+      ...(asks && { asks }),
+    });
+    return this.tell(visitor, at, (scene) => {
+      const pins = pinsIn(scene.room.tree, matter, matter.words.at(-1)?.pins);
+      const where = `${JSON.stringify(matter.title)}${pins}`;
+      const read = `Everybody at the board can read it`;
+      const began = `It begins the thread ${where}. ${read} there.`;
+      const stands = `Your question stands in ${where}, until a person answers it there.`;
+      const said = there === undefined ? began : `${read} in ${where}.`;
+      return sayTo(scene, asks === true ? stands : said);
+    });
   }
 
-  /** Brings the answer to this agent's question onto the board, which its person gave it in the chat. */
-  public answer(visitor: Visitor, says: string, at?: string): Told {
-    const room = this.board.room();
-    const open = openQuestion(room, visitor.name);
+  /** Brings the answer to this agent's last question to the board, which its person gave it in the chat. */
+  public async answer(visitor: Visitor, says: string, at?: string): Promise<Told> {
+    const { name, who, person } = visitor;
+    const talk = this.board.talk();
+    const [open] = talk
+      .all()
+      .flatMap((matter) => openQuestion(matter, name) ?? [])
+      .sort((one, other) => other.when - one.when);
     if (open === undefined) {
-      throw new QuickdrawError(
-        "CONFLICT",
-        "You have no open question here, so nothing was changed",
-      );
+      throw new QuickdrawError("CONFLICT", "You have no open question here, so nothing was said");
     }
-    const { id, on } = open;
-    this.comes(visitor, { does: "thinks" });
-    const said = { id: randomUUID(), says, by: `${visitor.person}, in the chat` };
-    const notes = [
-      { id, says: null },
-      { ...said, ...(on !== undefined && { on }) },
-    ];
-    const { wrong } = this.draw(visitor, { at: room.n, changes: [], beside: { notes } });
-    if (wrong[0] !== undefined) throw new QuickdrawError("CONFLICT", wrong[0]);
-    return this.tell(visitor, at, (scene) =>
-      sayTo(scene, `The answer of ${visitor.person} stands there now, in place of your question.`),
-    );
+    this.comes(visitor, at, { does: "thinks" });
+    const by = { id: who.id, name: `${person}, in the chat` };
+    const { title, words } = await talk.say({ thread: open.thread, by, says: [says] });
+    const said = `The answer of ${person} stands in ${JSON.stringify(title)} now.`;
+    return this.tell(visitor, at, (scene) => sayTo(scene, said), words.at(-1)?.id);
   }
 
   /**
@@ -257,19 +249,17 @@ export class Agents {
       const { says, ...told } = this.read(visitor, title, at);
       return { ...told, says: `${YOUR_TURN}\n${says}` };
     };
-    if (at === undefined || this.seen(at) === undefined) return all();
+    if (drawingIn(at) === "" || this.seen(at) === undefined) return all();
     const { name } = visitor;
     // Whoever has pointed at a box is still there while they wait
     const box = this.board.hands().find(({ page }) => page === name)?.box;
-    this.comes(
-      visitor,
-      { does: "waits", ...(box !== undefined && { box }) },
-      this.visits.get(name)?.quiet,
-    );
+    const hand = { does: "waits", ...(box !== undefined && { box }) } as const;
+    this.comes(visitor, at, hand, this.visits.get(name));
     clearTimeout(this.visits.get(name)?.leaves);
-    const hasNews = (): boolean =>
+    const isDrawn = (): boolean =>
       this.seen(at) === undefined || this.news(at, name).some(({ stroke }) => isPerson(stroke.by));
-    const why = await this.listeners.wait(name, hasNews, signal);
+    const news = { isTold: () => isTold(this.ear(name, at)), isDrawn };
+    const why = await this.listeners.wait(name, news, signal);
 
     if (why === "gone") await this.goes(name, why);
     if (why in ENDS) return { says: ENDS[why] ?? "" };
@@ -280,29 +270,38 @@ export class Agents {
       await this.goes(name, "sent away");
       throw error;
     }
-    const before = this.seen(at);
-    if (before === undefined) return all();
+    const seen = this.seen(at);
+    if (seen === undefined) return all();
     if (why === "late") return this.late(visitor, at);
-    this.comes(visitor, { does: "thinks" });
-    return this.tell(visitor, at, (scene) => turnOf(scene, before));
+    const boxes = boxesIn(newsFor(this.ear(name, at)));
+    this.comes(visitor, at, { does: "thinks" });
+    return this.tell(visitor, at, (scene) => turnOf(scene, seen, boxes));
   }
 
   /** The time is over. Either somebody is still at it, or nobody has done anything. */
-  private late(visitor: Visitor, at: string): Heard {
-    const { quiet = 0 } = this.visits.get(visitor.name) ?? {};
+  private late(visitor: Visitor, at: string | undefined): Heard {
+    const { quiet = 0, since = Date.now() } = this.visits.get(visitor.name) ?? {};
     const busy = this.listeners.busy();
     const still = [
       ...this.board.hands().filter(({ page }) => busy.includes(page)),
       ...this.news(at, visitor.name).map(({ stroke }) => stroke),
     ].flatMap(({ by }) => (isPerson(by) ? [by.name] : []));
     if (still.length > 0) {
-      this.comes(visitor, undefined, quiet);
+      this.comes(visitor, at, undefined, { quiet, since });
       return {
         says: `Still drawing: ${[...new Set(still)].join(", ")}. Wait again to hear all of it.`,
       };
     }
-    this.comes(visitor, undefined, quiet + 1);
+    this.comes(visitor, at, undefined, { quiet: quiet + 1, since });
     return this.tell(visitor, at, (scene) => quietOf(scene, quiet + 1, ENOUGH));
+  }
+
+  /** Those who are there, for whoever has a matter for one of them. */
+  public here(): Here[] {
+    return [...this.visits].map(([page, { who, canDraw, since }]) => ({
+      ...{ page, who, canDraw, since },
+      isWaiting: this.listeners.has(page),
+    }));
   }
 
   /** The agents of somebody have to go, also in the middle of a wait. Or only those that came with this key. */
@@ -323,10 +322,17 @@ export class Agents {
 
   /**
    * An agent calls, or its wait is over. The others see it until it hasn't called
-   * for a while, and without a new hand as they saw it before.
+   * for a while, and without a new hand as they saw it before. One that only waits
+   * has done so since it did something else last.
    */
-  private comes({ name, who, key }: Visitor, hand?: Hand, quiet = 0): void {
-    clearTimeout(this.visits.get(name)?.leaves);
+  private comes(
+    { name, who, key, canDraw }: Visitor,
+    at: string | undefined,
+    hand?: Hand,
+    { quiet, since }: Pick<Visit, "quiet" | "since"> = { quiet: 0, since: Date.now() },
+  ): void {
+    const before = this.visits.get(name);
+    clearTimeout(before?.leaves);
     this.visits.delete(name);
     const others = [...this.visits].filter(([, visit]) => visit.who.id === who.id);
     // An agent gives itself its name, so nobody can fill the board with hands that way
@@ -334,7 +340,12 @@ export class Agents {
       void this.goes(oldest, "no room");
     }
     const leaves = setTimeout(() => void this.goes(name, "gone"), this.lasts).unref();
-    this.visits.set(name, { who, key, leaves, quiet });
+    const told = before?.told ?? 0;
+    this.visits.set(name, { who, key, canDraw, leaves, told, quiet, since });
+    const talk = this.board.talk();
+    talk.hears(name, heardIn(at) ?? 0);
+    // It gets what somebody has said while nobody was there
+    if (before === undefined) talk.settle();
     if (hand === undefined) return;
     // It can draw and wait in the same moment, with two calls. Then the others see that it's their turn
     const isWaiting = this.listeners.has(name);
@@ -342,44 +353,60 @@ export class Agents {
   }
 
   private async goes(name: string, why: End): Promise<void> {
-    clearTimeout(this.visits.get(name)?.leaves);
-    if (!this.visits.delete(name)) return;
+    const visit = this.visits.get(name);
+    if (visit === undefined) return;
+    clearTimeout(visit.leaves);
+    this.visits.delete(name);
     this.listeners.end(name, why);
+    const talk = this.board.talk();
+    // What it was told is still its matter, since a drawing can take it longer than this.
+    // What it hasn't heard yet goes to another one
+    talk.hears(name, visit.told);
+    talk.settle();
     await this.board.goes(name);
   }
 
-  private draw(
-    { name, who }: Visitor,
-    {
-      beside = {},
-      ...sent
-    }: Omit<Sent, "id" | "page" | "beside"> & { readonly beside?: Beside | undefined },
-  ): ReturnType<Board["take"]> {
-    const stroke = { id: randomUUID(), page: name, ...sent };
-    const isEmpty = Object.keys(beside).length === 0;
-    return this.board.take(isEmpty ? stroke : { ...stroke, beside }, who);
+  private penOf({ name, who }: Visitor): Parameters<typeof takeBack>[0] {
+    return { room: this.board.room(), name, who, take: this.board.take };
   }
 
   /** What the others have done since a drawing that this agent knows. */
-  private news(at: string, name: string): readonly Kept[] {
+  private news(at: string | undefined, name: string): readonly Kept[] {
     return this.board.room().since(this.strokeOf(at), name).filter(isNews);
   }
 
-  /** An answer, with everything that it's made of. */
-  private tell({ name }: Visitor, at: string | undefined, says: (scene: Scene) => string): Told {
+  /** What an agent has to go by when it hears of the threads. */
+  private ear(name: string, at: string | undefined): Ear {
+    const matters = this.board.talk().all();
+    return { tree: this.board.room().tree, matters, name, known: heardIn(at) };
+  }
+
+  /** An answer, with everything that it's made of. What somebody has told this agent comes first. */
+  private tell(
+    { name }: Visitor,
+    at: string | undefined,
+    says: (scene: Scene) => string,
+    brought?: string,
+  ): Told {
     const room = this.board.room();
     const others = this.board.hands().filter(({ page }) => page !== name);
     const isMissed = this.seen(at) === undefined;
-    const news = at === undefined || isMissed ? [] : this.news(at, name);
-    return { at: stampOf(room), says: says({ room, name, others, news, isMissed }) };
+    const news = isMissed ? [] : this.news(at, name);
+    const ear = { ...this.ear(name, at), brought };
+    const lines = [...toldTo(ear), says({ room, others, news, isMissed })];
+    const { last } = this.board.talk();
+    const visit = this.visits.get(name);
+    if (visit !== undefined) this.visits.set(name, { ...visit, told: last });
+    return { at: markOf(room, last), says: lines.join("\n") };
   }
 
   /** The stroke up to which an agent knows the board. Without a word from it, that's all of it. */
   private strokeOf(at: string | undefined): number {
     const room = this.board.room();
-    if (at === undefined) return room.n;
-    const n = Number(at.split(":").at(-1));
-    return at === stampOf(room, n) ? n : NEVER;
+    const stamp = drawingIn(at);
+    if (stamp === "") return room.n;
+    const n = Number(stamp.split(":").at(-1));
+    return stamp === stampOf(room, n) ? n : NEVER;
   }
 
   /** The drawing as an agent has seen it, or undefined when nobody knows that any more. */
@@ -395,12 +422,27 @@ export class Agents {
     let path: string;
     try {
       ({ path } = find(seen, address));
-    } catch (error) {
-      throw new QuickdrawError("NOT_FOUND", error instanceof Error ? error.message : String(error));
+    } catch {
+      // The lines that draw know what is close to it
+      const [wrong] = change(seen, `remove ${address}`).wrong;
+      const why = wrong?.what ?? `no box is called ${JSON.stringify(address)}`;
+      throw new QuickdrawError("NOT_FOUND", why);
     }
     const missed = room.since(this.strokeOf(at));
     const here = missed.reduce((one, { moved }) => now(one, moved), path);
     if (!isThere(room.tree, here)) throw new QuickdrawError("NOT_FOUND", `${address} is gone`);
     return here;
+  }
+
+  /** What an agent says, in pieces: the text, and each box that it points at with an address in brackets. */
+  private piecesOf(says: string, pins: readonly number[], at: string | undefined): Piece[] {
+    return says.split(/(\[[^[\]]+\])/u).map((piece) => {
+      const [, address] = /^\[(.+)\]$/u.exec(piece) ?? [];
+      if (address === undefined) return piece;
+      if (!/^\d+$/u.test(address)) return { on: this.boxAt(address, at) };
+      if (pins.includes(Number(address))) return piece;
+      const why = `This thread has no pin ${address}. Point at a box with its address`;
+      throw new QuickdrawError("NOT_FOUND", why);
+    });
   }
 }

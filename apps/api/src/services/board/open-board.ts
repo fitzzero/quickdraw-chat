@@ -18,14 +18,15 @@
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { type Hand, Room, type Sent, type Start, type Who } from "@fitzzero/quickdraw-ui/board";
 import { boardContract, boardStartSchema } from "@project/shared";
-import type { db as appDb } from "../../db.js";
 import { qd } from "../../quickdraw.js";
 import { createServiceLogger, errorMeta } from "../../utils/logger.js";
 import { again } from "./again.js";
 import { Agents } from "./agents.js";
+import { type Db, newQueue } from "./database.js";
 import { Listeners, type Patience } from "./listeners.js";
+import { Talk } from "./talk.js";
 
-export type Db = typeof appDb;
+export type { Db };
 
 /** How long things take, in milliseconds. */
 export interface Times extends Patience {
@@ -100,6 +101,8 @@ export function notEntered(): never {
 
 export class OpenBoard {
   public readonly agents: Agents;
+  /** What people and agents say to each other here, beside the drawing. */
+  public readonly talk: Talk;
   private readonly listeners: Listeners;
   private room: Room;
   /** By the name that a page gives itself: its strokes, its hand and its undo go by it. */
@@ -113,8 +116,8 @@ export class OpenBoard {
   /** Since when a stroke waits to be stored. */
   private waiting: number | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
-  /** What this server does with the row right now. */
-  private busy: Promise<unknown> = Promise.resolve();
+  /** One thing after the other with the row, so an older drawing never comes last. */
+  private readonly inOrder = newQueue();
   /** When somebody drew or went last. */
   private used = Date.now();
 
@@ -128,6 +131,15 @@ export class OpenBoard {
     this.kept = start.n;
     this.size = JSON.stringify(start).length;
     this.listeners = new Listeners(times);
+    this.talk = new Talk(id, db, {
+      room: () => this.room,
+      kept: () => this.kept,
+      agents: () => this.agents.here(),
+      heard: () => {
+        this.used = Date.now();
+        this.listeners.look();
+      },
+    });
     const board = {
       room: () => this.room,
       hands: () => this.hands(),
@@ -136,6 +148,7 @@ export class OpenBoard {
       },
       goes: (name: string) => this.goes(name),
       take: (sent: Sent, who: Who) => this.take(sent, who),
+      talk: () => this.talk,
     };
     this.agents = new Agents(board, this.listeners, times.visit);
   }
@@ -225,6 +238,7 @@ export class OpenBoard {
     const { stroke, isTaken, wrong } = this.room.take(sent, who, Date.now());
     if (stroke !== undefined && stroke.n > before) {
       strokes.push(this.id, stroke);
+      for (const kept of this.room.since(before)) this.talk.follow(kept);
       this.used = Date.now();
       if (who.isAgent !== true) this.listeners.rests(stroke.page);
       this.soon();
@@ -244,17 +258,6 @@ export class OpenBoard {
     this.timer = setTimeout(() => void this.store(), Math.max(0, Math.min(rest, left)));
   }
 
-  /** One thing after the other with the row, so an older drawing never comes last. */
-  private async inOrder(work: () => Promise<void>): Promise<void> {
-    const before = this.busy;
-    const mine = (async () => {
-      await Promise.allSettled([before]);
-      await work();
-    })();
-    this.busy = mine;
-    await mine;
-  }
-
   /** Writes what the row doesn't have yet. */
   public async store(): Promise<void> {
     clearTimeout(this.timer);
@@ -268,18 +271,22 @@ export class OpenBoard {
     });
   }
 
-  /** Takes over what another server has written to the row meanwhile, if there is one. */
+  /** Takes over what another server has written meanwhile, if there is one. */
   public async look(): Promise<void> {
     await this.inOrder(async () => {
       const row = await this.db.board.findUnique({ where: { id: this.id }, select: { n: true } });
       if (row !== null && row.n !== this.kept) await this.catchUp();
     });
+    await this.talk.look();
   }
 
   private async write(): Promise<void> {
     this.waiting = undefined;
     const { n, text: drawing, ...others } = this.start();
-    if (n === this.kept) return;
+    if (n === this.kept) {
+      await this.talk.store();
+      return;
+    }
     const beside = JSON.stringify(others);
     this.size = drawing.length + beside.length;
     const { count } = await qd.run(
@@ -292,6 +299,7 @@ export class OpenBoard {
     );
     if (count > 0) {
       this.kept = n;
+      await this.talk.store();
       return;
     }
     await this.catchUp();
@@ -317,12 +325,13 @@ export class OpenBoard {
     this.written = undefined;
     this.kept = start.n;
     strokes.push(this.id, this.start());
+    await this.talk.load();
     this.listeners.look();
   }
 
   /** Whether nobody has been here for a while, and the row has everything. */
   public isOver(): boolean {
-    const isKept = this.room.n === this.kept;
+    const isKept = this.room.n === this.kept && this.talk.isStored;
     return this.pages.size === 0 && isKept && Date.now() - this.used > this.times.open;
   }
 }

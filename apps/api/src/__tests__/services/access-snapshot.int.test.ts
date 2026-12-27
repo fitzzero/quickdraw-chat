@@ -130,17 +130,6 @@ async function seed(): Promise<Fixture> {
       ownerId: owner.id,
       n: 1,
       drawing: "Home: screen\n",
-      // for `answer`: a question of each agent called "a"
-      beside: JSON.stringify({
-        beside: {
-          notes: [owner, admin].map((person) => ({
-            id: `asks 12345678 agent:${person.id}:a`,
-            on: "Home",
-            says: "This one?",
-            asks: true,
-          })),
-        },
-      }),
       acl: [
         { userId: moderator.id, level: "Moderate" },
         { userId: member.id, level: "Read" },
@@ -148,6 +137,21 @@ async function seed(): Promise<Fixture> {
     },
     select: { id: true },
   });
+  // for `answer`: a question of each agent called "a", in a thread called like its person
+  await Promise.all(
+    [owner, admin].map(({ id }) => {
+      const page = `agent:${id}:a`;
+      const word = { userId: id, name: "Somebody's agent", isAgent: true, page };
+      const question = { id, ...word, says: "This one?", asks: true, createdAt: new Date() };
+      return testPrisma.boardThread.create({
+        data: {
+          ...{ id, boardId: board.id, title: "This one?", agent: page },
+          ...{ userId: id, name: "Somebody's agent", isAgent: true },
+          words: { create: question },
+        },
+      });
+    }),
+  );
   // ── quickdraw-experimental:end ──
   return {
     owner: owner.id,
@@ -235,6 +239,7 @@ describe("the access snapshot", () => {
           "boardService.point": { id: ref.row, agent: "a", box: "Home" },
           "boardService.ask": { id: ref.row, agent: "b", box: "Home", question: "This one?" },
           "boardService.answer": { id: ref.row, agent: "a", answer: "Yes" },
+          "boardService.changeThread": { id: ref.row, thread: seeded.owner, title: "That one?" },
           // ── quickdraw-experimental:end ──
         };
         return given[`${ref.service}.${ref.method}`];

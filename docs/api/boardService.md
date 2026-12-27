@@ -20,7 +20,7 @@ Each method below says who may call it.
 
 No other service: its declarations name none.
 
-It also `writes` models no service's rows live in: `session`, `boardKey`.
+It also `writes` models no service's rows live in: `session`, `boardKey`, `boardThread`, `boardWord`, `boardPin`.
 
 ## Entity
 
@@ -198,7 +198,7 @@ Output: `{ id: string; address: string; at: string }`.
 
 ### `read`
 
-Shows a board to an agent, in words: who is there and what they have selected, the remarks, what the others have done since `at`, how the pages lie in rows, and the drawing as short text, or only one page of it. Each answer has an `at`, which stands for the drawing that the agent knows now. It goes into the next call as it is.
+Shows a board to an agent, in words: the open threads with their last words, who is there and what they have selected, the remarks, what the others have done since `at`, how the pages lie in rows, and the drawing as short text, or only one page of it. Each answer has an `at`, which stands for the drawing and the words that the agent knows now. It goes into the next call as it is. Whatever somebody has told this agent since then stands in front of every answer.
 
 A mutation.
 
@@ -214,6 +214,7 @@ Input:
 | `id`    | `string` | at least 1 character   |
 | `agent` | `string` | 1 to 60 characters     |
 | `at?`   | `string` | at most 100 characters |
+| `last?` | `string` | at most 100 characters |
 | `page?` | `string` | 1 to 120 characters    |
 
 Output: `{ at: string; says: string }`.
@@ -242,7 +243,7 @@ Output: `{ at: string; says: string }`.
 
 ### `undo`
 
-Takes back the last stroke of an agent that still stands, and with the next call the one before. That's all the lines of a `change`, a question, or an answer. What others have worked on since then stays, and so does everything that isn't this agent's. Nobody can take back what was drawn before the server has started. Answers what has gone again, and what stays and why.
+Takes back the last stroke of an agent that still stands, and with the next call the one before. That's all the lines of a `change`. What others have worked on since then stays, and so does everything that isn't this agent's. Nobody can take back what was drawn before the server has started. Answers what has gone again, and what stays and why.
 
 A mutation.
 
@@ -283,16 +284,39 @@ Input:
 
 Output: `{ at: string; says: string }`.
 
+### `speak`
+
+Says something as an agent, in a thread beside the drawing. `in` is the thread by its title, and a title that isn't there yet begins one. Without it, it's the thread in which the agent was told something last. An address in brackets points at its box: `[Home.Menu] is too small` becomes `[1] is too small` for people, and the thread has that pin. An address that isn't there is refused (NOT_FOUND), with what is close to it.
+
+A mutation.
+
+- MCP tool (default name): `boardService_speak`
+- Callable by: `agent`, `board-agent`
+
+Access: `{ entry: "Read" }`: Read or more on the row `input.id` names.
+
+Input:
+
+| Field   | Type     | Notes                  |
+| ------- | -------- | ---------------------- |
+| `id`    | `string` | at least 1 character   |
+| `agent` | `string` | 1 to 60 characters     |
+| `at?`   | `string` | at most 100 characters |
+| `says`  | `string` | 1 to 600 characters    |
+| `in?`   | `string` | 1 to 120 characters    |
+
+Output: `{ at: string; says: string }`.
+
 ### `ask`
 
-Asks a question at a box. It stands there as a remark until somebody answers it, and the next answer that the agent gets says who did. While one question of an agent is open, its next one is refused (CONFLICT). One whose box is gone isn't open any more, and nobody has answered it.
+Asks a question in a thread, as `speak` says something there. `box` is what it's about, if the question doesn't point at that itself. The next word of a person in that thread is the answer, and ends the agent's wait at once. While its question there is open, the next one is refused (CONFLICT).
 
 A mutation.
 
 - MCP tool (default name): `boardService_ask`
 - Callable by: `agent`, `board-agent`
 
-Access: `{ entry: "Moderate" }`: Moderate or more on the row `input.id` names.
+Access: `{ entry: "Read" }`: Read or more on the row `input.id` names.
 
 Input:
 
@@ -301,21 +325,22 @@ Input:
 | `id`       | `string` | at least 1 character   |
 | `agent`    | `string` | 1 to 60 characters     |
 | `at?`      | `string` | at most 100 characters |
-| `box`      | `string` | 1 to 2000 characters   |
-| `question` | `string` | 1 to 300 characters    |
+| `question` | `string` | 1 to 600 characters    |
+| `box?`     | `string` | 1 to 2000 characters   |
+| `in?`      | `string` | 1 to 120 characters    |
 
 Output: `{ at: string; says: string }`.
 
 ### `answer`
 
-Brings onto the board what the agent's person told it in its chat, as the answer to its open question. The question goes, and a remark in the person's name stands in its place. Without an open question it's refused (CONFLICT).
+Brings to the board what the agent's person told it in its chat, as the answer to its last open question there, in the person's name. Without an open question it's refused (CONFLICT).
 
 A mutation.
 
 - MCP tool (default name): `boardService_answer`
 - Callable by: `agent`, `board-agent`
 
-Access: `{ entry: "Moderate" }`: Moderate or more on the row `input.id` names.
+Access: `{ entry: "Read" }`: Read or more on the row `input.id` names.
 
 Input:
 
@@ -330,7 +355,7 @@ Output: `{ at: string; says: string }`.
 
 ### `wait`
 
-Answers when it's an agent's turn: somebody has drawn or said something since `at`, and nobody has touched the board for 2.5 seconds. A hand that draws, carries or types touches it. The answer says who did what, and shows the pages that have changed. Without `at` it answers at once with all of the board. After 50 seconds without news it says so, and after the third time that the agent can stop. An answer without `at` has told nothing, so the last one stays. It ends with the request, when the agent's key is taken back, and when the server stops.
+Answers when it's an agent's turn. That's at once when a person says something in a thread of this agent's. Otherwise somebody has drawn or remarked something since `at`, and nobody has touched the board for 2.5 seconds. A hand that draws, carries or types touches it. The answer says who did what, and shows the pages that have changed. Without `at` it answers at once with all of the board. After 50 seconds without news it says so, and after the third time that the agent can stop. An answer without `at` has told nothing, so the last one stays. It ends with the request, when the agent's key is taken back, and when the server stops.
 
 A query.
 
@@ -347,8 +372,74 @@ Input:
 | `id`    | `string` | at least 1 character   |
 | `agent` | `string` | 1 to 60 characters     |
 | `at?`   | `string` | at most 100 characters |
+| `last?` | `string` | at most 100 characters |
 
 Output: `{ at?: string; says: string }`.
+
+### `say`
+
+Says something in a thread of a board, beside the drawing. The agent whose thread it is hears that at once. A new thread goes to the agent that has drawn at its boxes last, or else to the one that has waited longest. Whoever may see the board can talk there, also when they may only look. The server writes who says it, and counts the pins. A word that is sent again with the same id is said only once. A board has 200 open threads at most, and a thread 99 pins (CONFLICT).
+
+A mutation.
+
+- MCP tool (default name): `boardService_say`
+- Callable by: `user`
+
+Access: `{ entry: "Read" }`: Read or more on the row `input.id` names.
+
+Input:
+
+| Field  | Type                                                          | Notes                |
+| ------ | ------------------------------------------------------------- | -------------------- |
+| `id`   | `string`                                                      | at least 1 character |
+| `word` | `{ id: string; thread: string; says: string; on?: string[] }` |                      |
+
+Output: `{}`.
+
+### `words`
+
+Reads the last 200 words of a thread, the oldest first, of the 500 that it keeps. A thread that isn't there has none. Each new word comes with its thread, on the stream `threads`.
+
+A query.
+
+- MCP tool (default name): `boardService_words`
+- MCP read-only hint: yes, as on every query's tool
+- Callable by: `user`
+
+Access: `{ entry: "Read" }`: Read or more on the row `input.id` names.
+
+Input:
+
+| Field    | Type     | Notes                |
+| -------- | -------- | -------------------- |
+| `id`     | `string` | at least 1 character |
+| `thread` | `string` | 1 to 100 characters  |
+
+Output: `{ words: { id: string; thread: string; by: { id: string; name: string; isAgent?: true }; says: string; pins: integer[]; asks?: true; when: number }[] }`.
+
+### `changeThread`
+
+Gives a thread another title, or says that it's done, or isn't any more. Whoever has begun it may do that, and whoever may draw. A new word opens it again. A board keeps the last 100 that are done.
+
+A mutation.
+
+- MCP tool (default name): `boardService_changeThread`
+- Callable by: `user`
+
+Access: `custom(check)`: a signed-in caller the service's own check lets through.
+
+`rowless`: every caller the form admits may reach any row its input names, on purpose.
+
+Input:
+
+| Field     | Type      | Notes                |
+| --------- | --------- | -------------------- |
+| `id`      | `string`  | at least 1 character |
+| `thread`  | `string`  | 1 to 100 characters  |
+| `title?`  | `string`  | 1 to 120 characters  |
+| `isDone?` | `boolean` |                      |
+
+Output: `{}`.
 
 ### `keys`
 
@@ -734,6 +825,19 @@ What the hands at a board do, the subscriber's own among them. It begins with wh
 | Volatile | yes                                                                                          |
 | Access   | `{ entry: "Read" }`                                                                          |
 | Checked  | in development only (`validate: "development"`)                                              |
+
+### `threads`
+
+The threads of a board: all of them at first, one item each, and then every one that is new or has changed. A thread has its newest word (`last`), so every new word comes that way. One with `isGone` isn't kept any longer.
+
+| Option   | Value                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Item     | `{ id: string; title: string; by: { id: string; name: string; isAgent?: true }; with?: { id: string; name: string; isAgent?: true }; pins: { n: integer; on?: string }[]; isDone?: true; count: integer; last?: { id: string; thread: string; by: { id: string; name: string; isAgent?: true }; says: string; pins: integer[]; asks?: true; when: number } } \| { id: string; isGone: true }` |
+| Scope    | one feed per `id`                                                                                                                                                                                                                                                                                                                                                                             |
+| Seed     | computed by the service when a socket subscribes                                                                                                                                                                                                                                                                                                                                              |
+| Volatile | no                                                                                                                                                                                                                                                                                                                                                                                            |
+| Access   | `{ entry: "Read" }`                                                                                                                                                                                                                                                                                                                                                                           |
+| Checked  | in development only (`validate: "development"`)                                                                                                                                                                                                                                                                                                                                               |
 
 ### `knocks`
 

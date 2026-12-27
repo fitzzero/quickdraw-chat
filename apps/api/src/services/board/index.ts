@@ -1,5 +1,5 @@
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import { admin, type BaseContext, crud, jsonAcl } from "@fitzzero/quickdraw-core/server";
+import { admin, type BaseContext, crud, custom, jsonAcl } from "@fitzzero/quickdraw-core/server";
 import { wrongHand, wrongSent } from "@fitzzero/quickdraw-ui/board";
 import { AGENT, boardContract, boardOfRoom, boardRoom } from "@project/shared";
 import {
@@ -9,9 +9,9 @@ import {
   takeBoardKeyBack,
 } from "../../auth/board-keys.js";
 import { type AppPrincipal, qd } from "../../quickdraw.js";
-import { addressOf, type Agents, type Visitor } from "./agents.js";
+import { type Agents, knownFrom, NOTHING_YET, type Visitor } from "./agents.js";
 import { type Db, notEntered, type OpenBoard } from "./open-board.js";
-import { boards } from "./rooms.js";
+import { addressOf, boards } from "./rooms.js";
 import { leaveBoard, shares } from "./shares.js";
 
 /** The read/write kit, on a board's row. What is drawn on it goes by `enter` and `stroke`. */
@@ -53,10 +53,11 @@ function boardAt(id: string): OpenBoard {
 }
 
 /** An agent comes to a board: who it is there, and what the board is called. */
-async function comes(id: string, agent: string, { principal }: Call, db: Db) {
-  const [user, { title }] = await Promise.all([
+async function comes(id: string, agent: string, { principal, access }: Call, db: Db) {
+  const [user, { title }, canDraw] = await Promise.all([
     db.user.findUnique({ where: { id: principal.userId }, select: { name: true } }),
     db.board.findUniqueOrThrow({ where: { id }, select: { title: true } }),
+    access.can(boardContract, id, "Moderate"),
     boards().load(id),
   ]);
   // With its person in its name, nobody can take the one of somebody else's
@@ -66,7 +67,7 @@ async function comes(id: string, agent: string, { principal }: Call, db: Db) {
   const visitor: Visitor = {
     name,
     who: whoIs(principal, person),
-    person,
+    ...{ person, canDraw },
     key: typeof key === "string" ? key : undefined,
   };
   return { board: boardAt(id), title, visitor };
@@ -120,7 +121,7 @@ export const boardService = qd.defineService(boardContract, {
   // the only service that a key for boards opens
   kinds: ["user", "agent", "board-agent"],
   // a key is a session, and has a name beside it (auth/board-keys.ts)
-  writes: ["session", "boardKey"],
+  writes: ["session", "boardKey", "boardThread", "boardWord", "boardPin"],
   methods: {
     ...rows,
     delete: { ...rows.delete, kinds: ["user"] },
@@ -160,16 +161,15 @@ export const boardService = qd.defineService(boardContract, {
       handler: async ({ input: { title }, ctx, db }) => {
         const data = { title, ownerId: ctx.principal.userId, acl: [] };
         const { id } = await db.board.create({ data, select: { id: true } });
-        // nothing is drawn yet, and that's the same everywhere
-        return { id, address: addressOf(id), at: "0" };
+        return { id, address: addressOf(id), at: NOTHING_YET };
       },
     },
     read: {
       ...forAgents,
       access: { entry: "Read" },
-      handler: async ({ input: { id, agent, at, page }, ctx, db }) => {
+      handler: async ({ input: { id, agent, at, last, page }, ctx, db }) => {
         const { board, title, visitor } = await comes(id, agent, ctx, db);
-        return board.agents.read(visitor, title, at, page);
+        return board.agents.read(visitor, title, knownFrom(at, last), page);
       },
     },
     change: {
@@ -192,33 +192,79 @@ export const boardService = qd.defineService(boardContract, {
         return board.agents.point(visitor, box, at);
       },
     },
+    // Whoever may only look can talk as well, and so can their agent
+    speak: {
+      ...forAgents,
+      access: { entry: "Read" },
+      handler: async ({ input: { id, agent, at, ...speech }, ctx, db }) => {
+        const { board, visitor } = await comes(id, agent, ctx, db);
+        return board.agents.say(visitor, speech, at);
+      },
+    },
     ask: {
       ...forAgents,
-      access: { entry: "Moderate" },
-      handler: ({ input, ctx, db }) =>
-        draws(input, ctx, db, (agents, visitor) =>
-          agents.ask(visitor, input.box, input.question, input.at),
-        ),
+      access: { entry: "Read" },
+      handler: async ({ input: { id, agent, at, question, ...speech }, ctx, db }) => {
+        const { board, visitor } = await comes(id, agent, ctx, db);
+        return board.agents.say(visitor, { ...speech, says: question, asks: true }, at);
+      },
     },
     answer: {
       ...forAgents,
-      access: { entry: "Moderate" },
-      handler: ({ input, ctx, db }) =>
-        draws(input, ctx, db, (agents, visitor) => agents.answer(visitor, input.answer, input.at)),
+      access: { entry: "Read" },
+      handler: async ({ input: { id, agent, at, answer }, ctx, db }) => {
+        const { board, visitor } = await comes(id, agent, ctx, db);
+        return board.agents.answer(visitor, answer, at);
+      },
     },
     wait: {
       ...forAgents,
       access: { entry: "Read" },
       // it answers after 50 seconds by itself
       timeoutMs: 60_000,
-      handler: async ({ input: { id, agent, at }, ctx, db }) => {
+      handler: async ({ input: { id, agent, at, last }, ctx, db }) => {
         const { board, title, visitor } = await comes(id, agent, ctx, db);
         return board.agents.wait(visitor, {
           title,
-          at,
+          at: knownFrom(at, last),
           signal: ctx.signal,
           askAgain: () => askAgain(id, "Read", ctx, db),
         });
+      },
+    },
+    say: {
+      ...forPeople,
+      access: { entry: "Read" },
+      handler: async ({ input: { id, word }, ctx, db }) => {
+        const [user] = await Promise.all([
+          db.user.findUnique({ where: { id: ctx.principal.userId }, select: { name: true } }),
+          boards().load(id),
+        ]);
+        const { says, ...others } = word;
+        const by = whoIs(ctx.principal, user?.name);
+        await boardAt(id).talk.say({ ...others, by, says: [says] });
+        return {};
+      },
+    },
+    words: {
+      ...forPeople,
+      access: { entry: "Read" },
+      handler: async ({ input: { id, thread } }) => ({ words: await boards().words(id, thread) }),
+    },
+    changeThread: {
+      ...forPeople,
+      // whoever may draw, and whoever has begun it
+      access: custom(async ({ access, principal }, { id, thread }) => {
+        if (await access.can(boardContract, id, "Moderate")) return true;
+        if (!(await access.can(boardContract, id, "Read"))) return false;
+        return (await boards().load(id)).talk.beganBy(thread) === principal.userId;
+      }),
+      // the form asks for their level on this board
+      rowless: true,
+      handler: async ({ input: { id, thread, ...to } }) => {
+        await boards().load(id);
+        await boardAt(id).talk.change(thread, to);
+        return {};
       },
     },
     keys: {
@@ -286,6 +332,10 @@ export const boardService = qd.defineService(boardContract, {
     },
     hands: {
       seed: (id) => boards().at(id)?.hands() ?? [],
+      validate: "development",
+    },
+    threads: {
+      seed: async (id) => (boards().at(id) ?? (await boards().load(id))).talk.threads(),
       validate: "development",
     },
     knocks: {

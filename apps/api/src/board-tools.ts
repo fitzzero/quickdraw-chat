@@ -73,6 +73,14 @@ const replySchema = z.union([
   z.object({ ok: z.literal(false), e: z.object({ code: z.string(), message: z.string() }) }),
 ]);
 
+/** A question, or an answer to the last one. */
+interface Asked {
+  readonly question?: string | undefined;
+  readonly box?: string | undefined;
+  readonly in?: string | undefined;
+  readonly answer?: string | undefined;
+}
+
 /** The id in a board's address, or the id itself. */
 const idOf = (board: string): string => /([^/]+)\/?(?:[?#].*)?$/u.exec(board)?.[1] ?? board;
 
@@ -84,6 +92,7 @@ class Boards {
    * And up to which one it has listened there. Every answer ends with what the
    * others have done, but an agent that is busy drawing passes over that. So only
    * a look or a wait counts here, and the next wait tells it what came meanwhile.
+   * What somebody has told it stands in front of each answer, so that counts at once.
    */
   private readonly heard = new Map<string, string>();
   /** The boards where it has done more than look. Where it hasn't, it doesn't have to wait for its turn. */
@@ -143,7 +152,8 @@ class Boards {
     signal?: AbortSignal,
   ): Promise<string> {
     const id = idOf(board);
-    const call = { id, agent: this.agent, at: knows.get(id), ...input };
+    const last = knows === this.heard ? { last: this.seen.get(id) } : {};
+    const call = { id, agent: this.agent, at: knows.get(id), ...last, ...input };
     const { at, says } = toldSchema.parse(await this.call(method, call, signal));
     if (method !== "read") this.begun.add(id);
     // Without it there was nothing to tell
@@ -174,12 +184,18 @@ class Boards {
     return this.at(board, this.seen, "point", { box });
   }
 
-  public ask(board: string, box: string, question: string): Promise<string> {
-    return this.at(board, this.seen, "ask", { box, question });
+  public say(board: string, speech: object): Promise<string> {
+    return this.at(board, this.seen, "speak", speech);
   }
 
-  public answer(board: string, answer: string): Promise<string> {
-    return this.at(board, this.seen, "answer", { answer });
+  /** Asks something, or brings the answer that somebody gave in the chat. */
+  public ask(board: string, { answer, ...about }: Asked): Promise<string> {
+    if ((about.question === undefined) === (answer === undefined)) {
+      throw new QuickdrawError("VALIDATION", "Either a question or an answer, one at a time");
+    }
+    return answer === undefined
+      ? this.at(board, this.seen, "ask", about)
+      : this.at(board, this.seen, "answer", { answer });
   }
 
   public async list(): Promise<string> {
@@ -248,17 +264,40 @@ const changeSchema = z.object({
     .max(20_000)
     .describe('Small changes, one a line, such as: add Home.Save: button "Save"'),
 });
+const boxSchema = z.string().min(1).max(2_000);
 const pointSchema = z.object({
   board: boardSchema,
-  box: z.string().min(1).max(2_000).describe("The box, by its name or its address"),
-  question: z.string().min(1).max(300).optional().describe("A short question about it"),
+  box: boxSchema.describe("The box, by its name or its address"),
+});
+const inSchema = z
+  .string()
+  .min(1)
+  .max(120)
+  .optional()
+  .describe(
+    "The thread, by its title. One that isn't there yet begins with this. Without it, it's the thread in which you were told something last",
+  );
+const saySchema = z.object({
+  board: boardSchema,
+  says: z
+    .string()
+    .min(1)
+    .max(600)
+    .describe("One or two sentences, such as: [Hoard.Dragon] is too small for a thumb"),
+  in: inSchema,
+});
+const askSchema = z.object({
+  board: boardSchema,
+  question: z.string().min(1).max(600).optional().describe("One short question"),
+  box: boxSchema.optional().describe("The box that it's about, by its name or its address"),
+  in: inSchema,
   answer: z
     .string()
     .min(1)
     .max(2_000)
     .optional()
     .describe(
-      "What somebody told you in the chat, in their words. It answers your open question there",
+      "What somebody told you in the chat, in their words. It answers your last open question there",
     ),
 });
 const onlyBoardSchema = z.object({ board: boardSchema });
@@ -271,7 +310,7 @@ export function boardTools(access: BoardAccess): Tool[] {
     {
       name: "board_read",
       description:
-        "Shows a drawing board in words: who is there, the remarks, how the pages lie in rows, and the drawing as short text. People and agents draw on a board together, live. Without a board, it lists them.",
+        "Shows a drawing board in words: the open threads with what was said last, who is there, the remarks, how the pages lie in rows, and the drawing as short text. People and agents draw on a board together, live. Without a board, it lists them.",
       inputSchema: readSchema,
       handler: (call) => {
         const { board, page } = readSchema.parse(call.arguments);
@@ -281,7 +320,7 @@ export function boardTools(access: BoardAccess): Tool[] {
     {
       name: "board_wait",
       description:
-        "Waits until it's your turn, so that you draw with people like somebody who listens. It answers once somebody has drawn or said something and rests, and tells you who did what. Call it when you come to a board, where it answers at once with what's there, and again after each of your turns. It takes up to 50 seconds, and says when you can stop.",
+        "Waits until it's your turn, so that you draw with people like somebody who listens. It answers at once when somebody tells you something in a thread. Otherwise it answers once somebody has drawn something and rests, and tells you who did what. What you're told stands at the top, with the boxes that it's about. Call it when you come to a board, where it answers at once with what's there, and again after each of your turns. It takes up to 50 seconds, and says when you can stop.",
       inputSchema: onlyBoardSchema,
       handler: (call) => boards.wait(onlyBoardSchema.parse(call.arguments).board, call.signal),
     },
@@ -298,23 +337,38 @@ export function boardTools(access: BoardAccess): Tool[] {
     {
       name: "board_undo",
       description:
-        "Takes back the last thing that you've done at a board: all the lines of one board_change, or a question. Call it when somebody wants that gone again. If what they mean took you several calls, call it once for each. What others have worked on since then stays, and it never takes back anything of theirs. Answers what is gone now, or why it isn't.",
+        "Takes back the last thing that you've done at a board: all the lines of one board_change. Call it when somebody wants that gone again. If what they mean took you several calls, call it once for each. What others have worked on since then stays, and it never takes back anything of theirs. Answers what is gone now, or why it isn't.",
       inputSchema: onlyBoardSchema,
       handler: (call) => boards.undo(onlyBoardSchema.parse(call.arguments).board),
     },
     {
       name: "board_point",
       description:
-        "Shows everybody at a board which box you mean, or asks a short question there. Whoever follows you is taken to it. Ask only when the answer changes what you'd draw next. Otherwise draw what you think is right, because they can change it. A question stays at its box until somebody answers it, and board_wait tells you the answer. When somebody answers in the chat instead, bring that onto the board with `answer`, in their own words. Never use it for an answer that you made up. You have one open question at a time. When its box is gone, nobody has answered.",
+        "Shows everybody at a board which box you mean. Whoever follows you is taken to it.",
       inputSchema: pointSchema,
       handler: (call) => {
-        const { board, box, question, answer } = pointSchema.parse(call.arguments);
-        if (question !== undefined && answer !== undefined) {
-          throw new QuickdrawError("VALIDATION", "Either a question or an answer, one at a time");
-        }
-        if (answer !== undefined) return boards.answer(board, answer);
-        if (question !== undefined) return boards.ask(board, box, question);
+        const { board, box } = pointSchema.parse(call.arguments);
         return boards.point(board, box);
+      },
+    },
+    {
+      name: "board_say",
+      description:
+        "Says something in a thread beside the drawing, where people and agents talk at a board. Answer with your pen. Say something only when it can't be drawn, in one or two sentences. When somebody tells you what they want, draw it right away instead of announcing it. Point at a box with its address in brackets: `[Hoard.Dragon] is too small`. People see a number there, and at the box. Somebody asks you to look at their drawing? Then say all that you find in one thread of its own, with a title.",
+      inputSchema: saySchema,
+      handler: (call) => {
+        const { board, ...speech } = saySchema.parse(call.arguments);
+        return boards.say(board, speech);
+      },
+    },
+    {
+      name: "board_ask",
+      description:
+        "Asks a short question in a thread at a board. Ask only when the answer changes what you'd draw next. Otherwise draw what you think is right, because they can change it. The next word of a person in that thread is the answer, and board_wait tells you at once. When somebody answers in the chat instead, bring that to the board with `answer`, in their own words. Never use it for an answer that you made up.",
+      inputSchema: askSchema,
+      handler: (call) => {
+        const { board, ...asked } = askSchema.parse(call.arguments);
+        return boards.ask(board, asked);
       },
     },
     {

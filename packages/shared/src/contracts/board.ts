@@ -7,7 +7,10 @@
 import { admin, crud, defineContract, mutation, query, sharing } from "@fitzzero/quickdraw-core";
 import type { Hand, Sent, Start, Stroke, Who } from "@fitzzero/quickdraw-ui/board";
 import { z } from "zod";
+import type { Thread, Word } from "../board-talk.js";
 import { aceSchema, isoDateSchema } from "./helpers.js";
+
+export type { Pin, Talk, Thread, Word } from "../board-talk.js";
 
 /** The most changes in one stroke. */
 const MOST_CHANGES = 500;
@@ -15,6 +18,10 @@ const MOST_CHANGES = 500;
 const LONGEST_STROKE = 100_000;
 /** The same for a hand, which is sent up to 20 times a second. */
 const LONGEST_HAND = 10_000;
+/** The most letters that a person says in one go, and an agent, which should rather draw. */
+const [LONGEST_WORD, LONGEST_OF_AGENT] = [2_000, 600];
+/** The most boxes that somebody points at in one go. */
+const MOST_PINS = 20;
 
 const ROOM = "board:";
 
@@ -69,8 +76,18 @@ const visitSchema = z.object({
   id: z.string().min(1),
   /** The name that it gives itself, so two agents of one person are two. */
   agent: z.string().min(1).max(60),
-  /** Which drawing it knows, as the last answer said it. */
+  /** Which drawing and which words it knows, as an answer said it. */
   at: z.string().max(100).optional(),
+});
+
+/** The same when it looks or listens. */
+const listenSchema = visitSchema.extend({
+  /**
+   * What its very last answer said, when `at` is from an earlier one. It hears a stroke
+   * twice, because it passes over that at the end of an answer. But nobody should be told
+   * twice to make something bigger.
+   */
+  last: z.string().max(100).optional(),
 });
 
 /** A key with which somebody's agents draw, as the list shows it: never the key itself. */
@@ -84,11 +101,53 @@ const boardKeySchema = z.object({
   expiresAt: isoDateSchema,
 });
 
-/** What an agent is told, and a word for the drawing that it knows with that. */
+/** What an agent is told, and a mark for the drawing and the words that it knows with that. */
 const toldSchema = z.object({ at: z.string(), says: z.string() });
 
-/** The box that an agent means. */
+/** The box that somebody means. */
 const boxSchema = z.string().min(1).max(2_000);
+
+/** Without what the database can't store. */
+const storable = (text: z.ZodString): z.ZodString =>
+  text.refine((one) => !one.includes("\0"), { error: "There can't be a null byte in it" });
+/** What somebody writes. */
+const textSchema = (longest: number): z.ZodString =>
+  storable(z.string().trim().min(1).max(longest));
+/** The name that a page gives to a word, or to a thread. */
+const ownIdSchema = storable(z.string().min(1).max(100));
+const threadTitleSchema = textSchema(120);
+
+/** What was said in a thread, once. */
+const wordSchema = z.object({
+  id: z.string(),
+  thread: z.string(),
+  by: whoSchema,
+  says: z.string(),
+  pins: z.array(z.number().int()).readonly(),
+  asks: z.literal(true).optional(),
+  when: z.number(),
+}) satisfies z.ZodType<Word>;
+
+/** One conversation at a board, beside the drawing. */
+const threadSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  by: whoSchema,
+  with: whoSchema.optional(),
+  pins: z.array(z.object({ n: z.number().int(), on: z.string().optional() })).readonly(),
+  isDone: z.literal(true).optional(),
+  count: z.number().int(),
+  last: wordSchema.optional(),
+}) satisfies z.ZodType<Thread>;
+
+/** A thread that is there, or one that a board doesn't keep any longer. */
+export const threadNewsSchema = z.union([
+  threadSchema,
+  z.object({ id: z.string(), isGone: z.literal(true) }),
+]);
+
+/** In which thread an agent says something, by its title. */
+const inThread = { in: threadTitleSchema.optional() };
 
 /** What a hand does in one go, on its way to the server. */
 const sentSchema: z.ZodType<Sent, Sent> = z
@@ -183,10 +242,10 @@ export const boardContract = defineContract("boardService", {
     // An agent reads and writes text, and has no connection that stays. So each call
     // says with `at` which drawing the agent knows, and each answer has the next one
     read: mutation({
-      input: visitSchema.extend({ page: z.string().min(1).max(120).optional() }),
+      input: listenSchema.extend({ page: z.string().min(1).max(120).optional() }),
       output: toldSchema,
       describe:
-        "Shows a board to an agent, in words: who is there and what they have selected, the remarks, what the others have done since `at`, how the pages lie in rows, and the drawing as short text, or only one page of it. Each answer has an `at`, which stands for the drawing that the agent knows now. It goes into the next call as it is.",
+        "Shows a board to an agent, in words: the open threads with their last words, who is there and what they have selected, the remarks, what the others have done since `at`, how the pages lie in rows, and the drawing as short text, or only one page of it. Each answer has an `at`, which stands for the drawing and the words that the agent knows now. It goes into the next call as it is. Whatever somebody has told this agent since then stands in front of every answer.",
     }),
     change: mutation({
       input: visitSchema.extend({ lines: z.string().min(1).max(20_000) }),
@@ -198,30 +257,75 @@ export const boardContract = defineContract("boardService", {
       input: visitSchema,
       output: toldSchema,
       describe:
-        "Takes back the last stroke of an agent that still stands, and with the next call the one before. That's all the lines of a `change`, a question, or an answer. What others have worked on since then stays, and so does everything that isn't this agent's. Nobody can take back what was drawn before the server has started. Answers what has gone again, and what stays and why.",
+        "Takes back the last stroke of an agent that still stands, and with the next call the one before. That's all the lines of a `change`. What others have worked on since then stays, and so does everything that isn't this agent's. Nobody can take back what was drawn before the server has started. Answers what has gone again, and what stays and why.",
     }),
     point: mutation({
       input: visitSchema.extend({ box: boxSchema }),
       output: toldSchema,
       describe: "Shows everybody the box that an agent means, by the address that it knows.",
     }),
-    ask: mutation({
-      input: visitSchema.extend({ box: boxSchema, question: z.string().min(1).max(300) }),
+    speak: mutation({
+      input: visitSchema.extend({ says: textSchema(LONGEST_OF_AGENT), ...inThread }),
       output: toldSchema,
       describe:
-        "Asks a question at a box. It stands there as a remark until somebody answers it, and the next answer that the agent gets says who did. While one question of an agent is open, its next one is refused (CONFLICT). One whose box is gone isn't open any more, and nobody has answered it.",
+        "Says something as an agent, in a thread beside the drawing. `in` is the thread by its title, and a title that isn't there yet begins one. Without it, it's the thread in which the agent was told something last. An address in brackets points at its box: `[Home.Menu] is too small` becomes `[1] is too small` for people, and the thread has that pin. An address that isn't there is refused (NOT_FOUND), with what is close to it.",
+    }),
+    ask: mutation({
+      input: visitSchema.extend({
+        question: textSchema(LONGEST_OF_AGENT),
+        box: boxSchema.optional(),
+        ...inThread,
+      }),
+      output: toldSchema,
+      describe:
+        "Asks a question in a thread, as `speak` says something there. `box` is what it's about, if the question doesn't point at that itself. The next word of a person in that thread is the answer, and ends the agent's wait at once. While its question there is open, the next one is refused (CONFLICT).",
     }),
     answer: mutation({
-      input: visitSchema.extend({ answer: z.string().min(1).max(2_000) }),
+      input: visitSchema.extend({ answer: textSchema(LONGEST_WORD) }),
       output: toldSchema,
       describe:
-        "Brings onto the board what the agent's person told it in its chat, as the answer to its open question. The question goes, and a remark in the person's name stands in its place. Without an open question it's refused (CONFLICT).",
+        "Brings to the board what the agent's person told it in its chat, as the answer to its last open question there, in the person's name. Without an open question it's refused (CONFLICT).",
     }),
     wait: query({
-      input: visitSchema,
+      input: listenSchema,
       output: toldSchema.partial({ at: true }),
       describe:
-        "Answers when it's an agent's turn: somebody has drawn or said something since `at`, and nobody has touched the board for 2.5 seconds. A hand that draws, carries or types touches it. The answer says who did what, and shows the pages that have changed. Without `at` it answers at once with all of the board. After 50 seconds without news it says so, and after the third time that the agent can stop. An answer without `at` has told nothing, so the last one stays. It ends with the request, when the agent's key is taken back, and when the server stops.",
+        "Answers when it's an agent's turn. That's at once when a person says something in a thread of this agent's. Otherwise somebody has drawn or remarked something since `at`, and nobody has touched the board for 2.5 seconds. A hand that draws, carries or types touches it. The answer says who did what, and shows the pages that have changed. Without `at` it answers at once with all of the board. After 50 seconds without news it says so, and after the third time that the agent can stop. An answer without `at` has told nothing, so the last one stays. It ends with the request, when the agent's key is taken back, and when the server stops.",
+    }),
+    // Threads: what people and agents say to each other, beside the drawing
+    say: mutation({
+      input: z.object({
+        id: z.string().min(1),
+        word: z.object({
+          /** The page's own name for it, */
+          id: ownIdSchema,
+          /** and for the thread. One that isn't there yet begins with this word. */
+          thread: ownIdSchema,
+          says: textSchema(LONGEST_WORD),
+          /** The boxes that it points at, by their addresses. */
+          on: z.array(boxSchema).max(MOST_PINS).optional(),
+        }),
+      }),
+      output: z.object({}),
+      describe:
+        "Says something in a thread of a board, beside the drawing. The agent whose thread it is hears that at once. A new thread goes to the agent that has drawn at its boxes last, or else to the one that has waited longest. Whoever may see the board can talk there, also when they may only look. The server writes who says it, and counts the pins. A word that is sent again with the same id is said only once. A board has 200 open threads at most, and a thread 99 pins (CONFLICT).",
+    }),
+    words: query({
+      input: z.object({ id: z.string().min(1), thread: ownIdSchema }),
+      output: z.object({ words: z.array(wordSchema) }),
+      describe:
+        "Reads the last 200 words of a thread, the oldest first, of the 500 that it keeps. A thread that isn't there has none. Each new word comes with its thread, on the stream `threads`.",
+    }),
+    changeThread: mutation({
+      input: z.object({
+        id: z.string().min(1),
+        thread: ownIdSchema,
+        title: threadTitleSchema.optional(),
+        isDone: z.boolean().optional(),
+      }),
+      output: z.object({}),
+      describe:
+        "Gives a thread another title, or says that it's done, or isn't any more. Whoever has begun it may do that, and whoever may draw. A new word opens it again. A board keeps the last 100 that are done.",
     }),
     // Keys, with which somebody lets agents on other machines draw on their boards
     keys: query({
@@ -304,6 +408,13 @@ export const boardContract = defineContract("boardService", {
       item: seenHandSchema,
       scope: "id",
       volatile: true,
+      access: { entry: "Read" },
+    },
+    threads: {
+      describe:
+        "The threads of a board: all of them at first, one item each, and then every one that is new or has changed. A thread has its newest word (`last`), so every new word comes that way. One with `isGone` isn't kept any longer.",
+      item: threadNewsSchema,
+      scope: "id",
       access: { entry: "Read" },
     },
     knocks: {

@@ -8,7 +8,7 @@ import { issueSession } from "@fitzzero/quickdraw-core/server/auth";
 import { createTestApp, type TestApp } from "@fitzzero/quickdraw-core/testing";
 import { type Change, writeText } from "@fitzzero/quickdraw-ui/bones";
 import { resetDatabase, testDb, testPrisma } from "@project/db/testing";
-import { AGENT, contracts } from "@project/shared";
+import { AGENT, contracts, type Word } from "@project/shared";
 import { io } from "socket.io-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -114,6 +114,14 @@ async function pageAt(id: string, userId: string, name: string): Promise<BoardPa
   return page;
 }
 const textOf = (page: BoardPage): string => writeText(page.copy.shown).trim();
+/** The thread with this title, once a page has heard of it. */
+const threadAt = (page: BoardPage, title: string): Promise<string> =>
+  new Promise((resolve) => {
+    page.wire.talk.threads((all) => {
+      const one = all.find((thread) => thread.title === title);
+      if (one !== undefined) resolve(one.id);
+    });
+  });
 const HOME = "add Home: screen, 390 x 844";
 
 describe.each([
@@ -457,25 +465,44 @@ describe("an agent that waits for its turn", () => {
     expect(await tool("board_point", { board: id, box: "Plant" })).toBe(
       "Everybody sees you at Plant.",
     );
+    // it asks in a thread, and the next word of a person there is the answer
     const question = { board: id, box: "Plant", question: "Water it every day?" };
-    expect(await tool("board_point", question)).toContain("Your question stands at Plant");
-    await expect(tool("board_point", question)).rejects.toThrow(
-      "Your question at Plant is still open. Draw on, or wait for the answer.",
+    expect(await tool("board_ask", question)).toBe(
+      'Your question stands in "Water it every day?", 1 = Home.Plant, until a person answers it there.',
     );
     const next = tool("board_wait", { board: id });
-    const [asked] = await vi.waitFor(() => {
-      const notes = [...page.copy.notes.values()];
-      expect(notes).toMatchObject([{ asks: true, by: "Ada's agent" }]);
-      return notes;
+    const { talk } = page.wire;
+    const thread = await threadAt(page, "Water it every day?");
+    await talk.say({ id: "answer", thread, says: "Once a week" });
+    expect(await next).toMatch(
+      /^Ben answers your question "Water it every day\?" in .+, 1 = Home\.Plant: "Once a week"\nIt's your turn/u,
+    );
+  });
+
+  it("hears each word once, also when it looks first and waits then", async () => {
+    const { id, ada, ben } = await shop();
+    const [page, tool] = [await pageAt(id, ben, "ben's"), agentOf(ada)];
+    page.draw([{ do: "add", box: { name: "Home", kind: "screen" } }]);
+    await page.wire.talk.say({ id: "w", thread: "t", says: "make this blue", on: ["Home"] });
+    const told = 'Ben tells you in "make this blue", 1 = Home: "make this blue"';
+    // the first answer brings the pages about the language, and what somebody says stands below
+    expect(await tool("board_read", { board: id })).toContain(`\n${told}\nThe board "Shop"`);
+    expect(await tool("board_wait", { board: id })).toMatch(/^It's your turn\.\nThe board "Shop"/u);
+    await page.wire.talk.say({ id: "w2", thread: "t", says: "or red" });
+    expect(await tool("board_change", { board: id, lines: "add Home.Plant" })).toMatch(
+      /^Ben tells you in "make this blue", 1 = Home: "or red"\nDone:/u,
+    );
+    // what somebody has drawn before that, it hears again in its next wait. But not the word
+    page.draw([{ do: "add", box: { name: "Shop", kind: "screen" } }]);
+    await vi.waitFor(() => {
+      expect(page.isDone).toBe(true);
     });
-    page.draw([], {
-      notes: [
-        { id: asked?.id ?? "", says: null },
-        { id: "answer", on: "Home.Plant", says: "Once a week" },
-      ],
-    });
-    expect(await next).toContain(
-      'Ben: answers your question at Plant, "Water it every day?": "Once a week"',
+    expect(await tool("board_say", { board: id, says: "[Plant] is red" })).toBe(
+      [
+        'Everybody at the board can read it in "make this blue", 2 = Home.Plant.',
+        "Since you looked last:",
+        "  Ben: new Shop: screen, at the top level, after Home",
+      ].join("\n"),
     );
   });
 
@@ -695,21 +722,23 @@ describe("an agent at a board", () => {
     const { id, ada, ben } = await shop();
     const [page, tool] = [await pageAt(id, ben, "ben's"), agentOf(ada)];
     await tool("board_change", { board: id, lines: `${HOME}\nadd Home.Plant` });
-    const plant = { board: id, box: "Plant" };
-    await tool("board_point", { ...plant, question: "Water it every day?" });
-    const answer = { ...plant, answer: "Once a week" };
-    expect(await tool("board_point", answer)).toBe(
-      "The answer of Ada stands there now, in place of your question.",
-    );
+    const about = { board: id, in: "Watering" };
+    await tool("board_ask", { ...about, box: "Plant", question: "Water it every day?" });
+    const answer = { board: id, answer: "Once a week" };
+    expect(await tool("board_ask", answer)).toBe('The answer of Ada stands in "Watering" now.');
+    const words: Word[] = [];
+    page.wire.talk.words(await threadAt(page, "Watering"), (all) => words.push(...all));
     await vi.waitFor(() => {
-      const notes = [...page.copy.notes.values()];
-      expect(notes).toMatchObject([
-        { on: "Home.Plant", says: "Once a week", by: "Ada, in the chat" },
+      expect(words).toMatchObject([
+        { says: "Water it every day?", asks: true, by: { name: "Ada's agent" }, pins: [1] },
+        { says: "Once a week", by: { id: ada, name: "Ada, in the chat" } },
       ]);
     });
-    await expect(tool("board_point", answer)).rejects.toThrow("no open question");
-    const both = tool("board_point", { ...answer, question: "Why?" });
-    await expect(both).rejects.toThrow("one at a time");
+    await expect(tool("board_ask", answer)).rejects.toThrow("no open question");
+    await expect(tool("board_ask", { ...answer, question: "Why?" })).rejects.toThrow(
+      "one at a time",
+    );
+    await expect(tool("board_ask", { board: id })).rejects.toThrow("one at a time");
   });
 
   it("has to read again when it has missed too much, or the server has restarted", async () => {

@@ -1,5 +1,29 @@
 # Changelog
 
+## Talk at a board (2026-12-26)
+
+One migration adds the tables `board_threads`, `board_words` and `board_pins`. It's only for
+an app that kept the experimental one.
+
+### Added
+
+- **People and agents talk in threads beside the drawing.** An agent hears a word at once,
+  with the boxes that it's about, also in the middle of its wait. It used to hear a remark
+  only after everybody had rested.
+- **A thread points at its boxes with numbers:** 1, 2, 3. A number stays at its box when that
+  gets another name or another page. When somebody deletes the box and takes that back, the
+  number is there again.
+- **Only one agent takes a matter:** the one that has drawn there last, or else the one that
+  has waited longest. The others can read who is on it. When that one has gone, the next word
+  goes to another one, and a word that nobody has heard waits for whoever comes.
+- **`board_say`** in the MCP server: an agent says something in a thread, and points with
+  addresses in brackets, such as `[Home.Menu] is too small`.
+
+### Changed
+
+- **`board_ask` asks in a thread,** and the next word of a person there is the answer. Before,
+  `board_point` asked with a remark in the drawing.
+
 ## Arrows, questions, and who is there (2026-12-26)
 
 No migration. It's only for an app that kept the experimental one.

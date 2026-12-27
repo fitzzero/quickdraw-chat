@@ -122,7 +122,7 @@ async function leaveChats(tx: Tx, userId: string, chats: readonly Membership[]):
  * 4. their game scores, and the parties they host, which end.
  * ── quickdraw-game:end ──
  * ── quickdraw-experimental:start ──
- * 5. their boards, also when somebody is drawing on one.
+ * 5. their boards, also when somebody is drawing on one, and what they have said at others.
  * ── quickdraw-experimental:end ──
  *
  * The `users_count_out_of_chats` trigger (migration
@@ -165,6 +165,12 @@ export async function deleteUserRows(tx: Tx, userId: string): Promise<void> {
   await tx.document.deleteMany({ where: { ownerId: userId } });
   await tx.pushSubscription.deleteMany({ where: { userId } });
   // ── quickdraw-experimental:start ──
+  // an open board sees by this that its threads have changed (services/board/talk.ts)
+  const updatedAt = new Date();
+  const theirs = { words: { some: { userId } } };
+  await tx.boardThread.updateMany({ where: theirs, data: { updatedAt } });
+  await tx.boardWord.deleteMany({ where: { userId } });
+  await tx.boardThread.deleteMany({ where: { userId } });
   await tx.board.deleteMany({ where: { ownerId: userId } });
   // ── quickdraw-experimental:end ──
   // ── quickdraw-game:start ──

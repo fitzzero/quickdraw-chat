@@ -54,7 +54,7 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   world's chat stays as it is, and nobody becomes its Admin.
   <!-- ── quickdraw-game:end ── -->
   <!-- ── quickdraw-experimental:start ── -->
-  Their boards go too.
+  Their boards go too, and what they have said at others.
   <!-- ── quickdraw-experimental:end ── -->
   The `users_count_out_of_chats` trigger stays as the database's own net
   for a user row deleted some other way: it counts out the memberships the
@@ -87,5 +87,6 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   The game adds `GameWorld`, `GameScore` and `Definition`.
   <!-- ── quickdraw-game:end ── -->
   <!-- ── quickdraw-experimental:start ── -->
-  The experimental app adds `Board`.
+  The experimental app adds `Board`, `BoardThread`, `BoardWord`, `BoardPin` and
+  `BoardKey`.
   <!-- ── quickdraw-experimental:end ── -->
