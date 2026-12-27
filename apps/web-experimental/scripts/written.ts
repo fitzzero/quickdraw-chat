@@ -66,46 +66,59 @@ function inLook({ file, windows, others }: Written, version: string): string {
     </script>`;
 }
 /**
- * What the build can't know: how wide this window is, the address of this very chat, that the other look
- * is chosen in the switch, and how far somebody had scrolled who comes back now (src/places.ts). And a
- * button that somebody presses before the page's own script has taken it over gets a mark, so that it
- * happens then (stage.ts).
+ * What the build can't know about the page that is there: the address of this very chat, that the other
+ * look is chosen in the switch, and how far somebody had scrolled who comes back now (src/places.ts). This
+ * stands right behind the page for a phone, which one sees before the rest of the HTML has come.
+ */
+const HERE_NOW = `<script>
+      function hereNow() {
+        for (const link of document.querySelectorAll('#page a[href*="["]')) {
+          link.href = location.pathname.slice(${String(HERE.length)}).replace(/\\/$/, "");
+        }
+        if (document.documentElement.classList.contains("glass")) {
+          for (const bones of document.querySelectorAll("#page [aria-pressed=true]")) {
+            bones.removeAttribute("aria-pressed");
+            const next = bones.closest("[role=listitem]").nextElementSibling;
+            next.querySelector("button").setAttribute("aria-pressed", "true");
+          }
+        }
+        try {
+          const places = new Map(JSON.parse(sessionStorage.getItem("quickdraw-places")));
+          const { views = [] } = places.get(history.state?.entry) ?? {};
+          const { by = 0 } = views.find(({ box }) => box[0].endsWith("Main")) ?? {};
+          document.querySelector("#page main > .v").scrollTop = by;
+        } catch {}
+      }
+      hereNow();
+      document.currentScript.remove();
+    </script>`;
+/**
+ * Takes what is right for this window, if that's wider than a phone. And a button that somebody presses
+ * before the page's own script has taken it over gets a mark, so that it happens then (stage.ts).
  */
 const LAST = `<script>
       {
         const page = document.querySelector("#page");
-        const [widest, ...others] = page.children;
-        const other = others.find((one) => matchMedia(one.dataset.in).matches);
-        if (other) page.innerHTML = other.textContent;
-        else page.replaceChildren(widest);
-      }
-      for (const sheet of document.querySelectorAll("style[data-in]")) {
-        if (matchMedia(sheet.dataset.in).matches) sheet.media = sheet.dataset.media;
-        else sheet.remove();
-      }
-      document.querySelector("#windows").remove();
-      document.querySelector("#page").addEventListener("click", ({ target }) => {
-        const button = target.closest("[data-in] button");
-        if (!button) return;
-        document.querySelector("[data-early]")?.removeAttribute("data-early");
-        button.setAttribute("data-early", "");
-      });
-      for (const link of document.querySelectorAll('#page a[href*="["]')) {
-        link.href = location.pathname.slice(${String(HERE.length)}).replace(/\\/$/, "");
-      }
-      if (document.documentElement.classList.contains("glass")) {
-        for (const bones of document.querySelectorAll("#page [aria-pressed=true]")) {
-          bones.removeAttribute("aria-pressed");
-          const next = bones.closest("[role=listitem]").nextElementSibling;
-          next.querySelector("button").setAttribute("aria-pressed", "true");
+        const wider = [...page.querySelectorAll("noscript")];
+        const right = wider.filter((one) => matchMedia(one.dataset.in).matches);
+        for (const one of wider) one.remove();
+        if (right.length > 0) {
+          page.innerHTML = right.map((one) => one.textContent).join("");
+          hereNow();
         }
+        const isOther = document.querySelector("#look") !== null;
+        for (const sheet of document.querySelectorAll("style[data-in]")) {
+          if (isOther || !matchMedia(sheet.dataset.in).matches) sheet.remove();
+          else sheet.media = sheet.dataset.media;
+        }
+        document.querySelector("#windows").remove();
+        page.addEventListener("click", ({ target }) => {
+          const button = target.closest("[data-in] button");
+          if (!button) return;
+          document.querySelector("[data-early]")?.removeAttribute("data-early");
+          button.setAttribute("data-early", "");
+        });
       }
-      try {
-        const places = new Map(JSON.parse(sessionStorage.getItem("quickdraw-places")));
-        const { views = [] } = places.get(history.state?.entry) ?? {};
-        const { by = 0 } = views.find(({ box }) => box[0].endsWith("Main")) ?? {};
-        document.querySelector("#page main > .v").scrollTop = by;
-      } catch {}
     </script>`;
 
 export async function writePages(made: Made): Promise<void> {
@@ -121,6 +134,7 @@ export async function writePages(made: Made): Promise<void> {
       ...scripts.map((path) => `<link rel="modulepreload" href="${path}" />`),
       ...[page.head, inLook(page, version)],
     ].join("\n    ");
+    const body = [page.body, HERE_NOW, page.wider].join("");
     const parts: readonly (readonly [RegExp, string])[] = [
       [/<title>.*<\/title>/, `<title>${page.title}</title>`],
       // One question less before one sees something
@@ -128,7 +142,7 @@ export async function writePages(made: Made): Promise<void> {
       [/(?=\n *<\/head>)/, `\n    ${head}`],
       [
         /<div id="page">.*<\/div>/,
-        `<div id="page" data-file="${page.file}">${page.body}</div>\n    ${LAST}`,
+        `<div id="page" data-file="${page.file}">${body}</div>\n    ${LAST}`,
       ],
     ];
     let html = usual;

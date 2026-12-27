@@ -11,17 +11,18 @@ import { WINDOWS, mediaOf } from "./windows";
 export interface Written {
   readonly file: string;
   readonly title: string;
-  /**
-   * The page for the widest window, and behind it those for all others. A browser that runs scripts reads
-   * those as plain text, so nobody finds anything twice, and a script in the HTML takes the right one.
-   * Without any script, the style sheets show it.
-   */
-  readonly body: string;
-  /** Its style sheets in the usual look and ink. */
+  /** The page for a phone, and its style sheets in the usual look and ink. */
   readonly head: string;
+  readonly body: string;
+  /**
+   * The same for wider windows. A browser that runs scripts reads that as plain text, so a phone shows its
+   * page before this has come, and nobody finds anything twice. A script in the HTML takes what is right
+   * for this window. Without any script, the style sheets do that.
+   */
+  readonly wider: string;
   /** The windows that have the same sheets, as media queries. */
   readonly windows: readonly string[];
-  /** The same in every other look, by its name. Only whoever has chosen one asks for it. */
+  /** The style sheets in every other look, by its name. Only whoever has chosen one asks for them. */
   readonly others: Readonly<Record<string, Other>>;
 }
 interface Other {
@@ -93,39 +94,42 @@ function runsOf(all: readonly string[]) {
   return runs.map((run) => ({ ...run, media: mediaOf(run.first, run.last) }));
 }
 
+/** `data-in` says in which windows a sheet holds, and `data-media` what it is besides. */
+function sheetIn(windows: string, sheet: Sheet): string {
+  const media = [windows, sideOf(sheet)].filter(Boolean).join(" and ");
+  const about = `data-in="${windows}" data-media="${sheet.media}" media="${media}"`;
+  return `<style ${sheet.about} ${about}>${sheet.rules}</style>`;
+}
+
 async function pageAt(address: string): Promise<Written> {
   const { file = "", title = "" } = OURS[address] ?? {};
   const all = await Promise.all(WINDOWS.map((window) => shownIn(address, window)));
   const runs = runsOf(all.map(({ heads }) => heads.join("\n")));
   /** Its sheets in this look, in each of the windows. */
-  const sheets = (look: number) =>
-    runs.map(({ first, media }) => ({ media, all: sheetsIn(all[first]?.heads[look] ?? "") }));
+  const sheetsOf = (look: number) =>
+    runs.map(({ first }) => sheetsIn(all[first]?.heads[look] ?? ""));
+  const heads = sheetsOf(0).map((sheets, k) => {
+    const media = runs[k]?.media ?? "all";
+    return { media, html: sheets.map((sheet) => sheetIn(media, sheet)).join("\n") };
+  });
   const pages = runsOf(all.map(({ body }) => body)).map(({ says, media }, k) => ({
     media,
     html: `<div class="qd" data-for="${String(k)}" data-in="${media}">${says}</div>`,
     shows: `@media ${media}{[data-for="${String(k)}"]{display:block}}`,
   }));
-  const others = pages
-    .slice(0, -1)
-    .map(({ media, html }) => `<noscript data-in="${media}">${html}</noscript>`);
+  const shows = pages.map((page) => page.shows).join("");
   return {
-    ...{ file, title },
-    body: [pages.at(-1)?.html, ...others].join(""),
-    head: [
-      `<style id="windows">[data-for]{display:none}${pages.map(({ shows }) => shows).join("")}</style>`,
-      // `data-in` says in which windows it holds, and `data-media` what it is besides
-      ...sheets(0).flatMap(({ media, all: some }) =>
-        some.map((sheet) => {
-          const holds = [media, sideOf(sheet)].filter(Boolean).join(" and ");
-          return `<style ${sheet.about} data-in="${media}" data-media="${sheet.media}" media="${holds}">${sheet.rules}</style>`;
-        }),
-      ),
-    ].join("\n"),
-    windows: runs.map(({ media }) => media),
+    ...{ file, title, windows: runs.map(({ media }) => media) },
+    head: `<style id="windows">[data-for]{display:none}${shows}</style>\n${heads[0]?.html ?? ""}`,
+    body: pages[0]?.html ?? "",
+    // The pages are much alike, so they weigh less right behind each other
+    wider: [...pages.slice(1), ...heads.slice(1)]
+      .map(({ media, html }) => `<noscript data-in="${media}">${html}</noscript>`)
+      .join(""),
     others: Object.fromEntries(
       EVERY_LOOK.slice(1).map(({ name, bars }, k) => {
-        const rules = sheets(k + 1).map(({ all: some }) =>
-          some.map((sheet) => `@media ${sideOf(sheet) || "all"}{${sheet.rules}}`).join("\n"),
+        const rules = sheetsOf(k + 1).map((sheets) =>
+          sheets.map((sheet) => `@media ${sideOf(sheet) || "all"}{${sheet.rules}}`).join("\n"),
         );
         return [name, { bars, rules }];
       }),

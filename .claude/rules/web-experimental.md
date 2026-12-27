@@ -78,7 +78,7 @@ standard one in `apps/web`. Both have the same server, session and live data.
   there's a gray place, as high as that.
 - **What the build can't know, a few lines in the HTML do** (`scripts/written.ts`): which window this
   is, the address of this very chat, which look and ink somebody has chosen, and how far somebody had
-  scrolled who comes back. The page for the widest window stands in there, and those for the others in a
+  scrolled who comes back. The page for a phone stands in there, and those for wider windows in a
   `<noscript>` each, so nobody finds anything twice. Every other look has style sheets in files of its
   own (`first/`). And what somebody has typed or pressed before the script came isn't lost.
 - **`first-here.spec.ts` compares the picture of a page before its script with the one after it,** and

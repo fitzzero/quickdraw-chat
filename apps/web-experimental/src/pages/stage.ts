@@ -115,7 +115,7 @@ export class Stage {
    * of that.
    */
   private takeWritten(path: string | undefined): HTMLElement | undefined {
-    const found = this.root.querySelector<HTMLElement>(":scope > [data-in]");
+    const found = this.root.querySelector<HTMLElement>(":scope > div[data-in]");
     const isIt = path !== undefined && this.root.dataset.file === fileOf(path);
     const isNow = isIt && location.search === "" && matchMedia(found?.dataset.in ?? "").matches;
     if (found === null || !isNow) return undefined;
