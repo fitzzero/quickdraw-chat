@@ -20,6 +20,8 @@ export interface Message {
   readonly name: string;
   readonly words: string;
   readonly at: Date;
+  /** It doesn't go on from the one above it, so it says who has written it. */
+  readonly isFirst: boolean;
 }
 /** One of my own that the server didn't take, and why. */
 export interface Refused {
@@ -41,6 +43,13 @@ export interface Talk {
   readonly closed?: "not mine" | "deleted";
   readonly error?: unknown;
 }
+
+/** What somebody writes within five minutes goes on from what they have written before, on the same day. */
+const PAUSE = 5 * 60_000;
+const goesOn = (from: Message | undefined, by: string, at: Date): boolean =>
+  from?.by === by &&
+  at.getTime() - from.at.getTime() < PAUSE &&
+  at.toDateString() === from.at.toDateString();
 
 type Item = EntityOf<typeof messageContract> & { readonly user: { readonly name: string | null } };
 const refusedOf = ({ id, content }: Item, error: unknown): Refused => ({
@@ -158,23 +167,32 @@ export class LiveChat {
     if (error !== null) return { ...title, error };
     if (isLoading) return { ...title };
     this.coming = this.coming.filter(({ id }) => !byId.has(id));
+    const messages = this.inOrder([...items].reverse());
     return {
-      ...title,
-      messages: items.map(this.messageOf).reverse(),
-      ...{ coming: this.coming.map(this.messageOf), refused: this.refused },
+      ...{ ...title, messages, refused: this.refused },
+      coming: this.inOrder(this.coming, messages.at(-1)),
       ...(hasMore && { older: isLoadingMore ? "on their way" : "there" }),
     };
   }
 
-  private readonly messageOf = (item: Item): Message => {
-    const { id, userId, content, createdAt } = item;
-    const name = this.people.nameOf(userId, item.user.name ?? "User");
-    const last = this.known.get(id);
-    if (last?.item === item && last.message.name === name) return last.message;
-    const message = { id, by: userId, name, words: content, at: new Date(createdAt) };
+  /** Each of them looks at the one above it. */
+  private inOrder(items: readonly Item[], above?: Message): readonly Message[] {
+    const all: Message[] = [];
+    for (const item of items) all.push(this.messageOf(item, all.at(-1) ?? above));
+    return all;
+  }
+
+  private messageOf(item: Item, above: Message | undefined): Message {
+    const { id, userId: by, content: words, createdAt } = item;
+    const name = this.people.nameOf(by, item.user.name ?? "User");
+    const at = new Date(createdAt);
+    const isFirst = !goesOn(above, by, at);
+    const { item: was, message: last } = this.known.get(id) ?? {};
+    if (was === item && last?.name === name && last.isFirst === isFirst) return last;
+    const message = { id, by, name, words, at, isFirst };
     this.known.set(id, { item, message });
     return message;
-  };
+  }
 }
 
 /** The server takes no longer message. */

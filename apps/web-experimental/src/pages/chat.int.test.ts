@@ -111,6 +111,73 @@ it("begins with the newest fifty, and has the fifty before them when asked, once
   expect(page.now().older).toBeUndefined();
 });
 
+/** What each message says, and before that who it's from where the page says so. */
+const faces = ({ messages }: Talk): readonly string[] | undefined =>
+  messages?.map(({ name, words, isFirst }) => (isFirst ? `${name}: ${words}` : words));
+
+it("says once who writes, for as long as they go on within five minutes and on the same day", async () => {
+  const { ada, ben, id, connection, page } = await together();
+  const evening = (minute: number): Date => new Date(2026, 0, 5, 23, minute);
+  await testPrisma.message.createMany({
+    data: (
+      [
+        [ben, 30, "one"],
+        [ben, 34, "two"],
+        [ben, 38, "three"],
+        [ben, 43, "after a pause"],
+        [ada, 44, "between"],
+        [ben, 45, "again"],
+        [ben, 59, "late"],
+        [ben, 61, "the next day"],
+      ] as const
+    ).map(([userId, minute, content]) => ({
+      ...{ chatId: id, userId, content, createdAt: evening(minute) },
+    })),
+  });
+  connection.open();
+  await vi.waitFor(() => {
+    expect(faces(page.now())).toEqual([
+      ...["Ben: one", "two", "three", "Ben: after a pause"],
+      ...["Ada: between", "Ben: again", "Ben: late", "Ben: the next day"],
+    ]);
+  });
+});
+
+it("says it at another message once older ones come in above, or the first one is gone", async () => {
+  const { ada, ben, id, connection, page } = await together();
+  await before(id, ben, 60);
+  connection.open();
+  await vi.waitFor(() => {
+    expect(faces(page.now())?.slice(0, 2)).toEqual(["Ben: Line 11", "Line 12"]);
+  });
+  page.chat.older();
+  await vi.waitFor(() => {
+    expect(faces(page.now())?.slice(0, 2)).toEqual(["Ben: Line 1", "Line 2"]);
+  });
+  expect(faces(page.now())?.slice(9, 12)).toEqual(["Line 10", "Line 11", "Line 12"]);
+  const first = page.now().messages?.[0]?.id ?? "";
+  await app.as(user(ada)).messageService.deleteMessage({ id: first });
+  await vi.waitFor(() => {
+    expect(faces(page.now())?.slice(0, 2)).toEqual(["Ben: Line 2", "Line 3"]);
+  });
+});
+
+it("says it of what I send already while it's on its way", async () => {
+  const { id, connection, page } = await together();
+  connection.open();
+  await says(page);
+  for (const [k, words] of ["one", "two"].entries()) {
+    page.chat.send(words);
+    const [coming] = page.now().coming ?? [];
+    expect(coming).toMatchObject({ words, isFirst: k === 0 });
+    await vi.waitFor(() => {
+      expect(page.now().messages).toHaveLength(k + 1);
+    });
+    expect(page.now().messages?.at(-1)).toMatchObject({ words, isFirst: k === 0 });
+  }
+  expect(await testPrisma.message.findMany({ where: { chatId: id } })).toHaveLength(2);
+});
+
 it("leaves a message as it is while others come, so that a page draws only what is new", async () => {
   const { ben, id, connection, page } = await together();
   await before(id, ben, 3);

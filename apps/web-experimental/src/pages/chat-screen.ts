@@ -26,27 +26,38 @@ const whenOf = (at: Date): string =>
 type MessageRow = Fill<typeof Drawing, "Message">;
 /** Nothing of the state that isn't there, or its words would stand in the page unseen. */
 const NOT_THEIRS = {
-  ...{ "Theirs.Face.Letter": undefined, Who: undefined },
+  ...{ "Theirs.Side": undefined, "Theirs.Side.Face.Letter": undefined },
+  ...{ "Theirs.Beside.Bubble": undefined, Who: undefined },
   ...{ "What they wrote": undefined, When: undefined },
 } as const;
 const NOT_MINE = {
-  ...{ "Mine.Face.Letter": undefined, "My name": undefined },
+  ...{ "Mine.Side": undefined, "Mine.Side.Face.Letter": undefined },
+  ...{ "Mine.Beside.Bubble": undefined, "My name": undefined },
   ...{ "What I wrote": undefined, "When it went": undefined },
 } as const;
-const Row = ({ by, name, words, at }: Message, me: string | undefined): MessageRow => {
-  const [letter, when] = [letterOf(name), whenOf(at)];
+/** Who has written it: that's only there where it doesn't go on from the one above it. */
+const whoIn = ({ name, isFirst }: Message) =>
+  isFirst
+    ? ({ is: "first", name, letter: letterOf(name) } as const)
+    : ({ is: null, name: undefined, letter: undefined } as const);
+const Row = (message: Message, me: string | undefined): MessageRow => {
+  const { by, words } = message;
+  const [{ is, name, letter }, when] = [whoIn(message), whenOf(message.at)];
   if (by === me) {
-    const mine = { "Mine.Face.Letter": letter, "My name": name, "What I wrote": words };
-    return { is: "mine", ...NOT_THEIRS, ...mine, "When it went": when };
+    const mine = { "Mine.Side": is, "Mine.Side.Face.Letter": letter, "Mine.Beside.Bubble": is };
+    const says = { "My name": name, "What I wrote": words, "When it went": when };
+    return { is: "mine", ...NOT_THEIRS, ...mine, ...says };
   }
-  const theirs = { "Theirs.Face.Letter": letter, Who: name, "What they wrote": words, When: when };
-  return { is: "theirs", ...NOT_MINE, ...theirs };
+  const theirs = {
+    ...{ "Theirs.Side": is, "Theirs.Side.Face.Letter": letter, "Theirs.Beside.Bubble": is },
+  };
+  return { is: "theirs", ...NOT_MINE, ...theirs, Who: name, "What they wrote": words, When: when };
 };
-const Coming = ({ name, words }: Message): Fill<typeof Drawing, "Coming"> => ({
-  Letter: letterOf(name),
-  "My own name": name,
-  "What I'm sending": words,
-});
+const Coming = (message: Message): Fill<typeof Drawing, "Coming"> => {
+  const { is, name, letter } = whoIn(message);
+  const mine = { Side: is, Letter: letter, Bubble: is, "My own name": name };
+  return { ...mine, "What I'm sending": message.words };
+};
 
 interface Does {
   readonly retry: (id: string) => void;

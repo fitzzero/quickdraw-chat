@@ -28,10 +28,14 @@ export default drawing({
               Message: column.many.states({
                 theirs: {
                   Theirs: row.wide(604)({
-                    Face: column.wide(36).high(36)({ Letter: text("B").example.at("middle") }),
+                    Side: column.wide(36)({
+                      Face: column.wide(36).high(36).onlyIn("first")({
+                        Letter: text("B").example.at("middle"),
+                      }),
+                    }),
                     Beside: column.rest({
                       Bubble: column.at("top left")({
-                        Who: text("Ben Okafor").example,
+                        Who: text("Ben Okafor").example.onlyIn("first"),
                         "What they wrote": text("Who's in for Saturday?").example,
                         When: text("5:37 PM").example,
                       }),
@@ -42,12 +46,16 @@ export default drawing({
                   Mine: row.wide(604).at("top right")({
                     Beside: column.rest({
                       Bubble: column.at("top right")({
-                        "My name": text("Ada Moss").example,
+                        "My name": text("Ada Moss").example.onlyIn("first"),
                         "What I wrote": text("I'll come by at three.").example,
                         "When it went": text("5:41 PM").example,
                       }),
                     }),
-                    Face: column.wide(36).high(36)({ Letter: text("A").example.at("middle") }),
+                    Side: column.wide(36)({
+                      Face: column.wide(36).high(36).onlyIn("first")({
+                        Letter: text("A").example.at("middle"),
+                      }),
+                    }),
                   }),
                 },
               }),
@@ -56,12 +64,16 @@ export default drawing({
               Coming: row.many.wide(604).at("top right")({
                 Beside: column.rest({
                   Bubble: column.at("top right")({
-                    "My own name": text("Ada Moss").example,
+                    "My own name": text("Ada Moss").example.onlyIn("first"),
                     "What I'm sending": text("I'll come by at three.").example,
                     Sending: text("Sending…"),
                   }),
                 }),
-                Face: column.wide(36).high(36)({ Letter: text("A").example.at("middle") }),
+                Side: column.wide(36)({
+                  Face: column.wide(36).high(36).onlyIn("first")({
+                    Letter: text("A").example.at("middle"),
+                  }),
+                }),
               }),
               Refused: row.many.wide(604).at("top right")({
                 Beside: column.rest({
