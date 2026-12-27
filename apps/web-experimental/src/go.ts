@@ -13,8 +13,8 @@ interface Loaded {
 export interface Way {
   /** Whether the script that runs here also draws the page at this address. */
   readonly isOurs: (address: URL) => boolean;
-  /** Rejects when its code doesn't come. */
-  readonly load: (address: URL) => Promise<Loaded>;
+  /** Nothing, when one of its files doesn't come. */
+  readonly load: (address: URL) => Promise<Loaded | undefined>;
   /** Where somebody is on the page right now: how far it's scrolled, and what has the focus. */
   readonly place: () => unknown;
   /** The next page has to wait until the web server is back, or that's over. */
@@ -92,7 +92,7 @@ export class Router {
     this.wanted += 1;
     const { wanted } = this;
     this.way.waits(false);
-    const page = await this.way.load(address).catch(() => undefined);
+    const page = await this.way.load(address);
     if (wanted !== this.wanted) return;
     if (page === undefined) {
       if (this.shown === undefined) this.way.comeAgain();
