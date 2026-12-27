@@ -106,8 +106,11 @@ function remarksIn(kept: Kept, scene: Scene): string[] {
   for (const { id, says, asks } of isNext ? [] : notes) {
     const old = before.get(id);
     if (old === undefined || asks === true) continue;
-    if (old.asks === true) lines.push(settled(old, said.shift(), by, scene));
-    else if (says === null) lines.push(`takes away a remark: ${quoted(old.says)}`);
+    if (old.asks === true) {
+      // An answer stands where the question did. Whoever removes its box can write elsewhere as well
+      const k = said.findIndex(({ on }) => on === old.on);
+      lines.push(settled(old, k === -1 ? undefined : said.splice(k, 1)[0], by, scene));
+    } else if (says === null) lines.push(`takes away a remark: ${quoted(old.says)}`);
   }
   const others = said.map((note) => {
     const does = note.asks === true ? "asks" : "says";

@@ -425,6 +425,18 @@ describe("taking back", () => {
     expect([...notes.keys()]).toEqual(["n"]);
   });
 
+  it("answers no question when it removes the box, and writes something elsewhere", async () => {
+    const { id, ada, claude } = await shop();
+    const other = agentAt(id, ada, "b");
+    await claude.draws(...screens("Home", "Cart"), "add Home.Plant: row");
+    await claude.asks("Plant", "Which color?");
+    await other.reads();
+    await other.draws("remove Plant", 'write "Ask first": above Cart');
+    expect(await claude.reads()).toContain(
+      'takes away your question at Plant, "Which color?", without an answer; says: "Ask first"',
+    );
+  });
+
   it("opens a question again when it takes back the answer from the chat", async () => {
     const { id, ada, claude } = await shop();
     const other = agentAt(id, ada, "b");
