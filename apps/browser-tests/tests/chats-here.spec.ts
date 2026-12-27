@@ -3,6 +3,7 @@
 
 import { STANDARD } from "../apps.js";
 import { addressOf, expect, test } from "../fixtures.js";
+import { holdAnswers } from "../pages-steps.js";
 import { main, menu, staysPut } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app does all of this");
@@ -41,6 +42,23 @@ test("two Enters make one chat, and the dialog begins anew the next time", async
   await expect(main(page).getByRole("link", { name: "Weekend" })).toHaveCount(1);
   await page.getByRole("button", { name: "New Chat" }).click();
   await expect(page.getByRole("textbox", { name: "Chat Title" })).toHaveValue("");
+});
+
+test("whoever closes the dialog stays at the list, also when the new chat comes after that", async ({
+  app,
+  open,
+}) => {
+  const page = await open("user", "/nowhere");
+  const { letGo } = await holdAnswers(page, "createChat");
+  await page.goto(addressOf(app, "/chats"));
+  await page.getByRole("button", { name: "New Chat" }).click();
+  await page.keyboard.type("Weekend");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  letGo();
+  await expect(main(page).getByRole("link", { name: "Weekend" })).toBeVisible();
+  await expect(page).toHaveURL(addressOf(app, "/chats"));
 });
 
 test("whoever comes back from a chat is where they left the list", async ({ open, rows }) => {

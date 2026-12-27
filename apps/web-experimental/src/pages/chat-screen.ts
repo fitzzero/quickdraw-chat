@@ -1,14 +1,14 @@
 // What one chat shows for each state, and the field in which one writes.
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
 import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
-import { here } from "../app";
 import { whyOf } from "../standard";
 import type { Code, Stand } from "./addresses";
-import { LONGEST, LiveChat, type Message, type Refused, type Talk } from "./chat";
+import { LONGEST, LiveChat, type Message, type Talk } from "./chat";
 import Drawing from "./chat-drawing";
 import { look } from "./chat-look";
 import type { Around } from "./frame";
-import { onDesk, onPhone, sorry } from "./frame-screen";
+import { leads, onDesk, onPhone, sorry } from "./frame-screen";
+import { Outbox, type Refused } from "./outbox";
 
 interface State {
   readonly around: Around;
@@ -84,8 +84,7 @@ function besides({ messages, coming = [], refused = [], older }: Talk) {
 /** The field below them, and its button. */
 function write({ around, talk, draft }: State, set: Setter<State>, send: (words: string) => void) {
   const words = draft.trim();
-  const isSending = talk.coming !== undefined && talk.coming.length > 0;
-  const canSend = words !== "" && !isSending && !around.isLost && talk.messages !== undefined;
+  const canSend = words !== "" && !talk.isSending && !around.isLost && talk.messages !== undefined;
   const go = (): void => {
     set(() => ({ draft: "" }));
     send(words);
@@ -110,15 +109,16 @@ function write({ around, talk, draft }: State, set: Setter<State>, send: (words:
 
 function chatScreen({ path, connection, frame }: Stand): Screen<State> {
   const id = path.split("/").at(-1) ?? "";
-  // Whoever comes back sees at once what was there, and what they had begun to write
-  let kept: Pick<State, "talk" | "draft"> = { talk: {}, draft: "" };
+  // Whoever comes back finds what they had begun to write, and what became of what they have sent
+  let kept = "";
+  let outbox: Outbox | undefined;
   let live: LiveChat | undefined;
   const does: Does = {
     retry: (gone) => {
-      live?.retry(gone);
+      outbox?.retry(gone);
     },
     dismiss: (gone) => {
-      live?.dismiss(gone);
+      outbox?.dismiss(gone);
     },
   };
 
@@ -140,10 +140,10 @@ function chatScreen({ path, connection, frame }: Stand): Screen<State> {
       Coming: each(coming, Coming),
       Refused: each(refused, NotSent, does),
       ...write(now, set, (words) => {
-        live?.send(words);
+        outbox?.send(words);
       }),
       Closed: closed ?? null,
-      "Back to Chats": here("/chats"),
+      "Back to Chats": leads("/chats", around),
       ...sorry(around, error, () => {
         live?.again();
       }),
@@ -151,17 +151,19 @@ function chatScreen({ path, connection, frame }: Stand): Screen<State> {
   }
 
   return {
-    start: () => ({ around: frame.now, ...kept }),
+    start: () => ({ around: frame.now, talk: {}, draft: kept }),
     follow: (set) => {
       const hear = (around: Around): void => {
         const { me } = around;
         // When somebody else signs in, the page loads anew
         if (me !== undefined && live === undefined) {
-          live = new LiveChat(connection, { id, me }, (talk) => {
-            kept = { ...kept, talk };
+          outbox ??= new Outbox(connection, { id, me });
+          live = new LiveChat(connection, { id, me }, outbox, (talk) => {
             set(() => ({ talk }));
             if (frame.now.chat !== talk.title) frame.set({ chat: talk.title });
           });
+          // Its first word changes the frame, and that leads back to here
+          live.start();
         }
         set(() => ({ around }));
       };
@@ -176,7 +178,7 @@ function chatScreen({ path, connection, frame }: Stand): Screen<State> {
     },
     show: (now, set) => {
       const { around, draft } = now;
-      kept = { ...kept, draft };
+      kept = draft;
       const mine = own(now, set);
       if (!around.isPhone) return fill(Drawing, "One chat", { ...onDesk(around, frame), ...mine });
       const { Main, ...inside } = mine;

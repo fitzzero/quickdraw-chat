@@ -1,17 +1,15 @@
 // One chat, live from the server: what it's called, what people have written there, and how somebody
 // writes something. It knows no page, so a test runs it against the real server.
-import { type EntityOf, QuickdrawError } from "@fitzzero/quickdraw-core";
 import {
   type LiveStore,
   type QuickdrawConnection,
-  callData,
   holdCollection,
   holdEntity,
   liveStoreOf,
-  newId,
 } from "@fitzzero/quickdraw-core/client/core";
 import { chatContract, messageContract } from "@project/shared";
 import { People } from "../people";
+import type { Item, Outbox, Refused } from "./outbox";
 
 export interface Message {
   readonly id: string;
@@ -25,12 +23,6 @@ export interface Message {
   /** It doesn't go on from the one above it, so it says who has written it. */
   readonly isFirst: boolean;
 }
-/** One of my own that the server didn't take, and why. */
-export interface Refused {
-  readonly id: string;
-  readonly words: string;
-  readonly error: unknown;
-}
 /** Nothing of it is there at first. What is there stays when a later answer fails. */
 export interface Talk {
   readonly title?: string;
@@ -39,6 +31,8 @@ export interface Talk {
   /** My own that aren't there yet, and then those that the server didn't take. They stand below all others. */
   readonly coming?: readonly Message[];
   readonly refused?: readonly Refused[];
+  /** The server hasn't answered to the last one yet, so the next one waits. */
+  readonly isSending?: true;
   /** The server has older ones, or they're on their way. */
   readonly older?: "there" | "on their way";
   /** Nothing of it can be seen here. */
@@ -53,32 +47,19 @@ const goesOn = (from: Message | undefined, by: string, at: Date): boolean =>
   at.getTime() - from.at.getTime() < PAUSE &&
   at.toDateString() === from.at.toDateString();
 
-type Item = EntityOf<typeof messageContract> & {
-  readonly user: { readonly name: string | null; readonly image: string | null };
-};
-const refusedOf = ({ id, content }: Item, error: unknown): Refused => ({
-  id,
-  words: content,
-  error,
-});
-
-/** `show` hears of the chat now, and whenever something of it changes, until `end`. */
+/** `show` hears of the chat from `start` on, whenever something of it changes, and never again after `end`. */
 export class LiveChat {
   private readonly store: LiveStore;
   private readonly people: People;
   private held: ReturnType<LiveChat["hold"]>;
   private isOver = false;
-  // quickdraw-5.0 finding: without React, nothing shows at once what a call will change, or keeps what
-  // the server has refused. So both are lists of our own, and `send`, `retry` and `dismiss` look after
-  // them. Gone with the next release of quickdraw-core (#204), which does all of that by itself
-  private coming: readonly Item[] = [];
-  private refused: readonly Refused[] = [];
   /** A message is the same object for as long as nothing in it changes, so a page draws only the others. */
   private readonly known = new Map<string, { readonly item: Item; readonly message: Message }>();
 
   constructor(
-    private readonly connection: QuickdrawConnection,
+    connection: QuickdrawConnection,
     private readonly at: { readonly id: string; readonly me: string },
+    private readonly outbox: Outbox,
     private readonly show: (talk: Talk) => void,
   ) {
     this.store = liveStoreOf(connection);
@@ -86,6 +67,14 @@ export class LiveChat {
     // Whatever I send has my name on it at once
     this.people.nameOf(at.me);
     this.held = this.hold();
+  }
+
+  /** It says at once what is there. So whoever makes one has it already when `show` leads back to them. */
+  public start(): void {
+    const refresh = async (): Promise<void> => {
+      await this.held.list.refresh();
+    };
+    this.outbox.reader = { tell: this.tell, refresh };
     this.tell();
   }
 
@@ -106,44 +95,9 @@ export class LiveChat {
     });
   }
 
-  public send(content: string, id = newId()): void {
-    const { id: chatId, me: userId } = this.at;
-    const item = {
-      ...{ id, chatId, userId, content, role: "user", createdAt: new Date().toISOString() },
-      user: { name: null, image: null },
-    };
-    this.coming = [...this.coming, item];
-    this.tell();
-    const call = {
-      service: messageContract.name,
-      method: "postMessage",
-      kind: "mutation",
-    } as const;
-    callData(this.connection, { ...call, input: { id, chatId, content } }).catch(
-      (error: unknown) => {
-        this.coming = this.coming.filter((one) => one !== item);
-        // The server had it already, and only its answer was lost
-        const isThere = error instanceof QuickdrawError && error.code === "CONFLICT";
-        if (!isThere) this.refused = [...this.refused, refusedOf(item, error)];
-        this.tell();
-      },
-    );
-  }
-
-  /** Sends one again that the server didn't take. It's the same one, so it never gets there twice. */
-  public retry(id: string): void {
-    const words = this.refused.find((one) => one.id === id)?.words;
-    this.dismiss(id);
-    if (words !== undefined) this.send(words, id);
-  }
-
-  public dismiss(id: string): void {
-    this.refused = this.refused.filter((one) => one.id !== id);
-    this.tell();
-  }
-
   public end(): void {
     this.isOver = true;
+    this.outbox.reader = undefined;
     this.release();
     this.people.release();
   }
@@ -163,7 +117,7 @@ export class LiveChat {
   }
 
   private readonly tell = (): void => {
-    this.show(this.talk());
+    if (!this.isOver) this.show(this.talk());
   };
 
   private talk(): Talk {
@@ -176,12 +130,12 @@ export class LiveChat {
     const error = (chat.data ? null : chat.error) ?? (items.length === 0 ? list.error : null);
     if (error !== null) return { ...title, error };
     if (isLoading) return { ...title };
-    this.coming = this.coming.filter(({ id }) => !byId.has(id));
-    this.refused = this.refused.filter(({ id }) => !byId.has(id));
+    this.outbox.clear(byId);
+    const { coming, refused, isSending } = this.outbox;
     const messages = this.inOrder([...items].reverse());
     return {
-      ...{ ...title, messages, refused: this.refused },
-      coming: this.inOrder(this.coming, messages.at(-1)),
+      ...{ ...title, messages, refused, ...(isSending && { isSending }) },
+      coming: this.inOrder(coming, messages.at(-1)),
       ...(hasMore && { older: isLoadingMore ? "on their way" : "there" }),
     };
   }

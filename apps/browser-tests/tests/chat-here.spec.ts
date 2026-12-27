@@ -1,45 +1,15 @@
 // One chat as the experimental app has it. What both apps do there is in chat.spec.ts, and this is
 // the rest.
 
-import type { Locator, Page } from "playwright/test";
+import type { Locator } from "playwright/test";
 import { STANDARD } from "../apps.js";
 import { addressOf, expect, test } from "../fixtures.js";
+import { holdAnswers } from "../pages-steps.js";
 import { main, menu, say, staysPut, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app does all of this");
 
 const SEEDED = "Sign in as any of us through the mock OAuth picker on the login page.";
-
-/** Holds what the server answers to these calls, on the next page that this one loads. */
-async function holdAnswers(page: Page, method: string): Promise<{ readonly letGo: () => void }> {
-  const line = { isHeld: true, held: [] as (() => void)[], asked: new Set<string>() };
-  await page.routeWebSocket(/\/socket\.io\//u, (socket) => {
-    const server = socket.connectToServer();
-    socket.onMessage((message) => {
-      const text = message.toString();
-      const id = /^42(?<id>\d+)\[/u.exec(text)?.groups?.id;
-      if (id !== undefined && text.includes(method)) line.asked.add(id);
-      server.send(message);
-    });
-    server.onMessage((message) => {
-      const id = /^43(?<id>\d+)\[/u.exec(message.toString())?.groups?.id ?? "";
-      const go = (): void => {
-        socket.send(message);
-      };
-      // The message itself comes to everybody in the chat, and that's held with the answer
-      const isMeant =
-        line.asked.has(id) || (line.asked.size > 0 && /"qd:c"/u.test(message.toString()));
-      if (line.isHeld && isMeant) line.held.push(go);
-      else go();
-    });
-  });
-  return {
-    letGo: () => {
-      line.isHeld = false;
-      for (const go of line.held) go();
-    },
-  };
-}
 
 test("the bar and the tab say what it's called, also when somebody gives it another name", async ({
   api,
@@ -125,6 +95,42 @@ test("what I had begun to write is still there when I come back", async ({ demo,
   await say(page, "On Saturday I can");
   await expect(page.getByText("On Saturday I can")).toBeVisible();
   await expect(field).toHaveValue("");
+});
+
+test("what the server didn't take is still there when I come back, and goes on from there", async ({
+  api,
+  demo,
+  open,
+}) => {
+  const page = await open("user", `/chats/${demo.chatId}`);
+  await expect(page.getByText(SEEDED)).toBeVisible();
+  api.refuseNext("postMessage");
+  await say(page, "Will it arrive?");
+  const sorry = page.getByText("Not sent: Something went wrong. Try again.");
+  await expect(sorry).toBeVisible();
+  await menu(page, "Chats");
+  await expect(page.getByRole("heading", { name: "Your Chats" })).toBeVisible();
+  await main(page).getByRole("link", { name: "Welcome 👋" }).click();
+  await expect(sorry).toBeVisible();
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(sorry).toBeHidden();
+  await expect(page.getByText("Will it arrive?")).toHaveCount(1);
+});
+
+test("a chat that I open twice is gone when I leave it", async ({ api, demo, open }) => {
+  const page = await open("user", `/chats/${demo.chatId}`);
+  await expect(page.getByText(SEEDED)).toBeVisible();
+  await menu(page, "Welcome 👋");
+  await expect(page.getByText(SEEDED)).toBeVisible();
+  await menu(page, "Chats");
+  await expect(page.getByRole("heading", { name: "Your Chats" })).toBeVisible();
+  // The list has heard of the second name, so whoever still held the chat would know the first one
+  for (const title of ["Release day", "Release week"]) {
+    await api.as(demo.adminId).chatService.updateTitle({ id: demo.chatId, title });
+    await expect(main(page).getByRole("link", { name: title })).toBeVisible();
+  }
+  await expect(page).toHaveTitle("Your Chats");
+  await expect(page.getByRole("heading", { name: "Release" })).toBeHidden();
 });
 
 test("whoever writes several messages in a row is named once, at the first one that is there", async ({

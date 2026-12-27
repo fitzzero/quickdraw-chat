@@ -57,20 +57,20 @@ function list({ around, chats }: State, set: Setter<State>, again: () => void) {
   } as const;
 }
 
-/** The dialog, while it's open. */
-function ask({ title, isMaking, whyNot }: State, set: Setter<State>, { connection, go }: Stand) {
+/** The dialog, while it's open. `enter` goes into the new chat. */
+function ask(
+  { title, isMaking, whyNot }: State,
+  set: Setter<State>,
+  { connection }: Stand,
+  enter: (id: string) => void,
+) {
   if (title === undefined) return null;
   const words = title.trim();
   const make = (): void => {
     set(() => ({ isMaking: true }));
-    makeChat(connection, words).then(
-      (id) => {
-        go(`/chats/${id}`);
-      },
-      (error: unknown) => {
-        set(() => ({ isMaking: false, whyNot: whyOf(error) }));
-      },
-    );
+    makeChat(connection, words).then(enter, (error: unknown) => {
+      set(() => ({ isMaking: false, whyNot: whyOf(error) }));
+    });
   };
   const canMake = words !== "" && !isMaking;
   const close = (): void => {
@@ -95,10 +95,15 @@ function ask({ title, isMaking, whyNot }: State, set: Setter<State>, { connectio
 }
 
 function chatsScreen(stand: Stand): Screen<State> {
-  const { connection, frame } = stand;
+  const { connection, frame, go } = stand;
   // Whoever comes back sees at once what was there
   let chats: Chats = {};
   let again = (): void => undefined;
+  /** The dialog waits for a new chat. Whoever has closed it, or has gone on, stays where they are. */
+  let isWaiting = false;
+  const enter = (chat: string): void => {
+    if (isWaiting) go(`/chats/${chat}`);
+  };
   return {
     start: () => ({ around: frame.now, chats, ...CLOSED }),
     follow: (set) => {
@@ -121,14 +126,16 @@ function chatsScreen(stand: Stand): Screen<State> {
       return () => {
         stop();
         held?.end();
+        isWaiting = false;
       };
     },
     show: (now, set) => {
       const { around } = now;
+      isWaiting = now.isMaking;
       const own = list(now, set, () => {
         again();
       });
-      const dialog = { "Name the chat": ask(now, set, stand) };
+      const dialog = { "Name the chat": ask(now, set, stand, enter) };
       return around.isPhone
         ? fill(Drawing, "Your chats phone", { ...onPhone(around, frame), Main: own, ...dialog })
         : fill(Drawing, "Your chats", { ...onDesk(around, frame), ...own, ...dialog });

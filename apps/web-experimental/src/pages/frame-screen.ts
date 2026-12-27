@@ -24,7 +24,7 @@ const MENU: readonly Entry[] = [
   // ── quickdraw-game:end ──
 ];
 /** A link to a page, and whether somebody is on it. */
-const leads = (path: string, { path: at }: Around) => ({ to: here(path), on: at === path });
+export const leads = (path: string, { path: at }: Around) => ({ to: here(path), on: at === path });
 
 const ChatLink = ({ id, title }: Chat, around: string): Part<"Chat"> => ({
   to: here(`/chats/${id}`),
