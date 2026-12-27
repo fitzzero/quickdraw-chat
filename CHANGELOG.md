@@ -1,5 +1,21 @@
 # Changelog
 
+## One chat on a page of the experimental app's own (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **`/experimental/chats/[chatId]` runs on quickdraw-ui,** in both looks: one reads and writes there,
+  live. What one sends is there at once, and what the server refuses stays with "Retry" and "Dismiss".
+  Several messages in a row by the same person show the face and the name once. Who's in the chat, and
+  what one may do there, is still in the standard app.
+
+### Fixed
+
+- **A page of ours begins as soon as it's known whose session it is.** It waited for that person's own
+  row before, and said "Connecting..." for good when that didn't load.
+
 ## One's chats on a page of the experimental app's own (2026-12-27)
 
 No migration. It's only for an app that kept the experimental one.
