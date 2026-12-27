@@ -38,7 +38,8 @@ function open(userId: string | null) {
   };
   const last = (): unknown => {
     const seen = all.at(-1);
-    return seen?.is === "there" ? seen.rows.map(({ title, about }) => [title, about]) : seen?.is;
+    if (seen?.is !== "there") return seen?.is;
+    return seen.rows.map(({ title, about }) => [title, about.replaceAll("\u00A0", " ")]);
   };
   return { boards, all, last, signIn };
 }
@@ -92,8 +93,10 @@ it("lists the boards that somebody may see, with who else is on them and since w
 });
 
 it("says a date once something is long ago, and the year only when it's another one", () => {
-  expect(ago(Date.UTC(2026, 10, 16, 12), Date.UTC(2026, 11, 26, 12))).toBe("Nov 16");
-  expect(ago(Date.UTC(2025, 11, 1, 12), Date.UTC(2026, 0, 20, 12))).toBe("Dec 1, 2025");
+  // no line ends in the middle of it
+  expect(ago(Date.UTC(2026, 10, 16, 12), Date.UTC(2026, 11, 26, 12))).toBe("Nov\u00A016");
+  expect(ago(Date.UTC(2025, 11, 1, 12), Date.UTC(2026, 0, 20, 12))).toBe("Dec\u00A01,\u00A02025");
+  expect(ago(0, 4 * MINUTE)).toBe("4\u00A0minutes\u00A0ago");
 });
 
 it("follows what others do with a board, and keeps the rows in which nothing changes", async () => {

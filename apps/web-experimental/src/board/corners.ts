@@ -18,26 +18,28 @@ export function cornersOf(): Corners {
   const [start, end] = [find("#start", HTMLElement), find("#end", HTMLElement)];
   const fit = (corner: HTMLElement): void => {
     const { innerWidth: wide } = window;
-    const isWide = wide >= WIDE;
-    const room = isWide ? wide / 2 - TOOLS : wide - TITLE;
-    for (const step of isWide ? STEPS : STEPS.slice(1)) {
+    const room = wide >= WIDE ? wide / 2 - TOOLS : wide - TITLE;
+    // In a narrow window the board has no word on "Threads", which is right beside ours
+    const word = corner.querySelector(":scope > [aria-expanded] span");
+    for (const step of word?.checkVisibility() === false ? STEPS.slice(1) : STEPS) {
       end.dataset["are"] = step;
       if (corner.offsetWidth <= room) return;
     }
   };
   /** Whoever knocks makes room for the threads. Their button is beside ours, and says whether they're open. */
-  const watchesThreads = new MutationObserver(([change]) => {
-    const { parentElement: corner } = end;
-    if (change === undefined || corner === null) return;
-    const isOpen = corner.querySelector(':scope > [aria-expanded="true"]') !== null;
-    document.body.classList.toggle("talks", isOpen);
-  });
+  const lookAtThreads = (): void => {
+    const open = end.parentElement?.querySelector(':scope > [aria-expanded="true"]');
+    document.body.classList.toggle("talks", open instanceof Element);
+  };
+  const watchesThreads = new MutationObserver(lookAtThreads);
   const watchesRoom = new ResizeObserver(() => {
     const { parentElement: corner } = end;
     if (corner === null) return;
     // Each board has corners of its own, and to watch the same one twice changes nothing
     watchesRoom.observe(corner);
     watchesThreads.observe(corner, { subtree: true, attributeFilter: ["aria-expanded"] });
+    // Somebody can lose their board while the threads are open. In the next corner they aren't
+    lookAtThreads();
     fit(corner);
   });
   watchesRoom.observe(end);

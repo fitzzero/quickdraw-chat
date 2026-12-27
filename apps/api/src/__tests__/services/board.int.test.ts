@@ -37,6 +37,7 @@ import {
 import { BoardPage } from "../utils/board-page.js";
 import { takeATurn } from "../utils/board-turn.js";
 import { Line } from "../utils/line.js";
+import { withoutTable } from "../utils/table-away.js";
 
 vi.setConfig({ testTimeout: 20_000 });
 
@@ -410,11 +411,11 @@ describe("nothing that was drawn gets lost", () => {
     });
     pageA.page.draw([inHome("Menu")]);
     await agreed(pageA);
-    await testPrisma.$executeRawUnsafe('ALTER TABLE "boards" RENAME TO "boards_away"');
-    await new Promise((resolve) => {
-      setTimeout(resolve, 200);
+    await withoutTable("boards", async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 200);
+      });
     });
-    await testPrisma.$executeRawUnsafe('ALTER TABLE "boards_away" RENAME TO "boards"');
     await vi.waitFor(async () => {
       expect(await drawingOf(id)).toBe("Home: screen, 390 x 844\n  Menu");
     });

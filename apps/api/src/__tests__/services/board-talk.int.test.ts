@@ -16,6 +16,7 @@ import { agent, startTestApp, user, type ApiTestApp, type StartOptions } from ".
 import { beforeWaiting, WAIT_AGAIN } from "../utils/board-agent.js";
 import { BoardPage } from "../utils/board-page.js";
 import { Line } from "../utils/line.js";
+import { withoutTable } from "../utils/table-away.js";
 
 vi.setConfig({ testTimeout: 20_000 });
 
@@ -853,17 +854,37 @@ describe("a pin", () => {
     await start({ rest: 50, latest: 150 });
     const { id, bens } = await hoard();
     await bens.says("t", "make this bigger", "Hoard.Dragon");
-    await testPrisma.$executeRawUnsafe('ALTER TABLE "board_pins" RENAME TO "pins_away"');
-    await bens.draws({ do: "rename", box: "Hoard", name: "Lair" });
-    await vi.waitFor(async () => {
-      const { drawing } = await testPrisma.board.findUniqueOrThrow({ where: { id } });
-      expect(drawing).toContain("Lair");
+    await withoutTable("board_pins", async () => {
+      await bens.draws({ do: "rename", box: "Hoard", name: "Lair" });
+      await vi.waitFor(async () => {
+        const { drawing } = await testPrisma.board.findUniqueOrThrow({ where: { id } });
+        expect(drawing).toContain("Lair");
+      });
+      expect(boards().at(id)?.talk.isStored).toBe(false);
     });
-    expect(boards().at(id)?.talk.isStored).toBe(false);
-    await testPrisma.$executeRawUnsafe('ALTER TABLE "pins_away" RENAME TO "board_pins"');
     await vi.waitFor(async () => {
       expect(await testPrisma.boardPin.findMany()).toMatchObject([{ n: 1, on: "Lair.Dragon" }]);
     });
+  });
+
+  it("isn't stored before the database has it, so no board is let go until then", async () => {
+    const { id, bens } = await hoard();
+    await bens.says("t", "make this bigger", "Hoard.Dragon");
+    await bens.draws({ do: "rename", box: "Hoard", name: "Lair" });
+    const board = boards().at(id) ?? expect.fail("the board isn't open");
+    const storing = { isOver: false };
+    const stores = board.store().then(() => {
+      storing.isOver = true;
+    });
+    const meanwhile = new Set<boolean>();
+    // PGlite does all of it within one tick, and PostgreSQL takes several
+    for (let step = 1; !storing.isOver; step++) {
+      meanwhile.add(board.talk.isStored);
+      await (step % 100 === 0 ? nextTick(0) : Promise.resolve());
+    }
+    await stores;
+    expect([...meanwhile]).toEqual([false]);
+    expect(board.talk.isStored).toBe(true);
   });
 });
 
@@ -1000,13 +1021,14 @@ describe("the threads of a board", () => {
   it("are read once more when that went wrong at first", async () => {
     const { bens } = await hoard();
     await bens.says("t", "one");
-    await testPrisma.$executeRawUnsafe('ALTER TABLE "board_words" RENAME TO "words_away"');
-    const heard = bens.opens("t");
-    // the server answers one thing after the other
-    await expect(bens.says("t", "two")).rejects.toThrow("Internal");
-    await testPrisma.$executeRawUnsafe('ALTER TABLE "words_away" RENAME TO "board_words"');
+    const heard: Word[][][] = [];
+    await withoutTable("board_words", async () => {
+      heard.push(bens.opens("t"));
+      // the server answers one thing after the other
+      await expect(bens.says("t", "two")).rejects.toThrow("Internal");
+    });
     await vi.waitFor(() => {
-      expect(heard).toMatchObject([[{ says: "one" }]]);
+      expect(heard).toMatchObject([[[{ says: "one" }]]]);
     }, 3_000);
   });
 

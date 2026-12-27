@@ -58,8 +58,11 @@
           #title {
             max-width: 100%;
           }
-          #title[aria-disabled="true"] {
+          /* Whoever may only look reads it, and has nothing to press there. */
+          #title:disabled {
+            background: none;
             color: inherit;
+            cursor: default;
           }
           /* Whoever reads this has to read all of it, so only the title gets shorter. */
           #only {
