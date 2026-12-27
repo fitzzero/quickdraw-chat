@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node scripts/build.ts --watch",
     "bundle": "node scripts/build.ts",
+    "served": "node scripts/served.ts",
     "ui:update": "node scripts/update-ui.ts && bun run --cwd ../.. typecheck && bun run --cwd ../api test:int board && bun run --cwd ../.. test:browser tests/lab.spec.ts tests/board.spec.ts",
     "lint": "oxlint --type-aware -c ../../.oxlintrc.json .",
     "lint:fix": "oxlint --type-aware --fix -c ../../.oxlintrc.json .",
