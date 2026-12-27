@@ -81,7 +81,7 @@ for (const [page, [script, file]] of Object.entries(PAGES)) {
     if (weight > 20)
       throw new Error(`${address} weighs ${weight.toFixed(1)} KB, and 20 is the most`);
     // For whoever has chosen the other look
-    await load(`${web}/experimental/first/${file}.glass.css`, "css");
+    await load(`${web}/experimental/first/${file}.glass.0.css`, "css");
   }
   if (![...scripts.values()].some((text) => text.includes(api))) {
     throw new Error(`${address} was made for another API than ${api}`);

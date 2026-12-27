@@ -15,11 +15,14 @@ export interface Written {
   readonly body: string;
   /** Its style sheets in the usual look and ink. */
   readonly head: string;
+  /** The windows that have the same sheets, as media queries. */
+  readonly windows: readonly string[];
   /** The same in every other look, by its name. Only whoever has chosen one asks for it. */
   readonly others: Readonly<Record<string, Other>>;
 }
 interface Other {
-  readonly rules: string;
+  /** For each of the `windows`. */
+  readonly rules: readonly string[];
   /** The color of the bar that a phone's browser has, by day and at night. */
   readonly bars: readonly [day: string, night: string];
 }
@@ -36,12 +39,9 @@ const sheetsIn = (head: string): readonly Sheet[] =>
   [...head.matchAll(SHEET)].map(({ groups: { about = "", media = "", rules = "" } = {} }) => ({
     ...{ about, media, rules },
   }));
-/** The media query for one of them that only holds in these windows. */
-function mediaIn(windows: string, { media }: Sheet): string {
-  if (media === "") return windows;
-  const isNight = media === "(prefers-color-scheme:dark)";
-  return `${windows} and (prefers-color-scheme:${isNight ? "dark" : "light"})`;
-}
+/** By day or at night, or both. quickdraw-ui says "not at night" for the day, which can't stand behind an "and". */
+const sideOf = ({ media }: Sheet): string =>
+  media === "" || media === "(prefers-color-scheme:dark)" ? media : "(prefers-color-scheme:light)";
 
 /** A page in all looks, for one window. */
 interface Shown {
@@ -92,13 +92,10 @@ function runsOf(all: readonly string[]) {
 async function pageAt(address: string): Promise<Written> {
   const { file = "", title = "" } = OURS[address] ?? {};
   const all = await Promise.all(WINDOWS.map((window) => shownIn(address, window)));
-  /** Its sheets in this look, and in which windows each of them holds. */
+  const runs = runsOf(all.map(({ heads }) => heads.join("\n")));
+  /** Its sheets in this look, in each of the windows. */
   const sheets = (look: number) =>
-    runsOf(all.map(({ heads }) => heads[look] ?? "")).flatMap(({ says, media: windows }) =>
-      sheetsIn(says).map((sheet) => ({
-        ...{ ...sheet, windows, is: sheet.media, media: mediaIn(windows, sheet) },
-      })),
-    );
+    runs.map(({ first, media }) => ({ media, all: sheetsIn(all[first]?.heads[look] ?? "") }));
   const bodies = runsOf(all.map(({ body }) => body));
   const shows = bodies.map(
     ({ media }, k) => `@media ${media}{[data-for="${String(k)}"]{display:block}}`,
@@ -114,15 +111,20 @@ async function pageAt(address: string): Promise<Written> {
     head: [
       `<style id="windows">[data-for]{display:none}${shows.join("")}</style>`,
       // `data-in` says in which windows it holds, and `data-media` what it is besides
-      ...sheets(0).map(
-        ({ about, windows, is, media, rules }) =>
-          `<style ${about} data-in="${windows}" data-media="${is}" media="${media}">${rules}</style>`,
+      ...sheets(0).flatMap(({ media, all: some }) =>
+        some.map((sheet) => {
+          const holds = [media, sideOf(sheet)].filter(Boolean).join(" and ");
+          return `<style ${sheet.about} data-in="${media}" data-media="${sheet.media}" media="${holds}">${sheet.rules}</style>`;
+        }),
       ),
     ].join("\n"),
+    windows: runs.map(({ media }) => media),
     others: Object.fromEntries(
       EVERY_LOOK.slice(1).map(({ name, bars }, k) => {
-        const rules = sheets(k + 1).map((sheet) => `@media ${sheet.media}{${sheet.rules}}`);
-        return [name, { bars, rules: rules.join("\n") }];
+        const rules = sheets(k + 1).map(({ all: some }) =>
+          some.map((sheet) => `@media ${sideOf(sheet) || "all"}{${sheet.rules}}`).join("\n"),
+        );
+        return [name, { bars, rules }];
       }),
     ),
   };

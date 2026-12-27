@@ -48,7 +48,7 @@ function scriptsFor(sources: readonly string[], { out, metafile }: Made): readon
 }
 
 /** For whoever has chosen another look or ink: its style sheets in the place of the usual ones, and the color of a phone's bar. */
-function inLook({ file, others }: Written, version: string): string {
+function inLook({ file, windows, others }: Written, version: string): string {
   const bars = Object.fromEntries(Object.entries(others).map(([name, one]) => [name, one.bars]));
   return `<script>
       {
@@ -58,7 +58,8 @@ function inLook({ file, others }: Written, version: string): string {
         if (bars) {
           document.querySelectorAll("meta[name=theme-color]").forEach((bar, k) => (bar.content = bars[k]));
           for (const sheet of document.querySelectorAll("style[data-qd]")) sheet.remove();
-          const href = \`${HERE}/first/${file}.\${name}.css?${version}\`;
+          const window = ${JSON.stringify(windows)}.findIndex((one) => matchMedia(one).matches);
+          const href = \`${HERE}/first/${file}.\${name}.\${window}.css?${version}\`;
           document.write(\`<link id="look" rel="stylesheet" onerror="comeAgain()" href="\${href}" />\`);
         }
       }
@@ -130,7 +131,9 @@ export async function writePages(made: Made): Promise<void> {
     }
     writeFileSync(`${out}/${page.file}.html`, html);
     for (const [name, { rules }] of Object.entries(page.others)) {
-      writeFileSync(`${out}/first/${page.file}.${name}.css`, rules);
+      for (const [window, some] of rules.entries()) {
+        writeFileSync(`${out}/first/${page.file}.${name}.${String(window)}.css`, some);
+      }
     }
   }
 }
