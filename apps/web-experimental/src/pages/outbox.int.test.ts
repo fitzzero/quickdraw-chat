@@ -129,6 +129,35 @@ it("doesn't say that a message wasn't sent once it's there", async () => {
   expect(await testPrisma.message.findMany({ where: { chatId: id } })).toHaveLength(1);
 });
 
+it("lets the next one go when the list has a message before the server says that it went wrong", async () => {
+  const { connection, page } = await together();
+  const late: (() => void)[] = [];
+  between((asked) => {
+    if (!calls(asked, "postMessage")) {
+      asked.pass();
+      return;
+    }
+    asked.pass(() => {
+      late.push(() => {
+        asked.answer(NO("TIMEOUT"));
+      });
+    });
+  });
+  connection.open();
+  await says(page);
+  page.outbox.send("I do");
+  await says(page, "Ada: I do");
+  expect(page.now()).toMatchObject({ coming: [], isSending: true });
+  await vi.waitFor(() => {
+    expect(late).toHaveLength(1);
+  });
+  late[0]?.();
+  await vi.waitFor(() => {
+    expect(page.now().isSending).toBeUndefined();
+  });
+  expect(page.now()).toMatchObject({ coming: [], refused: [] });
+});
+
 /** Every message that somebody sends waits here until the test lets it go on. */
 function hold() {
   const held: ((code?: string) => void)[] = [];

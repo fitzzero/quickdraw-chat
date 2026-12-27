@@ -90,7 +90,7 @@ export class Outbox {
       // The server has it, and the list still hasn't. Maybe somebody has deleted it already
       if (this.coming.includes(item)) await this.reader?.refresh().catch(() => undefined);
     } else this.refused = [...this.refused, { id, words, error }];
-    if (!this.coming.includes(item)) return;
+    // Also when the list has it by now, or the next one would wait for good
     this.coming = this.coming.filter((one) => one !== item);
     this.reader?.tell();
   }
