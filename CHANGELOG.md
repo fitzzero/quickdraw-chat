@@ -12,6 +12,11 @@ No migration. It's only for an app that kept the experimental one.
 - **A page that's only for whoever is signed in** says so to everybody else, and leads to the sign-in
   and back. When a session ends elsewhere, that takes the place of the page at once.
 
+### Changed
+
+- **Both menus of its frame open at their buttons,** with a new quickdraw-ui. And what is a page's
+  own is its `<main>`, so the standard app's tests of the list run against this one, too.
+
 ## The home page of the experimental app (2026-12-27)
 
 No migration. It's only for an app that kept the experimental one.

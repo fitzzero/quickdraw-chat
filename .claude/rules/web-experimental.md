@@ -102,6 +102,11 @@ standard one in `apps/web`. Both have the same server, session and live data.
   `looks.spec.ts` compares the place of everything on a page. A page says its own sizes, and
   then its colors for each look, in one file (`scores-look.ts`). The compiler knows the
   addresses in there.
+- **A box called `Main` is the page's `<main>`,** on a desk and on a phone. So every page has one
+  that is always there, and has its states inside of it.
+- **A menu stands at its button** (`above` and `below` in `frame-drawing.ts`), and so it does on
+  every page that borrows both of them. On a phone, what is about oneself opens at a button in the
+  sidebar, so that stays open meanwhile (`onPhone`).
 - **A page that's only for whoever is signed in** says `isPrivate` in the table of addresses, and
   knows nothing else about it. `pages-page.ts` shows another page in its place to everybody else
   (`SIGNED_OUT`), and changes them when a session begins or ends.

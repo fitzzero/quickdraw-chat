@@ -34,7 +34,8 @@ test("two Enters make one chat, and the dialog begins anew the next time", async
   await page.getByRole("button", { name: "New Chat" }).click();
   await expect(page.getByRole("textbox", { name: "Chat Title" })).toBeFocused();
   await page.keyboard.type("Weekend");
-  for (const key of ["Enter", "Enter"]) await page.keyboard.press(key);
+  // The second one comes before the server has answered the first
+  await Promise.all([page.keyboard.press("Enter"), page.keyboard.press("Enter")]);
   await expect(page.getByText("This page isn't here yet.")).toBeVisible();
   await menu(page, "Chats");
   await expect(main(page).getByRole("link", { name: "Weekend" })).toHaveCount(1);
