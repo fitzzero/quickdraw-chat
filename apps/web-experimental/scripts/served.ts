@@ -10,7 +10,7 @@ const [web = "http://localhost:3000", api = "http://localhost:4000"] = argv.slic
 
 /** Each page's address, and the script that it has to bring along. */
 const PAGES = {
-  "": "app.js",
+  "": "pages.js",
   "/anywhere": "pages.js",
   "/board": "boards.js",
   "/board/any": "board.js",

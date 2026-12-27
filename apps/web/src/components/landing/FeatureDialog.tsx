@@ -12,10 +12,9 @@ import {
 import GitHubIcon from "@mui/icons-material/GitHub";
 import type { SvgIconComponent } from "@mui/icons-material";
 import { useTranslations } from "next-intl";
-import { GITHUB_URL } from "../../lib/site";
 import { CodeBlock } from "./CodeBlock";
 import { TerminalFrame } from "./TerminalFrame";
-import type { FeatureSnippet } from "./featureSnippets";
+import { type FeatureSnippet, sourceUrl } from "./featureSnippets";
 
 interface FeatureDialogProps {
   /** Feature key (e.g. "featRealtime") — resolves title/detail copy. */
@@ -24,11 +23,6 @@ interface FeatureDialogProps {
   accent?: string;
   snippet?: FeatureSnippet;
   onClose: () => void;
-}
-
-function sourceUrl(snippet: FeatureSnippet): string {
-  const base = `${GITHUB_URL}/blob/main/${snippet.path}`;
-  return snippet.lines ? `${base}#L${snippet.lines[0]}-L${snippet.lines[1]}` : base;
 }
 
 /**

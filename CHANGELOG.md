@@ -1,5 +1,23 @@
 # Changelog
 
+## The home page of the experimental app (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **`/experimental` is the starter's home page, drawn by quickdraw-ui,** in both looks: what it is,
+  what one gets, with the real code behind each card, and how one begins. Its words, its code and
+  its commands come from the standard app's files, so a fork changes them once.
+- **The menu leads to the boards and to the lab,** which only this app has.
+
+### Changed
+
+- **The old page with its canvas is gone,** and so are `index.html`, `main.ts`, `home.ts` and
+  `live.ts`. All pages of the app have one HTML now (`pages.html`).
+- **The standard landing page keeps its plain parts in files without React** (`content.ts`,
+  `tokens.ts` in `components/landing`), because both apps read them.
+
 ## One signs in on a page of the experimental app's own (2026-12-27)
 
 No migration. It's only for an app that kept the experimental one.

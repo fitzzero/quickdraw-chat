@@ -11,18 +11,8 @@ import SportsEsportsIcon from "@mui/icons-material/SportsEsports";
 // ── quickdraw-game:end ──
 import { useTranslations } from "next-intl";
 import { GITHUB_URL } from "../../lib/site";
+import { STACK_CHIPS } from "./content";
 import { SnakeTrailsCanvas } from "./SnakeTrailsCanvas";
-
-const STACK_CHIPS = [
-  "Bun",
-  "Next.js",
-  "MUI",
-  "Socket.IO",
-  "Prisma",
-  // ── quickdraw-game:start ──
-  "PixiJS",
-  // ── quickdraw-game:end ──
-];
 
 const fadeInUp = keyframes`
   from { opacity: 0; transform: translateY(18px); }
