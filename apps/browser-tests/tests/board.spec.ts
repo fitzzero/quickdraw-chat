@@ -1,7 +1,11 @@
 import type { Page } from "playwright/test";
+import { STANDARD } from "../apps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app has boards");
+
+/** What stands there instead of a board that nobody has shared with this person. */
+const CLOSED = "This board isn't shared with you, or there's none here.";
 
 /** Draws a new page, and gives it a name. */
 async function drawPage(page: Page, name: string): Promise<void> {
@@ -161,12 +165,12 @@ test.describe("who may see a board", () => {
     const page = await open("user", `/board/${id}`);
     await expect(page.getByRole("heading", { name: "Shop" })).toBeVisible();
     await api.as(demo.adminId).boardService.unshare({ id, userId: demo.userId });
-    const words = page.getByText("There's no board here, or nobody has shared it with you.");
+    const words = page.getByText(CLOSED);
     await expect(words).toBeVisible();
     await expect(page.getByRole("toolbar")).toHaveCount(0);
     await page.reload();
     await expect(words).toBeVisible();
-    await page.getByRole("button", { name: "Your boards" }).click();
+    await page.getByRole("link", { name: "Boards" }).click();
     await expect(page).toHaveURL(addressOf(app, "/board"));
   });
 
@@ -180,6 +184,79 @@ test.describe("who may see a board", () => {
     await page.getByRole("link", { name: "Demo User" }).click();
     await expect(page.getByRole("heading", { name: "Shop" })).toBeVisible();
   });
+});
+
+test("nothing of a board stays on a page whose session has ended", async ({ open, rows }) => {
+  const board = `/board/${await rows.board("Shop", { user: "Admin" })}`;
+  const [here, asleep, list] = [
+    await open("user", board),
+    await open("user", board),
+    await open("user", "/board"),
+  ];
+  for (const page of [here, asleep]) await expect(page).toHaveTitle("Shop");
+  await expect(list.getByRole("link", { name: /^Shop/ })).toBeVisible();
+  await here.getByRole("button", { name: "Share" }).click();
+  await expect(here.getByRole("dialog", { name: "Share" }).getByText("Demo Admin")).toBeVisible();
+
+  await asleep.context().setOffline(true);
+  const account = await open("user", "/board");
+  await account.goto(addressOf(STANDARD, "/account"));
+  await account.getByRole("button", { name: "Sign Out All Devices" }).click();
+  await account.getByRole("dialog").getByRole("button", { name: "Sign Out All Devices" }).click();
+  /** Not even hidden: some tools read that, too. */
+  const forgets = async (page: Page) => {
+    await expect(page.getByText("You are signed out.")).toBeVisible({ timeout: 15_000 });
+    for (const words of ["Shop", "Demo Admin"]) await expect(page.getByText(words)).toHaveCount(0);
+    await expect(page.getByRole("toolbar")).toHaveCount(0);
+    await expect(page).not.toHaveTitle("Shop");
+  };
+  await forgets(here);
+  await forgets(list);
+  await asleep.context().setOffline(false);
+  await forgets(asleep);
+});
+
+test("somebody is let in by name, and their page opens and closes by itself", async ({
+  app,
+  open,
+  rows,
+}) => {
+  const address = `/board/${await rows.board("Shop", {})}`;
+  const [host, guest] = [await open("admin", address), await open("user", address)];
+  await expect(guest.getByText(CLOSED)).toBeVisible();
+  const opens = host.getByRole("button", { name: "Share" });
+  await opens.click();
+  const panel = host.getByRole("dialog", { name: "Share" });
+  await expect(panel.getByText("Owner")).toBeVisible();
+  await expect(panel.getByRole("listitem")).toHaveCount(1);
+  const name = panel.getByRole("textbox", { name: "Name" });
+  await name.fill("Demo");
+  await host.keyboard.press("Enter");
+  await expect(panel.getByText("Nobody here is called “Demo”.")).toBeVisible();
+  await name.fill("Demo user");
+  await panel.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(name).toHaveValue("");
+
+  await expect(guest.getByRole("heading", { name: "Shop" })).toBeVisible();
+  await expect(guest.getByRole("button", { name: "Share" })).toBeHidden();
+  await drawPage(guest, "Home");
+  await panel.getByRole("button", { name: "Draws" }).click();
+  await expect(guest.getByText("Only to look at")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Only looks" })).toBeVisible();
+  await panel.getByRole("button", { name: "Take Demo User off this board" }).click();
+  await expect(guest.getByText(CLOSED)).toBeVisible();
+  await expect(guest.getByRole("toolbar")).toHaveCount(0);
+  await expect(panel.getByRole("listitem")).toHaveCount(1);
+
+  await host.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await panel.getByRole("button", { name: "Copy the address" }).click();
+  await expect(panel.getByRole("button", { name: "Copied" })).toBeVisible();
+  await name.click();
+  await host.keyboard.press("ControlOrMeta+V");
+  await expect(name).toHaveValue(addressOf(app, address));
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(opens).toBeFocused();
+  await hasInTheMiddle(host, "Home");
 });
 
 test("a key for an agent on another machine: made once, used, and taken back", async ({

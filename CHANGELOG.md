@@ -1,5 +1,32 @@
 # Changelog
 
+## Share a board by name (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **"Share" at the corner of a board says who may come here,** and whether they draw or
+  only look. A press changes that, and a cross takes somebody off. One adds somebody by
+  their name, with or without its capital letters. Only the owner sees it, and whoever has
+  Admin on the board. "Copy the address" is there, too.
+- **A page opens by itself** as soon as somebody shares its board, and it closes when they
+  take that back.
+
+### Changed
+
+- **Sharing a board only adds people** (`share` and `shareByName`). Whoever is on it at
+  another level stays as they are, and `setLevel` changes that. So nobody makes an admin
+  less by typing their name.
+
+### Fixed
+
+- **Once a session has ended, nothing of a board stays on the page.** Whoever had signed
+  out everywhere still had the whole drawing on an open page, behind the words "You are
+  signed out."
+- **An agent on this machine takes its own key,** and not the newest one. That could be
+  one that its person had made for another machine.
+
 ## An agent draws at a test site (2026-12-26)
 
 One migration adds the table `board_keys`. It's only for an app that kept the

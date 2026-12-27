@@ -5,18 +5,23 @@ import { bones } from "@fitzzero/quickdraw-ui/skin";
 import { type Board, openBoard } from "@fitzzero/quickdraw-ui/web/board";
 import { HERE, connect, find, reload, signIn } from "../app";
 import { offerAgents } from "./agents";
-import { type Seen, openOne } from "./board";
+import { type OneBoard, type Seen, openOne } from "./board";
+import { type AtDoor, waitAt } from "./door";
+import { offerShare } from "./share";
 import { titleOf } from "./title";
 
 /** What stands there instead of a board, and what one can do then. */
 const WORDS: Readonly<
-  Record<Exclude<Seen["is"], "there">, readonly [says: string, button?: string, press?: () => void]>
+  Record<
+    Exclude<Seen["is"], "there" | "not here" | "somebody else"> | AtDoor,
+    readonly [says: string, button?: string, press?: () => void]
+  >
 > = {
   connecting: ["Connecting…"],
   "signed out": ["You are signed out.", "Sign in", signIn],
   failed: ["This board didn't load.", "Try again", reload],
-  "not here": [
-    "There's no board here, or nobody has shared it with you.",
+  closed: [
+    "This board isn't shared with you, or there's none here.",
     "Your boards",
     () => {
       location.assign(`${HERE}/board`);
@@ -29,39 +34,69 @@ const next = find("#instead button", HTMLButtonElement);
 
 const connection = connect();
 const id = decodeURIComponent(location.pathname.split("/").at(-1) ?? "");
-const one = openOne(connection, id, tell);
-const title = titleOf(one.rename);
+/** What this page has at the board, for as long as it's there. */
+let there: { readonly one: OneBoard; readonly board: Board } | undefined;
+const title = titleOf(async (name) => {
+  await there?.one.rename(name);
+});
+const share = offerShare(connection, id);
+const agents = offerAgents(connection);
 /** The way back and the title lie there, and the board's own things come below them. */
 const { bottom } = find("header", HTMLElement).getBoundingClientRect();
-let board: Board | undefined = openBoard(find("#board", HTMLElement), {
-  wire: one.wire,
-  skin: bones,
-  cover: { top: Math.ceil(bottom) },
-});
-offerAgents(connection);
+come();
 connection.open();
+
+/** Comes to the board: at first, and again when somebody lets this person in. */
+function come(): void {
+  const one = openOne(connection, id, tell);
+  const board = openBoard(find("#board", HTMLElement), {
+    wire: one.wire,
+    skin: bones,
+    cover: { top: Math.ceil(bottom) },
+  });
+  there = { one, board };
+}
 
 function tell(seen: Seen): void {
   const isThere = seen.is === "there";
   instead.hidden = isThere;
+  share(isThere && seen.canShare);
   if (isThere) {
     document.body.classList.add("there");
     title.show(seen.title, seen.canDraw);
     return;
   }
-  const [says, button = "", press = null] = WORDS[seen.is];
+  if (seen.is === "connecting" || seen.is === "failed") {
+    say(seen.is);
+    return;
+  }
+  leave();
+  if (seen.is === "not here") {
+    waitAt(connection, id, { onOpen: come, show: say });
+    return;
+  }
+  agents.close();
+  if (seen.is === "somebody else") reload();
+  else say(seen.is);
+}
+
+/** Nothing of the board stays on this page. What was drawn here and hasn't arrived is lost. */
+function leave(): void {
+  document.body.classList.remove("there");
+  title.hide();
+  there?.board.close();
+  there?.one.close();
+  there = undefined;
+}
+
+function say(what: keyof typeof WORDS): void {
+  const [says, button = "", press = null] = WORDS[what];
   [words.textContent, next.textContent] = [says, button];
   next.hidden = button === "";
   next.onclick = press;
-  if (seen.is === "not here") {
-    document.body.classList.remove("there");
-    title.hide();
-    board?.close();
-    board = undefined;
-  }
 }
 
 // What was drawn without a connection is only on this page
 window.addEventListener("beforeunload", (event) => {
-  if (one.wire.hasUnsent) event.preventDefault();
+  if (there?.one.wire.hasUnsent === true) event.preventDefault();
 });

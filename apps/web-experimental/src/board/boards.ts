@@ -10,12 +10,12 @@ import {
   holdEntity,
   liveStoreOf,
 } from "@fitzzero/quickdraw-core/client/core";
-import { boardContract, userContract } from "@project/shared";
+import { boardContract } from "@project/shared";
 import { sessionOf } from "../session";
+import { People } from "./people";
 import { ago, companyOf } from "./words";
 
 type Board = EntityOf<typeof boardContract>;
-type User = EntityOf<typeof userContract>;
 
 /** A board in the list. It stays the same object as long as it says the same. */
 export interface Row {
@@ -49,7 +49,7 @@ export class Boards {
   /** each of those live, */
   private readonly live = new Map<string, Holding<EntitySnapshot<Board>>>();
   /** the people on them, */
-  private readonly people = new Map<string, Holding<EntitySnapshot<User>>>();
+  private readonly people: People;
   /** and what the list said about each the last time. */
   private readonly rows = new Map<string, Row>();
   private limit = STEP;
@@ -63,6 +63,9 @@ export class Boards {
 
   constructor(private readonly connection: QuickdrawConnection) {
     this.store = liveStoreOf(connection);
+    this.people = new People(this.store, () => {
+      this.tell();
+    });
   }
 
   /** `show` hears what the list has to say, now and whenever that changes. Answers with how to stop. */
@@ -166,8 +169,7 @@ export class Boards {
   private forget(): void {
     this.asked += 1;
     this.hold([]);
-    for (const person of this.people.values()) person.release();
-    this.people.clear();
+    this.people.release();
     [this.listed, this.isWhole, this.hasFailed] = [undefined, false, false];
   }
 
@@ -184,16 +186,16 @@ export class Boards {
       .map((board) => this.live.get(board.id)?.current().data ?? board)
       .sort((one, other) => (one.updatedAt < other.updatedAt ? 1 : -1))
       .map((board) => this.rowOf(board, now));
-    this.isWhole ||= [...this.people.values()].every((person) => !person.current().isLoading);
+    this.isWhole ||= this.people.haveCome;
     return this.isWhole ? { is: "there", rows, hasMore: this.hasMore } : { is: "connecting" };
   }
 
   private rowOf({ id, title, ownerId, acl, updatedAt }: Board, now: number): Row {
     const others = (acl ?? []).map(({ userId }) => userId).filter((one) => one !== this.userId);
     const named = others.length > NAMED ? others.slice(0, NAMED - 1) : others;
-    const names = named.map((one) => this.nameOf(one));
+    const names = named.map((one) => this.people.nameOf(one));
     if (named.length < others.length) names.push(`${others.length - named.length} more`);
-    const owner = ownerId === this.userId ? undefined : this.nameOf(ownerId);
+    const owner = ownerId === this.userId ? undefined : this.people.nameOf(ownerId);
     const company = companyOf(owner, names);
     const about = `${company}${company === "" ? "" : " · "}${ago(Date.parse(updatedAt), now)}`;
     const before = this.rows.get(id);
@@ -201,12 +203,5 @@ export class Boards {
     const row = { id, title, about };
     this.rows.set(id, row);
     return row;
-  }
-
-  private nameOf(id: string): string {
-    const person =
-      this.people.get(id) ?? holdEntity(this.store, { contract: userContract, id }, this.tell);
-    this.people.set(id, person);
-    return person.current().data?.name ?? "Someone";
   }
 }

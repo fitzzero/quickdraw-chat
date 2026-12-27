@@ -15,9 +15,17 @@ import { sessionOf } from "../session";
 /** What the page has to say right now. */
 export type Seen =
   | { readonly is: "connecting" | "signed out" | "failed" }
+  /** Another person has signed in since. What is on this page was the first one's. */
+  | { readonly is: "somebody else" }
   /** There's no such board, or this person may not see it, or not any more. */
   | { readonly is: "not here" }
-  | { readonly is: "there"; readonly title: string; readonly canDraw: boolean };
+  | {
+      readonly is: "there";
+      readonly title: string;
+      readonly canDraw: boolean;
+      /** Whether this person may let others in. */
+      readonly canShare: boolean;
+    };
 
 export interface OneBoard {
   /** The board's line to the server, for quickdraw-ui. */
@@ -33,6 +41,7 @@ export function openOne(
   show: (seen: Seen) => void,
 ): OneBoard {
   const store = liveStoreOf(connection);
+  let who: string | undefined;
   let isRefused = false;
   /** Undefined until the whole board has come for the first time. A break after that is the board's to tell. */
   let canDraw: boolean | undefined;
@@ -52,11 +61,16 @@ export function openOne(
   function seen(): Seen {
     const session = sessionOf(connection.getState());
     if (session.is !== "signed in") return session;
+    who ??= session.userId;
+    if (who !== session.userId) return { is: "somebody else" };
     if (isRefused) return { is: "not here" };
     const { data, isLoading } = row.current();
     if (canDraw === undefined || isLoading) return { is: "connecting" };
+    const { userId } = session;
+    const mine = data?.acl?.find((one) => one.userId === userId);
+    const canShare = data?.ownerId === userId || mine?.level === "Admin";
     // Without its title, a board is still a board
-    return { is: "there", title: data?.title ?? "Board", canDraw };
+    return { is: "there", title: data?.title ?? "Board", canDraw, canShare };
   }
 
   const ends = [

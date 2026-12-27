@@ -65,6 +65,8 @@ export function titleOf(rename: (title: string) => Promise<void>): Title {
     },
     hide: () => {
       [heading.hidden, field.hidden, only.hidden] = [true, true, true];
+      // it's nobody's business any more, also in the browser's tab
+      [button.textContent, field.value, document.title] = ["", "", "Board"];
     },
   };
 }

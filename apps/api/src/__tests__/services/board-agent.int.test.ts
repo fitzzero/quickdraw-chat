@@ -331,6 +331,18 @@ describe("a key that somebody makes for another machine", () => {
     expect((await keysOf(ben)).keys).toEqual([]);
   });
 
+  it("stays apart from the one that an agent on this machine makes by itself", async () => {
+    const { ada } = await shop();
+    await makes(ada, "My other PC");
+    for (const session of [agentOf(ada), agentOf(ada)]) await session("board_read", {});
+    const { keys } = await keysOf(ada);
+    // one of its own, which it takes again, and the other one was never used
+    expect(keys.map(({ name, lastUsedAt }) => [name, lastUsedAt])).toEqual([
+      [null, null],
+      ["My other PC", null],
+    ]);
+  });
+
   it("is one of five at most", async () => {
     const { ada, ben } = await shop();
     for (let k = 1; k <= 5; k++) await makes(ada, `Machine ${String(k)}`);

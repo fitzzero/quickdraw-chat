@@ -81,7 +81,7 @@ header svg {
   stroke-linejoin: round;
 }
 
-#agents {
+:is(#share, #agents) {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -203,14 +203,14 @@ body.there #instead {
 /* a finger needs more room, and a phone has none for words that a sign can say */
 @media (max-width: 760px) {
   header a,
-  #agents {
+  :is(#share, #agents) {
     justify-content: center;
     width: 44px;
     height: 44px;
     padding: 0;
   }
 
-  #agents span {
+  :is(#share, #agents) span {
     display: none;
   }
 }

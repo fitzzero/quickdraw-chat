@@ -3,7 +3,11 @@
 // count: nothing that was drawn gets lost, nobody sees or changes more than
 // they may, and a stroke stays cheap.
 
-import type { CallReply, StreamSubscribeReply } from "@fitzzero/quickdraw-core";
+import {
+  type CallReply,
+  QuickdrawError,
+  type StreamSubscribeReply,
+} from "@fitzzero/quickdraw-core";
 import {
   describeAccessMatrix,
   emitWithAck,
@@ -67,6 +71,8 @@ async function shop() {
   await owner.share({ id, userId: cleo.id, level: "Read" });
   return { id, ada: ada.id, ben: ben.id, cleo: cleo.id, owner };
 }
+
+const codeOf = (error: unknown): unknown => (error instanceof QuickdrawError ? error.code : error);
 
 /** A page at a board, and the line it hangs on. */
 async function open(id: string, userId: string, name: string) {
@@ -744,6 +750,11 @@ describe("who may do what on a board", () => {
           allow: ["owner", "admin"],
         },
         {
+          method: "shareByName",
+          input: { id, name: "Ben", level: "Moderate" },
+          allow: ["owner", "admin"],
+        },
+        {
           method: "setLevel",
           input: { id, userId: cleo, level: "Read" },
           allow: ["owner", "admin"],
@@ -974,6 +985,81 @@ describe("who may do what on a board", () => {
     expect(said).toContain("Shop");
     // no number: an id or a time can have any of them
     for (const word of ["drawing", "beside", "screen"]) expect(said).not.toContain(word);
+  });
+});
+
+describe("sharing a board by somebody's name", () => {
+  it("finds them, also without their capital letters", async () => {
+    const { id, ben, cleo, owner } = await shop();
+    const { id: dan } = await createTestUser({ name: "Dan O'Neil_1" });
+    const shares = async (name: string) =>
+      (await owner.shareByName({ id, name, level: "Read" })).map(({ userId }) => userId);
+    expect(await shares("dan o'neil_1")).toEqual([ben, cleo, dan]);
+    expect((await app.as(user(dan)).boardService.get({ id })).title).toBe("Shop");
+  });
+
+  it("never changes somebody who is on it already", async () => {
+    const { id, ben, owner } = await shop();
+    const before = await owner.listShares({ id });
+    for (const share of [
+      () => owner.shareByName({ id, name: "Ben", level: "Read" }),
+      () => owner.share({ id, userId: ben, level: "Admin" }),
+    ]) {
+      await expect(share()).rejects.toThrow("They are on this board already");
+    }
+    // at the same level it's no news
+    await owner.shareByName({ id, name: "Ben", level: "Moderate" });
+    expect(await owner.listShares({ id })).toEqual(before);
+    await owner.setLevel({ id, userId: ben, level: "Read" });
+    expect(await owner.listShares({ id })).toContainEqual({ userId: ben, level: "Read" });
+  });
+
+  it("finds nobody else than they mean", async () => {
+    const { id, owner, ben, cleo } = await shop();
+    const [one, two, dan] = [
+      await createTestUser({ name: "Eva" }),
+      await createTestUser({ name: "EVA" }),
+      await createTestUser({ name: "Dan" }),
+    ];
+    const finds = async (who: { name?: string; email?: string }) => {
+      const before = await owner.listShares({ id });
+      try {
+        const after = await owner.shareByName({ id, ...who, level: "Read" });
+        return after.slice(before.length).map(({ userId }) => userId);
+      } catch (error) {
+        return codeOf(error);
+      }
+    };
+    // these are no patterns, and no address tells whether somebody is here
+    for (const name of ["D%", "D_n", "%", String.raw`D\an`, " Dan"]) {
+      expect([name, await finds({ name })]).toEqual([name, "NOT_FOUND"]);
+    }
+    expect(await finds({ email: dan.email })).toBe("NOT_FOUND");
+    // it could be either of the two, unless somebody writes it as they do
+    expect(await finds({ name: "eva" })).toBe("NOT_FOUND");
+    expect(await finds({ name: "EVA" })).toEqual([two.id]);
+    expect(await finds({ name: "Eva" })).toEqual([one.id]);
+    expect((await owner.listShares({ id })).slice(0, 2).map(({ userId }) => userId)).toEqual([
+      ben,
+      cleo,
+    ]);
+  });
+
+  it("tells them when it's their own", async () => {
+    const { id, ada, cleo, owner } = await shop();
+    await expect(owner.shareByName({ id, name: "ada", level: "Read" })).rejects.toThrow(
+      "That's you",
+    );
+    // also somebody who may share it, and would lose that
+    await owner.setLevel({ id, userId: cleo, level: "Admin" });
+    const other = app.as(user(cleo)).boardService;
+    await expect(other.shareByName({ id, name: "Cleo", level: "Read" })).rejects.toThrow(
+      "That's you",
+    );
+    // and the board stays its owner's
+    const code = await other.shareByName({ id, name: "Ada", level: "Read" }).catch(codeOf);
+    expect(code).toBe("CONFLICT");
+    expect((await owner.get({ id })).ownerId).toBe(ada);
   });
 });
 
