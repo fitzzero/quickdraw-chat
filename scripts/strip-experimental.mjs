@@ -61,7 +61,7 @@ for (const path of [
   "apps/api/src/__tests__/utils/line.ts",
   "docs/api/boardService.md",
   // safe: a fork starts on a fresh database
-  ...globSync("packages/db/prisma/migrations/*_boards"),
+  ...globSync("packages/db/prisma/migrations/*_board{s,_keys}"),
 ]) {
   rmSync(path, { recursive: true, force: true });
   console.log(`  deleted ${path}`);
@@ -160,6 +160,7 @@ const WORDS = [
   "board-agent",
   "board-wire",
   "boardTools",
+  "BOARD_KEY",
 ];
 // A changelog is a historical record, docs/template-chassis.md is about the
 // template itself, and the last two name the workspace and the boards until

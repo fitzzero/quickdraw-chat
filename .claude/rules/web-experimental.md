@@ -109,11 +109,14 @@ A board is a drawing that people and agents change together. Its pages are in
   `change`, `point`, `ask`, `answer` and `wait` over HTTP, with a key for boards
   (`auth.md`), and only agents may. The others see it for a minute after each call, and one
   person has five of them at a board at most.
-- **Each call says up to which stroke the agent knows the board** (`at`), and each
-  answer tells what the others have done since. Its lines and addresses are read on
-  the drawing as it was then. The server keeps none of that, so an answer that gets
-  lost loses nothing. The MCP server's tools (`apps/api/src/board-tools.ts`)
-  remember it, and bring the page about the language with the first answer.
+- **Each call says which drawing the agent knows** (`at`), and each answer tells what
+  the others have done since. Its lines and addresses are read on the drawing as it was
+  then. The server keeps none of that, so an answer that gets lost loses nothing. The
+  MCP server's tools (`apps/api/src/board-tools.ts`) remember it, and bring the page
+  about the language with the first answer.
+- **`at` is one word that only the server reads:** a stroke, and the run of the server
+  that it's from. After a crash a board can lack its last strokes, and then others get
+  their numbers. An agent that knew the lost ones is told to read the board again.
 - **`wait` answers when it's an agent's turn** (`listeners.ts`): a person has drawn or
   said something, and everybody has rested for 2.5 seconds. A hand that draws,
   carries or types isn't resting, until it hasn't moved for 30. Agents don't wake

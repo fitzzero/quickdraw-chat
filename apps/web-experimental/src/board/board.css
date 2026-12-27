@@ -81,6 +81,17 @@ header svg {
   stroke-linejoin: round;
 }
 
+#agents {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* Whoever isn't at the board has nothing to do with it here. */
+body:not(.there) #agents {
+  display: none;
+}
+
 /* A title that one knows takes no more of the board than this. */
 header div {
   max-width: calc(60vw - 52px);
@@ -189,10 +200,17 @@ body.there #instead {
     0 6px 22px #0000002e;
 }
 
-/* a finger needs more room */
+/* a finger needs more room, and a phone has none for words that a sign can say */
 @media (max-width: 760px) {
-  header a {
+  header a,
+  #agents {
+    justify-content: center;
     width: 44px;
     height: 44px;
+    padding: 0;
+  }
+
+  #agents span {
+    display: none;
   }
 }

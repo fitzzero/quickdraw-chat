@@ -181,3 +181,53 @@ test.describe("who may see a board", () => {
     await expect(page.getByRole("heading", { name: "Shop" })).toBeVisible();
   });
 });
+
+test("a key for an agent on another machine: made once, used, and taken back", async ({
+  api,
+  open,
+  rows,
+}) => {
+  const page = await open("user", `/board/${await rows.board("Shop", { user: "Moderate" })}`);
+  const opens = page.getByRole("button", { name: "Agents" });
+  await opens.click();
+  const keys = page.getByRole("dialog", { name: "Agents", exact: true });
+  await expect(keys.getByText("No agent has a key yet.")).toBeVisible();
+  const name = keys.getByRole("textbox", { name: "Where does it run?" });
+  await name.fill("My PC");
+  await page.keyboard.press("Enter");
+  await expect(keys.getByText("You see them only now.")).toBeVisible();
+  const lines = keys.getByText(/^BOARD_URL=http\S+\s+BOARD_KEY=board_\S+$/u);
+  const [, key = ""] = (await lines.textContent())?.split("BOARD_KEY=") ?? [];
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await keys.getByRole("button", { name: "Copy" }).click();
+  await expect(keys.getByRole("button", { name: "Copied" })).toBeVisible();
+  await keys.getByRole("button", { name: "Done" }).click();
+  await expect(lines).toBeHidden();
+  // both lines were copied, and the field takes the beginning of them
+  await name.click();
+  await page.keyboard.press("ControlOrMeta+V");
+  await expect(name).toHaveValue(/^BOARD_URL=http:\/\/localhost:4000 ?BOARD_KEY=board_/u);
+
+  const lists = async (): Promise<number> => {
+    const { status } = await fetch(
+      `http://127.0.0.1:${String(api.port)}/agents/boardService/list`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+        body: "{}",
+      },
+    );
+    return status;
+  };
+  expect(await lists()).toBe(200);
+  await keys.getByRole("button", { name: "Close" }).click();
+  await expect(keys).toBeHidden();
+  await opens.click();
+  await expect(keys.getByText("Last used: Just now")).toBeVisible();
+  await keys.getByRole("button", { name: "Take back" }).click();
+  await expect(keys.getByText("No agent has a key yet.")).toBeVisible();
+  expect(await lists()).toBe(401);
+  await page.keyboard.press("Escape");
+  await expect(keys).toBeHidden();
+  await expect(opens).toBeFocused();
+});

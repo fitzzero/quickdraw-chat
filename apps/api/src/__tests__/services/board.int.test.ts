@@ -681,6 +681,7 @@ describe("who may do what on a board", () => {
     const mayDraw = ["owner", "editor", "admin", "agent", "key"] as const;
     const mayLook = [...mayDraw, "reader"] as const;
     const everybody = [...mayLook, "stranger", "moderator"] as const;
+    const people = ["owner", "editor", "reader", "stranger", "admin", "moderator"] as const;
     const sent: Sent = { id: "s", page: "p", at: 0, changes: [] };
     /** What a method says that needs a page at the board, to whoever may call it. */
     const says = <Code extends string>(who: readonly (typeof everybody)[number][], code: Code) =>
@@ -707,6 +708,7 @@ describe("who may do what on a board", () => {
         { method: "enter", input: { id, page: "p" }, expect: says(mayLook, "VALIDATION") },
         { method: "stroke", input: { id, sent }, expect: says(mayDraw, "CONFLICT") },
         // these are for agents only
+        { method: "make", input: { title: "Mine" }, allow: ["agent", "key"] },
         { method: "read", input: { id, agent: "a" }, allow: ["agent", "key"] },
         { method: "wait", input: { id, agent: "a" }, allow: ["agent", "key"] },
         {
@@ -726,6 +728,14 @@ describe("who may do what on a board", () => {
           method: "answer",
           input: ({ name }) => ({ id, agent: name, answer: "Yes" }),
           allow: ["agent", "key"],
+        },
+        // and no agent makes itself another key
+        { method: "keys", input: {}, allow: people },
+        { method: "takeKeyBack", input: { key: "nobody's" }, allow: people },
+        {
+          method: "makeKey",
+          input: { name: "My PC" },
+          allow: people,
         },
         { method: "listShares", input: { id }, allow: mayLook },
         {
@@ -1042,7 +1052,7 @@ describe("what a board costs", () => {
     await start({ boards: { wait: 300 } });
     const { id, ada } = await shop();
     const { wait } = app.as(agent(ada)).boardService;
-    const { n: at } = await wait({ id, agent: "a" });
+    const { at } = await wait({ id, agent: "a" });
     await expectBudget(() => wait({ id, agent: "a", at }), { name: "a wait for nothing" });
   });
 

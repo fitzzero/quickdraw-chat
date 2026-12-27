@@ -125,6 +125,16 @@ describe("the API's boot checks", { timeout: 60_000 }, () => {
     );
   });
 
+  // ── quickdraw-experimental:start ──
+  it("refuses keys for boards under NODE_ENV production, its settings all there", () => {
+    const { status, output } = boot({ ...SETTINGS, NODE_ENV: "production", BOARD_KEYS: "on" });
+    expect(status).toBe(1);
+    expect(output).toContain(
+      "BOARD_KEYS=on lets agents in with a key, which only a test site may do: it needs NODE_ENV=development (NODE_ENV is production) — refusing to start",
+    );
+  });
+  // ── quickdraw-experimental:end ──
+
   it("refuses a default grant above Read under NODE_ENV production, its settings all there", () => {
     const { status, output } = boot({
       ...SETTINGS,

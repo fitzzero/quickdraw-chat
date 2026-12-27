@@ -1,7 +1,8 @@
 /**
  * The tools with which an agent draws on boards, together with whoever is there.
  * They call the API and don't write by themselves, because only the API has the
- * open boards, and so everybody at one hears of it at once.
+ * open boards, and so everybody at one hears of it at once. That's the API on this
+ * machine, or a test site for which a person has made a key.
  *
  * One process of the MCP server is one session of an agent. So what the agent
  * knows is kept here: each board up to which stroke, and whether it has got the
@@ -19,15 +20,35 @@ import { z } from "zod";
 import { AGENTS_PATH } from "./auth/board-keys.js";
 
 /** Where the boards are, and as whom. */
-interface BoardAccess {
+export interface BoardAccess {
   /** The API's address. */
   readonly api: () => string;
-  /** The web app's address, for the link to a new board. */
-  readonly web: () => string;
   /** The key for the person whom this agent works for. */
   readonly key: () => Promise<string>;
+  /** Whether that's an API on another machine, whose keys only a person can make. */
+  readonly isElsewhere?: boolean;
   /** Ends with the agent's session. */
   readonly session?: AbortSignal;
+}
+
+/**
+ * The boards at a test site, when somebody has put a key for them into the
+ * environment (BOARD_URL and BOARD_KEY), or else those on this machine.
+ */
+export function boardAccessFrom(
+  { BOARD_URL: url = "", BOARD_KEY: key = "" }: NodeJS.ProcessEnv,
+  here: Pick<BoardAccess, "api" | "key">,
+): Pick<BoardAccess, "api" | "key" | "isElsewhere"> {
+  if (url === "" && key === "") return here;
+  return {
+    isElsewhere: true,
+    api: () => {
+      if (url !== "" && key !== "") return url.replace(/\/+$/u, "");
+      const missing = url === "" ? "BOARD_URL" : "BOARD_KEY";
+      throw new QuickdrawError("VALIDATION", `${missing} is missing, and the two belong together`);
+    },
+    key: () => Promise.resolve(key),
+  };
 }
 
 /** One of the registry's own tools (`customTools`). */
@@ -43,8 +64,9 @@ interface Call {
   readonly signal?: AbortSignal;
 }
 
-const toldSchema = z.object({ n: z.number().optional(), says: z.string() });
+const toldSchema = z.object({ at: z.string().optional(), says: z.string() });
 const rowSchema = z.object({ id: z.string(), title: z.string(), updatedAt: z.string() });
+const madeSchema = z.object({ id: z.string(), address: z.string(), at: z.string() });
 const replySchema = z.union([
   z.object({ ok: z.literal(true), d: z.unknown() }),
   z.object({ ok: z.literal(false), e: z.object({ code: z.string(), message: z.string() }) }),
@@ -55,14 +77,14 @@ const idOf = (board: string): string => /([^/]+)\/?(?:[?#].*)?$/u.exec(board)?.[
 
 class Boards {
   private readonly agent = randomUUID().slice(0, 8);
-  /** Up to which stroke the agent has seen each board. Its lines are read on that drawing. */
-  private readonly seen = new Map<string, number>();
+  /** Which drawing the agent has seen at each board, in the server's word for it. Its lines are read on that one. */
+  private readonly seen = new Map<string, string>();
   /**
-   * Up to which stroke it has listened there. Every answer ends with what the
+   * And up to which one it has listened there. Every answer ends with what the
    * others have done, but an agent that is busy drawing passes over that. So only
    * a look or a wait counts here, and the next wait tells it what came meanwhile.
    */
-  private readonly heard = new Map<string, number>();
+  private readonly heard = new Map<string, string>();
   /** The boards where it has done more than look. Where it hasn't, it doesn't have to wait for its turn. */
   private readonly begun = new Set<string>();
   private knowsTheLanguage = false;
@@ -78,6 +100,7 @@ class Boards {
   }
 
   private async call(method: string, input: object, signal?: AbortSignal): Promise<unknown> {
+    const { isElsewhere = false } = this.access;
     const api = this.access.api();
     const fail = (code: ErrorCode, why: string): never => {
       throw new QuickdrawError(code, why);
@@ -88,15 +111,21 @@ class Boards {
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.key}` },
       body: JSON.stringify(input),
       ...(signal && { signal }),
-    }).catch(() => fail("NOT_FOUND", `The API doesn't answer at ${api}. "bun run dev" starts it`));
+    }).catch(() => {
+      const how = isElsewhere ? "" : `. "bun run dev" starts it`;
+      return fail("NOT_FOUND", `The API doesn't answer at ${api}${how}`);
+    });
     const reply = replySchema.safeParse(await response.json().catch(() => undefined));
     if (!reply.success) {
-      return fail("FORBIDDEN", `The API at ${api} takes no keys for boards, only a local one does`);
+      return fail("FORBIDDEN", `The API at ${api} takes no keys for boards`);
     }
     if (reply.data.ok) return reply.data.d;
     const { code, message } = reply.data.e;
     if (code === "UNAUTHENTICATED") {
-      return fail(code, "This agent's key was taken back. Its next session gets another one");
+      const why = isElsewhere
+        ? "This key was taken back, or it's too old. Your person makes another one at a board, under Agents"
+        : "This agent's key was taken back. Its next session gets another one";
+      return fail(code, why);
     }
     if (code === "FORBIDDEN") {
       return fail(code, "There's no such board, or you may not do that. board_read lists yours");
@@ -107,17 +136,17 @@ class Boards {
   /** One call at a board. `knows` is what counts for it: what the agent has seen there, or heard. */
   private async at(
     board: string,
-    knows: Map<string, number>,
+    knows: Map<string, string>,
     method: string,
     input: object = {},
     signal?: AbortSignal,
   ): Promise<string> {
     const id = idOf(board);
     const call = { id, agent: this.agent, at: knows.get(id), ...input };
-    const { n, says } = toldSchema.parse(await this.call(method, call, signal));
+    const { at, says } = toldSchema.parse(await this.call(method, call, signal));
     if (method !== "read") this.begun.add(id);
-    // Without a number there was nothing to tell
-    if (n !== undefined) for (const known of [knows, this.seen]) known.set(id, n);
+    // Without it there was nothing to tell
+    if (at !== undefined) for (const known of [knows, this.seen]) known.set(id, at);
     return this.tell(says);
   }
 
@@ -156,13 +185,12 @@ class Boards {
     return this.tell(["The boards, the last one first:", ...lines].join("\n"));
   }
 
-  public async create(title: string): Promise<string> {
-    const { id } = rowSchema.parse(await this.call("create", { title }));
+  public async make(title: string): Promise<string> {
+    const { id, address, at } = madeSchema.parse(await this.call("make", { title }));
     // It's empty, so there's nothing to see yet
-    this.seen.set(id, 0);
-    this.heard.set(id, 0);
+    this.seen.set(id, at);
+    this.heard.set(id, at);
     this.begun.add(id);
-    const address = `${this.access.web()}/experimental/board/${id}`;
     return this.tell(`The board "${title}" is there: ${address}`);
   }
 }
@@ -282,7 +310,7 @@ export function boardTools(access: BoardAccess): Tool[] {
       description:
         "Makes a new, empty drawing board, and answers with its address. Give that to whoever draws with you.",
       inputSchema: newSchema,
-      handler: (call) => boards.create(newSchema.parse(call.arguments).title),
+      handler: (call) => boards.make(newSchema.parse(call.arguments).title),
     },
   ];
 }

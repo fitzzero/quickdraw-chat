@@ -217,7 +217,6 @@ export class BrowserServer {
     const { jwtSecret } = this.current().auth.keys;
     return agentWith({
       api: () => `http://127.0.0.1:${String(this.port)}`,
-      web: () => process.env.CLIENT_URL ?? "",
       key: () => boardKeyFor(userId, testPrisma, jwtSecret),
     });
   }

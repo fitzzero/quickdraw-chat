@@ -62,16 +62,18 @@ closed) is the linked `quickdraw-access.md`.
   most 10,000 rows, 1,000 collection scopes and 1,000 topic watches (one
   more is `CONFLICT`).
   <!-- ── quickdraw-experimental:start ── -->
-- **Keys for boards** (`auth/board-keys.ts`): an agent on the developer's
-  machine draws with a key, which opens `boardService` and nothing else. It's
-  a bearer token for one entrance (`/agents`), which only exists under
-  NODE_ENV `development` or `test` and without an `https:` `API_URL`. So a
-  hosted instance has none, a development one neither. The sign-in, the
-  sockets, `/qd` and the REST routes refuse a key, and the entrance refuses a
-  session. It has its person's rights on a board and no service-wide grant,
-  and it can't share or delete one. It lasts 30 days, or until its row in
-  `sessions` goes ("Sign Out All Devices" takes it along). A call that has
-  waited asks for both once more, before it draws or answers.
+- **Keys for boards** (`auth/board-keys.ts`): an agent draws with a key, which
+  opens `boardService` and nothing else. It's a bearer token for one entrance
+  (`/agents`), which only exists under NODE_ENV `development` or `test`. A
+  server that's reached over `https:` doesn't have it either, unless somebody
+  sets `BOARD_KEYS=on`, for a test site. With that setting under any other
+  NODE_ENV the API refuses to boot. The sign-in, the sockets, `/qd` and the
+  REST routes refuse a key, and the entrance refuses a session. It has its
+  person's rights on a board and no service-wide grant, and it can't share or
+  delete one, or make another key (`kinds: ["user"]`). It lasts 30 days, or
+  until its row in `sessions` goes: its person takes it back, or signs out all
+  devices. That also ends the call that it's in. A person has five at most,
+  and nobody sees one a second time.
   <!-- ── quickdraw-experimental:end ── -->
   <!-- ── quickdraw-game:start ── -->
 - **Party worlds** (host mode): `joinParty` admits a signed-in user who

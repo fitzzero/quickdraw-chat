@@ -11,8 +11,13 @@ import { resetDatabase, testDb, testPrisma } from "@project/db/testing";
 import { AGENT, contracts } from "@project/shared";
 import { io } from "socket.io-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { boardKeyFor, createAgentsRouter, takesBoardKeys } from "../../auth/board-keys.js";
-import { boardTools } from "../../board-tools.js";
+import {
+  boardKeyFor,
+  boardKeysProblem,
+  createAgentsRouter,
+  takesBoardKeys,
+} from "../../auth/board-keys.js";
+import { boardAccessFrom, boardTools } from "../../board-tools.js";
 import { createBoards } from "../../services/board/rooms.js";
 import { services } from "../../services/index.js";
 import { registerPushRoutes } from "../../services/push-subscription/rest.js";
@@ -95,8 +100,7 @@ async function shop() {
 }
 
 /** One session of somebody's agent. */
-const agentOf = (userId: string) =>
-  agentWith({ api: () => app.url, web: () => TEST_WEB_ORIGIN, key: () => keyOf(userId) });
+const agentOf = (userId: string) => agentWith({ api: () => app.url, key: () => keyOf(userId) });
 
 /** A page of a person, that has the board. */
 async function pageAt(id: string, userId: string, name: string): Promise<BoardPage> {
@@ -110,7 +114,14 @@ async function pageAt(id: string, userId: string, name: string): Promise<BoardPa
 const textOf = (page: BoardPage): string => writeText(page.copy.shown).trim();
 const HOME = "add Home: screen, 390 x 844";
 
-describe("a key for boards", () => {
+describe.each([
+  ["on a developer's machine", {}],
+  ["at a test site", { API_URL: "https://dev.example.com", BOARD_KEYS: "on" }],
+])("a key for boards, %s", (_where, settings) => {
+  beforeEach(() => {
+    for (const [name, value] of Object.entries(settings)) vi.stubEnv(name, value);
+  });
+
   it("opens no other service", async () => {
     const { ada } = await shop();
     const key = await keyOf(ada);
@@ -255,17 +266,147 @@ describe("a key for boards", () => {
   });
 
   it.each([
-    ["development", undefined, true],
-    ["development", "http://192.168.0.7:4000", true],
-    ["development", "https://dev.example.com", false],
-    ["production", "https://app.example.com", false],
-    ["staging", undefined, false],
-  ])("counts only on the developer's machine: %s, %s", (env, url, takes) => {
+    ["development", undefined, "", true],
+    ["development", "http://192.168.0.7:4000", "", true],
+    ["development", "https://dev.example.com", "", false],
+    ["development", "https://dev.example.com", "on", true],
+    ["production", "https://app.example.com", "", false],
+    ["production", "https://app.example.com", "on", false],
+    ["staging", undefined, "", false],
+  ])("counts on the developer's machine and at a test site: %s, %s, %s", (env, url, set, takes) => {
     vi.stubEnv("NODE_ENV", env);
     vi.stubEnv("API_URL", url);
+    vi.stubEnv("BOARD_KEYS", set);
     expect(takesBoardKeys()).toBe(takes);
   });
+
+  it("stops a server that has the setting where it doesn't belong", () => {
+    const problem = (NODE_ENV: string | undefined, BOARD_KEYS?: string) =>
+      boardKeysProblem({ NODE_ENV, BOARD_KEYS });
+    expect(problem("development", "on")).toBeNull();
+    expect(problem("production")).toBeNull();
+    expect(problem("production", "")).toBeNull();
+    expect(problem("staging", "on")).toMatch(/^BOARD_KEYS=on .+ \(NODE_ENV is staging\)$/u);
+    expect(problem(undefined, "on")).toMatch(/^BOARD_KEYS=on .+ \(NODE_ENV is unset\)$/u);
+    // neither "off" nor a slip of the keyboard passes for something that it isn't
+    expect(problem("development", "true")).toBe(
+      'BOARD_KEYS can only be "on", or left out, not "true"',
+    );
+  });
 });
+
+describe("a key that somebody makes for another machine", () => {
+  const keysOf = async (userId: string) => app.as(user(userId)).boardService.keys({});
+  const makes = async (userId: string, name: string) =>
+    app.as(user(userId)).boardService.makeKey({ name });
+  /** A session of an agent on that machine. */
+  const agentWithKey = (key: string, url = app.url) => {
+    const here = { api: () => "http://127.0.0.1:1", key: () => Promise.reject(new Error("no")) };
+    return agentWith(boardAccessFrom({ BOARD_URL: url, BOARD_KEY: key }, here));
+  };
+
+  it("opens the boards of its person, who sees it once and then when it was used", async () => {
+    const { ada, ben } = await shop();
+    const { api, key } = await makes(ada, " My PC ");
+    expect(api).toBe("http://localhost:4000");
+    const [listed] = (await keysOf(ada)).keys;
+    expect(listed).toMatchObject({ name: "My PC", lastUsedAt: null });
+    const lasts = Date.parse(listed?.expiresAt ?? "") - Date.parse(listed?.createdAt ?? "");
+    expect(Math.round(lasts / 86_400_000)).toBe(30);
+
+    expect(await agentWithKey(key)("board_read", {})).toContain('"Shop"');
+    const used = await vi.waitFor(async () => {
+      const at = (await keysOf(ada)).keys[0]?.lastUsedAt ?? "";
+      expect(Math.abs(Date.now() - Date.parse(at))).toBeLessThan(5_000);
+      return at;
+    });
+    // once a minute is enough
+    await agentWithKey(key)("board_read", {});
+    const list = JSON.stringify(await keysOf(ada));
+    expect(JSON.parse(list)).toMatchObject({ keys: [{ lastUsedAt: used }] });
+    // the list is no way to a key, and it's nobody else's
+    expect(list).not.toContain(key.slice(-20));
+    expect((await keysOf(ben)).keys).toEqual([]);
+  });
+
+  it("is one of five at most", async () => {
+    const { ada, ben } = await shop();
+    for (let k = 1; k <= 5; k++) await makes(ada, `Machine ${String(k)}`);
+    await expect(makes(ada, "One more")).rejects.toThrow("You have 5 keys already");
+    await makes(ben, "Mine");
+    const { keys } = await keysOf(ada);
+    expect(keys.map(({ name }) => name)).toEqual(
+      [5, 4, 3, 2, 1].map((k) => `Machine ${String(k)}`),
+    );
+    const { takeKeyBack } = app.as(user(ada)).boardService;
+    await takeKeyBack({ key: keys[0]?.id ?? "" });
+    await makes(ada, "One more");
+    // one that has ended leaves room as well, and is no longer in the list
+    const ended = { where: { id: keys[1]?.id ?? "" }, data: { expiresAt: new Date(0) } };
+    await testPrisma.session.update(ended);
+    await makes(ada, "And another");
+    expect((await keysOf(ada)).keys).toHaveLength(5);
+    // and nobody ends a sign-in this way
+    const { session } = await issueSession(auth.keys, ada, { provider: "test" });
+    await takeKeyBack({ key: session.id });
+    expect(await testPrisma.session.count({ where: { id: session.id } })).toBe(1);
+  });
+
+  it("ends at once when it's taken back, in the middle of a wait too, and no other one does", async () => {
+    await boards.close();
+    boards = createBoards(testDb, { quiet: 100 });
+    const { id, ada, ben } = await shop();
+    const page = await pageAt(id, ben, "ben's");
+    const keys = [(await makes(ada, "Here")).key, (await makes(ada, "There")).key];
+    const [here, there] = keys.map((key) => agentWithKey(key));
+    for (const tool of [here, there]) await tool?.("board_wait", { board: id });
+    const waits = [here, there].map((tool) => tool?.("board_wait", { board: id }));
+    await vi.waitFor(() => {
+      expect(agentsAt(page)).toEqual(["waits", "waits"]);
+    });
+    const [second, first] = (await keysOf(ada)).keys;
+    // somebody else can't, whatever they know
+    await app.as(user(ben)).boardService.takeKeyBack({ key: first?.id ?? "" });
+    expect((await keysOf(ada)).keys).toHaveLength(2);
+    await app.as(user(ada)).boardService.takeKeyBack({ key: first?.id ?? "" });
+    await expect(waits[0]).rejects.toThrow("taken back");
+    await expect(here?.("board_read", {})).rejects.toThrow("taken back");
+    expect((await keysOf(ada)).keys).toMatchObject([{ id: second?.id, name: "There" }]);
+    page.draw([{ do: "add", box: { name: "Home", kind: "screen" } }]);
+    expect(await waits[1]).toContain("Ben: new Home");
+  });
+
+  it("comes with the address that belongs to it, and the agent says what's wrong with them", async () => {
+    const { ada } = await shop();
+    const { key } = await makes(ada, "My PC");
+    const looks = (one: string, url?: string) => agentWithKey(one, url)("board_read", {});
+    expect(await looks(key, `${app.url}/`)).toContain('"Shop"');
+    await expect(looks("", app.url)).rejects.toThrow("BOARD_KEY is missing");
+    await expect(looks(key, "")).rejects.toThrow("BOARD_URL is missing");
+    await expect(looks(key, "http://127.0.0.1:1")).rejects.toThrow(
+      /^The API doesn't answer at http:\/\/127\.0\.0\.1:1$/u,
+    );
+    await expect(looks(key, `${app.url}/elsewhere`)).rejects.toThrow("takes no keys");
+    await testPrisma.session.deleteMany();
+    await expect(looks(key)).rejects.toThrow("Your person makes another one");
+    // without either of them, it's the API on this machine
+    const here = { api: () => "here", key: () => Promise.resolve("board_mine") };
+    expect(boardAccessFrom({ BOARD_URL: "", PATH: "/bin" }, here)).toBe(here);
+  });
+
+  it("isn't made by a server that takes none", async () => {
+    const { ada } = await shop();
+    vi.stubEnv("API_URL", "https://dev.example.com");
+    await expect(makes(ada, "My PC")).rejects.toThrow("takes no keys");
+    expect(await keysOf(ada)).toEqual({ api: null, keys: [] });
+    vi.stubEnv("BOARD_KEYS", "on");
+    expect(await makes(ada, "My PC")).toMatchObject({ api: "https://dev.example.com" });
+  });
+});
+
+/** What the agents at a board do, as a page sees them. */
+const agentsAt = (page: BoardPage) =>
+  [...page.hands.values()].filter(({ by }) => by.isAgent).map((hand) => hand.does);
 
 describe("an agent that waits for its turn", () => {
   /** Ben's page at the shop, and an agent of Ada's that has looked at the board and waits there. */
@@ -278,14 +419,10 @@ describe("an agent that waits for its turn", () => {
     const session = new AbortController();
     const answer = tool("board_wait", { board: id }, session.signal);
     await vi.waitFor(() => {
-      expect(does(page)).toEqual(["waits"]);
+      expect(agentsAt(page)).toEqual(["waits"]);
     });
     return { id, ada, ben, cleo, page, tool, answer, session };
   }
-  /** What the agents at the board do, as a page sees them. */
-  const does = (page: BoardPage) =>
-    [...page.hands.values()].filter(({ by }) => by.isAgent).map((hand) => hand.does);
-
   it("answers once somebody has drawn, and hears who has answered its question", async () => {
     const { id, page, tool, answer } = await waiting();
     page.draw([{ do: "add", box: { name: "Home", kind: "screen" } }]);
@@ -338,7 +475,7 @@ describe("an agent that waits for its turn", () => {
     const ends = new AbortController();
     const wait = expect(second("board_wait", { board: id }, ends.signal)).rejects.toThrow();
     await vi.waitFor(() => {
-      expect(does(page)).toEqual(["looks", "waits"]);
+      expect(agentsAt(page)).toEqual(["looks", "waits"]);
     });
     ends.abort();
     await wait;
@@ -370,7 +507,7 @@ describe("an agent that waits for its turn", () => {
     const { id, ada, page, tool, answer, session } = await waiting();
     const isGone = () =>
       vi.waitFor(() => {
-        expect(does(page)).toEqual([undefined]);
+        expect(agentsAt(page)).toEqual([undefined]);
       });
     session.abort();
     await expect(answer).rejects.toThrow();
@@ -378,7 +515,7 @@ describe("an agent that waits for its turn", () => {
 
     const next = expect(tool("board_wait", { board: id })).rejects.toThrow("key was taken back");
     await vi.waitFor(() => {
-      expect(does(page)).toEqual(["waits"]);
+      expect(agentsAt(page)).toEqual(["waits"]);
     });
     const { token } = await issueSession(auth.keys, ada, { provider: "test" });
     expect((await post("/auth/logout-all", token)).status).toBe(204);
@@ -391,11 +528,11 @@ describe("an agent that waits for its turn", () => {
     const { id, ada, ben, cleo, page } = await waiting();
     const isWaiting = () =>
       vi.waitFor(() => {
-        expect(does(page).at(-1)).toBe("waits");
+        expect(agentsAt(page).at(-1)).toBe("waits");
       });
-    const cleos = atBoards("wait", await keyOf(cleo), { id, agent: "a", at: 0 });
+    const cleos = atBoards("wait", await keyOf(cleo), { id, agent: "a", at: "0" });
     await vi.waitFor(() => {
-      expect(does(page)).toEqual(["waits", "waits"]);
+      expect(agentsAt(page)).toEqual(["waits", "waits"]);
     });
     await app.as(user(ada)).boardService.unshare({ id, userId: cleo });
     expect((await cleos).status).toBe(403);
@@ -409,7 +546,9 @@ describe("an agent that waits for its turn", () => {
       ["b", key, 401],
       ["c", level, 403],
     ] as const) {
-      const bens = atBoards("wait", await keyOf(ben), { id, agent, at: adas.copy.n });
+      const me = { userId: ben, kind: "board-agent", serviceAccess: {} } as const;
+      const { at } = await app.as(me).boardService.read({ id, agent });
+      const bens = atBoards("wait", await keyOf(ben), { id, agent, at });
       await isWaiting();
       await takeAway();
       adas.draw([{ do: "add", box: { name: `Page ${agent}`, kind: "screen" } }]);
@@ -578,13 +717,41 @@ describe("an agent at a board", () => {
     );
   });
 
+  it("has to read again after a crash, although the last stroke has the same number", async () => {
+    const { id, ada } = await shop();
+    const [first, second] = [agentOf(ada), agentOf(ada)];
+    await first("board_change", { board: id, lines: HOME });
+    await boards.close();
+    const stored = await testPrisma.board.findUniqueOrThrow({ where: { id } });
+    boards = createBoards(testDb);
+    // both know this drawing, and one of them the next stroke as well
+    await second("board_read", { board: id });
+    await first("board_change", { board: id, lines: "add Home.Menu" });
+    await boards.close();
+    // that one was never stored
+    const { drawing, beside, n } = stored;
+    await testPrisma.board.update({ where: { id }, data: { drawing, beside, n } });
+    boards = createBoards(testDb);
+    const page = await pageAt(id, ada, "ada's");
+    page.draw([{ do: "add", into: "Home", box: { name: "Foot" } }]);
+    await vi.waitFor(() => {
+      expect(page.isDone).toBe(true);
+    });
+    expect(page.copy.n).toBe(n + 1);
+    const lines = "add Home.Save";
+    expect(await first("board_change", { board: id, lines })).toContain("Nothing was done. Too");
+    // the other one was told nothing that isn't there
+    expect(await second("board_change", { board: id, lines })).toContain("Done:\n  new Save");
+    expect(await first("board_change", { board: id, lines: "add Home.Menu" })).toContain("Done");
+  });
+
   it("says in words what went wrong", async () => {
     const { ada } = await shop();
     const tool = agentOf(ada);
     await expect(tool("board_read", { board: "nowhere" })).rejects.toThrow("no such board");
     await testPrisma.session.deleteMany({ where: { userId: ada } });
     await expect(tool("board_read", {})).rejects.toThrow("key was taken back");
-    const access = { web: () => "", key: () => Promise.resolve("board_x") };
+    const access = { key: () => Promise.resolve("board_x") };
     const read = (api: string) =>
       boardTools({ ...access, api: () => api })[0]?.handler({ arguments: {} });
     await expect(read("http://127.0.0.1:1")).rejects.toThrow("doesn't answer");
@@ -596,7 +763,6 @@ describe("an agent at a board", () => {
     let isUp = false;
     const [read] = boardTools({
       api: () => app.url,
-      web: () => TEST_WEB_ORIGIN,
       key: () => (isUp ? keyOf(ada) : Promise.reject(new Error("no database"))),
     });
     await expect(read?.handler({ arguments: {} })).rejects.toThrow("no database");
