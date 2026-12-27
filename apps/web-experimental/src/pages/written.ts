@@ -11,7 +11,10 @@ import { WINDOWS, mediaOf } from "./windows";
 export interface Written {
   readonly file: string;
   readonly title: string;
-  /** The page for each window, one behind the other. The style sheets show one of them. */
+  /**
+   * The page for the widest window, and behind it those for all others. They're templates, so nobody finds
+   * anything twice. A script in the HTML takes the right one.
+   */
   readonly body: string;
   /** Its style sheets in the usual look and ink. */
   readonly head: string;
@@ -96,20 +99,16 @@ async function pageAt(address: string): Promise<Written> {
   /** Its sheets in this look, in each of the windows. */
   const sheets = (look: number) =>
     runs.map(({ first, media }) => ({ media, all: sheetsIn(all[first]?.heads[look] ?? "") }));
-  const bodies = runsOf(all.map(({ body }) => body));
-  const shows = bodies.map(
-    ({ media }, k) => `@media ${media}{[data-for="${String(k)}"]{display:block}}`,
-  );
+  const pages = runsOf(all.map(({ body }) => body)).map(({ says, media }) => ({
+    ...{ media, html: `<div class="qd" data-in="${media}">${says}</div>` },
+  }));
+  const widest = pages.at(-1);
+  const others = pages.slice(0, -1).map(({ html }) => `<template>${html}</template>`);
   return {
     ...{ file, title },
-    body: bodies
-      .map(
-        ({ says, media }, k) =>
-          `<div class="qd" data-for="${String(k)}" data-in="${media}">${says}</div>`,
-      )
-      .join(""),
+    body: [widest?.html, ...others].join(""),
     head: [
-      `<style id="windows">[data-for]{display:none}${shows.join("")}</style>`,
+      `<style id="windows">@media not all and ${widest?.media ?? "all"}{[data-in]{display:none}}</style>`,
       // `data-in` says in which windows it holds, and `data-media` what it is besides
       ...sheets(0).flatMap(({ media, all: some }) =>
         some.map((sheet) => {

@@ -76,7 +76,7 @@ test("a page that lacks only what its scripts share loads again by itself", asyn
 
 const gone = (route: Route): Promise<void> => route.abort("connectionrefused");
 for (const [path, how, refuse, there] of [
-  ["/", "answers with 502", badGateway, { name: "View on GitHub" }],
+  ["/nowhere", "answers with 502", badGateway, { name: "Go Home" }],
   ["/board/any", "can't be reached", gone, { name: "Sign in" }],
 ] as const) {
   test(`while the web server ${how}, a page keeps what it has`, async ({ app, open }) => {

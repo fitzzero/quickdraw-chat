@@ -110,16 +110,15 @@ export class Stage {
   }
 
   /**
-   * The element of what the build has written for this page and this window. A script in the HTML has
-   * taken those for other windows away. An address with a question behind it can say more, and the
-   * build knew nothing of that.
+   * The element of what the build has written for this page and this window: a script in the HTML has
+   * taken the right one. An address with a question behind it can say more, and the build knew nothing
+   * of that.
    */
   private takeWritten(path: string | undefined): HTMLElement | undefined {
     const found = this.root.querySelector<HTMLElement>(":scope > [data-in]");
     const isIt = path !== undefined && this.root.dataset.file === fileOf(path);
     const isNow = isIt && location.search === "" && matchMedia(found?.dataset.in ?? "").matches;
     if (found === null || !isNow) return undefined;
-    delete found.dataset.for;
     delete found.dataset.in;
     return found;
   }
