@@ -1,5 +1,16 @@
 # Changelog
 
+## The same pages in two looks (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **A switch in the bar changes the look of all pages,** on a phone in the menu: "Bones", in the ink
+  that somebody has chosen, and "Quickdraw", dark glass with light at its edges. The page goes on
+  meanwhile, nothing in it moves, and the choice stays on the device.
+- **The first three places of High Scores are worth being looked at,** and one's own run says "You".
+
 ## The first pages in the frame of the experimental app (2026-12-27)
 
 No migration. It's only for an app that kept the experimental one.

@@ -9,6 +9,7 @@ paths:
   - "packages/shared/src/board-wire.ts"
   - "apps/browser-tests/tests/board.spec.ts"
   - "apps/browser-tests/tests/pages.spec.ts"
+  - "apps/browser-tests/tests/looks.spec.ts"
 ---
 
 # The experimental web app
@@ -76,8 +77,16 @@ standard one in `apps/web`. Both have the same server, session and live data.
   standard app's own files (`standard.ts`), so a fork changes them in one place.
 - **A query that somebody watches** is `watchQuery` (`watched.ts`): it asks again when its
   models have changed, and after a lost connection.
-- **The look is the chosen ink with few lines** (`look.ts`). A page only adds sizes and the
-  few colors in `Tones`, and none of its own.
+- **There are two looks** (`src/looks/`): the bones in the chosen ink, and dark glass from
+  the garden of quickdraw-ui. Its file comes only when somebody wants it. No page, no
+  drawing and no screen knows which one is there.
+- **Both looks share one list of sizes** (`look.ts`): room, gaps, corners and letters. A look
+  only adds colors and light, so nothing moves when somebody takes the other one, and
+  `looks.spec.ts` compares the place of everything on a page. A page says its own sizes, and
+  then its colors for each look, in one file (`scores-look.ts`). The compiler knows the
+  addresses in there.
+- **All that holds for the pages holds in both looks.** Their browser tests run once more in
+  the glass (`playwright.config.ts`).
 
 ## quickdraw-ui
 
