@@ -91,7 +91,7 @@ export const FRAME: By<typeof Frame, Size> = {
   "Frame.Page.Bar": { round: 20, pad: [0, 12], gap: 4 },
   "Frame.Page.Bar.Where.Here": { gap: 8 },
   "Frame.Page.Bar.Where.Here.Title": { words: { weight: 600 } },
-  "Frame phone.Bar": { round: 20, pad: [0, 8], gap: 4 },
+  "Frame phone.Bar": { round: 20, pad: [0, 8], gap: 8 },
   "Frame phone.Bar.Where.Here": { gap: 8 },
   "Frame phone.Bar.Where.Here.Title": { words: { weight: 600 } },
   "Frame.User menu.About me": menu,

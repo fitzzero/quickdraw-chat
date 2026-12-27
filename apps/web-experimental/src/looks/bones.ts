@@ -82,6 +82,8 @@ export const bones =
       ...light,
       kinds: merged(kindsBy(light, ink.day), KINDS),
       many: { ...light.many, ...MANY },
+      // The bar is a low row, too, and says itself how much room there is in it
+      low: {},
       over: { ...light.over, ...OVER },
       boxes: merged<Look>(FRAME, pageOf(name), own.sizes, LINES, colorsBy(ink.day)),
       ...(dark && {
