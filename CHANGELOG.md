@@ -6,8 +6,8 @@ No migration. It's only for an app that kept the experimental one.
 
 ### Fixed
 
-- **A page that got no scripts stayed empty** until somebody loaded it again. It does that by
-  itself now, so it's there a few seconds after the server.
+- **A page that got no scripts stayed empty** until somebody loaded it again. Now it says
+  "Connecting…" until the web server answers, and then loads again by itself.
 - **A connection that hung cost 20 seconds.** It's given up after eight.
 
 ## The board's second version (2026-12-26)

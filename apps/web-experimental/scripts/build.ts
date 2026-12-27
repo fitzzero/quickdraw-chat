@@ -63,13 +63,28 @@ function withWayBack(html: string): string {
 
 /**
  * During a deploy the web server is away for a moment. A page that came right before that gets no
- * script any more, so nothing on it would ever run. It comes again until all of its files are there.
+ * script any more, so nothing on it would ever run. It stays as it is until the server answers, and
+ * then it loads again. A reload any sooner would put an error page in its place, for good.
  */
+const comeAgain = `<script>
+      let isWaiting = false;
+      async function comeAgain() {
+        if (isWaiting) return;
+        isWaiting = true;
+        let isBack = false;
+        while (!isBack) {
+          await new Promise((go) => setTimeout(go, 2000));
+          const options = { cache: "no-store", signal: AbortSignal.timeout(8000) };
+          isBack = await fetch(location.href, options).then(({ ok }) => ok, () => false);
+        }
+        location.reload();
+      }
+    </script>`;
+
 const untilItsWhole = (html: string): string =>
-  html.replace(
-    /<script type="module"|<link rel="stylesheet"/g,
-    `$& onerror="setTimeout(() => location.reload(), 2000)"`,
-  );
+  html
+    .replace("<title>", `${comeAgain}\n    $&`)
+    .replace(/<script type="module"|<link rel="stylesheet"/g, `$& onerror="comeAgain()"`);
 
 /**
  * A page asks for its script and style as they are now: `app.js?v=<time>`. The
