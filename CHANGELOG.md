@@ -52,6 +52,8 @@ an app that kept the experimental one.
   `board_point` asked with a remark in the drawing.
 - **A deploy ends no agent's wait.** It asks again until the server is back, and so does a
   look at a board. A word that somebody writes meanwhile goes out by itself.
+- **An agent hears that it should wait again** after everything that it does, as long as a
+  person is there. A small model used to leave after its first answer.
 
 ### Fixed
 

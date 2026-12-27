@@ -10,6 +10,7 @@ import { sizeOf } from "../../services/board/fits.js";
 import { boards } from "../../services/board/rooms.js";
 import { createTestUser } from "../factories/user-factory.js";
 import { agent, startTestApp, user, type ApiTestApp } from "../utils/app.js";
+import { beforeWaiting } from "../utils/board-agent.js";
 import { BoardPage } from "../utils/board-page.js";
 
 vi.setConfig({ testTimeout: 20_000 });
@@ -33,7 +34,7 @@ function agentAt(id: string, userId: string, name = "a") {
   const hears = async (answer: Promise<{ at: string; says: string }>): Promise<string> => {
     const { at, says } = await answer;
     seen = at;
-    return says;
+    return beforeWaiting(says);
   };
   return {
     reads: () => hears(boardService.read(visit())),

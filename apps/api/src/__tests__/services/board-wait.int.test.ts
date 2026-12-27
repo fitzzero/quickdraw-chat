@@ -10,6 +10,7 @@ import type { OpenBoard } from "../../services/board/open-board.js";
 import { boards } from "../../services/board/rooms.js";
 import { createTestUser } from "../factories/user-factory.js";
 import { startTestApp, type ApiTestApp } from "../utils/app.js";
+import { beforeWaiting } from "../utils/board-agent.js";
 
 const SECOND = 1_000;
 const HOME: Change = { do: "add", box: { name: "Home", kind: "screen", wide: 390, high: 844 } };
@@ -98,7 +99,7 @@ function agent(name = "a") {
   };
   const does = ({ at, says }: { at: string; says: string }): string => {
     seen = at;
-    return says;
+    return beforeWaiting(says);
   };
   return {
     visitor,

@@ -174,8 +174,10 @@ A board is a drawing that people and agents change together. Its pages are in
   see whether the first one still draws. With no agent there, a word waits for whoever comes.
 - **An agent hears a word once** (`told.ts`), in front of its next answer, whichever that is.
   Its mark says what it has heard, so a word whose answer got lost is told again. What it
-  says first after that stands in the same thread, whatever title it gives, also when it has
-  drawn meanwhile. Once it waits again, what it has drawn was its answer.
+  says first after that stands in the same thread, whatever title it gives. Once it has drawn,
+  only nearly the same title does that, since a finding of its own has a thread of its own.
+- **As long as a person is there, whatever an agent does ends with "wait again".** Without
+  that, a small model left after its first answer, and nobody heard the next word.
 - **A deploy takes a few seconds, and nobody has to do anything about it.** A word that
   somebody writes then goes out as soon as the line is back, and an agent's `read` and `wait`
   ask again. After half a minute, the page says that the word hasn't arrived. A stroke of an
