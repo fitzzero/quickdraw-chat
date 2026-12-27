@@ -18,6 +18,10 @@ function setting(name: string): string | undefined {
 const standard = setting("CLIENT_URL") ?? "http://localhost:3000";
 const api = setting("NEXT_PUBLIC_API_URL") ?? "http://localhost:4000";
 const folder = setting("QUICKDRAW_UI");
+/** The addresses of the standard app's pages, such as `/chats/[chatId]`. */
+const addresses = globSync("**/page.tsx", { cwd: "../web/src/app" }).map((file) =>
+  `/${dirname(file)}`.replace(/^\/\.$/, "/"),
+);
 
 /**
  * `bun install` puts the pinned commit of quickdraw-ui into node_modules.
@@ -174,6 +178,9 @@ const options: BuildOptions = {
     { in: "boards.html", out: "boards" },
     { in: "src/board/boards.css", out: "boards" },
     { in: "src/board/boards-page.ts", out: "boards" },
+    { in: "pages.html", out: "pages" },
+    { in: "src/pages/pages.css", out: "pages" },
+    { in: "src/pages/pages-page.ts", out: "pages" },
     { in: "board.html", out: "board" },
     { in: "src/board/board.css", out: "board" },
     { in: "src/board/board-page.ts", out: "board" },
@@ -192,7 +199,11 @@ const options: BuildOptions = {
   metafile: true,
   format: "esm",
   target: "es2022",
-  define: { API_URL: JSON.stringify(api), WATCHING: String(watching) },
+  define: {
+    API_URL: JSON.stringify(api),
+    WATCHING: String(watching),
+    ADDRESSES: JSON.stringify(addresses),
+  },
   logLevel: "warning",
   plugins: [pages, oneLanguage, check],
 };

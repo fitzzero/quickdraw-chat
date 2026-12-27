@@ -130,7 +130,7 @@ echo "$FILES" | xargs "${SED_I[@]}" \
 # (QuickdrawProvider, useQuickdraw, renderWithQuickdraw, quickdraw-core)
 # never match. The middle pattern runs twice, since one match takes the
 # character the next would start with ("Quickdraw/Quickdraw").
-BRAND_FILES="apps/web/src/messages/en.json apps/web/src/app/layout.tsx apps/web/src/app/opengraph-image.tsx apps/web/public/site.webmanifest apps/web-experimental/index.html README.md"
+BRAND_FILES="apps/web/src/messages/en.json apps/web/src/app/layout.tsx apps/web/src/app/opengraph-image.tsx apps/web/public/site.webmanifest apps/web-experimental/index.html apps/web-experimental/pages.html README.md"
 for f in $BRAND_FILES; do
   [ -f "$f" ] || continue
   "${SED_I[@]}" \

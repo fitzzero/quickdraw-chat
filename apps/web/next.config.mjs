@@ -121,10 +121,11 @@ const nextConfig = {
       destination: `/experimental/${file}.html`,
     });
     return Promise.resolve([
+      { source: "/experimental", destination: "/experimental/index.html" },
       page("board", "boards"),
       page("board/:id", "board"),
       // Without "/" in there, or one long address would hold the server for minutes
-      page(":path([^./]+)*", "index"),
+      page(":path([^./]+)*", "pages"),
     ]);
   },
   // ── quickdraw-experimental:end ──

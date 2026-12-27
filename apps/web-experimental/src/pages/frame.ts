@@ -1,0 +1,142 @@
+// What the frame around every page knows: who is here, their latest chats, whether the line is
+// there, and what is open. It's there once for all pages, so nothing of that is asked for again when
+// somebody goes on. It knows no page and no browser, so a test runs it against the real server.
+import {
+  type QuickdrawConnection,
+  holdCollection,
+  holdEntity,
+  liveStoreOf,
+} from "@fitzzero/quickdraw-core/client/core";
+import { chatContract, userContract } from "@project/shared";
+import { sessionOf } from "../session";
+
+export interface Chat {
+  readonly id: string;
+  readonly title: string;
+}
+/** Somebody who is signed in. */
+interface Person {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  /** Has only come to play, so the chats aren't there for them. */
+  readonly isGuest: boolean;
+  /** Has a service to look after. */
+  readonly isAdmin: boolean;
+}
+export interface Around {
+  /** Where somebody is, as the standard app calls that address. */
+  readonly path: string;
+  readonly isPhone: boolean;
+  readonly who: "connecting" | "nobody" | Person;
+  readonly chats: "loading" | "failed" | readonly Chat[];
+  /** It has taken so long that somebody wonders. */
+  readonly isSlow: boolean;
+  /** The line was there, and is on its way again. */
+  readonly isLost: boolean;
+  /** The next page waits for the web server. */
+  readonly isWaiting: boolean;
+  readonly isFolded: boolean;
+  /** What lies over the page: the sidebar on a phone, what is about oneself, or the other pages. */
+  readonly open: "menu" | "me" | "pages" | null;
+  /** What somebody has to hear right now. */
+  readonly says: string | null;
+}
+
+/** So many chats stand in the sidebar. */
+const LATEST = 3;
+/** A normal connection is there long before that, in milliseconds. */
+const SLOW = 2_500;
+/** So long one can read what it says. */
+const READING = 6_000;
+
+export class Frame {
+  public now: Around = {
+    ...{ path: "/", isPhone: false, who: "connecting", chats: "loading" },
+    ...{ isSlow: false, isLost: false, isWaiting: false, isFolded: false, open: null, says: null },
+  };
+  private readonly heard = new Set<(now: Around) => void>();
+  private held: ReturnType<Frame["hold"]> | undefined;
+  private slow: ReturnType<typeof setTimeout> | undefined;
+  private reading: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(private readonly connection: QuickdrawConnection) {
+    connection.subscribe(this.look);
+    this.look();
+  }
+
+  /** `show` hears of every change from now on. Answers with how to stop. */
+  public follow(show: (now: Around) => void): () => void {
+    this.heard.add(show);
+    return () => {
+      this.heard.delete(show);
+    };
+  }
+
+  public set(change: Partial<Around>): void {
+    this.now = { ...this.now, ...change };
+    for (const show of this.heard) show(this.now);
+  }
+
+  /** Says something, for as long as it takes to read. */
+  public say(says: string): void {
+    clearTimeout(this.reading);
+    this.set({ says });
+    this.reading = setTimeout(() => {
+      this.set({ says: null });
+    }, READING);
+  }
+
+  /** Asks for the latest chats again. */
+  public readonly again = (): void => {
+    // What comes of it, or that it failed again, comes by itself
+    this.held?.chats.refresh().catch(() => undefined);
+  };
+
+  private hold(userId: string) {
+    const store = liveStoreOf(this.connection);
+    const user = holdEntity(store, { contract: userContract, id: userId }, this.look);
+    const latest = { contract: chatContract, collection: "myChats", limit: LATEST } as const;
+    const chats = holdCollection(store, { ...latest, scope: userId }, this.look);
+    return { userId, user, chats };
+  }
+
+  private readonly look = (): void => {
+    const state = this.connection.getState();
+    const session = sessionOf(state);
+    const userId = session.is === "signed in" ? session.userId : undefined;
+    if (this.held?.userId !== userId) {
+      this.held?.user.release();
+      this.held?.chats.release();
+      this.held = userId === undefined ? undefined : this.hold(userId);
+    }
+    const isAdmin = Object.values(state.serviceAccess ?? {}).includes("Admin");
+    const who = session.is === "signed out" ? "nobody" : this.person(isAdmin);
+    this.wait(who === "connecting");
+    this.set({ who, chats: this.chats(), isLost: state.reconnecting });
+  };
+
+  private person(isAdmin: boolean): Around["who"] {
+    const user = this.held?.user.current().data;
+    if (user === undefined) return "connecting";
+    const { id, name, email = "", isGuest } = user;
+    return { id, name: name ?? "User", email, isGuest, isAdmin };
+  }
+
+  private chats(): Around["chats"] {
+    if (this.held === undefined) return "loading";
+    const { items, isLoading, error } = this.held.chats.current();
+    if (error !== null && items.length === 0) return "failed";
+    return isLoading ? "loading" : items.slice(0, LATEST);
+  }
+
+  private wait(isWaiting: boolean): void {
+    if (isWaiting === (this.slow !== undefined)) return;
+    clearTimeout(this.slow);
+    const late = (): void => {
+      this.set({ isSlow: true });
+    };
+    this.slow = isWaiting ? setTimeout(late, SLOW) : undefined;
+    if (!isWaiting) this.set({ isSlow: false });
+  }
+}

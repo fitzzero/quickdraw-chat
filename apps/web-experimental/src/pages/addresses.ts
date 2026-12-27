@@ -1,0 +1,53 @@
+// Every address of the app, and what stands there: a page of this app, one that only the standard
+// app has so far, or nothing.
+import type { QuickdrawConnection } from "@fitzzero/quickdraw-core/client/core";
+import type { Screen } from "@fitzzero/quickdraw-ui/engine";
+import type { Frame } from "./frame";
+
+/** What a page is made with. */
+export interface Stand {
+  readonly connection: QuickdrawConnection;
+  readonly frame: Frame;
+}
+/** Gives a page to whoever shows it, whatever its state is like. */
+export type Shows = (show: <S extends object>(screen: Screen<S>) => void) => void;
+/** The code of a page. */
+export interface Code {
+  readonly open: (stand: Stand) => Shows;
+}
+export interface Page {
+  /** It stands in the browser's tab. */
+  readonly title: string;
+  /** Its code and its drawing come only when somebody goes there. */
+  readonly load: () => Promise<Code>;
+}
+
+/** The pages that this app has, by the standard app's addresses. */
+const OURS: Readonly<Record<string, Page>> = {
+  // ── quickdraw-game:start ──
+  "/scores": { title: "High Scores", load: () => import("./scores-screen") },
+  // ── quickdraw-game:end ──
+};
+const NOT_YET: Page = {
+  title: "Not here yet",
+  load: async () => ({ open: (await import("./nowhere-screen")).openNotYet }),
+};
+const NOWHERE: Page = {
+  title: "Not Found",
+  load: async () => ({ open: (await import("./nowhere-screen")).openNowhere }),
+};
+
+/** Whether an address is one of these: `/chats/[chatId]` stands for any chat. */
+const isLike = (path: string, address: string): boolean => {
+  const [names, own] = [path.split("/"), address.split("/")];
+  return (
+    names.length === own.length &&
+    own.every((name, k) => name === names[k] || (name.startsWith("[") && names[k] !== ""))
+  );
+};
+
+/** `standard` are the addresses of the standard app. */
+export function pageAt(path: string, standard: readonly string[]): Page {
+  const ours = Object.hasOwn(OURS, path) ? OURS[path] : undefined;
+  return ours ?? (standard.some((address) => isLike(path, address)) ? NOT_YET : NOWHERE);
+}

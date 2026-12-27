@@ -1,0 +1,21 @@
+/* What lies around the page that the engine draws. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--page, canvas);
+}
+
+#page {
+  height: 100dvh;
+}
+
+#page > p {
+  margin: 0;
+  padding: 24px;
+  font:
+    17px/27px system-ui,
+    sans-serif;
+  text-align: center;
+}

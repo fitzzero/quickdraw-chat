@@ -1,0 +1,125 @@
+// From page to page without loading: the links, Back and forward, and the title in the tab. What
+// stands at an address, this hears from whoever has the pages.
+import { Places } from "./places";
+
+/** A page whose code has come. */
+interface Loaded {
+  /** For the browser's tab. */
+  readonly title: string;
+  /** `at` is where somebody was on it when they went on. Without that, it begins at its beginning. */
+  readonly show: (at: unknown) => void;
+}
+/** Whoever has the pages. */
+export interface Way {
+  /** Whether the script that runs here also draws the page at this address. */
+  readonly isOurs: (address: URL) => boolean;
+  /** Rejects when its code doesn't come. */
+  readonly load: (address: URL) => Promise<Loaded>;
+  /** Where somebody is on the page right now: how far it's scrolled, and what has the focus. */
+  readonly place: () => unknown;
+  /** The next page has to wait until the web server is back, or that's over. */
+  readonly waits: (isWaiting: boolean) => void;
+  /** Loads this page again once the server has all of its files (scripts/build.ts). */
+  readonly comeAgain: () => void;
+}
+
+/** How long to wait before asking a web server again that isn't there, and for its answer. */
+const [PAUSE, PATIENCE] = [2_000, 8_000];
+const pause = (): Promise<void> =>
+  new Promise((go) => {
+    setTimeout(go, PAUSE);
+  });
+
+/** A press that a browser takes for "open it here". */
+const isPlain = ({ button, metaKey, ctrlKey, shiftKey, altKey }: MouseEvent): boolean =>
+  button === 0 && !metaKey && !ctrlKey && !shiftKey && !altKey;
+
+export class Router {
+  private readonly places = new Places();
+  /** The entry in the history whose page is there. */
+  private shown: number | undefined;
+  /** Counts where somebody wanted to go. Only the last one counts. */
+  private wanted = 0;
+
+  constructor(private readonly way: Way) {}
+
+  public start(): void {
+    history.scrollRestoration = "manual";
+    window.addEventListener("click", (event) => {
+      this.press(event);
+    });
+    window.addEventListener("popstate", () => {
+      void this.arrive(new URL(location.href), false);
+    });
+    window.addEventListener("pagehide", () => {
+      this.leave();
+      this.places.store();
+    });
+    void this.arrive(new URL(location.href), false);
+  }
+
+  private press(event: MouseEvent): void {
+    const link = event.composedPath().find((one) => one instanceof HTMLAnchorElement);
+    if (link === undefined || event.defaultPrevented || !isPlain(event)) return;
+    const address = new URL(link.href);
+    if (address.origin !== location.origin) {
+      event.preventDefault();
+      window.open(address, "_blank", "noopener");
+      return;
+    }
+    // Whoever signs in comes back to where they were
+    if (address.pathname === "/auth/login") {
+      sessionStorage.setItem("returnTo", location.pathname + location.search);
+    }
+    if (!this.way.isOurs(address)) return;
+    event.preventDefault();
+    void this.arrive(address, true);
+  }
+
+  /** Keeps where somebody is on the page that is there. */
+  private leave(): void {
+    if (this.shown !== undefined) this.places.keep(this.shown, this.way.place());
+  }
+
+  /** `isPressed`: somebody has pressed a link, so it begins at its beginning. */
+  private async arrive(address: URL, isPressed: boolean): Promise<void> {
+    this.wanted += 1;
+    const { wanted } = this;
+    this.way.waits(false);
+    const page = await this.way.load(address).catch(() => undefined);
+    if (wanted !== this.wanted) return;
+    if (page === undefined) {
+      if (this.shown === undefined) this.way.comeAgain();
+      else await this.loadAnew(address, wanted);
+      return;
+    }
+    this.leave();
+    if (isPressed && address.href !== location.href) history.pushState(null, "", address);
+    const entry = this.places.now();
+    this.shown = entry;
+    document.title = page.title;
+    page.show(isPressed ? undefined : this.places.of(entry));
+  }
+
+  /**
+   * The code of a page didn't come. A new version has other files, so the address is loaded for
+   * real. But only a server that answers may take away the page that is there.
+   */
+  private async loadAnew(address: URL, wanted: number): Promise<void> {
+    while (wanted === this.wanted) {
+      const signal = AbortSignal.timeout(PATIENCE);
+      const isThere = await fetch(address, { cache: "reload", signal }).then(
+        ({ ok }) => ok,
+        () => false,
+      );
+      if (wanted !== this.wanted) return;
+      if (isThere) {
+        if (address.href === location.href) location.reload();
+        else location.assign(address);
+        return;
+      }
+      this.way.waits(true);
+      await pause();
+    }
+  }
+}

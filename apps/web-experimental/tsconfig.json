@@ -2,7 +2,9 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "module": "esnext",
-    "moduleResolution": "bundler"
+    "moduleResolution": "bundler",
+    "declaration": false,
+    "declarationMap": false
   },
   "include": ["src", "scripts", "*.ts"]
 }

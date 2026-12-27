@@ -1,0 +1,105 @@
+// What stands around every page: the sidebar, the bar, and what opens over them. A page has it by
+// borrowing these parts, on a desk as on a phone.
+import {
+  box,
+  button,
+  column,
+  drawing,
+  link,
+  picture,
+  row,
+  same,
+  screen,
+  text,
+} from "@fitzzero/quickdraw-ui/draw";
+
+export const frame = {
+  Frame: screen.row.wide(1280).high(800)({
+    Sidebar: column.wide(280)({
+      Head: row.high(64)({
+        Logo: picture.wide(32).high(32),
+        App: text("quickdraw").example.rest,
+      }),
+      Menu: column.rest.scrolls({
+        Home: link("Home"),
+        Chats: column.onlyIn("with chats")({
+          Head: row({
+            "All chats": link("Chats").rest,
+            Fold: button.row.wide(44)({ Arrow: text("⌄").example.at("middle") }),
+          }),
+          Latest: column.states({
+            filled: { Chat: link("Weekend trip").example.many },
+            loading: { "Gray line": box.many.high(20) },
+            failed: {
+              Failed: row({
+                Sorry: text("Couldn't load your chats").rest,
+                Again: button("Try again"),
+              }),
+            },
+          }),
+        }),
+        // ── quickdraw-game:start ──
+        Play: link("Game"),
+        Scores: link("High Scores"),
+        // ── quickdraw-game:end ──
+      }),
+      User: column.states({
+        "signed in": {
+          Me: button.row({
+            Face: column.wide(36).high(36)({ Letter: text("A").example.at("middle") }),
+            Called: column.rest({
+              Name: text("Ada Moss").example,
+              Email: text("ada@example.com").example,
+            }),
+          }),
+        },
+        "signed out": { "Sign In": link("Sign In") },
+        connecting: { Wait: text("Connecting...") },
+        slow: { Slow: text("Warming up the server… (demo budget ☕)") },
+      }),
+    }),
+    Page: column.rest({
+      Bar: row.high(64)({
+        Where: row.rest({
+          Here: button.row.many({ Title: text("High Scores").example, More: text("⌄") }),
+        }),
+        Standard: link.row.wide(44)({ Flask: text("⚗").at("middle") }),
+        Code: link("GitHub"),
+      }),
+      Main: box.rest,
+    }),
+    "User menu": column.over("Frame").at("bottom left")({
+      "About me": column.wide(264)({
+        Admin: link("Admin").onlyIn("admin"),
+        Profile: link("Profile"),
+        Account: link("Account"),
+        "Sign Out": button("Sign Out"),
+      }),
+    }),
+    "Page menu": column.over("Frame.Page.Main").at("top left")({
+      Pages: column.wide(220)({ Other: link("Game").example.many }),
+    }),
+    "Lost connection": column.over("Frame").at("bottom middle")({
+      Reconnecting: text("Reconnecting…"),
+    }),
+    Toast: column.over("Frame").at("bottom middle")({
+      "What happened": text("Not signed out: the server took too long.").example,
+    }),
+  }),
+
+  "Frame phone": screen.wide(390).high(844)({
+    Bar: row.high(64)({
+      Open: button.row.wide(44)({ Lines: text("☰").at("middle") }),
+      Logo: picture.wide(28).high(28).at("left middle"),
+      Where: row.rest({
+        Here: button.row.many({ Title: text("High Scores").example, More: text("⌄") }),
+      }),
+      Standard: link.row.wide(44)({ Flask: text("⚗").at("middle") }),
+      Code: link("GitHub"),
+    }),
+    Main: box.rest,
+    Sidebar: same("Frame.Sidebar").over("Frame phone").at("left"),
+  }),
+};
+
+export default drawing(frame);

@@ -121,7 +121,7 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
   ],
 
   rows: async ({ demo }, use) => {
-    const { testPrisma } = await import("@project/db/testing");
+    const { testDb, testPrisma } = await import("@project/db/testing");
     const idOf = (person: Person): string => demo[`${person}Id`];
     await use({
       user: async (name, serviceAccess) => {
@@ -168,15 +168,18 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
       // ── quickdraw-experimental:end ──
       // ── quickdraw-game:start ──
       scores: async (runs) => {
-        const { GLOBAL_WORLD_ID } = await import("@project/shared");
-        await testPrisma.gameScore.createMany({
-          data: PEOPLE.flatMap((person) => {
-            const bestLength = runs[person];
-            return bestLength === undefined
-              ? []
-              : [{ worldId: GLOBAL_WORLD_ID, userId: idOf(person), bestLength }];
-          }),
-        });
+        const { GLOBAL_WORLD_ID: worldId } = await import("@project/shared");
+        for (const person of PEOPLE) {
+          const bestLength = runs[person];
+          if (bestLength === undefined) continue;
+          const userId = idOf(person);
+          // Written as the game does, so a page that is open hears of it
+          await testDb.gameScore.upsert({
+            where: { worldId_userId: { worldId, userId } },
+            create: { worldId, userId, bestLength },
+            update: { bestLength },
+          });
+        }
       },
       // ── quickdraw-game:end ──
     });

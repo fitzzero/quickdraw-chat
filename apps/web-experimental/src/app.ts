@@ -7,6 +7,7 @@ import {
 
 /** The API's address, which scripts/build.ts writes in here. */
 declare const API_URL: string;
+export const API = API_URL;
 
 /** Where the standard app serves this one (its next.config.mjs). */
 export const HERE = "/experimental";

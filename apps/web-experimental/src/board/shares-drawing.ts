@@ -20,13 +20,13 @@ export default drawing({
       Name: field("Name").rest,
       Add: button("Add"),
     }),
-    Wrong: text.onlyIn("wrong"),
+    Wrong: text("Nobody here is called that.").example.onlyIn("wrong"),
     List: column.rest.scrolls.states({
       there: {
         Person: row.many({
-          Called: text.rest,
-          Is: text.onlyIn("fixed"),
-          May: button.onlyIn("guest"),
+          Called: text("Ada").example.rest,
+          Is: text("Owner").example.onlyIn("fixed"),
+          May: button("Can draw").example.onlyIn("guest"),
           Off: button.row.wide(44).onlyIn("guest")({
             Cross: text("×").at("middle"),
           }),
@@ -36,6 +36,6 @@ export default drawing({
         Wait: text("Connecting…").at("middle"),
       },
     }),
-    Copy: button,
+    Copy: button("Copy the address").example,
   }),
 });
