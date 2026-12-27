@@ -90,6 +90,19 @@ A board is a drawing that people and agents change together. Its pages are in
   to enter first, or once more.
 - **Somebody's new level** comes to all of their pages as the event `level`, once it's
   stored. Whoever may not see the board any more hears that by the end of its streams.
+- **Who may come is the sharing kit's** (`shares.ts` on the server and on the page), also by
+  name. Names are compared without their capital letters, because a phone writes them its
+  own way. Nobody is found by an email address: anybody can make a board, and so they
+  could find out who has an account. Sharing only adds people, and `setLevel` changes them.
+- **A closed door says the same everywhere** (`door.ts`): that the board isn't shared, or
+  that there's none. It opens by itself with the event `level`. After every new connection
+  it asks once, because it may have missed that.
+- **Once the session has ended, nothing of a board stays on the page,** not even hidden:
+  not the drawing, not its title in the browser's tab, no panel. When another person has
+  signed in meanwhile, the page loads anew, or what the first one drew without a connection
+  would go out under the other one's name.
+- **What opens at the corner of a board** ("Share", "Agents") is a page of our own engine
+  over it (`panel.ts`), with the four parts of such a page.
 - **Whoever keeps the server busy waits** (`inTurn` in `rooms.ts`), ten times as
   long as their last stroke took. A hand never notices.
 - **`strokes` begins with the whole board** and goes on with every stroke. The

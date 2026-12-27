@@ -17,6 +17,7 @@ import {
   type Who,
 } from "@fitzzero/quickdraw-ui/board";
 import { AGENT } from "@project/shared";
+import { allowedOriginsFromEnv } from "../../auth/config.js";
 import { misfits } from "./fits.js";
 import type { End, Listeners } from "./listeners.js";
 import {
@@ -32,6 +33,10 @@ import {
   turnOf,
   YOUR_TURN,
 } from "./words.js";
+
+/** Where people see a board, for an agent to tell its person. The first allowed origin is the web app's. */
+export const addressOf = (id: string): string =>
+  `${String(allowedOriginsFromEnv()[0])}/experimental/board/${id}`;
 
 /** The board they're at. */
 interface Board {

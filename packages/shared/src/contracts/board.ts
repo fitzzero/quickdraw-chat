@@ -233,7 +233,16 @@ export const boardContract = defineContract("boardService", {
         "Takes back one of the caller's keys, by its id in the list. It ends at once, also in the middle of an agent's call.",
     }),
     // The sharing kit, on the access list the policy reads
-    ...sharing.contract({ mode: "acl", methods: ["share", "unshare", "setLevel", "listShares"] }),
+    ...sharing.contract({
+      mode: "acl",
+      methods: ["share", "shareByName", "unshare", "setLevel", "listShares"],
+      describe: {
+        share:
+          "Shares a board with somebody: Read to look, Moderate to draw, Admin to share it as well. Whoever is on it at another level stays as they are (CONFLICT), and `setLevel` changes that.",
+        shareByName:
+          "Shares a board, as `share` does, with whoever has this name. Capital letters make no difference, unless two people differ in nothing else. An email address finds nobody.",
+      },
+    }),
     // The admin screens: every board, for holders of a service-wide Admin
     // grant, who may change its title and delete it. No adminCreate: a board
     // needs an owner, which no admin edit writes

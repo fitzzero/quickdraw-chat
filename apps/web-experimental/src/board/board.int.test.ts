@@ -82,13 +82,13 @@ it("says why there's no board", async () => {
   });
   page.connection.socket.io.engine.close();
   await comesBack;
-  await says(open(stranger), { is: "there", title: "Shop", canDraw: false });
+  await says(open(stranger), { is: "there", title: "Shop", canDraw: false, canShare: false });
   expect(page.heard).toEqual([]);
 });
 
 it("is there once all of the board has come, and follows its title and one's level", async () => {
   const page = open(ben);
-  const there = { is: "there", title: "Shop", canDraw: false } as const;
+  const there = { is: "there", title: "Shop", canDraw: false, canShare: false } as const;
   await says(page, there);
   expect(page.all.find(({ is }) => is === "there")).toEqual(there);
   expect(page.heard).toMatchObject([{ n: 0, text: "" }]);
@@ -99,13 +99,15 @@ it("is there once all of the board has come, and follows its title and one's lev
   const { id: plants } = await owner.create({ title: "Plants" });
   await owner.share({ id: plants, userId: ben, level: "Moderate" });
   await owner.update({ id, title: "Big shop" });
-  await says(page, { is: "there", title: "Big shop", canDraw: false });
+  await says(page, { ...there, title: "Big shop" });
   await owner.setLevel({ id, userId: ben, level: "Moderate" });
-  await says(page, { is: "there", title: "Big shop", canDraw: true });
+  await says(page, { ...there, title: "Big shop", canDraw: true });
+  await owner.setLevel({ id, userId: ben, level: "Admin" });
+  await says(page, { ...there, title: "Big shop", canDraw: true, canShare: true });
   const other = open(ada);
-  await says(other, { is: "there", title: "Big shop", canDraw: true });
+  await says(other, { is: "there", title: "Big shop", canDraw: true, canShare: true });
   await page.rename("Corner shop");
-  await says(other, { is: "there", title: "Corner shop", canDraw: true });
+  await says(other, { is: "there", title: "Corner shop", canDraw: true, canShare: true });
 
   await owner.unshare({ id, userId: ben });
   await says(page, { is: "not here" });
@@ -115,9 +117,9 @@ it("is there once all of the board has come, and follows its title and one's lev
 
 it("stays there while the line is gone, and knows whether something is only on this page", async () => {
   const [page, other] = [open(ada), open(ben)];
-  const there: Seen = { is: "there", title: "Shop", canDraw: true };
+  const there: Seen = { is: "there", title: "Shop", canDraw: true, canShare: true };
   await says(page, there);
-  await says(other, { ...there, canDraw: false });
+  await says(other, { ...there, canDraw: false, canShare: false });
   other.wire.hand({ at: [1, 2] });
   await vi.waitFor(() => {
     expect(page.hands.at(-1)).toMatchObject({ page: other.wire.page, at: [1, 2] });
@@ -155,7 +157,7 @@ it("keeps nothing for a board that it can't come back to", async () => {
   const owner = app.as(user(ada)).boardService;
   await owner.setLevel({ id, userId: ben, level: "Moderate" });
   const page = open(ben);
-  await says(page, { is: "there", title: "Shop", canDraw: true });
+  await says(page, { is: "there", title: "Shop", canDraw: true, canShare: false });
   page.connection.socket.io.engine.close();
   await owner.unshare({ id, userId: ben });
   // it was drawn while nobody could say no
@@ -167,9 +169,16 @@ it("keeps nothing for a board that it can't come back to", async () => {
   expect(page.wire.hasUnsent).toBe(false);
 });
 
+it("is over once somebody else has signed in", async () => {
+  const page = open(ben);
+  await says(page, { is: "there", title: "Shop", canDraw: false, canShare: false });
+  page.connection.setAuth({ principal: user(ada) });
+  await says(page, { is: "somebody else" });
+});
+
 it("hears nothing when it has gone before the server let it in", async () => {
   const other = open(ada);
-  await says(other, { is: "there", title: "Shop", canDraw: true });
+  await says(other, { is: "there", title: "Shop", canDraw: true, canShare: true });
   const page = open(ada);
   // right after it has asked
   page.connection.onHello(page.close);

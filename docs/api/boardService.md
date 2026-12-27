@@ -385,7 +385,7 @@ Output: `{}`.
 
 ### `share`
 
-Gives a user a level on one row: Read, Moderate or Admin. A user the row is shared with already gets the new level, unless theirs is above yours.
+Shares a board with somebody: Read to look, Moderate to draw, Admin to share it as well. Whoever is on it at another level stays as they are (CONFLICT), and `setLevel` changes that.
 
 A mutation.
 
@@ -400,6 +400,28 @@ Input:
 | -------- | --------------------------------- | -------------------- |
 | `id`     | `string`                          | at least 1 character |
 | `userId` | `string`                          | at least 1 character |
+| `level`  | `"Read" \| "Moderate" \| "Admin"` |                      |
+
+Output: `{ userId: string; level: "Public" | "Read" | "Moderate" | "Admin" }[]`.
+
+### `shareByName`
+
+Shares a board, as `share` does, with whoever has this name. Capital letters make no difference, unless two people differ in nothing else. An email address finds nobody.
+
+A mutation.
+
+- MCP tool (default name): `boardService_shareByName`
+- Callable by: `user`
+
+Access: `{ entry: "Admin" }`: Admin or more on the row `input.id` names.
+
+Input:
+
+| Field    | Type                              | Notes                |
+| -------- | --------------------------------- | -------------------- |
+| `id`     | `string`                          | at least 1 character |
+| `name?`  | `string`                          | 1 to 256 characters  |
+| `email?` | `string`                          | 1 to 256 characters  |
 | `level`  | `"Read" \| "Moderate" \| "Admin"` |                      |
 
 Output: `{ userId: string; level: "Public" | "Read" | "Moderate" | "Admin" }[]`.

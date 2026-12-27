@@ -1,13 +1,5 @@
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import {
-  admin,
-  type BaseContext,
-  crud,
-  jsonAcl,
-  type KitHandler,
-  type KitHandlerArgs,
-  sharing,
-} from "@fitzzero/quickdraw-core/server";
+import { admin, type BaseContext, crud, jsonAcl } from "@fitzzero/quickdraw-core/server";
 import { wrongHand, wrongSent } from "@fitzzero/quickdraw-ui/board";
 import { AGENT, boardContract, boardOfRoom, boardRoom } from "@project/shared";
 import {
@@ -16,11 +8,11 @@ import {
   newBoardKey,
   takeBoardKeyBack,
 } from "../../auth/board-keys.js";
-import { allowedOriginsFromEnv } from "../../auth/config.js";
 import { type AppPrincipal, qd } from "../../quickdraw.js";
-import type { Agents, Visitor } from "./agents.js";
+import { addressOf, type Agents, type Visitor } from "./agents.js";
 import { type Db, notEntered, type OpenBoard } from "./open-board.js";
 import { boards } from "./rooms.js";
+import { shares } from "./shares.js";
 
 /** The read/write kit, on a board's row. What is drawn on it goes by `enter` and `stroke`. */
 const rows = crud.handlers(boardContract, {
@@ -35,39 +27,6 @@ const rows = crud.handlers(boardContract, {
   // the caller owns what they create; the access list starts empty
   prepare: ({ title }, ctx) => ({ title, ownerId: ctx.principal.userId, acl: [] }),
 });
-
-/** By the call's context: whom to tell about their new level, once it's stored. */
-const news = new WeakMap<object, () => void>();
-
-/** The sharing kit, on the list the policy reads. What it changes counts at once, on the board too. */
-const shares = sharing.handlers(boardContract, {
-  onChange: async ({ id, userId, after }, ctx) => {
-    const board = boards().at(id);
-    const canDraw = after === "Moderate" || after === "Admin";
-    board?.allow(userId, canDraw);
-    if (after !== null) {
-      news.set(ctx, () => {
-        qd.rooms.emitToUser(userId, boardContract, "level", { id, canDraw });
-      });
-      return;
-    }
-    board?.agents.sendAway(userId);
-    await qd.rooms.leave(boardRoom(id), { userId });
-  },
-});
-
-/** A method of that kit, for people only. Its news waits for the end of the call: `onChange` runs before the change is stored. */
-function byPeople<Access>(method: { readonly access: Access; readonly handler: KitHandler }) {
-  return {
-    access: method.access,
-    kinds: ["user"] as const,
-    handler: async (call: KitHandlerArgs) => {
-      const answer = await method.handler(call);
-      news.get(call.ctx)?.();
-      return answer;
-    },
-  };
-}
 
 const screens = admin.handlers(boardContract, { displayName: "Boards" });
 
@@ -201,10 +160,8 @@ export const boardService = qd.defineService(boardContract, {
       handler: async ({ input: { title }, ctx, db }) => {
         const data = { title, ownerId: ctx.principal.userId, acl: [] };
         const { id } = await db.board.create({ data, select: { id: true } });
-        // the first allowed origin is the web app's
-        const address = `${String(allowedOriginsFromEnv()[0])}/experimental/board/${id}`;
         // nothing is drawn yet, and that's the same everywhere
-        return { id, address, at: "0" };
+        return { id, address: addressOf(id), at: "0" };
       },
     },
     read: {
@@ -280,9 +237,6 @@ export const boardService = qd.defineService(boardContract, {
       },
     },
     ...shares,
-    share: byPeople(shares.share),
-    unshare: byPeople(shares.unshare),
-    setLevel: byPeople(shares.setLevel),
     ...screens,
     adminDelete: { ...screens.adminDelete, kinds: ["user"] },
   },

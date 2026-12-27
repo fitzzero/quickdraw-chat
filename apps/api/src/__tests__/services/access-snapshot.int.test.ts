@@ -228,6 +228,7 @@ describe("the access snapshot", () => {
           // ── quickdraw-game:end ──
           // ── quickdraw-experimental:start ──
           "boardService.share": { id: ref.row, userId: seeded.stranger, level: "Read" },
+          "boardService.shareByName": { id: ref.row, name: "Stranger", level: "Read" },
           "boardService.setLevel": { id: ref.row, userId: seeded.member, level: "Moderate" },
           "boardService.unshare": { id: ref.row, userId: seeded.member },
           "boardService.point": { id: ref.row, agent: "a", box: "Home" },

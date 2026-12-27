@@ -23,6 +23,11 @@ export function reload(): void {
   location.reload();
 }
 
+/** It rejects where a browser gives no page the clipboard: anywhere but at https and on localhost. */
+export async function copy(text: string): Promise<void> {
+  await navigator.clipboard.writeText(text);
+}
+
 /** An element that the page's HTML has. */
 export function find<T extends Element>(selector: string, type: new () => T): T {
   const element = document.querySelector(selector);

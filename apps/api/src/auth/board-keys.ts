@@ -152,8 +152,9 @@ export function createAgentsRouter(options: {
 }
 
 /**
- * A key for the agents of this person. It's the last one again while that has a
- * day left, because every session of an agent asks for one when it starts.
+ * A key for the agents of this person on this machine. It's the last one again while
+ * that has a day left, because every session of an agent asks for one when it starts.
+ * One with a name is somewhere else, and stays what its person made it for.
  */
 export async function boardKeyFor(
   userId: string,
@@ -162,7 +163,10 @@ export async function boardKeyFor(
 ): Promise<string> {
   const keys = keysOf(prisma, jwtSecret);
   const last = await prisma.session.findFirst({
-    where: { userId, provider: PROVIDER, expiresAt: { gt: new Date(Date.now() + DAY) } },
+    where: {
+      ...{ userId, provider: PROVIDER, boardKey: null },
+      expiresAt: { gt: new Date(Date.now() + DAY) },
+    },
     orderBy: { expiresAt: "desc" },
     select: FIELDS,
   });
