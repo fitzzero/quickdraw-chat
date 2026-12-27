@@ -26,7 +26,7 @@ export const look: Skin = {
   boxes: {
     ...boardsLook.boxes,
     "Boards.List.Board": { pad: [2, 4], gap: 0 },
-    "Boards.List.Board.More": { pad: 0, high: 44, line: 0, fill: 0 },
+    "Boards.List.Board.More": { line: 0, fill: 0 },
     "Boards.List.Board.More.Dots": { words: { size: 20, weight: 700 } },
   },
   ...(boardsLook.dark && {
@@ -47,7 +47,6 @@ export const sharesLook: Skin = {
     "Share.About": { ink: light.paper.hint, words: { size: 13, line: 18 } },
     "Share.List.Person.Called": { words: { weight: 600 } },
     "Share.List.Person.Is": { ink: light.paper.hint, pad: [11, 0] },
-    "Share.List.Person.Off": { pad: 0, high: 44 },
     "Share.List.Person.Off.Cross": { ink: light.kinds.button?.ink, words: { size: 22 } },
   },
   ...(dark && {
