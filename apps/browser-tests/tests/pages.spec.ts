@@ -1,7 +1,7 @@
 // The pages that the experimental app draws in one frame. One goes from one to the next without
 // loading anything, so whatever a browser would do by itself has to be right here, too.
 
-import type { Page } from "playwright/test";
+import type { Locator, Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
 import {
   // ── quickdraw-game:start ──
@@ -13,6 +13,8 @@ import { menu, tabTo, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app has these");
 
+/** The page to which "Chats" in the menu leads, by its title. */
+const yourChats = (page: Page): Locator => page.getByRole("heading", { name: "Your Chats" });
 /** Counts how often a page has been loaded, from now on. */
 function countLoads(page: Page): { readonly times: number } {
   const loads = { times: 0 };
@@ -35,20 +37,20 @@ test.describe("from page to page", () => {
     await expect(page).toHaveTitle("Not Found");
     const loads = countLoads(page);
     await menu(page, "Chats");
-    await expect(page.getByText("This page isn't here yet.")).toBeVisible();
+    await expect(yourChats(page)).toBeVisible();
     await expect(page).toHaveURL(addressOf(app, "/chats"));
     await page.goBack();
     await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
     await expect(page).toHaveTitle("Not Found");
     await page.goForward();
-    await expect(page.getByText("This page isn't here yet.")).toBeVisible();
+    await expect(yourChats(page)).toBeVisible();
     await expect(page).toHaveURL(addressOf(app, "/chats"));
     expect(loads.times).toBe(0);
     // the home page is another document
     await menu(page, "Home");
     await expect(page.getByRole("link", { name: "Standard app" })).toBeVisible();
     await page.goBack();
-    await expect(page.getByText("This page isn't here yet.")).toBeVisible();
+    await expect(yourChats(page)).toBeVisible();
   });
 
   test("Ctrl and the middle button open another tab, as everywhere", async ({ isMobile, open }) => {
@@ -59,7 +61,7 @@ test.describe("from page to page", () => {
       const opened = page.context().waitForEvent("page");
       await link.click(how);
       const tab = await opened;
-      await expect(tab.getByText("This page isn't here yet.")).toBeVisible();
+      await expect(yourChats(tab)).toBeVisible();
       await tab.close();
     }
     await expect(page).toHaveTitle("Not Found");
@@ -82,7 +84,7 @@ test.describe("from page to page", () => {
     const scrolled = await topOf(home);
     expect(scrolled).toBeLessThan(atFirst);
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { name: "This page isn't here yet." })).toBeFocused();
+    await expect(yourChats(page)).toBeFocused();
     expect(await topOf(home)).toBe(scrolled);
     await page.goBack();
     await expect(chats).toBeFocused();
@@ -212,7 +214,7 @@ test.describe("what the browser has kept", () => {
       await page.reload();
       await menu(page, "Chats");
       await expect(page).toHaveURL(addressOf(app, "/chats"));
-      await expect(page.getByRole("heading", { name: "This page isn't here yet." })).toBeVisible();
+      await expect(yourChats(page)).toBeVisible();
       await page.goBack();
       await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
     });
@@ -324,14 +326,15 @@ test.describe("a page whose code is still on its way", () => {
     const code = await holdCode(page);
     await menu(page, "High Scores");
     await code.isAsked();
-    await menu(page, "Chats");
-    await expect(page).toHaveURL(addressOf(app, "/chats"));
-    code.letGo();
+    // Its code is there already, because it's that of this page
     await menu(page, "Game");
     await expect(page).toHaveURL(addressOf(app, "/game"));
+    code.letGo();
+    await menu(page, "Chats");
+    await expect(yourChats(page)).toBeVisible();
     await page.goBack();
     // High Scores has come by now, and nobody has been there
-    await expect(page).toHaveURL(addressOf(app, "/chats"));
+    await expect(page).toHaveURL(addressOf(app, "/game"));
     await page.goBack();
     await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
   });

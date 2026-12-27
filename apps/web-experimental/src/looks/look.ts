@@ -62,10 +62,7 @@ export const lookOf = <D extends Drawing>(
   own: Own<D>,
 ): PageLook => ({ drawing, name, own });
 
-/**
- * Words that count less. Each page can use them, and an app without the game has none that does.
- * @public
- */
+/** Words that count less. */
 export const small = { size: 13, line: 18 } as const;
 /** What went wrong stands in the middle, and nothing around it looks like a field or a button. */
 export const wrongWords = { middle: true, words: { weight: 600 } } as const;

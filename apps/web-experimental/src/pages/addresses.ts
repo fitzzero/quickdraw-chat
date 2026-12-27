@@ -9,6 +9,8 @@ import type { PageLook } from "../looks/look";
 export interface Stand {
   readonly connection: QuickdrawConnection;
   readonly frame: Frame;
+  /** Goes to a page of this app, by the standard app's address, as a press on a link does. */
+  readonly go: (path: string) => void;
 }
 /** Gives a page to whoever shows it, whatever its state is like. */
 type Shows = (show: <S extends object>(screen: Screen<S>) => void) => void;
@@ -22,10 +24,17 @@ export interface Page {
   readonly title: string;
   /** Its code and its drawing come only when somebody goes there. */
   readonly load: () => Promise<Code>;
+  /** It's there for whoever is signed in. Everybody else reads that in its place (`SIGNED_OUT`). */
+  readonly isPrivate?: true;
 }
 
 /** The pages that this app has, by the standard app's addresses. */
 const OURS: Readonly<Record<string, Page>> = {
+  "/chats": {
+    title: "Your Chats",
+    load: async () => (await import("./chats-screen")).chats,
+    isPrivate: true,
+  },
   "/auth/login": {
     title: "Sign In",
     load: async () => (await import("./signin-screen")).signIn,
@@ -41,6 +50,8 @@ const NOT_YET: Page = {
   title: "Not here yet",
   load: async () => (await import("./nowhere-screen")).notYet,
 };
+/** In the place of each private page, for whoever isn't signed in. */
+export const SIGNED_OUT = async (): Promise<Code> => (await import("./nowhere-screen")).signedOut;
 const NOWHERE: Page = {
   title: "Not Found",
   load: async () => (await import("./nowhere-screen")).nowhere,

@@ -19,6 +19,7 @@ export interface Chat {
 interface Person {
   readonly id: string;
   readonly name: string;
+  /** What stands below the name: the address, or that somebody is a guest. */
   readonly email: string;
   /** Has only come to play, so the chats aren't there for them. */
   readonly isGuest: boolean;
@@ -113,8 +114,9 @@ export class Frame {
   private hold(userId: string) {
     const store = liveStoreOf(this.connection);
     const user = holdEntity(store, { contract: userContract, id: userId }, this.look);
-    const latest = { contract: chatContract, collection: "myChats", limit: LATEST } as const;
-    const chats = holdCollection(store, { ...latest, scope: userId }, this.look);
+    // As many as the server likes to give at once: the page with all chats holds the same list
+    const list = { contract: chatContract, collection: "myChats", scope: userId } as const;
+    const chats = holdCollection(store, list, this.look);
     return { userId, user, chats };
   }
 
@@ -139,7 +141,10 @@ export class Frame {
     if (user === undefined) return "connecting";
     const { id, name, email = "" } = user;
     const isAdmin = Object.values(this.connection.getState().serviceAccess ?? {}).includes("Admin");
-    return { id, name: name ?? "User", email, isGuest: isGuest(user), isAdmin };
+    // The one of a guest only says that they are one
+    const hasOnlyCome = isGuest(user);
+    const address = hasOnlyCome ? "Guest" : email;
+    return { id, name: name ?? "User", email: address, isGuest: hasOnlyCome, isAdmin };
   }
 
   private chats(): Around["chats"] {

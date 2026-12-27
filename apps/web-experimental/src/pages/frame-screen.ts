@@ -2,7 +2,7 @@
 // for a phone, and adds what is its own.
 import { type Fill, type Press, each } from "@fitzzero/quickdraw-ui/draw";
 import { signOut } from "@fitzzero/quickdraw-core/client/core";
-import { API, HERE, SIGN_IN_AT, reload } from "../app";
+import { API, HERE, SIGN_IN_AT, here, reload } from "../app";
 import { LOOKS, type LookName } from "../looks/kept";
 import { APP, CODE, letterOf, whyOf } from "../standard";
 import type { Around, Chat, Frame } from "./frame";
@@ -23,8 +23,6 @@ const MENU: readonly Entry[] = [
   { id: "/scores", name: "High Scores" },
   // ── quickdraw-game:end ──
 ];
-/** Where a page of this app is. */
-const here = (path: string): string => (path === "/" ? HERE : HERE + path);
 /** A link to a page, and whether somebody is on it. */
 const leads = (path: string, { path: at }: Around) => ({ to: here(path), on: at === path });
 
@@ -206,3 +204,9 @@ export const onPhone = (around: Around, frame: Frame) => ({
   Sidebar: around.open === "menu" ? { ...sidebar(around, frame), onClose: closing(frame) } : null,
   ...over(around, frame),
 });
+
+/** What a page says that has nothing to show, and what its button does then. */
+export const sorry = ({ who }: Around, error: unknown, again: () => void) =>
+  who === "too old"
+    ? { Why: "There's a new version of this page.", "Try again": reload }
+    : { Why: whyOf(error), "Try again": again };

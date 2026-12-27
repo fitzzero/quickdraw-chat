@@ -3,12 +3,12 @@
 import { watch } from "@fitzzero/quickdraw-ui/checks";
 import type { Screen } from "@fitzzero/quickdraw-ui/engine";
 import { type Place, type Playing, play } from "@fitzzero/quickdraw-ui/web";
-import { HERE, connect, find } from "../app";
+import { HERE, connect, find, here } from "../app";
 import { Router } from "../go";
 import { keptInk } from "../ink";
 import { type LookName, keepLook, keptLook, loadLook, surround } from "../looks/kept";
 import type { PageLook, Puts } from "../looks/look";
-import { type Page, pageAt } from "./addresses";
+import { type Page, SIGNED_OUT, pageAt } from "./addresses";
 import { Frame } from "./frame";
 
 /** scripts/build.ts writes these in here: the standard app's addresses, and whether `bun run dev` made this. */
@@ -95,17 +95,28 @@ function whenMissing(error: unknown): undefined {
   throw error;
 }
 
-/** What somebody has opened. It keeps what was there last for when they come back. */
-const opened = new Map<string, (coming: Coming) => void>();
-async function open({ load }: Page): Promise<(coming: Coming) => void> {
+type Draws = (coming: Coming) => void;
+async function drawsOf(load: Page["load"]): Promise<Draws> {
   const { look: own, open: begin } = await load();
-  const shows = begin({ connection, frame });
+  const shows = begin({ connection, frame, go });
   return (coming) => {
     shows((screen) => {
       show(screen, own, coming);
     });
   };
 }
+/** Whoever isn't signed in gets another page in the place of a private one. */
+async function open({ load, isPrivate }: Page): Promise<Draws> {
+  const gate = isPrivate && drawsOf(SIGNED_OUT);
+  const [own, closed] = await Promise.all([drawsOf(load), gate]);
+  return (coming) => {
+    (frame.now.who === "nobody" && closed ? closed : own)(coming);
+  };
+}
+/** What somebody has opened. It keeps what was there last for when they come back. */
+const opened = new Map<string, Draws>();
+/** The private page that is there. */
+let locked: Draws | undefined;
 
 const router = new Router<Place>({
   isOurs: (address) => address.pathname.startsWith(`${HERE}/`) && !isElsewhere(pathOf(address)),
@@ -125,6 +136,7 @@ const router = new Router<Place>({
       title: next.title,
       show: (at) => {
         frame.set({ path, open: null });
+        locked = next.isPrivate && draw;
         draw({ puts, at });
       },
     };
@@ -137,8 +149,17 @@ const router = new Router<Place>({
     void comeAgain();
   },
 });
+function go(path: string): void {
+  router.go(new URL(here(path), location.href));
+}
 router.start();
-frame.follow(({ look: chosen }) => {
+/** Somebody has signed out, here or elsewhere. */
+let isOut = false;
+frame.follow(({ look: chosen, who }) => {
+  if ((who === "nobody") !== isOut) {
+    isOut = !isOut;
+    void chosenLook().then((puts) => locked?.({ puts, at: undefined }));
+  }
   // Its file is gone after a deploy. The page that is loaded anew has the look
   if (chosen !== worn) {
     wear(chosen).catch(() => {

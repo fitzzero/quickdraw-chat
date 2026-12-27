@@ -4,6 +4,7 @@
 interface Kept {
   readonly get: (name: string) => string | null;
   readonly set: (name: string, value: string) => void;
+  readonly remove: (name: string) => void;
 }
 /** It's looked up each time, because that alone can throw. */
 const keptIn = (storage: () => Storage): Kept => ({
@@ -19,6 +20,13 @@ const keptIn = (storage: () => Storage): Kept => ({
       storage().setItem(name, value);
     } catch {
       // Then it's for this page only
+    }
+  },
+  remove: (name) => {
+    try {
+      storage().removeItem(name);
+    } catch {
+      // Then nothing was there
     }
   },
 });

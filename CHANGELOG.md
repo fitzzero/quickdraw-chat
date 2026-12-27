@@ -1,5 +1,17 @@
 # Changelog
 
+## One's chats on a page of the experimental app's own (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **`/experimental/chats` runs on quickdraw-ui,** in both looks: all of one's chats, live, the one
+  with the newest message first, and a dialog for a new one. The server is asked once for this list
+  and for the one in the sidebar.
+- **A page that's only for whoever is signed in** says so to everybody else, and leads to the sign-in
+  and back. When a session ends elsewhere, that takes the place of the page at once.
+
 ## One signs in on a page of the experimental app's own (2026-12-27)
 
 No migration. It's only for an app that kept the experimental one.

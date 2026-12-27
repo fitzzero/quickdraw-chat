@@ -23,6 +23,12 @@ export default drawing({
               "Not yet": title("This page isn't here yet.").at("top middle"),
               There: link("Open it in the standard app").at("top middle"),
             },
+            "signed out": {
+              Lock: text("🔒").at("top middle"),
+              "Sign In Required": title("Sign In Required").at("top middle"),
+              Please: text("Please sign in to view this page").at("top middle"),
+              "To the sign-in": link("Sign In").at("top middle"),
+            },
           }),
       }),
     }),

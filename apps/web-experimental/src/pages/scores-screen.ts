@@ -1,11 +1,10 @@
 // What High Scores shows for each state.
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
 import type { Screen } from "@fitzzero/quickdraw-ui/engine";
-import { reload } from "../app";
-import { letterOf, whyOf } from "../standard";
+import { letterOf } from "../standard";
 import type { Code, Stand } from "./addresses";
 import type { Around } from "./frame";
-import { onDesk, onPhone } from "./frame-screen";
+import { onDesk, onPhone, sorry } from "./frame-screen";
 import { type Ranked, type Runs, rankedIn, watchRuns } from "./scores";
 import Drawing from "./scores-drawing";
 import { look } from "./scores-look";
@@ -43,8 +42,7 @@ function best({ around, runs }: State, again: () => void) {
     Runs: rows === undefined ? "loading" : filled,
     Run: each(rows, Run, typeof around.who === "string" ? undefined : around.who.id),
     "Gray row": each([1, 2, 3, 4, 5], Gray),
-    Why: isOld ? "There's a new version of this page." : whyOf(error),
-    "Try again": isOld ? reload : again,
+    ...sorry(around, error, again),
   } as const;
 }
 
