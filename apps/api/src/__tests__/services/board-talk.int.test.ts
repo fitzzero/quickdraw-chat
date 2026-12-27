@@ -20,7 +20,8 @@ import { withoutTable } from "../utils/table-away.js";
 
 vi.setConfig({ testTimeout: 20_000 });
 
-const QUIET = { quiet: 60_000 };
+const SECOND = 1_000;
+const QUIET = { quiet: 60 * SECOND };
 const HOARD: Change = {
   do: "add",
   box: {
@@ -180,6 +181,17 @@ const nextTick = (ms = 10): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
+/**
+ * From now on, the time only passes when the test says so. Then no word gets late because a machine
+ * is slow. The board still looks again by itself whether one has got late.
+ */
+function holdTime(): (ms: number) => void {
+  let now = Date.now();
+  vi.spyOn(Date, "now").mockImplementation(() => now);
+  return (ms) => {
+    now += ms;
+  };
+}
 const BIGGER = 'Ben tells you in "make this bigger", 1 = Hoard.Dragon: "make this bigger"';
 
 /** Holds up every word that is to be stored, until somebody lets go. */
@@ -498,6 +510,7 @@ describe("whose matter a thread is", () => {
   it("goes on to one that waits, when its agent takes too long to hear it", async () => {
     await app.close();
     await start({ hears: 300 });
+    const passes = holdTime();
     const { id, ada, ben, bens, agentOf } = await hoard();
     const [ink, pencil] = [await agentOf(ada, "ink"), await agentOf(ben, "pencil")];
     await ink.draws("set Dragon: 300 high");
@@ -506,12 +519,13 @@ describe("whose matter a thread is", () => {
     await bens.says("t", "make this bigger", "Hoard.Dragon");
     await bens.sees("make this bigger", { with: { name: "Ada's agent" } });
     expect(wait.says).toBeUndefined();
+    passes(SECOND);
     expect(await wait.answer).toContain(BIGGER);
     await bens.sees("make this bigger", { with: { name: "Ben's agent" } });
     expect(await ink.reads()).not.toContain("tells you");
     // also when that one only begins to wait after a while
     await bens.says("t", "and red");
-    await nextTick(400);
+    passes(SECOND);
     expect(await ink.waits().answer).toMatch(
       /^Ben tells you in "make this bigger", 1 = Hoard\.Dragon: "and red"\n {2}Said there before: Ben: "make this bigger"\nIt's your turn/u,
     );
@@ -520,6 +534,7 @@ describe("whose matter a thread is", () => {
   it("goes on from one agent to the next, until one of them hears it", async () => {
     await app.close();
     await start({ hears: 300 });
+    const passes = holdTime();
     const { id, ada, ben, bens, agentOf } = await hoard();
     const [ink, pencil] = [await agentOf(ada, "ink"), await agentOf(ben, "pencil")];
     await pencil.draws("set Dragon: 250 high");
@@ -533,27 +548,29 @@ describe("whose matter a thread is", () => {
     boards().sendAway(ada);
     await bens.sees("make this bigger", { with: { name: "Ben's agent" } });
     expect(wait.says).toBeUndefined();
+    passes(SECOND);
     expect(await wait.answer).toContain(BIGGER);
     expect(await pencil.reads()).not.toContain("tells you");
   });
 
   it("stays with an agent that takes longer to draw than one sees it", async () => {
     await app.close();
-    await start({ visit: 300, hears: 100 });
+    await start({ hears: 100 });
+    const passes = holdTime();
     const { id, ada, ben, bens, agentOf } = await hoard();
     const ink = await agentOf(ada, "ink");
     await ink.draws("set Dragon: 300 high");
     await bens.says("t", "make this bigger", "Hoard.Dragon");
     expect(await ink.reads()).toContain(BIGGER);
     // it was told that, so nobody else is, also while one still sees it
-    await nextTick(120);
+    passes(SECOND);
     const pencil = await agentOf(ben, "pencil");
     const wait = pencil.waits();
     await waitsAt(id, "pencil");
     expect(boards().at(id)?.agents.here()).toHaveLength(2);
-    await vi.waitFor(() => {
-      expect(boards().at(id)?.agents.here()).toMatchObject([{ isWaiting: true }]);
-    });
+    // as when its visit is over
+    boards().sendAway(ada);
+    expect(boards().at(id)?.agents.here()).toMatchObject([{ isWaiting: true }]);
     expect(await ink.draws("set Dragon: 400 high")).toMatch(/^Done:/u);
     await bens.says("t", "thanks");
     expect(await ink.reads()).toContain('"thanks"');
