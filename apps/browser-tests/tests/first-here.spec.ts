@@ -286,6 +286,22 @@ test.describe("the menu on a desk, for somebody who is signed in", () => {
   });
 });
 
+test("a browser that keeps nothing promises no chats", async ({ app, context }) => {
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const localStorage = {
+      get: (): never => {
+        throw new DOMException("The user denied permission to access it.", "SecurityError");
+      },
+    };
+    Object.defineProperties(globalThis, { localStorage });
+  });
+  await holdScripts(page);
+  await openSilent(page, app, "/chats");
+  await expect(page.getByRole("heading", { name: "Your Chats" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Chats", exact: true })).toBeHidden();
+});
+
 /** Opens a page. Its own code, which has these words in it, only comes once the server has said this. */
 async function openLate(page: Page, address: string, words: string, said: string): Promise<void> {
   const { held, letGo } = gate();

@@ -1,5 +1,5 @@
-// All pages of the app that quickdraw-ui draws, at /experimental and below. One HTML and one
-// line to the server for all of them. The code of each comes when somebody goes there.
+// All pages of the app that quickdraw-ui draws, at /experimental and below. There's one line to the
+// server for all of them. The code of each comes when somebody goes there.
 import type { Place } from "@fitzzero/quickdraw-ui/web";
 import { HERE, connect, find, here } from "../app";
 import { Router } from "../go";

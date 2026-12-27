@@ -8,7 +8,7 @@ No migration. It's only for an app that kept the experimental one.
 
 - **Whoever opens a page of ours reads it at once.** The build writes each one into its HTML, as its own
   screen shows it first, and the script takes over what stands there. On a slow phone, the title is
-  there after 0.24 seconds, and before it was 2.3. That holds for every width of the window, by day
+  there after 0.27 seconds, and before it was 2.3. That holds for every width of the window, by day
   and at night, in both looks and in every ink. Its links work from the beginning, and what somebody
   types or presses before the script has come isn't lost.
 
