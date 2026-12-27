@@ -199,8 +199,8 @@ export const onPhone = (around: Around, frame: Frame) => ({
   ...over(around, frame),
 });
 
-/** What a page says that has nothing to show, and what its button does then. */
+/** What a page says that has nothing to show, and what its button does then. All is well without an error. */
 export const sorry = ({ who }: Around, error: unknown, again: () => void) =>
   who === "too old"
     ? { Why: "There's a new version of this page.", "Try again": reload }
-    : { Why: whyOf(error), "Try again": again };
+    : { Why: error === undefined ? undefined : whyOf(error), "Try again": again };

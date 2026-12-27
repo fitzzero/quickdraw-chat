@@ -11,6 +11,11 @@ No migration. It's only for an app that kept the experimental one.
   Several messages in a row by the same person show the face and the name once. Who's in the chat, and
   what one may do there, is still in the standard app.
 
+### Changed
+
+- **One sees faces and the logo,** in a chat and in the frame, with a new quickdraw-ui. Until a face
+  has come, that's the first letter of the name. The logo is the standard app's `logo.png`.
+
 ### Fixed
 
 - **A page of ours begins as soon as it's known whose session it is.** It waited for that person's own
