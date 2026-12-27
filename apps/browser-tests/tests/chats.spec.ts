@@ -33,6 +33,32 @@ describePage("/chats", "the list of chats", () => {
     });
     await expect(titles).toContainText(["Welcome 👋", "New plans", "Older plans"]);
   });
+
+  test("a list that didn't load says so, and Try again loads it", async ({ api, open }) => {
+    const mend = api.failLists();
+    const page = await open("user", "/chats");
+    const sorry = main(page).getByRole("heading", { name: "Couldn't load your chats" });
+    await expect(sorry).toBeVisible();
+    mend();
+    await main(page).getByRole("button", { name: "Try again" }).click();
+    await expect(main(page).getByRole("link", { name: "Welcome 👋" })).toBeVisible();
+    await expect(sorry).toBeHidden();
+  });
+
+  test("a new chat that can't be made says why, and can be tried again", async ({ api, open }) => {
+    const page = await open("user", "/chats");
+    await page.getByRole("button", { name: "New Chat" }).click();
+    const form = page.getByRole("dialog", { name: "Create New Chat" });
+    await form.getByRole("textbox", { name: "Chat Title" }).fill("Weekend");
+    api.refuseNext("createChat");
+    await form.getByRole("button", { name: "Create" }).click();
+    await expect(form.getByText("Something went wrong. Try again.")).toBeVisible();
+    await expect(form.getByRole("textbox", { name: "Chat Title" })).toHaveValue("Weekend");
+    await form.getByRole("button", { name: "Create" }).click();
+    await expect(form).toBeHidden();
+    await menu(page, "Chats");
+    await expect(main(page).getByRole("link", { name: "Weekend" })).toHaveCount(1);
+  });
 });
 
 describePage(["/chats", "/chats/[chatId]"], "a new chat", () => {
@@ -44,18 +70,6 @@ describePage(["/chats", "/chats/[chatId]"], "a new chat", () => {
     await expect(page.getByText("No messages yet. Start the conversation!")).toBeVisible();
     await menu(page, "Chats");
     await expect(main(page).getByRole("link", { name: "Weekend" })).toHaveCount(1);
-  });
-
-  test("one that can't be made says why, and can be tried again", async ({ api, open }) => {
-    const page = await open("user", "/chats");
-    await page.getByRole("button", { name: "New Chat" }).click();
-    const form = page.getByRole("dialog", { name: "Create New Chat" });
-    await form.getByRole("textbox", { name: "Chat Title" }).fill("Weekend");
-    api.refuseNext("createChat");
-    await form.getByRole("button", { name: "Create" }).click();
-    await expect(form.getByText("Something went wrong. Try again.")).toBeVisible();
-    await form.getByRole("button", { name: "Create" }).click();
-    await expect(page.getByText("No messages yet. Start the conversation!")).toBeVisible();
   });
 });
 
