@@ -26,6 +26,37 @@ const PAGES = [
   // ── quickdraw-game:end ──
 ] as const;
 
+/** What a page writes down about itself while it loads. */
+interface Seen {
+  /** Colors that were on their way to where they belong. */
+  readonly glides: string[];
+  /** Whether one saw the logo, and whether that was gone again after that. */
+  hasLogo: boolean;
+  hasLost: boolean;
+}
+async function watchLoads(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const seen: Seen = { glides: [], hasLogo: false, hasLost: false };
+    Object.assign(globalThis, { seen });
+    document.addEventListener("transitionrun", ({ propertyName }) =>
+      seen.glides.push(propertyName),
+    );
+    const look = (): void => {
+      const logo = document.querySelector<HTMLImageElement>("#page img");
+      const isDrawn = logo?.closest('[data-picture="there"]') !== null;
+      const isSeen = logo?.checkVisibility() === true && logo.complete;
+      const isThere = isSeen && (isDrawn || getComputedStyle(logo).opacity === "1");
+      seen.hasLost ||= seen.hasLogo && !isThere;
+      seen.hasLogo ||= isThere;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+}
+const seenOn = (page: Page): Promise<unknown> =>
+  // oxlint-disable-next-line project/by-role-and-name -- what comes and goes within a few frames
+  page.evaluate(() => Reflect.get(globalThis, "seen") as unknown);
+
 /** Opens a page whose server says nothing, so it only knows what it brings along. */
 async function openSilent(page: Page, app: App, path: string): Promise<void> {
   // However long this takes on a busy computer, nothing says so
@@ -104,11 +135,15 @@ for (const [path, name, most] of PAGES) {
     const page = await context.newPage();
     // Both have to be right, and neither depends on how wide the window is
     await page.emulateMedia({ colorScheme: isMobile ? "dark" : "light" });
+    await watchLoads(page);
     const { letGo } = await holdScripts(page);
     await openSilent(page, app, path);
     const isAsBefore = await lookAt(page, name, most);
     await letGo();
     await isAsBefore();
+    // Nor did anything glide, or go away for a moment
+    const hasLogo = path !== "/auth/login";
+    expect(await seenOn(page)).toEqual({ glides: [], hasLogo, hasLost: false });
     // With a question behind its address, the script writes the page itself
     await openSilent(page, app, `${path}?anew`);
     await isTaken(page);
@@ -124,6 +159,30 @@ test("somebody who has chosen another ink never sees the usual one", async ({ ap
   const { letGo } = await holdScripts(page);
   await openSilent(page, app, "/chats");
   const isAsBefore = await lookAt(page, "Your Chats", 40);
+  await letGo();
+  await isAsBefore();
+});
+
+test("during a deploy, a script from another build writes the page itself", async ({
+  app,
+  context,
+}) => {
+  const page = await context.newPage();
+  await openSilent(page, app, "/chats");
+  await isTaken(page);
+  const isAsBefore = await lookAt(page, "Your Chats", 40);
+  // As if it had been written for other words, and with other sizes
+  await page.route(/\/experimental\/chats$/u, async (route) => {
+    const response = await route.fetch();
+    const html = (await response.text())
+      .replace(/data-built="\w+"/u, 'data-built="older"')
+      .replaceAll("New Chat", "New")
+      .replaceAll("44px", "60px");
+    await route.fulfill({ response, body: html });
+  });
+  const { letGo } = await holdScripts(page);
+  await openSilent(page, app, "/chats");
+  await expect(main(page).getByRole("button", { name: "New", exact: true })).toBeVisible();
   await letGo();
   await isAsBefore();
 });

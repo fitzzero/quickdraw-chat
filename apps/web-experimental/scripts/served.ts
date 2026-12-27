@@ -73,7 +73,7 @@ for (const [page, [script, file]] of Object.entries(PAGES)) {
     throw new Error(`${address} doesn't name ${script}`);
   }
   if (file !== undefined) {
-    if (!html.includes(`<div id="page" data-file="${file}"><div class="qd"`)) {
+    if (!html.includes(` data-file="${file}"`) || !html.includes(`<div class="qd"`)) {
       throw new Error(`${address} is empty before its script: next.config.mjs sends another HTML`);
     }
     // One waits for it before one sees anything

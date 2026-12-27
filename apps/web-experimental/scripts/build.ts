@@ -176,6 +176,8 @@ if (!watching && whichUi().linked) {
 const define = {
   API_URL: JSON.stringify(api),
   WATCHING: String(watching),
+  // The HTML of a page says it as well
+  BUILT: JSON.stringify(Date.now().toString(36)),
   ADDRESSES: JSON.stringify(addresses),
   // Only the home page needs these. What pages import ends up in a file that all of them load
   LANDING: JSON.stringify(JSON.stringify(messages.Landing)),

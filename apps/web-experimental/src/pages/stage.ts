@@ -9,8 +9,9 @@ import { type Framed, fileOf } from "./addresses";
 import { firstOf } from "./first";
 import type { Frame } from "./frame";
 
-/** scripts/build.ts writes in here whether `bun run dev` made this. */
+/** scripts/build.ts writes in here whether `bun run dev` made this, and which build it is. */
 declare const WATCHING: boolean;
+declare const BUILT: string;
 const checks = WATCHING
   ? watch((what) => {
       // oxlint-disable-next-line no-console -- where a developer looks
@@ -112,11 +113,12 @@ export class Stage {
   /**
    * The element of what the build has written for this page and this window: a script in the HTML has
    * taken the right one. An address with a question behind it can say more, and the build knew nothing
-   * of that.
+   * of that. And during a deploy, the HTML can be from another build than this script.
    */
   private takeWritten(path: string | undefined): HTMLElement | undefined {
     const found = this.root.querySelector<HTMLElement>(":scope > div[data-in]");
-    const isIt = path !== undefined && this.root.dataset.file === fileOf(path);
+    const { file, built } = this.root.dataset;
+    const isIt = path !== undefined && file === fileOf(path) && built === BUILT;
     const isNow = isIt && location.search === "" && matchMedia(found?.dataset.in ?? "").matches;
     if (found === null || !isNow) return undefined;
     delete found.dataset.for;

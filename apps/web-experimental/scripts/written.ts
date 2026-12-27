@@ -102,16 +102,15 @@ const LAST = `<script>
         const wider = [...page.querySelectorAll("noscript")];
         const right = wider.filter((one) => matchMedia(one.dataset.in).matches);
         for (const one of wider) one.remove();
-        if (right.length > 0) {
-          page.innerHTML = right.map((one) => one.textContent).join("");
-          hereNow();
-        }
+        if (right.length > 0) page.innerHTML = right.map((one) => one.textContent).join("");
+        // Whatever asks how large something is comes after this, or colors would glide to where they belong
         const isOther = document.querySelector("#look") !== null;
         for (const sheet of document.querySelectorAll("style[data-in]")) {
           if (isOther || !matchMedia(sheet.dataset.in).matches) sheet.remove();
           else sheet.media = sheet.dataset.media;
         }
         document.querySelector("#windows").remove();
+        if (right.length > 0) hereNow();
         page.addEventListener("click", ({ target }) => {
           const button = target.closest("[data-in] button");
           if (!button) return;
@@ -146,7 +145,7 @@ export async function writePages(made: Made): Promise<void> {
       [/(?=\n *<\/head>)/, `\n    ${head}`],
       [
         /<div id="page">.*<\/div>/,
-        `<div id="page" data-file="${page.file}">${body}</div>\n    ${LAST}`,
+        `<div id="page" data-file="${page.file}" data-built=${made.define.BUILT ?? ""}>${body}</div>\n    ${LAST}`,
       ],
     ];
     let html = usual;
