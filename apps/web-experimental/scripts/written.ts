@@ -130,7 +130,11 @@ export async function writePages(made: Made): Promise<void> {
   for (const page of await writtenPages(made)) {
     const sources = ["src/pages/pages-page.ts", `src/pages/${page.file}-screen.ts`];
     const scripts = scriptsFor(sources, made).filter((path) => !path.endsWith("/pages.js"));
+    // One sees these at once, such as the logo, so they come before the scripts
+    const pictures = new Set(page.body.match(/(?<=<img[^>]* src=")[^"]+/g));
+    const first = 'rel="preload" as="image" crossorigin="anonymous" fetchpriority="high"';
     const head = [
+      ...[...pictures].map((src) => `<link ${first} href="${src}" />`),
       ...scripts.map((path) => `<link rel="modulepreload" href="${path}" />`),
       ...[page.head, inLook(page, version)],
     ].join("\n    ");

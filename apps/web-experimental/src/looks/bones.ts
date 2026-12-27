@@ -43,6 +43,8 @@ function tonesOf({ depths, line, names, ink, press, on, top }: Shades): Tones {
 
 const frame: Own<typeof Frame>["bones"] = ({ surface, mine, top, quiet, sign, loud, can }) => ({
   "Frame.Sidebar": surface,
+  // One sees through the logo, so nothing stands in its place until it has come
+  "Frame.Sidebar.Head.Logo": { fill: NONE },
   "Frame.Sidebar.Menu.Chats.Head.Fold": can,
   // On a surface, what is gray has to be a little stronger
   "Frame.Sidebar.Menu.Chats.Latest.Gray line": mine,
@@ -57,6 +59,7 @@ const frame: Own<typeof Frame>["bones"] = ({ surface, mine, top, quiet, sign, lo
   "Frame.Page.Header.Looks": sign,
   "Frame.Page.Header.Looks.Look": { ...can, on: loud },
   "Frame phone.Header": surface,
+  "Frame phone.Header.Logo": { fill: NONE },
   "Frame phone.Header.Open": can,
   "Frame phone.Header.Where.Here": can,
   "Frame.User menu": top,
