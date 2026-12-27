@@ -31,6 +31,8 @@ export interface Tones {
 /** The same in the look "Quickdraw", where colors can run, and give light. */
 export interface Panes {
   readonly surface: BoxLook;
+  /** What stands at a side of the page, from its top to its bottom. */
+  readonly side: BoxLook;
   readonly top: BoxLook;
   readonly soft: BoxLook;
   readonly sign: BoxLook;
@@ -38,6 +40,8 @@ export interface Panes {
   readonly wrong: BoxLook;
   /** What one mostly presses on a page. */
   readonly first: BoxLook;
+  /** A button that is only a sign: it shows itself under the hand. */
+  readonly can: BoxLook;
 }
 /** What the frame, or a page, says about its own boxes. */
 export interface Own<D = Drawing> {
@@ -53,16 +57,23 @@ export interface PageLook {
    * behind it. A page without the frame has no name here.
    */
   readonly name: string | undefined;
+  /** Where its main part is on a desk. */
+  readonly main: string | undefined;
   readonly own: Own<unknown>;
 }
 /** A look puts a page on. */
 export type Puts = (page: PageLook) => Skin;
 
-export const lookOf = <D extends Drawing>(
+export function lookOf<D extends Drawing>(
   drawing: D,
   name: string | undefined,
   own: Own<D>,
-): PageLook => ({ drawing, name, own });
+  /** Without this, it's the page's own `Main`. In some, something else stands beside it. */
+  main?: Address<D>,
+): PageLook {
+  const usual = name === undefined ? undefined : `${name}.Page.Main`;
+  return { drawing, name, own, main: main ?? usual };
+}
 
 /** Words that count less. */
 export const small = { size: 13, line: 18 } as const;
@@ -94,7 +105,7 @@ const menu: Size = { pad: 8, gap: 2, round: 18 };
 const pill: Size = { pad: [10, 18], round: 21 };
 const entry: Size = { middle: false, pad: [8, 12], words: { weight: 400 } };
 /** A button that is only a sign. One sees its corners under the hand. */
-const only: Size = { round: 12 };
+export const only: Size = { round: 12 };
 /** The page where somebody is. It opens the menu with the others. */
 const place: Size = { pad: [6, 12], gap: 8, round: 12 };
 
@@ -122,12 +133,14 @@ const FRAME: By<typeof Frame, Size> = {
   "Frame.Page.Header.Where.Here.Title": { words: { weight: 600 } },
   "Frame.Page.Header.Where.This chat": { words: { size: 17, line: 24 } },
   "Frame.Page.Header.Standard": only,
+  "Frame.Page.Header.Details": only,
   "Frame phone.Header": { round: 20, pad: [0, 8], gap: 8 },
   "Frame phone.Header.Open": only,
   "Frame phone.Header.Where.Here": place,
   "Frame phone.Header.Where.Here.Title": { words: { weight: 600 } },
   "Frame phone.Header.Where.This chat": { words: { size: 16, line: 20 } },
   "Frame phone.Header.Standard": only,
+  "Frame phone.Header.Details": only,
   "Frame.User menu": menu,
   "Frame.User menu.Sign Out": entry,
   "Frame.Page menu": menu,
@@ -146,12 +159,12 @@ export function merged<L extends object>(...all: readonly Looks<L>[]): Record<st
   return one;
 }
 /** What stands around the boxes of a page: the frame, and the room for that page in it. */
-export const aroundOf = (name: string | undefined): Looks<Size> =>
-  name === undefined
+export const aroundOf = ({ name, main }: Pick<PageLook, "name" | "main">): Looks<Size> =>
+  name === undefined || main === undefined
     ? {}
     : {
         ...FRAME,
         [`${name}.Page`]: { gap: 12 },
-        [`${name}.Page.Main`]: { round: 20, pad: 24, gap: 16 },
+        [main]: { round: 20, pad: 24, gap: 16 },
         [`${name} phone.Main`]: { pad: [16, 12] },
       };

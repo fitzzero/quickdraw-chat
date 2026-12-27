@@ -1,5 +1,29 @@
 # Changelog
 
+## Who's in a chat, on the experimental app's own page (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **What stands beside a chat,** in both looks: its name, its members with what they may do, inviting
+  somebody by their name, taking somebody out, and deleting the chat. Nobody sees a button for
+  something that they may not do, and that changes the moment their rights do.
+- **In a narrow window and on a phone, it slides over the chat.** From 1,180 pixels on, it stands
+  beside it.
+- **Whoever comes back to a chat has all of it at once,** with the news in it and at the same line,
+  also far up. The last five chats go on listening for that.
+- **The field of a chat has up to five lines.** Enter sends, and Shift+Enter begins a new line. Without
+  a connection nobody can type there, and what somebody has written stays.
+- **Whoever gives a chat another name can type at once.** Enter keeps it, and so does going elsewhere.
+  Escape doesn't.
+
+### Changed
+
+- **The bar goes over the whole width of a chat's page,** so there's room for the chat's name. In a
+  narrow window, the switch between the looks stands in the sidebar instead. Until the name has come,
+  its place is gray, and nothing in the bar moves after that.
+
 ## The pages of the experimental app are there before their script (2026-12-27)
 
 No migration. It's only for an app that kept the experimental one.

@@ -55,10 +55,10 @@ const seenOn = (page: Page): Promise<unknown> =>
 
 /** Opens a page whose server says nothing, so it only knows what it brings along. */
 async function openSilent(page: Page, app: App, path: string): Promise<void> {
-  // However long this takes on a busy computer, nothing says so
+  // However long this takes on a busy computer, nothing says so (`SLOW` in src/pages/frame.ts)
   await page.addInitScript(() => {
     const later = globalThis.setTimeout.bind(globalThis);
-    const soon = (what: () => void, wait = 0) => (wait < 2000 ? later(what, wait) : 0);
+    const soon = (what: () => void, wait = 0) => (wait === 2500 ? 0 : later(what, wait));
     Object.assign(globalThis, { setTimeout: soon });
   });
   await page.routeWebSocket(/\/socket\.io\//u, () => undefined);
@@ -335,6 +335,18 @@ test.describe("the menu on a desk, for somebody who is signed in", () => {
     await expect(inMenu(page, "Home")).toBeVisible();
     await expect(inMenu(page, "Chats")).toBeHidden();
   });
+});
+
+test("the bar of a chat stands still when its name comes", async ({ app, demo, open }) => {
+  const page = await open("user", "/nowhere");
+  const { letGo } = await holdScripts(page);
+  await page.goto(addressOf(app, `/chats/${demo.chatId}`), { waitUntil: "commit" });
+  const standard = page.getByRole("link", { name: "Open in the standard app" });
+  await expect(standard).toBeVisible();
+  const before = await standard.boundingBox();
+  await letGo();
+  await expect(page.getByRole("heading", { name: "Welcome 👋", level: 1 })).toBeVisible();
+  expect(await standard.boundingBox()).toEqual(before);
 });
 
 test("a browser that keeps nothing promises no chats", async ({ app, context }) => {

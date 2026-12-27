@@ -32,8 +32,8 @@ async function choose(page: Page, name: "Bones" | "Quickdraw"): Promise<void> {
 }
 
 /** Takes the other look and goes back again, on the page with this title. */
-async function nothingMoves(page: Page, title: string): Promise<void> {
-  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+async function nothingMoves(page: Page, name: string, level?: number): Promise<void> {
+  await expect(page.getByRole("heading", { name, level })).toBeVisible();
   // on a phone, this opens the menu for both
   await lookOf(page, "Bones");
   await expect(page.getByRole("link", { name: "Welcome 👋", exact: true })).toBeVisible();
@@ -50,7 +50,8 @@ test("nothing moves when somebody takes another look", async ({ app, demo, open 
   await page.goto(addressOf(app, "/chats"));
   await nothingMoves(page, "Your Chats");
   await page.goto(addressOf(app, `/chats/${demo.chatId}`));
-  await nothingMoves(page, "Welcome 👋");
+  // On a desk, its name is there once more, beside the chat
+  await nothingMoves(page, "Welcome 👋", 1);
   await page.goto(addressOf(app, "/nowhere"));
   await nothingMoves(page, "Not Found");
 });

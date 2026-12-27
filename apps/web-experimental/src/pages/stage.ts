@@ -30,12 +30,15 @@ export interface Shown {
   readonly path: string | undefined;
 }
 
+const fieldsIn = (page: HTMLElement): (HTMLInputElement | HTMLTextAreaElement)[] => [
+  ...page.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea"),
+];
 /** Somebody has scrolled, typed or pressed something since the HTML came, or stands in a field. */
 function isAtWork(page: HTMLElement, { top }: DOMStringMap): boolean {
   const view = page.querySelector("main > .v");
   return (
     (view !== null && String(view.scrollTop) !== top) ||
-    [...page.querySelectorAll("input")].some(({ value }) => value !== "") ||
+    fieldsIn(page).some(({ value }) => value !== "") ||
     page.querySelector("[data-early]") !== null ||
     page.contains(document.activeElement)
   );
@@ -45,7 +48,7 @@ function isAtWork(page: HTMLElement, { top }: DOMStringMap): boolean {
  * which one was the last (scripts/written.ts). The page hears of it now.
  */
 function catchUp(page: HTMLElement): void {
-  for (const field of page.querySelectorAll("input")) {
+  for (const field of fieldsIn(page)) {
     if (field.value !== "") field.dispatchEvent(new Event("input", { bubbles: true }));
   }
   const pressed = page.querySelector<HTMLElement>("[data-early]");
@@ -110,8 +113,8 @@ export class Stage {
 
   /** The same screen, but its first picture says what the build has written, whatever has come by now. */
   private beginning<S extends Framed>(screen: Screen<S>): Screen<S> {
-    const { path, isPhone, across, look, awaited } = this.frame.now;
-    const known = { path, isPhone, across, look, awaited };
+    const { path, isPhone, across, look, awaited, chat } = this.frame.now;
+    const known = { path, isPhone, across, look, awaited, chat };
     let first: Filled | undefined = firstOf(screen, known);
     return {
       ...screen,

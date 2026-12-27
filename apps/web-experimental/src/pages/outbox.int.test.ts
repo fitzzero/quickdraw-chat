@@ -1,7 +1,7 @@
 // What one sends in a chat, against the real server: it's there at once, and nothing of it gets lost.
 import { expect, it, vi } from "vitest";
 import { testPrisma } from "@project/db/testing";
-import { NO, between, calls, refuse, says, together, watch } from "./chat-fixture";
+import { NO, between, calls, refuse, says, together } from "./chat-fixture";
 
 it("says it of what I send already while it's on its way", async () => {
   const { id, connection, page } = await together();
@@ -181,7 +181,7 @@ function hold() {
 }
 
 it("keeps for whoever comes back what was refused, and what is on its way", async () => {
-  const { ada, id, connection, page } = await together();
+  const { connection, page } = await together();
   const { next } = hold();
   connection.open();
   await says(page);
@@ -193,41 +193,44 @@ it("keeps for whoever comes back what was refused, and what is on its way", asyn
   page.outbox.send("Two");
   page.chat.end();
 
-  const again = watch(connection, id, ada, page.outbox);
-  await says(again);
-  expect(again.now()).toMatchObject({
+  page.come();
+  await says(page);
+  expect(page.now()).toMatchObject({
     ...{ refused: [{ words: "One" }], coming: [{ words: "Two", name: "Ada" }], isSending: true },
   });
   await next("INTERNAL");
   await vi.waitFor(() => {
-    expect(again.now().refused).toMatchObject([{ words: "One" }, { words: "Two" }]);
+    expect(page.now().refused).toMatchObject([{ words: "One" }, { words: "Two" }]);
   });
-  expect(again.now()).toMatchObject({ coming: [] });
-  expect(again.now().isSending).toBeUndefined();
+  expect(page.now()).toMatchObject({ coming: [] });
+  expect(page.now().isSending).toBeUndefined();
 });
 
-it("hears what becomes of a message while nobody is there, and tells nobody then", async () => {
-  const { ada, id, connection, page } = await together();
-  const { next } = hold();
-  connection.open();
-  await says(page);
-  page.outbox.send("One");
-  page.outbox.send("Two");
-  page.chat.end();
-  const { length } = page.all;
-  await next("INTERNAL");
-  await next();
-  await vi.waitFor(() => {
-    expect(page.outbox.isSending).toBe(false);
-  });
-  expect(page.outbox.refused).toMatchObject([{ words: "One" }]);
-  // Whoever has gone on to another page would find this chat's name there
-  expect(page.all).toHaveLength(length);
+it.each(["rest", "end"] as const)(
+  "hears what becomes of a message while nobody is there, and tells nobody then: %s",
+  async (leaves) => {
+    const { connection, page } = await together();
+    const { next } = hold();
+    connection.open();
+    await says(page);
+    page.outbox.send("One");
+    page.outbox.send("Two");
+    page.chat[leaves]();
+    const { length } = page.all;
+    await next("INTERNAL");
+    await next();
+    await vi.waitFor(() => {
+      expect(page.outbox.isSending).toBe(false);
+    });
+    expect(page.outbox.refused).toMatchObject([{ words: "One" }]);
+    // Whoever has gone on to another page would find this chat's name there
+    expect(page.all).toHaveLength(length);
 
-  const again = watch(connection, id, ada, page.outbox);
-  await says(again, "Ada: Two");
-  expect(again.now()).toMatchObject({ coming: [], refused: [{ words: "One" }] });
-});
+    page.come();
+    await says(page, "Ada: Two");
+    expect(page.now()).toMatchObject({ coming: [], refused: [{ words: "One" }] });
+  },
+);
 
 it("doesn't wait for good for a message that the list never gets", async () => {
   const { id, connection, page } = await together();

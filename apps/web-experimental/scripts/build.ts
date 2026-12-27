@@ -62,7 +62,8 @@ const wayBack = `<a class="switch icon" href="/experimental" target="_top" aria-
 function withWayBack(html: string): string {
   if (html.includes("<header>")) return html.replace("<header>", `$&${wayBack}`);
   const at = (style: string): string =>
-    html.replace("<body>", `$&<nav id="back" style="${style}">${wayBack}</nav>`);
+    // The smallest of these pages leave out the tag of their body
+    html.replace(/<body>|(?=<div)/, `$&<nav id="back" style="${style}">${wayBack}</nav>`);
   // The page of the looks stands in a column with its switch, so there it's one more line. A look can
   // be dark by day, and what lies between a dialog and the page goes on over this line
   if (html.includes('<nav id="looks"')) {

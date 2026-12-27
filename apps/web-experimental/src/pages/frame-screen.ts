@@ -109,8 +109,16 @@ function user(around: Around, frame: Frame) {
   } as const;
 }
 
+/** What stands beside a page, such as the members of a chat, only opens over it in a narrow window. */
+export const hasRoom = ({ isPhone, across }: Around): boolean => !isPhone && across > 2;
+/** Whoever isn't signed in is in no chat, wherever they are. */
+const chatIn = ({ who, chat }: Around): Around["chat"] => (who === "nobody" ? undefined : chat);
+/** The name of a chat needs the room more than some of what else is in the bar. */
+const barIs = (around: Around) =>
+  chatIn(around) === undefined || hasRoom(around) ? "with room" : "with details";
+
 const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
-  is: around.isPhone ? "on a phone" : null,
+  is: around.isPhone || barIs(around) === "with details" ? "with the looks" : null,
   Logo: LOGO,
   App: APP,
   Looks: { Look: looks(around, frame) },
@@ -127,20 +135,24 @@ const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
 });
 
 function bar(around: Around, frame: Frame): Omit<Part<"Frame.Page.Header">, "Look"> {
-  const { path, chat, isPhone } = around;
+  const { path, isPhone } = around;
+  const chat = chatIn(around);
   const at = MENU.find(({ id }) => id === path || (id !== "/" && path.startsWith(`${id}/`)));
   // A phone has room for one of both, and its menu leads to the pages, too
   const page = isPhone && chat !== undefined ? undefined : at;
   return {
+    is: barIs(around),
     Where: [
       ...(page === undefined ? [] : ["on a page" as const]),
-      ...(chat === undefined ? [] : ["in a chat" as const]),
+      ...(chat === null ? ["in some chat" as const] : []),
+      ...(typeof chat === "string" ? ["in a chat" as const] : []),
     ],
     Here: page && { says: page.name, onPress: opening(frame, "pages") },
     Title: page?.name,
-    "This chat": chat,
+    "This chat": chat ?? undefined,
     Standard: { to: path, says: "Open in the standard app" },
     Code: CODE,
+    Details: { says: "Details", onPress: opening(frame, "details") },
   };
 }
 

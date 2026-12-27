@@ -3,13 +3,14 @@
 import {
   type LiveStore,
   type QuickdrawConnection,
+  callData,
   holdCollection,
   holdEntity,
   liveStoreOf,
 } from "@fitzzero/quickdraw-core/client/core";
 import { chatContract, messageContract } from "@project/shared";
 import { People } from "../people";
-import type { Item, Outbox, Refused } from "./outbox";
+import { type Item, Outbox, type Refused } from "./outbox";
 
 export interface Message {
   readonly id: string;
@@ -47,59 +48,94 @@ const goesOn = (from: Message | undefined, by: string, at: Date): boolean =>
   at.getTime() - from.at.getTime() < PAUSE &&
   at.toDateString() === from.at.toDateString();
 
-/** `show` hears of the chat from `start` on, whenever something of it changes, and never again after `end`. */
+/**
+ * One chat, for as long as the app is open. It hears of the server from the first `start` until `end`,
+ * and tells it from each `start` until `rest`.
+ */
 export class LiveChat {
+  /** What I have sent there. That stays also after `end`. */
+  public readonly outbox: Outbox;
   private readonly store: LiveStore;
   private readonly people: People;
-  private held: ReturnType<LiveChat["hold"]>;
-  private isOver = false;
+  private held: ReturnType<LiveChat["hold"]> | undefined;
+  /** Whoever shows it right now. */
+  private show: ((talk: Talk) => void) | undefined;
+  // quickdraw-5.0 finding: without React, nothing shows at once what a call will change. So the new
+  // name stands here until the server has it. Gone with the next release of quickdraw-core (#204)
+  private renamed: { readonly from: string; readonly to: string } | undefined;
   /** A message is the same object for as long as nothing in it changes, so a page draws only the others. */
   private readonly known = new Map<string, { readonly item: Item; readonly message: Message }>();
 
   constructor(
-    connection: QuickdrawConnection,
+    private readonly connection: QuickdrawConnection,
     private readonly at: { readonly id: string; readonly me: string },
-    private readonly outbox: Outbox,
-    private readonly show: (talk: Talk) => void,
   ) {
     this.store = liveStoreOf(connection);
     this.people = new People(this.store, this.tell);
-    // Whatever I send has my name on it at once
-    this.people.nameOf(at.me);
-    this.held = this.hold();
+    this.outbox = new Outbox(connection, at);
   }
 
-  /** It says at once what is there. So whoever makes one has it already when `show` leads back to them. */
-  public start(): void {
+  /** `show` hears at once what is there, and then whenever something of it changes. */
+  public start(show: (talk: Talk) => void): void {
+    this.held ??= this.hold();
+    // Whatever I send has my name on it at once
+    this.people.nameOf(this.at.me);
     const refresh = async (): Promise<void> => {
-      await this.held.list.refresh();
+      await this.held?.list.refresh();
     };
     this.outbox.reader = { tell: this.tell, refresh };
+    this.show = show;
     this.tell();
+  }
+
+  /** Nobody looks at it. It goes on listening, so the next `start` has all of it, with the news in it. */
+  public rest(): void {
+    this.show = undefined;
+    this.outbox.reader = undefined;
+  }
+
+  /** All of it is there. What has failed gets asked anew the next time, so that doesn't have to rest. */
+  public get isWell(): boolean {
+    return this.talk().messages !== undefined;
+  }
+
+  public end(): void {
+    this.rest();
+    this.release();
+    this.people.release();
   }
 
   /** Brings the messages before the first one. */
   public older(): void {
     // What comes of it comes by itself, and when nothing does, one can ask again
-    this.held.list.loadMore().catch(() => undefined);
+    this.held?.list.loadMore().catch(() => undefined);
   }
 
   /** Asks for all of it again. */
   public again(): void {
     this.release();
-    this.show({});
+    this.tell();
     // quickdraw-5.0 finding: a list has `refresh`, and a single row has nothing like that. It's asked
     // for anew once nobody holds it any more, and that only counts from the next tick on
     setTimeout(() => {
-      if (!this.isOver) this.held = this.hold();
+      if (this.show) this.held ??= this.hold();
     });
   }
 
-  public end(): void {
-    this.isOver = true;
-    this.outbox.reader = undefined;
-    this.release();
-    this.people.release();
+  /** Gives the chat another name. One sees it at once, and the old one again when the server refuses. */
+  public async rename(title: string): Promise<void> {
+    const { id } = this.at;
+    const renamed = { from: this.held?.chat.current().data?.title ?? "", to: title };
+    this.renamed = renamed;
+    this.tell();
+    const call = { service: chatContract.name, method: "updateTitle", kind: "mutation" } as const;
+    try {
+      await callData(this.connection, { ...call, input: { id, title } });
+    } catch (error) {
+      if (this.renamed === renamed) this.renamed = undefined;
+      this.tell();
+      throw error;
+    }
   }
 
   private hold() {
@@ -112,20 +148,22 @@ export class LiveChat {
   }
 
   private release(): void {
-    this.held.chat.release();
-    this.held.list.release();
+    this.held?.chat.release();
+    this.held?.list.release();
+    this.held = undefined;
   }
 
   private readonly tell = (): void => {
-    if (!this.isOver) this.show(this.talk());
+    this.show?.(this.talk());
   };
 
   private talk(): Talk {
+    if (this.held === undefined) return {};
     const [chat, list] = [this.held.chat.current(), this.held.list.current()];
     // The server says so of a chat that isn't there, too. So nobody finds out which ones there are
     if (chat.error?.code === "FORBIDDEN") return { closed: "not mine" };
     if (chat.isRemoved) return { closed: "deleted" };
-    const title = chat.data && { title: chat.data.title };
+    const title = chat.data && { title: this.titleOf(chat.data) };
     const { items, byId, isLoading, hasMore, isLoadingMore } = list;
     const error = (chat.data ? null : chat.error) ?? (items.length === 0 ? list.error : null);
     if (error !== null) return { ...title, error };
@@ -138,6 +176,12 @@ export class LiveChat {
       coming: this.inOrder(coming, messages.at(-1)),
       ...(hasMore && { older: isLoadingMore ? "on their way" : "there" }),
     };
+  }
+
+  private titleOf({ title }: { readonly title: string }): string {
+    // The server has the new one now, or somebody else's
+    if (this.renamed?.from !== title) this.renamed = undefined;
+    return this.renamed?.to ?? title;
   }
 
   /** Each of them looks at the one above it. */

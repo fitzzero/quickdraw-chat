@@ -31,8 +31,8 @@ interface Person {
 export interface Around {
   /** Where somebody is, as the standard app calls that address. */
   readonly path: string;
-  /** What the chat is called that somebody is in. */
-  readonly chat: string | undefined;
+  /** What the chat is called that somebody is in, or null as long as nobody knows that. */
+  readonly chat: string | null | undefined;
   readonly isPhone: boolean;
   /** So many cards have room beside each other: one, two or three. */
   readonly across: number;
@@ -56,7 +56,7 @@ export interface Around {
   /** Which look all pages wear. */
   readonly look: LookName;
   /** What lies over the page: the sidebar on a phone, what is about oneself, or the other pages. */
-  readonly open: "menu" | "me" | "pages" | null;
+  readonly open: "menu" | "me" | "pages" | "details" | null;
   /** What somebody has to hear right now. */
   readonly says: string | null;
 }

@@ -10,7 +10,6 @@ import { createTestChat } from "../../../api/src/__tests__/factories/chat-factor
 import { createTestUser } from "../../../api/src/__tests__/factories/user-factory";
 import { type ApiTestApp, startTestApp, user } from "../../../api/src/__tests__/utils/app";
 import { LiveChat, type Talk } from "./chat";
-import { Outbox } from "./outbox";
 
 export let app: ApiTestApp;
 beforeAll(async () => {
@@ -30,26 +29,21 @@ function connect(userId: string): QuickdrawConnection {
   });
   return connection;
 }
-/**
- * What this person's page says about a chat, now and later, and every way in which it has been. With
- * an outbox of before, somebody comes back.
- */
-export function watch(
-  connection: QuickdrawConnection,
-  id: string,
-  me: string,
-  outbox = new Outbox(connection, { id, me }),
-) {
+/** What this person's page says about a chat, now and later, and every way in which it has been. */
+export function watch(connection: QuickdrawConnection, id: string, me: string) {
   const all: Talk[] = [];
-  const chat = new LiveChat(connection, { id, me }, outbox, (talk) => {
-    all.push(talk);
-  });
-  expect(all).toEqual([]);
-  chat.start();
+  const chat = new LiveChat(connection, { id, me });
+  /** Somebody opens the page, for the first time or once more. */
+  const come = (): void => {
+    chat.start((talk) => {
+      all.push(talk);
+    });
+  };
+  come();
   onTestFinished(() => {
     chat.end();
   });
-  return { all, now: (): Talk => all.at(-1) ?? {}, chat, outbox };
+  return { all, now: (): Talk => all.at(-1) ?? {}, chat, outbox: chat.outbox, come };
 }
 const wordsIn = ({ messages }: Talk): readonly string[] | undefined =>
   messages?.map(({ name, words }) => `${name}: ${words}`);

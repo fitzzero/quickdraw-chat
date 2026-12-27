@@ -17,16 +17,17 @@ test("the bar and the tab say what it's called, also when somebody gives it anot
   open,
 }) => {
   const page = await open("user", `/chats/${demo.chatId}`);
-  const title = page.getByRole("heading", { name: "Welcome 👋" });
-  await expect(title).toBeVisible();
+  // On a desk it's there once more, beside the chat
+  const inBar = (name: string): Locator => page.getByRole("heading", { name, level: 1 });
+  await expect(inBar("Welcome 👋")).toBeVisible();
   await expect(page).toHaveTitle("Welcome 👋");
   await api.as(demo.adminId).chatService.updateTitle({ id: demo.chatId, title: "Release day" });
-  await expect(page.getByRole("heading", { name: "Release day" })).toBeVisible();
+  await expect(inBar("Release day")).toBeVisible();
   await expect(page).toHaveTitle("Release day");
   await menu(page, "Chats");
   await expect(page.getByRole("heading", { name: "Your Chats" })).toBeVisible();
   await expect(page).toHaveTitle("Your Chats");
-  await expect(page.getByRole("heading", { name: "Release day" })).toBeHidden();
+  await expect(inBar("Release day")).toBeHidden();
 });
 
 test("signed out, one reads that, signs in, and is in the chat", async ({ app, demo, open }) => {
@@ -81,19 +82,101 @@ test("what I send is there at once, and nothing moves when the server has it", a
   await expect(page.getByText("And a cake")).toBeVisible();
 });
 
+test("whoever has sent something writes the next one, with the mouse, the keys or a finger", async ({
+  demo,
+  isMobile,
+  open,
+}) => {
+  const page = await open("user", `/chats/${demo.chatId}`);
+  const field = page.getByRole("textbox", { name: "Message" });
+  const send = page.getByRole("button", { name: "Send message" });
+  await field.pressSequentially("The first one");
+  await (isMobile ? send.tap() : send.click());
+  await expect(page.getByText("The first one")).toBeVisible();
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+  await page.keyboard.type("The second one");
+  await expect(send).toBeEnabled();
+  await page.keyboard.press("Tab");
+  await expect(send).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("The second one")).toBeVisible();
+  await expect(field).toBeFocused();
+});
+
+test("the field gets higher line by line, up to five, and moves nobody who reads", async ({
+  open,
+  rows,
+}) => {
+  const id = await rows.chat("A long talk", { user: "Read" });
+  const lines = Array.from({ length: 40 }, (_, index) => `Line ${String(index + 1)}`);
+  await rows.messages(id, "moderator", lines);
+  const page = await open("user", `/chats/${id}`);
+  const field = page.getByRole("textbox", { name: "Message" });
+  const send = page.getByRole("button", { name: "Send message" });
+  const placeOf = async (what: Locator): Promise<{ high: number; end: number }> => {
+    const { y, height } = (await what.boundingBox()) ?? { y: 0, height: 0 };
+    return { high: height, end: y + height };
+  };
+  const { high, end } = await placeOf(field);
+  expect(await placeOf(send)).toEqual({ high, end });
+  const read = page.getByText("Line 10", { exact: true });
+  await read.scrollIntoViewIfNeeded();
+  await staysPut(read, async () => {
+    await field.fill("One\nTwo\nThree");
+    await expect.poll(async () => (await placeOf(field)).high).toBeGreaterThan(high + 30);
+  });
+  const three = await placeOf(field);
+  await field.fill(lines.slice(0, 5).join("\n"));
+  await expect.poll(async () => (await placeOf(field)).high).toBeGreaterThan(three.high + 30);
+  const five = await placeOf(field);
+  await field.fill(lines.join("\n"));
+  await expect(field).toHaveValue(lines.join("\n"));
+  expect(await placeOf(field)).toEqual(five);
+  // Both of them end where they did before
+  expect(five.end).toBe(end);
+  expect(await placeOf(send)).toEqual({ high, end });
+});
+
+test("whoever loads older messages goes on reading, however long the server takes", async ({
+  app,
+  open,
+  rows,
+}) => {
+  const id = await rows.chat("A long talk", { user: "Read" });
+  // More than two pages, so the button is there again after the first answer
+  const lines = Array.from({ length: 130 }, (_, index) => `Line ${String(index + 1)}`);
+  await rows.messages(id, "moderator", lines);
+  const page = await open("user", "/nowhere");
+  const { letGo } = await holdAnswers(page, '"cursor"');
+  await page.goto(addressOf(app, `/chats/${id}`));
+  const line = (number: number): Locator =>
+    page.getByText(`Line ${String(number)}`, { exact: true });
+  const older = page.getByRole("button", { name: "Load older messages" });
+  await expect(line(130)).toBeInViewport();
+  await older.scrollIntoViewIfNeeded();
+  await staysPut(line(81), async () => {
+    await older.click();
+    await expect(older).toBeDisabled();
+    letGo();
+    await expect(line(31)).toBeAttached();
+  });
+});
+
 test("what I had begun to write is still there when I come back", async ({ demo, open }) => {
   const page = await open("user", `/chats/${demo.chatId}`);
   const field = page.getByRole("textbox", { name: "Message" });
   await field.fill("On Saturday I");
   // Whoever wants a new line isn't done yet
   await field.press("Shift+Enter");
-  await expect(field).toHaveValue("On Saturday I");
+  await field.pressSequentially("can");
+  await expect(field).toHaveValue("On Saturday I\ncan");
   await menu(page, "Chats");
   await expect(page.getByRole("heading", { name: "Your Chats" })).toBeVisible();
   await main(page).getByRole("link", { name: "Welcome 👋" }).click();
-  await expect(field).toHaveValue("On Saturday I");
-  await say(page, "On Saturday I can");
-  await expect(page.getByText("On Saturday I can")).toBeVisible();
+  await expect(field).toHaveValue("On Saturday I\ncan");
+  await say(page, "On Sunday, too");
+  await expect(page.getByText("On Sunday, too")).toBeVisible();
   await expect(field).toHaveValue("");
 });
 
@@ -199,6 +282,36 @@ test("what I read stays where it is when another message says who has written it
     await older.click();
     await expect(text("Line 1")).toBeAttached();
   });
+});
+
+test("whoever comes back has the chat at once, also far up, with the news in it", async ({
+  api,
+  demo,
+  open,
+  rows,
+}) => {
+  const chatId = await rows.chat("Weekend", { admin: "Admin", user: "Read" });
+  await rows.messages(chatId, "admin", lines(130));
+  const page = await open("user", `/chats/${chatId}`);
+  const text = (words: string): Locator => page.getByText(words, { exact: true });
+  const older = page.getByRole("button", { name: "Load older messages" });
+  await expect(text("Line 130")).toBeInViewport();
+  await older.scrollIntoViewIfNeeded();
+  await older.click();
+  await expect(text("Line 31")).toBeAttached();
+  const read = text("Line 40");
+  await read.scrollIntoViewIfNeeded();
+  const before = await topOf(read);
+  await menu(page, "Home");
+  await expect(read).toBeHidden();
+  await api.as(demo.adminId).messageService.postMessage({ chatId, content: "The news" });
+  // Whoever asked for the messages again would only read that they didn't load
+  const mend = api.failLists();
+  await page.goBack();
+  await expect(read).toBeInViewport();
+  expect(Math.abs((await topOf(read)) - before)).toBeLessThan(1);
+  await expect(text("The news")).toBeAttached();
+  mend();
 });
 
 test("the newest stays in sight in a smaller window, and I come back to where I was", async ({
