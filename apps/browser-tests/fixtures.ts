@@ -34,6 +34,10 @@ export type Person = (typeof PEOPLE)[number];
 type Demo = Awaited<ReturnType<BrowserServer["reset"]>>;
 
 export interface ProjectOptions {
+  // ── quickdraw-experimental:start ──
+  /** The look that the experimental app's pages wear from the beginning. */
+  look: "bones" | "quickdraw";
+  // ── quickdraw-experimental:end ──
   /** The app under test (playwright.config.ts). */
   app: App;
 }
@@ -85,6 +89,14 @@ const NETWORK_LOG =
 
 export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
   app: [STANDARD, { option: true }],
+  // ── quickdraw-experimental:start ──
+  look: ["bones", { option: true }],
+  // Playwright's own: what the browser has kept of an earlier visit
+  storageState: async ({ look }, use) => {
+    const localStorage = [{ name: "quickdraw-look", value: look }];
+    await use({ cookies: [], origins: [{ origin: webUrl(), localStorage }] });
+  },
+  // ── quickdraw-experimental:end ──
 
   api: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's needs from this pattern
@@ -194,7 +206,7 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
   },
 
   open: async (
-    { api, app, browser, demo, viewport, isMobile, hasTouch, locale, timezoneId },
+    { api, app, browser, demo, viewport, isMobile, hasTouch, locale, timezoneId, storageState },
     use,
   ) => {
     const windows: BrowserContext[] = [];
@@ -207,6 +219,7 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
         hasTouch,
         locale,
         timezoneId,
+        storageState,
       });
       windows.push(window);
       if (who !== null) {

@@ -38,8 +38,17 @@ export function keepLook(look: LookName): void {
 export const loadLook = async (look: LookName, ink: Ink): Promise<Puts> =>
   look === "bones" ? bones(ink) : (await import("./quickdraw")).quickdraw;
 
-/** What lies around the page, and what belongs to the browser, such as its scroll bars (pages.css). */
+const css = (color = 0): string => `#${(color >>> 8).toString(16).padStart(6, "0")}`;
+/** The glass lies on this, and pages.css has it as well. */
+const DARK = "#0f101b";
+
+/** What lies around the page, and what belongs to the browser: its scroll bars, and on a phone its bar. */
 export function surround(look: LookName, ink: Ink): void {
   dye(ink);
-  document.documentElement.classList.toggle("glass", look === "quickdraw");
+  const isGlass = look === "quickdraw";
+  document.documentElement.classList.toggle("glass", isGlass);
+  for (const bar of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    const { depths } = bar.media.includes("dark") ? ink.night : ink.day;
+    bar.content = isGlass ? DARK : css(depths[0]);
+  }
 }
