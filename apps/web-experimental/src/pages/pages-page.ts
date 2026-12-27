@@ -96,9 +96,9 @@ function whenMissing(error: unknown): undefined {
 }
 
 type Draws = (coming: Coming) => void;
-async function drawsOf(load: Page["load"]): Promise<Draws> {
+async function drawsOf(path: string, load: Page["load"]): Promise<Draws> {
   const { look: own, open: begin } = await load();
-  const shows = begin({ connection, frame, go });
+  const shows = begin({ path, connection, frame, go });
   return (coming) => {
     shows((screen) => {
       show(screen, own, coming);
@@ -106,9 +106,9 @@ async function drawsOf(load: Page["load"]): Promise<Draws> {
   };
 }
 /** Whoever isn't signed in gets another page in the place of a private one. */
-async function open({ load, isPrivate }: Page): Promise<Draws> {
-  const gate = isPrivate && drawsOf(SIGNED_OUT);
-  const [own, closed] = await Promise.all([drawsOf(load), gate]);
+async function open(path: string, { load, isPrivate }: Page): Promise<Draws> {
+  const gate = isPrivate && drawsOf(path, SIGNED_OUT);
+  const [own, closed] = await Promise.all([drawsOf(path, load), gate]);
   return (coming) => {
     (frame.now.who === "nobody" && closed ? closed : own)(coming);
   };
@@ -124,7 +124,7 @@ const router = new Router<Place>({
     const path = pathOf(address);
     const next = pageAt(path, ADDRESSES);
     const come = async () => {
-      const draw = await (opened.get(path) ?? open(next));
+      const draw = await (opened.get(path) ?? open(path, next));
       // Only now, because somebody can choose another look while the page is on its way
       return { draw, puts: await chosenLook() };
     };
@@ -135,7 +135,7 @@ const router = new Router<Place>({
     return {
       title: next.title,
       show: (at) => {
-        frame.set({ path, open: null });
+        frame.set({ path, chat: undefined, open: null });
         locked = next.isPrivate && draw;
         draw({ puts, at });
       },
@@ -155,7 +155,8 @@ function go(path: string): void {
 router.start();
 /** Somebody has signed out, here or elsewhere. */
 let isOut = false;
-frame.follow(({ look: chosen, who }) => {
+frame.follow(({ look: chosen, who, chat }) => {
+  if (chat !== undefined && document.title !== chat) document.title = chat;
   if ((who === "nobody") !== isOut) {
     isOut = !isOut;
     void chosenLook().then((puts) => locked?.({ puts, at: undefined }));

@@ -1,5 +1,4 @@
-// The names of people, live. The list of boards needs them, and the panel in which
-// somebody shares one.
+// The names of people, live: whose board it is, who may come to it, and who has written something.
 import type { EntityOf } from "@fitzzero/quickdraw-core";
 import {
   type EntitySnapshot,
@@ -18,11 +17,12 @@ export class People {
     private readonly tell: () => void,
   ) {}
 
-  public nameOf(id: string): string {
+  /** `meanwhile` stands there until the name has come. */
+  public nameOf(id: string, meanwhile = "Someone"): string {
     const person =
       this.held.get(id) ?? holdEntity(this.store, { contract: userContract, id }, this.tell);
     this.held.set(id, person);
-    return person.current().data?.name ?? "Someone";
+    return person.current().data?.name ?? meanwhile;
   }
 
   /** Whether every name has come that somebody asked for. */

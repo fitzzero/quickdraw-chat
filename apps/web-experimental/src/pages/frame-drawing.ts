@@ -11,6 +11,7 @@ import {
   same,
   screen,
   text,
+  title,
 } from "@fitzzero/quickdraw-ui/draw";
 
 export const frame = {
@@ -70,6 +71,7 @@ export const frame = {
             Title: text("High Scores").example,
             More: text("⌄"),
           }),
+          "This chat": title("Weekend trip").example.rest.onlyIn("in a chat"),
         }),
         Looks: row.at("right middle")({ Look: button("Bones").example.many }),
         Standard: link.row.wide(44).high(44).at("right middle")({
@@ -107,6 +109,7 @@ export const frame = {
           Title: text("High Scores").example,
           More: text("⌄"),
         }),
+        "This chat": title("Weekend trip").example.rest.onlyIn("in a chat"),
       }),
       Standard: link.row.wide(44).high(44).at("right middle")({ Flask: text("⚗").at("middle") }),
       Code: link("GitHub"),

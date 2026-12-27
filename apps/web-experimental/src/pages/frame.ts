@@ -29,6 +29,8 @@ interface Person {
 export interface Around {
   /** Where somebody is, as the standard app calls that address. */
   readonly path: string;
+  /** What the chat is called that somebody is in. */
+  readonly chat: string | undefined;
   readonly isPhone: boolean;
   /**
    * "too old": the server was updated, and this page is from before. It has loaded again by itself
@@ -63,7 +65,8 @@ const READING = 6_000;
 
 export class Frame {
   public now: Around = {
-    ...{ path: "/", isPhone: false, who: "connecting", chats: "loading", look: "bones" },
+    ...{ path: "/", chat: undefined, isPhone: false, look: "bones" },
+    ...{ who: "connecting", chats: "loading" },
     ...{ isSlow: false, isLost: false, isWaiting: false, isFolded: false, open: null, says: null },
   };
   private readonly heard = new Set<(now: Around) => void>();

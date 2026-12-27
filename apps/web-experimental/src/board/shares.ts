@@ -12,7 +12,7 @@ import {
 } from "@fitzzero/quickdraw-core/client/core";
 import type { Who } from "@fitzzero/quickdraw-ui/board";
 import { boardContract } from "@project/shared";
-import { People } from "./people";
+import { People } from "../people";
 
 type Board = EntityOf<typeof boardContract>;
 

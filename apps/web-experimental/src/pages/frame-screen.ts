@@ -141,10 +141,14 @@ const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
 });
 
 function bar(around: Around, frame: Frame): Omit<Part<"Frame.Page.Bar">, "Look"> {
-  const { path } = around;
+  const { path, chat, isPhone } = around;
   const at = MENU.filter(({ id }) => id === path || (id !== "/" && path.startsWith(`${id}/`)));
+  // A phone has room for one of them, and the menu leads to the pages, too
+  const pages = isPhone && chat !== undefined ? [] : at;
   return {
-    Here: each(at, Here, pagesOf(frame)),
+    Where: chat === undefined ? null : "in a chat",
+    Here: each(pages, Here, pagesOf(frame)),
+    "This chat": chat,
     Standard: { to: path, says: "Open in the standard app" },
     Code: CODE,
   };
