@@ -66,11 +66,13 @@ async function nothingMoves(page: Page, title: string): Promise<void> {
   expect(await places(page)).toEqual(before);
 }
 
-test("nothing moves when somebody takes another look", async ({ app, open }) => {
+test("nothing moves when somebody takes another look", async ({ app, demo, open }) => {
   const page = await open("user", "/account");
   await nothingMoves(page, "This page isn't here yet.");
   await page.goto(addressOf(app, "/chats"));
   await nothingMoves(page, "Your Chats");
+  await page.goto(addressOf(app, `/chats/${demo.chatId}`));
+  await nothingMoves(page, "Welcome 👋");
   await page.goto(addressOf(app, "/nowhere"));
   await nothingMoves(page, "Not Found");
 });

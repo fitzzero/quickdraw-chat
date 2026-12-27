@@ -105,8 +105,8 @@ function chatsScreen(stand: Stand): Screen<State> {
       let held: ReturnType<typeof watchChats> | undefined;
       const hear = (around: Around): void => {
         // When somebody else signs in, the page loads anew
-        if (typeof around.who !== "string") {
-          held ??= watchChats(connection, around.who.id, (now) => {
+        if (around.me !== undefined) {
+          held ??= watchChats(connection, around.me, (now) => {
             chats = now;
             set(() => ({ chats }));
           });

@@ -8,7 +8,7 @@ import { testPrisma } from "@project/db/testing";
 import { createTestChat } from "../../../api/src/__tests__/factories/chat-factory";
 import { createTestUser } from "../../../api/src/__tests__/factories/user-factory";
 import { type ApiTestApp, startTestApp, user } from "../../../api/src/__tests__/utils/app";
-import { type Talk, watchChat } from "./chat";
+import { LiveChat, type Talk } from "./chat";
 
 let app: ApiTestApp;
 beforeAll(async () => {
@@ -31,11 +31,13 @@ function connect(userId: string): QuickdrawConnection {
 /** What this person's page says about a chat, now and later, and every way in which it has been. */
 function watch(connection: QuickdrawConnection, id: string, me: string) {
   const all: Talk[] = [];
-  const chatting = watchChat(connection, { id, me }, (talk) => {
+  const chat = new LiveChat(connection, { id, me }, (talk) => {
     all.push(talk);
   });
-  onTestFinished(chatting.end);
-  return { all, now: (): Talk => all.at(-1) ?? {}, chatting };
+  onTestFinished(() => {
+    chat.end();
+  });
+  return { all, now: (): Talk => all.at(-1) ?? {}, chat };
 }
 const wordsIn = ({ messages }: Talk): readonly string[] | undefined =>
   messages?.map(({ name, words }) => `${name}: ${words}`);
@@ -99,12 +101,12 @@ it("begins with the newest fifty, and has the fifty before them when asked, once
   await says(page, ...lines(71));
   expect(page.now().older).toBe("there");
   // The second press comes before the answer to the first one
-  page.chatting.older();
-  page.chatting.older();
+  page.chat.older();
+  page.chat.older();
   await says(page, ...lines(21));
   expect(page.all.map(({ older }) => older)).toContain("on their way");
   expect(page.now().older).toBe("there");
-  page.chatting.older();
+  page.chat.older();
   await says(page, ...lines(1));
   expect(page.now().older).toBeUndefined();
 });
@@ -124,7 +126,7 @@ it("has what I send at once, and the server's own in its place, never twice and 
   const { ada, id, connection, page } = await together();
   connection.open();
   await says(page);
-  page.chatting.send("I do");
+  page.chat.send("I do");
   expect(page.now().messages).toMatchObject([{ by: ada, words: "I do", is: "on its way" }]);
   const since = page.all.length - 1;
   await vi.waitFor(() => {
@@ -158,8 +160,8 @@ it("keeps what the server refuses, and why, until I send it again or let it go",
   const { mend } = refuse((_, envelope) => JSON.stringify(envelope).includes("postMessage"));
   connection.open();
   await says(page);
-  page.chatting.send("I do");
-  page.chatting.send("Never mind");
+  page.chat.send("I do");
+  page.chat.send("Never mind");
   await vi.waitFor(() => {
     expect(page.now().messages).toMatchObject([
       { words: "I do", is: "refused", error: { code: "INTERNAL" } },
@@ -168,9 +170,9 @@ it("keeps what the server refuses, and why, until I send it again or let it go",
   });
   const [first, second] = page.now().messages ?? [];
   mend();
-  page.chatting.dismiss(second?.id ?? "");
+  page.chat.dismiss(second?.id ?? "");
   await says(page, "Ada: I do");
-  page.chatting.retry(first?.id ?? "");
+  page.chat.retry(first?.id ?? "");
   await vi.waitFor(() => {
     expect(page.now().messages?.map(({ words, is }) => [words, is])).toEqual([["I do", undefined]]);
   });
@@ -221,7 +223,7 @@ it.each([
   });
   expect(page.now().messages).toBeUndefined();
   mend();
-  page.chatting.again();
+  page.chat.again();
   await says(page, "Ben: Line 1");
   expect(page.now()).toMatchObject({ title: "Garden" });
   expect(page.now().error).toBeUndefined();

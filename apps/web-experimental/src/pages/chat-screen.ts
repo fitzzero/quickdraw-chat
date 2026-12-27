@@ -4,7 +4,7 @@ import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
 import { here } from "../app";
 import { letterOf, whyOf } from "../standard";
 import type { Code, Stand } from "./addresses";
-import { type Chatting, LONGEST, type Message, type Talk, watchChat } from "./chat";
+import { LONGEST, LiveChat, type Message, type Talk } from "./chat";
 import Drawing from "./chat-drawing";
 import { look } from "./chat-look";
 import type { Around } from "./frame";
@@ -26,7 +26,8 @@ const whenOf = (at: Date): string =>
 type MessageRow = Fill<typeof Drawing, "Message">;
 interface Does {
   readonly me: string | undefined;
-  readonly chatting: Pick<Chatting, "retry" | "dismiss">;
+  readonly retry: (id: string) => void;
+  readonly dismiss: (id: string) => void;
 }
 const NOTHING = {
   ...{ "Theirs.Face.Letter": undefined, Who: undefined, "What they wrote": undefined },
@@ -36,7 +37,7 @@ const NOTHING = {
   ...{ "When it went": undefined, "Refused.Face.Letter": undefined, "What didn't go": undefined },
   ...{ "Why not": undefined, Retry: undefined, Dismiss: undefined },
 } as const satisfies Omit<MessageRow, "is">;
-const Row = (one: Message, { me, chatting }: Does): MessageRow => {
+const Row = (one: Message, { me, retry, dismiss }: Does): MessageRow => {
   const { id, by, name, words, at, is, error } = one;
   const letter = letterOf(name);
   if (is === "refused") {
@@ -47,10 +48,10 @@ const Row = (one: Message, { me, chatting }: Does): MessageRow => {
       "What didn't go": words,
       "Why not": `Not sent: ${whyOf(error)}`,
       Retry: () => {
-        chatting.retry(id);
+        retry(id);
       },
       Dismiss: () => {
-        chatting.dismiss(id);
+        dismiss(id);
       },
     };
   }
@@ -104,17 +105,15 @@ function chatScreen({ path, connection, frame }: Stand): Screen<State> {
   const id = path.split("/").at(-1) ?? "";
   // Whoever comes back sees at once what was there, and what they had begun to write
   let kept: Pick<State, "talk" | "draft"> = { talk: {}, draft: "" };
-  let chatting: Chatting | undefined;
+  let live: LiveChat | undefined;
   /** It's the same as long as it's the same person, so that no row is made again for nothing. */
   let does: Does = {
     me: undefined,
-    chatting: {
-      retry: (gone) => {
-        chatting?.retry(gone);
-      },
-      dismiss: (gone) => {
-        chatting?.dismiss(gone);
-      },
+    retry: (gone) => {
+      live?.retry(gone);
+    },
+    dismiss: (gone) => {
+      live?.dismiss(gone);
     },
   };
 
@@ -129,17 +128,17 @@ function chatScreen({ path, connection, frame }: Stand): Screen<State> {
       "Load older messages":
         older === "there"
           ? () => {
-              chatting?.older();
+              live?.older();
             }
           : null,
       Message: each(messages, Row, does),
       ...write(now, set, (words) => {
-        chatting?.send(words);
+        live?.send(words);
       }),
       Closed: closed ?? null,
       "Back to Chats": here("/chats"),
       ...sorry(around, error, () => {
-        chatting?.again();
+        live?.again();
       }),
     } as const;
   }
@@ -148,11 +147,11 @@ function chatScreen({ path, connection, frame }: Stand): Screen<State> {
     start: () => ({ around: frame.now, ...kept }),
     follow: (set) => {
       const hear = (around: Around): void => {
-        const { who } = around;
+        const { me } = around;
         // When somebody else signs in, the page loads anew
-        if (typeof who !== "string" && chatting === undefined) {
-          does = { ...does, me: who.id };
-          chatting = watchChat(connection, { id, me: who.id }, (talk) => {
+        if (me !== undefined && live === undefined) {
+          does = { ...does, me };
+          live = new LiveChat(connection, { id, me }, (talk) => {
             kept = { ...kept, talk };
             set(() => ({ talk }));
             if (frame.now.chat !== talk.title) frame.set({ chat: talk.title });
@@ -164,8 +163,8 @@ function chatScreen({ path, connection, frame }: Stand): Screen<State> {
       hear(frame.now);
       return () => {
         stop();
-        chatting?.end();
-        chatting = undefined;
+        live?.end();
+        live = undefined;
       };
     },
     show: (now, set) => {

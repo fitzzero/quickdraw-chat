@@ -36,7 +36,7 @@ test("two Enters make one chat, and the dialog begins anew the next time", async
   await page.keyboard.type("Weekend");
   // The second one comes before the server has answered the first
   await Promise.all([page.keyboard.press("Enter"), page.keyboard.press("Enter")]);
-  await expect(page.getByText("This page isn't here yet.")).toBeVisible();
+  await expect(page.getByText("No messages yet. Start the conversation!")).toBeVisible();
   await menu(page, "Chats");
   await expect(main(page).getByRole("link", { name: "Weekend" })).toHaveCount(1);
   await page.getByRole("button", { name: "New Chat" }).click();
@@ -54,7 +54,7 @@ test("whoever comes back from a chat is where they left the list", async ({ open
   await expect(page.getByRole("heading", { name: "Your Chats" })).not.toBeInViewport();
   await staysPut(talk, async () => {
     await talk.click();
-    await expect(page.getByText("This page isn't here yet.")).toBeVisible();
+    await expect(page.getByText("No messages yet. Start the conversation!")).toBeVisible();
     await page.goBack();
     await expect(talk).toBeVisible();
   });

@@ -40,7 +40,7 @@ function best({ around, runs }: State, again: () => void) {
     Title: rows === undefined && around.isSlow ? "slow" : null,
     Best: hasFailed ? "failed" : "there",
     Runs: rows === undefined ? "loading" : filled,
-    Run: each(rows, Run, typeof around.who === "string" ? undefined : around.who.id),
+    Run: each(rows, Run, around.me),
     "Gray row": each([1, 2, 3, 4, 5], Gray),
     ...sorry(around, error, again),
   } as const;
