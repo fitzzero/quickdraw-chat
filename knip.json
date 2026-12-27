@@ -14,7 +14,12 @@
       "ignoreDependencies": ["@project/web-experimental"]
     },
     "apps/web-experimental": {
-      "entry": ["src/board/*-page.ts", "src/pages/*-page.ts", "src/pages/written.ts"],
+      "entry": [
+        "src/board/*-page.ts",
+        "src/lab/*-page.ts",
+        "src/pages/*-page.ts",
+        "src/pages/written.ts"
+      ],
       "project": ["src/**/*.ts", "scripts/**/*.ts"]
     },
     "apps/bench-web": {

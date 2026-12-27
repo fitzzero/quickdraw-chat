@@ -101,6 +101,12 @@ export const MANY = { pad: [6, 12], round: 12 } as const;
 /** What opens over a page stands a little away from its edge. */
 export const OVER = { pad: 12, gap: 0, line: 0, fill: 0 } as const;
 
+/**
+ * What scrolls is cut off at its edge, and so is the light around whatever stands close to that. So a
+ * list has so much room at its sides, and what is around it has as much less.
+ */
+export const LIGHT = 12;
+
 const menu: Size = { pad: 8, gap: 2, round: 18 };
 const pill: Size = { pad: [10, 18], round: 21 };
 const entry: Size = { middle: false, pad: [8, 12], words: { weight: 400 } };
@@ -113,7 +119,7 @@ const FRAME: By<typeof Frame, Size> = {
   "Frame.Sidebar": { round: 20, pad: 0 },
   "Frame.Sidebar.Head": { pad: [0, 20] },
   "Frame.Sidebar.Head.App": { words: { size: 17, weight: 600, line: 24 } },
-  "Frame.Sidebar.Menu": { pad: [4, 12], gap: 2 },
+  "Frame.Sidebar.Menu": { pad: LIGHT, gap: 2 },
   "Frame.Sidebar.Menu.Only here": { pad: [14, 0], gap: 2 },
   "Frame.Sidebar.Menu.Chats": { gap: 2 },
   "Frame.Sidebar.Menu.Chats.Head": { gap: 0 },
@@ -134,10 +140,10 @@ const FRAME: By<typeof Frame, Size> = {
   "Frame.Page.Header.Where.This chat": { words: { size: 17, line: 24 } },
   "Frame.Page.Header.Standard": only,
   "Frame.Page.Header.Details": only,
-  // So close that "High Scores" has room beside all the others in a window 360 wide
+  // So close to each other that a window 360 wide has room for all of them
   "Frame phone.Header": { round: 20, pad: [0, 8], gap: 4 },
   "Frame phone.Header.Open": only,
-  "Frame phone.Header.Where.Here": place,
+  "Frame phone.Header.Where.Here": { ...place, pad: [6, 8], gap: 6 },
   "Frame phone.Header.Where.Here.Title": { words: { weight: 600 } },
   "Frame phone.Header.Where.This chat": { words: { size: 16, line: 20 } },
   "Frame phone.Header.Standard": only,

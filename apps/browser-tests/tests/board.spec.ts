@@ -1,6 +1,7 @@
 import type { Page } from "playwright/test";
 import { STANDARD } from "../apps.js";
 import {
+  drawFromTo,
   drawPage,
   hasInTheMiddle,
   openEditor,
@@ -101,6 +102,21 @@ test("one deletes one's own board, or leaves another's, and everybody there sees
 });
 
 test.describe("one board", () => {
+  test("one draws on it with the mouse or a finger", async ({ hasTouch, open, rows }) => {
+    const hand = hasTouch ? "finger" : "mouse";
+    const page = await open("admin", `/board/${await rows.board("Shop", {})}`);
+    // A page fills most of the window from then on, and the box is in it
+    await drawFromTo(page, "Page", { hand, from: [0.3, 0.25], to: [0.6, 0.65] });
+    await page.keyboard.type("Home");
+    await page.keyboard.press("Enter");
+    await expect(selected(page, "Home")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await drawFromTo(page, "Box", { hand, from: [0.35, 0.4], to: [0.65, 0.6] });
+    await expect(selected(page, "Box")).toBeVisible();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(selected(page, "Box")).toBeHidden();
+  });
+
   test("two people and an agent draw on it, and see each other's strokes at once", async ({
     api,
     demo,

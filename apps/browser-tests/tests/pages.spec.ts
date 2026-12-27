@@ -2,6 +2,9 @@
 // loading anything, so whatever a browser would do by itself has to be right here, too.
 
 import type { Locator, Page } from "playwright/test";
+// ── quickdraw-game:start ──
+import { standInARow } from "../board-steps.js";
+// ── quickdraw-game:end ──
 import { addressOf, expect, test } from "../fixtures.js";
 import {
   // ── quickdraw-game:start ──
@@ -9,7 +12,15 @@ import {
   // ── quickdraw-game:end ──
   pictureOf,
 } from "../pages-steps.js";
-import { menu, openMine, tabTo, topOf } from "../steps.js";
+import {
+  // ── quickdraw-game:start ──
+  main,
+  // ── quickdraw-game:end ──
+  menu,
+  openMine,
+  tabTo,
+  topOf,
+} from "../steps.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app has these");
 
@@ -48,7 +59,7 @@ test.describe("from page to page", () => {
     // The boards and the lab are documents of their own
     for (const [name, there] of [
       ["Boards", page.getByRole("heading", { name: "Boards" })],
-      ["Lab", page.getByRole("navigation", { name: "All pages" })],
+      ["Lab", page.getByRole("heading", { name: "Sidebar" })],
     ] as const) {
       await menu(page, name);
       await expect(there).toBeVisible();
@@ -225,6 +236,25 @@ test.describe("the frame, when the server isn't as it should be", () => {
     if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
     await expect(page.getByText(/^Warming up the server/u)).toBeVisible();
   });
+  // ── quickdraw-game:start ──
+
+  test("says so below the high scores, where there's room for it", async ({ app, open }) => {
+    const page = await open(null, "/");
+    await page.routeWebSocket(/\/socket\.io\//u, () => undefined);
+    await page.goto(addressOf(app, "/scores"));
+    const title = main(page).getByRole("heading", { name: "High Scores" });
+    const inOneLine = (await title.boundingBox())?.height;
+    await expect(main(page).getByText(/^Warming up the server/u)).toBeVisible();
+    expect((await title.boundingBox())?.height).toBe(inOneLine);
+    // The longest title in the bar has room there, too
+    await standInARow(
+      page,
+      page.getByRole("button", { name: "High Scores" }),
+      page.getByRole("link", { name: "Open in the standard app" }),
+      page.getByRole("link", { name: "GitHub" }),
+    );
+  });
+  // ── quickdraw-game:end ──
 });
 
 test.describe("what the browser has kept", () => {

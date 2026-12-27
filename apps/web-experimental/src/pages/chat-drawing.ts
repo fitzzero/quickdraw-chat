@@ -177,7 +177,7 @@ export default drawing({
               "Gray member": box.many.high(40).onlyIn("loading"),
             }),
             "Not done": text("Something went wrong. Try again.").example.onlyIn("not done"),
-            "Delete Chat": button("Delete Chat").onlyIn("can delete"),
+            Row: row.onlyIn("can delete")({ "Delete Chat": button("Delete Chat").rest }),
           }),
         }),
       }),

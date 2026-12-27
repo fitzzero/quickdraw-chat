@@ -24,6 +24,7 @@ const PAGES: Readonly<Record<string, readonly [script: string, file?: string]>> 
   "/anywhere": ["pages.js"],
   "/board": ["boards.js"],
   "/board/any": ["board.js"],
+  "/lab": ["lab.js"],
 };
 
 async function load(address: string, type: string): Promise<string> {

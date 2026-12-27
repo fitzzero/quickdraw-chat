@@ -367,6 +367,11 @@ bun run storybook        # Storybook on http://localhost:6106
 bun run build-storybook  # Static build (also a CI gate)
 # ── quickdraw-storybook:end ──
 
+# ── quickdraw-experimental:start ──
+# The experimental app has its own catalog, at /experimental/lab: every part and page in
+# all its looks, made of its drawings. A new state in a drawing is one more look there
+# ── quickdraw-experimental:end ──
+
 # Linting and formatting
 bun run lint          # oxlint across all packages, with type information (quickdraw-lint's template config)
 bun run lint:fix      # Fix lint issues (review the diff: a fix is a change like any other)
