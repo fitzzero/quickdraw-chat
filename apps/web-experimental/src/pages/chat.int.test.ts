@@ -86,12 +86,13 @@ it("is live: what others write, take back, and call it, and their names and face
   await says(page, "Ben: And a table?");
   await app.as(user(ada)).chatService.updateTitle({ id, title: "Lake" });
   expect(page.now().messages?.[0]?.face).toBeNull();
-  const image = "https://example.com/benjamin.png";
-  await app.as(user(ben)).userService.updateUser({ id: ben, data: { name: "Benjamin", image } });
+  const { userService } = app.as(user(ben));
+  await userService.updateUser({ id: ben, data: { name: "Benjamin" } });
   await says(page, "Benjamin: And a table?");
-  expect(page.now().messages?.[0]?.face).toBe(image);
+  const image = "https://example.com/benjamin.png";
+  await userService.updateUser({ id: ben, data: { image } });
   await vi.waitFor(() => {
-    expect(page.now().title).toBe("Lake");
+    expect(page.now()).toMatchObject({ title: "Lake", messages: [{ face: image }] });
   });
 });
 
