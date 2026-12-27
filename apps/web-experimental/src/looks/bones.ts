@@ -10,7 +10,6 @@ import {
   withoutNames,
 } from "@fitzzero/quickdraw-ui/skin";
 import {
-  FRAME,
   KINDS,
   type Looks,
   MANY,
@@ -18,8 +17,8 @@ import {
   type Own,
   type Puts,
   type Tones,
+  aroundOf,
   merged,
-  pageOf,
 } from "./look";
 import type Frame from "../pages/frame-drawing";
 
@@ -36,6 +35,7 @@ function tonesOf({ depths, line, names, ink, press, on, top }: Shades): Tones {
     quiet: { ink: names },
     sign,
     loud: { fill: on.fill, edge: NONE, ink: on.ink },
+    wrong: { ink },
     can: { fill: NONE, edge: NONE, ink: press.ink, pressed: press.pressed, on: here },
   };
 }
@@ -74,7 +74,7 @@ export const bones =
     const { dark, ...light } = withoutNames(inked(ink));
     const colorsBy = (shades: Shades): Looks<Colors> => {
       const tones = tonesOf(shades);
-      return { ...frame(tones), ...own.bones(tones) };
+      return { ...(name !== undefined && frame(tones)), ...own.bones(tones) };
     };
     // What holds others only puts them in order, unless a line here says that it's a surface
     const kindsBy = ({ kinds }: Pick<Skin, "kinds">, shades: Shades): Looks<Look> => ({
@@ -89,7 +89,7 @@ export const bones =
       // The bar is a low row, too, and says itself how much room there is in it
       low: {},
       over: { ...light.over, ...OVER },
-      boxes: merged<Look>(FRAME, pageOf(name), own.sizes, LINES, colorsBy(ink.day)),
+      boxes: merged<Look>(aroundOf(name), own.sizes, LINES, colorsBy(ink.day)),
       ...(dark && {
         dark: {
           ...dark,

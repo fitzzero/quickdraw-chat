@@ -57,6 +57,8 @@ interface Rows {
   board(title: string, others: Partial<Record<Person, AccessLevel>>): Promise<string>;
   // ── quickdraw-experimental:end ──
   // ── quickdraw-game:start ──
+  /** Somebody who has only come to play, by name; the id. */
+  guest(name: string): Promise<string>;
   /** Best runs in the server's world, and of so many runners besides. The first of those has run the farthest. */
   scores(runs: Partial<Record<Person, number>>, runners?: number): Promise<void>;
   // ── quickdraw-game:end ──
@@ -186,6 +188,11 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
       },
       // ── quickdraw-experimental:end ──
       // ── quickdraw-game:start ──
+      guest: async (name) => {
+        const data = { name, email: `${name.toLowerCase()}@guest.local`, isGuest: true };
+        const { id } = await testPrisma.user.create({ data });
+        return id;
+      },
       scores: async (runs, runners = 0) => {
         const { GLOBAL_WORLD_ID: worldId } = await import("@project/shared");
         const { testDb } = await import("@project/db/testing");

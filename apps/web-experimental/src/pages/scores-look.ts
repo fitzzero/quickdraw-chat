@@ -51,18 +51,14 @@ export const look = lookOf(Drawing, "High Scores", {
     "High Scores.Page.Main.Best.Runs.Run.You": loud,
     "High Scores.Page.Main.Best.Runs.Gray row": surface,
   }),
-  glass: {
+  glass: ({ surface, sign, soft }) => ({
     "High Scores.Page.Main.Title.High Scores": { ink: 0xf3f5ffff },
-    "High Scores.Page.Main.Title.Slow": { ink: 0xa3adcfff },
+    "High Scores.Page.Main.Title.Slow": soft,
     "High Scores.Page.Main.Best.Heads.Number": violet,
     "High Scores.Page.Main.Best.Heads.Player": violet,
     "High Scores.Page.Main.Best.Heads.Longest.Best": violet,
-    "High Scores.Page.Main.Best.Runs.Run": {
-      ...{ line: 1, fill: { from: 0x2a2e52e6, to: 0x1c1f39e6 } },
-      edge: { from: 0x7dcfff52, via: 0x7aa2f726, to: 0x9d6bff52, goes: "down right" },
-      shadow: { far: 3, soft: 8, strong: 0.3 },
-    },
-    "High Scores.Page.Main.Best.Runs.Run.Place.Rank": { ink: 0xa3adcfff },
+    "High Scores.Page.Main.Best.Runs.Run": surface,
+    "High Scores.Page.Main.Best.Runs.Run.Place.Rank": soft,
     "High Scores.Page.Main.Best.Runs.Run.Place.First": shining(0xffe9a8ff, 0xf5a623ff, 0xffc24dff),
     "High Scores.Page.Main.Best.Runs.Run.Place.Second": shining(0xf2f6ffff, 0x9fb0d9ff, 0xb9c8f2ff),
     "High Scores.Page.Main.Best.Runs.Run.Place.Third": shining(0xffd0b0ff, 0xd9763dff, 0xff9a62ff),
@@ -71,13 +67,11 @@ export const look = lookOf(Drawing, "High Scores", {
       line: 1,
       edge: 0x7aa2f766,
     },
-    "High Scores.Page.Main.Best.Runs.Run.Guest": {
-      ...{ line: 1, fill: 0x7aa2f71f, edge: 0x7aa2f766, ink: 0xc4d3ffff },
-    },
+    "High Scores.Page.Main.Best.Runs.Run.Guest": sign,
     "High Scores.Page.Main.Best.Runs.Run.You": {
       ...{ line: 1, fill: { from: 0x7f52ffff, to: 0x5b2fe0ff }, edge: 0xd6c6ff99, ink: 0xffffffff },
       ...{ glow: { soft: 12, strong: 0.5 }, light: 0x7c4dffff },
     },
     "High Scores.Page.Main.Best.Runs.Run.Longest.Length": { ink: 0xf3f5ffff },
-  },
+  }),
 });

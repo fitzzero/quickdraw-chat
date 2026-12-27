@@ -20,6 +20,7 @@ test.describe("the list of boards", () => {
   test("signed out: it leads to the sign-in and back", async ({ app, open }) => {
     const page = await open(null, "/board");
     await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(addressOf(app, "/auth/login"));
     await page.getByRole("button", { name: "Continue as demo user" }).click();
     await page.getByRole("link", { name: "Demo Moderator" }).click();
     await expect(page.getByText("No boards yet. Make one, and draw.")).toBeVisible();

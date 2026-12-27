@@ -26,6 +26,10 @@ export interface Page {
 
 /** The pages that this app has, by the standard app's addresses. */
 const OURS: Readonly<Record<string, Page>> = {
+  "/auth/login": {
+    title: "Sign In",
+    load: async () => (await import("./signin-screen")).signIn,
+  },
   // ── quickdraw-game:start ──
   "/scores": {
     title: "High Scores",

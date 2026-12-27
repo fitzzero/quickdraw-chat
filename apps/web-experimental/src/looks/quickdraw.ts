@@ -2,8 +2,9 @@
 // quickdraw-ui, and it's dark by day as well. Most of it is about kinds of boxes, so a page needs
 // only a few lines of its own.
 import { type BoxLook, type WholeLook, dress } from "@fitzzero/quickdraw-ui/flesh";
+import type { Address } from "@fitzzero/quickdraw-ui/draw";
 import type Frame from "../pages/frame-drawing";
-import { FRAME, KINDS, type Looks, MANY, OVER, type Own, type Puts, merged, pageOf } from "./look";
+import { KINDS, type Looks, MANY, OVER, type Panes, type Puts, aroundOf, merged } from "./look";
 
 const NONE = 0;
 const FONT = 'Inter, "SF Pro Display", "Segoe UI Variable Display", system-ui, sans-serif';
@@ -43,8 +44,26 @@ const face: BoxLook = {
   light: VIOLET,
 };
 const soft: BoxLook = { ink: 0xa3adcfff };
+/** What one mostly presses on a page. */
+const first: BoxLook = {
+  line: 1,
+  fill: { from: 0x7f52ffff, to: 0x5b2fe0ff },
+  edge: { from: 0xd6c6ffff, to: 0x8a62ffff },
+  ink: 0xffffffff,
+  light: VIOLET,
+  glow: { soft: 22, strong: 0.6 },
+  hover: { edge: { from: 0xffffffff, to: 0xb79dffff }, glow: { far: 1, soft: 34, strong: 0.95 } },
+  press: { fill: { from: 0x5326d6ff, to: 0x6d40f5ff }, glow: { soft: 14, strong: 0.7 } },
+};
+const sign: BoxLook = { line: 1, fill: 0x7aa2f71f, edge: 0x7aa2f766, ink: 0xc4d3ffff };
+/** One of many, or whatever else stands out from the ground. */
+const surface: BoxLook = {
+  ...{ line: 1, fill: { from: 0x2a2e52e6, to: 0x1c1f39e6 }, edge: faint },
+  shadow: { far: 3, soft: 8, strong: 0.3 },
+};
+const panes: Panes = { surface, top, soft, sign, loud, wrong: { ink: 0xff9d94ff }, first };
 
-const frame: Own<typeof Frame>["glass"] = {
+const frame: { readonly [address in Address<typeof Frame>]?: BoxLook } = {
   "Frame.Sidebar": { ...pane, fill: { from: 0x24284aff, to: 0x14162aff }, edge: rim },
   "Frame.Sidebar.Menu.Chats.Head.Fold": quiet,
   "Frame.Sidebar.User.Me": {
@@ -82,10 +101,16 @@ const frame: Own<typeof Frame>["glass"] = {
   "Frame.Lost connection.Reconnecting": loud,
   "Frame.Toast.What happened": loud,
 };
-/** The page itself is a pane, and one sees through it. */
-const pageGlass = (name: string): Readonly<Record<string, BoxLook>> => ({
-  [`${name}.Page.Main`]: { line: 1, fill: { from: 0x20244466, to: 0x12142566 }, edge: faint },
-});
+/** The frame, and in it the page itself as a pane that one sees through. */
+const aroundIn = (name: string | undefined): Looks<BoxLook> =>
+  name === undefined
+    ? {}
+    : {
+        ...frame,
+        [`${name}.Page.Main`]: {
+          ...{ line: 1, fill: { from: 0x20244466, to: 0x12142566 }, edge: faint },
+        },
+      };
 
 const kinds: Looks<BoxLook> = {
   title: { ink: 0xf3f5ffff },
@@ -139,7 +164,7 @@ const whole: Omit<WholeLook, "boxes"> = {
 };
 
 export const quickdraw: Puts = ({ drawing, name, own }) => {
-  const boxes = merged(FRAME, pageOf(name), own.sizes, frame, pageGlass(name), own.glass);
+  const boxes = merged(aroundOf(name), own.sizes, aroundIn(name), own.glass(panes));
   const look: WholeLook = { ...whole, boxes };
   return dress(drawing, look);
 };
