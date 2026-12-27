@@ -158,3 +158,71 @@ test("whoever writes several messages in a row is named once, at the first one t
   await expect(lamps).toBeHidden();
   await inOrder(moderator, cable, admin, great);
 });
+
+/** The oldest is line 1. They come one a minute, so by the same person they're all one run. */
+const lines = (count: number): string[] =>
+  Array.from({ length: count }, (_, k) => `Line ${String(k + 1)}`);
+
+test("what I read stays where it is when another message says who has written it", async ({
+  api,
+  demo,
+  open,
+  rows,
+}) => {
+  const chatId = await rows.chat("Weekend", { admin: "Admin", moderator: "Read", user: "Read" });
+  await rows.messages(chatId, "moderator", lines(60));
+  const { messageService } = api.as(demo.adminId);
+  const first = crypto.randomUUID();
+  await messageService.postMessage({ id: first, chatId, content: "The first of a run" });
+  await messageService.postMessage({ chatId, content: "The second one" });
+  await messageService.postMessage({ chatId, content: "The third one" });
+  const page = await open("user", `/chats/${chatId}`);
+  const text = (words: string): Locator => page.getByText(words, { exact: true });
+  await expect(text("The third one")).toBeInViewport();
+  await staysPut(text("The third one"), async () => {
+    await messageService.deleteMessage({ id: first });
+    await expect(text("The first of a run")).toBeHidden();
+  });
+
+  // The newest fifty begin with line 14, which goes on from line 13 as soon as that is there
+  await expect(text("Line 14")).toBeAttached();
+  await expect(text("Line 13")).toHaveCount(0);
+  const older = page.getByRole("button", { name: "Load older messages" });
+  await older.scrollIntoViewIfNeeded();
+  await staysPut(text("Line 15"), async () => {
+    await older.click();
+    await expect(text("Line 1")).toBeAttached();
+  });
+});
+
+test("the newest stays in sight in a smaller window, and I come back to where I was", async ({
+  api,
+  demo,
+  open,
+  rows,
+}) => {
+  const id = await rows.chat("Weekend", { admin: "Admin", user: "Read" });
+  await rows.messages(id, "admin", lines(45));
+  const page = await open("user", `/chats/${id}`);
+  const [newest, read] = ["Line 45", "Line 20"].map((words) =>
+    page.getByText(words, { exact: true }),
+  );
+  await expect(newest).toBeInViewport();
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  // As when the keyboard of a phone comes up
+  await page.setViewportSize({ width, height: height - 300 });
+  await expect(newest).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width, height });
+  await expect(newest).toBeInViewport({ ratio: 1 });
+
+  await read.scrollIntoViewIfNeeded();
+  const before = await topOf(read);
+  await menu(page, "Home");
+  await expect(newest).toBeHidden();
+  const content = "Written meanwhile";
+  await api.as(demo.adminId).messageService.postMessage({ chatId: id, content });
+  await page.goBack();
+  await expect(page.getByText(content)).toBeAttached();
+  await expect(read).toBeInViewport();
+  expect(Math.abs((await topOf(read)) - before)).toBeLessThan(1);
+});

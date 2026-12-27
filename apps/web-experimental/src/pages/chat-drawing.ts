@@ -20,10 +20,10 @@ export default drawing({
   "One chat": screen.row.wide(1280).high(800)({
     Sidebar: same("Frame.Sidebar"),
     Page: column.rest({
-      Bar: same("Frame.Page.Bar"),
+      Header: same("Frame.Page.Header"),
       Main: column.rest.states({
         open: {
-          Messages: column.rest.scrolls({
+          Messages: column.rest.scrollsFromTheEnd({
             Talk: column.wide(800).at("top middle")({
               "Load older messages": button("Load older messages").at("top middle").onlyIn("older"),
               // Messages of one run stand close together, and what begins a new one has more room above it
@@ -140,7 +140,7 @@ export default drawing({
   }),
 
   "One chat phone": screen.wide(390).high(844)({
-    Bar: same("Frame phone.Bar"),
+    Header: same("Frame phone.Header"),
     Main: same("One chat.Page.Main"),
     Sidebar: same("Frame.Sidebar").over("One chat phone").at("left"),
     "User menu": same("Frame.User menu").over("One chat phone"),

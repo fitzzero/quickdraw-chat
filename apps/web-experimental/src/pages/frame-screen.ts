@@ -124,7 +124,7 @@ const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
   ...user(around, frame),
 });
 
-function bar(around: Around, frame: Frame): Omit<Part<"Frame.Page.Bar">, "Look"> {
+function bar(around: Around, frame: Frame): Omit<Part<"Frame.Page.Header">, "Look"> {
   const { path, chat, isPhone } = around;
   const at = MENU.find(({ id }) => id === path || (id !== "/" && path.startsWith(`${id}/`)));
   // A phone has room for one of both, and its menu leads to the pages, too
@@ -183,11 +183,11 @@ function over(around: Around, frame: Frame) {
 
 export const onDesk = (around: Around, frame: Frame) => ({
   Sidebar: sidebar(around, frame),
-  Bar: { ...bar(around, frame), Look: looks(around, frame) },
+  Header: { ...bar(around, frame), Look: looks(around, frame) },
   ...over(around, frame),
 });
 export const onPhone = (around: Around, frame: Frame) => ({
-  Bar: {
+  Header: {
     ...bar(around, frame),
     Open: { says: "Open menu", onPress: opening(frame, "menu") },
     Logo: LOGO,

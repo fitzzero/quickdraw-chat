@@ -7,7 +7,7 @@ export default drawing({
   "Not here": screen.row.wide(1280).high(800)({
     Sidebar: same("Frame.Sidebar"),
     Page: column.rest({
-      Bar: same("Frame.Page.Bar"),
+      Header: same("Frame.Page.Header"),
       Main: column.rest({
         Nothing: column
           .wide(400)
@@ -39,7 +39,7 @@ export default drawing({
   }),
 
   "Not here phone": screen.wide(390).high(844)({
-    Bar: same("Frame phone.Bar"),
+    Header: same("Frame phone.Header"),
     Main: same("Not here.Page.Main"),
     Sidebar: same("Frame.Sidebar").over("Not here phone").at("left"),
     "User menu": same("Frame.User menu").over("Not here phone"),

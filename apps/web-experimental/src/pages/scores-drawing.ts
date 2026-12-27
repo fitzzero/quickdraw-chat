@@ -18,7 +18,7 @@ export default drawing({
   "High Scores": screen.row.wide(1280).high(800)({
     Sidebar: same("Frame.Sidebar"),
     Page: column.rest({
-      Bar: same("Frame.Page.Bar"),
+      Header: same("Frame.Page.Header"),
       Main: column.rest.scrolls({
         Title: row.wide(640).at("top middle")({
           Cup: text("🏆"),
@@ -70,7 +70,7 @@ export default drawing({
   }),
 
   "High Scores phone": screen.wide(390).high(844)({
-    Bar: same("Frame phone.Bar"),
+    Header: same("Frame phone.Header"),
     Main: same("High Scores.Page.Main"),
     Sidebar: same("Frame.Sidebar").over("High Scores phone").at("left"),
     "User menu": same("Frame.User menu").over("High Scores phone"),

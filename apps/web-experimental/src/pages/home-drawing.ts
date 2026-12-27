@@ -19,7 +19,7 @@ export default drawing({
   Home: screen.row.wide(1280).high(800)({
     Sidebar: same("Frame.Sidebar"),
     Page: column.rest({
-      Bar: same("Frame.Page.Bar"),
+      Header: same("Frame.Page.Header"),
       Main: column.rest.scrolls({
         // As wide as the page, for the light behind it
         Top: column({
@@ -113,7 +113,7 @@ export default drawing({
   }),
 
   "Home phone": screen.wide(390).high(844)({
-    Bar: same("Frame phone.Bar"),
+    Header: same("Frame phone.Header"),
     Main: same("Home.Page.Main"),
     Sidebar: same("Frame.Sidebar").over("Home phone").at("left"),
     "User menu": same("Frame.User menu").over("Home phone"),
