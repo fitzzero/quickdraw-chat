@@ -2,6 +2,7 @@
 // the rest.
 
 import type { Locator, Page } from "playwright/test";
+import { STANDARD } from "../apps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 import { main, menu, say, staysPut, topOf } from "../steps.js";
 
@@ -67,6 +68,18 @@ test("signed out, one reads that, signs in, and is in the chat", async ({ app, d
   await page.getByRole("link", { name: "Demo User" }).click();
   await expect(page).toHaveURL(addressOf(app, path));
   await expect(page.getByText(SEEDED)).toBeVisible();
+});
+
+test("a session that ends elsewhere takes the chat along, and its name", async ({ demo, open }) => {
+  const page = await open("user", `/chats/${demo.chatId}`);
+  await expect(page.getByText(SEEDED)).toBeVisible();
+  const account = await open("user", "/nowhere");
+  await account.goto(addressOf(STANDARD, "/account"));
+  await account.getByRole("button", { name: "Sign Out All Devices" }).click();
+  await account.getByRole("dialog").getByRole("button", { name: "Sign Out All Devices" }).click();
+  await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
+  await expect(page).toHaveTitle("Chat");
+  await expect(page.getByText("Welcome 👋")).toBeHidden();
 });
 
 test("what I send is there at once, and nothing moves when the server has it", async ({

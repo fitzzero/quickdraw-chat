@@ -171,6 +171,7 @@ function chatScreen({ path, connection, frame }: Stand): Screen<State> {
         stop();
         live?.end();
         live = undefined;
+        frame.set({ chat: undefined });
       };
     },
     show: (now, set) => {

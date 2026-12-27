@@ -1,12 +1,10 @@
-// From page to page without loading: the links, Back and forward, and the title in the tab. What
-// stands at an address, this hears from whoever has the pages.
+// From page to page without loading: the links, and Back and forward. What stands at an address, this
+// hears from whoever has the pages.
 import { SIGN_IN_AT, comeBackHere } from "./app";
 import { Places } from "./places";
 
 /** A page whose code has come. */
 interface Loaded<Place> {
-  /** For the browser's tab. */
-  readonly title: string;
   /** `at` is where somebody was on it when they went on. Without that, it begins at its beginning. */
   readonly show: (at: Place | undefined) => void;
 }
@@ -106,7 +104,6 @@ export class Router<Place> {
     if (isPressed && address.href !== location.href) history.pushState(null, "", address);
     const entry = this.places.now();
     this.shown = entry;
-    document.title = page.title;
     page.show(isPressed ? undefined : this.places.of(entry));
   }
 

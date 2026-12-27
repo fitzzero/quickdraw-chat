@@ -120,6 +120,8 @@ async function open(path: string, { load, isPrivate }: Page): Promise<Draws> {
 const opened = new Map<string, Draws>();
 /** The private page that is there. */
 let locked: Draws | undefined;
+/** What the page is called that is there. */
+let name = "";
 
 const router = new Router<Place>({
   isOurs: (address) =>
@@ -137,9 +139,9 @@ const router = new Router<Place>({
     const { draw, puts } = both;
     opened.set(path, draw);
     return {
-      title: next.title,
       show: (at) => {
-        frame.set({ path, chat: undefined, open: null });
+        name = next.title;
+        frame.set({ path, open: null });
         locked = next.isPrivate && draw;
         draw({ puts, at });
       },
@@ -160,7 +162,8 @@ router.start();
 /** Somebody has signed out, here or elsewhere. */
 let isOut = false;
 frame.follow(({ look: chosen, who, chat }) => {
-  if (chat !== undefined && document.title !== chat) document.title = chat;
+  // Its page takes that back when it goes, also when the session has ended
+  if (document.title !== (chat ?? name)) document.title = chat ?? name;
   if ((who === "nobody") !== isOut) {
     isOut = !isOut;
     void chosenLook().then((puts) => locked?.({ puts, at: undefined }));
