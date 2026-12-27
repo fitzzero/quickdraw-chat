@@ -1,4 +1,4 @@
-import { addressOf, describePage, expect, test } from "../fixtures.js";
+import { NOT_BUILT, addressOf, describePage, expect, test } from "../fixtures.js";
 import { main, menu, tabTo, topOf, userMenu } from "../steps.js";
 
 describePage(
@@ -94,6 +94,8 @@ describePage("/nowhere", "an address that no page has", () => {
 });
 
 describePage(["/", "/chats"], "the first picture", () => {
+  test.skip(({ app }) => app.needsScript === true, `${NOT_BUILT}a page before its script`);
+
   test("before any script: the menu on a desk, its button on a phone", async ({
     app,
     browser,

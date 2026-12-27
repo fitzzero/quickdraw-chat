@@ -32,12 +32,27 @@ export async function menu(page: Page, name: string): Promise<void> {
   await link.click();
 }
 
-/** Opens the menu behind one's own name, and chooses from it. */
-export async function userMenu(page: Page, name: string, choice: string): Promise<void> {
+/** Opens the menu behind one's own name. Answers with what has opened, which looks different in every app. */
+export async function openMine(page: Page, name: string): Promise<Locator> {
   const mine = page.getByRole("button", { name });
   await openDrawer(page, "Open menu", mine);
+  // Where the button doesn't say which one it opens, that's the only menu there
+  const id = await mine.getAttribute("aria-controls");
   await mine.click();
-  await page.getByRole("menuitem", { name: choice }).click();
+  // oxlint-disable-next-line project/by-role-and-name -- by what the button tells a screen reader
+  return id === null ? page.getByRole("menu") : page.locator(`[id="${id}"]`);
+}
+
+/** Opens the menu behind one's own name, and chooses from it. */
+export async function userMenu(page: Page, name: string, choice: string): Promise<void> {
+  const opened = await openMine(page, name);
+  // What stands in there is a menu's own in one app, and a link or a button in the other
+  const [item, link, button] = (["menuitem", "link", "button"] as const).map((role) =>
+    opened.getByRole(role, { name: choice, exact: true }),
+  );
+  const chosen = item.or(link).or(button);
+  await expect(chosen).toHaveCount(1);
+  await chosen.click();
 }
 
 /** Shows what stands beside a page: a chat's members, say. `something` of it is what the test needs. */

@@ -3,15 +3,6 @@
 import type { Locator, Page } from "playwright/test";
 import { expect } from "./fixtures.js";
 
-/** Opens what is about oneself. On a phone, that's behind the menu. */
-export async function openMine(page: Page, name: string): Promise<void> {
-  const mine = page.getByRole("button", { name });
-  const opener = page.getByRole("button", { name: "Open menu" });
-  await expect(mine.or(opener)).toBeVisible();
-  if (await opener.isVisible()) await opener.click();
-  await mine.click();
-}
-
 /** A picture of it, once nothing moves in there any more. */
 export async function pictureOf(what: Locator): Promise<string> {
   let picture = "";

@@ -7,10 +7,9 @@ import {
   // ── quickdraw-game:start ──
   holdCode,
   // ── quickdraw-game:end ──
-  openMine,
   pictureOf,
 } from "../pages-steps.js";
-import { menu, tabTo, topOf } from "../steps.js";
+import { menu, openMine, tabTo, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app has these");
 
@@ -139,23 +138,48 @@ test.describe("the frame", () => {
     open,
   }) => {
     const page = await open(null, "/chats");
-    await page.getByRole("button", { name: "Chats" }).click();
+    const here = page.getByRole("button", { name: "Chats" });
+    await here.click();
     const others = page.getByRole("list", { name: "Other page" });
     await expect(others.getByRole("link", { name: "Home" })).toBeVisible();
+    expect(await topOf(others)).toBeGreaterThan(await topOf(here));
     await page.keyboard.press("Escape");
     await expect(others).toBeHidden();
   });
 
-  test("one sees nothing of the page through the menu about oneself", async ({ open }) => {
+  test("what is about oneself opens above one's name, and Escape leaves that there", async ({
+    open,
+  }) => {
+    const page = await open("user", "/nowhere");
+    const opened = await openMine(page, "Demo User");
+    const mine = page.getByRole("button", { name: "Demo User" });
+    await expect(opened).toBeVisible();
+    expect(await topOf(opened)).toBeLessThan(await topOf(mine));
+    await page.keyboard.press("Escape");
+    await expect(opened).toBeHidden();
+    // On a phone, it's in the sidebar, and that lies over the page
+    await expect(mine).toBeVisible();
+    await openMine(page, "Demo User");
+    await expect(opened).toBeVisible();
+  });
+
+  test("one sees nothing of the sidebar through the menu about oneself", async ({
+    open,
+    rows,
+    viewport,
+  }) => {
     const pictures = new Set<string>();
-    // It lies over one's own name, and these two have different ones
     for (const [who, name] of [
       ["moderator", "Demo Moderator"],
       ["user", "Demo User"],
     ] as const) {
+      for (const day of ["Friday", "Saturday", "Sunday"]) {
+        await rows.chat(`${day} of the ${who}`, { [who]: "Read" });
+      }
       const page = await open(who, "/nowhere");
-      await openMine(page, name);
-      pictures.add(await pictureOf(page.getByRole("button", { name: "Sign Out" })));
+      // So low that it lies over the latest chats, and these two have different ones
+      await page.setViewportSize({ width: viewport?.width ?? 1280, height: 420 });
+      pictures.add(await pictureOf(await openMine(page, name)));
     }
     expect(pictures.size).toBe(1);
   });

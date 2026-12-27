@@ -90,6 +90,10 @@ export const OVER = { pad: 12, gap: 0, line: 0, fill: 0 } as const;
 const menu: Size = { pad: 8, gap: 2, round: 18 };
 const pill: Size = { pad: [10, 18], round: 21 };
 const entry: Size = { middle: false, pad: [8, 12], words: { weight: 400 } };
+/** A button that is only a sign. One sees its corners under the hand. */
+const only: Size = { round: 12 };
+/** The page where somebody is. It opens the menu with the others. */
+const place: Size = { pad: [6, 12], gap: 8, round: 12 };
 
 const FRAME: By<typeof Frame, Size> = {
   "Frame.Sidebar": { round: 20, pad: 0 },
@@ -99,6 +103,7 @@ const FRAME: By<typeof Frame, Size> = {
   "Frame.Sidebar.Menu.Only here": { pad: [14, 0], gap: 2 },
   "Frame.Sidebar.Menu.Chats": { gap: 2 },
   "Frame.Sidebar.Menu.Chats.Head": { gap: 0 },
+  "Frame.Sidebar.Menu.Chats.Head.Fold": only,
   "Frame.Sidebar.Menu.Chats.Latest": { pad: [0, 12], gap: 2 },
   "Frame.Sidebar.User": { pad: 12, gap: 8 },
   "Frame.Sidebar.User.Me": { pad: [8, 12], round: 14 },
@@ -110,14 +115,17 @@ const FRAME: By<typeof Frame, Size> = {
   "Frame.Page.Bar.Looks.Look": { pad: [8, 16], round: 22, words: { size: 14, weight: 600 } },
   "Frame.Page": { gap: 12 },
   "Frame.Page.Bar": { round: 20, pad: [0, 12], gap: 4 },
-  "Frame.Page.Bar.Where.Here": { gap: 8 },
+  "Frame.Page.Bar.Where.Here": place,
   "Frame.Page.Bar.Where.Here.Title": { words: { weight: 600 } },
+  "Frame.Page.Bar.Standard": only,
   "Frame phone.Bar": { round: 20, pad: [0, 8], gap: 8 },
-  "Frame phone.Bar.Where.Here": { gap: 8 },
+  "Frame phone.Bar.Open": only,
+  "Frame phone.Bar.Where.Here": place,
   "Frame phone.Bar.Where.Here.Title": { words: { weight: 600 } },
-  "Frame.User menu.About me": menu,
-  "Frame.User menu.About me.Sign Out": entry,
-  "Frame.Page menu.Pages": menu,
+  "Frame phone.Bar.Standard": only,
+  "Frame.User menu": menu,
+  "Frame.User menu.Sign Out": entry,
+  "Frame.Page menu": menu,
   "Frame.Lost connection.Reconnecting": pill,
   "Frame.Toast.What happened": pill,
 };

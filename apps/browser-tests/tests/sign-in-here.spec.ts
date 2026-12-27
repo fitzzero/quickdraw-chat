@@ -3,8 +3,7 @@
 
 import type { Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
-import { openMine } from "../pages-steps.js";
-import { menu } from "../steps.js";
+import { menu, openMine } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app does all of this");
 
