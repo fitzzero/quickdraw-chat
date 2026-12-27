@@ -24,6 +24,11 @@ an app that kept the experimental one.
 - **`board_ask` asks in a thread,** and the next word of a person there is the answer. Before,
   `board_point` asked with a remark in the drawing.
 
+### Fixed
+
+- **The Storybook build stopped now and then** ("EEXIST: file already exists"), because the
+  public files were copied twice at once.
+
 ## Find a page at a board, and copy to any agent (2026-12-26)
 
 No migration. It's only for an app that kept the experimental one.
