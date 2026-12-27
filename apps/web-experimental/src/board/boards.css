@@ -11,6 +11,15 @@ body {
   height: 100dvh;
 }
 
+#page > p {
+  margin: 0;
+  padding: 24px;
+  font:
+    17px/27px system-ui,
+    sans-serif;
+  text-align: center;
+}
+
 /* On a desk, a row as wide as the window would have its words far apart. */
 @media (min-width: 700px) {
   body {

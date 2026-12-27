@@ -62,6 +62,16 @@ function withWayBack(html: string): string {
 }
 
 /**
+ * During a deploy the web server is away for a moment. A page that came right before that gets no
+ * script any more, so nothing on it would ever run. It comes again until all of its files are there.
+ */
+const untilItsWhole = (html: string): string =>
+  html.replace(
+    /<script type="module"|<link rel="stylesheet"/g,
+    `$& onerror="setTimeout(() => location.reload(), 2000)"`,
+  );
+
+/**
  * A page asks for its script and style as they are now: `app.js?v=<time>`. The
  * files keep their names, and a CDN may let a browser hold on to one for minutes
  * after a deploy, whatever its header says. What several scripts share is in
@@ -73,7 +83,7 @@ const pages: Plugin = {
     bundle.onLoad({ filter: /\.html$/ }, ({ path }) => {
       const html = readFileSync(path, "utf8").replace(/\.(?:css|js)(?=")/g, `$&?v=${Date.now()}`);
       const isOurs = dirname(path) === resolve(".");
-      return { contents: isOurs ? html : withWayBack(html), loader: "copy" };
+      return { contents: isOurs ? untilItsWhole(html) : withWayBack(html), loader: "copy" };
     });
   },
 };

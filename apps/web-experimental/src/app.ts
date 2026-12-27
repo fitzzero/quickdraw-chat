@@ -11,7 +11,14 @@ declare const API_URL: string;
 /** Where the standard app serves this one (its next.config.mjs). */
 export const HERE = "/experimental";
 
-export const connect = (): QuickdrawConnection => createQuickdrawConnection({ url: API_URL });
+/**
+ * A server that has just started can take a connection and say nothing for a while. Socket.IO would
+ * give it 20 seconds, and then pause for up to five more.
+ */
+const PATIENCE = { timeout: 8_000, reconnectionDelayMax: 3_000 };
+
+export const connect = (): QuickdrawConnection =>
+  createQuickdrawConnection({ url: API_URL, socketOptions: PATIENCE });
 
 /** To the standard app's sign-in, which comes back to the page in "returnTo". */
 export function signIn(): void {

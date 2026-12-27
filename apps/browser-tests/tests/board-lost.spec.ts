@@ -1,4 +1,4 @@
-// What gets lost between a board and the server. Nobody there has to notice it, or do anything about it.
+// What gets lost between a page and the server, such as during a deploy. Nobody has to do anything about it.
 
 import { drawPage, hasInTheMiddle } from "../board-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
@@ -50,4 +50,45 @@ test("a stroke of somebody else that got lost is there after the next one", asyn
   await draws("add Home.Foot: 40 high");
   await hasInTheMiddle(page, "List");
   await expect(page.getByText("No connection")).toHaveCount(0);
+});
+
+test("a page that has come without its scripts loads again by itself", async ({
+  app,
+  open,
+  rows,
+}) => {
+  const board = await rows.board("Shop", {});
+  const page = await open(null, "/");
+  const server = { lacks: /^$/u };
+  await page.route(/\/experimental\/.+\.js/u, async (route) => {
+    const isLacking = server.lacks.test(route.request().url());
+    await (isLacking ? route.fulfill({ status: 502, body: "Bad gateway" }) : route.continue());
+  });
+  for (const [path, lacks] of [
+    ["/", /\.js/u],
+    // only what several scripts share
+    ["/board", /\/chunks\//u],
+    [`/board/${board}`, /\.js/u],
+  ] as const) {
+    server.lacks = lacks;
+    await page.goto(addressOf(app, path));
+    await expect(page.getByText("Connecting…")).toBeVisible();
+    server.lacks = /^$/u;
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  }
+});
+
+test("a server that takes a connection and says nothing is asked again soon", async ({
+  app,
+  open,
+}) => {
+  const page = await open(null, "/");
+  const tries: number[] = [];
+  await page.routeWebSocket(/\/socket\.io\//u, (socket) => {
+    tries.push(Date.now());
+    if (tries.length > 1) socket.connectToServer();
+  });
+  await page.goto(addressOf(app, "/board"));
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible({ timeout: 13_000 });
+  expect(tries).toHaveLength(2);
 });
