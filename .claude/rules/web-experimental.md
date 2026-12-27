@@ -76,9 +76,11 @@ standard one in `apps/web`. Both have the same server, session and live data.
   nothing anew (`stage.ts`). So a page's first state is what most people see of it on a slow phone,
   and whatever would blink a moment later doesn't belong there: where "Sign in" or a name will be,
   there's a gray place, as high as that.
-- **What the build can't know, a few lines in the HTML do:** which window this is, the address of this
-  very chat, and which look and ink somebody has chosen. Each of those has style sheets in a file of
-  its own (`first/`). And what somebody has typed or pressed before the script came isn't lost.
+- **What the build can't know, a few lines in the HTML do** (`scripts/written.ts`): which window this
+  is, the address of this very chat, which look and ink somebody has chosen, and how far somebody had
+  scrolled who comes back. The page for the widest window stands in there, and those for the others in a
+  `<noscript>` each, so nobody finds anything twice. Every other look has style sheets in files of its
+  own (`first/`). And what somebody has typed or pressed before the script came isn't lost.
 - **`first-here.spec.ts` compares the picture of a page before its script with the one after it,** and
   `scripts/served.ts` what a server sends: each address its own HTML, which asks for its scripts at
   once and has at most 20 KB. Only what has no page of its own gets `pages.html`, which is empty:

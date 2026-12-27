@@ -119,6 +119,7 @@ export class Stage {
     const isIt = path !== undefined && this.root.dataset.file === fileOf(path);
     const isNow = isIt && location.search === "" && matchMedia(found?.dataset.in ?? "").matches;
     if (found === null || !isNow) return undefined;
+    delete found.dataset.for;
     delete found.dataset.in;
     return found;
   }

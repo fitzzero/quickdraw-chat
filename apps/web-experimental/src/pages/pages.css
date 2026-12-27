@@ -19,7 +19,8 @@ html.glass {
 }
 
 /* What the build has written, for each window (written.ts) */
-#page > div {
+#page > div,
+#page > noscript > div {
   height: 100%;
 }
 

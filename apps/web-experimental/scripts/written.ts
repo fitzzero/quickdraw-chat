@@ -67,16 +67,17 @@ function inLook({ file, windows, others }: Written, version: string): string {
 }
 /**
  * What the build can't know: how wide this window is, the address of this very chat, that the other look
- * is chosen in the switch, and how far somebody had scrolled who comes back now (src/places.ts). Without
- * any script, there is the page for the widest window, and only there. And a button that somebody presses
- * before the page's own script has taken it over gets a mark, so that it happens then (stage.ts).
+ * is chosen in the switch, and how far somebody had scrolled who comes back now (src/places.ts). And a
+ * button that somebody presses before the page's own script has taken it over gets a mark, so that it
+ * happens then (stage.ts).
  */
 const LAST = `<script>
       {
         const page = document.querySelector("#page");
         const [widest, ...others] = page.children;
-        const all = [widest, ...others.map(({ content }) => content.firstElementChild)];
-        page.replaceChildren(all.find((one) => matchMedia(one.dataset.in).matches) ?? widest);
+        const other = others.find((one) => matchMedia(one.dataset.in).matches);
+        if (other) page.innerHTML = other.textContent;
+        else page.replaceChildren(widest);
       }
       for (const sheet of document.querySelectorAll("style[data-in]")) {
         if (matchMedia(sheet.dataset.in).matches) sheet.media = sheet.dataset.media;

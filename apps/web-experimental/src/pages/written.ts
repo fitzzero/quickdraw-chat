@@ -12,8 +12,9 @@ export interface Written {
   readonly file: string;
   readonly title: string;
   /**
-   * The page for the widest window, and behind it those for all others. They're templates, so nobody finds
-   * anything twice. A script in the HTML takes the right one.
+   * The page for the widest window, and behind it those for all others. A browser that runs scripts reads
+   * those as plain text, so nobody finds anything twice, and a script in the HTML takes the right one.
+   * Without any script, the style sheets show it.
    */
   readonly body: string;
   /** Its style sheets in the usual look and ink. */
@@ -99,16 +100,19 @@ async function pageAt(address: string): Promise<Written> {
   /** Its sheets in this look, in each of the windows. */
   const sheets = (look: number) =>
     runs.map(({ first, media }) => ({ media, all: sheetsIn(all[first]?.heads[look] ?? "") }));
-  const pages = runsOf(all.map(({ body }) => body)).map(({ says, media }) => ({
-    ...{ media, html: `<div class="qd" data-in="${media}">${says}</div>` },
+  const pages = runsOf(all.map(({ body }) => body)).map(({ says, media }, k) => ({
+    media,
+    html: `<div class="qd" data-for="${String(k)}" data-in="${media}">${says}</div>`,
+    shows: `@media ${media}{[data-for="${String(k)}"]{display:block}}`,
   }));
-  const widest = pages.at(-1);
-  const others = pages.slice(0, -1).map(({ html }) => `<template>${html}</template>`);
+  const others = pages
+    .slice(0, -1)
+    .map(({ media, html }) => `<noscript data-in="${media}">${html}</noscript>`);
   return {
     ...{ file, title },
-    body: [widest?.html, ...others].join(""),
+    body: [pages.at(-1)?.html, ...others].join(""),
     head: [
-      `<style id="windows">@media not all and ${widest?.media ?? "all"}{[data-in]{display:none}}</style>`,
+      `<style id="windows">[data-for]{display:none}${pages.map(({ shows }) => shows).join("")}</style>`,
       // `data-in` says in which windows it holds, and `data-media` what it is besides
       ...sheets(0).flatMap(({ media, all: some }) =>
         some.map((sheet) => {
