@@ -115,6 +115,9 @@ test("what I had begun to write is still there when I come back", async ({ demo,
   const page = await open("user", `/chats/${demo.chatId}`);
   const field = page.getByRole("textbox", { name: "Message" });
   await field.fill("On Saturday I");
+  // Whoever wants a new line isn't done yet
+  await field.press("Shift+Enter");
+  await expect(field).toHaveValue("On Saturday I");
   await menu(page, "Chats");
   await expect(page.getByRole("heading", { name: "Your Chats" })).toBeVisible();
   await main(page).getByRole("link", { name: "Welcome 👋" }).click();
