@@ -69,6 +69,8 @@ interface Around {
   readonly agents: () => readonly Here[];
   /** Somebody may have been told something. */
   readonly heard: () => void;
+  /** An agent has so long to hear a word, in milliseconds. After that, it goes to one that waits. */
+  readonly patience: number;
 }
 
 /** The most letters of a title that is only the first words. A page cuts them in the same way. */
@@ -130,9 +132,17 @@ function after(matter: Matter, word: Said): Matter {
   };
 }
 
-/** Whether a person has said something there that no agent has heard. */
-const isUnheard = ({ isDone, heard, words }: Matter): boolean =>
-  !isDone && words.some(({ when, by }) => when > heard && by.isAgent !== true);
+/** Up to when an agent has heard everything there. What it was told a moment ago, it hasn't confirmed yet. */
+function heardIn({ helper, given, heard }: Matter, here: readonly Here[]): number {
+  const { told = 0 } = here.find(({ page }) => page === helper?.page) ?? {};
+  return told < given ? heard : Math.max(heard, told);
+}
+/** The first word of a person there that no agent has heard. */
+const unheardIn = (matter: Matter, here: readonly Here[]): Said | undefined => {
+  const heard = heardIn(matter, here);
+  const isNews = ({ when, by }: Said): boolean => when > heard && by.isAgent !== true;
+  return matter.isDone ? undefined : matter.words.find(isNews);
+};
 
 export class Talk {
   private matters = new Map<string, Matter>();
@@ -142,6 +152,9 @@ export class Talk {
   private readonly moved = new Set<string>();
   /** A word is on its way into the database. */
   private isSaying = false;
+  /** Comes back for the next word that its agent takes too long to hear. */
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private isOver = false;
   private readonly inOrder = newQueue();
 
   constructor(
@@ -318,7 +331,7 @@ export class Talk {
     this.keep(sure);
   }
 
-  /** Agents have come or gone. What no agent has heard goes to one who is there. */
+  /** Agents have come or gone, or one waits. What no agent has heard goes to one who is there. */
   public settle(): void {
     // Once the word is there, this comes again. An agent that was told something before that
     // would believe that it knows the word already
@@ -327,21 +340,52 @@ export class Talk {
       const next = this.handed(matter);
       return next === matter ? [] : [next];
     });
+    this.remind();
     if (handed.length === 0) return;
     this.set(handed);
     this.keep(handed);
     this.around.heard();
   }
 
+  /** The server stops, so no word goes to anybody else. */
+  public stop(): void {
+    this.isOver = true;
+    clearTimeout(this.timer);
+  }
+
+  /** Looks again as soon as the next word has waited for its agent too long. */
+  private remind(): void {
+    clearTimeout(this.timer);
+    const [now, here] = [Date.now(), this.around.agents()];
+    const left = [...this.matters.values()].flatMap((matter) => {
+      const { when = 0 } = unheardIn(matter, here) ?? {};
+      return when + this.around.patience > now ? [when + this.around.patience - now] : [];
+    });
+    if (left.length === 0 || this.isOver) return;
+    this.timer = setTimeout(
+      () => {
+        this.settle();
+      },
+      Math.min(...left),
+    ).unref();
+  }
+
   /** The thread, with another agent if it needs one. */
   private handed(matter: Matter): Matter {
-    if (!isUnheard(matter)) return matter;
+    const here = this.around.agents();
+    const word = unheardIn(matter, here);
+    if (word === undefined) return matter;
     const { helper: had, ...others } = matter;
     const boxes = matter.pins.flatMap(({ spot }) => (spot.gone === undefined ? [spot.on] : []));
-    const helper = helperFor(boxes, had, this.around.agents(), this.around.room().since(0));
+    // Nobody can see whether an agent still draws or never comes back
+    const isLate = Date.now() - word.when >= this.around.patience;
+    const waiting = isLate ? here.filter(({ isWaiting }) => isWaiting) : [];
+    const able = waiting.length > 0 ? waiting : here;
+    const helper = helperFor(boxes, had, able, this.around.room().since(0));
     if (helper?.page === had?.page) return matter;
     this.newest = this.next();
-    return { ...others, ...(helper && { helper }), given: this.newest };
+    const heard = heardIn(matter, here);
+    return { ...others, ...(helper && { helper }), given: this.newest, heard };
   }
 
   /** Somebody has drawn. The pins go along with their boxes. */

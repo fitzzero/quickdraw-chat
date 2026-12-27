@@ -174,9 +174,9 @@ const visitorOf = (userId: string) => ({
   who: { id: userId, name: "Ada's agent", isAgent: true as const },
   ...{ person: "Ada", canDraw: true },
 });
-const nextTick = (): Promise<void> =>
+const nextTick = (ms = 10): Promise<void> =>
   new Promise((resolve) => {
-    setTimeout(resolve, 10);
+    setTimeout(resolve, ms);
   });
 const BIGGER = 'Ben tells you in "make this bigger", 1 = Hoard.Dragon: "make this bigger"';
 
@@ -443,16 +443,62 @@ describe("whose matter a thread is", () => {
     expect(await ink.reads()).not.toContain("tells you");
   });
 
+  it("goes on to one that waits, when its agent takes too long to hear it", async () => {
+    await app.close();
+    await start({ hears: 300 });
+    const { id, ada, ben, bens, agentOf } = await hoard();
+    const [ink, pencil] = [await agentOf(ada, "ink"), await agentOf(ben, "pencil")];
+    await ink.draws("set Dragon: 300 high");
+    const wait = pencil.waits();
+    await waitsAt(id, "pencil");
+    await bens.says("t", "make this bigger", "Hoard.Dragon");
+    await bens.sees("make this bigger", { with: { name: "Ada's agent" } });
+    expect(wait.says).toBeUndefined();
+    expect(await wait.answer).toContain(BIGGER);
+    await bens.sees("make this bigger", { with: { name: "Ben's agent" } });
+    expect(await ink.reads()).not.toContain("tells you");
+    // also when that one only begins to wait after a while
+    await bens.says("t", "and red");
+    await nextTick(400);
+    expect(await ink.waits().answer).toMatch(
+      /^Ben tells you in "make this bigger", 1 = Hoard\.Dragon: "and red"\n {2}Said there before: Ben: "make this bigger"\nIt's your turn/u,
+    );
+  });
+
+  it("goes on from one agent to the next, until one of them hears it", async () => {
+    await app.close();
+    await start({ hears: 300 });
+    const { id, ada, ben, bens, agentOf } = await hoard();
+    const [ink, pencil] = [await agentOf(ada, "ink"), await agentOf(ben, "pencil")];
+    await pencil.draws("set Dragon: 250 high");
+    await ink.draws("set Dragon: 300 high");
+    await bens.says("t", "make this bigger", "Hoard.Dragon");
+    // this one knows everything that there is for it, and gets the thread only after that
+    await pencil.draws("add Magic.Hat");
+    const other = await agentOf(ben, "other");
+    const wait = other.waits();
+    await waitsAt(id, "other");
+    boards().sendAway(ada);
+    await bens.sees("make this bigger", { with: { name: "Ben's agent" } });
+    expect(wait.says).toBeUndefined();
+    expect(await wait.answer).toContain(BIGGER);
+    expect(await pencil.reads()).not.toContain("tells you");
+  });
+
   it("stays with an agent that takes longer to draw than one sees it", async () => {
     await app.close();
-    await start({ visit: 300 });
+    await start({ visit: 300, hears: 100 });
     const { id, ada, ben, bens, agentOf } = await hoard();
     const ink = await agentOf(ada, "ink");
     await ink.draws("set Dragon: 300 high");
     await bens.says("t", "make this bigger", "Hoard.Dragon");
     expect(await ink.reads()).toContain(BIGGER);
+    // it was told that, so nobody else is, also while one still sees it
+    await nextTick(120);
     const pencil = await agentOf(ben, "pencil");
     const wait = pencil.waits();
+    await waitsAt(id, "pencil");
+    expect(boards().at(id)?.agents.here()).toHaveLength(2);
     await vi.waitFor(() => {
       expect(boards().at(id)?.agents.here()).toMatchObject([{ isWaiting: true }]);
     });

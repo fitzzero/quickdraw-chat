@@ -259,7 +259,10 @@ export class Agents {
     const isDrawn = (): boolean =>
       this.seen(at) === undefined || this.news(at, name).some(({ stroke }) => isPerson(stroke.by));
     const news = { isTold: () => isTold(this.ear(name, at)), isDrawn };
-    const why = await this.listeners.wait(name, news, signal);
+    const waits = this.listeners.wait(name, news, signal);
+    // Another agent may have a word for too long without hearing it
+    this.board.talk().settle();
+    const why = await waits;
 
     if (why === "gone") await this.goes(name, why);
     if (why in ENDS) return { says: ENDS[why] ?? "" };
@@ -298,8 +301,8 @@ export class Agents {
 
   /** Those who are there, for whoever has a matter for one of them. */
   public here(): Here[] {
-    return [...this.visits].map(([page, { who, canDraw, since }]) => ({
-      ...{ page, who, canDraw, since },
+    return [...this.visits].map(([page, { who, canDraw, told, since }]) => ({
+      ...{ page, who, canDraw, told, since },
       isWaiting: this.listeners.has(page),
     }));
   }

@@ -38,6 +38,8 @@ export interface Times extends Patience {
   readonly open: number;
   /** An agent is still seen at a board for so long after its last call. */
   readonly visit: number;
+  /** It has so long to hear what somebody has told it, before another one that waits is told. */
+  readonly hears: number;
 }
 
 /** A page at a board: one open tab on one connection, or an agent, which has none. */
@@ -135,6 +137,7 @@ export class OpenBoard {
       room: () => this.room,
       kept: () => this.kept,
       agents: () => this.agents.here(),
+      patience: times.hears,
       heard: () => {
         this.used = Date.now();
         this.listeners.look();

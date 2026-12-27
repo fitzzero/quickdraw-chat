@@ -12,6 +12,8 @@ export interface Here extends Helper {
   /** One whose person may only look can't draw what somebody asks for. */
   readonly canDraw: boolean;
   readonly isWaiting: boolean;
+  /** Up to when it was told what somebody has said to it. */
+  readonly told: number;
   /** Since when it has done nothing but wait. */
   readonly since: number;
 }

@@ -19,6 +19,7 @@ const TIMES: Times & DoorTimes = {
   latest: 5_000,
   open: 10 * 60_000,
   visit: 60_000,
+  hears: 5_000,
   quiet: 2_500,
   still: 30_000,
   // less than the 100 seconds after which Cloudflare cuts a call, and than the time limit of `wait`
@@ -142,7 +143,10 @@ class Boards {
     this.isClosed = true;
     clearInterval(this.sweep);
     const open = [...this.open.values()];
-    for (const board of open) board.agents.stop();
+    for (const board of open) {
+      board.agents.stop();
+      board.talk.stop();
+    }
     await Promise.all(open.map((board) => board.store()));
   }
 }
