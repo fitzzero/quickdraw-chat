@@ -62,21 +62,31 @@ function withWayBack(html: string): string {
 }
 
 /**
- * During a deploy the web server is away for a moment. A page that came right before that gets no
- * script any more, so nothing on it would ever run. It stays as it is until the server answers, and
- * then it loads again. A reload any sooner would put an error page in its place, for good.
+ * During a deploy the web server is away for a moment, and just before that it doesn't know the new
+ * files yet. A page that comes then lacks a script, so nothing on it would ever run. It stays as it
+ * is until the server answers, and then it loads again. A reload any sooner would put an error page
+ * in its place, for good. The browser may have kept a wrong answer for a file, so the page first
+ * asks for all of them again, past the browser's cache.
  */
 const comeAgain = `<script>
       let isWaiting = false;
       async function comeAgain() {
         if (isWaiting) return;
         isWaiting = true;
+        const get = async (address) => {
+          const signal = AbortSignal.timeout(8000);
+          const answer = await fetch(address, { cache: "reload", signal });
+          await answer.blob();
+          return answer.ok;
+        };
         let isBack = false;
         while (!isBack) {
           await new Promise((go) => setTimeout(go, 2000));
-          const options = { cache: "no-store", signal: AbortSignal.timeout(8000) };
-          isBack = await fetch(location.href, options).then(({ ok }) => ok, () => false);
+          isBack = await get(location.href).catch(() => false);
         }
+        const files = performance.getEntriesByType("resource").map(({ name }) => name);
+        const ours = files.filter((name) => name.startsWith(location.origin));
+        await Promise.allSettled(ours.map(get));
         location.reload();
       }
     </script>`;

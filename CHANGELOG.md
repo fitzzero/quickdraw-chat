@@ -9,6 +9,11 @@ No migration. It's only for an app that kept the experimental one.
 - **A page that got no scripts stayed empty** until somebody loaded it again. Now it says
   "Connecting…" until the web server answers, and then loads again by itself.
 - **A connection that hung cost 20 seconds.** It's given up after eight.
+- **While a server was built where it runs, a new page was broken until the restart,** and in that
+  browser for two more minutes. The new files lay there already, but the old server didn't know the
+  names of the new scripts, and answered with the start page. Now the experimental pages are bundled
+  after `next build` (`apps/web/package.json`), a file that isn't there is a 404 (`next.config.mjs`),
+  and a page asks for its files past the browser's cache before it loads again.
 
 ## The board's second version (2026-12-26)
 

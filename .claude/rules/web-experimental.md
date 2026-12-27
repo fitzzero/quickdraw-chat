@@ -18,9 +18,11 @@ standard one in `apps/web`. Both have the same server, session and live data.
 - **No React, no Next.js, no Material UI.** quickdraw-core comes from
   `@fitzzero/quickdraw-core/client/core`. Its `/client` entry brings React
   along, and then `scripts/build.ts` refuses.
-- **It has no server of its own.** The standard app's build runs `bundle`
-  here first, which puts plain files into `apps/web/public/experimental/`.
-  Next.js serves them under `/experimental` (`apps/web/next.config.mjs`).
+- **It has no server of its own.** The standard app's build ends with `bundle`
+  here, which puts plain files into `apps/web/public/experimental/`. Next.js
+  serves them under `/experimental` (`apps/web/next.config.mjs`). Bundling comes
+  last, because a server that is built where it runs serves the new files at once,
+  and only knows their names after its restart.
 - **Both apps have the same addresses,** this one with `/experimental` in
   front, and the switch in each relies on it. A page that is only here has to
   lead back to `/`.
@@ -43,8 +45,9 @@ standard one in `apps/web`. Both have the same server, session and live data.
   `sessionStorage` under `returnTo` and go to `/auth/login`.
 - **A page that is opened during a deploy gets well by itself.** Without its scripts nothing
   on it would run. So it asks for itself every two seconds, stays as it is until the web server
-  answers, and then loads again (`scripts/build.ts`). And a server that takes a connection and
-  says nothing is asked again after eight seconds (`src/app.ts`).
+  answers, asks for its files past the browser's cache, and then loads again
+  (`scripts/build.ts`). And a server that takes a connection and says nothing is asked again
+  after eight seconds (`src/app.ts`).
 
 ## quickdraw-ui
 
