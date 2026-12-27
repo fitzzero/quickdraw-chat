@@ -62,13 +62,13 @@ export const look = lookOf(Drawing, "One chat", {
     "One chat.Page.Main.Closed.Back to Chats": way,
     "One chat.Page.Main.Failed": instead,
   },
-  bones: ({ surface, quiet, sign, loud, wrong, can }) => ({
+  bones: ({ surface, mine, quiet, sign, loud, wrong, can }) => ({
     "One chat.Page.Main.Messages.Talk.Message.Theirs.Side.Face": sign,
     "One chat.Page.Main.Messages.Talk.Message.Theirs.Beside.Bubble": surface,
     "One chat.Page.Main.Messages.Talk.Message.Theirs.Beside.Bubble.Who": quiet,
     "One chat.Page.Main.Messages.Talk.Message.Theirs.Beside.Bubble.When": quiet,
     "One chat.Page.Main.Messages.Talk.Message.Mine.Side.Face": sign,
-    "One chat.Page.Main.Messages.Talk.Message.Mine.Beside.Bubble": sign,
+    "One chat.Page.Main.Messages.Talk.Message.Mine.Beside.Bubble": mine,
     "One chat.Page.Main.Messages.Talk.Message.Mine.Beside.Bubble.My name": quiet,
     "One chat.Page.Main.Messages.Talk.Message.Mine.Beside.Bubble.When it went": quiet,
     "One chat.Page.Main.Messages.Talk.Coming.On its way.Side.Face": surface,

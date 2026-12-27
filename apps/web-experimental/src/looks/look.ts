@@ -14,6 +14,8 @@ type By<D, L> = { readonly [address in Address<D>]?: L };
 export interface Tones {
   /** What stands out from the ground. */
   readonly surface: Colors;
+  /** The same, a little stronger, such as what I have written myself. */
+  readonly mine: Colors;
   /** What opens over a page. */
   readonly top: Colors;
   readonly quiet: Colors;

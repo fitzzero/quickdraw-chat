@@ -31,6 +31,7 @@ function tonesOf({ depths, line, names, ink, press, on, top }: Shades): Tones {
   const here = { ...sign, edge: NONE, ink };
   return {
     surface: { fill: depths[1] ?? NONE },
+    mine: { fill: depths[2] ?? NONE },
     top: { fill: top.fill },
     quiet: { ink: names },
     sign,
