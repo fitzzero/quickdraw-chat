@@ -2,12 +2,13 @@
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
 import type { Screen } from "@fitzzero/quickdraw-ui/engine";
 import type { HighScoreEntry } from "@project/shared";
-import { whyOf } from "../standard";
-import type { Shows, Stand } from "./addresses";
+import { letterOf, whyOf } from "../standard";
+import type { Code, Stand } from "./addresses";
 import type { Around } from "./frame";
-import { letterOf, onDesk, onPhone } from "./frame-screen";
+import { onDesk, onPhone } from "./frame-screen";
 import { type Runs, watchRuns } from "./scores";
 import Drawing from "./scores-drawing";
+import { look } from "./scores-look";
 
 interface State {
   readonly around: Around;
@@ -83,10 +84,12 @@ function scoresScreen({ connection, frame }: Stand): Screen<State> {
   };
 }
 
-export { look } from "./scores-look";
-export const open = (stand: Stand): Shows => {
-  const screen = scoresScreen(stand);
-  return (show) => {
-    show(screen);
-  };
+export const scores: Code = {
+  look,
+  open: (stand) => {
+    const screen = scoresScreen(stand);
+    return (show) => {
+      show(screen);
+    };
+  },
 };

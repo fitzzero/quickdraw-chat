@@ -11,7 +11,7 @@ export interface Stand {
   readonly frame: Frame;
 }
 /** Gives a page to whoever shows it, whatever its state is like. */
-export type Shows = (show: <S extends object>(screen: Screen<S>) => void) => void;
+type Shows = (show: <S extends object>(screen: Screen<S>) => void) => void;
 /** The code of a page, and what it looks like. */
 export interface Code {
   readonly look: PageLook;
@@ -27,7 +27,10 @@ export interface Page {
 /** The pages that this app has, by the standard app's addresses. */
 const OURS: Readonly<Record<string, Page>> = {
   // ── quickdraw-game:start ──
-  "/scores": { title: "High Scores", load: () => import("./scores-screen") },
+  "/scores": {
+    title: "High Scores",
+    load: async () => (await import("./scores-screen")).scores,
+  },
   // ── quickdraw-game:end ──
 };
 const NOT_YET: Page = {

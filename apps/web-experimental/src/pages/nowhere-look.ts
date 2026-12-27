@@ -1,5 +1,7 @@
 // What a page looks like that isn't there.
-import { type PageLook, plain } from "./look";
+import { type PageLook, common } from "./look";
+
+const { plain } = common;
 
 /** Where one goes from there. It's a link, and the only thing to press on this page. */
 const way = { pad: [10, 18], round: 10, words: { weight: 600 } } as const;

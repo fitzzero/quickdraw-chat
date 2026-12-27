@@ -1,5 +1,7 @@
 // What High Scores looks like, beside the frame.
-import { type PageLook, plain, small } from "./look";
+import { type PageLook, common } from "./look";
+
+const { plain, small } = common;
 
 export const look: PageLook = {
   sizes: {

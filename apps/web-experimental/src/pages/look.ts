@@ -31,19 +31,22 @@ export interface PageLook {
 
 const NONE = 0;
 /** It only puts others in order. */
-export const plain: Look = { pad: 0, gap: 0, line: 0, fill: NONE };
+const plain: Look = { pad: 0, gap: 0, line: 0, fill: NONE };
 /** One line in a menu, as high as a finger needs. */
 const entry: Look = {
   ...{ pad: [11, 12], line: 0, round: 8, fill: NONE, middle: false },
   words: { weight: 400 },
 };
 const sign: Look = { pad: 0, line: 0, round: 8, fill: NONE };
-export const small = { size: 13, line: 18 };
+const small = { size: 13, line: 18 };
 /** What comes and goes at the lower edge. */
 const pill: Look = { pad: [10, 18], line: 0, round: 21 };
 /** What opens over a page stands a little away from the edge. */
 const floating: Look = { ...plain, pad: 12 };
 const menu: Look = { pad: 8, gap: 2, line: 1, round: 14 };
+
+/** What the pages use as well. */
+export const common = { plain, small };
 
 const FRAME: Readonly<Record<string, Look>> = {
   "Frame.Sidebar": { ...plain, round: 0 },

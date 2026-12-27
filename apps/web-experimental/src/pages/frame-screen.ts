@@ -3,7 +3,7 @@
 import { type Fill, type Press, each } from "@fitzzero/quickdraw-ui/draw";
 import { signOut } from "@fitzzero/quickdraw-core/client/core";
 import { API, HERE } from "../app";
-import { APP, CODE, whyOf } from "../standard";
+import { APP, CODE, letterOf, whyOf } from "../standard";
 import type { Around, Chat, Frame } from "./frame";
 import type Drawing from "./frame-drawing";
 
@@ -43,8 +43,6 @@ const Here = ({ name }: Entry, onPress: Press): Part<"Frame.Page.Bar.Where.Here"
   onPress,
   Title: name,
 });
-/** Until there are real pictures: the first letter of a name, as in the standard app. */
-export const letterOf = (name: string): string => Array.from(name)[0]?.toUpperCase() ?? "?";
 
 /** One function for one frame, so that no row runs again for nothing. */
 const openers = new WeakMap<Frame, () => void>();
