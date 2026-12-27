@@ -3,6 +3,7 @@
 import { type Fill, type Press, each } from "@fitzzero/quickdraw-ui/draw";
 import { signOut } from "@fitzzero/quickdraw-core/client/core";
 import { API, HERE } from "../app";
+import { LOOKS, type LookName } from "../looks/kept";
 import { APP, CODE, letterOf, whyOf } from "../standard";
 import type { Around, Chat, Frame } from "./frame";
 import type Drawing from "./frame-drawing";
@@ -43,6 +44,26 @@ const Here = ({ name }: Entry, onPress: Press): Part<"Frame.Page.Bar.Where.Here"
   onPress,
   Title: name,
 });
+
+interface Choice {
+  readonly look: LookName;
+  readonly choose: (look: LookName) => void;
+}
+const LookRow = ({ id, name }: (typeof LOOKS)[number], { look, choose }: Choice): Part<"Look"> => ({
+  says: name,
+  on: id === look,
+  onPress: () => {
+    choose(id);
+  },
+});
+/** The switch between the looks. */
+const looks = ({ look }: Around, frame: Frame) =>
+  each(LOOKS, LookRow, {
+    look,
+    choose: (chosen: LookName) => {
+      frame.set({ look: chosen });
+    },
+  });
 
 /** One function for one frame, so that no row runs again for nothing. */
 const openers = new WeakMap<Frame, () => void>();
@@ -107,7 +128,9 @@ function user(around: Around, frame: Frame) {
 }
 
 const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
+  is: around.isPhone ? "on a phone" : null,
   App: APP,
+  Looks: { Look: looks(around, frame) },
   Home: leads("/", around),
   ...latest(around, frame),
   // ── quickdraw-game:start ──
@@ -117,7 +140,7 @@ const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
   ...user(around, frame),
 });
 
-function bar(around: Around, frame: Frame): Part<"Frame.Page.Bar"> {
+function bar(around: Around, frame: Frame): Omit<Part<"Frame.Page.Bar">, "Look"> {
   const { path } = around;
   const at = MENU.filter(({ id }) => id === path || (id !== "/" && path.startsWith(`${id}/`)));
   return {
@@ -165,7 +188,7 @@ function over(around: Around, frame: Frame) {
 
 export const onDesk = (around: Around, frame: Frame) => ({
   Sidebar: sidebar(around, frame),
-  Bar: bar(around, frame),
+  Bar: { ...bar(around, frame), Look: looks(around, frame) },
   ...over(around, frame),
 });
 export const onPhone = (around: Around, frame: Frame) => ({

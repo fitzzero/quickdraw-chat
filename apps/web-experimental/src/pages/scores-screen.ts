@@ -20,11 +20,13 @@ interface Ranked extends HighScoreEntry {
   readonly rank: number;
 }
 
+const PLACES = ["first", "second", "third"] as const;
 const Run = (
   { id, rank, name, isGuest, bestLength }: Ranked,
   me: string | undefined,
 ): Fill<typeof Drawing, "Run"> => ({
   is: [...(isGuest ? (["guest"] as const) : []), ...(id === me ? (["you"] as const) : [])],
+  Place: PLACES[rank - 1] ?? "one of many",
   Rank: String(rank),
   Letter: letterOf(name ?? "?"),
   Name: name ?? "Anonymous",

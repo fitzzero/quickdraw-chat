@@ -7,6 +7,13 @@ body {
   background: var(--page, canvas);
 }
 
+/* The look "Quickdraw" is dark by day as well, and so are the browser's own parts. */
+html.glass {
+  --page: #0f101b !important;
+
+  color-scheme: dark;
+}
+
 #page {
   height: 100dvh;
 }

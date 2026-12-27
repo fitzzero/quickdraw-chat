@@ -43,6 +43,7 @@ export const frame = {
         Scores: link("High Scores"),
         // ── quickdraw-game:end ──
       }),
+      Looks: same("Frame.Page.Bar.Looks").at("top middle").onlyIn("on a phone"),
       User: column.states({
         "signed in": {
           Me: button.row({
@@ -61,9 +62,15 @@ export const frame = {
     Page: column.rest({
       Bar: row.high(64)({
         Where: row.rest({
-          Here: button.row.many({ Title: text("High Scores").example, More: text("⌄") }),
+          Here: button.row.many.high(44).at("left middle")({
+            Title: text("High Scores").example,
+            More: text("⌄"),
+          }),
         }),
-        Standard: link.row.wide(44)({ Flask: text("⚗").at("middle") }),
+        Looks: row.at("right middle")({ Look: button("Bones").example.many }),
+        Standard: link.row.wide(44).high(44).at("right middle")({
+          Flask: text("⚗").at("middle"),
+        }),
         Code: link("GitHub"),
       }),
       Main: box.rest,
@@ -89,12 +96,15 @@ export const frame = {
 
   "Frame phone": screen.wide(390).high(844)({
     Bar: row.high(64)({
-      Open: button.row.wide(44)({ Lines: text("☰").at("middle") }),
+      Open: button.row.wide(44).high(44).at("left middle")({ Lines: text("☰").at("middle") }),
       Logo: picture.wide(28).high(28).at("left middle"),
       Where: row.rest({
-        Here: button.row.many({ Title: text("High Scores").example, More: text("⌄") }),
+        Here: button.row.many.high(44).at("left middle")({
+          Title: text("High Scores").example,
+          More: text("⌄"),
+        }),
       }),
-      Standard: link.row.wide(44)({ Flask: text("⚗").at("middle") }),
+      Standard: link.row.wide(44).high(44).at("right middle")({ Flask: text("⚗").at("middle") }),
       Code: link("GitHub"),
     }),
     Main: box.rest,

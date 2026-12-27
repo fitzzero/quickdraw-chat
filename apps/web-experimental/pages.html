@@ -8,6 +8,13 @@
     />
     <meta name="color-scheme" content="light dark" />
     <title>Quickdraw, experimental</title>
+    <!-- The look that somebody has chosen (src/looks/kept.ts), before anything is there to see -->
+    <script>
+      try {
+        const look = localStorage.getItem("quickdraw-look");
+        document.documentElement.classList.toggle("glass", look === "quickdraw");
+      } catch {}
+    </script>
     <link rel="icon" href="/favicon.svg" />
     <link rel="stylesheet" href="/experimental/pages.css" />
     <script type="module" src="/experimental/pages.js"></script>

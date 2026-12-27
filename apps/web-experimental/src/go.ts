@@ -58,6 +58,12 @@ export class Router {
     void this.arrive(new URL(location.href), false);
   }
 
+  /** Loads the page that is there for real, once the web server answers. */
+  public anew(): void {
+    this.wanted += 1;
+    void this.loadAnew(new URL(location.href), this.wanted);
+  }
+
   private press(event: MouseEvent): void {
     const link = event.composedPath().find((one) => one instanceof HTMLAnchorElement);
     if (link === undefined || event.defaultPrevented || !isPlain(event)) return;

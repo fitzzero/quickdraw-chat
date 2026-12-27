@@ -5,10 +5,11 @@ import type { Screen } from "@fitzzero/quickdraw-ui/engine";
 import { type Playing, play } from "@fitzzero/quickdraw-ui/web";
 import { HERE, connect, find } from "../app";
 import { Router } from "../go";
-import { dye, keptInk } from "../ink";
+import { keptInk } from "../ink";
+import { type LookName, keepLook, keptLook, loadLook, surround } from "../looks/kept";
+import type { PageLook, Puts } from "../looks/look";
 import { type Page, pageAt } from "./addresses";
 import { Frame } from "./frame";
-import { type PageLook, lookOf } from "./look";
 
 /** scripts/build.ts writes these in here: the standard app's addresses, and whether `bun run dev` made this. */
 declare const ADDRESSES: readonly string[];
@@ -19,7 +20,6 @@ declare function comeAgain(): Promise<void>;
 const connection = connect();
 const frame = new Frame(connection);
 const ink = keptInk();
-dye(ink);
 
 const phone = matchMedia("(max-width: 899.95px)");
 const measure = (): void => {
@@ -36,9 +36,16 @@ const checks = WATCHING
   : undefined;
 const root = find("#page", HTMLElement);
 let playing: Playing | undefined;
-/** Shows a page in its look. */
-function show<S extends object>(screen: Screen<S>, look: PageLook): void {
-  const skin = lookOf(ink, look);
+/** What the page that is there says about its looks, and the look that it wears. */
+let [page, worn]: [PageLook | undefined, LookName] = [undefined, keptLook()];
+/** Its file may still be on its way. */
+let look: Promise<Puts> = loadLook(worn, ink);
+surround(worn, ink);
+frame.set({ look: worn });
+
+function show<S extends object>(screen: Screen<S>, own: PageLook, puts: Puts): void {
+  const skin = puts(own);
+  page = own;
   if (playing === undefined) {
     root.replaceChildren();
     playing = play(root, screen, { skin, checks });
@@ -46,6 +53,16 @@ function show<S extends object>(screen: Screen<S>, look: PageLook): void {
     playing.wear(skin);
     playing.show(screen);
   }
+}
+/** Puts another look on the page that is there, and on each one after it. */
+async function wear(chosen: LookName): Promise<void> {
+  worn = chosen;
+  keepLook(chosen);
+  look = loadLook(chosen, ink);
+  const puts = await look;
+  if (worn !== chosen) return;
+  surround(chosen, ink);
+  if (page) playing?.wear(puts(page));
 }
 
 /** The address as the standard app has it. */
@@ -57,13 +74,13 @@ const pathOf = ({ pathname }: URL): string =>
 /** These have an HTML of their own, and what has a dot in its name is a file. */
 const isElsewhere = (path: string): boolean => /^\/(?:$|(?:board|lab)(?:\/|$))|\./.test(path);
 /** What somebody has opened. It keeps what was there last for when they come back. */
-const opened = new Map<string, () => void>();
-async function open(page: Page): Promise<() => void> {
-  const { look, open: begin } = await page.load();
+const opened = new Map<string, (puts: Puts) => void>();
+async function open({ load }: Page): Promise<(puts: Puts) => void> {
+  const { look: own, open: begin } = await load();
   const shows = begin({ connection, frame });
-  return () => {
+  return (puts) => {
     shows((screen) => {
-      show(screen, look);
+      show(screen, own, puts);
     });
   };
 }
@@ -72,15 +89,15 @@ const router = new Router({
   isOurs: (address) => address.pathname.startsWith(`${HERE}/`) && !isElsewhere(pathOf(address)),
   load: async (address) => {
     const path = pathOf(address);
-    const page = pageAt(path, ADDRESSES);
-    const draw = opened.get(path) ?? (await open(page));
+    const next = pageAt(path, ADDRESSES);
+    const [draw, puts] = await Promise.all([opened.get(path) ?? open(next), look]);
     opened.set(path, draw);
     return {
-      title: page.title,
+      title: next.title,
       // quickdraw-ui is about to learn where somebody was on a page (`at`), and to say it
       show: () => {
         frame.set({ path, open: null });
-        draw();
+        draw(puts);
       },
     };
   },
@@ -93,6 +110,10 @@ const router = new Router({
   },
 });
 router.start();
+frame.follow(({ look: chosen }) => {
+  // Its file is gone after a deploy. The page that is loaded anew has the look
+  if (chosen !== worn) wear(chosen).catch(() => router.anew());
+});
 // Whatever is there belongs to whoever was signed in, so somebody else begins anew
 let known: string | null | undefined;
 connection.onHello(({ userId }) => {

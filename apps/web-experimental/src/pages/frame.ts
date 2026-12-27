@@ -8,6 +8,7 @@ import {
   liveStoreOf,
 } from "@fitzzero/quickdraw-core/client/core";
 import { chatContract, userContract } from "@project/shared";
+import type { LookName } from "../looks/kept";
 import { sessionOf } from "../session";
 
 export interface Chat {
@@ -37,6 +38,8 @@ export interface Around {
   /** The next page waits for the web server. */
   readonly isWaiting: boolean;
   readonly isFolded: boolean;
+  /** Which look all pages wear. */
+  readonly look: LookName;
   /** What lies over the page: the sidebar on a phone, what is about oneself, or the other pages. */
   readonly open: "menu" | "me" | "pages" | null;
   /** What somebody has to hear right now. */
@@ -55,7 +58,7 @@ const READING = 6_000;
 
 export class Frame {
   public now: Around = {
-    ...{ path: "/", isPhone: false, who: "connecting", chats: "loading" },
+    ...{ path: "/", isPhone: false, who: "connecting", chats: "loading", look: "bones" },
     ...{ isSlow: false, isLost: false, isWaiting: false, isFolded: false, open: null, says: null },
   };
   private readonly heard = new Set<(now: Around) => void>();

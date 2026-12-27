@@ -30,19 +30,24 @@ export default drawing({
           .states({
             there: {
               Heads: row({
-                Number: text("#").wide(64),
+                Number: text("#").wide(40),
                 Player: text("Player").rest,
-                Longest: row.wide(56)({ Best: text("Best").at("right") }),
+                Longest: row.wide(48)({ Best: text("Best").at("right") }),
               }),
               Runs: column.states({
                 filled: {
                   Run: row.many({
-                    Rank: text("1").example.wide(64),
+                    Place: column.wide(40).states({
+                      "one of many": { Rank: text("4").example.at("middle") },
+                      first: { First: text("1").wide(34).high(34).at("middle") },
+                      second: { Second: text("2").wide(34).high(34).at("middle") },
+                      third: { Third: text("3").wide(34).high(34).at("middle") },
+                    }),
                     Face: column.wide(32).high(32)({ Letter: text("A").example.at("middle") }),
                     Name: text("Ada Moss").example.rest,
-                    Guest: text("Guest").onlyIn("guest"),
-                    You: text("You").onlyIn("you"),
-                    Longest: row.wide(56)({ Length: text("128").example.at("right") }),
+                    Guest: text("Guest").at("right middle").onlyIn("guest"),
+                    You: text("You").at("right middle").onlyIn("you"),
+                    Longest: row.wide(48)({ Length: text("128").example.at("right") }),
                   }),
                 },
                 loading: { "Gray row": box.many.high(44) },

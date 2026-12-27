@@ -3,7 +3,7 @@
 import type { QuickdrawConnection } from "@fitzzero/quickdraw-core/client/core";
 import type { Screen } from "@fitzzero/quickdraw-ui/engine";
 import type { Frame } from "./frame";
-import type { PageLook } from "./look";
+import type { PageLook } from "../looks/look";
 
 /** What a page is made with. */
 export interface Stand {
