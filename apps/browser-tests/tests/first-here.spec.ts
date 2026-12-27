@@ -274,6 +274,7 @@ test.describe("in a window that gets another width", () => {
     const { letGo } = await holdScripts(page);
     await page.setViewportSize(here);
     await openSilent(page, app, "/chats");
+    await expect(page.getByRole("heading", { name: "Your Chats" })).toBeVisible();
     const before = await heights(page);
     await page.setViewportSize(there);
     expect(await heights(page)).toEqual(before);
