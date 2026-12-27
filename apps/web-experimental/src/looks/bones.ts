@@ -27,9 +27,9 @@ const NONE = 0;
 /** The same color, but one sees less than half of it. */
 const pale = (color: number): number => ((color & 0xffffff00) | 0x60) >>> 0;
 
-function tonesOf({ depths, line, names, press, on }: Shades): Tones {
+function tonesOf({ depths, line, names, ink, press, on }: Shades): Tones {
   const sign = { fill: pale(line) };
-  const here = { ...sign, edge: NONE, ink: on.fill };
+  const here = { ...sign, edge: NONE, ink };
   return {
     surface: { fill: depths[1] ?? NONE },
     quiet: { ink: names },
