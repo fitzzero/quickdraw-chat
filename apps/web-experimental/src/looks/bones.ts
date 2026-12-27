@@ -35,7 +35,7 @@ function tonesOf({ depths, line, names, ink, press, on, top }: Shades): Tones {
     top: { fill: top.fill },
     quiet: { ink: names },
     sign,
-    loud: { fill: on.fill, edge: NONE, ink: on.ink },
+    loud: { fill: on.fill, edge: on.fill, ink: on.ink },
     wrong: { ink },
     can: { fill: NONE, edge: NONE, ink: press.ink, pressed: press.pressed, on: here },
   };
