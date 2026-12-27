@@ -23,7 +23,7 @@ import { AGENT } from "@project/shared";
 import { allowedOriginsFromEnv } from "../../auth/config.js";
 import { misfits } from "./fits.js";
 import type { End, Listeners } from "./listeners.js";
-import { liesFor, signed } from "./rows.js";
+import { liesFor } from "./rows.js";
 import {
   answerOf,
   askedBy,
@@ -154,13 +154,10 @@ export class Agents {
     const knows = this.strokeOf(at);
     // It takes the lines that are about the board. The others draw
     const lies = liesFor(room, seen, room.since(knows, visitor.name));
-    const board = tellBoard(lies, lines, randomUUID);
+    const { beside, ...board } = tellBoard(lies, lines, randomUUID);
     const { did, wrong } = change(seen, board.others);
-    const answer = this.draw(visitor, {
-      at: knows,
-      changes: did.map(({ done }) => done),
-      beside: signed(board.beside, visitor.who),
-    });
+    const changes = did.map(({ done }) => done);
+    const answer = this.draw(visitor, { at: knows, changes, beside });
     const [mine] = room.since(n);
     // Without a stroke, what is on the board was like that before, or nothing of it was taken
     const isRefused = mine === undefined && answer.wrong.length > 0;
@@ -219,10 +216,7 @@ export class Agents {
       (note) => askedBy(note)?.startsWith(`${AGENT}${who.id}:`) === true,
     );
     const old = all.filter((note, k) => askedBy(note) === name || k <= all.length - MOST_AGENTS);
-    const notes = [
-      ...old.map(({ id }) => ({ id, says: null })),
-      { id: newQuestion(name), on, says: question },
-    ];
+    const notes = [...old.map(({ id }) => ({ id, says: null })), newQuestion(name, on, question)];
     const { wrong } = this.draw(visitor, { at: room.n, changes: [], beside: { notes } });
     if (wrong[0] !== undefined) throw new QuickdrawError("CONFLICT", wrong[0]);
     return this.tell(visitor, at, (scene) =>
@@ -357,12 +351,13 @@ export class Agents {
   private draw(
     { name, who }: Visitor,
     {
-      beside,
+      beside = {},
       ...sent
     }: Omit<Sent, "id" | "page" | "beside"> & { readonly beside?: Beside | undefined },
   ): ReturnType<Board["take"]> {
     const stroke = { id: randomUUID(), page: name, ...sent };
-    return this.board.take(beside === undefined ? stroke : { ...stroke, beside }, who);
+    const isEmpty = Object.keys(beside).length === 0;
+    return this.board.take(isEmpty ? stroke : { ...stroke, beside }, who);
   }
 
   /** What the others have done since a drawing that this agent knows. */

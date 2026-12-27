@@ -288,7 +288,7 @@ export function boardTools(access: BoardAccess): Tool[] {
     {
       name: "board_change",
       description:
-        'Draws on a board, with small changes in short text. Everybody there watches each line being drawn. While somebody draws along, draw about five boxes at a time, from the outside in, and then call board_wait. A page that you know already can come as one call. Go on from what the others have begun: fill it in, and give a name to what they left without one. What they have drawn stays as it is, unless they want it changed. Leave room for their own ideas, and don\'t finish everything alone. The same call also says where pages stand, and never in pixels. `line up "2 Chats": Your chats, One chat` puts them in a row, with a heading beside it. `add Help: screen, right of Landing` puts a new page beside another one. `write "Ask first": above Landing` writes a sentence on the board. `remove "Ask first"` takes it away. Answers what was done, what wasn\'t and why, what doesn\'t fit, and what the others have done meanwhile.',
+        'Draws on a board, with small changes in short text. Everybody there watches each line being drawn. While somebody draws along, draw about five boxes at a time, from the outside in, and then call board_wait. A page that you know already can come as one call. Go on from what the others have begun: fill it in, and give a name to what they left without one. What they have drawn stays as it is, unless they want it changed. Leave room for their own ideas, and don\'t finish everything alone. The same call also says where pages stand, and never in pixels. `line up "2 Chats": Your chats, One chat` puts them in a row, with a heading beside it. `add Help: screen, right of Landing` puts a new page beside another one. `write "Ask first": above Landing` writes a sentence on the board, and `write "Never works": at Danger Zone` leaves a remark at a box. `remove "Ask first"` takes it away. Answers what was done, what wasn\'t and why, what doesn\'t fit, and what the others have done meanwhile.',
       inputSchema: changeSchema,
       handler: (call) => {
         const { board, lines } = changeSchema.parse(call.arguments);
@@ -305,7 +305,7 @@ export function boardTools(access: BoardAccess): Tool[] {
     {
       name: "board_point",
       description:
-        "Shows everybody at a board which box you mean, or asks a short question there. Ask only when the answer changes what you'd draw next. Otherwise draw what you think is right, because they can change it. A question stays at its box until somebody answers it, and board_wait tells you the answer. When somebody answers in the chat instead, bring that onto the board with `answer`, in their own words. Never use it for an answer that you made up. You have one open question at a time. When its box is gone, nobody has answered.",
+        "Shows everybody at a board which box you mean, or asks a short question there. Whoever follows you is taken to it. Ask only when the answer changes what you'd draw next. Otherwise draw what you think is right, because they can change it. A question stays at its box until somebody answers it, and board_wait tells you the answer. When somebody answers in the chat instead, bring that onto the board with `answer`, in their own words. Never use it for an answer that you made up. You have one open question at a time. When its box is gone, nobody has answered.",
       inputSchema: pointSchema,
       handler: (call) => {
         const { board, box, question, answer } = pointSchema.parse(call.arguments);

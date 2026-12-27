@@ -35,9 +35,14 @@ export interface Scene {
 /** So much of what somebody does in one go is told one by one. The drawing itself has the rest. */
 const MOST_TOLD = 20;
 
-/** The name of a remark that holds a question of this agent, */
-export const newQuestion = (agent: string): string => `asks ${randomUUID().slice(0, 8)} ${agent}`;
-/** and which agent has asked, when a remark holds a question. */
+/** A question of this agent at a box. It's a remark, and its name says whose it is. */
+export const newQuestion = (agent: string, on: string, says: string): Note => ({
+  id: `asks ${randomUUID().slice(0, 8)} ${agent}`,
+  on,
+  says,
+  asks: true,
+});
+/** Which agent has asked, when a remark holds a question. */
 export const askedBy = ({ id, asks }: ActiveNote): string | undefined =>
   asks === true ? /^asks \w{8} (.+)$/u.exec(id)?.[1] : undefined;
 
@@ -91,23 +96,24 @@ export function wordsIn({ stroke, besideBack }: Kept): readonly Note[] {
 /** What somebody did with remarks. */
 function remarksIn(kept: Kept, scene: Scene): string[] {
   const { tree } = scene.room;
-  const { by } = kept.stroke;
+  const { by, undoes } = kept.stroke;
   const notes = wordsIn(kept);
   const before = new Map(kept.besideBack?.notes?.filter(hasWords).map((note) => [note.id, note]));
   const said = notes.filter(hasWords);
   // An agent's next question takes the place of its last one, and doesn't answer it
-  const isNext = by.isAgent === true && said.some((note) => note.by === undefined);
+  const isNext = by.isAgent === true && undoes === undefined && said.some((note) => note.asks);
   const lines: string[] = [];
   for (const { id, says, asks } of isNext ? [] : notes) {
     const old = before.get(id);
     if (old === undefined || asks === true) continue;
-    if (old.asks === true) lines.push(settled(old, said.shift(), by, scene));
-    else if (says === null) lines.push(`takes away a remark: ${quoted(old.says)}`);
+    if (old.asks === true) {
+      // An answer stands where the question did. Whoever removes its box can write elsewhere as well
+      const k = said.findIndex(({ on }) => on === old.on);
+      lines.push(settled(old, k === -1 ? undefined : said.splice(k, 1)[0], by, scene));
+    } else if (says === null) lines.push(`takes away a remark: ${quoted(old.says)}`);
   }
   const others = said.map((note) => {
-    // What an agent writes in nobody's name is a question
-    const asks = note.asks ?? (note.by === undefined && by.isAgent);
-    const does = asks === true ? "asks" : "says";
+    const does = note.asks === true ? "asks" : "says";
     // With undo, somebody can bring back what somebody else has said
     const back = note.by === undefined || note.by === by.name ? "" : `brings back that ${note.by} `;
     return `${back}${does}${at(tree, note.on)}: ${quoted(note.says)}`;
@@ -223,7 +229,7 @@ export function wrongIn(wrong: readonly Wrong[]): string[] {
     .map(({ line, what }) => {
       // It's said by those who read the lines that draw, and they know nothing of a board
       const isUnknown = what.includes("A change starts with");
-      const others = isUnknown ? ", and one for the board with line up or write" : "";
+      const others = isUnknown ? ", and one for the board with line up, put or write" : "";
       return `line ${String(line)}: ${what}${others}`;
     });
 }

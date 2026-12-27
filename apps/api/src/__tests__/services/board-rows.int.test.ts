@@ -42,6 +42,7 @@ function agentAt(id: string, userId: string, name = "a") {
       hears(boardService.change({ ...visit(), lines: lines.join("\n") })),
     undoes: () => hears(boardService.undo(visit())),
     asks: (box: string, question: string) => hears(boardService.ask({ ...visit(), box, question })),
+    answers: (answer: string) => hears(boardService.answer({ ...visit(), answer })),
   };
 }
 
@@ -223,7 +224,8 @@ describe("where pages stand", () => {
 
   it("says what's wrong line by line, and an unknown word gets those for a board as well", async () => {
     const { claude } = await shop();
-    const words = "add, set, move, rename or remove, and one for the board with line up or write";
+    const words =
+      "add, set, move, rename or remove, and one for the board with line up, put or write";
     expect(
       await claude.draws(
         ...screens("Home"),
@@ -258,6 +260,29 @@ describe("where pages stand", () => {
     const says = await claude.draws(...screens("Help"), 'line up "1 Start": Home, Help');
     expect(says).toMatch(/^Nothing was done\.\nNot done:\n {2}.*Help.* is already there/u);
     expect((await bens()).copy.notes.size).toBe(0);
+  });
+
+  it("a sentence can stand at a box, and a heading can get other words", async () => {
+    const { bens, claude } = await shop();
+    await claude.draws(
+      ...["add Home: screen, 390 x 844", '  "Danger zone": row'],
+      ...screens("Cart", "Pay"),
+      'line up "1 Shop": Home, Cart',
+      'line up "2 Buying": Pay',
+      'write "Never works": at Home.Danger zone',
+    );
+    expect(await claude.draws('rename "1 Shop": "1 Looking around"')).toMatch(/^Done:\n/u);
+    expect(await claude.reads()).toContain(
+      [
+        "Remarks:",
+        '  Ada\'s agent at Danger zone: "Never works"',
+        "The pages lie in rows:",
+        '  "1 Looking around": Home, Cart',
+        '  "2 Buying": Pay',
+      ].join("\n"),
+    );
+    expect(pilesAt(await bens())).toEqual([]);
+    expect(await claude.undoes()).toBe('Taken back:\n  "1 Shop" is back');
   });
 
   it("a board with one row says nothing about it, and has its heading as a remark", async () => {
@@ -377,9 +402,10 @@ describe("taking back", () => {
     const before = structuredClone(await has());
     await claude.reads();
     await claude.draws("remove Help", "add Home.Foot");
-    expect((await has()).text).toBe("Home: screen\n  Menu\n  Foot");
+    // what somebody has said there goes with it, and never stands at the next box with that name
+    expect(await has()).toMatchObject({ text: "Home: screen\n  Menu\n  Foot", notes: new Map() });
     expect(await claude.undoes()).toBe(
-      "Taken back:\n  Foot is gone\n  new Help: screen, 390 x 844, with 1 box in it, at the top level, after Home\n  new arrow Menu -> Help: opens",
+      'Taken back:\n  Foot is gone\n  new Help: screen, 390 x 844, with 1 box in it, at the top level, after Home\n  new arrow Menu -> Help: opens\n  "Is that all?" is back',
     );
     expect(await has()).toEqual(before);
   });
@@ -397,5 +423,31 @@ describe("taking back", () => {
     expect(await claude.undoes()).toBe('Taken back:\n  "Which color?" is gone');
     await bens();
     expect([...notes.keys()]).toEqual(["n"]);
+  });
+
+  it("answers no question when it removes the box, and writes something elsewhere", async () => {
+    const { id, ada, claude } = await shop();
+    const other = agentAt(id, ada, "b");
+    await claude.draws(...screens("Home", "Cart"), "add Home.Plant: row");
+    await claude.asks("Plant", "Which color?");
+    await other.reads();
+    await other.draws("remove Plant", 'write "Ask first": above Cart');
+    expect(await claude.reads()).toContain(
+      'takes away your question at Plant, "Which color?", without an answer; says: "Ask first"',
+    );
+  });
+
+  it("opens a question again when it takes back the answer from the chat", async () => {
+    const { id, ada, claude } = await shop();
+    const other = agentAt(id, ada, "b");
+    await claude.draws(...screens("Home"));
+    await claude.asks("Home", "Which color?");
+    await claude.answers("Red");
+    await other.reads();
+    expect(await claude.undoes()).toBe('Taken back:\n  "Which color?" is back\n  "Red" is gone');
+    expect(await other.reads()).toContain(
+      'Ada\'s agent: takes away a remark: "Red"; asks at Home: "Which color?"',
+    );
+    await expect(claude.asks("Home", "Which size?")).rejects.toThrow("still open");
   });
 });

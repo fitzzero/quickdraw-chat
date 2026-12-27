@@ -1,5 +1,26 @@
 # Changelog
 
+## Arrows, questions, and who is there (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **An agent's question stands at its box, in a bubble,** and one answers right there. The
+  agent hears the answer in its next turn. With "Say something", people leave a remark at a
+  box as well.
+- **One sees who is at the board,** as round signs at the upper right. A press on one
+  follows them, also an agent that draws where one doesn't look.
+- **Arrows between boxes are there to see and to draw,** with what they do on them.
+- **An agent moves whole rows,** gives a heading other words, and leaves a remark at a box.
+  A desk and its phone stand closer together than two pages that have nothing to do with
+  each other.
+
+### Changed
+
+- **What was said at a box goes with it** when somebody deletes it, and comes back with it.
+  It used to turn up again at the next box that got the same name.
+
 ## An agent puts its pages in rows (2026-12-26)
 
 No migration. It's only for an app that kept the experimental one.
