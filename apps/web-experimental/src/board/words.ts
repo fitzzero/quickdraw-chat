@@ -1,0 +1,34 @@
+// What a row of the list says about a board, beside its title.
+
+const list = new Intl.ListFormat("en-GB");
+const relative = new Intl.RelativeTimeFormat("en");
+const day = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
+const dayAndYear = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
+
+/** Whose board it is, when it isn't one's own, and who else is on it. */
+export function companyOf(owner: string | undefined, others: readonly string[]): string {
+  const together = others.length === 0 ? undefined : `with ${list.format(others)}`;
+  if (owner !== undefined) return [`${owner}'s`, together].filter(Boolean).join(", ");
+  return together?.replace("with", "With") ?? "";
+}
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+const UNITS = [
+  ["day", DAY],
+  ["hour", 60 * MINUTE],
+  ["minute", MINUTE],
+] as const;
+
+/** How long ago something was. The page's clock may be a little behind the server's. */
+export function ago(then: number, now: number): string {
+  const passed = now - then;
+  if (passed >= 30 * DAY) {
+    const isThisYear = new Date(then).getFullYear() === new Date(now).getFullYear();
+    return (isThisYear ? day : dayAndYear).format(then);
+  }
+  for (const [unit, size] of UNITS) {
+    if (passed >= size) return relative.format(-Math.floor(passed / size), unit);
+  }
+  return "Just now";
+}

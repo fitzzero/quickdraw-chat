@@ -1,5 +1,13 @@
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import { admin, type BaseContext, crud, jsonAcl, sharing } from "@fitzzero/quickdraw-core/server";
+import {
+  admin,
+  type BaseContext,
+  crud,
+  jsonAcl,
+  type KitHandler,
+  type KitHandlerArgs,
+  sharing,
+} from "@fitzzero/quickdraw-core/server";
 import { wrongHand, wrongSent } from "@fitzzero/quickdraw-ui/board";
 import { AGENT, boardContract, boardOfRoom, boardRoom } from "@project/shared";
 import { isStillWelcome } from "../../auth/board-keys.js";
@@ -22,16 +30,38 @@ const rows = crud.handlers(boardContract, {
   prepare: ({ title }, ctx) => ({ title, ownerId: ctx.principal.userId, acl: [] }),
 });
 
+/** By the call's context: whom to tell about their new level, once it's stored. */
+const news = new WeakMap<object, () => void>();
+
 /** The sharing kit, on the list the policy reads. What it changes counts at once, on the board too. */
 const shares = sharing.handlers(boardContract, {
-  onChange: async ({ id, userId, after }) => {
+  onChange: async ({ id, userId, after }, ctx) => {
     const board = boards().at(id);
-    board?.allow(userId, after === "Moderate" || after === "Admin");
-    if (after !== null) return;
+    const canDraw = after === "Moderate" || after === "Admin";
+    board?.allow(userId, canDraw);
+    if (after !== null) {
+      news.set(ctx, () => {
+        qd.rooms.emitToUser(userId, boardContract, "level", { id, canDraw });
+      });
+      return;
+    }
     board?.agents.sendAway(userId);
     await qd.rooms.leave(boardRoom(id), { userId });
   },
 });
+
+/** A method of that kit, for people only. Its news waits for the end of the call: `onChange` runs before the change is stored. */
+function byPeople<Access>(method: { readonly access: Access; readonly handler: KitHandler }) {
+  return {
+    access: method.access,
+    kinds: ["user"] as const,
+    handler: async (call: KitHandlerArgs) => {
+      const answer = await method.handler(call);
+      news.get(call.ctx)?.();
+      return answer;
+    },
+  };
+}
 
 const screens = admin.handlers(boardContract, { displayName: "Boards" });
 
@@ -66,7 +96,8 @@ async function comes(id: string, agent: string, { principal }: Call, db: Db) {
   ]);
   // With its person in its name, nobody can take the one of somebody else's
   const name = `${AGENT}${principal.userId}:${agent}`;
-  const visitor: Visitor = { name, who: whoIs(principal, user?.name) };
+  const person = user?.name ?? "Someone";
+  const visitor: Visitor = { name, who: whoIs(principal, person), person };
   return { board: boardAt(id), title, visitor };
 }
 
@@ -178,6 +209,12 @@ export const boardService = qd.defineService(boardContract, {
           agents.ask(visitor, input.box, input.question, input.at),
         ),
     },
+    answer: {
+      ...forAgents,
+      access: { entry: "Moderate" },
+      handler: ({ input, ctx, db }) =>
+        draws(input, ctx, db, (agents, visitor) => agents.answer(visitor, input.answer, input.at)),
+    },
     wait: {
       ...forAgents,
       access: { entry: "Read" },
@@ -194,9 +231,9 @@ export const boardService = qd.defineService(boardContract, {
       },
     },
     ...shares,
-    share: { ...shares.share, kinds: ["user"] },
-    unshare: { ...shares.unshare, kinds: ["user"] },
-    setLevel: { ...shares.setLevel, kinds: ["user"] },
+    share: byPeople(shares.share),
+    unshare: byPeople(shares.unshare),
+    setLevel: byPeople(shares.setLevel),
     ...screens,
     adminDelete: { ...screens.adminDelete, kinds: ["user"] },
   },

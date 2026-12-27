@@ -39,7 +39,9 @@ import {
 const QUIET_WORLD: GameRuntimeOptions = { simSeed: 42, tunables: { npcCount: 0 } };
 // ── quickdraw-game:end ──
 // ── quickdraw-experimental:start ──
+import { boardKeyFor, createAgentsRouter } from "../../auth/board-keys.js";
 import { createBoards } from "../../services/board/rooms.js";
+import { agentWith } from "./board-agent.js";
 // ── quickdraw-experimental:end ──
 
 type CorsOrigin = (
@@ -169,6 +171,9 @@ export class BrowserServer {
     // ── quickdraw-game:end ──
     // ── quickdraw-experimental:start ──
     this.boards = createBoards(testDb);
+    const { jwtSecret } = auth.keys;
+    const { dispatcher } = server;
+    app.use(createAgentsRouter({ dispatcher, prisma: testPrisma, jwtSecret }));
     // ── quickdraw-experimental:end ──
     await new Promise<void>((resolve) => {
       server.httpServer.listen(this.port, resolve);
@@ -205,6 +210,18 @@ export class BrowserServer {
   public as(userId: string): Caller {
     return this.current().server.dispatcher.caller(userPrincipal(userId));
   }
+
+  // ── quickdraw-experimental:start ──
+  /** An agent that works for `userId`, with its tools for boards. */
+  public agentOf(userId: string): ReturnType<typeof agentWith> {
+    const { jwtSecret } = this.current().auth.keys;
+    return agentWith({
+      api: () => `http://127.0.0.1:${String(this.port)}`,
+      web: () => process.env.CLIENT_URL ?? "",
+      key: () => boardKeyFor(userId, testPrisma, jwtSecret),
+    });
+  }
+  // ── quickdraw-experimental:end ──
 
   /** The session cookie's value for a user, as a finished sign-in sets it. */
   public async sessionFor(userId: string): Promise<string> {

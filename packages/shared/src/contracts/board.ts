@@ -120,6 +120,9 @@ const seenHandSchema: z.ZodType<
   Hand & { by: Who; page: string }
 > = z.looseObject({ by: whoSchema, page: z.string() });
 
+/** Whether somebody may draw on a board, once that has changed. */
+export const levelSchema = z.object({ id: z.string(), canDraw: z.boolean() });
+
 export const boardContract = defineContract("boardService", {
   describe:
     "Boards: drawings of an app that people and agents change together, live. A board belongs to somebody and is shared like a document: to look (Read), to draw (Moderate), or to share and delete it (Admin).",
@@ -181,6 +184,12 @@ export const boardContract = defineContract("boardService", {
       describe:
         "Asks a question at a box. It stands there as a remark until somebody answers it, and the next answer that the agent gets says who did. While one question of an agent is open, its next one is refused (CONFLICT). One whose box is gone isn't open any more, and nobody has answered it.",
     }),
+    answer: mutation({
+      input: visitSchema.extend({ answer: z.string().min(1).max(2_000) }),
+      output: toldSchema,
+      describe:
+        "Brings onto the board what the agent's person told it in its chat, as the answer to its open question. The question goes, and a remark in the person's name stands in its place. Without an open question it's refused (CONFLICT).",
+    }),
     wait: query({
       input: visitSchema,
       output: toldSchema.partial({ n: true }),
@@ -223,6 +232,13 @@ export const boardContract = defineContract("boardService", {
       scope: "id",
       volatile: true,
       access: { entry: "Read" },
+    },
+  },
+  events: {
+    level: {
+      describe:
+        "Whether somebody may draw on a board has changed, because its owner gave them another level. It goes to all of their sockets. Who may not see the board any more hears of it by the end of its streams instead.",
+      payload: levelSchema,
     },
   },
   channels: {

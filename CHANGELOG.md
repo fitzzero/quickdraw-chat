@@ -1,5 +1,32 @@
 # Changelog
 
+## Draw together (2026-12-26)
+
+No migration: the table `boards` came with "A board lives on the server", below. It's
+only for an app that kept the experimental one. Run `bun run build` once, so that the
+MCP server knows `answer`.
+
+### Added
+
+- **People and agents draw an app together, at `/experimental/board`.** The list has
+  one's own boards and those that others share, with who is on them and when they were
+  drawn on last. "New" makes one. A press opens it in the whole window, on a desk and on
+  a phone. Everybody there sees each stroke at once, and where the others are and what they
+  have in hand. Whoever may only look has nothing to draw with.
+- **A lost connection costs nothing.** What somebody draws meanwhile stays on their page
+  and goes to the server by itself. Whoever closes the page before that is asked first.
+- **An answer from the chat gets onto the board.** Somebody may answer an agent's
+  question in the chat. Then the agent brings it over with `answer` of `board_point`: the
+  question goes, and their words stand there.
+
+### Changed
+
+- **Each page of the experimental app is an HTML file with a script of its own,** and
+  what several scripts share is loaded once. A fork with pages of its own there takes
+  `scripts/build.ts` and the rewrites in `apps/web/next.config.mjs`.
+- **A page there downloads less,** because zod's messages in some fifty languages stay
+  out of it: 145 KB for the home page, compressed, where it took 157.
+
 ## What goes wrong says so (2026-12-26)
 
 No migration. `chatService.inviteByName` can answer `{ error: "already_member" }`: a

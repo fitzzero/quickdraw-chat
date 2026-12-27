@@ -569,13 +569,22 @@ describe("an open board", () => {
       { do: "fly", box: "Home" },
       "Home",
     ];
+    const why: string[] = [];
     for (const [k, change] of crooked.entries()) {
       const sent = { id: `s${String(k)}`, page: "crooked", at: 1, changes: [change] };
-      const frame = { id: `c${String(k)}`, s: "boardService", m: "stroke", i: { id, sent } };
+      const frame = { id: k + 1, s: "boardService", m: "stroke", i: { id, sent } };
       const reply = await emitWithAck<CallReply>(socket, "qd:call", frame);
       expect([change, reply]).toMatchObject([change, { ok: false, e: { code: "VALIDATION" } }]);
-      expect(reply.ok ? "" : reply.e.message).toMatch(/\w+ \w+/);
+      why.push(reply.ok ? "" : reply.e.message);
     }
+    expect(why).toEqual([
+      "box.name must be a name of at most 120 letters",
+      "box.name must be a name of at most 120 letters",
+      "wide must be a number",
+      "box must be an object",
+      'unknown change "fly"',
+      "change must be an object",
+    ]);
     for (const hand of [{ at: [1, "2"] }, { at: [3, 4], does: "flies" }, { at: [5, 6], is: 1 }]) {
       socket.emit("qd:ch", ["boardService", "hand", { id, page: "crooked", hand }]);
     }
@@ -712,6 +721,12 @@ describe("who may do what on a board", () => {
           input: ({ name }) => ({ id, agent: name, box: "Box", question: "This one?" }),
           allow: ["agent", "key"],
         },
+        // the question that each of them has just asked
+        {
+          method: "answer",
+          input: ({ name }) => ({ id, agent: name, answer: "Yes" }),
+          allow: ["agent", "key"],
+        },
         { method: "listShares", input: { id }, allow: mayLook },
         {
           method: "share",
@@ -823,7 +838,8 @@ describe("who may do what on a board", () => {
     const { id, ben, owner, pageA, pageB } = await together(inHome("Title"));
     const heardBy = (socketId: string): number =>
       app.frames({ event: "qd:stream", socketId }).length;
-    const { socketId } = pageB.page;
+    const { socket } = pageB.page;
+    const { id: socketId = "" } = socket;
     pageB.page.wire.hand({ box: "Home.Title", does: "types" });
     await vi.waitFor(() => {
       expect(pageA.page.hands.get("ben's")?.does).toBe("types");
@@ -840,12 +856,14 @@ describe("who may do what on a board", () => {
     pageA.page.wire.hand({ at: [5, 5], does: "looks" });
     expect(await agreed(pageA)).toBe("Home: screen, 390 x 844");
     expect(pageA.page.said).toEqual([]);
-    // He hears nothing of it, and nobody hears him
-    pageB.page.wire.hand({ at: [9, 9], does: "looks" });
-    pageB.page.draw([inHome("Mine")]);
-    await agreed(pageB);
-    expect(pageB.page.said).toHaveLength(1);
-    expect(textOf(pageB)).not.toContain("Mine");
+    // His page knows, and shows him no board
+    expect(pageB.page.refused?.code).toBe("FORBIDDEN");
+    // One that goes on all the same hears nothing of it, and nobody hears him
+    const sent: Sent = { id: "s", page: "ben's", at: 1, changes: [inHome("Mine")] };
+    socket.emit("qd:ch", ["boardService", "hand", { id, page: "ben's", hand: { at: [9, 9] } }]);
+    const frame = { id: 1, s: "boardService", m: "stroke", i: { id, sent } };
+    const reply = await emitWithAck<CallReply>(socket, "qd:call", frame);
+    expect(reply).toMatchObject({ ok: false, e: { code: "FORBIDDEN" } });
     expect(heardBy(socketId)).toBe(before);
     expect(pageA.page.hands.get("ben's")?.at).toBeUndefined();
     expect(textOf(pageA)).toBe("Home: screen, 390 x 844");
@@ -859,13 +877,22 @@ describe("who may do what on a board", () => {
     });
     await owner.setLevel({ id, userId: ben, level: "Read" });
     pageA.page.draw([{ do: "remove", box: "Home.Title" }]);
-    // Ben still sees it, but holds and draws nothing any more
+    // Ben still sees it, but holds and draws nothing any more, and his page knows that
     await vi.waitFor(() => {
       expect(textOf(pageB)).toBe("Home: screen, 390 x 844");
+      expect(pageB.page.canDraw).toBe(false);
     });
     expect(pageA.page.said).toEqual([]);
     pageB.page.draw([inHome("Mine")]);
     expect(await agreed(pageA, pageB)).toBe("Home: screen, 390 x 844");
+    expect(pageB.page.said).toHaveLength(1);
+
+    await owner.setLevel({ id, userId: ben, level: "Moderate" });
+    await vi.waitFor(() => {
+      expect(pageB.page.canDraw).toBe(true);
+    });
+    pageB.page.draw([inHome("Mine")]);
+    expect(await agreed(pageA, pageB)).toBe("Home: screen, 390 x 844\n  Mine");
     expect(pageB.page.said).toHaveLength(1);
   });
 
@@ -947,9 +974,9 @@ describe("a board that goes", () => {
     await vi.waitFor(() => {
       expect(app.frames({ event: "qd:revoked" }).length).toBeGreaterThanOrEqual(4);
     });
-    pageB.page.draw([inHome("Late")]);
-    await agreed(pageB);
-    expect(pageB.page.said).toHaveLength(1);
+    await vi.waitFor(() => {
+      for (const { page } of [pageA, pageB]) expect(page.refused?.code).toBe("FORBIDDEN");
+    });
     pageA.page.close();
     pageB.page.close();
     await app.close();

@@ -1,0 +1,50 @@
+// Loads this app's pages from a server that runs, as a browser does, with every script
+// that they import: `bun run served http://localhost:3000 http://localhost:4000`. The
+// second address is the API's that the pages have to call.
+//
+// CI asks the web image with it. The pages share files, and where one of them is missing,
+// the standard app answers with a page. So nothing would fail before somebody opens it.
+import { argv } from "node:process";
+
+const [web = "http://localhost:3000", api = "http://localhost:4000"] = argv.slice(2);
+
+/** Each page's address, and the script that it has to bring along. */
+const PAGES = { "": "app.js", "/board": "boards.js", "/board/any": "board.js" };
+
+async function load(address: string, type: string): Promise<string> {
+  const response = await fetch(address);
+  const served = response.headers.get("content-type") ?? "no type";
+  if (!response.ok || !served.includes(type)) {
+    throw new Error(`${address}: ${type} is missing. It answers ${response.status}, ${served}`);
+  }
+  return response.text();
+}
+
+/** Loads a script and all that it imports, each of them once. */
+async function follow(address: string, scripts: Map<string, string>): Promise<void> {
+  if (scripts.has(address)) return;
+  scripts.set(address, "");
+  const text = await load(address, "javascript");
+  scripts.set(address, text);
+  const imports = [...text.matchAll(/(?:from|import)\s*\(?\s*"(\.[^"]+)"/g)];
+  await Promise.all(imports.map(([, file = ""]) => follow(new URL(file, address).href, scripts)));
+}
+
+for (const [page, script] of Object.entries(PAGES)) {
+  const address = `${web}/experimental${page}`;
+  const html = await load(address, "html");
+  const named = [...html.matchAll(/(?:src|href)="(\/experimental\/[^"]+\.(js|css)\?[^"]+)"/g)];
+  const scripts = new Map<string, string>();
+  for (const [, file = "", kind = ""] of named) {
+    const asset = new URL(file, web).href;
+    if (kind === "js") await follow(asset, scripts);
+    else await load(asset, kind);
+  }
+  if (!named.some(([, file]) => file?.startsWith(`/experimental/${script}?`))) {
+    throw new Error(`${address} doesn't name ${script}`);
+  }
+  if (![...scripts.values()].some((text) => text.includes(api))) {
+    throw new Error(`${address} was made for another API than ${api}`);
+  }
+  console.log(`${address}: ${scripts.size} scripts, for the API at ${api}`);
+}

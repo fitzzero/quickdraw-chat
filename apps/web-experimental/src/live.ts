@@ -7,6 +7,7 @@ import {
   liveStoreOf,
 } from "@fitzzero/quickdraw-core/client/core";
 import { chatContract, userContract } from "@project/shared";
+import { type Session, sessionOf } from "./session";
 
 /** What the page has to say right now. */
 export type Seen =
@@ -28,16 +29,9 @@ export function follow(connection: QuickdrawConnection, show: (seen: Seen) => vo
     return { userId, user, chats };
   }
 
-  function seen(): Seen {
-    const { hello, status, refusal } = connection.getState();
-    // The server was updated and this page is from before: signing in again
-    // would not help, a reload does
-    if (refusal?.code === "PROTOCOL_MISMATCH") return { is: "failed" };
-    if (hello === null) {
-      const ended = status === "disconnected" || status === "refused";
-      return { is: ended ? "signed out" : "connecting" };
-    }
-    if (held === undefined) return { is: "signed out" };
+  function seen(session: Session): Seen {
+    if (session.is !== "signed in") return session;
+    if (held === undefined) return { is: "connecting" };
     const { data, error } = held.user.current();
     const { totalCount, error: listError } = held.chats.current();
     if (error !== null || listError !== null) return { is: "failed" };
@@ -46,13 +40,14 @@ export function follow(connection: QuickdrawConnection, show: (seen: Seen) => vo
   }
 
   function update(): void {
-    const userId = connection.getState().hello?.userId ?? undefined;
+    const session = sessionOf(connection.getState());
+    const userId = session.is === "signed in" ? session.userId : undefined;
     if (held?.userId !== userId) {
       held?.user.release();
       held?.chats.release();
       held = userId === undefined ? undefined : hold(userId);
     }
-    show(seen());
+    show(seen(session));
   }
 
   connection.subscribe(update);

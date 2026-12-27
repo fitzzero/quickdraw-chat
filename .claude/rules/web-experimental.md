@@ -6,6 +6,8 @@ paths:
   - "apps/api/src/auth/board-keys.ts"
   - "apps/api/src/__tests__/**/board*"
   - "packages/shared/src/contracts/board.ts"
+  - "packages/shared/src/board-wire.ts"
+  - "apps/browser-tests/tests/board.spec.ts"
 ---
 
 # The experimental web app
@@ -22,10 +24,15 @@ standard one in `apps/web`. Both have the same server, session and live data.
 - **Both apps have the same addresses,** this one with `/experimental` in
   front, and the switch in each relies on it. A page that is only here has to
   lead back to `/`.
-- **A new page** takes its address in `start()` (`src/main.ts`). Its drawing is
-  a function of the screen's size and the data, as in `src/home.ts`. Its live
-  data is a file that knows no page, as `src/live.ts`, so a test runs it
-  against the real server (`src/live.int.test.ts`).
+- **A new page** is an HTML file with a script of its own, so nobody downloads
+  what another page needs. Both are entries in `scripts/build.ts`, and its address
+  is in `apps/web/next.config.mjs`. What several scripts have in common ends up in
+  files that they share.
+- **A page that quickdraw-ui draws has four parts,** as the list of boards in
+  `src/board/`: the drawing (`boards-drawing.ts`), what it shows for which state
+  (`boards-screen.ts`), its live data (`boards.ts`), and the page itself, which
+  brings them together (`boards-page.ts`). The live data knows no page, so a test
+  runs it against the real server (`boards.int.test.ts`).
 - **The browser tests of the standard app are this app's too**
   (`apps/browser-tests`). A page that does what the standard one does goes into
   the list in `apps.ts`, and its tests have to pass. They need real links,
@@ -57,23 +64,32 @@ standard one in `apps/web`. Both have the same server, session and live data.
 
 ## Boards
 
-A board is a drawing that people and agents change together. It has a server
-so far (`boardService`) and no page.
+A board is a drawing that people and agents change together. Its pages are in
+`src/board/`: the list at `/experimental/board`, and one board in the whole window at
+`/experimental/board/<id>`. The server is `boardService`.
 
-- **What a box, a stroke or a hand is, only quickdraw-ui knows.** Its `Room`
-  puts strokes in order on the server, its `Copy` does it for a page, and
-  `wrongSent` and `wrongHand` refuse what no drawing can have. Code here that
-  would have to know what a box is belongs over there. The contract only says
-  who may do what, and how much at once.
-- **A page enters first,** with `enter({ id, page })`, on every new connection.
-  Then it follows `strokes` and `hands`, and only then it sends. By `enter` the
-  server knows whose hand it is, whether it may draw, and what is free again when
-  the socket goes. It also looks whether another server has drawn on the board.
-- **Then one stroke at a time.** One without an answer goes again with the same
-  `id`, also on another connection and after a restart, and is drawn once.
-- **`FORBIDDEN`, `NOT_FOUND` and `VALIDATION` are final:** the page takes the
-  stroke back and says why. After any other error it keeps it. `CONFLICT` says
-  that it has to enter first, or once more, because its level has changed.
+- **What a box, a stroke or a hand is, only quickdraw-ui knows.** Its `openBoard`
+  draws a board and does everything that a hand does there. Its `Room` puts strokes in
+  order on the server, its `Copy` does it for a page, and `wrongSent` and `wrongHand`
+  refuse what no drawing can have. Code here that would have to know what a box is
+  belongs over there. The contract only says who may do what, and how much at once.
+- **What lies on top of a board is ordinary HTML** (`board.html`): the way back, the
+  title, and a few words where there's no board. `openBoard` hears with `cover` how much of
+  the upper edge that takes, so nothing of the board hides behind it.
+- **`BoardWire` is a page's line to a board** (`packages/shared/src/board-wire.ts`).
+  On every new connection it enters first, with `enter({ id, page })`, then it follows
+  `strokes` and `hands`, and only then the line is up. By `enter` the server knows whose
+  hand it is, whether it may draw, and what is free again when the socket goes. It also
+  looks whether another server has drawn on the board. The API's tests have pages with
+  the same line, so it isn't in the app, and has an entry of its own
+  (`@project/shared/board-wire`): no server needs the client that it brings along.
+- **quickdraw-ui sends one stroke at a time.** One without an answer goes again with the
+  same `id`, also on another connection and after a restart, and is drawn once.
+- **`FORBIDDEN`, `NOT_FOUND` and `VALIDATION` are final:** the board takes the stroke
+  back and says why. After any other error it keeps it. `CONFLICT` says that the page has
+  to enter first, or once more.
+- **Somebody's new level** comes to all of their pages as the event `level`, once it's
+  stored. Whoever may not see the board any more hears that by the end of its streams.
 - **Whoever keeps the server busy waits** (`inTurn` in `rooms.ts`), ten times as
   long as their last stroke took. A hand never notices.
 - **`strokes` begins with the whole board** and goes on with every stroke. The
@@ -90,8 +106,8 @@ so far (`boardService`) and no page.
   written by the other one takes it, and does its own strokes again on it
   (`again.ts`). What can't be done again is in the log.
 - **An agent has no connection that stays** (`agents.ts`). It calls `read`,
-  `change`, `point`, `ask` and `wait` over HTTP, with a key for boards (`auth.md`),
-  and only agents may. The others see it for a minute after each call, and one
+  `change`, `point`, `ask`, `answer` and `wait` over HTTP, with a key for boards
+  (`auth.md`), and only agents may. The others see it for a minute after each call, and one
   person has five of them at a board at most.
 - **Each call says up to which stroke the agent knows the board** (`at`), and each
   answer tells what the others have done since. Its lines and addresses are read on
@@ -110,12 +126,14 @@ so far (`boardService`) and no page.
   that is busy drawing passes over it. So the tools have two numbers for each board:
   what the agent has seen, and what it has heard.
 - **An agent's question is a remark with `asks`.** It has one open at a time. Whoever
-  answers takes it away and leaves a remark with words, in one stroke. A question
-  whose box is gone isn't open any more, and nobody has answered it.
+  answers takes it away and leaves a remark with words, in one stroke. When its person
+  answers in the chat, the agent does that for them (`answer`), in their words. A
+  question whose box is gone isn't open any more, and nobody has answered it.
 - **`fits.ts` tells an agent what it can't see:** what sticks out, and words that
   don't fit. quickdraw-ui does the layout, with the widths of one font.
-- **`board-page.ts` in the API's tests is a whole page without a picture,** on
-  the typed client. A test in which somebody waits because they keep the server busy
+- **`board-page.ts` in the API's tests is a whole page without a picture,** and
+  `board-agent.ts` an agent without a model. In the browser tests `api.agentOf(id)` is
+  one. A test in which somebody waits because they keep the server busy
   takes their turn with `takeATurn` (`board-turn.ts`). After real strokes the wait
   depends on the machine. An agent's own turn has a test with a clock that it moves
   (`board-wait.int.test.ts`).

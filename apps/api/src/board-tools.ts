@@ -71,7 +71,7 @@ class Boards {
   constructor(private readonly access: BoardAccess) {}
 
   /** The first answer brings the page about the language, whichever tool it's from. */
-  private answer(text: string): string {
+  private tell(text: string): string {
     if (this.knowsTheLanguage) return text;
     this.knowsTheLanguage = true;
     return `${PAGE}\n${text}`;
@@ -118,7 +118,7 @@ class Boards {
     if (method !== "read") this.begun.add(id);
     // Without a number there was nothing to tell
     if (n !== undefined) for (const known of [knows, this.seen]) known.set(id, n);
-    return this.answer(says);
+    return this.tell(says);
   }
 
   public read(board: string, page?: string): Promise<string> {
@@ -136,17 +136,24 @@ class Boards {
     return this.at(board, this.seen, "change", { lines });
   }
 
-  public point(board: string, box: string, question?: string): Promise<string> {
-    const method = question === undefined ? "point" : "ask";
-    return this.at(board, this.seen, method, { box, question });
+  public point(board: string, box: string): Promise<string> {
+    return this.at(board, this.seen, "point", { box });
+  }
+
+  public ask(board: string, box: string, question: string): Promise<string> {
+    return this.at(board, this.seen, "ask", { box, question });
+  }
+
+  public answer(board: string, answer: string): Promise<string> {
+    return this.at(board, this.seen, "answer", { answer });
   }
 
   public async list(): Promise<string> {
     const input = { limit: 30, sort: { field: "updatedAt", direction: "desc" } };
     const { items } = z.object({ items: z.array(rowSchema) }).parse(await this.call("list", input));
-    if (items.length === 0) return this.answer("There are no boards yet. board_new makes one.");
+    if (items.length === 0) return this.tell("There are no boards yet. board_new makes one.");
     const lines = items.map(({ id, title, updatedAt }) => `  ${id}: "${title}", ${updatedAt}`);
-    return this.answer(["The boards, the last one first:", ...lines].join("\n"));
+    return this.tell(["The boards, the last one first:", ...lines].join("\n"));
   }
 
   public async create(title: string): Promise<string> {
@@ -156,7 +163,7 @@ class Boards {
     this.heard.set(id, 0);
     this.begun.add(id);
     const address = `${this.access.web()}/experimental/board/${id}`;
-    return this.answer(`The board "${title}" is there: ${address}`);
+    return this.tell(`The board "${title}" is there: ${address}`);
   }
 }
 
@@ -212,6 +219,14 @@ const pointSchema = z.object({
   board: boardSchema,
   box: z.string().min(1).max(2_000).describe("The box, by its name or its address"),
   question: z.string().min(1).max(300).optional().describe("A short question about it"),
+  answer: z
+    .string()
+    .min(1)
+    .max(2_000)
+    .optional()
+    .describe(
+      "What somebody told you in the chat, in their words. It answers your open question there",
+    ),
 });
 const waitSchema = z.object({ board: boardSchema });
 const newSchema = z.object({ title: z.string().min(1).max(200) });
@@ -250,11 +265,16 @@ export function boardTools(access: BoardAccess): Tool[] {
     {
       name: "board_point",
       description:
-        "Shows everybody at a board which box you mean, or asks a short question there. Ask only when the answer changes what you'd draw next. Otherwise draw what you think is right, because they can change it. A question stays at its box until somebody answers it, and board_wait tells you the answer. You have one open question at a time. When its box is gone, nobody has answered.",
+        "Shows everybody at a board which box you mean, or asks a short question there. Ask only when the answer changes what you'd draw next. Otherwise draw what you think is right, because they can change it. A question stays at its box until somebody answers it, and board_wait tells you the answer. When somebody answers in the chat instead, bring that onto the board with `answer`, in their own words. Never use it for an answer that you made up. You have one open question at a time. When its box is gone, nobody has answered.",
       inputSchema: pointSchema,
       handler: (call) => {
-        const { board, box, question } = pointSchema.parse(call.arguments);
-        return boards.point(board, box, question);
+        const { board, box, question, answer } = pointSchema.parse(call.arguments);
+        if (question !== undefined && answer !== undefined) {
+          throw new QuickdrawError("VALIDATION", "Either a question or an answer, one at a time");
+        }
+        if (answer !== undefined) return boards.answer(board, answer);
+        if (question !== undefined) return boards.ask(board, box, question);
+        return boards.point(board, box);
       },
     },
     {
