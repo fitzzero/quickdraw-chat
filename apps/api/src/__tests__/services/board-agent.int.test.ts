@@ -40,6 +40,8 @@ const pages: BoardPage[] = [];
 
 beforeEach(async () => {
   await resetDatabase();
+  // One secret signs a key and checks it, as on a server. CI sets another one
+  vi.stubEnv("JWT_SECRET", TEST_JWT_SECRET);
   const routes = express();
   routes.use(express.json());
   routes.use(auth.routes);
