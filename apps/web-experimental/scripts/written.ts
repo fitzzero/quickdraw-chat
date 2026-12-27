@@ -65,14 +65,15 @@ function inLook({ file, others }: Written, version: string): string {
     </script>`;
 }
 /**
- * What the build can't know: how wide this window is, the address of this very chat, and that the other
- * look is chosen in the switch. Without any script, the style sheets hide the pages for other windows.
- * And a button that somebody presses before the page's own script has taken it over gets a mark, so that
- * it happens then (stage.ts).
+ * What the build can't know: how wide this window is, the address of this very chat, that the other look
+ * is chosen in the switch, and how far somebody had scrolled who comes back now (src/places.ts). Without
+ * any script, the style sheets hide the pages for other windows. And a button that somebody presses before
+ * the page's own script has taken it over gets a mark, so that it happens then (stage.ts).
  */
 const LAST = `<script>
-      for (const page of document.querySelectorAll("#page > [data-in]")) {
-        if (!matchMedia(page.dataset.in).matches) page.remove();
+      for (const one of document.querySelectorAll("#page > [data-in], style[data-in]")) {
+        if (!matchMedia(one.dataset.in).matches) one.remove();
+        else if (one.sheet) one.media = one.dataset.media;
       }
       document.querySelector("#windows").remove();
       document.querySelector("#page").addEventListener("click", ({ target }) => {
@@ -91,6 +92,12 @@ const LAST = `<script>
           next.querySelector("button").setAttribute("aria-pressed", "true");
         }
       }
+      try {
+        const places = new Map(JSON.parse(sessionStorage.getItem("quickdraw-places")));
+        const { views = [] } = places.get(history.state?.entry) ?? {};
+        const { by = 0 } = views.find(({ box }) => box[0].endsWith("Main")) ?? {};
+        document.querySelector("#page main > .v").scrollTop = by;
+      } catch {}
     </script>`;
 
 export async function writePages(made: Made): Promise<void> {

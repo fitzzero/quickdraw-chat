@@ -31,20 +31,15 @@ export interface Shown {
 
 /**
  * Somebody can be quicker than this script: they have typed something by now, or pressed a button. The
- * HTML remembers which one was the last (scripts/written.ts). The page hears of it once it runs.
+ * HTML remembers which one was the last (scripts/written.ts). The page hears of it now.
  */
-function whatWasDoneIn(written: HTMLElement): () => void {
-  const fields = [...written.querySelectorAll("input")].filter(({ value }) => value !== "");
-  const typed = fields.map((field) => [field, field.value] as const);
-  const pressed = written.querySelector<HTMLElement>("[data-early]");
-  return () => {
-    for (const [field, words] of typed) {
-      field.value = words;
-      field.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-    pressed?.removeAttribute("data-early");
-    pressed?.click();
-  };
+function catchUp(page: HTMLElement): void {
+  for (const field of page.querySelectorAll("input")) {
+    if (field.value !== "") field.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  const pressed = page.querySelector<HTMLElement>("[data-early]");
+  pressed?.removeAttribute("data-early");
+  pressed?.click();
 }
 
 export class Stage {
@@ -69,11 +64,10 @@ export class Stage {
     }
     const written = this.takeWritten(shown.path);
     if (written) {
-      const goOn = whatWasDoneIn(written);
       this.playing = play(written, this.beginning(screen), { skin, checks });
       // Then the next picture shows whatever has come since
       this.frame.set({});
-      goOn();
+      catchUp(written);
     } else {
       for (const sheet of document.querySelectorAll("style[data-qd]")) sheet.remove();
       this.root.replaceChildren();
@@ -127,12 +121,6 @@ export class Stage {
     if (found === null || !isNow) return undefined;
     delete found.dataset.for;
     delete found.dataset.in;
-    // From now on, it's the script that asks how wide the window is
-    for (const sheet of document.querySelectorAll<HTMLStyleElement>("style[data-media]")) {
-      const windows = sheet.media.replace(/ and \(prefers-color-scheme:\w+\)$/u, "");
-      if (matchMedia(windows).matches) sheet.media = sheet.dataset.media ?? "";
-      else sheet.remove();
-    }
     return found;
   }
 }

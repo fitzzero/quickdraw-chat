@@ -5,7 +5,7 @@ import type { Page } from "playwright/test";
 import { type App, STANDARD } from "../apps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 import { places } from "../pages-steps.js";
-import { main, openMine, staysPut } from "../steps.js";
+import { main, openMine, staysPut, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app does all of this");
 
@@ -124,7 +124,11 @@ test("somebody who has chosen another ink never sees the usual one", async ({ ap
   await isAsBefore();
 });
 
-test("and after that it's right in any other window", async ({ app, context, isMobile }) => {
+test("it's right in another window as well, before the script comes and after it", async ({
+  app,
+  context,
+  isMobile,
+}) => {
   const [desk, phone] = [
     { width: 1280, height: 800 },
     { width: 390, height: 844 },
@@ -140,6 +144,16 @@ test("and after that it's right in any other window", async ({ app, context, isM
   await isTaken(page);
   await page.setViewportSize(there);
   await isAsBefore();
+
+  await page.setViewportSize(here);
+  const { letGo } = await holdScripts(page);
+  await openSilent(page, app, "/chats");
+  const button = main(page).getByRole("button", { name: "New Chat" });
+  await page.setViewportSize(there);
+  expect((await button.boundingBox())?.height, "it still has its look").toBe(44);
+  letGo();
+  await isTaken(page);
+  await isAsBefore();
 });
 
 test("nobody reads that they have to sign in before it's known", async ({
@@ -152,30 +166,68 @@ test("nobody reads that they have to sign in before it's known", async ({
   const { letGo } = await holdScripts(page);
   await page.goto(addressOf(app, "/chats"), { waitUntil: "commit" });
   await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
+  const [me, signIn] = [
+    page.getByRole("button", { name: "Demo User" }),
+    page.getByRole("link", { name: "Sign In" }),
+  ];
+  expect(await signIn.isVisible()).toBe(false);
   letGo();
-  const me = page.getByRole("button", { name: "Demo User" });
-  while (!(await me.isVisible()))
-    await expect(page.getByRole("link", { name: "Sign In" })).toBeHidden();
+  while (!(await me.isVisible())) expect(await signIn.isVisible()).toBe(false);
 });
 
+/** Opens a page. Its own code, which has these words in it, only comes once the server has said this. */
+async function openLate(page: Page, address: string, words: string, said: string): Promise<void> {
+  const { held, letGo } = gate();
+  await page.route(/\/chunks\//u, async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes(words)) await held;
+    await route.fulfill({ response });
+  });
+  const socket = page.waitForEvent("websocket");
+  await page.goto(address, { waitUntil: "commit" });
+  const server = await socket;
+  await server.waitForEvent("framereceived", ({ payload }) => payload.toString().includes(said));
+  letGo();
+}
 test("what the server says before the page's own code is there stands on it then", async ({
   app,
   open,
 }) => {
-  const page = await open("user", "/nowhere");
-  const { held, letGo } = gate();
-  await page.route(/\/chunks\//u, async (route) => {
-    const response = await route.fetch();
-    if ((await response.text()).includes("Zero to realtime")) await held;
-    await route.fulfill({ response });
-  });
-  const socket = page.waitForEvent("websocket");
-  await page.goto(addressOf(app, "/"), { waitUntil: "commit" });
-  await (
-    await socket
-  ).waitForEvent("framereceived", (frame) => frame.payload.toString().includes("Demo User"));
+  const mine = await open("user", "/nowhere");
+  await openLate(mine, addressOf(app, "/"), "Zero to realtime", "Demo User");
+  await openMine(mine, "Demo User");
+  const nobodys = await open(null, "/nowhere");
+  await openLate(nobodys, addressOf(app, "/chats"), "Create New Chat", '"userId":null');
+  await expect(nobodys.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
+  await expect(nobodys.getByRole("heading", { name: "Your Chats" })).toBeHidden();
+});
+
+test("whoever has scrolled before the script has come stays there", async ({ app, context }) => {
+  const page = await context.newPage();
+  const { letGo } = await holdScripts(page);
+  await openSilent(page, app, "/");
+  const title = "Zero to realtime in four commands";
+  await page.getByRole("heading", { name: title }).scrollIntoViewIfNeeded();
+  const isAsBefore = await lookAt(page, title, 400);
   letGo();
-  await openMine(page, "Demo User");
+  await isTaken(page);
+  await isAsBefore();
+});
+
+test("whoever comes back is where they were from the first picture on", async ({ open }) => {
+  const page = await open("user", "/");
+  const title = page.getByRole("heading", { name: "Zero to realtime in four commands" });
+  await title.scrollIntoViewIfNeeded();
+  const before = await topOf(title);
+  await page.goto(addressOf(STANDARD, "/"));
+  const { letGo } = await holdScripts(page);
+  await page.goBack({ waitUntil: "commit" });
+  await expect(title).toBeVisible();
+  expect(Math.abs((await topOf(title)) - before)).toBeLessThan(1);
+  await staysPut(title, async () => {
+    letGo();
+    await isTaken(page);
+  });
 });
 
 test("nothing moves when the script comes, and then the page works", async ({ app, context }) => {

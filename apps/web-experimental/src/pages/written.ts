@@ -94,8 +94,10 @@ async function pageAt(address: string): Promise<Written> {
   const all = await Promise.all(WINDOWS.map((window) => shownIn(address, window)));
   /** Its sheets in this look, and in which windows each of them holds. */
   const sheets = (look: number) =>
-    runsOf(all.map(({ heads }) => heads[look] ?? "")).flatMap(({ says, media }) =>
-      sheetsIn(says).map((sheet) => ({ ...sheet, is: sheet.media, media: mediaIn(media, sheet) })),
+    runsOf(all.map(({ heads }) => heads[look] ?? "")).flatMap(({ says, media: windows }) =>
+      sheetsIn(says).map((sheet) => ({
+        ...{ ...sheet, windows, is: sheet.media, media: mediaIn(windows, sheet) },
+      })),
     );
   const bodies = runsOf(all.map(({ body }) => body));
   const shows = bodies.map(
@@ -111,10 +113,10 @@ async function pageAt(address: string): Promise<Written> {
       .join(""),
     head: [
       `<style id="windows">[data-for]{display:none}${shows.join("")}</style>`,
-      // `data-media` says what the sheet is without the windows
+      // `data-in` says in which windows it holds, and `data-media` what it is besides
       ...sheets(0).map(
-        ({ about, is, media, rules }) =>
-          `<style ${about} data-media="${is}" media="${media}">${rules}</style>`,
+        ({ about, windows, is, media, rules }) =>
+          `<style ${about} data-in="${windows}" data-media="${is}" media="${media}">${rules}</style>`,
       ),
     ].join("\n"),
     others: Object.fromEntries(
