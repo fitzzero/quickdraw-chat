@@ -1,5 +1,17 @@
 # Changelog
 
+## One signs in on a page of the experimental app's own (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **`/experimental/auth/login` runs on quickdraw-ui,** in both looks: every way in that the server
+  has, the demo people where they are on, and what went wrong. Whoever signs in is back where they
+  were, and whoever is signed in already goes there at once.
+- **Whoever calls it off at a provider stays in the app that they came from.** The API sends every
+  failed sign-in to `/auth/login`, and that page leads on to the other app's when it began there.
+
 ## One tries a page that one has drawn (2026-12-27)
 
 No migration. It's only for an app that kept the experimental one.

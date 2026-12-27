@@ -2,7 +2,7 @@
 // for a phone, and adds what is its own.
 import { type Fill, type Press, each } from "@fitzzero/quickdraw-ui/draw";
 import { signOut } from "@fitzzero/quickdraw-core/client/core";
-import { API, HERE, reload } from "../app";
+import { API, HERE, SIGN_IN_AT, reload } from "../app";
 import { LOOKS, type LookName } from "../looks/kept";
 import { APP, CODE, letterOf, whyOf } from "../standard";
 import type { Around, Chat, Frame } from "./frame";
@@ -123,8 +123,8 @@ function user(around: Around, frame: Frame) {
     Letter: letterOf(name),
     Name: name,
     Email: email,
-    // The standard app's, which leads back to this page (go.ts)
-    "Sign In": "/auth/login",
+    // It leads back to this page (go.ts)
+    "Sign In": here(SIGN_IN_AT),
     "Load again": reload,
   } as const;
 }

@@ -46,8 +46,11 @@ standard one in `apps/web`. Both have the same server, session and live data.
   buttons, fields, headings, rows, dialogs and a `main`, with the standard app's
   names. These may be invisible, but they lie where the thing is drawn, or a
   click goes nowhere.
-- **Sign-in is the standard app's:** `comeBackHere` (`src/app.ts`) leaves the page's
-  address where that one looks for it, and then `/auth/login` leads back.
+- **One signs in on a page of our own** (`src/pages/signin-screen.ts`), and `comeBackHere`
+  (`src/app.ts`) leaves where from. The rest is the standard app's: every provider leads to its
+  `/auth/callback`, which reads that. A sign-in that failed lands on its `/auth/login`, the only
+  address that the API knows, and that page leads on to ours when it began here
+  (`apps/web/src/lib/experimental-sign-in.ts`).
 - **What the browser keeps goes through `src/storage.ts`.** Some browsers keep nothing for
   some pages, and throw when they're only asked.
 - **A page that is opened during a deploy gets well by itself.** Without its scripts nothing
@@ -92,6 +95,10 @@ standard one in `apps/web`. Both have the same server, session and live data.
   `looks.spec.ts` compares the place of everything on a page. A page says its own sizes, and
   then its colors for each look, in one file (`scores-look.ts`). The compiler knows the
   addresses in there.
+- **A page can have no frame,** such as the one where one signs in. Then its look has no name
+  (`lookOf(Drawing, undefined, …)`), and nothing of the frame is in it.
+- **What went wrong has one tone,** `wrong` with `wrongWords`: words in the middle, by themselves,
+  that nobody takes for a field or a button.
 - **All that holds for the pages holds in both looks.** Their browser tests run once more in
   the glass (`playwright.config.ts`).
 

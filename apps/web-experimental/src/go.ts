@@ -1,6 +1,6 @@
 // From page to page without loading: the links, Back and forward, and the title in the tab. What
 // stands at an address, this hears from whoever has the pages.
-import { comeBackHere } from "./app";
+import { SIGN_IN_AT, comeBackHere } from "./app";
 import { Places } from "./places";
 
 /** A page whose code has come. */
@@ -74,7 +74,7 @@ export class Router<Place> {
       window.open(address, "_blank", "noopener");
       return;
     }
-    if (address.pathname === "/auth/login") comeBackHere();
+    if (address.pathname.endsWith(SIGN_IN_AT)) comeBackHere();
     if (!this.way.isOurs(address)) return;
     event.preventDefault();
     void this.arrive(address, true);

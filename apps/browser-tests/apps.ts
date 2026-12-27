@@ -43,7 +43,7 @@ export const APPS: readonly App[] = [
   {
     name: "experimental",
     path: "/experimental",
-    pages: ["/nowhere"],
+    pages: ["/auth/login", "/nowhere"],
     begun: [
       "/",
       // ── quickdraw-game:start ──

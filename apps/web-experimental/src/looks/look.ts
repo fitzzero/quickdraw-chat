@@ -21,37 +21,54 @@ export interface Tones {
   readonly sign: Colors;
   /** What somebody has to hear right now. */
   readonly loud: Off;
+  /** What went wrong, as plain words. Their size is `wrongWords`. */
+  readonly wrong: Colors;
   /** What one can press beside the text, and the one that somebody has chosen. */
   readonly can: Colors;
+}
+/** The same in the look "Quickdraw", where colors can run, and give light. */
+export interface Panes {
+  readonly surface: BoxLook;
+  readonly top: BoxLook;
+  readonly soft: BoxLook;
+  readonly sign: BoxLook;
+  readonly loud: BoxLook;
+  readonly wrong: BoxLook;
+  /** What one mostly presses on a page. */
+  readonly first: BoxLook;
 }
 /** What the frame, or a page, says about its own boxes. */
 export interface Own<D = Drawing> {
   readonly sizes: By<D, Size>;
   readonly bones: (tones: Tones) => By<D, Colors>;
-  /** In the look "Quickdraw", colors can run, and give light. */
-  readonly glass: By<D, BoxLook>;
+  readonly glass: (panes: Panes) => By<D, BoxLook>;
 }
 /** A page with all that it says about its looks. */
 export interface PageLook {
   readonly drawing: Drawing;
-  /** What its page on a desk is called. The one on a phone has the same name and "phone" behind it. */
-  readonly name: string;
+  /**
+   * What its page on a desk is called in the frame. The one on a phone has the same name and "phone"
+   * behind it. A page without the frame has no name here.
+   */
+  readonly name: string | undefined;
   readonly own: Own<unknown>;
 }
 /** A look puts a page on. */
 export type Puts = (page: PageLook) => Skin;
 
-export const lookOf = <D extends Drawing>(drawing: D, name: string, own: Own<D>): PageLook => ({
-  drawing,
-  name,
-  own,
-});
+export const lookOf = <D extends Drawing>(
+  drawing: D,
+  name: string | undefined,
+  own: Own<D>,
+): PageLook => ({ drawing, name, own });
 
 /**
  * Words that count less. Each page can use them, and an app without the game has none that does.
  * @public
  */
 export const small = { size: 13, line: 18 } as const;
+/** What went wrong stands in the middle, and nothing around it looks like a field or a button. */
+export const wrongWords = { middle: true, words: { weight: 600 } } as const;
 
 export const KINDS = {
   screen: { pad: 12, gap: 12 },
@@ -77,7 +94,7 @@ const menu: Size = { pad: 8, gap: 2, round: 18 };
 const pill: Size = { pad: [10, 18], round: 21 };
 const entry: Size = { middle: false, pad: [8, 12], words: { weight: 400 } };
 
-export const FRAME: By<typeof Frame, Size> = {
+const FRAME: By<typeof Frame, Size> = {
   "Frame.Sidebar": { round: 20, pad: 0 },
   "Frame.Sidebar.Head": { pad: [0, 20] },
   "Frame.Sidebar.Head.App": { words: { size: 17, weight: 600, line: 24 } },
@@ -106,13 +123,6 @@ export const FRAME: By<typeof Frame, Size> = {
   "Frame.Lost connection.Reconnecting": pill,
   "Frame.Toast.What happened": pill,
 };
-/** What stands around the boxes of each page, by the name of that page. */
-export const pageOf = (name: string): Readonly<Record<string, Size>> => ({
-  [`${name}.Page`]: { gap: 12 },
-  [`${name}.Page.Main`]: { round: 20, pad: 24, gap: 16 },
-  [`${name} phone.Main`]: { pad: [16, 12] },
-});
-
 export type Looks<L> = Readonly<Record<string, L | undefined>>;
 /** Several looks as one, box by box. The last one counts. */
 export function merged<L extends object>(...all: readonly Looks<L>[]): Record<string, L> {
@@ -124,3 +134,13 @@ export function merged<L extends object>(...all: readonly Looks<L>[]): Record<st
   }
   return one;
 }
+/** What stands around the boxes of a page: the frame, and the room for that page in it. */
+export const aroundOf = (name: string | undefined): Looks<Size> =>
+  name === undefined
+    ? {}
+    : {
+        ...FRAME,
+        [`${name}.Page`]: { gap: 12 },
+        [`${name}.Page.Main`]: { round: 20, pad: 24, gap: 16 },
+        [`${name} phone.Main`]: { pad: [16, 12] },
+      };

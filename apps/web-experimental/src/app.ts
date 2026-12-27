@@ -3,6 +3,7 @@
 import {
   type QuickdrawConnection,
   createQuickdrawConnection,
+  signInUrl,
 } from "@fitzzero/quickdraw-core/client/core";
 import { inTab } from "./storage";
 
@@ -22,14 +23,28 @@ const PATIENCE = { timeout: 8_000, reconnectionDelayMax: 3_000 };
 export const connect = (): QuickdrawConnection =>
   createQuickdrawConnection({ url: API_URL, socketOptions: PATIENCE });
 
-/** Whoever signs in now comes back to this page. The standard app reads it there. */
+/** Where one signs in, in this app as in the standard one. */
+export const SIGN_IN_AT = "/auth/login";
+/** Whoever signs in now comes back to this page. The standard app's `/auth/callback` reads that. */
 export function comeBackHere(): void {
   inTab.set("returnTo", location.pathname + location.search);
 }
-/** To the standard app's sign-in. */
 export function signIn(): void {
   comeBackHere();
-  location.assign("/auth/login");
+  location.assign(HERE + SIGN_IN_AT);
+}
+/**
+ * Where somebody wanted to go when they came to sign in, or else our home page. It's a path of this
+ * site and nothing else, as in `/auth/callback`.
+ */
+export function wanted(): string {
+  const address = inTab.get("returnTo") ?? "";
+  return /^\/(?![/\\\t\n\r])/u.test(address) ? address : HERE;
+}
+/** Signs in with this provider of the server, such as Google, and comes back to where one wanted to go. */
+export function signInWith(provider: string): void {
+  inTab.set("returnTo", wanted());
+  location.assign(signInUrl(provider, { apiUrl: API }));
 }
 
 export function reload(): void {
