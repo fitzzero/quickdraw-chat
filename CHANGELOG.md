@@ -14,8 +14,9 @@ No migration. It's only for an app that kept the experimental one.
 
 ### Changed
 
-- **Where one's name will stand there's a gray place at first,** and no "Connecting...". So nothing
-  moves when it comes.
+- **Where one's name will stand there's a gray place at first,** and no "Connecting...". On a desk the
+  menu also keeps the places of one's chats, because the device remembers how many there were. So
+  nothing moves when they come.
 - **A page has the title of its own in the browser's tab from the beginning,** and a page that is read
   without any script has its words.
 

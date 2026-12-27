@@ -73,14 +73,17 @@ standard one in `apps/web`. Both have the same server, session and live data.
   (`written.ts`, and `scripts/written.ts`): what its own screen shows as long as nobody is known and
   nothing has come (`first.ts`), for each width of the window (`windows.ts`), by day and at night.
   Nobody keeps a second page for that. Then the script takes over what stands there and writes
-  nothing anew (`stage.ts`). So a page's first state is what most people see of it on a slow phone,
-  and whatever would blink a moment later doesn't belong there: where "Sign in" or a name will be,
-  there's a gray place, as high as that.
+  nothing anew (`stage.ts`), if both are from the same build. So a page's first state is what most
+  people see of it on a slow phone, and whatever would blink or move a moment later doesn't belong
+  there: where "Sign in" or a name will be, there's a gray place, as high as that.
 - **What the build can't know, a few lines in the HTML do** (`scripts/written.ts`): which window this
   is, the address of this very chat, which look and ink somebody has chosen, and how far somebody had
   scrolled who comes back. The page for a phone stands in there, and those for wider windows in a
   `<noscript>` each, so nobody finds anything twice. Every other look has style sheets in files of its
   own (`first/`). And what somebody has typed or pressed before the script came isn't lost.
+- **What the device remembers for the first picture is no secret** (`awaited.ts`): how many chats stood
+  in the menu. No name, no title and no id, because the next person here would see that before the
+  server has said who they are.
 - **`first-here.spec.ts` compares the picture of a page before its script with the one after it,** and
   `scripts/served.ts` what a server sends: each address its own HTML, which asks for its scripts at
   once and has at most 20 KB. Only what has no page of its own gets `pages.html`, which is empty:
