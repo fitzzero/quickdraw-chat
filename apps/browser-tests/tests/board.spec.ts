@@ -259,6 +259,70 @@ test("somebody is let in by name, and their page opens and closes by itself", as
   await hasInTheMiddle(host, "Home");
 });
 
+test("whoever has only the address knocks, and hears nothing until somebody lets them in", async ({
+  open,
+  rows,
+}) => {
+  const address = `/board/${await rows.board("Shop", {})}`;
+  const [host, guest] = [await open("admin", address), await open("user", address)];
+  const atDoor = host.getByRole("list", { name: "At the door" });
+  const waits = guest.getByText("Whoever can let you in sees that you're here");
+  await expect(guest.getByText(CLOSED)).toBeVisible();
+  await guest.getByRole("button", { name: "Knock" }).click();
+  await expect(waits).toBeVisible();
+  await expect(atDoor.getByText("Demo User would like to come in")).toBeVisible();
+
+  // whoever has just copied the address in the panel sees it there, too
+  await host.getByRole("button", { name: "Share" }).click();
+  const panel = host.getByRole("dialog", { name: "Share" });
+  await expect(panel.getByRole("listitem")).toHaveCount(1);
+  await atDoor.getByRole("button", { name: "Only look" }).click();
+  await expect(guest.getByText("Only to look at")).toBeVisible();
+  await expect(atDoor.getByRole("listitem")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Only looks" })).toBeVisible();
+
+  await panel.getByRole("button", { name: "Take Demo User off this board" }).click();
+  await guest.getByRole("button", { name: "Knock" }).click();
+  await atDoor.getByRole("button", { name: "No" }).click();
+  await expect(atDoor.getByRole("listitem")).toHaveCount(0);
+  await expect(waits).toBeVisible();
+  await expect(panel.getByRole("listitem")).toHaveCount(1);
+});
+
+test("of many at the door one sees three, and how many more there are", async ({ open, rows }) => {
+  const address = `/board/${await rows.board("Shop", {})}`;
+  const host = await open("admin", address);
+  for (const name of ["Ann", "Bea", "Cem", "Dora", "Emil"]) {
+    const guest = await open({ id: await rows.user(name) }, address);
+    await guest.getByRole("button", { name: "Knock" }).click();
+    await expect(guest.getByText("Whoever can let you in")).toBeVisible();
+  }
+  const atDoor = host.getByRole("list", { name: "At the door" });
+  const cards = atDoor.getByText(/ would like to come in$/);
+  await expect(cards).toHaveText([/^Ann/, /^Bea/, /^Cem/]);
+  await expect(atDoor.getByText("And 2 more")).toBeVisible();
+  const ann = atDoor.getByRole("listitem", { name: "Ann" });
+  await ann.getByRole("button", { name: "No" }).click();
+  await expect(cards).toHaveText([/^Bea/, /^Cem/, /^Dora/]);
+  await expect(atDoor.getByText("And 1 more")).toBeVisible();
+});
+
+test("nobody learns whether there's a board at an address", async ({ open, rows }) => {
+  const [real, none] = [
+    await open("user", `/board/${await rows.board("Shop", {})}`),
+    await open("user", "/board/cmy000000000000000000000"),
+  ];
+  const sees = async (page: Page) => {
+    const main = page.getByRole("main");
+    await expect(page.getByText(CLOSED)).toBeVisible();
+    const before = [await page.title(), await main.innerText()];
+    await page.getByRole("button", { name: "Knock" }).click();
+    await expect(page.getByText("Whoever can let you in")).toBeVisible();
+    return [...before, await page.title(), await main.innerText()];
+  };
+  expect(await sees(real)).toEqual(await sees(none));
+});
+
 test("a key for an agent on another machine: made once, used, and taken back", async ({
   api,
   open,

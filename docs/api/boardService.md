@@ -487,6 +487,47 @@ Input:
 
 Output: `{ userId: string; level: "Public" | "Read" | "Moderate" | "Admin" }[]`.
 
+### `knock`
+
+Knocks at the door of a board that isn't shared with the caller, over a socket. Whoever may share the board and is there sees who it is, for five minutes or until the caller's page goes. The answer is always the same, whether there is such a board or not, and whether somebody has said no. A person can knock five times a minute (RATE_LIMITED).
+
+A mutation.
+
+- MCP tool (default name): `boardService_knock`
+- Callable by: `user`
+
+Access: `"authenticated"`: any signed-in caller.
+
+`rowless`: every caller the form admits may reach any row its input names, on purpose.
+
+Input:
+
+| Field | Type     | Notes               |
+| ----- | -------- | ------------------- |
+| `id`  | `string` | 1 to 100 characters |
+
+Output: `{}`.
+
+### `turnAway`
+
+Says no to somebody who is at the door of a board. Nobody tells them, and nobody hears them knock at this board for the next hour. To let them in, share the board with them.
+
+A mutation.
+
+- MCP tool (default name): `boardService_turnAway`
+- Callable by: `user`
+
+Access: `{ entry: "Admin" }`: Admin or more on the row `input.id` names.
+
+Input:
+
+| Field    | Type     | Notes                |
+| -------- | -------- | -------------------- |
+| `id`     | `string` | at least 1 character |
+| `userId` | `string` | at least 1 character |
+
+Output: `{}`.
+
 ### `adminList`
 
 Lists every row for a service administrator, a page at a time (page numbers from 1, at most 100 rows a page), filtered and sorted by the declared fields.
@@ -653,6 +694,19 @@ What the hands at a board do, the subscriber's own among them. It begins with wh
 | Volatile | yes                                                                                          |
 | Access   | `{ entry: "Read" }`                                                                          |
 | Checked  | in development only (`validate: "development"`)                                              |
+
+### `knocks`
+
+Who is at the door of a board right now, for whoever may let them in: a person, not an agent. Each item has all of them, the first one first.
+
+| Option   | Value                                                        |
+| -------- | ------------------------------------------------------------ |
+| Item     | `{ people: { id: string; name: string; isAgent?: true }[] }` |
+| Scope    | one feed per `id`                                            |
+| Seed     | computed by the service when a socket subscribes             |
+| Volatile | no                                                           |
+| Access   | `{ entry: "Admin" }`                                         |
+| Checked  | always                                                       |
 
 ## Channels
 

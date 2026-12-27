@@ -96,7 +96,12 @@ A board is a drawing that people and agents change together. Its pages are in
   could find out who has an account. Sharing only adds people, and `setLevel` changes them.
 - **A closed door says the same everywhere** (`door.ts`): that the board isn't shared, or
   that there's none. It opens by itself with the event `level`. After every new connection
-  it asks once, because it may have missed that.
+  it asks once, because it may have missed that, and knocks again if it had.
+- **Whoever knocks is kept by the board's id alone,** in the server's memory (`doors.ts`),
+  and nothing looks whether there is such a board. So the answer and its time are the same
+  for every address, without anybody taking care of it. And each person at a door has an
+  app room of their own, because quickdraw tells whoever joins a room who else is in it:
+  strangers would learn of each other.
 - **Once the session has ended, nothing of a board stays on the page,** not even hidden:
   not the drawing, not its title in the browser's tab, no panel. When another person has
   signed in meanwhile, the page loads anew, or what the first one drew without a connection

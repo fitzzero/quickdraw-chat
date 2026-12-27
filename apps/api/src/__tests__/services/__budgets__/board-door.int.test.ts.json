@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "budgets": {
+    "a knock at a board": {
+      "statements": 1,
+      "bytes": 144,
+      "calls": [
+        {
+          "call": "boardService.knock",
+          "statements": 1,
+          "bytes": 22
+        }
+      ]
+    },
+    "a knock where there's no board": {
+      "statements": 1,
+      "bytes": 144,
+      "calls": [
+        {
+          "call": "boardService.knock",
+          "statements": 1,
+          "bytes": 22
+        }
+      ]
+    }
+  }
+}

@@ -74,6 +74,11 @@ closed) is the linked `quickdraw-access.md`.
   until its row in `sessions` goes: its person takes it back, or signs out all
   devices. That also ends the call that it's in. A person has five at most,
   and nobody sees one a second time.
+- **The door of a board** (`services/board/doors.ts`): anybody who is signed in can knock
+  at any address, five times a minute. They never hear whether there's a board, whether
+  somebody is there, or that somebody has said no. After a no, nobody hears them there for
+  an hour. Only a person with Admin on the board hears who knocks, and one door has room
+  for 20. It's all in memory, so nobody finds a list of who wanted to see what.
   <!-- ── quickdraw-experimental:end ── -->
   <!-- ── quickdraw-game:start ── -->
 - **Party worlds** (host mode): `joinParty` admits a signed-in user who

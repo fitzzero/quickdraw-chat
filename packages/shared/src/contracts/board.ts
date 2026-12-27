@@ -51,6 +51,9 @@ const whoSchema = z.object({
   isAgent: z.literal(true).optional(),
 }) satisfies z.ZodType<Who>;
 
+/** How long somebody is at the door of a board after they have knocked, in milliseconds. */
+export const KNOCK_LASTS = 5 * 60_000;
+
 /** What the name of an agent begins with among the pages at a board. */
 export const AGENT = "agent:";
 
@@ -243,6 +246,18 @@ export const boardContract = defineContract("boardService", {
           "Shares a board, as `share` does, with whoever has this name. Capital letters make no difference, unless two people differ in nothing else. An email address finds nobody.",
       },
     }),
+    knock: mutation({
+      input: z.object({ id: z.string().min(1).max(100) }),
+      output: z.object({}),
+      describe:
+        "Knocks at the door of a board that isn't shared with the caller, over a socket. Whoever may share the board and is there sees who it is, for five minutes or until the caller's page goes. The answer is always the same, whether there is such a board or not, and whether somebody has said no. A person can knock five times a minute (RATE_LIMITED).",
+    }),
+    turnAway: mutation({
+      input: z.object({ id: z.string().min(1), userId: z.string().min(1) }),
+      output: z.object({}),
+      describe:
+        "Says no to somebody who is at the door of a board. Nobody tells them, and nobody hears them knock at this board for the next hour. To let them in, share the board with them.",
+    }),
     // The admin screens: every board, for holders of a service-wide Admin
     // grant, who may change its title and delete it. No adminCreate: a board
     // needs an owner, which no admin edit writes
@@ -277,6 +292,13 @@ export const boardContract = defineContract("boardService", {
       scope: "id",
       volatile: true,
       access: { entry: "Read" },
+    },
+    knocks: {
+      describe:
+        "Who is at the door of a board right now, for whoever may let them in: a person, not an agent. Each item has all of them, the first one first.",
+      item: z.object({ people: z.array(whoSchema) }),
+      scope: "id",
+      access: { entry: "Admin" },
     },
   },
   events: {

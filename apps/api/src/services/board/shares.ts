@@ -44,7 +44,7 @@ const kit = sharing.handlers(boardContract, {
     return id ?? null;
   },
   onChange: async ({ kind, id, userId, before, after }, ctx) => {
-    // Somebody may type the name of an admin. That lowers nobody
+    // Two people answer the same knock, or somebody types the name of an admin. That lowers nobody
     if (kind === "share" && before !== null) {
       throw new QuickdrawError("CONFLICT", "They are on this board already");
     }
@@ -55,6 +55,7 @@ const kit = sharing.handlers(boardContract, {
       afterwards.set(ctx, () => {
         // Whoever is at the closed door comes in when they hear this
         qd.rooms.emitToUser(userId, boardContract, "level", { id, canDraw });
+        boards().doors.leave(id, userId);
       });
       return;
     }

@@ -7,8 +7,10 @@ import {
   type QuickdrawConnection,
   callData,
   holdEntity,
+  holdStream,
   liveStoreOf,
 } from "@fitzzero/quickdraw-core/client/core";
+import type { Who } from "@fitzzero/quickdraw-ui/board";
 import { boardContract } from "@project/shared";
 import { People } from "./people";
 
@@ -103,7 +105,42 @@ export class Shares {
     await this.call("unshare", { userId: id });
   }
 
-  private async call(method: "shareByName" | "setLevel" | "unshare", input: object): Promise<void> {
+  /**
+   * `show` hears who is at the door, now and whenever that changes: nobody, as long as
+   * there's no connection over which one could let them in. Answers with how to stop.
+   */
+  public atDoor(show: (people: readonly Who[]) => void): () => void {
+    const end = this.connection.subscribe(() => {
+      if (this.connection.getState().status !== "connected") show([]);
+    });
+    const feed = holdStream(
+      liveStoreOf(this.connection),
+      { contract: boardContract, stream: "knocks", scope: this.board, max: 1 },
+      ({ items, error }) => {
+        show(error === null ? (items.at(-1)?.people ?? []) : []);
+      },
+    );
+    return () => {
+      end();
+      feed.release();
+      show([]);
+    };
+  }
+
+  /** Somebody at the door comes in. */
+  public async letIn(id: string, may: May): Promise<void> {
+    await this.call("share", { userId: id, level: LEVELS[may] });
+  }
+
+  /** They stay outside, and nobody tells them. */
+  public async turnAway(id: string): Promise<void> {
+    await this.call("turnAway", { userId: id });
+  }
+
+  private async call(
+    method: "share" | "shareByName" | "setLevel" | "turnAway" | "unshare",
+    input: object,
+  ): Promise<void> {
     const service = boardContract.name;
     const all = { id: this.board, ...input };
     await callData(this.connection, { service, method, kind: "mutation", input: all });

@@ -6,10 +6,12 @@
 
 import { setTimeout as pause } from "node:timers/promises";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import type { AppPrincipal } from "../../quickdraw.js";
+import { boardContract, KNOCK_LASTS } from "@project/shared";
+import { type AppPrincipal, qd } from "../../quickdraw.js";
+import { Doors, type DoorTimes } from "./doors.js";
 import { type Db, OpenBoard, readBoard, type Times } from "./open-board.js";
 
-const TIMES: Times = {
+const TIMES: Times & DoorTimes = {
   rest: 1_000,
   latest: 5_000,
   open: 10 * 60_000,
@@ -18,11 +20,17 @@ const TIMES: Times = {
   still: 30_000,
   // less than the 100 seconds after which Cloudflare cuts a call, and than the time limit of `wait`
   wait: 50_000,
+  knock: KNOCK_LASTS,
+  refused: 60 * 60_000,
 };
 /** How many times longer somebody waits than their last stroke kept the server busy. */
 const WAITS = 10;
 
+const knocks = qd.stream(boardContract, "knocks");
+
 class Boards {
+  /** Who would like to come in. */
+  public readonly doors: Doors;
   private readonly open = new Map<string, OpenBoard>();
   private readonly opening = new Map<string, Promise<OpenBoard>>();
   /** Until when somebody waits. */
@@ -32,9 +40,13 @@ class Boards {
 
   constructor(
     private readonly db: Db,
-    private readonly times: Times,
+    private readonly times: Times & DoorTimes,
   ) {
+    this.doors = new Doors(times, (id, people) => {
+      knocks.push(id, { people });
+    });
     this.sweep = setInterval(() => {
+      this.doors.sweep();
       for (const [id, board] of this.open) if (board.isOver()) this.open.delete(id);
       const now = performance.now();
       for (const [who, until] of this.waiting) if (until < now) this.waiting.delete(who);
@@ -129,7 +141,7 @@ let current: Boards | undefined;
  * and the service uses those that were made last. So a server that starts again
  * in the same process, as in the tests, finds its boards in the database only.
  */
-export function createBoards(db: Db, times: Partial<Times> = {}): Boards {
+export function createBoards(db: Db, times: Partial<Times & DoorTimes> = {}): Boards {
   current = new Boards(db, { ...TIMES, ...times });
   return current;
 }
