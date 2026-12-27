@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <!-- The bar of a phone's browser, in the color of the page (src/looks/kept.ts) -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcfbf8" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121316" />
+    <title>Quickdraw, experimental</title>
+    <!-- The look that somebody has chosen (src/looks/kept.ts), before anything is there to see -->
+    <script>
+      try {
+        const look = localStorage.getItem("quickdraw-look");
+        document.documentElement.classList.toggle("glass", look === "quickdraw");
+      } catch {}
+    </script>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/experimental/pages.css" />
+    <script type="module" src="/experimental/pages.js"></script>
+  </head>
+  <body>
+    <!-- Until the script has come, which draws the page -->
+    <div id="page"><p>Connecting…</p></div>
+  </body>
+</html>

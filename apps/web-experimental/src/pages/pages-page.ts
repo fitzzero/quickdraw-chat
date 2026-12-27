@@ -1,0 +1,144 @@
+// All pages of the app that quickdraw-ui draws in the frame, below /experimental. One HTML and one
+// line to the server for all of them. The code of each comes when somebody goes there.
+import { watch } from "@fitzzero/quickdraw-ui/checks";
+import type { Screen } from "@fitzzero/quickdraw-ui/engine";
+import { type Place, type Playing, play } from "@fitzzero/quickdraw-ui/web";
+import { HERE, connect, find } from "../app";
+import { Router } from "../go";
+import { keptInk } from "../ink";
+import { type LookName, keepLook, keptLook, loadLook, surround } from "../looks/kept";
+import type { PageLook, Puts } from "../looks/look";
+import { type Page, pageAt } from "./addresses";
+import { Frame } from "./frame";
+
+/** scripts/build.ts writes these in here: the standard app's addresses, and whether `bun run dev` made this. */
+declare const ADDRESSES: readonly string[];
+declare const WATCHING: boolean;
+/** It writes this one into the HTML. */
+declare function comeAgain(): Promise<void>;
+
+const connection = connect();
+const frame = new Frame(connection);
+const ink = keptInk();
+
+const phone = matchMedia("(max-width: 899.95px)");
+const measure = (): void => {
+  frame.set({ isPhone: phone.matches });
+};
+phone.addEventListener("change", measure);
+measure();
+
+const checks = WATCHING
+  ? watch((what) => {
+      // oxlint-disable-next-line no-console -- where a developer looks
+      console.warn(what);
+    })
+  : undefined;
+const root = find("#page", HTMLElement);
+let playing: Playing | undefined;
+/** What the page that is there says about its looks, and the look that it wears. */
+let [page, worn]: [PageLook | undefined, LookName] = [undefined, keptLook()];
+/** Its file may still be on its way. */
+let look: Promise<Puts> = loadLook(worn, ink);
+surround(worn, ink);
+frame.set({ look: worn });
+
+/** How a page comes: in which look, and where somebody was on it when they went on. */
+interface Coming {
+  readonly puts: Puts;
+  readonly at: Place | undefined;
+}
+function show<S extends object>(screen: Screen<S>, own: PageLook, { puts, at }: Coming): void {
+  const skin = puts(own);
+  page = own;
+  if (playing === undefined) {
+    root.replaceChildren();
+    playing = play(root, screen, { skin, checks });
+    // Somebody has loaded the page again, or comes back to it from the home page
+    if (at !== undefined) playing.show(screen, { at });
+  } else {
+    playing.show(screen, { skin, at: at ?? "start" });
+  }
+}
+/** Puts another look on the page that is there, and on each one after it. */
+async function wear(chosen: LookName): Promise<void> {
+  worn = chosen;
+  keepLook(chosen);
+  look = loadLook(chosen, ink);
+  const puts = await look;
+  if (worn !== chosen) return;
+  surround(chosen, ink);
+  if (page) playing?.wear(puts(page));
+}
+
+/** The address as the standard app has it. */
+const pathOf = ({ pathname }: URL): string =>
+  pathname
+    .slice(HERE.length)
+    .replace(/^\/+/, "/")
+    .replace(/(?<=.)\/$/, "") || "/";
+/** These have an HTML of their own, and what has a dot in its name is a file. */
+const isElsewhere = (path: string): boolean => /^\/(?:$|(?:board|lab)(?:\/|$))|\./.test(path);
+/**
+ * One of its files hasn't come: all browsers say something about an import then. Whatever else goes
+ * wrong is a mistake in the page, and loading it again doesn't help.
+ */
+function whenMissing(error: unknown): undefined {
+  if (error instanceof TypeError && /import/iu.test(error.message)) return undefined;
+  if (playing === undefined) find("#page > p", HTMLElement).textContent = "This page didn't start.";
+  throw error;
+}
+
+/** What somebody has opened. It keeps what was there last for when they come back. */
+const opened = new Map<string, (coming: Coming) => void>();
+async function open({ load }: Page): Promise<(coming: Coming) => void> {
+  const { look: own, open: begin } = await load();
+  const shows = begin({ connection, frame });
+  return (coming) => {
+    shows((screen) => {
+      show(screen, own, coming);
+    });
+  };
+}
+
+const router = new Router<Place>({
+  isOurs: (address) => address.pathname.startsWith(`${HERE}/`) && !isElsewhere(pathOf(address)),
+  load: async (address) => {
+    const path = pathOf(address);
+    const next = pageAt(path, ADDRESSES);
+    const both = await Promise.all([opened.get(path) ?? open(next), look]).catch(whenMissing);
+    if (both === undefined) return undefined;
+    const [draw, puts] = both;
+    opened.set(path, draw);
+    return {
+      title: next.title,
+      show: (at) => {
+        frame.set({ path, open: null });
+        draw({ puts, at });
+      },
+    };
+  },
+  place: () => playing?.place(),
+  waits: (isWaiting) => {
+    frame.set({ isWaiting });
+  },
+  comeAgain: () => {
+    void comeAgain();
+  },
+});
+router.start();
+frame.follow(({ look: chosen }) => {
+  // Its file is gone after a deploy. The page that is loaded anew has the look
+  if (chosen !== worn) {
+    wear(chosen).catch(() => {
+      router.anew();
+    });
+  }
+});
+// Whatever is there belongs to whoever was signed in, so somebody else begins anew
+let known: string | null | undefined;
+connection.onHello(({ userId }) => {
+  if (known !== undefined && known !== userId) location.reload();
+  known = userId;
+});
+connection.open();

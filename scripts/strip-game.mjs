@@ -72,6 +72,15 @@ const DELETE_PATHS = [
   "docs/game-renderer.md",
   ".claude/skills/netcode-rd",
   ".claude/rules/game-patterns.md",
+  // ── quickdraw-experimental:start ──
+  "apps/web-experimental/src/pages/scores.ts",
+  "apps/web-experimental/src/pages/scores-drawing.ts",
+  "apps/web-experimental/src/pages/scores-look.ts",
+  "apps/web-experimental/src/pages/scores-screen.ts",
+  // the best runs are the only query that somebody watches
+  "apps/web-experimental/src/watched.ts",
+  "apps/web-experimental/src/watched.int.test.ts",
+  // ── quickdraw-experimental:end ──
   "docs/api/gameService.md",
   "docs/api/definitionService.md",
 ];

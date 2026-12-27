@@ -21,8 +21,8 @@ export default drawing({
       there: {
         Board: row.many({
           Open: link.column.rest({
-            Name: text,
-            About: text,
+            Name: text("The lamp shop").example,
+            About: text("With Ada and Ben, an hour ago").example,
           }),
           More: button.row.wide(44).to("Goodbye", "opens")({
             Dots: text("⋯").at("middle"),
@@ -54,10 +54,10 @@ export default drawing({
       Wrong: text("It wasn't made. Try again.").onlyIn("wrong"),
     }),
     Goodbye: column.wide(300).over("Boards").at("middle")({
-      Question: title,
+      Question: title("Delete “The lamp shop”?").example,
       Forever: text("Nobody can bring it back.").onlyIn("mine"),
-      Others: text.onlyIn("with others"),
-      Owner: text.onlyIn("somebody else's"),
+      Others: text("Ada and Ben lose it, too.").example.onlyIn("with others"),
+      Owner: text("Ada can let you in again.").example.onlyIn("somebody else's"),
       Delete: button("Delete").onlyIn("mine"),
       Keep: button("Keep it").onlyIn("mine"),
       Leave: button("Leave").onlyIn("somebody else's"),

@@ -1,0 +1,101 @@
+// The look "Bones": the chosen ink without the names of the boxes, and with few lines. The sidebar and
+// the bar are quiet surfaces, and what one can press only shows itself under the hand.
+import {
+  type Colors,
+  type Ink,
+  type Look,
+  type Shades,
+  type Skin,
+  inked,
+  withoutNames,
+} from "@fitzzero/quickdraw-ui/skin";
+import {
+  FRAME,
+  KINDS,
+  type Looks,
+  MANY,
+  OVER,
+  type Own,
+  type Puts,
+  type Tones,
+  merged,
+  pageOf,
+} from "./look";
+import type Frame from "../pages/frame-drawing";
+
+const NONE = 0;
+/** The same color, but one sees less than half of it. */
+const pale = (color: number): number => ((color & 0xffffff00) | 0x60) >>> 0;
+
+function tonesOf({ depths, line, names, ink, press, on, top }: Shades): Tones {
+  const sign = { fill: pale(line) };
+  const here = { ...sign, edge: NONE, ink };
+  return {
+    surface: { fill: depths[1] ?? NONE },
+    top: { fill: top.fill },
+    quiet: { ink: names },
+    sign,
+    loud: { fill: on.fill, edge: NONE, ink: on.ink },
+    can: { fill: NONE, edge: NONE, ink: press.ink, pressed: press.pressed, on: here },
+  };
+}
+
+const frame: Own<typeof Frame>["bones"] = ({ surface, top, quiet, sign, loud, can }) => ({
+  "Frame.Sidebar": surface,
+  "Frame.Sidebar.Menu.Chats.Head.Fold": can,
+  "Frame.Sidebar.User.Me": can,
+  "Frame.Sidebar.User.Me.Face": sign,
+  "Frame.Sidebar.User.Me.Called.Email": quiet,
+  "Frame.Sidebar.User.Wait": quiet,
+  "Frame.Sidebar.User.Slow": quiet,
+  "Frame.Page.Bar": surface,
+  "Frame.Page.Bar.Where.Here": can,
+  "Frame.Page.Bar.Looks": sign,
+  "Frame.Page.Bar.Looks.Look": { ...can, on: loud },
+  "Frame phone.Bar": surface,
+  "Frame phone.Bar.Open": can,
+  "Frame phone.Bar.Where.Here": can,
+  "Frame.User menu.About me": top,
+  "Frame.User menu.About me.Sign Out": can,
+  "Frame.Page menu.Pages": top,
+  "Frame.Lost connection.Reconnecting": loud,
+  "Frame.Toast.What happened": loud,
+});
+/** Where an edge is all that says so. */
+const LINES: Readonly<Record<string, Look>> = {
+  "Frame.User menu.About me": { line: 1 },
+  "Frame.Page menu.Pages": { line: 1 },
+};
+
+export const bones =
+  (ink: Ink): Puts =>
+  ({ name, own }) => {
+    const { dark, ...light } = withoutNames(inked(ink));
+    const colorsBy = (shades: Shades): Looks<Colors> => {
+      const tones = tonesOf(shades);
+      return { ...frame(tones), ...own.bones(tones) };
+    };
+    // What holds others only puts them in order, unless a line here says that it's a surface
+    const kindsBy = ({ kinds }: Pick<Skin, "kinds">, shades: Shades): Looks<Look> => ({
+      ...kinds,
+      ...{ row: { fill: NONE }, column: { fill: NONE } },
+      link: { ...kinds.link, ...tonesOf(shades).can },
+    });
+    return {
+      ...light,
+      kinds: merged(kindsBy(light, ink.day), KINDS),
+      many: { ...light.many, ...MANY },
+      // The bar is a low row, too, and says itself how much room there is in it
+      low: {},
+      over: { ...light.over, ...OVER },
+      boxes: merged<Look>(FRAME, pageOf(name), own.sizes, LINES, colorsBy(ink.day)),
+      ...(dark && {
+        dark: {
+          ...dark,
+          kinds: merged(kindsBy(dark, ink.night)),
+          over: { ...dark.over, fill: NONE },
+          boxes: merged(colorsBy(ink.night)),
+        },
+      }),
+    };
+  };

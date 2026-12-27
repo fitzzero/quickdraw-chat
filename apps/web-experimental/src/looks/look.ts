@@ -1,0 +1,126 @@
+// What all looks have in common: how large everything is, how much room there is in it, and how
+// round its corners are. A look only adds colors and light. So nothing moves when somebody takes
+// another one, and a page says each of these once.
+import type { Address, Drawing } from "@fitzzero/quickdraw-ui/draw";
+import type { BoxLook } from "@fitzzero/quickdraw-ui/flesh";
+import type { Colors, Look, Off, Skin } from "@fitzzero/quickdraw-ui/skin";
+import type Frame from "../pages/frame-drawing";
+
+type Size = Pick<Look, "pad" | "gap" | "round" | "wide" | "high" | "middle" | "words">;
+/** By the addresses of boxes, and the compiler knows them. */
+type By<D, L> = { readonly [address in Address<D>]?: L };
+
+/** The few colors of the bones, out of an ink by day or at night. */
+export interface Tones {
+  /** What stands out from the ground. */
+  readonly surface: Colors;
+  /** What opens over a page. */
+  readonly top: Colors;
+  readonly quiet: Colors;
+  /** The circle with the first letter of a name, and other small signs. */
+  readonly sign: Colors;
+  /** What somebody has to hear right now. */
+  readonly loud: Off;
+  /** What one can press beside the text, and the one that somebody has chosen. */
+  readonly can: Colors;
+}
+/** What the frame, or a page, says about its own boxes. */
+export interface Own<D = Drawing> {
+  readonly sizes: By<D, Size>;
+  readonly bones: (tones: Tones) => By<D, Colors>;
+  /** In the look "Quickdraw", colors can run, and give light. */
+  readonly glass: By<D, BoxLook>;
+}
+/** A page with all that it says about its looks. */
+export interface PageLook {
+  readonly drawing: Drawing;
+  /** What its page on a desk is called. The one on a phone has the same name and "phone" behind it. */
+  readonly name: string;
+  readonly own: Own<unknown>;
+}
+/** A look puts a page on. */
+export type Puts = (page: PageLook) => Skin;
+
+export const lookOf = <D extends Drawing>(drawing: D, name: string, own: Own<D>): PageLook => ({
+  drawing,
+  name,
+  own,
+});
+
+/**
+ * Words that count less. Each page can use them, and an app without the game has none that does.
+ * @public
+ */
+export const small = { size: 13, line: 18 } as const;
+
+export const KINDS = {
+  screen: { pad: 12, gap: 12 },
+  row: { pad: 0, gap: 12, line: 0 },
+  column: { pad: 0, gap: 0, line: 0 },
+  box: { round: 10, line: 0 },
+  title: { words: { size: 20, weight: 700, line: 28 } },
+  text: {},
+  picture: { wide: 28, high: 28, round: 8 },
+  button: {
+    ...{ pad: [8, 16], wide: 44, high: 44, round: 12, middle: true },
+    words: { weight: 600 },
+  },
+  link: { pad: [8, 12], high: 44, round: 12, line: 0 },
+  field: { pad: [0, 14], high: 48, round: 12, words: { size: 16 } },
+} as const satisfies Skin["kinds"];
+/** One of many. */
+export const MANY = { pad: [6, 12], round: 12 } as const;
+/** What opens over a page stands a little away from its edge. */
+export const OVER = { pad: 12, gap: 0, line: 0, fill: 0 } as const;
+
+const menu: Size = { pad: 8, gap: 2, round: 18 };
+const pill: Size = { pad: [10, 18], round: 21 };
+const entry: Size = { middle: false, pad: [8, 12], words: { weight: 400 } };
+
+export const FRAME: By<typeof Frame, Size> = {
+  "Frame.Sidebar": { round: 20, pad: 0 },
+  "Frame.Sidebar.Head": { pad: [0, 20] },
+  "Frame.Sidebar.Head.App": { words: { size: 17, weight: 600, line: 24 } },
+  "Frame.Sidebar.Menu": { pad: [4, 12], gap: 2 },
+  "Frame.Sidebar.Menu.Chats": { gap: 2 },
+  "Frame.Sidebar.Menu.Chats.Head": { gap: 0 },
+  "Frame.Sidebar.Menu.Chats.Latest": { pad: [0, 12], gap: 2 },
+  "Frame.Sidebar.User": { pad: 12 },
+  "Frame.Sidebar.User.Me": { pad: [8, 12], round: 14 },
+  "Frame.Sidebar.User.Me.Face": { round: 18 },
+  "Frame.Sidebar.User.Me.Face.Letter": { words: { weight: 600 } },
+  "Frame.Sidebar.User.Me.Called.Name": { words: { weight: 600, line: 20 } },
+  "Frame.Sidebar.User.Me.Called.Email": { words: small },
+  "Frame.Page.Bar.Looks": { pad: 3, gap: 2, round: 25 },
+  "Frame.Page.Bar.Looks.Look": { pad: [8, 16], round: 22, words: { size: 14, weight: 600 } },
+  "Frame.Page": { gap: 12 },
+  "Frame.Page.Bar": { round: 20, pad: [0, 12], gap: 4 },
+  "Frame.Page.Bar.Where.Here": { gap: 8 },
+  "Frame.Page.Bar.Where.Here.Title": { words: { weight: 600 } },
+  "Frame phone.Bar": { round: 20, pad: [0, 8], gap: 8 },
+  "Frame phone.Bar.Where.Here": { gap: 8 },
+  "Frame phone.Bar.Where.Here.Title": { words: { weight: 600 } },
+  "Frame.User menu.About me": menu,
+  "Frame.User menu.About me.Sign Out": entry,
+  "Frame.Page menu.Pages": menu,
+  "Frame.Lost connection.Reconnecting": pill,
+  "Frame.Toast.What happened": pill,
+};
+/** What stands around the boxes of each page, by the name of that page. */
+export const pageOf = (name: string): Readonly<Record<string, Size>> => ({
+  [`${name}.Page`]: { gap: 12 },
+  [`${name}.Page.Main`]: { round: 20, pad: 24, gap: 16 },
+  [`${name} phone.Main`]: { pad: [16, 12] },
+});
+
+export type Looks<L> = Readonly<Record<string, L | undefined>>;
+/** Several looks as one, box by box. The last one counts. */
+export function merged<L extends object>(...all: readonly Looks<L>[]): Record<string, L> {
+  const one: Record<string, L> = {};
+  for (const looks of all) {
+    for (const [name, look] of Object.entries(looks)) {
+      if (look !== undefined) one[name] = { ...one[name], ...look };
+    }
+  }
+  return one;
+}

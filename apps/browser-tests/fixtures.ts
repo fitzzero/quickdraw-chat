@@ -34,6 +34,10 @@ export type Person = (typeof PEOPLE)[number];
 type Demo = Awaited<ReturnType<BrowserServer["reset"]>>;
 
 export interface ProjectOptions {
+  // ── quickdraw-experimental:start ──
+  /** The look that the experimental app's pages wear from the beginning. */
+  look: "bones" | "quickdraw";
+  // ── quickdraw-experimental:end ──
   /** The app under test (playwright.config.ts). */
   app: App;
 }
@@ -53,16 +57,23 @@ interface Rows {
   board(title: string, others: Partial<Record<Person, AccessLevel>>): Promise<string>;
   // ── quickdraw-experimental:end ──
   // ── quickdraw-game:start ──
-  /** Best runs in the server's world. */
-  scores(runs: Partial<Record<Person, number>>): Promise<void>;
+  /** Best runs in the server's world, and of so many runners besides. The first of those has run the farthest. */
+  scores(runs: Partial<Record<Person, number>>, runners?: number): Promise<void>;
   // ── quickdraw-game:end ──
 }
 
 interface EachTest {
   demo: Demo;
   rows: Rows;
-  /** Opens a page of the app in a browser window of its own, for one of the demo's people, any user's id, or a visitor (`null`). */
-  open: (who: Person | { readonly id: string } | null, path: string) => Promise<Page>;
+  /**
+   * Opens a page of the app in a browser window of its own, for one of the demo's people, any user's id, or a visitor
+   * (`null`). A page that logs an error fails its test, unless that's what it has to do: `hasToLog` are its words.
+   */
+  open: (
+    who: Person | { readonly id: string } | null,
+    path: string,
+    hasToLog?: string,
+  ) => Promise<Page>;
 }
 interface EachWorker {
   api: BrowserServer;
@@ -78,6 +89,14 @@ const NETWORK_LOG =
 
 export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
   app: [STANDARD, { option: true }],
+  // ── quickdraw-experimental:start ──
+  look: ["bones", { option: true }],
+  // Playwright's own: what the browser has kept of an earlier visit
+  storageState: async ({ look }, use) => {
+    const localStorage = [{ name: "quickdraw-look", value: look }];
+    await use({ cookies: [], origins: [{ origin: webUrl(), localStorage }] });
+  },
+  // ── quickdraw-experimental:end ──
 
   api: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's needs from this pattern
@@ -167,34 +186,47 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
       },
       // ── quickdraw-experimental:end ──
       // ── quickdraw-game:start ──
-      scores: async (runs) => {
-        const { GLOBAL_WORLD_ID } = await import("@project/shared");
-        await testPrisma.gameScore.createMany({
-          data: PEOPLE.flatMap((person) => {
-            const bestLength = runs[person];
-            return bestLength === undefined
-              ? []
-              : [{ worldId: GLOBAL_WORLD_ID, userId: idOf(person), bestLength }];
-          }),
+      scores: async (runs, runners = 0) => {
+        const { GLOBAL_WORLD_ID: worldId } = await import("@project/shared");
+        const { testDb } = await import("@project/db/testing");
+        const all = PEOPLE.flatMap((person) => {
+          const bestLength = runs[person];
+          return bestLength === undefined ? [] : [{ userId: idOf(person), bestLength }];
         });
+        for (let number = 1; number <= runners; number += 1) {
+          const name = `Runner ${String(number)}`;
+          const data = { name, email: `runner${String(number)}@demo.local` };
+          const { id: userId } = await testPrisma.user.create({ data });
+          all.push({ userId, bestLength: 1000 - number });
+        }
+        for (const { userId, bestLength } of all) {
+          // Written as the game does, so a page that is open hears of it
+          await testDb.gameScore.upsert({
+            where: { worldId_userId: { worldId, userId } },
+            create: { worldId, userId, bestLength },
+            update: { bestLength },
+          });
+        }
       },
       // ── quickdraw-game:end ──
     });
   },
 
   open: async (
-    { api, app, browser, demo, viewport, isMobile, hasTouch, locale, timezoneId },
+    { api, app, browser, demo, viewport, isMobile, hasTouch, locale, timezoneId, storageState },
     use,
   ) => {
     const windows: BrowserContext[] = [];
     const errors: string[] = [];
-    await use(async (who, path) => {
+    const missing = new Set<string>();
+    await use(async (who, path, hasToLog) => {
       const window = await browser.newContext({
         viewport,
         isMobile,
         hasTouch,
         locale,
         timezoneId,
+        storageState,
       });
       windows.push(window);
       if (who !== null) {
@@ -203,16 +235,24 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
         await window.addCookies([{ name: "session", value, domain: "localhost", path: "/" }]);
       }
       const page = await window.newPage();
-      page.on("pageerror", (error) => errors.push(error.message));
+      if (hasToLog !== undefined) missing.add(hasToLog);
+      const hears = (text: string): void => {
+        if (hasToLog !== undefined && text.includes(hasToLog)) missing.delete(hasToLog);
+        else errors.push(text);
+      };
+      page.on("pageerror", (error) => {
+        hears(error.message);
+      });
       page.on("console", (message) => {
         const text = message.text();
-        if (message.type() === "error" && !NETWORK_LOG.test(text)) errors.push(text);
+        if (message.type() === "error" && !NETWORK_LOG.test(text)) hears(text);
       });
       await page.goto(addressOf(app, path));
       return page;
     });
     for (const window of windows) await window.close();
     expect(errors, "what the pages logged as errors").toEqual([]);
+    expect([...missing], "what they had to log, and didn't").toEqual([]);
   },
 });
 

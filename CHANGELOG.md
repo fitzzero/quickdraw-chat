@@ -1,5 +1,42 @@
 # Changelog
 
+## The same pages in two looks (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **A switch in the bar changes the look of all pages,** on a phone in the menu: "Bones", in the ink
+  that somebody has chosen, and "Quickdraw", dark glass with light at its edges. The page goes on
+  meanwhile, nothing in it moves, and the choice stays on the device.
+- **The first three places of High Scores are worth being looked at,** and one's own run says "You".
+- **A box at a board grows with its words while one types,** and its neighbors make room.
+
+## The first pages in the frame of the experimental app (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **High Scores runs on quickdraw-ui,** at `/experimental/scores`: with live data, on a desk and a
+  phone, by day and at night. Around it is the frame that all other pages get: the sidebar with the
+  latest chats and whoever is signed in, and the bar with the way to the other pages.
+- **One goes from page to page without loading anything.** Back and forward lead to the row where one
+  was, with what had the focus, also after loading the page again. After a deploy, the next page is
+  loaded for real.
+- **An address that nobody has says "Not Found",** and one that only the standard app has so far
+  leads there. The build reads those addresses from the standard app's folders.
+
+### Changed
+
+- **`index.html` is the home page only.** All other addresses below `/experimental` that aren't a
+  board or the lab get `pages.html` (`apps/web/next.config.mjs`).
+
+### Fixed
+
+- **A thread's pin at a box stayed gone** when one stroke had moved that box into another one and
+  deleted it, and somebody took that back.
+
 ## A die turns the board (2026-12-27)
 
 No migration. It's only for an app that kept the experimental one.

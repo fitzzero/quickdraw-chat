@@ -8,6 +8,8 @@ paths:
   - "packages/shared/src/contracts/board.ts"
   - "packages/shared/src/board-wire.ts"
   - "apps/browser-tests/tests/board.spec.ts"
+  - "apps/browser-tests/tests/pages.spec.ts"
+  - "apps/browser-tests/tests/looks.spec.ts"
 ---
 
 # The experimental web app
@@ -26,28 +28,70 @@ standard one in `apps/web`. Both have the same server, session and live data.
 - **Both apps have the same addresses,** this one with `/experimental` in
   front, and the switch in each relies on it. A page that is only here has to
   lead back to `/`.
-- **A new page** is an HTML file with a script of its own, so nobody downloads
-  what another page needs. Both are entries in `scripts/build.ts`, and its address
-  is in `apps/web/next.config.mjs`. What several scripts have in common ends up in
-  files that they share.
-- **A page that quickdraw-ui draws has four parts,** as the list of boards in
-  `src/board/`: the drawing (`boards-drawing.ts`), what it shows for which state
-  (`boards-screen.ts`), its live data (`boards.ts`), and the page itself, which
-  brings them together (`boards-page.ts`). The live data knows no page, so a test
-  runs it against the real server (`boards.int.test.ts`).
+- **A new page** stands in the frame that all pages of the app share (below), and is
+  an entry in `src/pages/addresses.ts`. Its code comes only when somebody goes there.
+  Only what has no frame, such as a board, is an HTML file with a script of its own:
+  both are entries in `scripts/build.ts`, and its address is in
+  `apps/web/next.config.mjs`. What several scripts have in common ends up in files
+  that they share.
+- **A page that quickdraw-ui draws has a file for each of these,** as High Scores in
+  `src/pages/`: the drawing (`scores-drawing.ts`), what it shows for which state
+  (`scores-screen.ts`), its live data (`scores.ts`), and its look (`scores-look.ts`).
+  The live data knows no page, so a test runs it against the real server.
+- **Words that only show what can stand there are an `.example`** in the drawing, such as
+  a name in a list. Then the compiler asks the screen for the real ones.
 - **The browser tests of the standard app are this app's too**
   (`apps/browser-tests`). A page that does what the standard one does goes into
   the list in `apps.ts`, and its tests have to pass. They need real links,
   buttons, fields, headings, rows, dialogs and a `main`, with the standard app's
   names. These may be invisible, but they lie where the thing is drawn, or a
   click goes nowhere.
-- **Sign-in is the standard app's:** leave the page's address in
-  `sessionStorage` under `returnTo` and go to `/auth/login`.
+- **Sign-in is the standard app's:** `comeBackHere` (`src/app.ts`) leaves the page's
+  address where that one looks for it, and then `/auth/login` leads back.
+- **What the browser keeps goes through `src/storage.ts`.** Some browsers keep nothing for
+  some pages, and throw when they're only asked.
 - **A page that is opened during a deploy gets well by itself.** Without its scripts nothing
   on it would run. So it asks for itself every two seconds, stays as it is until the web server
   answers, asks for its files past the browser's cache, and then loads again
   (`scripts/build.ts`). And a server that takes a connection and says nothing is asked again
   after eight seconds (`src/app.ts`).
+
+## Pages in the frame
+
+`src/pages/`, below `/experimental`. The home page is the last one that isn't there yet.
+
+- **One HTML for all of them** (`pages.html`), one line to the server, and one `Frame`: who
+  is here, their latest chats, and what is open. So nothing of that is asked for again when
+  somebody goes on. A page borrows the frame's parts in its drawing, and its screen fills
+  them with `onDesk` and `onPhone`.
+- **The table knows every address of the standard app,** because the build reads them from
+  its folders. A page that only the standard one has says so and leads there. Any other
+  address is "Not Found".
+- **`go.ts` goes from page to page without loading.** So whatever a browser would do by
+  itself has to be right there: a new tab with Ctrl or the middle button, Back and forward,
+  the title in the tab, and that only the last press counts.
+- **After a deploy the code of the next page has another name.** When it doesn't come, the
+  address is loaded for real, but only once the web server answers. Until then, the page
+  before it stays.
+- **Where somebody is on a page, only quickdraw-ui knows** (`playing.place()`): how far each
+  list is scrolled, and what has the focus. `places.ts` keeps it for each entry of the
+  history, in this tab. The app looks nothing up and scrolls nothing by itself.
+- **What somebody has opened stays opened** (`opened` in `pages-page.ts`), so whoever comes
+  back sees at once what was there. When another person signs in, the page loads anew.
+- **The app's name, its words for errors and the address of its code** come from the
+  standard app's own files (`standard.ts`), so a fork changes them in one place.
+- **A query that somebody watches** is `watchQuery` (`watched.ts`): it asks again when its
+  models have changed, and after a lost connection.
+- **There are two looks** (`src/looks/`): the bones in the chosen ink, and dark glass from
+  the garden of quickdraw-ui. Its file comes only when somebody wants it. No page, no
+  drawing and no screen knows which one is there.
+- **Both looks share one list of sizes** (`look.ts`): room, gaps, corners and letters. A look
+  only adds colors and light, so nothing moves when somebody takes the other one, and
+  `looks.spec.ts` compares the place of everything on a page. A page says its own sizes, and
+  then its colors for each look, in one file (`scores-look.ts`). The compiler knows the
+  addresses in there.
+- **All that holds for the pages holds in both looks.** Their browser tests run once more in
+  the glass (`playwright.config.ts`).
 
 ## quickdraw-ui
 

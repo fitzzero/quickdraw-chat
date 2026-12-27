@@ -9,7 +9,12 @@ import { argv } from "node:process";
 const [web = "http://localhost:3000", api = "http://localhost:4000"] = argv.slice(2);
 
 /** Each page's address, and the script that it has to bring along. */
-const PAGES = { "": "app.js", "/board": "boards.js", "/board/any": "board.js" };
+const PAGES = {
+  "": "app.js",
+  "/anywhere": "pages.js",
+  "/board": "boards.js",
+  "/board/any": "board.js",
+};
 
 async function load(address: string, type: string): Promise<string> {
   const response = await fetch(address);

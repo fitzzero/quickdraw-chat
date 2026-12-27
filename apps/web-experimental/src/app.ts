@@ -4,9 +4,11 @@ import {
   type QuickdrawConnection,
   createQuickdrawConnection,
 } from "@fitzzero/quickdraw-core/client/core";
+import { inTab } from "./storage";
 
 /** The API's address, which scripts/build.ts writes in here. */
 declare const API_URL: string;
+export const API = API_URL;
 
 /** Where the standard app serves this one (its next.config.mjs). */
 export const HERE = "/experimental";
@@ -20,9 +22,13 @@ const PATIENCE = { timeout: 8_000, reconnectionDelayMax: 3_000 };
 export const connect = (): QuickdrawConnection =>
   createQuickdrawConnection({ url: API_URL, socketOptions: PATIENCE });
 
-/** To the standard app's sign-in, which comes back to the page in "returnTo". */
+/** Whoever signs in now comes back to this page. The standard app reads it there. */
+export function comeBackHere(): void {
+  inTab.set("returnTo", location.pathname + location.search);
+}
+/** To the standard app's sign-in. */
 export function signIn(): void {
-  sessionStorage.setItem("returnTo", location.pathname + location.search);
+  comeBackHere();
   location.assign("/auth/login");
 }
 

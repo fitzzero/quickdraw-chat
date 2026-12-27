@@ -1,26 +1,18 @@
 // The ink of the pages here: the one that somebody has chosen at a board, on this device. An
 // ink has a few colors for the day and a few for the night, and quickdraw-ui knows them all.
 import { type Color, type Ink, INKS, type Shades, ink } from "@fitzzero/quickdraw-ui/skin";
+import { onDevice } from "./storage";
 
 const KEPT = "quickdraw-ink";
 
 /** The one that somebody has chosen, or the usual one. */
 export function keptInk(): Ink {
-  try {
-    const name = localStorage.getItem(KEPT);
-    return INKS.find((one) => one.name === name) ?? ink("bone");
-  } catch {
-    // Some browsers keep nothing for some pages
-    return ink("bone");
-  }
+  const name = onDevice.get(KEPT);
+  return INKS.find((one) => one.name === name) ?? ink("bone");
 }
 
 export function keepInk({ name }: Ink): void {
-  try {
-    localStorage.setItem(KEPT, name);
-  } catch {
-    // Then it's for this page only
-  }
+  onDevice.set(KEPT, name);
 }
 
 const css = (color: Color): string => `#${color.toString(16).padStart(8, "0")}`;

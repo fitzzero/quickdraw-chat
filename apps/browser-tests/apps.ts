@@ -40,7 +40,18 @@ export const STANDARD: App = { name: "standard", path: "", pages: "all" };
 export const APPS: readonly App[] = [
   STANDARD,
   // ── quickdraw-experimental:start ──
-  { name: "experimental", path: "/experimental", pages: [], begun: ["/"] },
+  {
+    name: "experimental",
+    path: "/experimental",
+    pages: ["/nowhere"],
+    begun: [
+      "/",
+      // ── quickdraw-game:start ──
+      // a row of its list is no row of a table yet
+      "/scores",
+      // ── quickdraw-game:end ──
+    ],
+  },
   // ── quickdraw-experimental:end ──
 ];
 

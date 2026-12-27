@@ -1,0 +1,28 @@
+/* What lies around the page that the engine draws. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--page, canvas);
+}
+
+/* The look "Quickdraw" is dark by day as well, and so are the browser's own parts. */
+html.glass {
+  --page: #0f101b !important;
+
+  color-scheme: dark;
+}
+
+#page {
+  height: 100dvh;
+}
+
+#page > p {
+  margin: 0;
+  padding: 24px;
+  font:
+    17px/27px system-ui,
+    sans-serif;
+  text-align: center;
+}

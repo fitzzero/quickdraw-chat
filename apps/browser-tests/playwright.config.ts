@@ -25,11 +25,23 @@ export default defineConfig<ProjectOptions>({
     // stored as QD_WEB_PORT, for the workers
     wait: { stdout: /localhost:(?<qd_web_port>\d+)/ },
   },
-  projects: APPS.flatMap((app) =>
-    SCREENS.map(({ name, ...screen }) => ({
-      name: `${app.name} ${name}`,
-      testIgnore: app.pages === "all" ? "not-built.spec.ts" : [],
-      use: { ...screen, app },
-    })),
-  ),
+  projects: [
+    ...APPS.flatMap((app) =>
+      SCREENS.map(({ name, ...screen }) => ({
+        name: `${app.name} ${name}`,
+        testIgnore: app.pages === "all" ? "not-built.spec.ts" : [],
+        use: { ...screen, app },
+      })),
+    ),
+    // ── quickdraw-experimental:start ──
+    // Its pages in their other look, where the same has to be true
+    ...APPS.filter(({ path }) => path === "/experimental").flatMap((app) =>
+      SCREENS.map(({ name, ...screen }) => ({
+        name: `${app.name} ${name}, glass`,
+        testMatch: ["frame.spec.ts", "not-built.spec.ts", "pages.spec.ts"],
+        use: { ...screen, app, look: "quickdraw" as const },
+      })),
+    ),
+    // ── quickdraw-experimental:end ──
+  ],
 });

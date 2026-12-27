@@ -1,7 +1,7 @@
 // The home page. quickdraw-ui draws the boxes, and the words are ordinary HTML
 // in index.html.
 import { createPlayer } from "@fitzzero/quickdraw-ui/web";
-import { HERE, connect, find, reload, signIn } from "./app";
+import { connect, find, reload, signIn } from "./app";
 import { drawHome } from "./home";
 import { type Seen, follow } from "./live";
 
@@ -31,7 +31,7 @@ function tell(seen: Seen): void {
   }
 }
 
-function start(page: string): void {
+function start(): void {
   const canvas = find("canvas", HTMLCanvasElement);
   const player = createPlayer(canvas);
   let chats = 0;
@@ -40,10 +40,6 @@ function start(page: string): void {
   };
   draw();
   window.addEventListener("resize", draw);
-  if (page !== "") {
-    say("This page isn't here yet.");
-    return;
-  }
   const connection = connect();
   follow(connection, (seen) => {
     chats = seen.is === "signed in" ? seen.chats : 0;
@@ -53,11 +49,8 @@ function start(page: string): void {
   connection.open();
 }
 
-// Both apps have the same addresses, this one with HERE in front.
-const page = location.pathname.slice(HERE.length).replace(/^\/+/, "/");
-find("#standard", HTMLAnchorElement).href = `${page === "" ? "/" : page}${location.search}`;
 try {
-  start(page);
+  start();
 } catch (error) {
   // quickdraw-ui says what is missing: WebGL2, for example
   say(error instanceof Error ? error.message : "This page didn't start.");
