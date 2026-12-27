@@ -47,6 +47,10 @@ export const lookOf = <D extends Drawing>(drawing: D, name: string, own: Own<D>)
   own,
 });
 
+/**
+ * Words that count less. Each page can use them, and an app without the game has none that does.
+ * @public
+ */
 export const small = { size: 13, line: 18 } as const;
 
 export const KINDS = {
