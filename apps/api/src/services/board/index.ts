@@ -236,13 +236,14 @@ export const boardService = qd.defineService(boardContract, {
       ...forPeople,
       access: { entry: "Read" },
       handler: async ({ input: { id, word }, ctx, db }) => {
-        const [user] = await Promise.all([
-          db.user.findUnique({ where: { id: ctx.principal.userId }, select: { name: true } }),
+        const [board, user] = await Promise.all([
           boards().load(id),
+          db.user.findUnique({ where: { id: ctx.principal.userId }, select: { name: true } }),
         ]);
         const { says, ...others } = word;
         const by = whoIs(ctx.principal, user?.name);
-        await boardAt(id).talk.say({ ...others, by, says: [says] });
+        // also when the server stops, since a word is stored before it's answered
+        await board.talk.say({ ...others, by, says: [says] });
         return {};
       },
     },

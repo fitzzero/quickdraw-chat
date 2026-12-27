@@ -12,6 +12,7 @@
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import {
   callData,
+  type CallRequest,
   holdStream,
   liveStoreOf,
   type QuickdrawConnection,
@@ -105,9 +106,9 @@ export class BoardWire implements Wire {
     private readonly options: Options,
   ) {
     this.page = options.page;
-    this.threads = new TalkWire((kind, method, input) =>
-      this.isConnected()
-        ? this.call(method, { id: options.id, ...input }, kind)
+    this.threads = new TalkWire((kind, method, input, timeoutMs) =>
+      timeoutMs !== undefined || this.isConnected()
+        ? this.call(method, { id: options.id, ...input }, { kind, timeoutMs })
         : Promise.reject(new QuickdrawError("CONFLICT", "There's no connection")),
     );
     const { events } = liveStoreOf(connection);
@@ -145,9 +146,9 @@ export class BoardWire implements Wire {
     return this.threads;
   }
 
-  /** Whether something was drawn that may be on this page only. */
+  /** Whether something was drawn or said that may be on this page only. */
   public get hasUnsent(): boolean {
-    return this.unsent !== undefined;
+    return this.unsent !== undefined || this.threads.hasUnsent;
   }
 
   /**
@@ -197,10 +198,10 @@ export class BoardWire implements Wire {
   private call<T>(
     method: string,
     input: object,
-    kind: "query" | "mutation" = "mutation",
+    { kind = "mutation", timeoutMs }: Pick<CallRequest, "kind" | "timeoutMs"> = {},
   ): Promise<T> {
     const service = boardContract.name;
-    return callData<T>(this.connection, { service, method, input, kind });
+    return callData<T>(this.connection, { service, method, input, kind, timeoutMs });
   }
 
   private turn(next: Partial<Line>): void {

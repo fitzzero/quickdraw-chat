@@ -66,6 +66,7 @@ afterEach(async () => {
   await boards.close();
   await app.close();
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 const keyOf = (userId: string): Promise<string> => boardKeyFor(userId, testPrisma, TEST_JWT_SECRET);
@@ -546,6 +547,30 @@ describe("an agent that waits for its turn", () => {
     );
   });
 
+  it("waits on while the server is away, as in a deploy", async () => {
+    const { id, ada } = await shop();
+    const tool = agentOf(ada);
+    const calls = vi.spyOn(globalThis, "fetch");
+    const goes = (): void => {
+      calls.mockRejectedValueOnce(new TypeError("fetch failed"));
+    };
+    goes();
+    // whoever has never got an answer may have the wrong address
+    await expect(tool("board_wait", { board: id })).rejects.toThrow('"bun run dev" starts it');
+    await tool("board_change", { board: id, lines: HOME });
+    goes();
+    // and then what stands in front of the server says that there's none
+    calls.mockResolvedValueOnce(new Response("<h1>Bad gateway</h1>", { status: 502 }));
+    expect(await tool("board_wait", { board: id })).toContain("It's your turn");
+    // a stroke doesn't go twice, because the first one may have arrived
+    goes();
+    calls.mockClear();
+    await expect(tool("board_change", { board: id, lines: "add Home.Menu" })).rejects.toThrow(
+      /but it did before\. Try again in a moment\. Read the board first/u,
+    );
+    expect(calls).toHaveBeenCalledOnce();
+  });
+
   it("goes at once when its call or its session ends, and when its key is taken back", async () => {
     const { id, ada, page, tool, answer, session } = await waiting();
     const isGone = () =>
@@ -765,6 +790,10 @@ describe("an agent at a board", () => {
     expect(await tool("board_change", { board: id, lines: "add Home.List.Save" })).toContain(
       "Done",
     );
+    await boards.close();
+    boards = createBoards(testDb);
+    // whoever looks at a single page hears that the others may have changed
+    expect(await tool("board_read", { board: id, page: "Home" })).toContain("too much has changed");
   });
 
   it("has to read again after a crash, although the last stroke has the same number", async () => {

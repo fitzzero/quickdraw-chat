@@ -21,7 +21,8 @@ import { drawLines, takeBack } from "./pen.js";
 import { isThere } from "./pins.js";
 import type { Matter, Piece, Talk } from "./talk.js";
 import {
-  askedOf,
+  type Asked,
+  askedWith,
   boxesIn,
   type Ear,
   isTold,
@@ -81,8 +82,8 @@ interface Visit extends Pick<Visitor, "who" | "key" | "canDraw"> {
   readonly leaves: ReturnType<typeof setTimeout>;
   /** Up to when it was told what somebody has said to it, */
   readonly told: number;
-  /** and in which threads, as long as it has neither drawn nor said anything about that. The last one comes last. */
-  readonly asked: readonly string[];
+  /** and in which threads its next word belongs. */
+  readonly asked: readonly Asked[];
   /** How many times it has waited for nothing, */
   readonly quiet: number;
   /** and since when it only waits. */
@@ -169,7 +170,7 @@ export class Agents {
   /** Draws what an agent's lines say, on the drawing that it knows, and puts things where they say. */
   public change(visitor: Visitor, lines: string, at?: string): Told {
     this.comes(visitor, at, { does: "thinks" });
-    this.answers(visitor);
+    this.draws(visitor.name);
     const seen = this.seen(at);
     if (seen === undefined) return this.tell(visitor, at, () => `Nothing was done. ${MISSED}`);
     const knows = { at: this.strokeOf(at), seen };
@@ -182,7 +183,7 @@ export class Agents {
    */
   public undo(visitor: Visitor, at?: string): Told {
     this.comes(visitor, at, { does: "thinks" });
-    this.answers(visitor);
+    this.draws(visitor.name);
     return this.tell(visitor, at, takeBack(this.penOf(visitor)));
   }
 
@@ -203,7 +204,7 @@ export class Agents {
     const { name, who } = visitor;
     const { says, box, asks, in: title } = speech;
     const named = threadFor(this.ear(name, at), title);
-    // Whoever was asked something answers that first, whatever they call it
+    // Whoever was told something answers that first, whatever they call it
     const there = named ?? this.askedIn(name);
     const open = there && openQuestion(there, name);
     if (asks === true && open !== undefined) {
@@ -218,7 +219,9 @@ export class Agents {
       ...{ thread: there?.id, title, by: who, page: name, says: pieces, on },
       ...(asks && { asks }),
     });
-    this.answers(visitor, matter.id);
+    this.setAsked(name, (asked) =>
+      asked.filter(({ thread, hasDrawn }) => thread !== matter.id && !hasDrawn),
+    );
     const isElsewhere = named === undefined && there !== undefined;
     const how = asks === true ? "asks" : isElsewhere ? "answers" : there ? "goes on" : "begins";
     return this.tell(visitor, at, (scene) => sayTo(scene, saidIn(scene.room.tree, matter, how)));
@@ -253,6 +256,7 @@ export class Agents {
     };
     if (drawingIn(at) === "" || this.seen(at) === undefined) return all();
     const { name } = visitor;
+    this.setAsked(name, (asked) => asked.filter(({ hasDrawn }) => !hasDrawn));
     // Whoever has pointed at a box is still there while they wait
     const box = this.board.hands().find(({ page }) => page === name)?.box;
     const hand = { does: "waits", ...(box !== undefined && { box }) } as const;
@@ -371,17 +375,20 @@ export class Agents {
     await this.board.goes(name);
   }
 
-  /** An agent has drawn something, or said something in this thread. So it has answered what it was told there. */
-  private answers({ name }: Visitor, thread?: string): void {
+  /** In which threads an agent's next word belongs from now on. */
+  private setAsked(name: string, to: (asked: readonly Asked[]) => readonly Asked[]): void {
     const visit = this.visits.get(name);
-    if (visit === undefined) return;
-    const asked = visit.asked.filter((one) => thread !== undefined && one !== thread);
-    this.visits.set(name, { ...visit, asked });
+    if (visit !== undefined) this.visits.set(name, { ...visit, asked: to(visit.asked) });
   }
 
-  /** Where somebody has told it something that it hasn't answered yet. */
+  /** It has drawn. That may be its answer, or it says something about it first. */
+  private draws(name: string): void {
+    this.setAsked(name, (asked) => asked.map((one) => ({ ...one, hasDrawn: true })));
+  }
+
+  /** The thread in which its next word belongs, if somebody has told it something. */
   private askedIn(name: string): Matter | undefined {
-    const last = this.visits.get(name)?.asked.at(-1);
+    const last = this.visits.get(name)?.asked.at(-1)?.thread;
     return this.board
       .talk()
       .all()
@@ -419,8 +426,7 @@ export class Agents {
     const { last } = this.board.talk();
     const visit = this.visits.get(name);
     if (visit !== undefined) {
-      const asked = [...new Set([...visit.asked, ...askedOf(newsFor(ear))])];
-      this.visits.set(name, { ...visit, told: last, asked });
+      this.visits.set(name, { ...visit, told: last, asked: askedWith(visit.asked, newsFor(ear)) });
     }
     return { at: markOf(room, last), says: lines.join("\n") };
   }

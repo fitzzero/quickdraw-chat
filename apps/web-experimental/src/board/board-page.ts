@@ -108,7 +108,7 @@ function knock(): void {
   void door?.knock();
 }
 
-// What was drawn without a connection is only on this page
+// What was drawn or said without a connection is only on this page
 window.addEventListener("beforeunload", (event) => {
   if (there?.one.wire.hasUnsent === true) event.preventDefault();
 });

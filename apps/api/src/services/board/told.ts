@@ -68,9 +68,25 @@ export function newsFor(ear: Omit<Ear, "tree">): News[] {
     .sort((one, other) => one.word.when - other.word.when);
 }
 
-/** The threads in which a person has told it something. */
-export const askedOf = (news: readonly News[]): string[] =>
-  news.flatMap(({ matter, word }) => (word.by.isAgent === true ? [] : [matter.id]));
+/**
+ * A thread in which a person has told an agent something, and it hasn't said anything since. Its
+ * next word belongs there, whatever title it gives, also when it has drawn first. Once it waits
+ * again, what it has drawn was its answer.
+ */
+export interface Asked {
+  readonly thread: string;
+  readonly hasDrawn: boolean;
+}
+
+/** The same with those in which it's told something now. The one with the last word comes last. */
+export function askedWith(before: readonly Asked[], news: readonly News[]): Asked[] {
+  const all = news.flatMap(({ matter, word }) => (word.by.isAgent === true ? [] : [matter.id]));
+  const threads = all.filter((thread, k) => all.lastIndexOf(thread) === k);
+  return [
+    ...before.filter(({ thread }) => !threads.includes(thread)),
+    ...threads.map((thread) => ({ thread, hasDrawn: false })),
+  ];
+}
 
 /** The question of an agent in a thread that no person has answered, up to this time. */
 export function openQuestion({ words }: Matter, name: string, before = Infinity): Said | undefined {

@@ -305,6 +305,56 @@ describe("what a person says", () => {
     const adas = await pageAt(id, ada, "ada's");
     await expect(adas.talk.say(word)).rejects.toMatchObject({ code: "CONFLICT" });
   });
+
+  it("goes out once the connection is back, in its order, and is said once", async () => {
+    const { bens } = await hoard();
+    const { wire } = bens.page;
+    const stored = () => testPrisma.boardWord.findMany({ orderBy: { createdAt: "asc" } });
+    // the answer to the first one gets lost
+    bens.line.isDeaf = true;
+    const first = bens.says("t", "make this bigger", "Hoard.Dragon");
+    await vi.waitFor(async () => {
+      expect(await stored()).toHaveLength(1);
+    });
+    const isDown = new Promise<void>((resolve) => {
+      wire.line(({ isUp }) => {
+        if (!isUp) resolve();
+      });
+    });
+    bens.line.cut();
+    await isDown;
+    const others = ["and red", "or blue"].map((says) => bens.says("t", says));
+    expect(wire.hasUnsent).toBe(true);
+    await Promise.all([first, ...others]);
+    expect(wire.hasUnsent).toBe(false);
+    await bens.sees("make this bigger", { count: 3, last: { says: "or blue" }, pins: [{ n: 1 }] });
+    const all = (await stored()).map(({ says }) => says);
+    expect(all).toEqual(["make this bigger", "and red", "or blue"]);
+    // but whatever the server refuses doesn't go again
+    await expect(bens.says("v", "Hello", ...Array<string>(200).fill("Hoard"))).rejects.toThrow();
+    expect(wire.hasUnsent).toBe(false);
+  });
+
+  it("comes after what the same person has said before it, however long that takes", async () => {
+    const { id, bens } = await hoard();
+    const talk = boards().at(id)?.talk ?? expect.fail("the board isn't open");
+    const say = talk.say.bind(talk);
+    vi.spyOn(talk, "say").mockImplementationOnce(async (word) => {
+      await nextTick(50);
+      return say(word);
+    });
+    await Promise.all(["one", "two"].map((says) => bens.says("t", says)));
+    await bens.sees("one", { count: 2, last: { says: "two" } });
+  });
+
+  it("is taken until the server has stopped", async () => {
+    const { id, bens } = await hoard();
+    await boards().close();
+    await bens.says("t", "Good night");
+    await app.close();
+    await start();
+    expect((await boards().load(id)).talk.threads()).toMatchObject([{ title: "Good night" }]);
+  });
 });
 
 describe("whose matter a thread is", () => {
@@ -584,23 +634,48 @@ describe("what an agent says", () => {
     expect(await claude.says("[Gold] is hard to see", "Review")).toContain(
       'begins the thread "Review"',
     );
-    // of two that it was told at once, the last one comes first
-    await bens.says("t", "and this?", "Magic.Book");
+    // of two that it was told at once, the one with the last word comes first
+    await bens.says("u", "what's this?", "Magic.Book");
+    await bens.says("t", "and this?");
     await bens.says("u", "is it red?");
     await claude.reads();
     await claude.says("Yes", "Color");
-    await bens.sees("is it red?", { count: 2, last: { says: "Yes" } });
-    await claude.says("It's a book", "Book");
-    await bens.sees("why is this one so large?", { count: 4, last: { says: "It's a book" } });
-    // and whoever draws has answered with that
+    await bens.sees("what's this?", { count: 3, last: { says: "Yes" } });
+    await claude.says("It's gold", "Gold");
+    await bens.sees("why is this one so large?", { count: 4, last: { says: "It's gold" } });
+    // also when it has drawn first, but then it's only one word
+    await bens.says("t", "make it bigger");
+    await claude.reads();
     await bens.says("u", "make it green then");
     await claude.reads();
     await claude.draws("set Dragon: 300 high");
+    expect(await claude.says("It's green", "Ben: what's this?")).toContain(
+      `told in "what's this?"`,
+    );
     expect(await claude.says("[Book] has no name", "Names")).toContain('begins the thread "Names"');
     // what another agent says there asks for nothing
     await (await agentOf(ada, "other")).says("I know", "Names");
     expect(await claude.reads()).toContain('Ada\'s agent says in "Names"');
     expect(await claude.says("A thought", "Later")).toContain('begins the thread "Later"');
+  });
+
+  it("stands where it was asked until it waits again, once it has drawn", async () => {
+    const { id, bens, claude } = await claudeAt();
+    await bens.says("t", "make this bigger", "Hoard.Dragon");
+    await claude.reads();
+    await claude.draws("set Dragon: 300 high");
+    const first = claude.waits();
+    await waitsAt(id);
+    expect(await claude.says("[Gold] is hard to see", "Review")).toContain('begins the thread "Re');
+    // but a question stays open
+    await bens.says("t", "why is it still so small?");
+    await first.answer;
+    const second = claude.waits();
+    await waitsAt(id);
+    expect(await claude.says("It's as wide as its page", "Size")).toContain("It answers what you");
+    await bens.sees("make this bigger", { count: 3 });
+    await bens.says("t", "I see");
+    await second.answer;
   });
 
   it("begins a thread when nobody has told it anything", async () => {
@@ -806,9 +881,12 @@ describe("the threads of a board", () => {
     // and the agent only that, once it's back
     const back = agentAt(id, ada);
     back.forgets(claude.knows());
-    expect(await back.reads()).toMatch(
+    const told = await back.reads();
+    expect(told).toMatch(
       /^Ben tells you in .+: "and red"\n {2}Said there before: Ben: "make this bigger" \/ You: "It is, see \[3\]"\nThe board/u,
     );
+    // this server doesn't know what has changed on the board, so it says nothing about it
+    expect(told).not.toContain("Since you looked last");
   });
 
   it("forget where a box was that the server had never stored", async () => {
@@ -880,8 +958,8 @@ describe("the threads of a board", () => {
     await adas.says("t", "two");
     await adas.says("t", "three");
     bens.line.cut();
-    // meanwhile it says so when something can't arrive
-    await expect(bens.says("t", "lost")).rejects.toThrow("connection");
+    // meanwhile nobody can give it another title
+    await expect(bens.talk.change("t", { title: "lost" })).rejects.toThrow("connection");
     await vi.waitFor(() => {
       expect(empty.flat().map(({ says }) => says)).toEqual(["one", "two", "three"]);
     });

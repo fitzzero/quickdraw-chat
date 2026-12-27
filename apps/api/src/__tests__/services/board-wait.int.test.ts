@@ -312,7 +312,7 @@ describe("what an agent hears", () => {
     for (let k = 1; k <= 401; k++) ada.draws([inHome(`Box ${String(k)}`)]);
     await passes(3 * SECOND);
     const says = await claude.asks();
-    expect(says).toContain("Since you looked last:\n  too much has changed to say it one by one");
+    expect(says).not.toContain("Since you looked last");
     expect(says).toContain("\n  Box 401");
     expect(await claude.asks()).toBeUndefined();
   });

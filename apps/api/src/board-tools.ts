@@ -14,6 +14,7 @@
 
 import { randomUUID } from "node:crypto";
 import { Transform } from "node:stream";
+import { setTimeout as pause } from "node:timers/promises";
 import { QuickdrawError, type ErrorCode } from "@fitzzero/quickdraw-core";
 import { BOARD_PAGE } from "@fitzzero/quickdraw-ui/board";
 import { PAGE } from "@fitzzero/quickdraw-ui/bones";
@@ -73,6 +74,13 @@ const replySchema = z.union([
   z.object({ ok: z.literal(false), e: z.object({ code: z.string(), message: z.string() }) }),
 ]);
 
+type Reply = z.infer<typeof replySchema>;
+
+/** During a deploy the API is away for a few seconds. So long an agent asks again, and how often, in milliseconds. */
+const [AWAY, AGAIN] = [30_000, 1_000];
+/** These change nothing, so they can go once more. A stroke could be drawn twice. */
+const LOOKS: ReadonlySet<string> = new Set(["read", "wait"]);
+
 /** A question, or an answer to the last one. */
 interface Asked {
   readonly question?: string | undefined;
@@ -99,6 +107,8 @@ class Boards {
   private readonly begun = new Set<string>();
   private knowsTheLanguage = false;
   private key: string | undefined;
+  /** The API has answered once, so it's the right one, and comes back when it's away. */
+  private hasAnswered = false;
 
   constructor(private readonly access: BoardAccess) {}
 
@@ -109,28 +119,48 @@ class Boards {
     return `${PAGE}\n${BOARD_PAGE}\n${text}`;
   }
 
-  private async call(method: string, input: object, signal?: AbortSignal): Promise<unknown> {
-    const { isElsewhere = false } = this.access;
+  /** Asks the API once. While it's away nothing answers, or whatever stands in front of it does. */
+  private async send(
+    method: string,
+    input: object,
+    signal?: AbortSignal,
+  ): Promise<Reply | undefined> {
     const api = this.access.api();
-    const fail = (code: ErrorCode, why: string): never => {
-      throw new QuickdrawError(code, why);
-    };
     this.key ??= await this.access.key();
     const response = await fetch(`${api}${AGENTS_PATH}/boardService/${method}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.key}` },
       body: JSON.stringify(input),
       ...(signal && { signal }),
-    }).catch(() => {
-      const how = isElsewhere ? "" : `. "bun run dev" starts it`;
-      return fail("NOT_FOUND", `The API doesn't answer at ${api}${how}`);
-    });
-    const reply = replySchema.safeParse(await response.json().catch(() => undefined));
-    if (!reply.success) {
-      return fail("FORBIDDEN", `The API at ${api} takes no keys for boards`);
+    }).catch(() => undefined);
+    const reply = replySchema.safeParse(await response?.json().catch(() => undefined));
+    if (reply.success) return reply.data;
+    if (response === undefined || response.status >= 500) return undefined;
+    throw new QuickdrawError("FORBIDDEN", `The API at ${api} takes no keys for boards`);
+  }
+
+  private async call(method: string, input: object, signal?: AbortSignal): Promise<unknown> {
+    const { isElsewhere = false } = this.access;
+    const fail = (code: ErrorCode, why: string): never => {
+      throw new QuickdrawError(code, why);
+    };
+    const until = Date.now() + (this.hasAnswered && LOOKS.has(method) ? AWAY : 0);
+    let reply = await this.send(method, input, signal);
+    while (reply === undefined && Date.now() < until) {
+      await pause(AGAIN, undefined, { signal });
+      reply = await this.send(method, input, signal);
     }
-    if (reply.data.ok) return reply.data.d;
-    const { code, message } = reply.data.e;
+    if (reply === undefined) {
+      const how = isElsewhere ? "" : `. "bun run dev" starts it`;
+      const first = LOOKS.has(method)
+        ? ""
+        : ". Read the board first, because this may have arrived";
+      const what = this.hasAnswered ? `, but it did before. Try again in a moment${first}` : how;
+      return fail("NOT_FOUND", `The API doesn't answer at ${this.access.api()}${what}`);
+    }
+    this.hasAnswered = true;
+    if (reply.ok) return reply.d;
+    const { code, message } = reply.e;
     if (code === "UNAUTHENTICATED") {
       const why = isElsewhere
         ? "This key was taken back, or it's too old. Your person makes another one at a board, under Agents"

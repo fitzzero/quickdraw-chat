@@ -143,12 +143,14 @@ export function lookAt(
   const text = textOf(tree, new Set(page === undefined ? names : [page]));
   const rows = rowsOn(scene.room);
   const lines = page !== undefined || rows.length === 0 ? [] : sayRows(rows).split("\n");
+  // Nobody knows any more what has happened since, such as after a deploy. But all of it stands below
+  const news = scene.isMissed && page === undefined ? [] : newsIn(scene);
   return [
     `The board ${quoted(title)}${page === undefined ? "" : `, only its page ${page}`}`,
     ...part("Threads:", page === undefined ? threads : []),
     ...hereIn(scene),
     ...part("Remarks:", remarksOn(scene, rows)),
-    ...part("Since you looked last:", newsIn(scene)),
+    ...part("Since you looked last:", news),
     ...part("The pages lie in rows:", lines),
     "",
     text === "" ? "(It's empty.)" : text,

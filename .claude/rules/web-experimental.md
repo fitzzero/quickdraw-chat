@@ -164,7 +164,12 @@ A board is a drawing that people and agents change together. Its pages are in
   see whether the first one still draws. With no agent there, a word waits for whoever comes.
 - **An agent hears a word once** (`told.ts`), in front of its next answer, whichever that is.
   Its mark says what it has heard, so a word whose answer got lost is told again. What it
-  says first after that stands in the same thread, whatever title it gives.
+  says first after that stands in the same thread, whatever title it gives, also when it has
+  drawn meanwhile. Once it waits again, what it has drawn was its answer.
+- **A deploy takes a few seconds, and nobody has to do anything about it.** A word that
+  somebody writes then goes out as soon as the line is back, and an agent's `read` and `wait`
+  ask again. After half a minute, the page says that the word hasn't arrived. A stroke of an
+  agent never goes twice by itself, because the first one may have arrived.
 - **A thread points at boxes with numbers that never change** (`pins.ts`). The server counts
   them, and a pin follows its box through every stroke. A pin whose box is deleted has no
   address, until somebody takes that back. An agent writes `[Home.Menu]` where people read
