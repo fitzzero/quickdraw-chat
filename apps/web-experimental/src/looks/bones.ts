@@ -35,19 +35,23 @@ function tonesOf({ depths, line, names, ink, press, on, top }: Shades): Tones {
     top: { fill: top.fill },
     quiet: { ink: names },
     sign,
-    loud: { fill: on.fill, edge: NONE, ink: on.ink },
+    loud: { fill: on.fill, edge: on.fill, ink: on.ink },
     wrong: { ink },
     can: { fill: NONE, edge: NONE, ink: press.ink, pressed: press.pressed, on: here },
   };
 }
 
-const frame: Own<typeof Frame>["bones"] = ({ surface, top, quiet, sign, loud, can }) => ({
+const frame: Own<typeof Frame>["bones"] = ({ surface, mine, top, quiet, sign, loud, can }) => ({
   "Frame.Sidebar": surface,
+  // One sees through the logo, so nothing stands in its place until it has come
+  "Frame.Sidebar.Head.Logo": { fill: NONE },
   "Frame.Sidebar.Menu.Chats.Head.Fold": can,
+  // On a surface, what is gray has to be a little stronger
+  "Frame.Sidebar.Menu.Chats.Latest.Gray chat.Gray line": mine,
+  "Frame.Sidebar.User.Gray me": mine,
   "Frame.Sidebar.User.Me": can,
   "Frame.Sidebar.User.Me.Face": sign,
   "Frame.Sidebar.User.Me.Called.Email": quiet,
-  "Frame.Sidebar.User.Wait": quiet,
   "Frame.Sidebar.User.Slow": quiet,
   "Frame.Sidebar.User.Old": quiet,
   "Frame.Page.Header": surface,
@@ -55,6 +59,7 @@ const frame: Own<typeof Frame>["bones"] = ({ surface, top, quiet, sign, loud, ca
   "Frame.Page.Header.Looks": sign,
   "Frame.Page.Header.Looks.Look": { ...can, on: loud },
   "Frame phone.Header": surface,
+  "Frame phone.Header.Logo": { fill: NONE },
   "Frame phone.Header.Open": can,
   "Frame phone.Header.Where.Here": can,
   "Frame.User menu": top,

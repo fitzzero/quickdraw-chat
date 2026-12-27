@@ -10,6 +10,7 @@ paths:
   - "apps/browser-tests/tests/board.spec.ts"
   - "apps/browser-tests/tests/pages.spec.ts"
   - "apps/browser-tests/tests/looks.spec.ts"
+  - "apps/browser-tests/tests/first-here.spec.ts"
 ---
 
 # The experimental web app
@@ -29,7 +30,8 @@ standard one in `apps/web`. Both have the same server, session and live data.
   front, and the switch in each relies on it. A page that is only here has to
   lead back to `/`.
 - **A new page** stands in the frame that all pages of the app share (below), and is
-  an entry in `src/pages/addresses.ts`. Its code comes only when somebody goes there.
+  an entry in `src/pages/addresses.ts`. Its code comes only when somebody goes there. The
+  build writes its HTML, and `apps/web/next.config.mjs` sends that for its address.
   Only what isn't a page of the app, such as a board in the whole window, is an HTML file
   with a script of its own: both are entries in `scripts/build.ts`, and its address is in
   `apps/web/next.config.mjs`. What several scripts have in common ends up in files
@@ -63,10 +65,33 @@ standard one in `apps/web`. Both have the same server, session and live data.
 
 `src/pages/`, at `/experimental` and below.
 
-- **One HTML for all of them** (`pages.html`), one line to the server, and one `Frame`: who
-  is here, their latest chats, and what is open. So nothing of that is asked for again when
+- **One script for all of them** (`pages-page.ts`), one line to the server, and one `Frame`:
+  who is here, their latest chats, and what is open. So nothing of that is asked for again when
   somebody goes on. A page borrows the frame's parts in its drawing, and its screen fills
   them with `onDesk` and `onPhone`.
+- **Each page is there before the script comes,** because the build writes it into its HTML
+  (`written.ts`, and `scripts/written.ts`): what its own screen shows as long as nobody is known and
+  nothing has come (`first.ts`), for each width of the window (`windows.ts`), by day and at night.
+  Nobody keeps a second page for that. Then the script takes over what stands there and writes
+  nothing anew (`stage.ts`), if both are from the same build. So a page's first state is what most
+  people see of it on a slow phone, and whatever would blink or move a moment later doesn't belong
+  there: where "Sign in" or a name will be, there's a gray place, as high as that.
+- **What the build can't know, a few lines in the HTML do** (`scripts/written.ts`): which window this
+  is, the address of this very chat, which look and ink somebody has chosen, and how far somebody had
+  scrolled who comes back. The page for a phone stands in there, and those for wider windows in a
+  `<noscript>` each, so nobody finds anything twice. Every other look has style sheets in files of its
+  own (`first/`). And what somebody has typed or pressed before the script came isn't lost.
+- **What the device remembers for the first picture is no secret** (`awaited.ts`): how many chats stood
+  in the menu. No name, no title and no id, because the next person here would see that before the
+  server has said who they are.
+- **`first-here.spec.ts` compares the picture of a page before its script with the one after it,** and
+  `scripts/served.ts` what a server sends: each address its own HTML, which asks for its scripts at
+  once and has at most 20 KB. Only what has no page of its own gets `pages.html`, which is empty:
+  "Not Found", and a page that only the standard app has. A page whose first state depends on the
+  question behind its address (`readsQuestion`) is written anew when there's one.
+- **Whoever has done something since the HTML came isn't sent back** to where they were when they load a
+  page again or come back to it (`isAtWork` in `stage.ts`). So a test of that also goes there with
+  `reload` and `goBack`, and not only for the first time.
 - **The table knows every address of the standard app,** because the build reads them from
   its folders. A page that only the standard one has says so and leads there. Any other
   address is "Not Found".

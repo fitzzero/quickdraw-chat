@@ -117,14 +117,22 @@ const nextConfig = {
   },
   rewrites() {
     const page = (address, file) => ({
-      source: `/experimental/${address}`,
+      source: `/experimental${address}`,
       destination: `/experimental/${file}.html`,
     });
     return Promise.resolve([
-      page("board", "boards"),
-      page("board/:id", "board"),
+      page("/board", "boards"),
+      page("/board/:id", "board"),
+      // Each of the app's own pages has an HTML of its own (`file` in its src/pages/addresses.ts)
+      page("", "home"),
+      page("/chats", "chats"),
+      page("/chats/:id([^./]+)", "chat"),
+      page("/auth/login", "signin"),
+      // ── quickdraw-game:start ──
+      page("/scores", "scores"),
+      // ── quickdraw-game:end ──
       // Without "/" in there, or one long address would hold the server for minutes
-      page(":path([^./]+)*", "pages"),
+      page("/:path([^./]+)*", "pages"),
     ]);
   },
   // ── quickdraw-experimental:end ──

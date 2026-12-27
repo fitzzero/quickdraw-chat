@@ -5,6 +5,7 @@ import { existsSync, globSync, readFileSync, realpathSync, rmSync, symlinkSync }
 import { dirname, relative, resolve } from "node:path";
 import { type BuildOptions, type Plugin, build, context } from "esbuild";
 import messages from "../../web/src/messages/en.json" with { type: "json" };
+import { writePages } from "./written.ts";
 
 const watching = process.argv.includes("--watch");
 const root = resolve("../..");
@@ -148,13 +149,14 @@ const check: Plugin = {
   name: "check",
   setup(bundle) {
     bundle.onStart(linkFolder);
-    bundle.onEnd(({ errors, metafile }) => {
-      if (errors.length > 0) return {};
-      const files = Object.keys(metafile?.inputs ?? {});
+    bundle.onEnd(async ({ errors, metafile }) => {
+      if (errors.length > 0 || metafile === undefined) return {};
+      const files = Object.keys(metafile.inputs);
       if (files.some((file) => file.includes("node_modules/react/"))) {
         const text = "React got in. Import from @fitzzero/quickdraw-core/client/core, not /client.";
         return { errors: [{ text }] };
       }
+      await writePages({ out, define, metafile });
       const where = watching
         ? `Standard app: ${standard}  Experimental app: ${standard}/experimental`
         : `Experimental app: made for the API at ${api}`;
@@ -170,6 +172,16 @@ if (!watching && whichUi().linked) {
     "A build takes the pinned quickdraw-ui, but it's linked here: `bun install` first.",
   );
 }
+/** What the build writes into the code. */
+const define = {
+  API_URL: JSON.stringify(api),
+  WATCHING: String(watching),
+  // The HTML of a page says it as well
+  BUILT: JSON.stringify(Date.now().toString(36)),
+  ADDRESSES: JSON.stringify(addresses),
+  // Only the home page needs these. What pages import ends up in a file that all of them load
+  LANDING: JSON.stringify(JSON.stringify(messages.Landing)),
+};
 const options: BuildOptions = {
   entryPoints: [
     // each page with its own script, so none brings along what only another one needs
@@ -197,13 +209,7 @@ const options: BuildOptions = {
   metafile: true,
   format: "esm",
   target: "es2022",
-  define: {
-    API_URL: JSON.stringify(api),
-    WATCHING: String(watching),
-    ADDRESSES: JSON.stringify(addresses),
-    // Only the home page needs these. What pages import ends up in a file that all of them load
-    LANDING: JSON.stringify(messages.Landing),
-  },
+  define,
   logLevel: "warning",
   plugins: [pages, oneLanguage, check],
 };

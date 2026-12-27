@@ -1,5 +1,29 @@
 # Changelog
 
+## The pages of the experimental app are there before their script (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **Whoever opens a page of ours reads it at once.** The build writes each one into its HTML, as its own
+  screen shows it first, and the script takes over what stands there. On a slow phone, the title is
+  there after 0.27 seconds, and before it was 2.3. That holds for every width of the window, by day
+  and at night, in both looks and in every ink. Its links work from the beginning, and what somebody
+  types or presses before the script has come isn't lost.
+
+### Changed
+
+- **Where one's name will stand there's a gray place at first,** and no "Connecting...". On a desk the
+  menu also keeps the places of one's chats, because the device remembers how many there were. So
+  nothing moves when they come.
+- **A page has the title of its own in the browser's tab from the beginning,** and a page that is read
+  without any script has its words.
+
+### Fixed
+
+- **A loud button has its color up to its edge.** One pixel around it had none.
+
 ## One chat on a page of the experimental app's own (2026-12-27)
 
 No migration. It's only for an app that kept the experimental one.

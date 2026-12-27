@@ -77,7 +77,6 @@ const frame: { readonly [address in Address<typeof Frame>]?: BoxLook } = {
   },
   "Frame.Sidebar.User.Me.Face": face,
   "Frame.Sidebar.User.Me.Called.Email": soft,
-  "Frame.Sidebar.User.Wait": soft,
   "Frame.Sidebar.User.Slow": soft,
   "Frame.Sidebar.User.Old": soft,
   "Frame.Page.Header": bar,

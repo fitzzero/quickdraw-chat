@@ -5,7 +5,7 @@ import { signOut } from "@fitzzero/quickdraw-core/client/core";
 import { API, HERE, SIGN_IN_AT, here, reload } from "../app";
 import { LOOKS, type LookName } from "../looks/kept";
 import { APP, CODE, LOGO, whyOf } from "../standard";
-import type { Around, Chat, Frame } from "./frame";
+import { type Around, type Chat, type Frame, LATEST } from "./frame";
 import type Drawing from "./frame-drawing";
 
 type Part<A extends string> = Fill<typeof Drawing, A>;
@@ -31,7 +31,7 @@ const ChatLink = ({ id, title }: Chat, around: string): Part<"Chat"> => ({
   says: title,
   on: around === `/chats/${id}`,
 });
-const Gray = (_: number): Part<"Gray line"> => ({});
+const Gray = (_: number): Part<"Gray chat"> => ({});
 const Other = ({ id, name }: Entry, at: string): Part<"Other page"> => ({
   to: here(id),
   says: name,
@@ -62,11 +62,13 @@ const opening = (frame: Frame, what: Around["open"]) => (): void => {
   frame.open(what);
 };
 
-/** The latest chats, for whoever has some. */
+/** The latest chats, for whoever has some. Their places are there before it's known who that is. */
 function latest(around: Around, frame: Frame) {
-  const { who, chats, isFolded, path } = around;
+  const { who, chats, awaited, isFolded, path } = around;
   const isThere = typeof chats !== "string";
-  const isWithChats = typeof who !== "string" && !who.isGuest;
+  const isAwaited = who === "connecting" && awaited !== undefined;
+  const isWithChats = isAwaited || (typeof who !== "string" && !who.isGuest);
+  const places = Array.from({ length: awaited ?? LATEST }, (_, k) => k + 1);
   return {
     Menu: isWithChats ? ("with chats" as const) : null,
     "All chats": leads("/chats", around),
@@ -79,7 +81,7 @@ function latest(around: Around, frame: Frame) {
     Arrow: isFolded ? "›" : "⌄",
     Latest: isFolded ? null : isThere ? ("filled" as const) : chats,
     Chat: isThere ? each(chats, ChatLink, path) : undefined,
-    "Gray line": each([1, 2, 3], Gray),
+    "Gray chat": each(places, Gray),
     Again: frame.again,
   };
 }

@@ -1,68 +1,42 @@
-// All pages of the app that quickdraw-ui draws, at /experimental and below. One HTML and one
-// line to the server for all of them. The code of each comes when somebody goes there.
-import { watch } from "@fitzzero/quickdraw-ui/checks";
-import type { Screen } from "@fitzzero/quickdraw-ui/engine";
-import { type Place, type Playing, play } from "@fitzzero/quickdraw-ui/web";
+// All pages of the app that quickdraw-ui draws, at /experimental and below. There's one line to the
+// server for all of them. The code of each comes when somebody goes there.
+import type { Place } from "@fitzzero/quickdraw-ui/web";
 import { HERE, connect, find, here } from "../app";
 import { Router } from "../go";
 import { keptInk } from "../ink";
 import { type LookName, keepLook, keptLook, loadLook, surround } from "../looks/kept";
-import type { PageLook, Puts } from "../looks/look";
+import type { Puts } from "../looks/look";
 import { type Page, SIGNED_OUT, pageAt } from "./addresses";
-import { Frame } from "./frame";
+import { frameOn } from "./awaited";
+import { type Coming, Stage } from "./stage";
+import { WINDOWS } from "./windows";
 
-/** scripts/build.ts writes these in here: the standard app's addresses, and whether `bun run dev` made this. */
+/** scripts/build.ts writes the standard app's addresses in here. */
 declare const ADDRESSES: readonly string[];
-declare const WATCHING: boolean;
 /** It writes this one into the HTML. */
 declare function comeAgain(): Promise<void>;
 
 const connection = connect();
-const frame = new Frame(connection);
+const frame = frameOn(connection);
 const ink = keptInk();
 
-const phone = matchMedia("(max-width: 899.95px)");
-/** From each of these widths on, one more card has room beside the others. */
-const wider = [matchMedia("(min-width: 600px)"), matchMedia("(min-width: 1180px)")];
+/** Each window that is wider than the one before. */
+const wider = WINDOWS.slice(1).map(({ from }) => matchMedia(`(min-width: ${String(from)}px)`));
 const measure = (): void => {
-  const across = 1 + wider.filter(({ matches }) => matches).length;
-  frame.set({ isPhone: phone.matches, across });
+  const { isPhone = false, across = 3 } =
+    WINDOWS[wider.filter(({ matches }) => matches).length] ?? {};
+  frame.set({ isPhone, across });
 };
-for (const width of [phone, ...wider]) width.addEventListener("change", measure);
+for (const width of wider) width.addEventListener("change", measure);
 measure();
 
-const checks = WATCHING
-  ? watch((what) => {
-      // oxlint-disable-next-line no-console -- where a developer looks
-      console.warn(what);
-    })
-  : undefined;
-const root = find("#page", HTMLElement);
-let playing: Playing | undefined;
-/** What the page that is there says about its looks, and the look that it wears. */
-let [page, worn]: [PageLook | undefined, LookName] = [undefined, keptLook()];
-/** Its file may still be on its way. */
+const stage = new Stage(find("#page", HTMLElement), frame);
+/** The look that all pages wear. Its file may still be on its way. */
+let worn = keptLook();
 let look: Promise<Puts> = loadLook(worn, ink);
 surround(worn, ink);
 frame.set({ look: worn });
 
-/** How a page comes: in which look, and where somebody was on it when they went on. */
-interface Coming {
-  readonly puts: Puts;
-  readonly at: Place | undefined;
-}
-function show<S extends object>(screen: Screen<S>, own: PageLook, { puts, at }: Coming): void {
-  const skin = puts(own);
-  page = own;
-  if (playing === undefined) {
-    root.replaceChildren();
-    playing = play(root, screen, { skin, checks });
-    // Somebody has loaded the page again, or comes back to it from the home page
-    if (at !== undefined) playing.show(screen, { at });
-  } else {
-    playing.show(screen, { skin, at: at ?? "start" });
-  }
-}
 /** The look that is chosen by the time its file is there. */
 async function chosenLook(): Promise<Puts> {
   const now = look;
@@ -77,7 +51,7 @@ async function wear(chosen: LookName): Promise<void> {
   const puts = await look;
   if (worn !== chosen) return;
   surround(chosen, ink);
-  if (page) playing?.wear(puts(page));
+  stage.wear(puts);
 }
 
 /** The address as the standard app has it. */
@@ -94,24 +68,25 @@ const isElsewhere = (path: string): boolean => /^\/(?:board|lab)(?:\/|$)|\./.tes
  */
 function whenMissing(error: unknown): undefined {
   if (error instanceof TypeError && /import/iu.test(error.message)) return undefined;
-  if (playing === undefined) find("#page > p", HTMLElement).textContent = "This page didn't start.";
+  if (!stage.hasBegun) stage.say("This page didn't start.");
   throw error;
 }
 
 type Draws = (coming: Coming) => void;
-async function drawsOf(path: string, load: Page["load"]): Promise<Draws> {
-  const { look: own, open: begin } = await load();
-  const shows = begin({ path, connection, frame, go });
+/** `isOwn`: it's the page of that address, and not the one in the place of it. */
+async function drawsOf(path: string, load: Page["load"], isOwn: boolean): Promise<Draws> {
+  const { look: own, open: opens } = await load();
+  const shows = opens({ path, connection, frame, go });
   return (coming) => {
     shows((screen) => {
-      show(screen, own, coming);
+      stage.show(screen, { own, path: isOwn ? path : undefined }, coming);
     });
   };
 }
 /** Whoever isn't signed in gets another page in the place of a private one. */
 async function open(path: string, { load, isPrivate }: Page): Promise<Draws> {
-  const gate = isPrivate && drawsOf(path, SIGNED_OUT);
-  const [own, closed] = await Promise.all([drawsOf(path, load), gate]);
+  const gate = isPrivate && drawsOf(path, SIGNED_OUT, false);
+  const [own, closed] = await Promise.all([drawsOf(path, load, true), gate]);
   return (coming) => {
     (frame.now.who === "nobody" && closed ? closed : own)(coming);
   };
@@ -147,7 +122,7 @@ const router = new Router<Place>({
       },
     };
   },
-  place: () => playing?.place(),
+  place: () => stage.place(),
   waits: (isWaiting) => {
     frame.set({ isWaiting });
   },

@@ -6,6 +6,7 @@
  * server and start it again on its port, all without the protocol.
  */
 
+import { randomInt } from "node:crypto";
 import { createServer as createNetServer } from "node:net";
 import cookieParser from "cookie-parser";
 import cors from "cors";
@@ -91,18 +92,24 @@ function isReply(value: unknown): value is (answer: unknown) => void {
   return typeof value === "function";
 }
 
-/** A free TCP port of this machine. The server keeps it, also after a restart. */
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
+/**
+ * A free TCP port of this machine. The server keeps it, also after a restart. Whoever opens a
+ * connection, as the browsers here do all the time, gets one from 32768 on, so it's none of those.
+ */
+async function freePort(): Promise<number> {
+  const port = randomInt(20_000, 30_000);
+  const isFree = await new Promise<boolean>((resolve) => {
     const probe = createNetServer();
-    probe.once("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const address = probe.address();
+    probe.once("error", () => {
+      resolve(false);
+    });
+    probe.listen(port, () => {
       probe.close(() => {
-        resolve(typeof address === "object" && address !== null ? address.port : 0);
+        resolve(true);
       });
     });
   });
+  return isFree ? port : freePort();
 }
 
 export class BrowserServer {

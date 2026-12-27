@@ -34,13 +34,19 @@ const css = (color = 0): string => `#${(color >>> 8).toString(16).padStart(6, "0
 /** The glass lies on this, and pages.css has it as well. */
 const DARK = "#0f101b";
 
+/** The color of the bar that a phone's browser has, by day and at night. The build writes it into the HTML, too. */
+export const barsIn = (
+  look: LookName,
+  { day, night }: Ink,
+): readonly [day: string, night: string] =>
+  look === "quickdraw" ? [DARK, DARK] : [css(day.depths[0]), css(night.depths[0])];
+
 /** What lies around the page, and what belongs to the browser: its scroll bars, and on a phone its bar. */
 export function surround(look: LookName, ink: Ink): void {
   dye(ink);
-  const isGlass = look === "quickdraw";
-  document.documentElement.classList.toggle("glass", isGlass);
+  document.documentElement.classList.toggle("glass", look === "quickdraw");
+  const [day, night] = barsIn(look, ink);
   for (const bar of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
-    const { depths } = bar.media.includes("dark") ? ink.night : ink.day;
-    bar.content = isGlass ? DARK : css(depths[0]);
+    bar.content = bar.media.includes("dark") ? night : day;
   }
 }

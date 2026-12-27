@@ -223,7 +223,6 @@ test.describe("the frame, when the server isn't as it should be", () => {
     await page.routeWebSocket(/\/socket\.io\//u, () => undefined);
     await page.goto(addressOf(app, "/nowhere"));
     if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
-    await expect(page.getByText("Connecting...")).toBeVisible();
     await expect(page.getByText(/^Warming up the server/u)).toBeVisible();
   });
 });
@@ -396,7 +395,9 @@ test.describe("a page whose code is still on its way", () => {
         : route.fulfill({ status: 502, body: "Bad gateway" }),
     );
     await page.goto(addressOf(app, "/scores"));
-    await expect(page.getByText("Connecting…")).toBeVisible();
+    // It's there already, and has no script yet
+    await expect(page.getByRole("heading", { name: "High Scores" })).toBeVisible();
+    await expect(page.getByText("No scores yet — go play!")).toBeHidden();
     server.isWhole = true;
     await expect(page.getByText("No scores yet — go play!")).toBeVisible();
   });

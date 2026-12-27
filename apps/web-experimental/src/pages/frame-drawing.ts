@@ -30,7 +30,12 @@ export const frame = {
           }),
           Latest: column.states({
             filled: { Chat: link("Weekend trip").example.many },
-            loading: { "Gray line": box.many.high(20) },
+            // As high as a chat, so nothing below it moves when that comes
+            loading: {
+              "Gray chat": row.many.high(44)({
+                "Gray line": box.wide(160).high(20).at("left middle"),
+              }),
+            },
             failed: {
               Failed: row({
                 Sorry: text("Couldn't load your chats").rest,
@@ -60,7 +65,8 @@ export const frame = {
           }),
         },
         "signed out": { "Sign In": link("Sign In") },
-        connecting: { Wait: text("Connecting...") },
+        // As high as the row with a name, so nothing blinks from one to the other
+        connecting: { "Gray me": box.high(54) },
         slow: { Slow: text("Warming up the server… (demo budget ☕)") },
         "too old": {
           Old: text("There's a new version of this page."),

@@ -3,7 +3,7 @@
 import type { QuickdrawConnection } from "@fitzzero/quickdraw-core/client/core";
 import type { Screen } from "@fitzzero/quickdraw-ui/engine";
 import { APP } from "../standard";
-import type { Frame } from "./frame";
+import type { Around, Frame } from "./frame";
 import type { PageLook } from "../looks/look";
 
 /** What a page is made with. */
@@ -15,8 +15,12 @@ export interface Stand {
   /** Goes to a page of this app, by the standard app's address, as a press on a link does. */
   readonly go: (path: string) => void;
 }
-/** Gives a page to whoever shows it, whatever its state is like. */
-type Shows = (show: <S extends object>(screen: Screen<S>) => void) => void;
+/** What the state of each page has: what the frame around it knows. */
+export interface Framed {
+  readonly around: Around;
+}
+/** Gives a page to whoever shows it, whatever else is in its state. */
+type Shows = (show: <S extends Framed>(screen: Screen<S>) => void) => void;
 /** The code of a page, and what it looks like. */
 export interface Code {
   readonly look: PageLook;
@@ -30,30 +34,46 @@ export interface Page {
   /** It's there for whoever is signed in. Everybody else reads that in its place (`SIGNED_OUT`). */
   readonly isPrivate?: true;
 }
+/** A page that this app has. */
+interface Own extends Page {
+  /**
+   * The name of its HTML, which the standard app sends for this address (its next.config.mjs). The build
+   * looks for the code of that page in `<file>-screen.ts`.
+   */
+  readonly file: string;
+  /** What it shows at first depends on the question behind its address, which the build doesn't know. */
+  readonly readsQuestion?: true;
+}
 
 /** The pages that this app has, by the standard app's addresses. */
-const OURS: Readonly<Record<string, Page>> = {
+export const OURS: Readonly<Record<string, Own>> = {
   "/": {
+    file: "home",
     title: APP,
     load: async () => (await import("./home-screen")).home,
   },
   "/chats": {
+    file: "chats",
     title: "Your Chats",
     load: async () => (await import("./chats-screen")).chats,
     isPrivate: true,
   },
   "/chats/[chatId]": {
+    file: "chat",
     // Until it says its own
     title: "Chat",
     load: async () => (await import("./chat-screen")).chat,
     isPrivate: true,
   },
   "/auth/login": {
+    file: "signin",
     title: "Sign In",
     load: async () => (await import("./signin-screen")).signIn,
+    readsQuestion: true,
   },
   // ── quickdraw-game:start ──
   "/scores": {
+    file: "scores",
     title: "High Scores",
     load: async () => (await import("./scores-screen")).scores,
   },
@@ -78,6 +98,10 @@ const isLike = (path: string, address: string): boolean => {
     own.every((name, k) => name === names[k] || (name.startsWith("[") && names[k] !== ""))
   );
 };
+
+/** Our own page for this path, if there's one. */
+export const ownAt = (path: string): Own | undefined =>
+  Object.entries(OURS).find(([address]) => isLike(path, address))?.[1];
 
 /** `standard` are the addresses of the standard app. */
 export function pageAt(path: string, standard: readonly string[]): Page {

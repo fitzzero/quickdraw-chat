@@ -14,6 +14,8 @@ export default defineConfig<ProjectOptions>({
   fullyParallel: true,
   forbidOnly: process.env.CI !== undefined,
   timeout: 30_000,
+  // No picture is kept: a test takes one, and compares another with it (first-here.spec.ts)
+  snapshotPathTemplate: "test-results/pictures/{projectName}/{testName}/{arg}{ext}",
   reporter: [["list"], ["./reporter.ts"]],
   use: { locale: "en-US", timezoneId: "UTC", trace: "retain-on-failure" },
   webServer: {
@@ -38,7 +40,7 @@ export default defineConfig<ProjectOptions>({
     ...APPS.filter(({ path }) => path === "/experimental").flatMap((app) =>
       SCREENS.map(({ name, ...screen }) => ({
         name: `${app.name} ${name}, glass`,
-        testMatch: /(?:chats?|frame|landing|not-built|pages|sign-in)(?:-here)?\.spec\.ts$/u,
+        testMatch: /(?:chats?|first|frame|landing|not-built|pages|sign-in)(?:-here)?\.spec\.ts$/u,
         use: { ...screen, app, look: "quickdraw" as const },
       })),
     ),

@@ -37,7 +37,7 @@ export default drawing({
             },
             loading: {
               Loading: column({
-                "Gray row": box.many.high(66),
+                "Gray row": box.many.high(64),
                 Slow: text("Warming up the server… (demo budget ☕)")
                   .at("top middle")
                   .onlyIn("slow"),
