@@ -1,6 +1,6 @@
 // What the frame shows, and what each press on it does. A page takes the parts for a desk or those
 // for a phone, and adds what is its own.
-import { type Fill, type Press, each } from "@fitzzero/quickdraw-ui/draw";
+import { type Fill, each } from "@fitzzero/quickdraw-ui/draw";
 import { signOut } from "@fitzzero/quickdraw-core/client/core";
 import { API, HERE, SIGN_IN_AT, here, reload } from "../app";
 import { LOOKS, type LookName } from "../looks/kept";
@@ -37,11 +37,6 @@ const Other = ({ id, name }: Entry, at: string): Part<"Other page"> => ({
   says: name,
   on: id === at,
 });
-const Here = ({ name }: Entry, onPress: Press): Part<"Frame.Page.Bar.Where.Here"> => ({
-  says: name,
-  onPress,
-  Title: name,
-});
 
 interface Choice {
   readonly look: LookName;
@@ -63,19 +58,8 @@ const looks = ({ look }: Around, frame: Frame) =>
     },
   });
 
-/** One function for one frame, so that no row runs again for nothing. */
-const openers = new WeakMap<Frame, () => void>();
-function pagesOf(frame: Frame): () => void {
-  const known =
-    openers.get(frame) ??
-    ((): void => {
-      frame.open("pages");
-    });
-  openers.set(frame, known);
-  return known;
-}
-const closing = (frame: Frame) => (): void => {
-  frame.open(null);
+const opening = (frame: Frame, what: Around["open"]) => (): void => {
+  frame.open(what);
 };
 
 /** The latest chats, for whoever has some. */
@@ -112,12 +96,7 @@ function user(around: Around, frame: Frame) {
   const { name, email } = typeof around.who === "string" ? { name: "", email: "" } : around.who;
   return {
     User: whoIs(around),
-    Me: {
-      says: name,
-      onPress: () => {
-        frame.open("me");
-      },
-    },
+    Me: { says: name, onPress: opening(frame, "me") },
     Letter: letterOf(name),
     Name: name,
     Email: email,
@@ -145,9 +124,11 @@ const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
 
 function bar(around: Around, frame: Frame): Omit<Part<"Frame.Page.Bar">, "Look"> {
   const { path } = around;
-  const at = MENU.filter(({ id }) => id === path || (id !== "/" && path.startsWith(`${id}/`)));
+  const at = MENU.find(({ id }) => id === path || (id !== "/" && path.startsWith(`${id}/`)));
   return {
-    Here: each(at, Here, pagesOf(frame)),
+    Where: at === undefined ? null : "on a page",
+    Here: at && { says: at.name, onPress: opening(frame, "pages") },
+    Title: at?.name,
     Standard: { to: path, says: "Open in the standard app" },
     Code: CODE,
   };
@@ -167,23 +148,26 @@ async function leave(frame: Frame): Promise<void> {
 
 /** What opens over a page. */
 function over(around: Around, frame: Frame) {
-  const { who, open, path, isLost, isWaiting, says } = around;
-  const onClose = closing(frame);
+  const { who, open, path, isPhone, isLost, isWaiting, says } = around;
   return {
     "User menu":
       open === "me" && typeof who !== "string"
         ? {
-            "About me": who.isAdmin ? ("admin" as const) : null,
+            is: who.isAdmin ? ("admin" as const) : null,
             Admin: leads("/admin", around),
             Profile: leads("/profile", around),
             Account: leads("/account", around),
             "Sign Out": () => {
               void leave(frame);
             },
-            onClose,
+            // On a phone, its button is in the sidebar, and that is still there then
+            onClose: opening(frame, isPhone ? "menu" : null),
           }
         : null,
-    "Page menu": open === "pages" ? { "Other page": each(MENU, Other, path), onClose } : null,
+    "Page menu":
+      open === "pages"
+        ? { "Other page": each(MENU, Other, path), onClose: opening(frame, null) }
+        : null,
     "Lost connection": isLost || isWaiting,
     Toast: says === null ? null : { "What happened": says },
   };
@@ -197,13 +181,17 @@ export const onDesk = (around: Around, frame: Frame) => ({
 export const onPhone = (around: Around, frame: Frame) => ({
   Bar: {
     ...bar(around, frame),
-    Open: {
-      says: "Open menu",
-      onPress: () => {
-        frame.open("menu");
-      },
-    },
+    Open: { says: "Open menu", onPress: opening(frame, "menu") },
   },
-  Sidebar: around.open === "menu" ? { ...sidebar(around, frame), onClose: closing(frame) } : null,
+  Sidebar:
+    around.open === "menu" || around.open === "me"
+      ? { ...sidebar(around, frame), onClose: opening(frame, null) }
+      : null,
   ...over(around, frame),
 });
+
+/** What a page says that has nothing to show, and what its button does then. */
+export const sorry = ({ who }: Around, error: unknown, again: () => void) =>
+  who === "too old"
+    ? { Why: "There's a new version of this page.", "Try again": reload }
+    : { Why: whyOf(error), "Try again": again };

@@ -2,7 +2,7 @@
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
 import type { Screen } from "@fitzzero/quickdraw-ui/engine";
 import type { AuthProviderInfo } from "@fitzzero/quickdraw-core/client/core";
-import { API, signInWith, wanted } from "../app";
+import { API, goOn, signInWith } from "../app";
 import { SIGN_IN } from "../standard";
 import type { Code } from "./addresses";
 import type { Around, Frame } from "./frame";
@@ -64,8 +64,11 @@ function signInScreen(frame: Frame): Screen<State> {
     follow: (set) => {
       let isOver = false;
       const show = (around: Around): void => {
-        if (isIn(around)) location.replace(wanted());
-        else set(() => ({ around }));
+        if (!isIn(around)) set(() => ({ around }));
+        else if (!isOver) {
+          isOver = true;
+          goOn();
+        }
       };
       ask = () => {
         set(() => ({ ways: "loading" }));

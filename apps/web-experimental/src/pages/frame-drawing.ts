@@ -70,7 +70,7 @@ export const frame = {
     Page: column.rest({
       Bar: row.high(64)({
         Where: row.rest({
-          Here: button.row.many.high(44).at("left middle")({
+          Here: button.row.high(44).at("left middle").onlyIn("on a page")({
             Title: text("High Scores").example,
             More: text("⌄"),
           }),
@@ -83,16 +83,14 @@ export const frame = {
       }),
       Main: box.rest,
     }),
-    "User menu": column.over("Frame").at("bottom left")({
-      "About me": column.wide(264)({
-        Admin: link("Admin").onlyIn("admin"),
-        Profile: link("Profile"),
-        Account: link("Account"),
-        "Sign Out": button("Sign Out"),
-      }),
+    "User menu": column.over("Frame").above("Frame.Sidebar.User.Me")({
+      Admin: link("Admin").onlyIn("admin"),
+      Profile: link("Profile"),
+      Account: link("Account"),
+      "Sign Out": button("Sign Out"),
     }),
-    "Page menu": column.over("Frame.Page.Main").at("top left")({
-      Pages: column.wide(220)({ "Other page": link("Game").example.many }),
+    "Page menu": column.wide(220).over("Frame").below("Frame.Page.Bar.Where.Here")({
+      "Other page": link("Game").example.many,
     }),
     "Lost connection": column.over("Frame").at("bottom middle")({
       Reconnecting: text("Reconnecting…"),
@@ -107,7 +105,7 @@ export const frame = {
       Open: button.row.wide(44).high(44).at("left middle")({ Lines: text("☰").at("middle") }),
       Logo: picture.wide(28).high(28).at("left middle"),
       Where: row.rest({
-        Here: button.row.many.high(44).at("left middle")({
+        Here: button.row.high(44).at("left middle").onlyIn("on a page")({
           Title: text("High Scores").example,
           More: text("⌄"),
         }),
@@ -117,6 +115,7 @@ export const frame = {
     }),
     Main: box.rest,
     Sidebar: same("Frame.Sidebar").over("Frame phone").at("left"),
+    "Page menu": same("Frame.Page menu").over("Frame phone").below("Frame phone.Bar.Where.Here"),
   }),
 };
 

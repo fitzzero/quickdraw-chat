@@ -39,9 +39,15 @@ export function signIn(): void {
  * Where somebody wanted to go when they came to sign in, or else our home page. It's a path of this
  * site and nothing else, as in `/auth/callback`.
  */
-export function wanted(): string {
+function wanted(): string {
   const address = inTab.get("returnTo") ?? "";
   return /^\/(?![/\\\t\n\r])/u.test(address) ? address : HERE;
+}
+/** Goes there now, for somebody who is signed in already. The next time counts anew. */
+export function goOn(): void {
+  const address = wanted();
+  inTab.remove("returnTo");
+  location.replace(address);
 }
 /** Signs in with this provider of the server, such as Google, and comes back to where one wanted to go. */
 export function signInWith(provider: string): void {

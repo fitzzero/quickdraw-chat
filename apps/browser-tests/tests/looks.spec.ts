@@ -58,7 +58,7 @@ async function nothingMoves(page: Page, title: string): Promise<void> {
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   // on a phone, this opens the menu for both
   await lookOf(page, "Bones");
-  await expect(page.getByRole("link", { name: "Welcome 👋" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Welcome 👋", exact: true })).toBeVisible();
   const before = await places(page);
   await choose(page, "Quickdraw");
   expect(await places(page)).toEqual(before);
@@ -67,8 +67,10 @@ async function nothingMoves(page: Page, title: string): Promise<void> {
 }
 
 test("nothing moves when somebody takes another look", async ({ app, open }) => {
-  const page = await open("user", "/chats");
+  const page = await open("user", "/account");
   await nothingMoves(page, "This page isn't here yet.");
+  await page.goto(addressOf(app, "/chats"));
+  await nothingMoves(page, "Your Chats");
   await page.goto(addressOf(app, "/nowhere"));
   await nothingMoves(page, "Not Found");
 });
@@ -129,7 +131,7 @@ test("the look stays on the device, for each page and after loading again", asyn
   await menu(page, "Chats");
   await expect(page).toHaveURL(addressOf(app, "/chats"));
   await page.reload();
-  await expect(page.getByText("This page isn't here yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your Chats" })).toBeVisible();
   await lookOf(page, "Quickdraw");
   await expect(page.getByRole("button", { name: "Quickdraw", pressed: true })).toBeVisible();
 });

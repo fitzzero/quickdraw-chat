@@ -95,9 +95,9 @@ const frame: { readonly [address in Address<typeof Frame>]?: BoxLook } = {
   "Frame phone.Bar.Open": quiet,
   "Frame phone.Bar.Where.Here": quiet,
   "Frame phone.Bar.Where.Here.Title": { ink: 0xf3f5ffff },
-  "Frame.User menu.About me": top,
-  "Frame.User menu.About me.Sign Out": quiet,
-  "Frame.Page menu.Pages": top,
+  "Frame.User menu": top,
+  "Frame.User menu.Sign Out": quiet,
+  "Frame.Page menu": top,
   "Frame.Lost connection.Reconnecting": loud,
   "Frame.Toast.What happened": loud,
 };

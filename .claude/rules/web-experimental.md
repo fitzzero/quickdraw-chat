@@ -30,8 +30,8 @@ standard one in `apps/web`. Both have the same server, session and live data.
   lead back to `/`.
 - **A new page** stands in the frame that all pages of the app share (below), and is
   an entry in `src/pages/addresses.ts`. Its code comes only when somebody goes there.
-  Only what has no frame, such as a board, is an HTML file with a script of its own:
-  both are entries in `scripts/build.ts`, and its address is in
+  Only what isn't a page of the app, such as a board in the whole window, is an HTML file
+  with a script of its own: both are entries in `scripts/build.ts`, and its address is in
   `apps/web/next.config.mjs`. What several scripts have in common ends up in files
   that they share.
 - **A page that quickdraw-ui draws has a file for each of these,** as High Scores in
@@ -102,6 +102,18 @@ standard one in `apps/web`. Both have the same server, session and live data.
   `looks.spec.ts` compares the place of everything on a page. A page says its own sizes, and
   then its colors for each look, in one file (`scores-look.ts`). The compiler knows the
   addresses in there.
+- **A box called `Main` is the page's `<main>`,** on a desk and on a phone. So every page has one
+  that is always there, and has its states inside of it.
+- **A menu stands at its button** (`above` and `below` in `frame-drawing.ts`), and so it does on
+  every page that borrows both of them. On a phone, what is about oneself opens at a button in the
+  sidebar, so that stays open meanwhile (`onPhone`).
+- **A page that's only for whoever is signed in** says `isPrivate` in the table of addresses, and
+  knows nothing else about it. `pages-page.ts` shows another page in its place to everybody else
+  (`SIGNED_OUT`), and changes them when a session begins or ends.
+- **`myChats` is one subscription,** for the sidebar and the list. So nobody asks for it with a
+  `limit`: the first who holds a list says how large its pages are.
+- **What a page says that has nothing to show** is `sorry` (`frame-screen.ts`), with the button
+  that helps then.
 - **A page can have no frame,** such as the one where one signs in. Then its look has no name
   (`lookOf(Drawing, undefined, …)`), and nothing of the frame is in it.
 - **What went wrong has one tone,** `wrong` with `wrongWords`: words in the middle, by themselves,

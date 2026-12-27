@@ -33,6 +33,8 @@ export interface App {
   readonly pages: "all" | readonly AppPage[];
   /** Pages that are there, and don't do yet what the standard app's do. */
   readonly begun?: readonly AppPage[];
+  /** One sees nothing of its pages before their script has come. */
+  readonly needsScript?: true;
 }
 
 export const STANDARD: App = { name: "standard", path: "", pages: "all" };
@@ -43,13 +45,14 @@ export const APPS: readonly App[] = [
   {
     name: "experimental",
     path: "/experimental",
-    pages: ["/", "/auth/login", "/nowhere"],
+    pages: ["/", "/auth/login", "/chats", "/nowhere"],
     begun: [
       // ── quickdraw-game:start ──
       // a row of its list is no row of a table yet
       "/scores",
       // ── quickdraw-game:end ──
     ],
+    needsScript: true,
   },
   // ── quickdraw-experimental:end ──
 ];

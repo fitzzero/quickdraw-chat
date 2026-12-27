@@ -59,6 +59,11 @@ export class Router<Place> {
     void this.arrive(new URL(location.href), false);
   }
 
+  /** Goes to a page of this script, as a press on a link does. */
+  public go(address: URL): void {
+    void this.arrive(address, true);
+  }
+
   /** Loads the page that is there for real, once the web server answers. */
   public anew(): void {
     this.wanted += 1;

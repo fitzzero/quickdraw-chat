@@ -7,13 +7,14 @@ import {
   // ── quickdraw-game:start ──
   holdCode,
   // ── quickdraw-game:end ──
-  openMine,
   pictureOf,
 } from "../pages-steps.js";
-import { menu, tabTo, topOf } from "../steps.js";
+import { menu, openMine, tabTo, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app has these");
 
+/** The page to which "Chats" in the menu leads, by its title. */
+const yourChats = (page: Page): Locator => page.getByRole("heading", { name: "Your Chats" });
 /** Counts how often a page has been loaded, from now on. */
 function countLoads(page: Page): { readonly times: number } {
   const loads = { times: 0 };
@@ -32,13 +33,13 @@ test.describe("from page to page", () => {
     await expect(page).toHaveTitle("Not Found");
     const loads = countLoads(page);
     await menu(page, "Chats");
-    await expect(page.getByText("This page isn't here yet.")).toBeVisible();
+    await expect(yourChats(page)).toBeVisible();
     await expect(page).toHaveURL(addressOf(app, "/chats"));
     await page.goBack();
     await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
     await expect(page).toHaveTitle("Not Found");
     await page.goForward();
-    await expect(page.getByText("This page isn't here yet.")).toBeVisible();
+    await expect(yourChats(page)).toBeVisible();
     await expect(page).toHaveURL(addressOf(app, "/chats"));
     await menu(page, "Home");
     await expect(homePage(page)).toBeVisible();
@@ -64,7 +65,7 @@ test.describe("from page to page", () => {
       const opened = page.context().waitForEvent("page");
       await link.click(how);
       const tab = await opened;
-      await expect(tab.getByText("This page isn't here yet.")).toBeVisible();
+      await expect(yourChats(tab)).toBeVisible();
       await tab.close();
     }
     await expect(page).toHaveTitle("Not Found");
@@ -87,7 +88,7 @@ test.describe("from page to page", () => {
     const scrolled = await topOf(home);
     expect(scrolled).toBeLessThan(atFirst);
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { name: "This page isn't here yet." })).toBeFocused();
+    await expect(yourChats(page)).toBeFocused();
     expect(await topOf(home)).toBe(scrolled);
     await page.goBack();
     await expect(chats).toBeFocused();
@@ -137,23 +138,48 @@ test.describe("the frame", () => {
     open,
   }) => {
     const page = await open(null, "/chats");
-    await page.getByRole("button", { name: "Chats" }).click();
+    const here = page.getByRole("button", { name: "Chats" });
+    await here.click();
     const others = page.getByRole("list", { name: "Other page" });
     await expect(others.getByRole("link", { name: "Home" })).toBeVisible();
+    expect(await topOf(others)).toBeGreaterThan(await topOf(here));
     await page.keyboard.press("Escape");
     await expect(others).toBeHidden();
   });
 
-  test("one sees nothing of the page through the menu about oneself", async ({ open }) => {
+  test("what is about oneself opens above one's name, and Escape leaves that there", async ({
+    open,
+  }) => {
+    const page = await open("user", "/nowhere");
+    const opened = await openMine(page, "Demo User");
+    const mine = page.getByRole("button", { name: "Demo User" });
+    await expect(opened).toBeVisible();
+    expect(await topOf(opened)).toBeLessThan(await topOf(mine));
+    await page.keyboard.press("Escape");
+    await expect(opened).toBeHidden();
+    // On a phone, it's in the sidebar, and that lies over the page
+    await expect(mine).toBeVisible();
+    await openMine(page, "Demo User");
+    await expect(opened).toBeVisible();
+  });
+
+  test("one sees nothing of the sidebar through the menu about oneself", async ({
+    open,
+    rows,
+    viewport,
+  }) => {
     const pictures = new Set<string>();
-    // It lies over one's own name, and these two have different ones
     for (const [who, name] of [
       ["moderator", "Demo Moderator"],
       ["user", "Demo User"],
     ] as const) {
+      for (const day of ["Friday", "Saturday", "Sunday"]) {
+        await rows.chat(`${day} of the ${who}`, { [who]: "Read" });
+      }
       const page = await open(who, "/nowhere");
-      await openMine(page, name);
-      pictures.add(await pictureOf(page.getByRole("button", { name: "Sign Out" })));
+      // So low that it lies over the latest chats, and these two have different ones
+      await page.setViewportSize({ width: viewport?.width ?? 1280, height: 420 });
+      pictures.add(await pictureOf(await openMine(page, name)));
     }
     expect(pictures.size).toBe(1);
   });
@@ -218,7 +244,7 @@ test.describe("what the browser has kept", () => {
       await page.reload();
       await menu(page, "Chats");
       await expect(page).toHaveURL(addressOf(app, "/chats"));
-      await expect(page.getByRole("heading", { name: "This page isn't here yet." })).toBeVisible();
+      await expect(yourChats(page)).toBeVisible();
       await page.goBack();
       await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
     });
@@ -330,14 +356,15 @@ test.describe("a page whose code is still on its way", () => {
     const code = await holdCode(page);
     await menu(page, "High Scores");
     await code.isAsked();
-    await menu(page, "Chats");
-    await expect(page).toHaveURL(addressOf(app, "/chats"));
-    code.letGo();
+    // Its code is there already, because it's that of this page
     await menu(page, "Game");
     await expect(page).toHaveURL(addressOf(app, "/game"));
+    code.letGo();
+    await menu(page, "Chats");
+    await expect(yourChats(page)).toBeVisible();
     await page.goBack();
     // High Scores has come by now, and nobody has been there
-    await expect(page).toHaveURL(addressOf(app, "/chats"));
+    await expect(page).toHaveURL(addressOf(app, "/game"));
     await page.goBack();
     await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
   });
