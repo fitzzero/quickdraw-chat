@@ -57,6 +57,10 @@ export const frame = {
         "signed out": { "Sign In": link("Sign In") },
         connecting: { Wait: text("Connecting...") },
         slow: { Slow: text("Warming up the server… (demo budget ☕)") },
+        "too old": {
+          Old: text("There's a new version of this page."),
+          "Load again": button("Load again"),
+        },
       }),
     }),
     Page: column.rest({

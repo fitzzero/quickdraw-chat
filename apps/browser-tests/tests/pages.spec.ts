@@ -1,8 +1,14 @@
 // The pages that the experimental app draws in one frame. One goes from one to the next without
 // loading anything, so whatever a browser would do by itself has to be right here, too.
 
-import type { Locator, Page } from "playwright/test";
+import type { Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
+import {
+  // ── quickdraw-game:start ──
+  holdCode,
+  // ── quickdraw-game:end ──
+  pictureOf,
+} from "../pages-steps.js";
 import { menu, tabTo, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app has these");
@@ -23,17 +29,6 @@ async function openMine(page: Page, name: string): Promise<void> {
   if (await opener.isVisible()) await opener.click();
   await mine.click();
 }
-/** A picture of it, once nothing moves in there any more. */
-async function pictureOf(what: Locator): Promise<string> {
-  let picture = "";
-  await expect(async () => {
-    const before = picture;
-    picture = (await what.screenshot()).toString("base64");
-    expect(picture === before, "it stands still").toBe(true);
-  }).toPass();
-  return picture;
-}
-
 test.describe("from page to page", () => {
   test("without loading, there and back, with the title in the tab", async ({ app, open }) => {
     const page = await open("user", "/nowhere");
@@ -155,6 +150,40 @@ test.describe("the frame", () => {
       pictures.add(await pictureOf(page.getByRole("button", { name: "Sign Out" })));
     }
     expect(pictures.size).toBe(1);
+  });
+});
+
+test.describe("the frame, when the server isn't as it should be", () => {
+  test("offers to load again when the page is too old for the server, and that didn't help by itself", async ({
+    isMobile,
+    open,
+  }) => {
+    const page = await open("user", "/nowhere");
+    const server = { isNewer: true };
+    // What a server says to a page from before an update, in the words of Socket.IO
+    const data = { code: "PROTOCOL_MISMATCH", expected: 99, received: 1 };
+    const session = { sid: "any", upgrades: [], pingInterval: 25_000, pingTimeout: 20_000 };
+    await page.routeWebSocket(/\/socket\.io\//u, (socket) => {
+      if (!server.isNewer) {
+        socket.connectToServer();
+        return;
+      }
+      socket.onMessage((message) => {
+        if (message.toString().startsWith("40")) {
+          socket.send(`44${JSON.stringify({ message: "too old", data })}`);
+        }
+      });
+      socket.send(`0${JSON.stringify(session)}`);
+    });
+    const loads = countLoads(page);
+    await page.reload();
+    await expect.poll(() => loads.times).toBe(2);
+    if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
+    await expect(page.getByText("There's a new version of this page.")).toBeVisible();
+    server.isNewer = false;
+    await page.getByRole("button", { name: "Load again" }).click();
+    await openMine(page, "Demo User");
+    expect(loads.times).toBe(3);
   });
 
   test("says when a server takes long to wake up", async ({ app, isMobile, open }) => {
@@ -292,18 +321,12 @@ test.describe("a page whose code is still on its way", () => {
   test("the last press counts, however long this page takes to come", async ({ app, open }) => {
     const page = await open("user", "/nowhere");
     await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
-    const line = { isSlow: true, held: [] as (() => void)[] };
-    await page.route(/\/experimental\/chunks\//u, async (route) => {
-      const wait = (go: () => void): void => void line.held.push(go);
-      if (line.isSlow) await new Promise<void>(wait);
-      await route.continue();
-    });
+    const code = await holdCode(page);
     await menu(page, "High Scores");
-    await expect.poll(() => line.held.length).toBeGreaterThan(0);
+    await code.isAsked();
     await menu(page, "Chats");
     await expect(page).toHaveURL(addressOf(app, "/chats"));
-    line.isSlow = false;
-    for (const go of line.held) go();
+    code.letGo();
     await menu(page, "Game");
     await expect(page).toHaveURL(addressOf(app, "/game"));
     await page.goBack();

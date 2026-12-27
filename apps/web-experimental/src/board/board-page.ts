@@ -79,6 +79,7 @@ function tell(seen: Seen): void {
   if (isThere) {
     document.body.classList.add("there");
     title.show(seen.title, seen.canDraw);
+    void prepareToTry();
     return;
   }
   if (seen.is === "connecting" || seen.is === "failed") {
@@ -93,6 +94,14 @@ function tell(seen: Seen): void {
   agents.close();
   if (seen.is === "somebody else") reload();
   else say(seen.is);
+}
+
+/**
+ * What trying a page takes. The board itself asks for it when somebody wants to, but a page stays
+ * open for days, and after a deploy that file has another name.
+ */
+async function prepareToTry(): Promise<void> {
+  await import("@fitzzero/quickdraw-ui/web/try").catch(() => undefined);
 }
 
 /** Nothing of the board stays on this page. What was drawn here and hasn't arrived is lost. */

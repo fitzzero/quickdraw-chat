@@ -1,11 +1,12 @@
-// Where somebody was on each page of this tab, for when they come back: by the number of its entry
-// in the browser's history, which stands in that entry itself.
+// Where somebody was on each page of this tab, for when they come back: by the id of its entry in
+// the browser's history, which stands in that entry itself.
+import { newId } from "@fitzzero/quickdraw-core/client/core";
 import { inTab } from "./storage";
 
 const KEPT = "quickdraw-places";
 /** What somebody else has written there is no place, and then a page begins at its beginning. */
-const isKept = <Place>(one: unknown): one is [entry: number, place: Place] =>
-  Array.isArray(one) && typeof one[0] === "number" && typeof one[1] === "object" && one[1] !== null;
+const isKept = <Place>(one: unknown): one is [entry: string, place: Place] =>
+  Array.isArray(one) && typeof one[0] === "string" && typeof one[1] === "object" && one[1] !== null;
 function listIn(words: string): readonly unknown[] {
   try {
     const list: unknown = JSON.parse(words);
@@ -16,7 +17,7 @@ function listIn(words: string): readonly unknown[] {
 }
 
 export class Places<Place> {
-  private readonly all = new Map<number, Place | undefined>();
+  private readonly all = new Map<string, Place | undefined>();
 
   /** Those from before this page was loaded again. */
   constructor() {
@@ -25,22 +26,23 @@ export class Places<Place> {
     }
   }
 
-  /** The number of the entry that somebody is at. One that has none yet gets the next one. */
-  public now(): number {
+  /**
+   * The entry that somebody is at. One that has no id yet gets one that never comes twice, also when
+   * the browser keeps nothing.
+   */
+  public now(): string {
     const state: unknown = history.state;
     const isKnown = typeof state === "object" && state !== null && "entry" in state;
-    if (isKnown && typeof state.entry === "number") return state.entry;
-    const entry = Math.max(0, ...this.all.keys()) + 1;
+    if (isKnown && typeof state.entry === "string") return state.entry;
+    const entry = newId();
     history.replaceState({ entry }, "");
-    // So that the one after it gets another number
-    this.all.set(entry, undefined);
     return entry;
   }
 
-  public keep(entry: number, place: Place | undefined): void {
+  public keep(entry: string, place: Place | undefined): void {
     this.all.set(entry, place);
   }
-  public of(entry: number): Place | undefined {
+  public of(entry: string): Place | undefined {
     return this.all.get(entry);
   }
   public store(): void {

@@ -3,6 +3,9 @@
 
 import type { Locator, Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
+// ── quickdraw-game:start ──
+import { holdCode, pictureOf } from "../pages-steps.js";
+// ── quickdraw-game:end ──
 import { menu } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app has two");
@@ -74,6 +77,46 @@ test("nothing moves when somebody takes another look", async ({ app, open }) => 
 test("nor does a list, with its first three places", async ({ open, rows }) => {
   await rows.scores({ user: 40, admin: 90, moderator: 7 });
   await nothingMoves(await open("user", "/scores"), "High Scores");
+});
+// ── quickdraw-game:end ──
+
+// ── quickdraw-game:start ──
+test.describe("somebody who changes the look while a page is on its way", () => {
+  /** High Scores is there, and looks as after loading it again. */
+  async function isRight(page: Page): Promise<void> {
+    const title = page.getByRole("heading", { name: "High Scores" });
+    await expect(title).toBeVisible();
+    const picture = await pictureOf(title);
+    await page.reload();
+    await expect(title).toBeVisible();
+    expect((await pictureOf(title)) === picture, "it looks as after loading it again").toBe(true);
+  }
+
+  test("has the new look on it", async ({ open }) => {
+    const page = await open("user", "/nowhere");
+    // Both looks are there already, and only the page isn't
+    for (const name of ["Quickdraw", "Bones"] as const) await choose(page, name);
+    const code = await holdCode(page);
+    await menu(page, "High Scores");
+    await code.isAsked();
+    await choose(page, "Quickdraw");
+    code.letGo();
+    await isRight(page);
+  });
+
+  test("and back, has the old one", async ({ open }) => {
+    const page = await open("user", "/nowhere");
+    const code = await holdCode(page);
+    await choose(page, "Quickdraw");
+    await code.isAsked();
+    code.letPass();
+    const comes = page.waitForResponse(/\/experimental\/chunks\//u);
+    await menu(page, "High Scores");
+    await comes;
+    await choose(page, "Bones");
+    code.letGo();
+    await isRight(page);
+  });
 });
 // ── quickdraw-game:end ──
 

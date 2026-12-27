@@ -2,7 +2,7 @@
 // for a phone, and adds what is its own.
 import { type Fill, type Press, each } from "@fitzzero/quickdraw-ui/draw";
 import { signOut } from "@fitzzero/quickdraw-core/client/core";
-import { API, HERE } from "../app";
+import { API, HERE, reload } from "../app";
 import { LOOKS, type LookName } from "../looks/kept";
 import { APP, CODE, letterOf, whyOf } from "../standard";
 import type { Around, Chat, Frame } from "./frame";
@@ -106,6 +106,7 @@ function latest(around: Around, frame: Frame) {
 function whoIs({ who, isSlow }: Around) {
   if (typeof who !== "string") return "signed in";
   if (who === "nobody") return "signed out";
+  if (who === "too old") return who;
   return isSlow ? "slow" : "connecting";
 }
 /** Whoever is here. */
@@ -124,6 +125,7 @@ function user(around: Around, frame: Frame) {
     Email: email,
     // The standard app's, which leads back to this page (go.ts)
     "Sign In": "/auth/login",
+    "Load again": reload,
   } as const;
 }
 

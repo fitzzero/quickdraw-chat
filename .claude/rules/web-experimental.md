@@ -78,6 +78,8 @@ standard one in `apps/web`. Both have the same server, session and live data.
   history, in this tab. The app looks nothing up and scrolls nothing by itself.
 - **What somebody has opened stays opened** (`opened` in `pages-page.ts`), so whoever comes
   back sees at once what was there. When another person signs in, the page loads anew.
+- **After an update of the server** that a page is too old for, quickdraw-core loads it again
+  once. When that didn't help, the frame says so (`who` is "too old") and offers it.
 - **The app's name, its words for errors and the address of its code** come from the
   standard app's own files (`standard.ts`), so a fork changes them in one place.
 - **A query that somebody watches** is `watchQuery` (`watched.ts`): it asks again when its
@@ -209,6 +211,10 @@ A board is a drawing that people and agents change together. Its pages are in
   once, because whoever presses Enter is done. Agents don't wake each other. While one
   waits, nothing asks the database and nothing ticks. As long as it has only looked at a
   board it doesn't wait there: it's its turn, and people wait for it.
+- **"Try" belongs to the board alone:** it lays the page over everything, our corners too, and
+  adds one entry to the browser's history, so nothing here may take that away from it. Only
+  its files are our matter: they come right after the board (`prepareToTry`), because a page
+  stays open for days, and after a deploy they have other names.
 - **Which state of a box somebody looks at is their own view,** such as an empty list. The
   server never hears of it, and an agent reads all of them in the text (`only in empty`).
   Which one people see at first, only quickdraw-ui says, and it tells the agents, too

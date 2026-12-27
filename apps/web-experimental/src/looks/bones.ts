@@ -48,6 +48,7 @@ const frame: Own<typeof Frame>["bones"] = ({ surface, top, quiet, sign, loud, ca
   "Frame.Sidebar.User.Me.Called.Email": quiet,
   "Frame.Sidebar.User.Wait": quiet,
   "Frame.Sidebar.User.Slow": quiet,
+  "Frame.Sidebar.User.Old": quiet,
   "Frame.Page.Bar": surface,
   "Frame.Page.Bar.Where.Here": can,
   "Frame.Page.Bar.Looks": sign,

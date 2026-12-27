@@ -85,7 +85,7 @@ export const FRAME: By<typeof Frame, Size> = {
   "Frame.Sidebar.Menu.Chats": { gap: 2 },
   "Frame.Sidebar.Menu.Chats.Head": { gap: 0 },
   "Frame.Sidebar.Menu.Chats.Latest": { pad: [0, 12], gap: 2 },
-  "Frame.Sidebar.User": { pad: 12 },
+  "Frame.Sidebar.User": { pad: 12, gap: 8 },
   "Frame.Sidebar.User.Me": { pad: [8, 12], round: 14 },
   "Frame.Sidebar.User.Me.Face": { round: 18 },
   "Frame.Sidebar.User.Me.Face.Letter": { words: { weight: 600 } },
