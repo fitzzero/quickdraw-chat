@@ -12,9 +12,11 @@ import {
 } from "../../../web/src/components/landing/tokens";
 import { CORE_NPM_URL } from "../../../web/src/lib/site";
 
-/** scripts/build.ts writes these in here, because no other page needs them. */
-declare const LANDING: (typeof import("../../../web/src/messages/en.json"))["Landing"];
-export const WORDS = LANDING;
+type Words = (typeof import("../../../web/src/messages/en.json"))["Landing"];
+/** scripts/build.ts writes these in here, as one string: esbuild would give an object to all pages. */
+declare const LANDING: string;
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the build has written it from there
+export const WORDS = JSON.parse(LANDING) as Words;
 
 export { CORE_NPM_URL };
 export const BUILT_WITH: readonly string[] = STACK_CHIPS;
@@ -83,11 +85,7 @@ function linesOf(code: string, language: SnippetLanguage): Line[] {
 export const FEATURES: readonly Feature[] = SIGNS.flatMap(([id, sign]) => {
   const snippet = FEATURE_SNIPPETS[id];
   if (snippet === undefined) return [];
-  const [title, short, story] = [
-    LANDING[`${id}Title`],
-    LANDING[`${id}Desc`],
-    LANDING[`${id}Detail`],
-  ];
+  const [title, short, story] = [WORDS[`${id}Title`], WORDS[`${id}Desc`], WORDS[`${id}Detail`]];
   const code = (): Line[] => linesOf(snippet.code, snippet.language);
   return [{ id, sign, title, short, story, path: snippet.path, source: sourceUrl(snippet), code }];
 });

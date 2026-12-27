@@ -178,7 +178,7 @@ const define = {
   WATCHING: String(watching),
   ADDRESSES: JSON.stringify(addresses),
   // Only the home page needs these. What pages import ends up in a file that all of them load
-  LANDING: JSON.stringify(messages.Landing),
+  LANDING: JSON.stringify(JSON.stringify(messages.Landing)),
 };
 const options: BuildOptions = {
   entryPoints: [
