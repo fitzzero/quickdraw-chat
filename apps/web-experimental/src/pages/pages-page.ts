@@ -112,7 +112,11 @@ const router = new Router({
 router.start();
 frame.follow(({ look: chosen }) => {
   // Its file is gone after a deploy. The page that is loaded anew has the look
-  if (chosen !== worn) wear(chosen).catch(() => router.anew());
+  if (chosen !== worn) {
+    wear(chosen).catch(() => {
+      router.anew();
+    });
+  }
 });
 // Whatever is there belongs to whoever was signed in, so somebody else begins anew
 let known: string | null | undefined;

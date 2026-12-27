@@ -9,7 +9,18 @@ import {
   inked,
   withoutNames,
 } from "@fitzzero/quickdraw-ui/skin";
-import { FRAME, KINDS, MANY, OVER, type Own, type Puts, type Tones, pageOf } from "./look";
+import {
+  FRAME,
+  KINDS,
+  type Looks,
+  MANY,
+  OVER,
+  type Own,
+  type Puts,
+  type Tones,
+  merged,
+  pageOf,
+} from "./look";
 import type Frame from "../pages/frame-drawing";
 
 const NONE = 0;
@@ -53,15 +64,6 @@ const LINES: Readonly<Record<string, Look>> = {
   "Frame.Page menu.Pages": { line: 1 },
 };
 
-type Looks<L> = Readonly<Record<string, L | undefined>>;
-/** Several looks as one, box by box. */
-function merged(...all: readonly Looks<Look>[]): Record<string, Look> {
-  const names = new Set(all.flatMap((looks) => Object.keys(looks)));
-  return Object.fromEntries(
-    [...names].map((name) => [name, Object.assign({}, ...all.map((looks) => looks[name])) as Look]),
-  );
-}
-
 export const bones =
   (ink: Ink): Puts =>
   ({ name, own }) => {
@@ -85,9 +87,9 @@ export const bones =
       ...(dark && {
         dark: {
           ...dark,
-          kinds: kindsBy(dark, ink.night),
+          kinds: merged(kindsBy(dark, ink.night)),
           over: { ...dark.over, fill: NONE },
-          boxes: colorsBy(ink.night) as Record<string, Colors>,
+          boxes: merged(colorsBy(ink.night)),
         },
       }),
     };

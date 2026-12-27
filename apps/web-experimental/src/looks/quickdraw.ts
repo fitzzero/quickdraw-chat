@@ -3,7 +3,7 @@
 // only a few lines of its own.
 import { type BoxLook, type WholeLook, dress } from "@fitzzero/quickdraw-ui/flesh";
 import type Frame from "../pages/frame-drawing";
-import { FRAME, KINDS, MANY, OVER, type Own, type Puts, pageOf } from "./look";
+import { FRAME, KINDS, type Looks, MANY, OVER, type Own, type Puts, merged, pageOf } from "./look";
 
 const NONE = 0;
 const FONT = 'Inter, "SF Pro Display", "Segoe UI Variable Display", system-ui, sans-serif';
@@ -86,19 +86,7 @@ const pageGlass = (name: string): Readonly<Record<string, BoxLook>> => ({
   [`${name}.Page.Main`]: { line: 1, fill: { from: 0x20244466, to: 0x12142566 }, edge: faint },
 });
 
-type Looks = Readonly<Record<string, BoxLook | undefined>>;
-/** Several looks as one, box by box. */
-function merged(...all: readonly Looks[]): Record<string, BoxLook> {
-  const names = new Set(all.flatMap((looks) => Object.keys(looks)));
-  return Object.fromEntries(
-    [...names].map((name) => [
-      name,
-      Object.assign({}, ...all.map((looks) => looks[name])) as BoxLook,
-    ]),
-  );
-}
-
-const kinds: Looks = {
+const kinds: Looks<BoxLook> = {
   title: { ink: 0xf3f5ffff },
   picture: {
     fill: { from: 0x8fdcffff, via: BLUE, to: VIOLET, goes: "down right" },

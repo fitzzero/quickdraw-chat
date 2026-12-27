@@ -106,3 +106,15 @@ export const pageOf = (name: string): Readonly<Record<string, Size>> => ({
   [`${name}.Page.Main`]: { round: 20, pad: 24, gap: 16 },
   [`${name} phone.Main`]: { pad: [16, 12] },
 });
+
+export type Looks<L> = Readonly<Record<string, L | undefined>>;
+/** Several looks as one, box by box. The last one counts. */
+export function merged<L extends object>(...all: readonly Looks<L>[]): Record<string, L> {
+  const one: Record<string, L> = {};
+  for (const looks of all) {
+    for (const [name, look] of Object.entries(looks)) {
+      if (look !== undefined) one[name] = { ...one[name], ...look };
+    }
+  }
+  return one;
+}
