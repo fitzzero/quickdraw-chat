@@ -7,14 +7,16 @@ No migration. It's only for an app that kept the experimental one.
 ### Added
 
 - **`/experimental/chats/[chatId]` runs on quickdraw-ui,** in both looks: one reads and writes there,
-  live. What one sends is there at once, and what the server refuses stays with "Retry" and "Dismiss".
-  Several messages in a row by the same person show the face and the name once. Who's in the chat, and
-  what one may do there, is still in the standard app.
+  live. It opens at the newest message, and what one reads stays where it is, whoever writes or
+  deletes. What one sends is there at once, and what the server refuses stays with "Retry" and
+  "Dismiss". Several messages in a row by the same person show the face and the name once. Who's in the
+  chat, and what one may do there, is still in the standard app.
 
 ### Changed
 
 - **One sees faces and the logo,** in a chat and in the frame, with a new quickdraw-ui. Until a face
   has come, that's the first letter of the name. The logo is the standard app's `logo.png`.
+- **The keys turn the pages of a list** on every page of ours: Space, Page Up, Page Down, Home and End.
 
 ### Fixed
 
