@@ -50,33 +50,32 @@ export default drawing({
                     Face: column.wide(36).high(36)({ Letter: text("A").example.at("middle") }),
                   }),
                 },
-                "on its way": {
-                  Coming: row.wide(604).at("top right")({
-                    Beside: column.rest({
-                      Bubble: column.at("top right")({
-                        "My own name": text("Ada Moss").example,
-                        "What I'm sending": text("I'll come by at three.").example,
-                        Sending: text("Sending…"),
-                      }),
-                    }),
-                    Face: column.wide(36).high(36)({ Letter: text("A").example.at("middle") }),
+              }),
+              // Only my own are ever on their way or refused, and they stand below all others. In
+              // lists of their own, they cost the many messages above nothing
+              Coming: row.many.wide(604).at("top right")({
+                Beside: column.rest({
+                  Bubble: column.at("top right")({
+                    "My own name": text("Ada Moss").example,
+                    "What I'm sending": text("I'll come by at three.").example,
+                    Sending: text("Sending…"),
                   }),
-                },
-                refused: {
-                  Refused: row.wide(604).at("top right")({
-                    Beside: column.rest({
-                      Bubble: column.at("top right")({
-                        "What didn't go": text("See you on Saturday").example,
-                        "Why not": text("Not sent: Too many requests.").example,
-                        Then: row.at("top right")({
-                          Dismiss: button("Dismiss"),
-                          Retry: button("Retry"),
-                        }),
-                      }),
+                }),
+                Face: column.wide(36).high(36)({ Letter: text("A").example.at("middle") }),
+              }),
+              Refused: row.many.wide(604).at("top right")({
+                Beside: column.rest({
+                  Bubble: column.at("top right")({
+                    "What didn't go": text("See you on Saturday").example,
+                    "Why not": text("Not sent: Too many requests.").example,
+                    Then: row.at("top right")({
+                      Dismiss: button("Dismiss"),
+                      Retry: button("Retry"),
                     }),
-                    Face: column.wide(36).high(36)({ Letter: text("A").example.at("middle") }),
                   }),
-                },
+                }),
+                // No face, but as much room
+                Space: box.wide(36),
               }),
               "Gray theirs": box.wide(300).high(84).at("top left").onlyIn("loading"),
               "Gray mine": box.wide(220).high(84).at("top right").onlyIn("loading"),

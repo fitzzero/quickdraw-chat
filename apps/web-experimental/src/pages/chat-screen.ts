@@ -4,7 +4,7 @@ import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
 import { here } from "../app";
 import { letterOf, whyOf } from "../standard";
 import type { Code, Stand } from "./addresses";
-import { LONGEST, LiveChat, type Message, type Talk } from "./chat";
+import { LONGEST, LiveChat, type Message, type Refused, type Talk } from "./chat";
 import Drawing from "./chat-drawing";
 import { look } from "./chat-look";
 import type { Around } from "./frame";
@@ -24,60 +24,59 @@ const whenOf = (at: Date): string =>
   (at.toDateString() === new Date().toDateString() ? time : dayAndTime).format(at);
 
 type MessageRow = Fill<typeof Drawing, "Message">;
+/** Nothing of the state that isn't there, or its words would stand in the page unseen. */
+const NOT_THEIRS = {
+  ...{ "Theirs.Face.Letter": undefined, Who: undefined },
+  ...{ "What they wrote": undefined, When: undefined },
+} as const;
+const NOT_MINE = {
+  ...{ "Mine.Face.Letter": undefined, "My name": undefined },
+  ...{ "What I wrote": undefined, "When it went": undefined },
+} as const;
+const Row = ({ by, name, words, at }: Message, me: string | undefined): MessageRow => {
+  const [letter, when] = [letterOf(name), whenOf(at)];
+  if (by === me) {
+    const mine = { "Mine.Face.Letter": letter, "My name": name, "What I wrote": words };
+    return { is: "mine", ...NOT_THEIRS, ...mine, "When it went": when };
+  }
+  const theirs = { "Theirs.Face.Letter": letter, Who: name, "What they wrote": words, When: when };
+  return { is: "theirs", ...NOT_MINE, ...theirs };
+};
+const Coming = ({ name, words }: Message): Fill<typeof Drawing, "Coming"> => ({
+  Letter: letterOf(name),
+  "My own name": name,
+  "What I'm sending": words,
+});
+
 interface Does {
-  readonly me: string | undefined;
   readonly retry: (id: string) => void;
   readonly dismiss: (id: string) => void;
 }
-const NOTHING = {
-  ...{ "Theirs.Face.Letter": undefined, Who: undefined, "What they wrote": undefined },
-  ...{ When: undefined, "Coming.Face.Letter": undefined, "My own name": undefined },
-  ...{ "What I'm sending": undefined },
-  ...{ "Mine.Face.Letter": undefined, "My name": undefined, "What I wrote": undefined },
-  ...{ "When it went": undefined, "Refused.Face.Letter": undefined, "What didn't go": undefined },
-  ...{ "Why not": undefined, Retry: undefined, Dismiss: undefined },
-} as const satisfies Omit<MessageRow, "is">;
-const Row = (one: Message, { me, retry, dismiss }: Does): MessageRow => {
-  const { id, by, name, words, at, is, error } = one;
-  const letter = letterOf(name);
-  if (is === "refused") {
-    return {
-      ...NOTHING,
-      is,
-      "Refused.Face.Letter": letter,
-      "What didn't go": words,
-      "Why not": `Not sent: ${whyOf(error)}`,
-      Retry: () => {
-        retry(id);
-      },
-      Dismiss: () => {
-        dismiss(id);
-      },
-    };
-  }
-  if (is === "on its way") {
-    const coming = { "Coming.Face.Letter": letter, "My own name": name, "What I'm sending": words };
-    return { ...NOTHING, is, ...coming };
-  }
-  if (by !== me) {
-    const theirs = { "Theirs.Face.Letter": letter, Who: name, "What they wrote": words };
-    return { ...NOTHING, is: "theirs", ...theirs, When: whenOf(at) };
-  }
-  const mine = { "Mine.Face.Letter": letter, "My name": name, "What I wrote": words };
-  return { ...NOTHING, is: "mine", ...mine, "When it went": whenOf(at) };
-};
+const NotSent = (
+  { id, words, error }: Refused,
+  { retry, dismiss }: Does,
+): Fill<typeof Drawing, "Refused"> => ({
+  "What didn't go": words,
+  "Why not": `Not sent: ${whyOf(error)}`,
+  Retry: () => {
+    retry(id);
+  },
+  Dismiss: () => {
+    dismiss(id);
+  },
+});
 
 /** What the list of messages shows besides them. */
-function besides({ messages, older }: Talk) {
+function besides({ messages, coming = [], refused = [], older }: Talk) {
   if (messages === undefined) return "loading";
-  if (messages.length === 0) return "empty";
+  if (messages.length + coming.length + refused.length === 0) return "empty";
   return older === undefined ? null : "older";
 }
 
 /** The field below them, and its button. */
 function write({ around, talk, draft }: State, set: Setter<State>, send: (words: string) => void) {
   const words = draft.trim();
-  const isSending = talk.messages?.some(({ is }) => is === "on its way") === true;
+  const isSending = talk.coming !== undefined && talk.coming.length > 0;
   const canSend = words !== "" && !isSending && !around.isLost && talk.messages !== undefined;
   const go = (): void => {
     set(() => ({ draft: "" }));
@@ -106,9 +105,7 @@ function chatScreen({ path, connection, frame }: Stand): Screen<State> {
   // Whoever comes back sees at once what was there, and what they had begun to write
   let kept: Pick<State, "talk" | "draft"> = { talk: {}, draft: "" };
   let live: LiveChat | undefined;
-  /** It's the same as long as it's the same person, so that no row is made again for nothing. */
-  let does: Does = {
-    me: undefined,
+  const does: Does = {
     retry: (gone) => {
       live?.retry(gone);
     },
@@ -120,7 +117,7 @@ function chatScreen({ path, connection, frame }: Stand): Screen<State> {
   /** What is the page's own, on a desk as on a phone. */
   function own(now: State, set: Setter<State>) {
     const { around, talk } = now;
-    const { messages, older, closed, error } = talk;
+    const { messages, coming, refused, older, closed, error } = talk;
     const hasFailed = error !== undefined || around.who === "too old";
     return {
       Main: closed ? "closed" : hasFailed ? "failed" : "open",
@@ -131,7 +128,9 @@ function chatScreen({ path, connection, frame }: Stand): Screen<State> {
               live?.older();
             }
           : null,
-      Message: each(messages, Row, does),
+      Message: each(messages, Row, around.me),
+      Coming: each(coming, Coming),
+      Refused: each(refused, NotSent, does),
       ...write(now, set, (words) => {
         live?.send(words);
       }),
@@ -150,7 +149,6 @@ function chatScreen({ path, connection, frame }: Stand): Screen<State> {
         const { me } = around;
         // When somebody else signs in, the page loads anew
         if (me !== undefined && live === undefined) {
-          does = { ...does, me };
           live = new LiveChat(connection, { id, me }, (talk) => {
             kept = { ...kept, talk };
             set(() => ({ talk }));

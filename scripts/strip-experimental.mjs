@@ -54,6 +54,7 @@ for (const path of [
   "apps/browser-tests/tests/looks.spec.ts",
   "apps/browser-tests/tests/sign-in-here.spec.ts",
   "apps/browser-tests/tests/chats-here.spec.ts",
+  "apps/browser-tests/tests/chat-here.spec.ts",
   "apps/browser-tests/board-steps.ts",
   "apps/browser-tests/pages-steps.ts",
   ".claude/rules/web-experimental.md",

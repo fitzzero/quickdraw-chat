@@ -73,7 +73,7 @@ it("is live: what others write, take back, and call it, and what they're called"
   expect(page.now()).toEqual({});
   connection.open();
   await says(page);
-  expect(page.now()).toEqual({ title: "Garden", messages: [] });
+  expect(page.now()).toEqual({ title: "Garden", messages: [], coming: [], refused: [] });
 
   const bens = app.as(user(ben)).messageService;
   const { id: first } = await bens.postMessage({ chatId: id, content: "Who brings lamps?" });
@@ -127,14 +127,16 @@ it("has what I send at once, and the server's own in its place, never twice and 
   connection.open();
   await says(page);
   page.chat.send("I do");
-  expect(page.now().messages).toMatchObject([{ by: ada, words: "I do", is: "on its way" }]);
+  expect(page.now().coming).toMatchObject([{ by: ada, words: "I do" }]);
   const since = page.all.length - 1;
-  await vi.waitFor(() => {
-    expect(page.now().messages).toMatchObject([{ by: ada, name: "Ada", words: "I do" }]);
-    expect(page.now().messages?.[0]?.is).toBeUndefined();
+  await says(page, "Ada: I do");
+  expect(page.now().coming).toEqual([]);
+  const all = page.all.slice(since).map(({ messages = [], coming = [] }) => {
+    const [one, ...others] = [...messages, ...coming];
+    expect(others).toEqual([]);
+    return one?.id;
   });
-  const all = page.all.slice(since).map(({ messages }) => messages?.map((one) => one.id));
-  expect(new Set(all.map((ids) => JSON.stringify(ids))).size).toBe(1);
+  expect(new Set(all)).toEqual(new Set([page.now().messages?.[0]?.id]));
   expect(await testPrisma.message.findMany({ where: { chatId: id } })).toHaveLength(1);
 });
 
@@ -163,19 +165,20 @@ it("keeps what the server refuses, and why, until I send it again or let it go",
   page.chat.send("I do");
   page.chat.send("Never mind");
   await vi.waitFor(() => {
-    expect(page.now().messages).toMatchObject([
-      { words: "I do", is: "refused", error: { code: "INTERNAL" } },
-      { words: "Never mind", is: "refused" },
+    expect(page.now().refused).toMatchObject([
+      { words: "I do", error: { code: "INTERNAL" } },
+      { words: "Never mind" },
     ]);
   });
-  const [first, second] = page.now().messages ?? [];
+  expect(page.now()).toMatchObject({ messages: [], coming: [] });
+  const [first, second] = page.now().refused ?? [];
   mend();
   page.chat.dismiss(second?.id ?? "");
-  await says(page, "Ada: I do");
+  expect(page.now().refused).toEqual([first]);
   page.chat.retry(first?.id ?? "");
-  await vi.waitFor(() => {
-    expect(page.now().messages?.map(({ words, is }) => [words, is])).toEqual([["I do", undefined]]);
-  });
+  expect(page.now()).toMatchObject({ coming: [{ words: "I do" }], refused: [] });
+  await says(page, "Ada: I do");
+  expect(page.now()).toMatchObject({ coming: [], refused: [] });
   expect(await testPrisma.message.findMany({ where: { chatId: id } })).toHaveLength(1);
 });
 

@@ -20,16 +20,21 @@ export interface Message {
   readonly name: string;
   readonly words: string;
   readonly at: Date;
-  /** One of my own that isn't there yet, and one that the server didn't take. */
-  readonly is?: "on its way" | "refused";
-  /** Why it didn't. */
-  readonly error?: unknown;
+}
+/** One of my own that the server didn't take, and why. */
+export interface Refused {
+  readonly id: string;
+  readonly words: string;
+  readonly error: unknown;
 }
 /** Nothing of it is there at first. What is there stays when a later answer fails. */
 export interface Talk {
   readonly title?: string;
   /** The oldest one first. A page begins with the newest ones. */
   readonly messages?: readonly Message[];
+  /** My own that aren't there yet, and then those that the server didn't take. They stand below all others. */
+  readonly coming?: readonly Message[];
+  readonly refused?: readonly Refused[];
   /** The server has older ones, or they're on their way. */
   readonly older?: "there" | "on their way";
   /** Nothing of it can be seen here. */
@@ -38,9 +43,11 @@ export interface Talk {
 }
 
 type Item = EntityOf<typeof messageContract> & { readonly user: { readonly name: string | null } };
-interface Own extends Pick<Message, "is" | "error"> {
-  readonly item: Item;
-}
+const refusedOf = ({ id, content }: Item, error: unknown): Refused => ({
+  id,
+  words: content,
+  error,
+});
 
 /** `show` hears of the chat now, and whenever something of it changes, until `end`. */
 export class LiveChat {
@@ -49,7 +56,8 @@ export class LiveChat {
   private held: ReturnType<LiveChat["hold"]>;
   private isOver = false;
   /** Until quickdraw-core does that by itself, with its next release. */
-  private own: readonly Own[] = [];
+  private coming: readonly Item[] = [];
+  private refused: readonly Refused[] = [];
   /** A message is the same object for as long as nothing in it changes, so a page draws only the others. */
   private readonly known = new Map<string, { readonly item: Item; readonly message: Message }>();
 
@@ -87,7 +95,7 @@ export class LiveChat {
     const { id: chatId, me: userId } = this.at;
     const [id, createdAt] = [newId(), new Date().toISOString()];
     const item = { id, chatId, userId, content, role: "user", createdAt, user: { name: null } };
-    this.own = [...this.own, { item, is: "on its way" }];
+    this.coming = [...this.coming, item];
     this.tell();
     const call = {
       service: messageContract.name,
@@ -96,9 +104,8 @@ export class LiveChat {
     } as const;
     callData(this.connection, { ...call, input: { id, chatId, content } }).catch(
       (error: unknown) => {
-        this.own = this.own.map((one) =>
-          one.item.id === id ? { ...one, is: "refused", error } : one,
-        );
+        this.coming = this.coming.filter((one) => one !== item);
+        this.refused = [...this.refused, refusedOf(item, error)];
         this.tell();
       },
     );
@@ -106,13 +113,13 @@ export class LiveChat {
 
   /** Sends one again that the server didn't take. */
   public retry(id: string): void {
-    const words = this.own.find(({ item }) => item.id === id)?.item.content;
+    const words = this.refused.find((one) => one.id === id)?.words;
     this.dismiss(id);
     if (words !== undefined) this.send(words);
   }
 
   public dismiss(id: string): void {
-    this.own = this.own.filter(({ item }) => item.id !== id);
+    this.refused = this.refused.filter((one) => one.id !== id);
     this.tell();
   }
 
@@ -150,29 +157,24 @@ export class LiveChat {
     const error = (chat.data ? null : chat.error) ?? (items.length === 0 ? list.error : null);
     if (error !== null) return { ...title, error };
     if (isLoading) return { ...title };
-    const own = this.own.filter(({ item }) => !byId.has(item.id));
+    this.coming = this.coming.filter(({ id }) => !byId.has(id));
     return {
       ...title,
-      messages: [
-        ...items.map((item) => this.messageOf(item)).reverse(),
-        ...own.map(({ item, ...more }) => this.messageOf(item, more)),
-      ],
+      messages: items.map(this.messageOf).reverse(),
+      ...{ coming: this.coming.map(this.messageOf), refused: this.refused },
       ...(hasMore && { older: isLoadingMore ? "on their way" : "there" }),
     };
   }
 
-  private messageOf(item: Item, more: Omit<Own, "item"> = {}): Message {
+  private readonly messageOf = (item: Item): Message => {
     const { id, userId, content, createdAt } = item;
     const name = this.people.nameOf(userId, item.user.name ?? "User");
     const last = this.known.get(id);
-    if (last?.item === item && last.message.name === name && last.message.is === more.is) {
-      return last.message;
-    }
-    const at = new Date(createdAt);
-    const message = { id, by: userId, name, words: content, at, ...more };
+    if (last?.item === item && last.message.name === name) return last.message;
+    const message = { id, by: userId, name, words: content, at: new Date(createdAt) };
     this.known.set(id, { item, message });
     return message;
-  }
+  };
 }
 
 /** The server takes no longer message. */
