@@ -43,9 +43,8 @@ export const APPS: readonly App[] = [
   {
     name: "experimental",
     path: "/experimental",
-    pages: ["/auth/login", "/nowhere"],
+    pages: ["/", "/auth/login", "/nowhere"],
     begun: [
-      "/",
       // ── quickdraw-game:start ──
       // a row of its list is no row of a table yet
       "/scores",

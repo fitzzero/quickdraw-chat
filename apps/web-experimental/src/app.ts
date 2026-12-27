@@ -13,6 +13,8 @@ export const API = API_URL;
 
 /** Where the standard app serves this one (its next.config.mjs). */
 export const HERE = "/experimental";
+/** Where a page of this app is, by the standard app's address. */
+export const here = (path: string): string => (path === "/" ? HERE : HERE + path);
 
 /**
  * A server that has just started can take a connection and say nothing for a while. Socket.IO would

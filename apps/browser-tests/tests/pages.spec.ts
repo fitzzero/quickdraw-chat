@@ -1,12 +1,13 @@
 // The pages that the experimental app draws in one frame. One goes from one to the next without
 // loading anything, so whatever a browser would do by itself has to be right here, too.
 
-import type { Page } from "playwright/test";
+import type { Locator, Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
 import {
   // ── quickdraw-game:start ──
   holdCode,
   // ── quickdraw-game:end ──
+  openMine,
   pictureOf,
 } from "../pages-steps.js";
 import { menu, tabTo, topOf } from "../steps.js";
@@ -21,14 +22,10 @@ function countLoads(page: Page): { readonly times: number } {
   });
   return loads;
 }
-/** Opens what is about oneself. On a phone, that's behind the menu. */
-async function openMine(page: Page, name: string): Promise<void> {
-  const mine = page.getByRole("button", { name });
-  const opener = page.getByRole("button", { name: "Open menu" });
-  await expect(mine.or(opener)).toBeVisible();
-  if (await opener.isVisible()) await opener.click();
-  await mine.click();
-}
+/** Something on the home page that has no name of the app in it, which a fork changes. */
+const homePage = (page: Page): Locator =>
+  page.getByRole("heading", { name: "Everything wired, nothing hidden" });
+
 test.describe("from page to page", () => {
   test("without loading, there and back, with the title in the tab", async ({ app, open }) => {
     const page = await open("user", "/nowhere");
@@ -43,12 +40,20 @@ test.describe("from page to page", () => {
     await page.goForward();
     await expect(page.getByText("This page isn't here yet.")).toBeVisible();
     await expect(page).toHaveURL(addressOf(app, "/chats"));
-    expect(loads.times).toBe(0);
-    // the home page is another document
     await menu(page, "Home");
-    await expect(page.getByRole("link", { name: "Standard app" })).toBeVisible();
-    await page.goBack();
-    await expect(page.getByText("This page isn't here yet.")).toBeVisible();
+    await expect(homePage(page)).toBeVisible();
+    await expect(page).toHaveURL(addressOf(app, "/"));
+    expect(loads.times).toBe(0);
+    // The boards and the lab are documents of their own
+    for (const [name, there] of [
+      ["Boards", page.getByRole("heading", { name: "Boards" })],
+      ["Lab", page.getByRole("navigation", { name: "All pages" })],
+    ] as const) {
+      await menu(page, name);
+      await expect(there).toBeVisible();
+      await page.goBack();
+      await expect(homePage(page)).toBeVisible();
+    }
   });
 
   test("Ctrl and the middle button open another tab, as everywhere", async ({ isMobile, open }) => {
@@ -124,7 +129,8 @@ test.describe("the frame", () => {
     await openMine(page, "Demo User");
     await page.getByRole("button", { name: "Sign Out" }).click();
     await expect(page).toHaveURL(addressOf(app, "/"));
-    await expect(page.getByText("You are signed out.")).toBeVisible();
+    await menu(page, "Sign In");
+    await expect(page).toHaveURL(addressOf(app, "/auth/login"));
   });
 
   test("the other pages open below the name of this one, and Escape closes them", async ({

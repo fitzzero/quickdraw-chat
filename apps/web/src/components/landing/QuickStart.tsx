@@ -4,16 +4,8 @@ import * as React from "react";
 import { Box, Container, Link as MuiLink, Stack, Typography } from "@mui/material";
 import { useTranslations } from "next-intl";
 import { CORE_NPM_URL, GITHUB_URL } from "../../lib/site";
+import { CLONE_COMMANDS, FORK_COMMAND } from "./content";
 import { TerminalFrame } from "./TerminalFrame";
-
-const CLONE_COMMANDS = [
-  "git clone https://github.com/fitzzero/quickdraw-chat my-app",
-  "cd my-app && docker-compose up -d",
-  "bun install && bun run db:migrate && bun run db:seed",
-  "bun run dev",
-];
-
-const FORK_COMMAND = "./scripts/init-fork.sh my-app --scope @my";
 
 function TerminalPaper({ children }: { children: React.ReactNode }): React.ReactElement {
   return (

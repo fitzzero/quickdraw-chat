@@ -46,6 +46,27 @@ it("says who is here, and whether they have something to look after", async () =
   await says(open(ben.id), { who: { name: "Ben", isAdmin: true } });
 });
 
+it("says that nobody is here any more, once the server ends the session", async () => {
+  const ada = await createTestUser({ name: "Ada" });
+  const frame = open(ada.id);
+  await says(frame, { who: { name: "Ada" } });
+  await app.as(user(ada.id)).userService.updateUser({ id: ada.id, data: { name: "Ada L" } });
+  await says(frame, { who: { name: "Ada L" } });
+  app.server.access.disconnectUser(ada.id);
+  await says(frame, { who: "nobody" });
+});
+
+it("asks for no sign-in when the server speaks a newer protocol", async () => {
+  const connection = createQuickdrawConnection({ url: app.url });
+  connection.socket.auth = { qd: { protocol: 0, client: "0.0.0" } };
+  onTestFinished(() => {
+    connection.close();
+  });
+  const frame = new Frame(connection);
+  connection.open();
+  await says(frame, { who: "too old", isSlow: false });
+});
+
 it("has the three chats in which something was said last, live", async () => {
   const ada = await createTestUser({ name: "Ada" });
   const ids: string[] = [];

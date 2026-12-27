@@ -2,6 +2,7 @@
 // app has so far, or nothing.
 import type { QuickdrawConnection } from "@fitzzero/quickdraw-core/client/core";
 import type { Screen } from "@fitzzero/quickdraw-ui/engine";
+import { APP } from "../standard";
 import type { Frame } from "./frame";
 import type { PageLook } from "../looks/look";
 
@@ -26,6 +27,10 @@ export interface Page {
 
 /** The pages that this app has, by the standard app's addresses. */
 const OURS: Readonly<Record<string, Page>> = {
+  "/": {
+    title: APP,
+    load: async () => (await import("./home-screen")).home,
+  },
   "/auth/login": {
     title: "Sign In",
     load: async () => (await import("./signin-screen")).signIn,

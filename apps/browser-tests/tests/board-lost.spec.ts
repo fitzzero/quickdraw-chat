@@ -74,9 +74,10 @@ test("a page that lacks only what its scripts share loads again by itself", asyn
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
 });
 
-for (const [path, how, refuse] of [
-  ["/", "answers with 502", badGateway],
-  ["/board/any", "can't be reached", (route: Route) => route.abort("connectionrefused")],
+const gone = (route: Route): Promise<void> => route.abort("connectionrefused");
+for (const [path, how, refuse, there] of [
+  ["/", "answers with 502", badGateway, { name: "View on GitHub" }],
+  ["/board/any", "can't be reached", gone, { name: "Sign in" }],
 ] as const) {
   test(`while the web server ${how}, a page keeps what it has`, async ({ app, open }) => {
     const page = await open(null, "/");
@@ -96,7 +97,7 @@ for (const [path, how, refuse] of [
     const [, first = 0, second = 0] = server.wasAsked;
     expect(second - first).toBeGreaterThan(1900);
     server.isBack = true;
-    await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+    await expect(page.getByRole("button", there).or(page.getByRole("link", there))).toBeVisible();
   });
 }
 

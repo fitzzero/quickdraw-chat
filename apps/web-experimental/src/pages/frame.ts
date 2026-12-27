@@ -29,6 +29,8 @@ export interface Around {
   /** Where somebody is, as the standard app calls that address. */
   readonly path: string;
   readonly isPhone: boolean;
+  /** So many cards have room beside each other: one, two or three. */
+  readonly across: number;
   /**
    * "too old": the server was updated, and this page is from before. It has loaded again by itself
    * already (quickdraw-core does that once), and that didn't help.
@@ -62,7 +64,8 @@ const READING = 6_000;
 
 export class Frame {
   public now: Around = {
-    ...{ path: "/", isPhone: false, who: "connecting", chats: "loading", look: "bones" },
+    ...{ path: "/", isPhone: false, across: 3, look: "bones" },
+    ...{ who: "connecting", chats: "loading" },
     ...{ isSlow: false, isLost: false, isWaiting: false, isFolded: false, open: null, says: null },
   };
   private readonly heard = new Set<(now: Around) => void>();
