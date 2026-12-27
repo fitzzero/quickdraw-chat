@@ -214,11 +214,16 @@ describe("an agent's turn", () => {
     expect(wait.says).toContain("Ada: new Menu, in Home");
   });
 
-  it("doesn't come when only another agent has drawn, or a page was moved on the board", async () => {
+  it("doesn't come when only another agent has drawn, or something was moved on the board", async () => {
     const { ada, claude } = await together();
+    const heading = { id: "h", says: "1 Start" };
+    ada.draws([], [{ ...heading, at: [0, -50] }]);
+    await passes(3 * SECOND);
+    expect(await claude.asks()).toContain('Ada: says: "1 Start"');
     const wait = claude.waits();
     agent("b").changes("add Home.Menu");
     ada.moves("Home", [500, 40]);
+    ada.draws([], [{ ...heading, at: [500, -10] }]);
     await passes(49.9 * SECOND);
     expect(wait.says).toBeUndefined();
     await passes(0.1 * SECOND);

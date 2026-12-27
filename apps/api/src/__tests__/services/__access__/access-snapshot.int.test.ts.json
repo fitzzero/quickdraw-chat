@@ -375,6 +375,18 @@
       "serviceModerator": "FORBIDDEN",
       "stranger": "FORBIDDEN"
     },
+    "boardService.undo": {
+      "admin": "FORBIDDEN",
+      "agent": "ok",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "boardAgent": "ok",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "FORBIDDEN",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
     "boardService.unshare": {
       "admin": "ok",
       "agent": "FORBIDDEN",

@@ -723,6 +723,8 @@ describe("who may do what on a board", () => {
           allow: ["agent", "key"],
         },
         { method: "point", input: { id, agent: "a", box: "Box" }, allow: ["agent", "key"] },
+        // of this one, that has drawn nothing yet
+        { method: "undo", input: { id, agent: "none" }, allow: ["agent", "key"] },
         {
           method: "ask",
           // each of them has one question at a time

@@ -9,17 +9,21 @@ import { randomUUID } from "node:crypto";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { change, find, short, type Tree } from "@fitzzero/quickdraw-ui/bones";
 import {
+  type Beside,
   type Hand,
   type Kept,
   now,
   type Room,
   type Sent,
+  tellBoard,
+  type UndoPlan,
   type Who,
 } from "@fitzzero/quickdraw-ui/board";
 import { AGENT } from "@project/shared";
 import { allowedOriginsFromEnv } from "../../auth/config.js";
 import { misfits } from "./fits.js";
 import type { End, Listeners } from "./listeners.js";
+import { liesFor, signed } from "./rows.js";
 import {
   answerOf,
   askedBy,
@@ -30,7 +34,10 @@ import {
   quietOf,
   sayTo,
   type Scene,
+  takenBack,
   turnOf,
+  wordsIn,
+  wrongIn,
   YOUR_TURN,
 } from "./words.js";
 
@@ -93,6 +100,8 @@ const ENDS: Partial<Record<End, string>> = {
 
 /** A stroke that no board has. */
 const NEVER = -1;
+/** What it takes to take nothing back. */
+const NOTHING: UndoPlan = { undoes: "", changes: [], stays: [] };
 
 /**
  * One word for a drawing that an agent knows: the stroke up to which it goes, and
@@ -104,9 +113,8 @@ const stampOf = (room: Room, n = room.n): string =>
   // An empty board is the same one in each run
   n === 0 ? "0" : `${room.runAt(n) ?? ""}:${String(n)}`;
 
-/** Whether an agent has to hear of it. Where a page lies on the board is nothing to it. */
-const isNews = ({ did, stroke }: Kept): boolean =>
-  did.length > 0 || (stroke.beside?.notes ?? []).length > 0;
+/** Whether an agent has to hear of it. Where something lies on the board is nothing to it. */
+const isNews = (kept: Kept): boolean => kept.did.length > 0 || wordsIn(kept).length > 0;
 /** Agents don't wake each other. Two of them would keep each other busy forever. */
 const isPerson = ({ isAgent }: Who): boolean => isAgent !== true;
 
@@ -136,25 +144,52 @@ export class Agents {
     return this.tell(visitor, at, (scene) => lookAt(scene, title, page));
   }
 
-  /** Draws what an agent's lines say, on the drawing that it knows. */
+  /** Draws what an agent's lines say, on the drawing that it knows, and puts things where they say. */
   public change(visitor: Visitor, lines: string, at?: string): Told {
     this.comes(visitor, { does: "thinks" });
     const room = this.board.room();
     const seen = this.seen(at);
     if (seen === undefined) return { at: stampOf(room), says: `Nothing was done. ${MISSED}` };
-    const { did, wrong } = change(seen, lines);
     const { n, tree } = room;
-    const changes = did.map(({ done }) => done);
-    const answer = this.draw(visitor, { at: this.strokeOf(at), changes });
+    const knows = this.strokeOf(at);
+    // It takes the lines that are about the board. The others draw
+    const lies = liesFor(room, seen, room.since(knows, visitor.name));
+    const board = tellBoard(lies, lines, randomUUID);
+    const { did, wrong } = change(seen, board.others);
+    const answer = this.draw(visitor, {
+      at: knows,
+      changes: did.map(({ done }) => done),
+      beside: signed(board.beside, visitor.who),
+    });
     const [mine] = room.since(n);
+    // Without a stroke, what is on the board was like that before, or nothing of it was taken
+    const isRefused = mine === undefined && answer.wrong.length > 0;
     return this.tell(visitor, at, (scene) =>
       answerOf(
         scene,
-        mine?.did.map(({ says }) => says) ?? [],
-        [...wrong.map(({ line, what }) => `line ${String(line)}: ${what}`), ...answer.wrong],
+        [...(mine?.did.map(({ says }) => says) ?? []), ...(isRefused ? [] : board.did)],
+        [...wrongIn([...wrong, ...board.wrong]), ...answer.wrong],
         misfits(tree, room.tree),
       ),
     );
+  }
+
+  /**
+   * Takes back the last stroke of this agent that still stands, as a hand does with undo.
+   * What others have worked on since then stays.
+   */
+  public undo(visitor: Visitor, at?: string): Told {
+    this.comes(visitor, { does: "thinks" });
+    const room = this.board.room();
+    const { n } = room;
+    const { undoes, changes, beside, stays } = room.undo(visitor.name) ?? NOTHING;
+    const isEmpty = changes.length === 0 && beside === undefined;
+    // While somebody has a part of it in hand, nothing of it goes, and the next call tries it again
+    const { wrong } = isEmpty
+      ? { wrong: [] }
+      : this.draw(visitor, { at: n, undoes, changes, beside, whole: true });
+    const [mine] = room.since(n);
+    return this.tell(visitor, at, (scene) => takenBack(scene, mine, [...stays, ...wrong]));
   }
 
   /** Shows everybody a box. */
@@ -319,8 +354,15 @@ export class Agents {
     await this.board.goes(name);
   }
 
-  private draw({ name, who }: Visitor, sent: Omit<Sent, "id" | "page">): ReturnType<Board["take"]> {
-    return this.board.take({ id: randomUUID(), page: name, ...sent }, who);
+  private draw(
+    { name, who }: Visitor,
+    {
+      beside,
+      ...sent
+    }: Omit<Sent, "id" | "page" | "beside"> & { readonly beside?: Beside | undefined },
+  ): ReturnType<Board["take"]> {
+    const stroke = { id: randomUUID(), page: name, ...sent };
+    return this.board.take(beside === undefined ? stroke : { ...stroke, beside }, who);
   }
 
   /** What the others have done since a drawing that this agent knows. */

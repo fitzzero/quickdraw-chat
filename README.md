@@ -298,12 +298,13 @@ manually with `bun run mcp` from `apps/api`.
 
 <!-- ── quickdraw-experimental:start ── -->
 
-Five more tools let an agent draw on the boards of the person it works for, together
+Six more tools let an agent draw on the boards of the person it works for, together
 with whoever is there. With `board_new`, `board_read` and `board_change` it makes a
-board, reads it and draws on it. `board_wait` answers when somebody has drawn and
-rests, so nobody has to tell the agent when it's its turn. `board_point` shows a box,
-or asks a short question there. When somebody answers that in the chat, it brings the
-answer onto the board. The tools call the running API, so `bun run dev` has to run, and
+board, reads it, draws on it, and puts its pages in rows. `board_undo` takes back what it
+has done last. `board_wait` answers when somebody has drawn and rests, so nobody has to
+tell the agent when it's its turn. `board_point` shows a box, or asks a short question
+there. When somebody answers that in the chat, it brings the answer onto the board. The
+tools call the running API, so `bun run dev` has to run, and
 everybody at the board sees each change at once. Or they draw at a test site: somebody
 makes a key there, at a board under "Agents", and puts its two lines into `.env.local`.
 

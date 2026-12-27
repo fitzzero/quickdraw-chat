@@ -6,7 +6,7 @@
  *
  * One process of the MCP server is one session of an agent. So what the agent
  * knows is kept here: each board up to which stroke, and whether it has got the
- * page about the language.
+ * pages about the language.
  *
  * Their descriptions say how one draws together, since an agent reads them before
  * it does anything.
@@ -15,6 +15,7 @@
 import { randomUUID } from "node:crypto";
 import { Transform } from "node:stream";
 import { QuickdrawError, type ErrorCode } from "@fitzzero/quickdraw-core";
+import { BOARD_PAGE } from "@fitzzero/quickdraw-ui/board";
 import { PAGE } from "@fitzzero/quickdraw-ui/bones";
 import { z } from "zod";
 import { AGENTS_PATH } from "./auth/board-keys.js";
@@ -92,11 +93,11 @@ class Boards {
 
   constructor(private readonly access: BoardAccess) {}
 
-  /** The first answer brings the page about the language, whichever tool it's from. */
+  /** The first answer brings the pages about the language, whichever tool it's from: the drawing, and the board. */
   private tell(text: string): string {
     if (this.knowsTheLanguage) return text;
     this.knowsTheLanguage = true;
-    return `${PAGE}\n${text}`;
+    return `${PAGE}\n${BOARD_PAGE}\n${text}`;
   }
 
   private async call(method: string, input: object, signal?: AbortSignal): Promise<unknown> {
@@ -163,6 +164,10 @@ class Boards {
 
   public change(board: string, lines: string): Promise<string> {
     return this.at(board, this.seen, "change", { lines });
+  }
+
+  public undo(board: string): Promise<string> {
+    return this.at(board, this.seen, "undo");
   }
 
   public point(board: string, box: string): Promise<string> {
@@ -256,7 +261,7 @@ const pointSchema = z.object({
       "What somebody told you in the chat, in their words. It answers your open question there",
     ),
 });
-const waitSchema = z.object({ board: boardSchema });
+const onlyBoardSchema = z.object({ board: boardSchema });
 const newSchema = z.object({ title: z.string().min(1).max(200) });
 
 /** The tools of one session of an agent. */
@@ -266,7 +271,7 @@ export function boardTools(access: BoardAccess): Tool[] {
     {
       name: "board_read",
       description:
-        "Shows a drawing board in words: who is there, the remarks, and the drawing as short text. People and agents draw on a board together, live. Without a board, it lists them.",
+        "Shows a drawing board in words: who is there, the remarks, how the pages lie in rows, and the drawing as short text. People and agents draw on a board together, live. Without a board, it lists them.",
       inputSchema: readSchema,
       handler: (call) => {
         const { board, page } = readSchema.parse(call.arguments);
@@ -277,18 +282,25 @@ export function boardTools(access: BoardAccess): Tool[] {
       name: "board_wait",
       description:
         "Waits until it's your turn, so that you draw with people like somebody who listens. It answers once somebody has drawn or said something and rests, and tells you who did what. Call it when you come to a board, where it answers at once with what's there, and again after each of your turns. It takes up to 50 seconds, and says when you can stop.",
-      inputSchema: waitSchema,
-      handler: (call) => boards.wait(waitSchema.parse(call.arguments).board, call.signal),
+      inputSchema: onlyBoardSchema,
+      handler: (call) => boards.wait(onlyBoardSchema.parse(call.arguments).board, call.signal),
     },
     {
       name: "board_change",
       description:
-        "Draws on a board, with small changes in short text. Everybody there watches each line being drawn. So draw about five boxes at a time, from the outside in, and then call board_wait. Go on from what the others have begun: fill it in, and give a name to what they left without one. What they have drawn stays as it is, unless they want it changed. Leave room for their own ideas, and don't finish everything alone. Answers what was done, what wasn't and why, what doesn't fit, and what the others have done meanwhile.",
+        'Draws on a board, with small changes in short text. Everybody there watches each line being drawn. While somebody draws along, draw about five boxes at a time, from the outside in, and then call board_wait. A page that you know already can come as one call. Go on from what the others have begun: fill it in, and give a name to what they left without one. What they have drawn stays as it is, unless they want it changed. Leave room for their own ideas, and don\'t finish everything alone. The same call also says where pages stand, and never in pixels. `line up "2 Chats": Your chats, One chat` puts them in a row, with a heading beside it. `add Help: screen, right of Landing` puts a new page beside another one. `write "Ask first": above Landing` writes a sentence on the board. `remove "Ask first"` takes it away. Answers what was done, what wasn\'t and why, what doesn\'t fit, and what the others have done meanwhile.',
       inputSchema: changeSchema,
       handler: (call) => {
         const { board, lines } = changeSchema.parse(call.arguments);
         return boards.change(board, lines);
       },
+    },
+    {
+      name: "board_undo",
+      description:
+        "Takes back the last thing that you've done at a board: all the lines of one board_change, or a question. Call it when somebody wants that gone again. If what they mean took you several calls, call it once for each. What others have worked on since then stays, and it never takes back anything of theirs. Answers what is gone now, or why it isn't.",
+      inputSchema: onlyBoardSchema,
+      handler: (call) => boards.undo(onlyBoardSchema.parse(call.arguments).board),
     },
     {
       name: "board_point",

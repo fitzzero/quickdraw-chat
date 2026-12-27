@@ -1,12 +1,23 @@
 /**
  * A board in words, for an agent: it reads and writes text, and quickdraw-ui
  * says what the text means. Here is only what an agent has to know besides the
- * drawing: who is there, the remarks, and what the others have done.
+ * drawing: who is there, the remarks, how the pages lie, and what the others have done.
  */
 
 import { randomUUID } from "node:crypto";
 import { entries, short, type Tree, writeText } from "@fitzzero/quickdraw-ui/bones";
-import type { ActiveNote, Hand, Kept, Note, Room, Who } from "@fitzzero/quickdraw-ui/board";
+import {
+  type ActiveNote,
+  type BoardRow,
+  type Hand,
+  type Kept,
+  type Note,
+  type Room,
+  sayRows,
+  type Who,
+  type Wrong,
+} from "@fitzzero/quickdraw-ui/board";
+import { rowsOn } from "./rows.js";
 
 /** What an agent is told from. */
 export interface Scene {
@@ -71,11 +82,18 @@ function settled(
   return `answers ${what}: ${quoted(answer.says)}${from}`;
 }
 
+/** The remarks that a stroke brings, changes or takes away. One that it only moves says nothing new. */
+export function wordsIn({ stroke, besideBack }: Kept): readonly Note[] {
+  const before = new Map(besideBack?.notes?.map(({ id, says }) => [id, says]));
+  return (stroke.beside?.notes ?? []).filter(({ id, says }) => before.get(id) !== says);
+}
+
 /** What somebody did with remarks. */
-function remarksIn({ stroke: { by, beside }, besideBack }: Kept, scene: Scene): string[] {
+function remarksIn(kept: Kept, scene: Scene): string[] {
   const { tree } = scene.room;
-  const notes = beside?.notes ?? [];
-  const before = new Map(besideBack?.notes?.filter(hasWords).map((note) => [note.id, note]));
+  const { by } = kept.stroke;
+  const notes = wordsIn(kept);
+  const before = new Map(kept.besideBack?.notes?.filter(hasWords).map((note) => [note.id, note]));
   const said = notes.filter(hasWords);
   // An agent's next question takes the place of its last one, and doesn't answer it
   const isNext = by.isAgent === true && said.some((note) => note.by === undefined);
@@ -87,7 +105,9 @@ function remarksIn({ stroke: { by, beside }, besideBack }: Kept, scene: Scene): 
     else if (says === null) lines.push(`takes away a remark: ${quoted(old.says)}`);
   }
   const others = said.map((note) => {
-    const does = (note.asks ?? by.isAgent) === true ? "asks" : "says";
+    // What an agent writes in nobody's name is a question
+    const asks = note.asks ?? (note.by === undefined && by.isAgent);
+    const does = asks === true ? "asks" : "says";
     // With undo, somebody can bring back what somebody else has said
     const back = note.by === undefined || note.by === by.name ? "" : `brings back that ${note.by} `;
     return `${back}${does}${at(tree, note.on)}: ${quoted(note.says)}`;
@@ -95,15 +115,15 @@ function remarksIn({ stroke: { by, beside }, besideBack }: Kept, scene: Scene): 
   return [...lines, ...others];
 }
 
+/** The first of many changes, and how many more there are. */
+function mostOf(did: readonly string[]): string[] {
+  const rest = did.length - MOST_TOLD;
+  return [...did.slice(0, MOST_TOLD), ...(rest > 0 ? [`and ${String(rest)} more changes`] : [])];
+}
+
 /** What somebody has done in one go, in a line. */
 function told(kept: Kept, scene: Scene): string {
-  const did = kept.did.map(({ says }) => says);
-  const rest = did.length - MOST_TOLD;
-  const all = [
-    ...did.slice(0, MOST_TOLD),
-    ...(rest > 0 ? [`and ${String(rest)} more changes`] : []),
-    ...remarksIn(kept, scene),
-  ];
+  const all = [...mostOf(kept.did.map(({ says }) => says)), ...remarksIn(kept, scene)];
   return `${kept.stroke.by.name}: ${all.join("; ")}`;
 }
 
@@ -142,11 +162,13 @@ function hereIn({ room, name, others }: Scene): string[] {
 }
 
 /** What the others have remarked, on the board itself and at the boxes that are there. */
-function remarksOn({ room, name }: Scene): string[] {
+function remarksOn({ room, name }: Scene, rows: readonly BoardRow[]): string[] {
   const { tree, notes } = room;
   const mine = openQuestion(room, name);
+  const headings = rows.map(({ says }) => says);
   return [...notes.values()]
     .filter((note) => note !== mine && isSeen(tree, note))
+    .filter((note) => note.at === undefined || !headings.includes(note.says))
     .map(({ by = "Somebody", on, says, asks }) => {
       return `${by}${asks === true ? " asks" : ""}${at(tree, on)}: ${quoted(says)}`;
     });
@@ -181,14 +203,29 @@ export function lookAt(scene: Scene, title: string, page?: string): string {
     return `There's no page "${page}". The pages are: ${names.join(", ")}`;
   }
   const text = textOf(tree, new Set(page === undefined ? names : [page]));
+  const rows = rowsOn(scene.room);
+  const lines = page !== undefined || rows.length === 0 ? [] : sayRows(rows).split("\n");
   return [
     `The board ${quoted(title)}${page === undefined ? "" : `, only its page ${page}`}`,
     ...hereIn(scene),
-    ...part("Remarks:", remarksOn(scene)),
+    ...part("Remarks:", remarksOn(scene, rows)),
     ...part("Since you looked last:", newsIn(scene)),
+    ...part("The pages lie in rows:", lines),
     "",
     text === "" ? "(It's empty.)" : text,
   ].join("\n");
+}
+
+/** What was wrong with which line of an agent's, in their order. */
+export function wrongIn(wrong: readonly Wrong[]): string[] {
+  return [...wrong]
+    .sort((one, other) => one.line - other.line)
+    .map(({ line, what }) => {
+      // It's said by those who read the lines that draw, and they know nothing of a board
+      const isUnknown = what.includes("A change starts with");
+      const others = isUnknown ? ", and one for the board with line up or write" : "";
+      return `line ${String(line)}: ${what}${others}`;
+    });
 }
 
 /** What came of an agent's lines. */
@@ -202,6 +239,33 @@ export function answerOf(
     ...(did.length === 0 ? ["Nothing was done."] : part("Done:", did)),
     ...part("Not done:", wrong),
     ...part("Doesn't fit:", misfits),
+    ...part("Since you looked last:", newsIn(scene)),
+  ].join("\n");
+}
+
+/** What a stroke has done that takes another one back. Where things lie again is told when that's all of it. */
+function backIn({ stroke, did, besideBack }: Kept, words: readonly Note[]): string[] {
+  const before = new Map(besideBack?.notes?.map(({ id, says }) => [id, says ?? ""]));
+  const all = [
+    ...did.map(({ says }) => says),
+    ...words.map(({ id, says }) =>
+      says === null ? `${quoted(before.get(id) ?? "")} is gone` : `${quoted(says)} is back`,
+    ),
+  ];
+  const isMoved = all.length === 0 && stroke.beside !== undefined;
+  return isMoved ? ["what was moved lies where it did before"] : mostOf(all);
+}
+
+/** What came of taking back an agent's last stroke. */
+export function takenBack(scene: Scene, mine: Kept | undefined, stays: readonly string[]): string {
+  const did = mine === undefined ? [] : backIn(mine, wordsIn(mine));
+  if (did.length === 0 && stays.length === 0) {
+    const says = "Nothing was taken back: nothing of yours is left that can be.";
+    return sayTo(scene, `${says} A box still goes with remove.`);
+  }
+  return [
+    ...(did.length === 0 ? ["Nothing was taken back."] : part("Taken back:", did)),
+    ...part("Not taken back, because of what others have done since:", stays),
     ...part("Since you looked last:", newsIn(scene)),
   ].join("\n");
 }

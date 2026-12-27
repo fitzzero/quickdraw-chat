@@ -99,6 +99,7 @@ const sentSchema: z.ZodType<Sent, Sent> = z
     changes: z.array(z.any()).max(MOST_CHANGES),
     beside: z.any().optional(),
     undoes: z.string().optional(),
+    whole: z.literal(true).optional(),
   })
   .refine((sent) => JSON.stringify(sent).length <= LONGEST_STROKE, {
     error: `A stroke has at most ${LONGEST_STROKE} letters: send it in parts`,
@@ -185,13 +186,19 @@ export const boardContract = defineContract("boardService", {
       input: visitSchema.extend({ page: z.string().min(1).max(120).optional() }),
       output: toldSchema,
       describe:
-        "Shows a board to an agent, in words: who is there and what they have selected, the remarks, what the others have done since `at`, and the drawing as short text, or only one page of it. Each answer has an `at`, which stands for the drawing that the agent knows now. It goes into the next call as it is.",
+        "Shows a board to an agent, in words: who is there and what they have selected, the remarks, what the others have done since `at`, how the pages lie in rows, and the drawing as short text, or only one page of it. Each answer has an `at`, which stands for the drawing that the agent knows now. It goes into the next call as it is.",
     }),
     change: mutation({
       input: visitSchema.extend({ lines: z.string().min(1).max(20_000) }),
       output: toldSchema,
       describe:
-        "Draws what an agent's lines say, as one stroke, such as `add Toolbar.Save: button \"Save\"`. The lines are read on the drawing that the agent has seen, which `at` stands for, and follow what others have renamed or moved since. Answers in words: what was done, what wasn't and why, what doesn't fit on the pages that it changed, and what the others have done meanwhile.",
+        'Draws what an agent\'s lines say, as one stroke, such as `add Toolbar.Save: button "Save"`. Some of them can say where pages stand, never in pixels, such as `line up "2 Chats": Your chats, One chat`. The lines are read on the drawing that the agent has seen, which `at` stands for, and follow what others have renamed or moved since. Answers in words: what was done, what wasn\'t and why, what doesn\'t fit on the pages that it changed, and what the others have done meanwhile.',
+    }),
+    undo: mutation({
+      input: visitSchema,
+      output: toldSchema,
+      describe:
+        "Takes back the last stroke of an agent that still stands, and with the next call the one before. That's all the lines of a `change`, a question, or an answer. What others have worked on since then stays, and so does everything that isn't this agent's. Nobody can take back what was drawn before the server has started. Answers what has gone again, and what stays and why.",
     }),
     point: mutation({
       input: visitSchema.extend({ box: boxSchema }),
