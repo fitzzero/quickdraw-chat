@@ -162,6 +162,14 @@ h1:has(+ #only:not([hidden])) button {
   }
 }
 
+/* On paper there's only the board, and the browser prints the title above it. */
+@media print {
+  header,
+  #knocks {
+    display: none !important;
+  }
+}
+
 #instead {
   position: fixed;
   top: 45%;
