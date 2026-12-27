@@ -1,5 +1,6 @@
-// The chosen ink without the names of the boxes, and with few lines: the sidebar and the bar are one
-// quiet surface around the page. All of these are sizes, and colors that the ink has already.
+// What the frame looks like: the chosen ink without the names of the boxes, and with few lines. The
+// sidebar and the bar are one quiet surface around the page. Each page adds what is its own, in a
+// file beside this one. All of that is sizes, and colors that the ink has already.
 import {
   type Colors,
   type Ink,
@@ -10,16 +11,34 @@ import {
   withoutNames,
 } from "@fitzzero/quickdraw-ui/skin";
 
+/** The few colors of a page, out of an ink by day or at night. */
+interface Tones {
+  /** What stands out from the ground. */
+  readonly surface: Colors;
+  readonly quiet: Colors;
+  /** The circle with the first letter of a name. */
+  readonly face: Colors;
+  /** What somebody has to hear right now. */
+  readonly loud: Colors;
+  /** A line in a menu, and the one where somebody is. */
+  readonly can: Colors;
+}
+/** What a page says about its boxes, by their addresses. */
+export interface PageLook {
+  readonly sizes: Readonly<Record<string, Look>>;
+  readonly colors: (tones: Tones) => Readonly<Record<string, Colors>>;
+}
+
 const NONE = 0;
 /** It only puts others in order. */
-const plain: Look = { pad: 0, gap: 0, line: 0, fill: NONE };
+export const plain: Look = { pad: 0, gap: 0, line: 0, fill: NONE };
 /** One line in a menu, as high as a finger needs. */
 const entry: Look = {
   ...{ pad: [11, 12], line: 0, round: 8, fill: NONE, middle: false },
   words: { weight: 400 },
 };
 const sign: Look = { pad: 0, line: 0, round: 8, fill: NONE };
-const small = { size: 13, line: 18 };
+export const small = { size: 13, line: 18 };
 /** What comes and goes at the lower edge. */
 const pill: Look = { pad: [10, 18], line: 0, round: 21 };
 /** What opens over a page stands a little away from the edge. */
@@ -71,89 +90,56 @@ const FRAME: Readonly<Record<string, Look>> = {
   "Frame.User menu.About me.Sign Out": entry,
   "Frame.Page menu": floating,
   "Frame.Page menu.Pages": menu,
-  "Frame.Page menu.Pages.Other": entry,
+  "Frame.Page menu.Pages.Other page": entry,
   "Frame.Lost connection": floating,
   "Frame.Lost connection.Reconnecting": pill,
   "Frame.Toast": floating,
   "Frame.Toast.What happened": pill,
 };
-const SCORES: Readonly<Record<string, Look>> = {
-  "High Scores.Page": plain,
-  "High Scores.Page.Main": { ...plain, pad: [24, 24], gap: 16 },
-  "High Scores phone.Main": { pad: [16, 12] },
-  "High Scores.Page.Main.Title": { ...plain, gap: 12 },
-  "High Scores.Page.Main.Title.Cup": { words: { size: 24, line: 32 } },
-  "High Scores.Page.Main.Title.High Scores": { words: { size: 24, line: 32 } },
-  "High Scores.Page.Main.Title.Slow": { words: small },
-  "High Scores.Page.Main.Best": { ...plain, gap: 4 },
-  "High Scores.Page.Main.Best.Heads": { ...plain, pad: [4, 12], gap: 10 },
-  "High Scores.Page.Main.Best.Heads.Number": { words: small },
-  "High Scores.Page.Main.Best.Heads.Player": { words: small },
-  "High Scores.Page.Main.Best.Heads.Longest": plain,
-  "High Scores.Page.Main.Best.Heads.Longest.Best": { words: small },
-  "High Scores.Page.Main.Best.Runs": { ...plain, gap: 4 },
-  "High Scores.Page.Main.Best.Runs.Run": { pad: [6, 12], gap: 10, line: 0, round: 10 },
-  "High Scores.Page.Main.Best.Runs.Run.Face": { ...plain, round: 16 },
-  "High Scores.Page.Main.Best.Runs.Run.Face.Letter": { words: { weight: 600, size: 14 } },
-  "High Scores.Page.Main.Best.Runs.Run.Guest": { words: small },
-  "High Scores.Page.Main.Best.Runs.Run.You": { words: { ...small, weight: 600 } },
-  "High Scores.Page.Main.Best.Runs.Run.Longest": plain,
-  "High Scores.Page.Main.Best.Runs.Run.Longest.Length": { words: { weight: 600 } },
-  "High Scores.Page.Main.Best.Runs.Gray row": { line: 0, round: 10 },
-};
-const NOWHERE: Readonly<Record<string, Look>> = {
-  "Not Found.Page": plain,
-  "Not Found.Page.Main": plain,
-  "Not Found.Page.Main.Nothing": { ...plain, pad: 24, gap: 12 },
-  "Not Found.Page.Main.Nothing.Magnifier": { words: { size: 44, line: 60 } },
-  "Not Found.Page.Main.Nothing.Not Found": { words: { size: 22, line: 30 } },
-  "Not Found.Page.Main.Nothing.Go Home": { pad: [10, 18], round: 10, words: { weight: 600 } },
-  "Not Found.Page.Main.Nothing.There": { pad: [10, 18], round: 10, words: { weight: 600 } },
-};
 
 /** The same color, but one sees less than half of it. */
 const pale = (color: number): number => ((color & 0xffffff00) | 0x60) >>> 0;
 
-/** The colors of single boxes, out of an ink by day or at night. */
-function colorsOf({ depths, line, names, press, on }: Shades): Readonly<Record<string, Colors>> {
-  const surface = { fill: depths[1] ?? NONE };
-  const quiet = { ink: names };
+function tonesOf({ depths, line, names, press, on }: Shades): Tones {
   const face = { fill: pale(line) };
   const here = { ...face, edge: NONE, ink: on.fill };
-  const can = { fill: NONE, edge: NONE, ink: press.ink, pressed: press.pressed, on: here };
-  const loud = { fill: on.fill, ink: on.ink };
-  const entries = Object.keys(FRAME).filter((name) => FRAME[name] === entry);
   return {
-    ...Object.fromEntries(entries.map((name) => [name, can])),
-    "Frame.Sidebar": surface,
-    "Frame.Page.Bar": surface,
-    "Frame phone.Bar": surface,
-    "Frame.Sidebar.User.Me.Face": face,
-    "Frame.Sidebar.User.Me.Called.Email": quiet,
-    "Frame.Sidebar.User.Connecting": quiet,
-    "Frame.Lost connection.Reconnecting": loud,
-    "Frame.Toast.What happened": loud,
-    "High Scores.Page.Main.Title.Slow": quiet,
-    "High Scores.Page.Main.Best.Heads.Number": quiet,
-    "High Scores.Page.Main.Best.Heads.Player": quiet,
-    "High Scores.Page.Main.Best.Heads.Longest.Best": quiet,
-    "High Scores.Page.Main.Best.Runs.Run": surface,
-    "High Scores.Page.Main.Best.Runs.Run.Rank": quiet,
-    "High Scores.Page.Main.Best.Runs.Run.Face": face,
-    "High Scores.Page.Main.Best.Runs.Run.Guest": quiet,
-    "High Scores.Page.Main.Best.Runs.Gray row": surface,
+    surface: { fill: depths[1] ?? NONE },
+    quiet: { ink: names },
+    face,
+    loud: { fill: on.fill, ink: on.ink },
+    can: { fill: NONE, edge: NONE, ink: press.ink, pressed: press.pressed, on: here },
   };
 }
 
-export function pagesLook(ink: Ink): Skin {
+const ENTRIES = Object.keys(FRAME).filter((name) => FRAME[name] === entry);
+const frameColors = ({ surface, quiet, face, loud, can }: Tones): Record<string, Colors> => ({
+  ...Object.fromEntries(ENTRIES.map((name) => [name, can])),
+  "Frame.Sidebar": surface,
+  "Frame.Page.Bar": surface,
+  "Frame phone.Bar": surface,
+  "Frame.Sidebar.User.Me.Face": face,
+  "Frame.Sidebar.User.Me.Called.Email": quiet,
+  "Frame.Sidebar.User.Wait": quiet,
+  "Frame.Sidebar.User.Slow": quiet,
+  "Frame.Lost connection.Reconnecting": loud,
+  "Frame.Toast.What happened": loud,
+});
+
+/** The skin for a page: the chosen ink, the frame, and what is its own. */
+export function lookOf(ink: Ink, { sizes, colors }: PageLook): Skin {
   const { dark, ...light } = withoutNames(inked(ink));
-  const sizes: Readonly<Record<string, Look>> = { ...FRAME, ...SCORES, ...NOWHERE };
-  const day = colorsOf(ink.day);
-  const names = new Set([...Object.keys(sizes), ...Object.keys(day)]);
+  const all: Readonly<Record<string, Look>> = { ...FRAME, ...sizes };
+  const colorsBy = (shades: Shades): Record<string, Colors> => {
+    const tones = tonesOf(shades);
+    return { ...frameColors(tones), ...colors(tones) };
+  };
+  const day = colorsBy(ink.day);
+  const names = new Set([...Object.keys(all), ...Object.keys(day)]);
   return {
     ...light,
     kinds: { ...light.kinds, screen: { ...light.kinds.screen, pad: 0, gap: 0 } },
-    boxes: Object.fromEntries([...names].map((name) => [name, { ...sizes[name], ...day[name] }])),
-    ...(dark && { dark: { ...dark, boxes: colorsOf(ink.night) } }),
+    boxes: Object.fromEntries([...names].map((name) => [name, { ...all[name], ...day[name] }])),
+    ...(dark && { dark: { ...dark, boxes: colorsBy(ink.night) } }),
   };
 }

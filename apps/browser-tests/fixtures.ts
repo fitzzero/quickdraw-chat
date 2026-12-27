@@ -121,7 +121,7 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
   ],
 
   rows: async ({ demo }, use) => {
-    const { testDb, testPrisma } = await import("@project/db/testing");
+    const { testPrisma } = await import("@project/db/testing");
     const idOf = (person: Person): string => demo[`${person}Id`];
     await use({
       user: async (name, serviceAccess) => {
@@ -169,6 +169,7 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
       // ── quickdraw-game:start ──
       scores: async (runs) => {
         const { GLOBAL_WORLD_ID: worldId } = await import("@project/shared");
+        const { testDb } = await import("@project/db/testing");
         for (const person of PEOPLE) {
           const bestLength = runs[person];
           if (bestLength === undefined) continue;

@@ -43,6 +43,9 @@ export interface Around {
   readonly says: string | null;
 }
 
+/** An app without the game has no guests, and its people have no such field. */
+const isGuest = (user: object): boolean => "isGuest" in user && user.isGuest === true;
+
 /** So many chats stand in the sidebar. */
 const LATEST = 3;
 /** A normal connection is there long before that, in milliseconds. */
@@ -57,6 +60,8 @@ export class Frame {
   };
   private readonly heard = new Set<(now: Around) => void>();
   private held: ReturnType<Frame["hold"]> | undefined;
+  /** Chats that are on their way. */
+  private readonly asked = new Set<string>();
   private slow: ReturnType<typeof setTimeout> | undefined;
   private reading: ReturnType<typeof setTimeout> | undefined;
 
@@ -76,6 +81,11 @@ export class Frame {
   public set(change: Partial<Around>): void {
     this.now = { ...this.now, ...change };
     for (const show of this.heard) show(this.now);
+  }
+
+  /** Opens this over the page, or closes what is open. Whoever goes on has read what it said. */
+  public open(open: Around["open"]): void {
+    this.set({ open, says: null });
   }
 
   /** Says something, for as long as it takes to read. */
@@ -119,15 +129,34 @@ export class Frame {
   private person(isAdmin: boolean): Around["who"] {
     const user = this.held?.user.current().data;
     if (user === undefined) return "connecting";
-    const { id, name, email = "", isGuest } = user;
-    return { id, name: name ?? "User", email, isGuest, isAdmin };
+    const { id, name, email = "" } = user;
+    return { id, name: name ?? "User", email, isGuest: isGuest(user), isAdmin };
   }
 
   private chats(): Around["chats"] {
     if (this.held === undefined) return "loading";
-    const { items, isLoading, error } = this.held.chats.current();
+    const { index, items, byId, isLoading, error } = this.held.chats.current();
     if (error !== null && items.length === 0) return "failed";
-    return isLoading ? "loading" : items.slice(0, LATEST);
+    if (isLoading) return "loading";
+    // The server tells the order of all chats, and only what stands in the first ones. When somebody
+    // says something in another one, that has to be asked for, and until then all stays as it is
+    const latest = (index ?? items).slice(0, LATEST).map(({ id }) => id);
+    const there = latest.flatMap((id) => byId.get(id) ?? []);
+    if (there.length === latest.length) return there;
+    this.ask(latest.filter((id) => !byId.has(id)));
+    return this.now.chats;
+  }
+
+  /** Asks for these chats, and for none of them twice at a time. */
+  private ask(ids: readonly string[]): void {
+    const missing = ids.filter((id) => !this.asked.has(id));
+    if (missing.length === 0) return;
+    for (const id of missing) this.asked.add(id);
+    const settle = (): void => {
+      for (const id of missing) this.asked.delete(id);
+    };
+    // Without them, the list stays as it is until the next change
+    this.held?.chats.loadItems(missing).then(settle, settle);
   }
 
   private wait(isWaiting: boolean): void {

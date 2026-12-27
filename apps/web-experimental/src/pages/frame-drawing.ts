@@ -77,7 +77,7 @@ export const frame = {
       }),
     }),
     "Page menu": column.over("Frame.Page.Main").at("top left")({
-      Pages: column.wide(220)({ Other: link("Game").example.many }),
+      Pages: column.wide(220)({ "Other page": link("Game").example.many }),
     }),
     "Lost connection": column.over("Frame").at("bottom middle")({
       Reconnecting: text("Reconnecting…"),

@@ -6,9 +6,9 @@ import { type Playing, play } from "@fitzzero/quickdraw-ui/web";
 import { HERE, connect, find } from "../app";
 import { Router } from "../go";
 import { dye, keptInk } from "../ink";
-import { type Shows, pageAt } from "./addresses";
+import { type Page, pageAt } from "./addresses";
 import { Frame } from "./frame";
-import { pagesLook } from "./look";
+import { type PageLook, lookOf } from "./look";
 
 /** scripts/build.ts writes these in here: the standard app's addresses, and whether `bun run dev` made this. */
 declare const ADDRESSES: readonly string[];
@@ -36,11 +36,14 @@ const checks = WATCHING
   : undefined;
 const root = find("#page", HTMLElement);
 let playing: Playing | undefined;
-function show<S extends object>(screen: Screen<S>): void {
+/** Shows a page in its look. */
+function show<S extends object>(screen: Screen<S>, look: PageLook): void {
+  const skin = lookOf(ink, look);
   if (playing === undefined) {
     root.replaceChildren();
-    playing = play(root, screen, { skin: pagesLook(ink), checks });
+    playing = play(root, screen, { skin, checks });
   } else {
+    playing.wear(skin);
     playing.show(screen);
   }
 }
@@ -54,21 +57,30 @@ const pathOf = ({ pathname }: URL): string =>
 /** These have an HTML of their own, and what has a dot in its name is a file. */
 const isElsewhere = (path: string): boolean => /^\/(?:$|(?:board|lab)(?:\/|$))|\./.test(path);
 /** What somebody has opened. It keeps what was there last for when they come back. */
-const opened = new Map<string, Shows>();
+const opened = new Map<string, () => void>();
+async function open(page: Page): Promise<() => void> {
+  const { look, open: begin } = await page.load();
+  const shows = begin({ connection, frame });
+  return () => {
+    shows((screen) => {
+      show(screen, look);
+    });
+  };
+}
 
 const router = new Router({
   isOurs: (address) => address.pathname.startsWith(`${HERE}/`) && !isElsewhere(pathOf(address)),
   load: async (address) => {
     const path = pathOf(address);
     const page = pageAt(path, ADDRESSES);
-    const shows = opened.get(path) ?? (await page.load()).open({ connection, frame });
-    opened.set(path, shows);
+    const draw = opened.get(path) ?? (await open(page));
+    opened.set(path, draw);
     return {
       title: page.title,
       // quickdraw-ui is about to learn where somebody was on a page (`at`), and to say it
       show: () => {
         frame.set({ path, open: null });
-        shows(show);
+        draw();
       },
     };
   },

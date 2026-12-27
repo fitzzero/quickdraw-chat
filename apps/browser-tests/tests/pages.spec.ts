@@ -1,5 +1,5 @@
 // The pages that the experimental app draws in one frame. One goes from one to the next without
-// loading anything, and that has to be right where a browser would do it by itself.
+// loading anything, so whatever a browser would do by itself has to be right here, too.
 
 import type { Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
@@ -15,7 +15,111 @@ function countLoads(page: Page): { readonly times: number } {
   });
   return loads;
 }
+/** Opens what is about oneself. On a phone, that's behind the menu. */
+async function openMine(page: Page, name: string): Promise<void> {
+  const mine = page.getByRole("button", { name });
+  const opener = page.getByRole("button", { name: "Open menu" });
+  await expect(mine.or(opener)).toBeVisible();
+  if (await opener.isVisible()) await opener.click();
+  await mine.click();
+}
 
+test.describe("from page to page", () => {
+  test("without loading, there and back, with the title in the tab", async ({ app, open }) => {
+    const page = await open("user", "/nowhere");
+    await expect(page).toHaveTitle("Not Found");
+    const loads = countLoads(page);
+    await menu(page, "Chats");
+    await expect(page.getByText("This page isn't here yet.")).toBeVisible();
+    await expect(page).toHaveURL(addressOf(app, "/chats"));
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
+    await expect(page).toHaveTitle("Not Found");
+    await page.goForward();
+    await expect(page.getByText("This page isn't here yet.")).toBeVisible();
+    await expect(page).toHaveURL(addressOf(app, "/chats"));
+    expect(loads.times).toBe(0);
+    // the home page is another document
+    await menu(page, "Home");
+    await expect(page.getByRole("link", { name: "Standard app" })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByText("This page isn't here yet.")).toBeVisible();
+  });
+
+  test("Ctrl and the middle button open another tab, as everywhere", async ({ isMobile, open }) => {
+    test.skip(isMobile, "a phone has neither");
+    const page = await open("user", "/nowhere");
+    const link = page.getByRole("link", { name: "Chats", exact: true });
+    for (const how of [{ modifiers: ["ControlOrMeta" as const] }, { button: "middle" as const }]) {
+      const opened = page.context().waitForEvent("page");
+      await link.click(how);
+      const tab = await opened;
+      await expect(tab.getByText("This page isn't here yet.")).toBeVisible();
+      await tab.close();
+    }
+    await expect(page).toHaveTitle("Not Found");
+  });
+
+  test("a page that isn't here yet leads to the standard app", async ({ open }) => {
+    const page = await open("user", "/account");
+    await page.getByRole("link", { name: "Open it in the standard app" }).click();
+    await expect(page.getByRole("heading", { name: "Account Settings" })).toBeVisible();
+  });
+});
+
+test.describe("the frame", () => {
+  test("leads back to the page after signing in, and has the latest chats", async ({
+    app,
+    open,
+  }) => {
+    const page = await open(null, "/nowhere/at-all");
+    await menu(page, "Sign In");
+    await page.getByRole("button", { name: "Continue as demo user" }).click();
+    await page.getByRole("link", { name: "Demo Moderator" }).click();
+    await expect(page).toHaveURL(addressOf(app, "/nowhere/at-all"));
+    await menu(page, "Welcome 👋");
+    await expect(page.getByText("This page isn't here yet.")).toBeVisible();
+  });
+
+  test("signs out, or says why not", async ({ app, open }) => {
+    const page = await open("user", "/nowhere");
+    const server = { isBusy: true };
+    await page.route(/\/auth\/logout$/u, (route) => {
+      const json = { error: { code: "RATE_LIMITED", message: "Too many" } };
+      return server.isBusy ? route.fulfill({ status: 429, json }) : route.continue();
+    });
+    await openMine(page, "Demo User");
+    await page.getByRole("button", { name: "Sign Out" }).click();
+    await expect(page.getByText(/^Not signed out: /u)).toBeVisible();
+    server.isBusy = false;
+    await openMine(page, "Demo User");
+    await page.getByRole("button", { name: "Sign Out" }).click();
+    await expect(page).toHaveURL(addressOf(app, "/"));
+    await expect(page.getByText("You are signed out.")).toBeVisible();
+  });
+
+  test("the other pages open below the name of this one, and Escape closes them", async ({
+    open,
+  }) => {
+    const page = await open(null, "/chats");
+    await page.getByRole("button", { name: "Chats" }).click();
+    const others = page.getByRole("list", { name: "Other page" });
+    await expect(others.getByRole("link", { name: "Home" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(others).toBeHidden();
+  });
+
+  test("says when a server takes long to wake up", async ({ app, isMobile, open }) => {
+    const page = await open(null, "/");
+    await page.routeWebSocket(/\/socket\.io\//u, () => undefined);
+    await page.goto(addressOf(app, "/nowhere"));
+    if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
+    await expect(page.getByText("Connecting...")).toBeVisible();
+    await expect(page.getByText(/^Warming up the server/u)).toBeVisible();
+  });
+});
+
+// ── quickdraw-game:start ──
 test.describe("High Scores", () => {
   test("is live, also after a deploy", async ({ api, open, rows }) => {
     await rows.scores({ user: 40 });
@@ -43,69 +147,32 @@ test.describe("High Scores", () => {
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByText("No scores yet — go play!")).toBeVisible();
   });
-});
 
-test.describe("from page to page", () => {
-  test("without loading, there and back, with the title in the tab", async ({ app, open }) => {
-    const page = await open("user", "/scores");
-    await expect(page.getByRole("heading", { name: "High Scores" })).toBeVisible();
-    const loads = countLoads(page);
-    await menu(page, "Chats");
-    await expect(page.getByText("This page isn't here yet.")).toBeVisible();
-    await expect(page).toHaveURL(addressOf(app, "/chats"));
-    await menu(page, "High Scores");
-    await expect(page.getByText("No scores yet — go play!")).toBeVisible();
-    await expect(page).toHaveTitle("High Scores");
-    await page.goBack();
-    await expect(page).toHaveURL(addressOf(app, "/chats"));
-    await expect(page.getByText("This page isn't here yet.")).toBeVisible();
-    await page.goForward();
-    await expect(page).toHaveTitle("High Scores");
-    await expect(page.getByText("No scores yet — go play!")).toBeVisible();
-    expect(loads.times).toBe(0);
-    // the home page is another document
-    await menu(page, "Home");
-    await expect(page.getByRole("link", { name: "Standard app" })).toBeVisible();
-    await page.goBack();
-    await expect(page).toHaveTitle("High Scores");
-  });
-
-  test("Ctrl and the middle button open another tab, as everywhere", async ({ isMobile, open }) => {
-    test.skip(isMobile, "a phone has neither");
-    const page = await open("user", "/scores");
-    const link = page.getByRole("link", { name: "Chats", exact: true });
-    for (const how of [{ modifiers: ["ControlOrMeta" as const] }, { button: "middle" as const }]) {
-      const opened = page.context().waitForEvent("page");
-      await link.click(how);
-      const tab = await opened;
-      await expect(tab.getByText("This page isn't here yet.")).toBeVisible();
-      await tab.close();
-    }
-    await expect(page).toHaveTitle("High Scores");
-  });
-
-  test("the last press counts, however long a page takes to come", async ({ app, open }) => {
+  test("the last press counts, however long this page takes to come", async ({ app, open }) => {
     const page = await open("user", "/nowhere");
     await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
-    const held: (() => void)[] = [];
+    const line = { isSlow: true, held: [] as (() => void)[] };
     await page.route(/\/experimental\/chunks\//u, async (route) => {
-      await new Promise<void>((go) => {
-        held.push(go);
-      });
+      const wait = (go: () => void): void => void line.held.push(go);
+      if (line.isSlow) await new Promise<void>(wait);
       await route.continue();
     });
     await menu(page, "High Scores");
+    await expect.poll(() => line.held.length).toBeGreaterThan(0);
+    await menu(page, "Chats");
+    await expect(page).toHaveURL(addressOf(app, "/chats"));
+    line.isSlow = false;
+    for (const go of line.held) go();
     await menu(page, "Game");
-    await expect(page.getByText("This page isn't here yet.")).toBeVisible();
-    for (const go of held) go();
     await expect(page).toHaveURL(addressOf(app, "/game"));
-    await expect(page.getByText("This page isn't here yet.")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "High Scores" })).toBeHidden();
+    await page.goBack();
+    // High Scores has come by now, and nobody has been there
+    await expect(page).toHaveURL(addressOf(app, "/chats"));
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
   });
-});
 
-test.describe("a deploy in between", () => {
-  test("the next page has other files by then, so it's loaded for real", async ({ app, open }) => {
+  test("after a deploy it has other files, so it's loaded for real", async ({ app, open }) => {
     const page = await open("user", "/nowhere");
     await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
     const loads = countLoads(page);
@@ -122,7 +189,7 @@ test.describe("a deploy in between", () => {
     expect(loads.times).toBe(1);
   });
 
-  test("while the web server is away, the page stays and says so", async ({ app, open }) => {
+  test("while the web server is away, the page before it stays", async ({ app, open }) => {
     const page = await open("user", "/nowhere");
     await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
     const server = { isAway: true };
@@ -137,15 +204,4 @@ test.describe("a deploy in between", () => {
     await expect(page).toHaveURL(addressOf(app, "/scores"));
   });
 });
-
-test.describe("the frame", () => {
-  test("knows who is here, and leads back after signing in", async ({ app, open }) => {
-    const page = await open(null, "/scores");
-    await menu(page, "Sign In");
-    await page.getByRole("button", { name: "Continue as demo user" }).click();
-    await page.getByRole("link", { name: "Demo Moderator" }).click();
-    await expect(page).toHaveURL(addressOf(app, "/scores"));
-    await menu(page, "Welcome 👋");
-    await expect(page.getByText("This page isn't here yet.")).toBeVisible();
-  });
-});
+// ── quickdraw-game:end ──

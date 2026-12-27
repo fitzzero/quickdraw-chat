@@ -33,7 +33,7 @@ const ChatLink = ({ id, title }: Chat, around: string): Part<"Chat"> => ({
   on: around === `/chats/${id}`,
 });
 const Gray = (_: number): Part<"Gray line"> => ({});
-const Other = ({ id, name }: Entry, at: string): Part<"Page menu.Other"> => ({
+const Other = ({ id, name }: Entry, at: string): Part<"Other page"> => ({
   to: here(id),
   says: name,
   on: id === at,
@@ -52,13 +52,13 @@ function pagesOf(frame: Frame): () => void {
   const known =
     openers.get(frame) ??
     ((): void => {
-      frame.set({ open: "pages" });
+      frame.open("pages");
     });
   openers.set(frame, known);
   return known;
 }
 const closing = (frame: Frame) => (): void => {
-  frame.set({ open: null });
+  frame.open(null);
 };
 
 /** The latest chats, for whoever has some. */
@@ -97,7 +97,7 @@ function user(around: Around, frame: Frame) {
     Me: {
       says: name,
       onPress: () => {
-        frame.set({ open: "me" });
+        frame.open("me");
       },
     },
     Letter: letterOf(name),
@@ -131,7 +131,7 @@ function bar(around: Around, frame: Frame): Part<"Frame.Page.Bar"> {
 
 /** Whoever signs out begins anew, so nothing of theirs is left. */
 async function leave(frame: Frame): Promise<void> {
-  frame.set({ open: null });
+  frame.open(null);
   try {
     await signOut({ apiUrl: API });
     location.assign(HERE);
@@ -159,7 +159,7 @@ function over(around: Around, frame: Frame) {
             onClose,
           }
         : null,
-    "Page menu": open === "pages" ? { Other: each(MENU, Other, path), onClose } : null,
+    "Page menu": open === "pages" ? { "Other page": each(MENU, Other, path), onClose } : null,
     "Lost connection": isLost || isWaiting,
     Toast: says === null ? null : { "What happened": says },
   };
@@ -176,7 +176,7 @@ export const onPhone = (around: Around, frame: Frame) => ({
     Open: {
       says: "Open menu",
       onPress: () => {
-        frame.set({ open: "menu" });
+        frame.open("menu");
       },
     },
   },

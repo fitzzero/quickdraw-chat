@@ -3,6 +3,7 @@
 import type { QuickdrawConnection } from "@fitzzero/quickdraw-core/client/core";
 import type { Screen } from "@fitzzero/quickdraw-ui/engine";
 import type { Frame } from "./frame";
+import type { PageLook } from "./look";
 
 /** What a page is made with. */
 export interface Stand {
@@ -11,8 +12,9 @@ export interface Stand {
 }
 /** Gives a page to whoever shows it, whatever its state is like. */
 export type Shows = (show: <S extends object>(screen: Screen<S>) => void) => void;
-/** The code of a page. */
+/** The code of a page, and what it looks like. */
 export interface Code {
+  readonly look: PageLook;
   readonly open: (stand: Stand) => Shows;
 }
 export interface Page {
@@ -30,11 +32,11 @@ const OURS: Readonly<Record<string, Page>> = {
 };
 const NOT_YET: Page = {
   title: "Not here yet",
-  load: async () => ({ open: (await import("./nowhere-screen")).openNotYet }),
+  load: async () => (await import("./nowhere-screen")).notYet,
 };
 const NOWHERE: Page = {
   title: "Not Found",
-  load: async () => ({ open: (await import("./nowhere-screen")).openNowhere }),
+  load: async () => (await import("./nowhere-screen")).nowhere,
 };
 
 /** Whether an address is one of these: `/chats/[chatId]` stands for any chat. */

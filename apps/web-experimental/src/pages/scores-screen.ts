@@ -83,6 +83,7 @@ function scoresScreen({ connection, frame }: Stand): Screen<State> {
   };
 }
 
+export { look } from "./scores-look";
 export const open = (stand: Stand): Shows => {
   const screen = scoresScreen(stand);
   return (show) => {
