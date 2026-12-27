@@ -27,11 +27,12 @@ const NONE = 0;
 /** The same color, but one sees less than half of it. */
 const pale = (color: number): number => ((color & 0xffffff00) | 0x60) >>> 0;
 
-function tonesOf({ depths, line, names, ink, press, on }: Shades): Tones {
+function tonesOf({ depths, line, names, ink, press, on, top }: Shades): Tones {
   const sign = { fill: pale(line) };
   const here = { ...sign, edge: NONE, ink };
   return {
     surface: { fill: depths[1] ?? NONE },
+    top: { fill: top.fill },
     quiet: { ink: names },
     sign,
     loud: { fill: on.fill, edge: NONE, ink: on.ink },
@@ -39,7 +40,7 @@ function tonesOf({ depths, line, names, ink, press, on }: Shades): Tones {
   };
 }
 
-const frame: Own<typeof Frame>["bones"] = ({ surface, quiet, sign, loud, can }) => ({
+const frame: Own<typeof Frame>["bones"] = ({ surface, top, quiet, sign, loud, can }) => ({
   "Frame.Sidebar": surface,
   "Frame.Sidebar.Menu.Chats.Head.Fold": can,
   "Frame.Sidebar.User.Me": can,
@@ -54,7 +55,9 @@ const frame: Own<typeof Frame>["bones"] = ({ surface, quiet, sign, loud, can }) 
   "Frame phone.Bar": surface,
   "Frame phone.Bar.Open": can,
   "Frame phone.Bar.Where.Here": can,
+  "Frame.User menu.About me": top,
   "Frame.User menu.About me.Sign Out": can,
+  "Frame.Page menu.Pages": top,
   "Frame.Lost connection.Reconnecting": loud,
   "Frame.Toast.What happened": loud,
 });
