@@ -150,13 +150,17 @@ standard one in `apps/web`. Both have the same server, session and live data.
   (`outbox.ts`), and so is what became of an invitation (`details-screen.ts`). And what says its
   first word at once does that in a `start` of its own, because that word can lead back to the place
   where it's just being made.
-- **The last five chats that somebody has left go on listening** (`resting.ts`), so whoever comes back
-  has all of it at once, with the news in it and at the same line. There's one `LiveChat` for each
-  chat as long as the app is open. It tells its page from `start` to `rest`, and holds what it has
-  from the server until `end`. What has failed doesn't rest, so it's asked anew.
-- **What somebody may do comes from the server** (`members.ts`), and only decides which buttons are
-  there. The server looks at every call by itself. Who's in a chat is live by an event of the chat
-  service, because its list is no collection.
+- **The messages of the last five chats that somebody has left go on listening** (`resting.ts`), so
+  whoever comes back has all of them at once, with the news in them and at the same line. There's one
+  `LiveChat` for each chat as long as the app is open. It tells its page from `start` to `rest`, and
+  holds what it has from the server until `end`. What has failed doesn't rest, and what has closed
+  meanwhile is asked for anew.
+- **Who's in a chat is only live for the one that somebody looks at** (`members.ts`). The server tells
+  each connection of one chat's members: of those that it has asked for last. So they're asked for with
+  every visit, and until the answer the old ones stay on the page. A chat that rests never asks, or it
+  would take the place of the one that is there.
+- **What somebody may do comes from the server,** and only decides which buttons and questions are there.
+  A question goes with the right to answer it. The server looks at every call by itself.
 - **What stands beside a page** is drawn once, inside of what goes around it on a desk (`Aside`) and
   over the page (`About the chat`). `hasRoom` (`frame-screen.ts`) says which one is there.
 - **Who has written a message** is said once for as long as they go on: within five minutes, and on

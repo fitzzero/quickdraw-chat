@@ -19,7 +19,7 @@ export interface Member {
   /** I may take them out of the chat. */
   readonly canGo: boolean;
 }
-/** Nothing of it is there at first. What is there stays when a later answer fails. */
+/** Nothing of it is there at first. What is there stays when a later answer fails, beside the reason. */
 export interface Company {
   readonly members?: readonly Member[];
   /** I may give the chat another name, and invite somebody. */
@@ -33,7 +33,16 @@ const LEVELS: readonly AccessLevel[] = ["Public", "Read", "Moderate", "Admin"];
 const rank = (level: AccessLevel | undefined): number =>
   level === undefined ? -1 : LEVELS.indexOf(level);
 
-/** `show` hears of them from `start` on, whenever something of it changes, and never again after `end`. */
+/**
+ * The server tells a connection only of that chat whose members it has asked for last. So these are the
+ * ones that somebody looks at right now.
+ */
+const seen = new WeakMap<QuickdrawConnection, LiveMembers>();
+
+/**
+ * Who's in one chat. They're live from each `start` until `rest`. What is there by then stays for the next
+ * time, until the server has answered again. After `end`, `show` hears nothing any more.
+ */
 export class LiveMembers {
   private readonly people: People;
   private stops: readonly (() => void)[] = [];
@@ -53,6 +62,8 @@ export class LiveMembers {
 
   /** It says at once what is there. So whoever makes one has it already by then. */
   public start(): void {
+    seen.set(this.connection, this);
+    this.error = undefined;
     const { name, events } = chatContract;
     this.stops = [
       liveStoreOf(this.connection).events.on(name, "memberUpdate", (said) => {
@@ -68,25 +79,37 @@ export class LiveMembers {
     this.tell();
   }
 
-  /** Asks for them again. */
+  /** Asks for them again. Only whoever is seen does that by itself, or the others would take its place. */
   public readonly again = (): void => {
+    void this.ask().then(() => {
+      // Somebody has gone on to another chat meanwhile, and the server may have heard of that first
+      const now = seen.get(this.connection);
+      if (now !== this) now?.again();
+    });
+  };
+
+  private async ask(): Promise<void> {
     const { told } = this;
     const call = { service: chatContract.name, method: "getChatMembers" } as const;
     const input = { chatId: this.at.id };
-    callData<readonly ChatMemberDTO[]>(this.connection, { ...call, input }).then(
-      (members) => {
-        if (told === this.told) this.take(members);
-      },
-      (error: unknown) => {
-        this.error = error;
-        this.tell();
-      },
-    );
-  };
+    try {
+      const members = await callData<readonly ChatMemberDTO[]>(this.connection, { ...call, input });
+      if (told === this.told) this.take(members);
+    } catch (error) {
+      this.error = error;
+      this.tell();
+    }
+  }
+
+  public rest(): void {
+    for (const stop of this.stops) stop();
+    this.stops = [];
+    if (seen.get(this.connection) === this) seen.delete(this.connection);
+  }
 
   public end(): void {
+    this.rest();
     this.isOver = true;
-    for (const stop of this.stops) stop();
     this.people.release();
   }
 
@@ -123,7 +146,7 @@ export class LiveMembers {
         })),
       }),
       ...{ canChange: mine >= rank("Moderate"), canDelete: mine === rank("Admin") },
-      ...(data === undefined && error !== undefined && { error }),
+      ...(error !== undefined && { error }),
     };
   }
 }

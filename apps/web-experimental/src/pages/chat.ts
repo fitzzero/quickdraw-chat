@@ -77,7 +77,6 @@ export class LiveChat {
 
   /** `show` hears at once what is there, and then whenever something of it changes. */
   public start(show: (talk: Talk) => void): void {
-    this.held ??= this.hold();
     // Whatever I send has my name on it at once
     this.people.nameOf(this.at.me);
     const refresh = async (): Promise<void> => {
@@ -85,7 +84,12 @@ export class LiveChat {
     };
     this.outbox.reader = { tell: this.tell, refresh };
     this.show = show;
-    this.tell();
+    // It can have closed while nobody was there, and be open again by now
+    if (this.held !== undefined && !this.isWell) this.again();
+    else {
+      this.held ??= this.hold();
+      this.tell();
+    }
   }
 
   /** Nobody looks at it. It goes on listening, so the next `start` has all of it, with the news in it. */

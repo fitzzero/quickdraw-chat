@@ -2,12 +2,13 @@
 // one has gone on by the time of the answer.
 import { expect, it, onTestFinished, vi } from "vitest";
 import { testPrisma } from "@project/db/testing";
-import { between, calls, says, together } from "./chat-fixture";
+import { user } from "../../../api/src/__tests__/utils/app";
+import { app, between, calls, says, together } from "./chat-fixture";
 import { BesideChat } from "./details-screen";
 
 /** Ada's page of the chat, and what somebody could press there. */
 async function open() {
-  const { ada, id, connection, page } = await together();
+  const { ada, ben, id, connection, page } = await together();
   const held: (() => void)[] = [];
   const line = { isHeld: true };
   between((asked) => {
@@ -33,7 +34,7 @@ async function open() {
     expect(beside.now.company.members).toHaveLength(2);
   });
   return {
-    ...{ id, beside, went, come },
+    ...{ ada, ben, id, beside, went, come },
     now: () => beside.show(beside.now, page.now().title),
     /** What was asked gets there, and all that comes after it. */
     letGo: async (count: number): Promise<void> => {
@@ -66,6 +67,7 @@ it("tells whoever comes back what became of a name and of an invitation", async 
   expect(await testPrisma.chat.findUnique({ where: { id } })).toMatchObject({ title: "Lake" });
 });
 
+const pressed = (button?: { readonly onPress?: (() => void) | null }): void => button?.onPress?.();
 /** What the server says after this has come by then. */
 const aMoment = (): Promise<void> =>
   new Promise((go) => {
@@ -107,4 +109,33 @@ it("closes only the question that was answered", async () => {
   await letGo(1);
   await aMoment();
   expect(now().Question).toMatchObject({ "Are you sure": "Delete this chat?" });
+});
+
+it("asks nobody any more who may not do it by now, or when it's done already", async () => {
+  const { ada, ben, id, now } = await open();
+  const setLevel = async (by: string, userId: string, level: "Read" | "Admin"): Promise<void> => {
+    await app.as(user(by)).chatService.inviteUser({ id, userId, level });
+  };
+  const isGone = (): Promise<void> =>
+    vi.waitFor(() => {
+      expect(now().Question).toBeNull();
+    });
+  await setLevel(ada, ben, "Admin");
+  now().Details["Delete Chat"]();
+  expect(now().Question).toMatchObject({ "Are you sure": "Delete this chat?" });
+  await setLevel(ben, ada, "Read");
+  await isGone();
+  // It doesn't come back with the right to it
+  await setLevel(ben, ada, "Admin");
+  await vi.waitFor(() => {
+    expect(now().Details.is).toContain("can delete");
+  });
+  expect(now().Question).toBeNull();
+
+  const { items = [], row, shared } = now().Details.Member;
+  const bens = items.find((member) => member.id === ben);
+  if (bens) pressed(row(bens, shared).Remove);
+  expect(now().Question).toMatchObject({ "Are you sure": "Remove this member?" });
+  await app.as(user(ben)).chatService.leaveChat({ id });
+  await isGone();
 });

@@ -1,37 +1,15 @@
 // Who's in a chat, against the real server: as they come and go, and what each of them may do.
-import {
-  type QuickdrawConnection,
-  createQuickdrawConnection,
-} from "@fitzzero/quickdraw-core/client/core";
-import { afterAll, beforeAll, expect, it, onTestFinished, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { testPrisma } from "@project/db/testing";
 import { createTestChat } from "../../../api/src/__tests__/factories/chat-factory";
 import { createTestUser } from "../../../api/src/__tests__/factories/user-factory";
-import { type ApiTestApp, startTestApp, user } from "../../../api/src/__tests__/utils/app";
+import { user } from "../../../api/src/__tests__/utils/app";
+import { app, between, calls, connect, refuse } from "./chat-fixture";
 import { type Company, LiveMembers, deleteChat, invite, takeOut } from "./members";
 
-let app: ApiTestApp;
-beforeAll(async () => {
-  app = await startTestApp();
-});
-afterAll(async () => {
-  await app.close();
-});
-
-function connect(userId: string): QuickdrawConnection {
-  const connection = createQuickdrawConnection({
-    url: app.url,
-    auth: { principal: user(userId) },
-  });
-  onTestFinished(() => {
-    connection.close();
-  });
-  connection.open();
-  return connection;
-}
 /** What this person's page says about a chat, now and later. */
-function watch(id: string, me: string) {
-  const connection = connect(me);
+function watch(id: string, me: string, connection = connect(me)) {
+  connection.open();
   const now: { company: Company } = { company: { canChange: false, canDelete: false } };
   const live = new LiveMembers(connection, { id, me }, (company) => {
     now.company = company;
@@ -139,22 +117,17 @@ it("leaves the last word to the server", async () => {
   expect(await testPrisma.chat.findUnique({ where: { id } })).toBeNull();
 });
 
-const isReply = (one: unknown): one is (answer: object) => void => typeof one === "function";
 it("keeps what the server has told by itself, when the answer to a question is older", async () => {
   const { id, ada, ben, cleo } = await together();
   const held: (() => void)[] = [];
-  app.server.io.on("connection", (socket) => {
-    socket.use((packet, next) => {
-      const reply: unknown = packet[2];
-      if (isReply(reply) && JSON.stringify(packet[1]).includes("getChatMembers")) {
-        packet[2] = (answer: object) => {
-          held.push(() => {
-            reply(answer);
-          });
-        };
-      }
-      next();
-    });
+  between((asked) => {
+    if (calls(asked, "getChatMembers")) {
+      asked.pass((answer) => {
+        held.push(() => {
+          asked.answer(answer);
+        });
+      });
+    } else asked.pass();
   });
   const page = watch(id, ben);
   await vi.waitFor(() => {
@@ -166,4 +139,77 @@ it("keeps what the server has told by itself, when the answer to a question is o
   for (const letGo of held) letGo();
   await app.as(user(ada)).userService.updateUser({ id: ada, data: { name: "Ada L" } });
   await says(page, "Ada L, Admin", "Mo, Moderate", "Ben, Read");
+});
+
+/** Ben is in another chat as well, and both of his pages have one line to the server. */
+async function inTwo() {
+  const all = await together();
+  const members = [{ userId: all.ada }, { userId: all.ben }];
+  const { id: other } = await createTestChat({ title: "Lake", members });
+  return { ...all, other };
+}
+it("is live again for whoever comes back from another chat, and has who was there before", async () => {
+  const { id, other, ada, mo, ben } = await inTwo();
+  const page = watch(id, ben);
+  await says(page, "Ada, Admin", "Mo, Moderate", "Ben, Read", "Cleo, Read");
+  page.live.rest();
+  const second = watch(other, ben, page.connection);
+  await says(second, "Ada, Admin", "Ben, Read");
+  second.live.rest();
+  const { chatService } = app.as(user(ada));
+  await chatService.removeUser({ id, userId: mo });
+  page.live.start();
+  expect(page.now.company.members).toHaveLength(4);
+  await says(page, "Ada, Admin", "Ben, Read", "Cleo, Read");
+  await chatService.inviteUser({ id, userId: ben, level: "Moderate" });
+  await says(page, "Ada, Admin", "Ben, Moderate", "Cleo, Read, can go");
+});
+
+it("stays live when the server hears of the chat before it last", async () => {
+  const { id, other, ada, ben } = await inTwo();
+  const line = { count: 0, held: [] as (() => void)[] };
+  between((asked) => {
+    const isAbout = (chat: string): boolean => calls(asked, "getChatMembers") && calls(asked, chat);
+    if (isAbout(other)) line.held.push(asked.pass);
+    else if (isAbout(id)) {
+      asked.pass((answer) => {
+        line.count += 1;
+        asked.answer(answer);
+      });
+    } else asked.pass();
+  });
+  const answers = (count: number): Promise<void> =>
+    vi.waitFor(() => {
+      expect(line.count).toBe(count);
+    });
+  const before = watch(other, ben);
+  await vi.waitFor(() => {
+    expect(line.held).toHaveLength(1);
+  });
+  before.live.rest();
+  const page = watch(id, ben, before.connection);
+  await answers(1);
+  for (const letGo of line.held) letGo();
+  await answers(2);
+  await app.as(user(ada)).chatService.inviteUser({ id, userId: ben, level: "Moderate" });
+  await says(page, "Ada, Admin", "Mo, Moderate", "Ben, Moderate", "Cleo, Read, can go");
+});
+
+it("says that a later answer has failed, beside those who were there", async () => {
+  const { id, ben } = await together();
+  const server = { isBusy: false };
+  refuse((asked) => server.isBusy && calls(asked, "getChatMembers"));
+  const page = watch(id, ben);
+  await says(page, "Ada, Admin", "Mo, Moderate", "Ben, Read", "Cleo, Read");
+  server.isBusy = true;
+  page.live.again();
+  await vi.waitFor(() => {
+    expect(page.now.company.error).toMatchObject({ code: "INTERNAL" });
+  });
+  expect(page.now.company.members).toHaveLength(4);
+  server.isBusy = false;
+  page.live.again();
+  await vi.waitFor(() => {
+    expect(page.now.company.error).toBeUndefined();
+  });
 });

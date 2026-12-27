@@ -3,7 +3,7 @@
 
 import type { Locator, Page } from "playwright/test";
 import { expect, test } from "../fixtures.js";
-import { details, main } from "../steps.js";
+import { details, main, menu } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app does all of this");
 
@@ -18,6 +18,12 @@ test("whoever may do more sees the buttons for it at once, and loses them the sa
 }) => {
   const id = await rows.chat("Plans", { admin: "Admin", user: "Read" });
   const page = await open("user", `/chats/${id}`);
+  // Also after another chat, whose members the server tells instead
+  await expect(page.getByRole("heading", { name: "Plans", level: 1 })).toBeVisible();
+  await menu(page, "Welcome 👋");
+  await expect(page.getByRole("heading", { name: "Welcome 👋", level: 1 })).toBeVisible();
+  await menu(page, "Plans");
+  await expect(page.getByRole("heading", { name: "Plans", level: 1 })).toBeVisible();
   await details(page, page.getByText("Members", { exact: true }));
   const [rename, remove] = [button(page, "Rename chat"), button(page, "Delete Chat")];
   const username = page.getByRole("textbox", { name: "Username" });
@@ -60,6 +66,30 @@ test("nothing happens until one has said yes", async ({ open, rows }) => {
   await page.mouse.click(4, 4);
   await expect(page.getByRole("dialog", { name: "Delete this chat?" })).toBeHidden();
   await expect(remove).toBeVisible();
+});
+
+test("a question goes when somebody else has done it, or one may not do it any more", async ({
+  api,
+  demo,
+  open,
+  rows,
+}) => {
+  const id = await rows.chat("Plans", { admin: "Admin", user: "Admin" });
+  const page = await open("user", `/chats/${id}`);
+  const remove = button(page, "Delete Chat");
+  await details(page, remove);
+  const question = page.getByRole("dialog", { name: "Delete this chat?" });
+  await remove.click();
+  await expect(question).toBeVisible();
+  const { chatService } = api.as(demo.adminId);
+  await chatService.inviteUser({ id, userId: demo.userId, level: "Read" });
+  await expect(question).toBeHidden();
+  await chatService.inviteUser({ id, userId: demo.userId, level: "Admin" });
+  await remove.click();
+  await expect(question).toBeVisible();
+  await chatService.deleteChat({ id });
+  await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
+  await expect(question).toBeHidden();
 });
 
 test("what the server refuses says why, where one has done it", async ({ api, open, rows }) => {

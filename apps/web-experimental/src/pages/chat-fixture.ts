@@ -19,7 +19,8 @@ afterAll(async () => {
   await app.close();
 });
 
-function connect(userId: string): QuickdrawConnection {
+/** Somebody's line to the server, which isn't open yet. */
+export function connect(userId: string): QuickdrawConnection {
   const connection = createQuickdrawConnection({
     url: app.url,
     auth: { principal: user(userId) },

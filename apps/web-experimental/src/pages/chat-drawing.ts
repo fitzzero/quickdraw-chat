@@ -160,6 +160,10 @@ export default drawing({
             }),
             Members: column.rest.scrolls({
               "Who's here": text("Members").example,
+              "Not loaded": column.onlyIn("failed")({
+                "Why no members": text("Members not loaded: The server took too long.").example,
+                Retry: button("Retry").at("top left"),
+              }),
               Member: row.many({
                 Face: picture.wide(36).high(36).at("left middle"),
                 Called: column.rest({
@@ -171,10 +175,6 @@ export default drawing({
                 }),
               }),
               "Gray member": box.many.high(40).onlyIn("loading"),
-              "Not loaded": column.onlyIn("failed")({
-                "Why no members": text("Members not loaded: The server took too long.").example,
-                Retry: button("Retry").at("top left"),
-              }),
             }),
             "Not done": text("Something went wrong. Try again.").example.onlyIn("not done"),
             "Delete Chat": button("Delete Chat").onlyIn("can delete"),

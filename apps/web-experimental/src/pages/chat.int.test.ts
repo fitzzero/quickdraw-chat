@@ -158,6 +158,25 @@ it("has all of it at once for whoever comes back, with the news in it", async ()
   await has(page, 50);
 });
 
+it("is there for whoever was taken out and invited again while nobody looked at it", async () => {
+  const { ada, ben, id, connection, page } = await together();
+  connection.open();
+  await says(page);
+  page.chat.rest();
+  await app.as(user(ada)).chatService.inviteUser({ id, userId: ben, level: "Admin" });
+  const { chatService, messageService } = app.as(user(ben));
+  await chatService.removeUser({ id, userId: ada });
+  await vi.waitFor(() => {
+    expect(page.chat.isWell).toBe(false);
+  });
+  await chatService.inviteUser({ id, userId: ada, level: "Read" });
+  await messageService.postMessage({ chatId: id, content: "Welcome back" });
+  page.come();
+  // One doesn't read that it's not there, not even for a moment
+  expect(page.now()).toEqual({});
+  await says(page, "Ben: Welcome back");
+});
+
 it("shows a new name at once, and the old one again when the server refuses", async () => {
   const { ada, ben, id, connection, page } = await together();
   const { mend } = refuse((asked) => calls(asked, "updateTitle"));

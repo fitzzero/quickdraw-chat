@@ -39,7 +39,7 @@ function pageOf(
   };
   const about = { Close: { says: "Close", onPress: close }, onClose: close, Details };
   const over = {
-    Question,
+    Question: isOpen ? Question : null,
     "About the chat": isOpen && !isBeside && around.open === "details" ? about : null,
   };
   if (!around.isPhone) {
@@ -119,7 +119,8 @@ function chatScreen({ path, connection, frame, go }: Stand): Screen<State> {
       set = setNow;
       const hear = (around: State["around"]): void => {
         if (around.me !== undefined && !isHere) begin(around.me);
-        set(() => ({ around }));
+        // Beginning can have told the frame what the chat is called
+        set(() => ({ around: frame.now }));
       };
       // Also when the same page begins once more, and has just taken the name away
       frame.set({ chat: null });

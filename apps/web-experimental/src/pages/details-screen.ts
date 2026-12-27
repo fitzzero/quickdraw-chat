@@ -11,6 +11,8 @@ import { type Company, LiveMembers, type Member, deleteChat, invite, takeOut } f
 
 /** Something that one has to confirm. */
 interface Question {
+  /** Whether one still may. Otherwise it goes by itself. */
+  readonly may: (now: Company) => boolean;
   readonly asks: string;
   readonly then: string;
   readonly answer: string;
@@ -180,23 +182,20 @@ export class BesideChat {
   ) {}
 
   /**
-   * Begins as soon as it's known who is here. `show` hears whenever something changes, until `rest`. It
-   * goes on listening after that, until `end`.
+   * Begins as soon as it's known who is here. `show` hears whenever something changes, until `rest`. Whoever
+   * comes back sees at once who was there, and the server is asked again.
    */
   public start(me: string, show: (now: Beside) => void): void {
     const { id, connection } = this.at;
     this.tell = show;
-    if (this.live) {
-      if (this.now.company.error !== undefined) this.live.again();
-      return;
-    }
-    this.live = new LiveMembers(connection, { id, me }, (company) => {
-      this.set(() => ({ company }));
+    this.live ??= new LiveMembers(connection, { id, me }, (company) => {
+      this.set(({ question }) => ({ company, ...(question?.may(company) === false && CLOSED) }));
     });
     this.live.start();
   }
 
   public rest(): void {
+    this.live?.rest();
     this.tell = undefined;
     this.close();
   }
@@ -227,7 +226,7 @@ export class BesideChat {
       ],
       ...titleOf(now, set, title, keep),
       ...inviteOf(now, set, this.invite),
-      Members: members ? null : error === undefined ? "loading" : "failed",
+      Members: error === undefined ? (members ? null : "loading") : "failed",
       "Who's here": "Members",
       Member: each(members, MemberRow, this.askToGo),
       "Gray member": each([1, 2, 3], Gray),
@@ -277,6 +276,7 @@ export class BesideChat {
   private readonly askToGo = (member: Member): void => {
     const { id, connection } = this.at;
     this.ask({
+      may: ({ members }) => members?.some((one) => one.id === member.id && one.canGo) === true,
       ...{ asks: "Remove this member?", answer: "Confirm" },
       then: `Are you sure you want to remove ${member.name} from this chat?`,
       go: () => takeOut(connection, id, member.id),
@@ -286,6 +286,7 @@ export class BesideChat {
   private readonly askToDelete = (): void => {
     const { id, connection, go } = this.at;
     this.ask({
+      may: ({ canDelete }) => canDelete,
       ...{ asks: "Delete this chat?", answer: "Delete" },
       then: "This action cannot be undone. All messages will be permanently deleted.",
       go: async () => {

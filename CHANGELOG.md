@@ -11,7 +11,7 @@ No migration. It's only for an app that kept the experimental one.
   something that they may not do, and that changes the moment their rights do.
 - **In a narrow window and on a phone, it slides over the chat.** From 1,180 pixels on, it stands
   beside it.
-- **Whoever comes back to a chat has all of it at once,** with the news in it and at the same line,
+- **Whoever comes back to a chat has its messages at once,** with the news in them and at the same line,
   also far up. The last five chats go on listening for that.
 - **The field of a chat has up to five lines.** Enter sends, and Shift+Enter begins a new line. Without
   a connection nobody can type there, and what somebody has written stays.
