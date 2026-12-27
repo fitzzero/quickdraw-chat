@@ -10,6 +10,8 @@ No migration. It's only for an app that kept the experimental one.
   words at its corner, and a press on one shows that state to whoever has pressed.
 - **One editor for whatever is selected.** On a desk it stands at the left by itself. In a narrower
   window, `E` or "Everything about it" opens it.
+- **One chooses the ink in the menu of a board.** It stays on the device, and the list of boards has
+  it, too.
 - **One page in three looks,** in the lab at `/experimental/lab/garden`. The start page leads there.
 - **An agent knows about states.** It hears what doesn't fit in each of them, and when the rows are
   still there in a list that it has drawn empty.
