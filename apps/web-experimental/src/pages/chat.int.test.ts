@@ -252,6 +252,53 @@ it("keeps what the server refuses, and why, until I send it again or let it go",
   expect(await testPrisma.message.findMany({ where: { chatId: id } })).toHaveLength(1);
 });
 
+it("writes nothing twice when only the answer was lost", async () => {
+  const { ada, id: chatId, connection, page } = await together();
+  const { mend } = refuse((_, envelope) => JSON.stringify(envelope).includes("postMessage"));
+  connection.open();
+  await says(page);
+  page.chat.send("I do");
+  await vi.waitFor(() => {
+    expect(page.now().refused).toHaveLength(1);
+  });
+  // The server has it, and nobody has heard of it
+  const [{ id } = { id: "" }] = page.now().refused ?? [];
+  await testPrisma.message.create({ data: { id, chatId, userId: ada, content: "I do" } });
+  mend();
+  page.chat.retry(id);
+  expect(page.now()).toMatchObject({ coming: [{ id, words: "I do" }], refused: [] });
+  await vi.waitFor(() => {
+    expect(page.now()).toMatchObject({ coming: [], refused: [] });
+  });
+  expect(await testPrisma.message.findMany({ where: { chatId } })).toHaveLength(1);
+  page.chat.again();
+  await says(page, "Ada: I do");
+});
+
+it("doesn't say that a message wasn't sent once it's there", async () => {
+  const { id, connection, page } = await together();
+  app.server.io.on("connection", (socket) => {
+    socket.use((packet, next) => {
+      const reply: unknown = packet[2];
+      if (isReply(reply) && JSON.stringify(packet[1]).includes("postMessage")) {
+        reply({ ok: false, e: { code: "TIMEOUT", message: "No" } });
+        packet[2] = () => undefined;
+        // It gets there a moment later
+        setTimeout(next, 100);
+      } else next();
+    });
+  });
+  connection.open();
+  await says(page);
+  page.chat.send("I do");
+  await vi.waitFor(() => {
+    expect(page.now().refused).toMatchObject([{ words: "I do", error: { code: "TIMEOUT" } }]);
+  });
+  await says(page, "Ada: I do");
+  expect(page.now()).toMatchObject({ coming: [], refused: [] });
+  expect(await testPrisma.message.findMany({ where: { chatId: id } })).toHaveLength(1);
+});
+
 it("shows nothing of a chat that isn't mine, or any more, and says when it was deleted", async () => {
   const { ada, ben, id, connection, page } = await together();
   connection.open();

@@ -1,6 +1,6 @@
 // One chat, live from the server: what it's called, what people have written there, and how somebody
 // writes something. It knows no page, so a test runs it against the real server.
-import type { EntityOf } from "@fitzzero/quickdraw-core";
+import { type EntityOf, QuickdrawError } from "@fitzzero/quickdraw-core";
 import {
   type LiveStore,
   type QuickdrawConnection,
@@ -68,7 +68,9 @@ export class LiveChat {
   private readonly people: People;
   private held: ReturnType<LiveChat["hold"]>;
   private isOver = false;
-  /** Until quickdraw-core does that by itself, with its next release. */
+  // quickdraw-5.0 finding: without React, nothing shows at once what a call will change, or keeps what
+  // the server has refused. So both are lists of our own, and `send`, `retry` and `dismiss` look after
+  // them. Gone with the next release of quickdraw-core (#204), which does all of that by itself
   private coming: readonly Item[] = [];
   private refused: readonly Refused[] = [];
   /** A message is the same object for as long as nothing in it changes, so a page draws only the others. */
@@ -104,16 +106,10 @@ export class LiveChat {
     });
   }
 
-  public send(content: string): void {
+  public send(content: string, id = newId()): void {
     const { id: chatId, me: userId } = this.at;
-    const [id, createdAt] = [newId(), new Date().toISOString()];
     const item = {
-      id,
-      chatId,
-      userId,
-      content,
-      role: "user",
-      createdAt,
+      ...{ id, chatId, userId, content, role: "user", createdAt: new Date().toISOString() },
       user: { name: null, image: null },
     };
     this.coming = [...this.coming, item];
@@ -126,17 +122,19 @@ export class LiveChat {
     callData(this.connection, { ...call, input: { id, chatId, content } }).catch(
       (error: unknown) => {
         this.coming = this.coming.filter((one) => one !== item);
-        this.refused = [...this.refused, refusedOf(item, error)];
+        // The server had it already, and only its answer was lost
+        const isThere = error instanceof QuickdrawError && error.code === "CONFLICT";
+        if (!isThere) this.refused = [...this.refused, refusedOf(item, error)];
         this.tell();
       },
     );
   }
 
-  /** Sends one again that the server didn't take. */
+  /** Sends one again that the server didn't take. It's the same one, so it never gets there twice. */
   public retry(id: string): void {
     const words = this.refused.find((one) => one.id === id)?.words;
     this.dismiss(id);
-    if (words !== undefined) this.send(words);
+    if (words !== undefined) this.send(words, id);
   }
 
   public dismiss(id: string): void {
@@ -179,6 +177,7 @@ export class LiveChat {
     if (error !== null) return { ...title, error };
     if (isLoading) return { ...title };
     this.coming = this.coming.filter(({ id }) => !byId.has(id));
+    this.refused = this.refused.filter(({ id }) => !byId.has(id));
     const messages = this.inOrder([...items].reverse());
     return {
       ...{ ...title, messages, refused: this.refused },
