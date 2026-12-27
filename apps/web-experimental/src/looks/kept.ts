@@ -2,6 +2,7 @@
 // look comes with its own file, and only when somebody wants it.
 import type { Ink } from "@fitzzero/quickdraw-ui/skin";
 import { dye } from "../ink";
+import { onDevice } from "../storage";
 import { bones } from "./bones";
 import type { Puts } from "./look";
 
@@ -18,20 +19,11 @@ export const LOOKS: readonly Choice[] = [
 
 /** `pages.html` asks for the same, before anything is drawn. */
 export function keptLook(): LookName {
-  try {
-    const kept = localStorage.getItem(KEPT);
-    return LOOKS.find(({ id }) => id === kept)?.id ?? "bones";
-  } catch {
-    // Some browsers keep nothing for some pages
-    return "bones";
-  }
+  const kept = onDevice.get(KEPT);
+  return LOOKS.find(({ id }) => id === kept)?.id ?? "bones";
 }
 export function keepLook(look: LookName): void {
-  try {
-    localStorage.setItem(KEPT, look);
-  } catch {
-    // Then it's for this page only
-  }
+  onDevice.set(KEPT, look);
 }
 
 /** Rejects when its file doesn't come. */

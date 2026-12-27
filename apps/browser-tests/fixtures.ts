@@ -57,8 +57,8 @@ interface Rows {
   board(title: string, others: Partial<Record<Person, AccessLevel>>): Promise<string>;
   // ── quickdraw-experimental:end ──
   // ── quickdraw-game:start ──
-  /** Best runs in the server's world. */
-  scores(runs: Partial<Record<Person, number>>): Promise<void>;
+  /** Best runs in the server's world, and of so many runners besides. The first of those has run the farthest. */
+  scores(runs: Partial<Record<Person, number>>, runners?: number): Promise<void>;
   // ── quickdraw-game:end ──
 }
 
@@ -186,13 +186,20 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
       },
       // ── quickdraw-experimental:end ──
       // ── quickdraw-game:start ──
-      scores: async (runs) => {
+      scores: async (runs, runners = 0) => {
         const { GLOBAL_WORLD_ID: worldId } = await import("@project/shared");
         const { testDb } = await import("@project/db/testing");
-        for (const person of PEOPLE) {
+        const all = PEOPLE.flatMap((person) => {
           const bestLength = runs[person];
-          if (bestLength === undefined) continue;
-          const userId = idOf(person);
+          return bestLength === undefined ? [] : [{ userId: idOf(person), bestLength }];
+        });
+        for (let number = 1; number <= runners; number += 1) {
+          const name = `Runner ${String(number)}`;
+          const data = { name, email: `runner${String(number)}@demo.local` };
+          const { id: userId } = await testPrisma.user.create({ data });
+          all.push({ userId, bestLength: 1000 - number });
+        }
+        for (const { userId, bestLength } of all) {
           // Written as the game does, so a page that is open hears of it
           await testDb.gameScore.upsert({
             where: { worldId_userId: { worldId, userId } },

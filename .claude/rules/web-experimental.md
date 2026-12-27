@@ -46,8 +46,10 @@ standard one in `apps/web`. Both have the same server, session and live data.
   buttons, fields, headings, rows, dialogs and a `main`, with the standard app's
   names. These may be invisible, but they lie where the thing is drawn, or a
   click goes nowhere.
-- **Sign-in is the standard app's:** leave the page's address in
-  `sessionStorage` under `returnTo` and go to `/auth/login`.
+- **Sign-in is the standard app's:** `comeBackHere` (`src/app.ts`) leaves the page's
+  address where that one looks for it, and then `/auth/login` leads back.
+- **What the browser keeps goes through `src/storage.ts`.** Some browsers keep nothing for
+  some pages, and throw when they're only asked.
 - **A page that is opened during a deploy gets well by itself.** Without its scripts nothing
   on it would run. So it asks for itself every two seconds, stays as it is until the web server
   answers, asks for its files past the browser's cache, and then loads again
@@ -71,6 +73,9 @@ standard one in `apps/web`. Both have the same server, session and live data.
 - **After a deploy the code of the next page has another name.** When it doesn't come, the
   address is loaded for real, but only once the web server answers. Until then, the page
   before it stays.
+- **Where somebody is on a page, only quickdraw-ui knows** (`playing.place()`): how far each
+  list is scrolled, and what has the focus. `places.ts` keeps it for each entry of the
+  history, in this tab. The app looks nothing up and scrolls nothing by itself.
 - **What somebody has opened stays opened** (`opened` in `pages-page.ts`), so whoever comes
   back sees at once what was there. When another person signs in, the page loads anew.
 - **The app's name, its words for errors and the address of its code** come from the

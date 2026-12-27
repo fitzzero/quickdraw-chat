@@ -4,7 +4,7 @@ import { frame } from "./frame-drawing";
 export default drawing({
   ...frame,
 
-  "Not Found": screen.row.wide(1280).high(800)({
+  "Not here": screen.row.wide(1280).high(800)({
     Sidebar: same("Frame.Sidebar"),
     Page: column.rest({
       Bar: same("Frame.Page.Bar"),
@@ -26,19 +26,19 @@ export default drawing({
           }),
       }),
     }),
-    "User menu": same("Frame.User menu").over("Not Found").at("bottom left"),
-    "Page menu": same("Frame.Page menu").over("Not Found.Page.Main").at("top left"),
-    "Lost connection": same("Frame.Lost connection").over("Not Found").at("bottom middle"),
-    Toast: same("Frame.Toast").over("Not Found").at("bottom middle"),
+    "User menu": same("Frame.User menu").over("Not here").at("bottom left"),
+    "Page menu": same("Frame.Page menu").over("Not here.Page.Main").at("top left"),
+    "Lost connection": same("Frame.Lost connection").over("Not here").at("bottom middle"),
+    Toast: same("Frame.Toast").over("Not here").at("bottom middle"),
   }),
 
-  "Not Found phone": screen.wide(390).high(844)({
+  "Not here phone": screen.wide(390).high(844)({
     Bar: same("Frame phone.Bar"),
-    Main: same("Not Found.Page.Main"),
-    Sidebar: same("Frame.Sidebar").over("Not Found phone").at("left"),
-    "User menu": same("Frame.User menu").over("Not Found phone").at("bottom left"),
-    "Page menu": same("Frame.Page menu").over("Not Found phone.Main").at("top left"),
-    "Lost connection": same("Frame.Lost connection").over("Not Found phone").at("bottom middle"),
-    Toast: same("Frame.Toast").over("Not Found phone").at("bottom middle"),
+    Main: same("Not here.Page.Main"),
+    Sidebar: same("Frame.Sidebar").over("Not here phone").at("left"),
+    "User menu": same("Frame.User menu").over("Not here phone").at("bottom left"),
+    "Page menu": same("Frame.Page menu").over("Not here phone.Main").at("top left"),
+    "Lost connection": same("Frame.Lost connection").over("Not here phone").at("bottom middle"),
+    Toast: same("Frame.Toast").over("Not here phone").at("bottom middle"),
   }),
 });

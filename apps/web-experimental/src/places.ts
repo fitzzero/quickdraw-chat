@@ -1,18 +1,27 @@
 // Where somebody was on each page of this tab, for when they come back: by the number of its entry
 // in the browser's history, which stands in that entry itself.
+import { inTab } from "./storage";
 
 const KEPT = "quickdraw-places";
-const isKept = (one: unknown): one is [entry: number, place: unknown] =>
-  Array.isArray(one) && one.length === 2 && typeof one[0] === "number";
+/** What somebody else has written there is no place, and then a page begins at its beginning. */
+const isKept = <Place>(one: unknown): one is [entry: number, place: Place] =>
+  Array.isArray(one) && typeof one[0] === "number" && typeof one[1] === "object" && one[1] !== null;
+function listIn(words: string): readonly unknown[] {
+  try {
+    const list: unknown = JSON.parse(words);
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
 
-export class Places {
-  private readonly all = new Map<number, unknown>();
+export class Places<Place> {
+  private readonly all = new Map<number, Place | undefined>();
 
   /** Those from before this page was loaded again. */
   constructor() {
-    const kept: unknown = JSON.parse(sessionStorage.getItem(KEPT) ?? "[]");
-    for (const one of Array.isArray(kept) ? kept : []) {
-      if (isKept(one)) this.all.set(...one);
+    for (const one of listIn(inTab.get(KEPT) ?? "")) {
+      if (isKept<Place>(one)) this.all.set(...one);
     }
   }
 
@@ -28,13 +37,13 @@ export class Places {
     return entry;
   }
 
-  public keep(entry: number, place: unknown): void {
+  public keep(entry: number, place: Place | undefined): void {
     this.all.set(entry, place);
   }
-  public of(entry: number): unknown {
+  public of(entry: number): Place | undefined {
     return this.all.get(entry);
   }
   public store(): void {
-    sessionStorage.setItem(KEPT, JSON.stringify([...this.all]));
+    inTab.set(KEPT, JSON.stringify([...this.all]));
   }
 }

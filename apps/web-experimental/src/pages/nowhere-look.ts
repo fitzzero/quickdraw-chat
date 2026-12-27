@@ -15,19 +15,19 @@ const first = {
   press: { fill: { from: 0x5326d6ff, to: 0x6d40f5ff }, glow: { soft: 14, strong: 0.7 } },
 } as const;
 
-export const look = lookOf(Drawing, "Not Found", {
+export const look = lookOf(Drawing, "Not here", {
   sizes: {
-    "Not Found.Page.Main.Nothing": { gap: 12 },
-    "Not Found.Page.Main.Nothing.Magnifier": { words: { size: 44, line: 60 } },
-    "Not Found.Page.Main.Nothing.Go Home": way,
-    "Not Found.Page.Main.Nothing.There": way,
+    "Not here.Page.Main.Nothing": { gap: 12 },
+    "Not here.Page.Main.Nothing.Magnifier": { words: { size: 44, line: 60 } },
+    "Not here.Page.Main.Nothing.Go Home": way,
+    "Not here.Page.Main.Nothing.There": way,
   },
   bones: ({ loud }) => ({
-    "Not Found.Page.Main.Nothing.Go Home": loud,
-    "Not Found.Page.Main.Nothing.There": loud,
+    "Not here.Page.Main.Nothing.Go Home": loud,
+    "Not here.Page.Main.Nothing.There": loud,
   }),
   glass: {
-    "Not Found.Page.Main.Nothing.Go Home": first,
-    "Not Found.Page.Main.Nothing.There": first,
+    "Not here.Page.Main.Nothing.Go Home": first,
+    "Not here.Page.Main.Nothing.There": first,
   },
 });

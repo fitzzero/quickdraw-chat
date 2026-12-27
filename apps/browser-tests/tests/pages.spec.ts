@@ -3,7 +3,7 @@
 
 import type { Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
-import { menu } from "../steps.js";
+import { menu, tabTo, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app has these");
 
@@ -14,15 +14,6 @@ function countLoads(page: Page): { readonly times: number } {
     loads.times += 1;
   });
   return loads;
-}
-/** What this page has of its own comes last, when the script that all of them share runs already. */
-async function filesOf(page: Page): Promise<ReadonlySet<string>> {
-  const files = new Set<string>();
-  page.on("request", (request) => files.add(request.url()));
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
-  page.removeAllListeners("request");
-  return files;
 }
 /** Opens what is about oneself. On a phone, that's behind the menu. */
 async function openMine(page: Page, name: string): Promise<void> {
@@ -155,6 +146,107 @@ test.describe("High Scores", () => {
     ).toBeVisible();
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByText("No scores yet — go play!")).toBeVisible();
+  });
+});
+
+test.describe("where one was", () => {
+  test("is there again, through ten pages and back", async ({ app, open, rows, viewport }) => {
+    await rows.scores({}, 25);
+    const page = await open("user", "/scores");
+    const runner = page.getByRole("listitem").getByText("Runner 15", { exact: true });
+    const atFirst = await topOf(runner);
+    await page.mouse.move((viewport?.width ?? 0) * 0.7, 400);
+    await page.mouse.wheel(0, 300);
+    await expect.poll(() => topOf(runner)).toBe(atFirst - 300);
+
+    const way = [
+      ...["Chats", "Game", "High Scores", "Chats", "High Scores"],
+      ...["Game", "Chats", "High Scores", "Game", "Chats"],
+    ];
+    const pathOf = (name = "High Scores"): string =>
+      name === "High Scores" ? "/scores" : `/${name.toLowerCase()}`;
+    for (const name of way) {
+      await menu(page, name);
+      await expect(page).toHaveURL(addressOf(app, pathOf(name)));
+      if (name === "High Scores") await expect.poll(() => topOf(runner)).toBe(atFirst);
+    }
+    for (let number = way.length - 1; number >= 0; number -= 1) {
+      await page.goBack();
+      await expect(page).toHaveURL(addressOf(app, pathOf(way[number - 1])));
+      if (way[number - 1] === "High Scores") await expect.poll(() => topOf(runner)).toBe(atFirst);
+    }
+    await expect.poll(() => topOf(runner)).toBe(atFirst - 300);
+    // Somebody runs past all of them meanwhile, and then the page is loaded again
+    await rows.scores({ admin: 2000 });
+    await expect(page.getByRole("listitem").getByText("Demo Admin")).toBeAttached();
+    await expect.poll(() => topOf(runner)).toBe(atFirst - 300);
+    await page.reload();
+    await expect.poll(() => topOf(runner)).toBe(atFirst - 300);
+  });
+
+  test("whoever uses the keyboard begins at the title, and finds the link again", async ({
+    isMobile,
+    open,
+  }) => {
+    test.skip(isMobile, "the menu of a phone is closed by then");
+    const page = await open("user", "/scores");
+    // So low that the menu is longer
+    await page.setViewportSize({ width: 1280, height: 300 });
+    const [home, game] = [
+      page.getByRole("link", { name: "Home" }),
+      page.getByRole("link", { name: "Game", exact: true }),
+    ];
+    const atFirst = await topOf(home);
+    await tabTo(page, game);
+    const scrolled = await topOf(home);
+    expect(scrolled).toBeLessThan(atFirst);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: "This page isn't here yet." })).toBeFocused();
+    expect(await topOf(home)).toBe(scrolled);
+    await page.goBack();
+    await expect(game).toBeFocused();
+    expect(await topOf(home)).toBe(scrolled);
+  });
+});
+
+/** What this page has of its own comes last, when the script that all of them share runs already. */
+async function filesOf(page: Page): Promise<ReadonlySet<string>> {
+  const files = new Set<string>();
+  page.on("request", (request) => files.add(request.url()));
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
+  page.removeAllListeners("request");
+  return files;
+}
+
+test.describe("what the browser has kept", () => {
+  /** Some browsers throw when a page only asks for it. */
+  const NOTHING = `for (const name of ["localStorage", "sessionStorage"]) {
+    Object.defineProperty(window, name, { get: () => { throw new Error("nothing is kept"); } });
+  }`;
+
+  for (const [what, content] of [
+    ["is nothing at all", NOTHING],
+    ["are no words of ours", 'sessionStorage.setItem("quickdraw-places", "no place");'],
+  ] as const) {
+    test(`${what}, and the pages are there`, async ({ app, open }) => {
+      const page = await open("user", "/nowhere");
+      await page.addInitScript({ content });
+      await page.reload();
+      await menu(page, "Chats");
+      await expect(page).toHaveURL(addressOf(app, "/chats"));
+      await expect(page.getByRole("heading", { name: "This page isn't here yet." })).toBeVisible();
+      await page.goBack();
+      await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
+    });
+  }
+
+  test("is nothing at all, and one can sign in", async ({ open }) => {
+    const page = await open(null, "/nowhere");
+    await page.addInitScript({ content: NOTHING });
+    await page.reload();
+    await menu(page, "Sign In");
+    await expect(page).toHaveURL(/\/auth\/login$/u);
   });
 });
 

@@ -1,22 +1,23 @@
 // From page to page without loading: the links, Back and forward, and the title in the tab. What
 // stands at an address, this hears from whoever has the pages.
+import { comeBackHere } from "./app";
 import { Places } from "./places";
 
 /** A page whose code has come. */
-interface Loaded {
+interface Loaded<Place> {
   /** For the browser's tab. */
   readonly title: string;
   /** `at` is where somebody was on it when they went on. Without that, it begins at its beginning. */
-  readonly show: (at: unknown) => void;
+  readonly show: (at: Place | undefined) => void;
 }
-/** Whoever has the pages. */
-export interface Way {
+/** Whoever has the pages. A place is plain data, because the browser keeps it. */
+export interface Way<Place> {
   /** Whether the script that runs here also draws the page at this address. */
   readonly isOurs: (address: URL) => boolean;
   /** Nothing, when one of its files doesn't come. */
-  readonly load: (address: URL) => Promise<Loaded | undefined>;
+  readonly load: (address: URL) => Promise<Loaded<Place> | undefined>;
   /** Where somebody is on the page right now: how far it's scrolled, and what has the focus. */
-  readonly place: () => unknown;
+  readonly place: () => Place | undefined;
   /** The next page has to wait until the web server is back, or that's over. */
   readonly waits: (isWaiting: boolean) => void;
   /** Loads this page again once the server has all of its files (scripts/build.ts). */
@@ -34,14 +35,14 @@ const pause = (): Promise<void> =>
 const isPlain = ({ button, metaKey, ctrlKey, shiftKey, altKey }: MouseEvent): boolean =>
   button === 0 && !metaKey && !ctrlKey && !shiftKey && !altKey;
 
-export class Router {
-  private readonly places = new Places();
+export class Router<Place> {
+  private readonly places = new Places<Place>();
   /** The entry in the history whose page is there. */
   private shown: number | undefined;
   /** Counts where somebody wanted to go. Only the last one counts. */
   private wanted = 0;
 
-  constructor(private readonly way: Way) {}
+  constructor(private readonly way: Way<Place>) {}
 
   public start(): void {
     history.scrollRestoration = "manual";
@@ -73,10 +74,7 @@ export class Router {
       window.open(address, "_blank", "noopener");
       return;
     }
-    // Whoever signs in comes back to where they were
-    if (address.pathname === "/auth/login") {
-      sessionStorage.setItem("returnTo", location.pathname + location.search);
-    }
+    if (address.pathname === "/auth/login") comeBackHere();
     if (!this.way.isOurs(address)) return;
     event.preventDefault();
     void this.arrive(address, true);

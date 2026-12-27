@@ -10,6 +10,7 @@ No migration. It's only for an app that kept the experimental one.
   that somebody has chosen, and "Quickdraw", dark glass with light at its edges. The page goes on
   meanwhile, nothing in it moves, and the choice stays on the device.
 - **The first three places of High Scores are worth being looked at,** and one's own run says "You".
+- **A box at a board grows with its words while one types,** and its neighbors make room.
 
 ## The first pages in the frame of the experimental app (2026-12-27)
 
@@ -20,8 +21,9 @@ No migration. It's only for an app that kept the experimental one.
 - **High Scores runs on quickdraw-ui,** at `/experimental/scores`: with live data, on a desk and a
   phone, by day and at night. Around it is the frame that all other pages get: the sidebar with the
   latest chats and whoever is signed in, and the bar with the way to the other pages.
-- **One goes from page to page without loading anything,** and Back and forward do what they always
-  do. After a deploy, the next page is loaded for real.
+- **One goes from page to page without loading anything.** Back and forward lead to the row where one
+  was, with what had the focus, also after loading the page again. After a deploy, the next page is
+  loaded for real.
 - **An address that nobody has says "Not Found",** and one that only the standard app has so far
   leads there. The build reads those addresses from the standard app's folders.
 

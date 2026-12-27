@@ -20,8 +20,8 @@ const nothing = (frame: Stand["frame"], is: "nowhere" | "not yet"): Screen<State
   show: ({ around }) => {
     const own = { Nothing: is, "Go Home": HERE, There: around.path };
     return around.isPhone
-      ? fill(Drawing, "Not Found phone", { ...onPhone(around, frame), Main: own })
-      : fill(Drawing, "Not Found", { ...onDesk(around, frame), ...own });
+      ? fill(Drawing, "Not here phone", { ...onPhone(around, frame), Main: own })
+      : fill(Drawing, "Not here", { ...onDesk(around, frame), ...own });
   },
 });
 

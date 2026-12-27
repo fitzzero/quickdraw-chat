@@ -2,7 +2,7 @@
 // line to the server for all of them. The code of each comes when somebody goes there.
 import { watch } from "@fitzzero/quickdraw-ui/checks";
 import type { Screen } from "@fitzzero/quickdraw-ui/engine";
-import { type Playing, play } from "@fitzzero/quickdraw-ui/web";
+import { type Place, type Playing, play } from "@fitzzero/quickdraw-ui/web";
 import { HERE, connect, find } from "../app";
 import { Router } from "../go";
 import { keptInk } from "../ink";
@@ -43,15 +43,21 @@ let look: Promise<Puts> = loadLook(worn, ink);
 surround(worn, ink);
 frame.set({ look: worn });
 
-function show<S extends object>(screen: Screen<S>, own: PageLook, puts: Puts): void {
+/** How a page comes: in which look, and where somebody was on it when they went on. */
+interface Coming {
+  readonly puts: Puts;
+  readonly at: Place | undefined;
+}
+function show<S extends object>(screen: Screen<S>, own: PageLook, { puts, at }: Coming): void {
   const skin = puts(own);
   page = own;
   if (playing === undefined) {
     root.replaceChildren();
     playing = play(root, screen, { skin, checks });
+    // Somebody has loaded the page again, or comes back to it from the home page
+    if (at !== undefined) playing.show(screen, { at });
   } else {
-    playing.wear(skin);
-    playing.show(screen);
+    playing.show(screen, { skin, at: at ?? "start" });
   }
 }
 /** Puts another look on the page that is there, and on each one after it. */
@@ -84,18 +90,18 @@ function whenMissing(error: unknown): undefined {
 }
 
 /** What somebody has opened. It keeps what was there last for when they come back. */
-const opened = new Map<string, (puts: Puts) => void>();
-async function open({ load }: Page): Promise<(puts: Puts) => void> {
+const opened = new Map<string, (coming: Coming) => void>();
+async function open({ load }: Page): Promise<(coming: Coming) => void> {
   const { look: own, open: begin } = await load();
   const shows = begin({ connection, frame });
-  return (puts) => {
+  return (coming) => {
     shows((screen) => {
-      show(screen, own, puts);
+      show(screen, own, coming);
     });
   };
 }
 
-const router = new Router({
+const router = new Router<Place>({
   isOurs: (address) => address.pathname.startsWith(`${HERE}/`) && !isElsewhere(pathOf(address)),
   load: async (address) => {
     const path = pathOf(address);
@@ -106,14 +112,13 @@ const router = new Router({
     opened.set(path, draw);
     return {
       title: next.title,
-      // quickdraw-ui is about to learn where somebody was on a page (`at`), and to say it
-      show: () => {
+      show: (at) => {
         frame.set({ path, open: null });
-        draw(puts);
+        draw({ puts, at });
       },
     };
   },
-  place: () => undefined,
+  place: () => playing?.place(),
   waits: (isWaiting) => {
     frame.set({ isWaiting });
   },
