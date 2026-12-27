@@ -1,9 +1,9 @@
 // One chat as the experimental app has it. What both apps do there is in chat.spec.ts, and this is
 // the rest.
 
-import type { Page } from "playwright/test";
+import type { Locator, Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
-import { main, menu, say, staysPut } from "../steps.js";
+import { main, menu, say, staysPut, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app does all of this");
 
@@ -109,4 +109,36 @@ test("what I had begun to write is still there when I come back", async ({ demo,
   await say(page, "On Saturday I can");
   await expect(page.getByText("On Saturday I can")).toBeVisible();
   await expect(field).toHaveValue("");
+});
+
+test("whoever writes several messages in a row is named once, at the first one that is there", async ({
+  api,
+  demo,
+  open,
+  rows,
+}) => {
+  const chatId = await rows.chat("Weekend", { admin: "Admin", moderator: "Read", user: "Read" });
+  const { messageService } = api.as(demo.moderatorId);
+  const first = crypto.randomUUID();
+  await messageService.postMessage({ id: first, chatId, content: "The lamps are here" });
+  await messageService.postMessage({ chatId, content: "And the cable" });
+  await api.as(demo.adminId).messageService.postMessage({ chatId, content: "Great" });
+  const page = await open("user", `/chats/${chatId}`);
+  const [lamps, cable, great] = ["The lamps are here", "And the cable", "Great"].map((words) =>
+    page.getByText(words, { exact: true }),
+  );
+  const [moderator, admin] = ["Demo Moderator", "Demo Admin"].map((name) =>
+    main(page).getByText(name),
+  );
+  await expect(great).toBeVisible();
+  // `getByText` finds one of each, or it fails
+  const inOrder = async (...all: readonly Locator[]): Promise<void> => {
+    const tops: number[] = [];
+    for (const one of all) tops.push(await topOf(one));
+    expect(tops).toEqual([...tops].sort((one, other) => one - other));
+  };
+  await inOrder(moderator, lamps, cable, admin, great);
+  await messageService.deleteMessage({ id: first });
+  await expect(lamps).toBeHidden();
+  await inOrder(moderator, cable, admin, great);
 });
