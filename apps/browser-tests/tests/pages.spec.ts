@@ -9,7 +9,7 @@ import {
   // ── quickdraw-game:end ──
   pictureOf,
 } from "../pages-steps.js";
-import { menu, tabTo, topOf } from "../steps.js";
+import { menu, openMine, tabTo, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app has these");
 
@@ -23,14 +23,10 @@ function countLoads(page: Page): { readonly times: number } {
   });
   return loads;
 }
-/** Opens what is about oneself. On a phone, that's behind the menu. */
-async function openMine(page: Page, name: string): Promise<void> {
-  const mine = page.getByRole("button", { name });
-  const opener = page.getByRole("button", { name: "Open menu" });
-  await expect(mine.or(opener)).toBeVisible();
-  if (await opener.isVisible()) await opener.click();
-  await mine.click();
-}
+/** Something on the home page that has no name of the app in it, which a fork changes. */
+const homePage = (page: Page): Locator =>
+  page.getByRole("heading", { name: "Everything wired, nothing hidden" });
+
 test.describe("from page to page", () => {
   test("without loading, there and back, with the title in the tab", async ({ app, open }) => {
     const page = await open("user", "/nowhere");
@@ -45,12 +41,20 @@ test.describe("from page to page", () => {
     await page.goForward();
     await expect(yourChats(page)).toBeVisible();
     await expect(page).toHaveURL(addressOf(app, "/chats"));
-    expect(loads.times).toBe(0);
-    // the home page is another document
     await menu(page, "Home");
-    await expect(page.getByRole("link", { name: "Standard app" })).toBeVisible();
-    await page.goBack();
-    await expect(yourChats(page)).toBeVisible();
+    await expect(homePage(page)).toBeVisible();
+    await expect(page).toHaveURL(addressOf(app, "/"));
+    expect(loads.times).toBe(0);
+    // The boards and the lab are documents of their own
+    for (const [name, there] of [
+      ["Boards", page.getByRole("heading", { name: "Boards" })],
+      ["Lab", page.getByRole("navigation", { name: "All pages" })],
+    ] as const) {
+      await menu(page, name);
+      await expect(there).toBeVisible();
+      await page.goBack();
+      await expect(homePage(page)).toBeVisible();
+    }
   });
 
   test("Ctrl and the middle button open another tab, as everywhere", async ({ isMobile, open }) => {
@@ -126,30 +130,56 @@ test.describe("the frame", () => {
     await openMine(page, "Demo User");
     await page.getByRole("button", { name: "Sign Out" }).click();
     await expect(page).toHaveURL(addressOf(app, "/"));
-    await expect(page.getByText("You are signed out.")).toBeVisible();
+    await menu(page, "Sign In");
+    await expect(page).toHaveURL(addressOf(app, "/auth/login"));
   });
 
   test("the other pages open below the name of this one, and Escape closes them", async ({
     open,
   }) => {
     const page = await open(null, "/chats");
-    await page.getByRole("button", { name: "Chats" }).click();
+    const here = page.getByRole("button", { name: "Chats" });
+    await here.click();
     const others = page.getByRole("list", { name: "Other page" });
     await expect(others.getByRole("link", { name: "Home" })).toBeVisible();
+    expect(await topOf(others)).toBeGreaterThan(await topOf(here));
     await page.keyboard.press("Escape");
     await expect(others).toBeHidden();
   });
 
-  test("one sees nothing of the page through the menu about oneself", async ({ open }) => {
+  test("what is about oneself opens above one's name, and Escape leaves that there", async ({
+    open,
+  }) => {
+    const page = await open("user", "/nowhere");
+    const opened = await openMine(page, "Demo User");
+    const mine = page.getByRole("button", { name: "Demo User" });
+    await expect(opened).toBeVisible();
+    expect(await topOf(opened)).toBeLessThan(await topOf(mine));
+    await page.keyboard.press("Escape");
+    await expect(opened).toBeHidden();
+    // On a phone, it's in the sidebar, and that lies over the page
+    await expect(mine).toBeVisible();
+    await openMine(page, "Demo User");
+    await expect(opened).toBeVisible();
+  });
+
+  test("one sees nothing of the sidebar through the menu about oneself", async ({
+    open,
+    rows,
+    viewport,
+  }) => {
     const pictures = new Set<string>();
-    // It lies over one's own name, and these two have different ones
     for (const [who, name] of [
       ["moderator", "Demo Moderator"],
       ["user", "Demo User"],
     ] as const) {
+      for (const day of ["Friday", "Saturday", "Sunday"]) {
+        await rows.chat(`${day} of the ${who}`, { [who]: "Read" });
+      }
       const page = await open(who, "/nowhere");
-      await openMine(page, name);
-      pictures.add(await pictureOf(page.getByRole("button", { name: "Sign Out" })));
+      // So low that it lies over the latest chats, and these two have different ones
+      await page.setViewportSize({ width: viewport?.width ?? 1280, height: 420 });
+      pictures.add(await pictureOf(await openMine(page, name)));
     }
     expect(pictures.size).toBe(1);
   });

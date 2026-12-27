@@ -56,16 +56,16 @@ const frame: Own<typeof Frame>["bones"] = ({ surface, top, quiet, sign, loud, ca
   "Frame phone.Bar": surface,
   "Frame phone.Bar.Open": can,
   "Frame phone.Bar.Where.Here": can,
-  "Frame.User menu.About me": top,
-  "Frame.User menu.About me.Sign Out": can,
-  "Frame.Page menu.Pages": top,
+  "Frame.User menu": top,
+  "Frame.User menu.Sign Out": can,
+  "Frame.Page menu": top,
   "Frame.Lost connection.Reconnecting": loud,
   "Frame.Toast.What happened": loud,
 });
 /** Where an edge is all that says so. */
 const LINES: Readonly<Record<string, Look>> = {
-  "Frame.User menu.About me": { line: 1 },
-  "Frame.Page menu.Pages": { line: 1 },
+  "Frame.User menu": { line: 1 },
+  "Frame.Page menu": { line: 1 },
 };
 
 export const bones =

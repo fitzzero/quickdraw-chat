@@ -61,7 +61,7 @@ standard one in `apps/web`. Both have the same server, session and live data.
 
 ## Pages in the frame
 
-`src/pages/`, below `/experimental`. The home page is the last one that isn't there yet.
+`src/pages/`, at `/experimental` and below.
 
 - **One HTML for all of them** (`pages.html`), one line to the server, and one `Frame`: who
   is here, their latest chats, and what is open. So nothing of that is asked for again when
@@ -85,6 +85,13 @@ standard one in `apps/web`. Both have the same server, session and live data.
   once. When that didn't help, the frame says so (`who` is "too old") and offers it.
 - **The app's name, its words for errors and the address of its code** come from the
   standard app's own files (`standard.ts`), so a fork changes them in one place.
+- **What only one page needs from there stays out of `standard.ts`,** or all pages would load
+  it: the build writes the words of the home page into the code (`LANDING`), and its lists
+  come from `components/landing/` (`home-words.ts`).
+- **What quickdraw-ui can't do yet** is marked with `quickdraw-ui, to go with a later version`,
+  beside the smallest thing that does it here. A new pin takes both away. Right now: a dialog
+  that can be longer than the window has a height, or nobody gets to its end on a phone. And
+  cards are cut into rows (`inRows` in `home-screen.ts`), as many as have room (`across`).
 - **A query that somebody watches** is `watchQuery` (`watched.ts`): it asks again when its
   models have changed, and after a lost connection.
 - **There are two looks** (`src/looks/`): the bones in the chosen ink, and dark glass from
@@ -95,6 +102,11 @@ standard one in `apps/web`. Both have the same server, session and live data.
   `looks.spec.ts` compares the place of everything on a page. A page says its own sizes, and
   then its colors for each look, in one file (`scores-look.ts`). The compiler knows the
   addresses in there.
+- **A box called `Main` is the page's `<main>`,** on a desk and on a phone. So every page has one
+  that is always there, and has its states inside of it.
+- **A menu stands at its button** (`above` and `below` in `frame-drawing.ts`), and so it does on
+  every page that borrows both of them. On a phone, what is about oneself opens at a button in the
+  sidebar, so that stays open meanwhile (`onPhone`).
 - **A page that's only for whoever is signed in** says `isPrivate` in the table of addresses, and
   knows nothing else about it. `pages-page.ts` shows another page in its place to everybody else
   (`SIGNED_OUT`), and changes them when a session begins or ends.

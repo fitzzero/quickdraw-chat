@@ -240,7 +240,16 @@ export class BrowserServer {
 
   /** No live row can be read until the returned function runs, as when the database is away. */
   public failRows(): () => void {
-    const refusal: Refusal = (event) => (event === "qd:sub" ? "INTERNAL" : undefined);
+    return this.refuseAll("qd:sub");
+  }
+
+  /** The same for the live lists. */
+  public failLists(): () => void {
+    return this.refuseAll("qd:col:sub");
+  }
+
+  private refuseAll(refused: string): () => void {
+    const refusal: Refusal = (event) => (event === refused ? "INTERNAL" : undefined);
     this.refusals.add(refusal);
     return () => {
       this.refusals.delete(refusal);

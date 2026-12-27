@@ -3,7 +3,7 @@
 
 import type { Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
-import { menu } from "../steps.js";
+import { menu, openMine } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app does all of this");
 
@@ -27,7 +27,7 @@ test("without a page to go back to, it leads to the home page of this app", asyn
   await page.getByRole("button", { name: "Continue as demo user" }).click();
   await page.getByRole("link", { name: "Demo User" }).click();
   await expect(page).toHaveURL(addressOf(app, "/"));
-  await expect(page.getByText(/^Demo User: /u)).toBeVisible();
+  await openMine(page, "Demo User");
 });
 
 test("whoever is signed in already goes on to where they wanted to", async ({ app, open }) => {

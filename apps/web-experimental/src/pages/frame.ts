@@ -32,6 +32,8 @@ export interface Around {
   /** What the chat is called that somebody is in. */
   readonly chat: string | undefined;
   readonly isPhone: boolean;
+  /** So many cards have room beside each other: one, two or three. */
+  readonly across: number;
   /**
    * "too old": the server was updated, and this page is from before. It has loaded again by itself
    * already (quickdraw-core does that once), and that didn't help.
@@ -65,7 +67,7 @@ const READING = 6_000;
 
 export class Frame {
   public now: Around = {
-    ...{ path: "/", chat: undefined, isPhone: false, look: "bones" },
+    ...{ path: "/", chat: undefined, isPhone: false, across: 3, look: "bones" },
     ...{ who: "connecting", chats: "loading" },
     ...{ isSlow: false, isLost: false, isWaiting: false, isFolded: false, open: null, says: null },
   };

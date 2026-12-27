@@ -43,6 +43,10 @@ export const frame = {
         Play: link("Game"),
         Scores: link("High Scores"),
         // ── quickdraw-game:end ──
+        "Only here": column({
+          Boards: link("Boards"),
+          Lab: link("Lab"),
+        }),
       }),
       Looks: same("Frame.Page.Bar.Looks").at("top middle").onlyIn("on a phone"),
       User: column.states({
@@ -67,10 +71,12 @@ export const frame = {
     Page: column.rest({
       Bar: row.high(64)({
         Where: row.rest({
-          Here: button.row.many.high(44).at("left middle")({
+          Here: button.row.high(44).at("left middle").onlyIn("on a page")({
             Title: text("High Scores").example,
             More: text("⌄"),
           }),
+          // quickdraw-ui, to go with a later version: it goes on in the next line where there's no
+          // room, and with `linesUpTo(2)` it will end in "…"
           "This chat": title("Weekend trip").example.rest.onlyIn("in a chat"),
         }),
         Looks: row.at("right middle")({ Look: button("Bones").example.many }),
@@ -81,16 +87,14 @@ export const frame = {
       }),
       Main: box.rest,
     }),
-    "User menu": column.over("Frame").at("bottom left")({
-      "About me": column.wide(264)({
-        Admin: link("Admin").onlyIn("admin"),
-        Profile: link("Profile"),
-        Account: link("Account"),
-        "Sign Out": button("Sign Out"),
-      }),
+    "User menu": column.over("Frame").above("Frame.Sidebar.User.Me")({
+      Admin: link("Admin").onlyIn("admin"),
+      Profile: link("Profile"),
+      Account: link("Account"),
+      "Sign Out": button("Sign Out"),
     }),
-    "Page menu": column.over("Frame.Page.Main").at("top left")({
-      Pages: column.wide(220)({ "Other page": link("Game").example.many }),
+    "Page menu": column.wide(220).over("Frame").below("Frame.Page.Bar.Where.Here")({
+      "Other page": link("Game").example.many,
     }),
     "Lost connection": column.over("Frame").at("bottom middle")({
       Reconnecting: text("Reconnecting…"),
@@ -105,7 +109,7 @@ export const frame = {
       Open: button.row.wide(44).high(44).at("left middle")({ Lines: text("☰").at("middle") }),
       Logo: picture.wide(28).high(28).at("left middle"),
       Where: row.rest({
-        Here: button.row.many.high(44).at("left middle")({
+        Here: button.row.high(44).at("left middle").onlyIn("on a page")({
           Title: text("High Scores").example,
           More: text("⌄"),
         }),
@@ -116,6 +120,7 @@ export const frame = {
     }),
     Main: box.rest,
     Sidebar: same("Frame.Sidebar").over("Frame phone").at("left"),
+    "Page menu": same("Frame.Page menu").over("Frame phone").below("Frame phone.Bar.Where.Here"),
   }),
 };
 
