@@ -1,7 +1,8 @@
 /**
  * Whoever waits at a board for the others: the agents. One of them draws along like
- * somebody who listens, so it's its turn once the others have done something and
- * rest. Nobody wants an answer to half a thought.
+ * somebody who listens, so it's its turn once the others have drawn something and
+ * rest. Nobody wants an answer to half a thought. But whoever says something has
+ * finished it with Enter, so then it's its turn at once.
  *
  * Nothing here looks again and again. Whoever waits hears of each stroke and each
  * hand, and has a timer for the end of the rest and one for the end of the wait.
@@ -25,6 +26,14 @@ export interface Patience {
  * now, or the server stops.
  */
 export type End = "turn" | "late" | "gone" | "sent away" | "no room" | "again" | "stops";
+
+/** What somebody waits for. */
+export interface News {
+  /** Whether somebody has told them something, */
+  readonly isTold: () => boolean;
+  /** and whether something has happened on the board. */
+  readonly isDrawn: () => boolean;
+}
 
 interface Listener {
   /** Something has happened, so maybe it's their turn. */
@@ -77,8 +86,8 @@ export class Listeners {
     for (const { look } of [...this.all.values()]) look();
   }
 
-  /** Waits until there's news and everybody rests, and answers why the wait is over. */
-  public wait(name: string, hasNews: () => boolean, signal: AbortSignal): Promise<End> {
+  /** Waits until it's somebody's turn, and answers why the wait is over. */
+  public wait(name: string, { isTold, isDrawn }: News, signal: AbortSignal): Promise<End> {
     this.end(name, "again");
     return new Promise((resolve) => {
       let rest: ReturnType<typeof setTimeout> | undefined;
@@ -91,10 +100,9 @@ export class Listeners {
       };
       const look = (): void => {
         clearTimeout(rest);
-        if (!hasNews()) return;
-        const left = this.restAt() - Date.now();
-        if (left > 0) rest = setTimeout(look, left);
-        else end("turn");
+        const left = isTold() ? 0 : this.restAt() - Date.now();
+        if (left > 0 && isDrawn()) rest = setTimeout(look, left);
+        else if (isTold() || isDrawn()) end("turn");
       };
       const goes = (): void => {
         end("gone");

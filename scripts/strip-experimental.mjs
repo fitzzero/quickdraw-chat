@@ -44,9 +44,12 @@ for (const path of [
   "apps/web/src/components/layout/ExperimentalSwitch.test.tsx",
   "apps/browser-tests/tests/lab.spec.ts",
   "apps/browser-tests/tests/board.spec.ts",
+  "apps/browser-tests/tests/board-talk.spec.ts",
+  "apps/browser-tests/board-steps.ts",
   ".claude/rules/web-experimental.md",
   "packages/shared/src/contracts/board.ts",
   "packages/shared/src/board-wire.ts",
+  "packages/shared/src/board-talk-wire.ts",
   "apps/api/src/services/board",
   "apps/api/src/auth/board-keys.ts",
   "apps/api/src/board-tools.ts",
@@ -56,15 +59,17 @@ for (const path of [
   "apps/api/src/__tests__/services/board-wait.int.test.ts",
   "apps/api/src/__tests__/services/board-door.int.test.ts",
   "apps/api/src/__tests__/services/board-rows.int.test.ts",
+  "apps/api/src/__tests__/services/board-talk.int.test.ts",
   "apps/api/src/__tests__/services/__budgets__/board.int.test.ts.json",
   "apps/api/src/__tests__/services/__budgets__/board-door.int.test.ts.json",
+  "apps/api/src/__tests__/services/__budgets__/board-talk.int.test.ts.json",
   "apps/api/src/__tests__/utils/board-agent.ts",
   "apps/api/src/__tests__/utils/board-page.ts",
   "apps/api/src/__tests__/utils/board-turn.ts",
   "apps/api/src/__tests__/utils/line.ts",
   "docs/api/boardService.md",
   // safe: a fork starts on a fresh database
-  ...globSync("packages/db/prisma/migrations/*_board{s,_keys}"),
+  ...globSync("packages/db/prisma/migrations/*_board{s,_keys,_talk}"),
 ]) {
   rmSync(path, { recursive: true, force: true });
   console.log(`  deleted ${path}`);

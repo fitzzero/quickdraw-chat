@@ -75,6 +75,7 @@ function agent(name = "a") {
     name: `${AGENT}Ada:${name}`,
     who: { id: "Ada", name: "Ada's agent", isAgent: true as const },
     person: "Ada",
+    canDraw: true,
   };
   let seen: string | undefined;
   let heard: string | undefined;
@@ -110,9 +111,6 @@ function agent(name = "a") {
       return wait.says;
     },
     changes: (lines: string): string => does(board.agents.change(visitor, lines, seen)),
-    asksAt: (box: string, question: string): string =>
-      does(board.agents.ask(visitor, box, question, seen)),
-    answers: (says: string): string => does(board.agents.answer(visitor, says, seen)),
   };
 }
 
@@ -314,7 +312,7 @@ describe("what an agent hears", () => {
     for (let k = 1; k <= 401; k++) ada.draws([inHome(`Box ${String(k)}`)]);
     await passes(3 * SECOND);
     const says = await claude.asks();
-    expect(says).toContain("Since you looked last:\n  too much has changed to say it one by one");
+    expect(says).not.toContain("Since you looked last");
     expect(says).toContain("\n  Box 401");
     expect(await claude.asks()).toBeUndefined();
   });
@@ -326,146 +324,6 @@ describe("what an agent hears", () => {
     const [, first, ...others] = ((await claude.asks()) ?? "").split("\n");
     expect(first).toMatch(/new Box 19, in Home; and 80 more changes$/u);
     expect(others.join("\n")).toContain("\n  Box 99");
-  });
-});
-
-describe("an agent's question", () => {
-  const QUESTION = "Only plants due today?";
-  /** Ada at a page with a plant on it, and an agent that has just asked something there. */
-  async function asked() {
-    const { ada, claude } = await together(inHome("Plant"));
-    expect(claude.asksAt("Plant", QUESTION)).toBe(
-      "Your question stands at Plant until somebody answers it.",
-    );
-    const [question] = board.start().beside.notes ?? [];
-    return { ada, claude, question: question ?? expect.fail("no question") };
-  }
-
-  it("stands at its box, and there's no other one until somebody answers it", async () => {
-    const { ada, claude, question } = await asked();
-    expect(question).toMatchObject({ on: "Home.Plant", says: QUESTION, asks: true });
-    const hand = () => board.hands().at(-1);
-    expect(hand()).toMatchObject({ box: "Home.Plant", by: { name: "Ada's agent" } });
-    // it's still there while it waits for the answer
-    const wait = claude.waits();
-    expect(hand()).toMatchObject({ box: "Home.Plant", does: "waits" });
-    ada.draws([{ do: "rename", box: "Home.Plant", name: "Flower" }]);
-    const again = (): string => claude.asksAt("Home", "And at night?");
-    expect(again).toThrow(
-      "Your question at Flower is still open. Draw on, or wait for the answer.",
-    );
-    // another agent has one of its own, also when it has nearly the same name
-    expect(agent("a b").asksAt("Home", "A phone?")).toContain("Your question stands at Home");
-
-    await passes(3 * SECOND);
-    expect(wait.says).toContain(`\nYour question at Flower is still open: "${QUESTION}"`);
-    ada.draws(
-      [],
-      [
-        { id: question.id, says: null },
-        { id: "answer", on: "Home.Flower", says: 'Yes, "due today"' },
-      ],
-    );
-    await passes(2.5 * SECOND);
-    const says = await claude.asks();
-    expect(says).toMatch(
-      /^It's your turn\.\nAda: answers your question at Flower, "Only plants due today\?": "Yes, \\"due today\\""\n\n/u,
-    );
-    expect(says).not.toContain("still open");
-    expect(again()).toContain("Your question stands at Home");
-  });
-
-  it("can be answered in the chat, and the agent brings that onto the board", async () => {
-    const { ada, claude, question } = await asked();
-    const other = agent("b");
-    await other.asks();
-    expect(claude.answers('Yes, only "today"')).toBe(
-      "The answer of Ada stands there now, in place of your question.",
-    );
-    const [remark, ...rest] = board.start().beside.notes ?? [];
-    expect(rest).toEqual([]);
-    expect(remark).toMatchObject({ on: "Home.Plant", says: 'Yes, only "today"' });
-    expect(remark).toMatchObject({ by: "Ada, in the chat" });
-    expect(remark).not.toHaveProperty("asks");
-    // so there can be a next one, but no second answer to the first one
-    expect(() => claude.answers("No")).toThrow("no open question");
-    expect(claude.asksAt("Plant", "And at night?")).toContain("stands at Plant");
-
-    ada.draws([inHome("Foot")]);
-    await passes(2.5 * SECOND);
-    expect(await other.asks()).toContain(
-      `Ada's agent: answers the question of Ada's agent at Plant, "${question.says ?? ""}": "Yes, only \\"today\\"" (Ada, in the chat)\n`,
-    );
-  });
-
-  it("is answered as well when somebody writes over it", async () => {
-    const { ada, claude, question } = await asked();
-    ada.draws([], [{ id: question.id, on: "Home.Plant", says: "Yes", by: "Ada" }]);
-    await passes(2.5 * SECOND);
-    expect(await claude.asks()).toContain('Ada: answers your question at Plant, "Only');
-  });
-
-  it("isn't answered when somebody takes it away, or its box", async () => {
-    const { ada, claude, question } = await asked();
-    const stroke = ada.draws([], [{ id: question.id, says: null }]);
-    await passes(2.5 * SECOND);
-    expect(await claude.asks()).toContain(
-      `Ada: takes away your question at Plant, "${QUESTION}", without an answer\n`,
-    );
-    ada.draws([], [{ ...question, by: "Ada's agent", asks: true }], stroke);
-    await passes(2.5 * SECOND);
-    const back = await claude.asks();
-    expect(back).toContain(`Ada: brings back that Ada's agent asks at Plant: "${QUESTION}"\n`);
-    expect(back).toContain("Your question at Plant is still open");
-    ada.draws([], [{ id: question.id, says: null }]);
-
-    claude.asksAt("Plant", "Water it every day?");
-    ada.draws([{ do: "remove", box: "Home.Plant" }]);
-    await passes(2.5 * SECOND);
-    const says = await claude.asks();
-    expect(says).toContain(
-      "Ada: Plant is gone\nNobody has answered your question at Plant: the box is gone.\n",
-    );
-    // and the next one takes its place
-    expect(claude.asksAt("Home", "A list instead?")).toContain("stands at Home");
-    expect(board.start().beside.notes).toHaveLength(1);
-  });
-
-  it("is told to whoever comes, and an answer to somebody else is called that", async () => {
-    const { ada, claude, question } = await asked();
-    const other = agent("b");
-    expect(await other.asks()).toContain(`Remarks:\n  Ada's agent asks at Plant: "${QUESTION}"\n`);
-    ada.draws(
-      [],
-      [
-        { id: question.id, says: null },
-        { id: "answer", on: "Home.Plant", says: "Yes" },
-      ],
-    );
-    await passes(2.5 * SECOND);
-    expect(await other.asks()).toContain("Ada: answers the question of Ada's agent at Plant,");
-    ada.draws([], [{ id: "answer", says: null }]);
-    await passes(2.5 * SECOND);
-    expect(await claude.asks()).toContain('Ada: takes away a remark: "Yes"');
-  });
-
-  it("doesn't stay forever when nobody answers: a person's agents have five at most", async () => {
-    await together(inHome("Plant"));
-    for (let k = 1; k <= 7; k++)
-      agent(`session ${String(k)}`).asksAt("Plant", `Number ${String(k)}?`);
-    const says = (board.start().beside.notes ?? []).map((note) => note.says);
-    expect(says).toEqual([3, 4, 5, 6, 7].map((k) => `Number ${String(k)}?`));
-  });
-
-  it("goes to a box that is there, under the name that the agent knows", async () => {
-    const { ada, claude } = await together(inHome("Box"), inHome("Foot"));
-    expect(() => claude.asksAt("Plnt", "This one?")).toThrow('no box is called "Plnt"');
-    ada.draws([{ do: "rename", box: "Home.Box", name: "Plant" }, inHome("Box")]);
-    ada.draws([{ do: "remove", box: "Home.Foot" }]);
-    expect(() => claude.asksAt("Foot", "This one?")).toThrow("Foot is gone");
-    expect(claude.asksAt("Box", "This one?")).toMatch(
-      /^Your question stands at Plant .+\nSince you looked last:\n {2}Ada: Box is now called Plant; new Box/u,
-    );
   });
 });
 

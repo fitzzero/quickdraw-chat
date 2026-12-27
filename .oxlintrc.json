@@ -53,7 +53,7 @@
       }
     },
     {
-      "files": ["**/apps/browser-tests/tests/**", "**/apps/browser-tests/steps.ts"],
+      "files": ["**/apps/browser-tests/tests/**", "**/apps/browser-tests/*steps.ts"],
       "rules": {
         // the same tests run against every web app, however it is drawn
         "project/by-role-and-name": "error"

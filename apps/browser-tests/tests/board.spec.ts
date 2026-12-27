@@ -1,42 +1,12 @@
 import type { Page } from "playwright/test";
 import { STANDARD } from "../apps.js";
+import { drawPage, hasInTheMiddle, pressInBar } from "../board-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app has boards");
 
 /** What stands there instead of a board that nobody has shared with this person. */
 const CLOSED = "This board isn't shared with you, or there's none here.";
-
-/** Draws a new page, and gives it a name. */
-async function drawPage(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "New page" }).click();
-  await page.keyboard.type(name);
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("Escape");
-}
-
-/** Waits until this lies in the middle of the board: a press there selects it, and the bar says its name. */
-async function hasInTheMiddle(page: Page, name: string): Promise<void> {
-  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
-  const said = page.getByRole("button", { name: `Name: ${name}` });
-  await expect(async () => {
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Whole board" }).click({ timeout: 500 });
-    await page.mouse.click(width / 2, height / 2);
-    await expect(said).toBeVisible({ timeout: 500 });
-  }).toPass();
-  await page.keyboard.press("Escape");
-}
-
-/** Presses a button of the bar. On a phone, some of them are behind "More". */
-async function pressInBar(page: Page, name: string): Promise<void> {
-  const button = page.getByRole("button", { name, exact: true });
-  const more = page.getByRole("button", { name: "More", exact: true });
-  await expect(async () => {
-    if (!(await button.isVisible())) await more.click({ timeout: 500 });
-    await button.click({ timeout: 500 });
-  }).toPass();
-}
 
 test.describe("the list of boards", () => {
   test("signed out: it leads to the sign-in and back", async ({ app, open }) => {
@@ -264,23 +234,6 @@ test.describe("an agent at a board", () => {
     await expect
       .poll(() => agent("board_read", { board }))
       .toMatch(/^ {2}Save: button, rest, on, disabled$/mu);
-  });
-
-  test("it asks at a box, and hears what one answers there", async ({ api, demo, open, rows }) => {
-    const board = await rows.board("Shop", {});
-    const page = await open("admin", `/board/${board}`);
-    const agent = api.agentOf(demo.adminId);
-    await agent("board_wait", { board });
-    await agent("board_change", { board, lines: "add Home: screen, 390 x 844\n  Plant: row" });
-    await agent("board_point", { board, box: "Plant", question: "Water it every day?" });
-    const asks = page.getByRole("group", { name: "Demo Admin's agent: Water it every day?" });
-    await asks.getByRole("button", { name: "Answer" }).click();
-    await page.keyboard.type("Once a week");
-    await page.keyboard.press("Enter");
-    expect(await agent("board_wait", { board })).toContain(
-      'Demo Admin: answers your question at Plant, "Water it every day?": "Once a week"',
-    );
-    await expect(asks).toHaveCount(0);
   });
 });
 

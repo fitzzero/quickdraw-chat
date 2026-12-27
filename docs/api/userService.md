@@ -29,7 +29,7 @@ The other services its declarations name: its row policy, `writes`, `affects`, `
 | `messageService`  | `writes`: its `message` model          |
 | `pushService`     | `writes`: its `pushSubscription` model |
 
-It also `writes` models no service's rows live in: `chatMember`, `gameScore`.
+It also `writes` models no service's rows live in: `chatMember`, `gameScore`, `boardThread`, `boardWord`.
 
 ## Entity
 

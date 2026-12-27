@@ -6,9 +6,12 @@
 
 import { setTimeout as pause } from "node:timers/promises";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
+import type { Word } from "@fitzzero/quickdraw-ui/board";
 import { boardContract, KNOCK_LASTS } from "@project/shared";
+import { allowedOriginsFromEnv } from "../../auth/config.js";
 import { type AppPrincipal, qd } from "../../quickdraw.js";
 import { Doors, type DoorTimes } from "./doors.js";
+import { wordsIn } from "./matters.js";
 import { type Db, OpenBoard, readBoard, type Times } from "./open-board.js";
 
 const TIMES: Times & DoorTimes = {
@@ -16,6 +19,7 @@ const TIMES: Times & DoorTimes = {
   latest: 5_000,
   open: 10 * 60_000,
   visit: 60_000,
+  hears: 5_000,
   quiet: 2_500,
   still: 30_000,
   // less than the 100 seconds after which Cloudflare cuts a call, and than the time limit of `wait`
@@ -27,6 +31,10 @@ const TIMES: Times & DoorTimes = {
 const WAITS = 10;
 
 const knocks = qd.stream(boardContract, "knocks");
+
+/** Where people see a board, for an agent to tell its person. The first allowed origin is the web app's. */
+export const addressOf = (id: string): string =>
+  `${String(allowedOriginsFromEnv()[0])}/experimental/board/${id}`;
 
 class Boards {
   /** Who would like to come in. */
@@ -79,8 +87,14 @@ class Boards {
     const start = await readBoard(this.db, id);
     if (start === undefined) throw new QuickdrawError("NOT_FOUND", "This board is gone");
     const board = new OpenBoard(id, this.db, this.times, start);
+    await board.talk.load();
     this.open.set(id, board);
     return board;
+  }
+
+  /** The last words of a thread. Each word is stored before anybody hears it, so the board needn't be open. */
+  public words(id: string, thread: string): Promise<Word[]> {
+    return wordsIn(this.db, id, thread);
   }
 
   /**
@@ -129,7 +143,10 @@ class Boards {
     this.isClosed = true;
     clearInterval(this.sweep);
     const open = [...this.open.values()];
-    for (const board of open) board.agents.stop();
+    for (const board of open) {
+      board.agents.stop();
+      board.talk.stop();
+    }
     await Promise.all(open.map((board) => board.store()));
   }
 }

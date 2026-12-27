@@ -41,8 +41,6 @@ function agentAt(id: string, userId: string, name = "a") {
     draws: (...lines: string[]) =>
       hears(boardService.change({ ...visit(), lines: lines.join("\n") })),
     undoes: () => hears(boardService.undo(visit())),
-    asks: (box: string, question: string) => hears(boardService.ask({ ...visit(), box, question })),
-    answers: (answer: string) => hears(boardService.answer({ ...visit(), answer })),
   };
 }
 
@@ -410,7 +408,7 @@ describe("taking back", () => {
     expect(await has()).toEqual(before);
   });
 
-  it("brings back a sentence, and takes away a question that nobody has answered", async () => {
+  it("brings back a sentence", async () => {
     const { bens, draws, claude } = await shop();
     await claude.draws(...screens("Home"));
     await draws([], { notes: [{ id: "n", says: "Ask first", at: [0, -200] }] });
@@ -419,35 +417,5 @@ describe("taking back", () => {
     expect(await claude.undoes()).toBe('Taken back:\n  "Ask first" is back');
     const { notes } = (await bens()).copy;
     expect(notes.get("n")).toMatchObject({ says: "Ask first", by: "Ben" });
-    await claude.asks("Home", "Which color?");
-    expect(await claude.undoes()).toBe('Taken back:\n  "Which color?" is gone');
-    await bens();
-    expect([...notes.keys()]).toEqual(["n"]);
-  });
-
-  it("answers no question when it removes the box, and writes something elsewhere", async () => {
-    const { id, ada, claude } = await shop();
-    const other = agentAt(id, ada, "b");
-    await claude.draws(...screens("Home", "Cart"), "add Home.Plant: row");
-    await claude.asks("Plant", "Which color?");
-    await other.reads();
-    await other.draws("remove Plant", 'write "Ask first": above Cart');
-    expect(await claude.reads()).toContain(
-      'takes away your question at Plant, "Which color?", without an answer; says: "Ask first"',
-    );
-  });
-
-  it("opens a question again when it takes back the answer from the chat", async () => {
-    const { id, ada, claude } = await shop();
-    const other = agentAt(id, ada, "b");
-    await claude.draws(...screens("Home"));
-    await claude.asks("Home", "Which color?");
-    await claude.answers("Red");
-    await other.reads();
-    expect(await claude.undoes()).toBe('Taken back:\n  "Which color?" is back\n  "Red" is gone');
-    expect(await other.reads()).toContain(
-      'Ada\'s agent: takes away a remark: "Red"; asks at Home: "Which color?"',
-    );
-    await expect(claude.asks("Home", "Which size?")).rejects.toThrow("still open");
   });
 });

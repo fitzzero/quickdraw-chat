@@ -737,6 +737,32 @@ describe("who may do what on a board", () => {
           input: ({ name }) => ({ id, agent: name, answer: "Yes" }),
           allow: ["agent", "key"],
         },
+        {
+          method: "speak",
+          input: { id, agent: "a", says: "Look at [Box]", in: "Review" },
+          allow: ["agent", "key"],
+        },
+        // and these for people. Each of them begins a thread of their own
+        {
+          method: "say",
+          input: ({ name }) => ({ id, word: { id: name, thread: name, says: "Hello" } }),
+          allow: ["owner", "editor", "reader", "admin"],
+        },
+        {
+          method: "words",
+          input: { id, thread: "editor" },
+          allow: ["owner", "editor", "reader", "admin"],
+        },
+        {
+          method: "changeThread",
+          input: { id, thread: "editor", title: "Hi" },
+          allow: ["owner", "editor", "admin"],
+        },
+        {
+          method: "changeThread",
+          input: { id, thread: "reader", isDone: true },
+          allow: ["owner", "editor", "reader", "admin"],
+        },
         // and no agent makes itself another key
         { method: "keys", input: {}, allow: people },
         { method: "takeKeyBack", input: { key: "nobody's" }, allow: people },
@@ -834,9 +860,12 @@ describe("who may do what on a board", () => {
       const connection = await app.connect(principal);
       const { call, socket } = connection;
       const no = principal === null ? "UNAUTHENTICATED" : "FORBIDDEN";
-      const heard = [await hear(connection, "strokes", id), await hear(connection, "hands", id)];
+      const heard = [];
+      for (const stream of ["strokes", "hands", "threads"]) {
+        heard.push(await hear(connection, stream, id));
+      }
       const says = may === "nothing" ? no : "ok";
-      expect([page, ...heard]).toEqual([page, says, says]);
+      expect([page, ...heard]).toEqual([page, says, says, says]);
       const entered = await call.boardService.enter({ id, page }).catch((error: unknown) => error);
       expect([page, entered]).toEqual([
         page,
@@ -885,9 +914,9 @@ describe("who may do what on a board", () => {
     });
 
     await owner.unshare({ id, userId: ben });
-    // two streams end for Ben, and for the others he is gone, with what he held
+    // three streams end for Ben, and for the others he is gone, with what he held
     await vi.waitFor(() => {
-      expect(app.frames({ event: "qd:revoked", socketId })).toHaveLength(2);
+      expect(app.frames({ event: "qd:revoked", socketId })).toHaveLength(3);
       expect(pageA.page.hands.get("ben's")?.does).toBeUndefined();
     });
     const before = heardBy(socketId);

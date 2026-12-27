@@ -147,6 +147,18 @@
       "serviceModerator": "FORBIDDEN",
       "stranger": "FORBIDDEN"
     },
+    "boardService.changeThread": {
+      "admin": "ok",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "FORBIDDEN",
+      "anonymous": "UNAUTHENTICATED",
+      "boardAgent": "FORBIDDEN",
+      "member": "FORBIDDEN",
+      "moderator": "ok",
+      "owner": "ok",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
     "boardService.create": {
       "admin": "ok",
       "agent": "ok",
@@ -303,6 +315,18 @@
       "serviceModerator": "FORBIDDEN",
       "stranger": "FORBIDDEN"
     },
+    "boardService.say": {
+      "admin": "ok",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "FORBIDDEN",
+      "anonymous": "UNAUTHENTICATED",
+      "boardAgent": "FORBIDDEN",
+      "member": "ok",
+      "moderator": "ok",
+      "owner": "ok",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
     "boardService.setLevel": {
       "admin": "ok",
       "agent": "FORBIDDEN",
@@ -336,6 +360,18 @@
       "member": "FORBIDDEN",
       "moderator": "FORBIDDEN",
       "owner": "ok",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.speak": {
+      "admin": "FORBIDDEN",
+      "agent": "ok",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "boardAgent": "ok",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "FORBIDDEN",
       "serviceModerator": "FORBIDDEN",
       "stranger": "FORBIDDEN"
     },
@@ -420,6 +456,18 @@
       "member": "FORBIDDEN",
       "moderator": "FORBIDDEN",
       "owner": "FORBIDDEN",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.words": {
+      "admin": "ok",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "FORBIDDEN",
+      "anonymous": "UNAUTHENTICATED",
+      "boardAgent": "FORBIDDEN",
+      "member": "ok",
+      "moderator": "ok",
+      "owner": "ok",
       "serviceModerator": "FORBIDDEN",
       "stranger": "FORBIDDEN"
     },

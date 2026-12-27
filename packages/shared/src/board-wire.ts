@@ -12,11 +12,13 @@
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import {
   callData,
+  type CallRequest,
   holdStream,
   liveStoreOf,
   type QuickdrawConnection,
 } from "@fitzzero/quickdraw-core/client/core";
-import type { Hand, Sent, Start, Stroke, Who, Wire } from "@fitzzero/quickdraw-ui/board";
+import type { Hand, Sent, Start, Stroke, Talk, Who, Wire } from "@fitzzero/quickdraw-ui/board";
+import { TalkWire, type ThreadNews } from "./board-talk-wire.js";
 import { boardContract, levelSchema } from "./contracts/board.js";
 
 /** Whether the line is up, and whether one may draw. */
@@ -65,18 +67,19 @@ function tell<Item>(ears: Ears<Item>, item: Item): void {
 }
 
 /** A feed gives everything it holds each time. This tells only what is new in it. */
-function onNew<Item>(heard: (item: Item) => void): (items: readonly Item[]) => void {
+function onNew<Item>(heard: (news: readonly Item[]) => void): (items: readonly Item[]) => void {
   let last: Item | undefined;
   return (items) => {
     const known = last === undefined ? -1 : items.lastIndexOf(last);
     last = items.at(-1) ?? last;
-    for (const item of items.slice(known + 1)) heard(item);
+    heard(items.slice(known + 1));
   };
 }
 
 export class BoardWire implements Wire {
   /** The name of this open page: its strokes, its hand and its undo go by it. */
   public readonly page: string;
+  private readonly threads: TalkWire;
   private readonly items: Ears<Start | Stroke> = new Set();
   private readonly others: Ears<PageHand> = new Set();
   private readonly lines: Ears<Line> = new Set();
@@ -103,6 +106,11 @@ export class BoardWire implements Wire {
     private readonly options: Options,
   ) {
     this.page = options.page;
+    this.threads = new TalkWire((kind, method, input, timeoutMs) =>
+      timeoutMs !== undefined || this.isConnected()
+        ? this.call(method, { id: options.id, ...input }, { kind, timeoutMs })
+        : Promise.reject(new QuickdrawError("CONFLICT", "There's no connection")),
+    );
     const { events } = liveStoreOf(connection);
     this.ends = [
       connection.subscribe(() => {
@@ -133,9 +141,14 @@ export class BoardWire implements Wire {
     return listen(this.lines, heard);
   }
 
-  /** Whether something was drawn that may be on this page only. */
+  /** What people and agents say to each other here, beside the drawing. */
+  public get talk(): Talk {
+    return this.threads;
+  }
+
+  /** Whether something was drawn or said that may be on this page only. */
   public get hasUnsent(): boolean {
-    return this.unsent !== undefined;
+    return this.unsent !== undefined || this.threads.hasUnsent;
   }
 
   /**
@@ -182,9 +195,13 @@ export class BoardWire implements Wire {
     return this.connection.getState().status === "connected";
   }
 
-  private call<T>(method: string, input: object): Promise<T> {
+  private call<T>(
+    method: string,
+    input: object,
+    { kind = "mutation", timeoutMs }: Pick<CallRequest, "kind" | "timeoutMs"> = {},
+  ): Promise<T> {
     const service = boardContract.name;
-    return callData<T>(this.connection, { service, method, input, kind: "mutation" });
+    return callData<T>(this.connection, { service, method, input, kind, timeoutMs });
   }
 
   private turn(next: Partial<Line>): void {
@@ -197,6 +214,7 @@ export class BoardWire implements Wire {
     this.visit += 1;
     clearTimeout(this.again);
     for (const release of this.feeds.splice(0)) release();
+    this.threads.leaves();
     this.turn({ isUp: false });
     // Nobody tells any more who goes. So they all have, until the line is back
     const shown = [...this.shown];
@@ -242,16 +260,24 @@ export class BoardWire implements Wire {
 
   private hear(): void {
     const store = liveStoreOf(this.connection);
-    const strokes = onNew((item: Start | Stroke) => {
-      // Whoever hears the whole board may send something at once
-      if ("text" in item) {
-        this.tries = 0;
-        this.turn({ isUp: true });
+    const strokes = onNew<Start | Stroke>((items) => {
+      for (const item of items) {
+        // Whoever hears the whole board may send something at once
+        if ("text" in item) {
+          this.tries = 0;
+          this.turn({ isUp: true });
+        }
+        tell(this.items, item);
       }
-      tell(this.items, item);
     });
-    const hands = onNew((hand: PageHand) => {
-      this.see(hand);
+    const hands = onNew<PageHand>((items) => {
+      for (const hand of items) this.see(hand);
+    });
+    let isFirst = true;
+    const threads = onNew<ThreadNews>((items) => {
+      if (isFirst) this.threads.comes(items);
+      else this.threads.hears(items);
+      isFirst = false;
     });
     const at = { contract: boardContract, scope: this.options.id };
     const feeds = [
@@ -262,6 +288,10 @@ export class BoardWire implements Wire {
       holdStream(store, { ...at, stream: "hands" }, ({ items, error }) => {
         if (error === null) hands(items);
         else this.fail(error);
+      }),
+      holdStream(store, { ...at, stream: "threads" }, ({ items, isLoading, error }) => {
+        // One can draw without them, such as on a server that doesn't have them yet
+        if (!isLoading && error === null) threads(items);
       }),
     ];
     for (const feed of feeds) {

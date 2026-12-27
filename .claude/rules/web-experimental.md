@@ -128,8 +128,8 @@ A board is a drawing that people and agents change together. Its pages are in
 - **Two servers can have a board open, during a deploy.** Whoever finds the row
   written by the other one takes it, and does its own strokes again on it
   (`again.ts`). What can't be done again is in the log.
-- **An agent has no connection that stays** (`agents.ts`). It calls `read`,
-  `change`, `undo`, `point`, `ask`, `answer` and `wait` over HTTP, with a key for boards
+- **An agent has no connection that stays** (`agents.ts`). It calls `read`, `change`,
+  `undo`, `point`, `speak`, `ask`, `answer` and `wait` over HTTP, with a key for boards
   (`auth.md`), and only agents may. The others see it for a minute after each call, and one
   person has five of them at a board at most.
 - **Each call says which drawing the agent knows** (`at`), and each answer tells what
@@ -137,32 +137,54 @@ A board is a drawing that people and agents change together. Its pages are in
   then. The server keeps none of that, so an answer that gets lost loses nothing. The
   MCP server's tools (`apps/api/src/board-tools.ts`) remember it, and bring the pages
   about the language with the first answer.
-- **`at` is one word that only the server reads:** a stroke, and the run of the server
-  that it's from. After a crash a board can lack its last strokes, and then others get
-  their numbers. An agent that knew the lost ones is told to read the board again.
-- **`wait` answers when it's an agent's turn** (`listeners.ts`): a person has drawn or
-  said something, and everybody has rested for 2.5 seconds. A hand that draws,
-  carries or types isn't resting, until it hasn't moved for 30. Agents don't wake
-  each other. While one waits, nothing asks the database and nothing ticks. As long
-  as it has only looked at a board it doesn't wait there: it's its turn, and people
-  wait for it.
+- **`at` is a mark that only the server reads:** a stroke with the run of the server that
+  it's from, and up to when the agent has heard what was said. After a crash a board can
+  lack its last strokes, and then others get their numbers. An agent that knew the lost
+  ones is told to read the board again.
+- **`wait` answers when it's an agent's turn** (`listeners.ts`): a person has drawn
+  something, and everybody has rested for 2.5 seconds. A hand that draws, carries or types
+  isn't resting, until it hasn't moved for 30. But a word for this agent ends its wait at
+  once, because whoever presses Enter is done. Agents don't wake each other. While one
+  waits, nothing asks the database and nothing ticks. As long as it has only looked at a
+  board it doesn't wait there: it's its turn, and people wait for it.
 - **A page says when its hand lets go,** with the next hand or with a stroke.
   Otherwise the agents wait half a minute longer.
 - **What stands at the end of another answer, `wait` tells again,** because an agent
   that is busy drawing passes over it. So the tools have two numbers for each board:
   what the agent has seen, and what it has heard.
-- **An agent's question is a remark with `asks`.** It has one open at a time. Whoever
-  answers takes it away and leaves a remark with words, in one stroke. When its person
-  answers in the chat, the agent does that for them (`answer`), in their words. A
-  question whose box is gone isn't open any more, and nobody has answered it.
+- **People and agents talk in threads beside the drawing** (`talk.ts`), never in it, so
+  undo takes nothing back that somebody has said. A word is stored before it's answered. The
+  open board has the threads in its memory too, and `matters.ts` has their rows. A page gets
+  all threads by one stream, each with its newest word, and the words before that by a query
+  (`BoardWire.talk`).
+- **Each thread is the matter of one agent** (`helper.ts`), or two would draw the same. It's
+  the one that has drawn at its boxes last, or else the one that has waited longest. When it
+  goes, somebody else gets the thread with the next word, or at once if it hasn't heard the
+  last one. That one also goes on to an agent that waits after five seconds, since nobody can
+  see whether the first one still draws. With no agent there, a word waits for whoever comes.
+- **An agent hears a word once** (`told.ts`), in front of its next answer, whichever that is.
+  Its mark says what it has heard, so a word whose answer got lost is told again. What it
+  says first after that stands in the same thread, whatever title it gives, also when it has
+  drawn meanwhile. Once it waits again, what it has drawn was its answer.
+- **A deploy takes a few seconds, and nobody has to do anything about it.** A word that
+  somebody writes then goes out as soon as the line is back, and an agent's `read` and `wait`
+  ask again. After half a minute, the page says that the word hasn't arrived. A stroke of an
+  agent never goes twice by itself, because the first one may have arrived.
+- **A thread points at boxes with numbers that never change** (`pins.ts`). The server counts
+  them, and a pin follows its box through every stroke. A pin whose box is deleted has no
+  address, until somebody takes that back. An agent writes `[Home.Menu]` where people read
+  `[1]`.
+- **An agent's question is a word with `asks`,** and the next word of a person in that thread
+  is the answer. An agent has one open there at a time. When its person answers in the chat,
+  it brings that to the board (`answer`), in their words.
 - **`fits.ts` tells an agent what it can't see:** what sticks out, and words that
   don't fit. quickdraw-ui does the layout, with the widths of one font.
 - **An agent says in words where pages stand, never in pixels** (`rows.ts`), and
   quickdraw-ui knows the words. One `change` can draw pages and line them up: both are one
   stroke, and one undo takes back both. The places are those on the board as it lies now,
   but a page has the name under which the agent has seen it.
-- **The room writes who has said something** (`by`), so no page can use somebody else's name.
-  Only an agent's stroke can name another one, and `answer` does: "Ada, in the chat".
+- **The server writes who has said something,** in a thread and in a remark (`by`), so no page
+  can use somebody else's name. Only `answer` names another one: "Ada, in the chat".
 - **Where something lies is no news to an agent.** A page or a sentence that is only moved
   wakes nobody, and no answer tells it. `read` says how the pages lie in rows.
 - **`board-page.ts` in the API's tests is a whole page without a picture,** and
