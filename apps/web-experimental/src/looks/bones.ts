@@ -56,12 +56,16 @@ const frame: Own<typeof Frame>["bones"] = ({ surface, mine, top, quiet, sign, lo
   "Frame.Sidebar.User.Old": quiet,
   "Frame.Page.Header": surface,
   "Frame.Page.Header.Where.Here": can,
+  "Frame.Page.Header.Where.Gray name": mine,
+  "Frame.Page.Header.Details": can,
   "Frame.Page.Header.Looks": sign,
   "Frame.Page.Header.Looks.Look": { ...can, on: loud },
   "Frame phone.Header": surface,
   "Frame phone.Header.Logo": { fill: NONE },
   "Frame phone.Header.Open": can,
   "Frame phone.Header.Where.Here": can,
+  "Frame phone.Header.Where.Gray name": mine,
+  "Frame phone.Header.Details": can,
   "Frame.User menu": top,
   "Frame.User menu.Sign Out": can,
   "Frame.Page menu": top,
@@ -76,7 +80,7 @@ const LINES: Readonly<Record<string, Look>> = {
 
 export const bones =
   (ink: Ink): Puts =>
-  ({ name, own }) => {
+  ({ name, main, own }) => {
     const { dark, ...light } = withoutNames(inked(ink));
     const colorsBy = (shades: Shades): Looks<Colors> => {
       const tones = tonesOf(shades);
@@ -95,7 +99,7 @@ export const bones =
       // The bar is a low row, too, and says itself how much room there is in it
       low: {},
       over: { ...light.over, ...OVER },
-      boxes: merged<Look>(aroundOf(name), own.sizes, LINES, colorsBy(ink.day)),
+      boxes: merged<Look>(aroundOf({ name, main }), own.sizes, LINES, colorsBy(ink.day)),
       ...(dark && {
         dark: {
           ...dark,

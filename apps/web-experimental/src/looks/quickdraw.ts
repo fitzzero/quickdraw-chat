@@ -19,6 +19,7 @@ const BLUE = 0x7aa2f7ff;
 const VIOLET = 0x7c4dffff;
 
 const pane = { line: 1, shadow: { far: 10, soft: 28, strong: 0.45 } } as const;
+const side: BoxLook = { ...pane, fill: { from: 0x24284aff, to: 0x14162aff }, edge: rim };
 const bar: BoxLook = { ...pane, fill: { from: 0x262a4cff, to: 0x1a1d35ff }, edge: beam };
 /** What lies over a page. */
 const top: BoxLook = {
@@ -64,10 +65,11 @@ const surface: BoxLook = {
   ...{ line: 1, fill: { from: 0x2a2e52e6, to: 0x1c1f39e6 }, edge: faint },
   shadow: { far: 3, soft: 8, strong: 0.3 },
 };
-const panes: Panes = { surface, top, soft, sign, loud, wrong: { ink: 0xff9d94ff }, first };
+const wrong: BoxLook = { ink: 0xff9d94ff };
+const panes: Panes = { surface, side, top, soft, sign, loud, wrong, first, can: quiet };
 
 const frame: { readonly [address in Address<typeof Frame>]?: BoxLook } = {
-  "Frame.Sidebar": { ...pane, fill: { from: 0x24284aff, to: 0x14162aff }, edge: rim },
+  "Frame.Sidebar": side,
   "Frame.Sidebar.Head.Logo": logo,
   "Frame.Sidebar.Menu.Chats.Head.Fold": quiet,
   "Frame.Sidebar.User.Me": {
@@ -81,6 +83,7 @@ const frame: { readonly [address in Address<typeof Frame>]?: BoxLook } = {
   "Frame.Sidebar.User.Old": soft,
   "Frame.Page.Header": bar,
   "Frame.Page.Header.Where.Here": quiet,
+  "Frame.Page.Header.Details": quiet,
   "Frame.Page.Header.Looks": { line: 1, fill: 0x0c0d17b3, edge: faint },
   "Frame.Page.Header.Looks.Look": {
     ...quiet,
@@ -97,6 +100,7 @@ const frame: { readonly [address in Address<typeof Frame>]?: BoxLook } = {
   "Frame phone.Header.Open": quiet,
   "Frame phone.Header.Logo": logo,
   "Frame phone.Header.Where.Here": quiet,
+  "Frame phone.Header.Details": quiet,
   "Frame phone.Header.Where.Here.Title": { ink: 0xf3f5ffff },
   "Frame.User menu": top,
   "Frame.User menu.Sign Out": quiet,
@@ -105,12 +109,12 @@ const frame: { readonly [address in Address<typeof Frame>]?: BoxLook } = {
   "Frame.Toast.What happened": loud,
 };
 /** The frame, and in it the page itself as a pane that one sees through. */
-const aroundIn = (name: string | undefined): Looks<BoxLook> =>
-  name === undefined
+const aroundIn = (main: string | undefined): Looks<BoxLook> =>
+  main === undefined
     ? {}
     : {
         ...frame,
-        [`${name}.Page.Main`]: {
+        [main]: {
           ...{ line: 1, fill: { from: 0x20244466, to: 0x12142566 }, edge: faint },
         },
       };
@@ -166,8 +170,8 @@ const whole: Omit<WholeLook, "boxes"> = {
   over: OVER,
 };
 
-export const quickdraw: Puts = ({ drawing, name, own }) => {
-  const boxes = merged(aroundOf(name), own.sizes, aroundIn(name), own.glass(panes));
+export const quickdraw: Puts = ({ drawing, name, main, own }) => {
+  const boxes = merged(aroundOf({ name, main }), own.sizes, aroundIn(main), own.glass(panes));
   const look: WholeLook = { ...whole, boxes };
   return dress(drawing, look);
 };

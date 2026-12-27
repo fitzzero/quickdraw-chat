@@ -4,7 +4,7 @@ import { testPrisma } from "@project/db/testing";
 import { createTestChat } from "../../../api/src/__tests__/factories/chat-factory";
 import { user } from "../../../api/src/__tests__/utils/app";
 import type { Talk } from "./chat";
-import { app, before, refuse, says, together, watch } from "./chat-fixture";
+import { app, before, between, calls, refuse, says, together, watch } from "./chat-fixture";
 
 it("is live: what others write, take back, and call it, and their names and faces", async () => {
   const { ada, ben, id, connection, page } = await together();
@@ -115,6 +115,110 @@ it("leaves a message as it is while others come, so that a page draws only what 
   for (const [k, message] of was.entries()) expect(page.now().messages?.[k]).toBe(message);
 });
 
+/** What nobody holds any more is gone by then. */
+const nextTick = (): Promise<void> =>
+  new Promise((go) => {
+    setTimeout(go);
+  });
+it("has all of it at once for whoever comes back, with the news in it", async () => {
+  const { ada, ben, id, connection, page } = await together();
+  await before(id, ben, 120);
+  const asked: string[] = [];
+  between((one) => {
+    asked.push(one.event);
+    one.pass();
+  });
+  connection.open();
+  const has = (seen: typeof page, count: number): Promise<void> =>
+    vi.waitFor(() => {
+      expect(seen.now().messages).toHaveLength(count);
+    });
+  await has(page, 50);
+  page.chat.older();
+  await has(page, 100);
+  page.chat.rest();
+  const [told, questions] = [page.all.length, asked.length];
+  await nextTick();
+  // Somebody who looks at the same chat knows when the news have come
+  const other = watch(connection, id, ada);
+  await app.as(user(ben)).messageService.postMessage({ chatId: id, content: "News" });
+  await has(other, 101);
+  expect(page.all).toHaveLength(told);
+  page.come();
+  expect(page.now().messages).toHaveLength(101);
+  expect(page.now().messages?.at(-1)).toMatchObject({ words: "News" });
+  expect(asked).toHaveLength(questions);
+
+  // When it has ended, it begins as at the first time
+  other.chat.end();
+  page.chat.end();
+  await nextTick();
+  page.come();
+  expect(page.now().messages).toBeUndefined();
+  await has(page, 50);
+});
+
+it("is there for whoever was taken out and invited again while nobody looked at it", async () => {
+  const { ada, ben, id, connection, page } = await together();
+  connection.open();
+  await says(page);
+  page.chat.rest();
+  await app.as(user(ada)).chatService.inviteUser({ id, userId: ben, level: "Admin" });
+  const { chatService, messageService } = app.as(user(ben));
+  await chatService.removeUser({ id, userId: ada });
+  await vi.waitFor(() => {
+    expect(page.chat.isWell).toBe(false);
+  });
+  await chatService.inviteUser({ id, userId: ada, level: "Read" });
+  await messageService.postMessage({ chatId: id, content: "Welcome back" });
+  page.come();
+  // One doesn't read that it's not there, not even for a moment
+  expect(page.now()).toEqual({});
+  await says(page, "Ben: Welcome back");
+});
+
+it("shows a new name at once, and the old one again when the server refuses", async () => {
+  const { ada, ben, id, connection, page } = await together();
+  const { mend } = refuse((asked) => calls(asked, "updateTitle"));
+  connection.open();
+  await says(page);
+  const refused = page.chat.rename("Lake");
+  expect(page.now().title).toBe("Lake");
+  await expect(refused).rejects.toMatchObject({ code: "INTERNAL" });
+  expect(page.now().title).toBe("Garden");
+
+  mend();
+  const since = page.all.length;
+  await page.chat.rename("Lake");
+  expect(await testPrisma.chat.findUnique({ where: { id } })).toMatchObject({ title: "Lake" });
+  // Somebody else gives it another one after that, and mine doesn't stand in its way
+  await app.as(user(ada)).chatService.inviteUser({ id, userId: ben, level: "Moderate" });
+  await app.as(user(ben)).chatService.updateTitle({ id, title: "Wood" });
+  await vi.waitFor(() => {
+    expect(page.now().title).toBe("Wood");
+  });
+  const names = page.all.slice(since).map(({ title }) => title);
+  expect(names.filter((name, k) => name !== names[k - 1])).toEqual(["Lake", "Wood"]);
+});
+
+it("shows the name that somebody else gives the chat right after me", async () => {
+  const { ada, ben, id, connection, page } = await together();
+  await app.as(user(ada)).chatService.inviteUser({ id, userId: ben, level: "Moderate" });
+  // The server takes mine and then the other one, and the page only hears of the second
+  between((asked) => {
+    if (calls(asked, "updateTitle")) asked.answer({ ok: true, d: { id } });
+    else asked.pass();
+  });
+  connection.open();
+  await says(page);
+  await page.chat.rename("Lake");
+  expect(page.now().title).toBe("Lake");
+  await app.as(user(ben)).chatService.updateTitle({ id, title: "Wood" });
+  await vi.waitFor(() => {
+    expect(page.now().title).toBe("Wood");
+  });
+});
+
 it("shows nothing of a chat that isn't mine, or any more, and says when it was deleted", async () => {
   const { ada, ben, id, connection, page } = await together();
   connection.open();
@@ -158,9 +262,11 @@ it.each([
     expect(page.now()).toMatchObject({ error: { code: "TIMEOUT" } });
   });
   expect(page.now().messages).toBeUndefined();
+  expect(page.chat.isWell).toBe(false);
   mend();
   page.chat.again();
   await says(page, "Ben: Line 1");
   expect(page.now()).toMatchObject({ title: "Garden" });
   expect(page.now().error).toBeUndefined();
+  expect(page.chat.isWell).toBe(true);
 });
