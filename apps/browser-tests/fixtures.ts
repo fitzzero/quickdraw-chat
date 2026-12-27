@@ -61,8 +61,15 @@ interface Rows {
 interface EachTest {
   demo: Demo;
   rows: Rows;
-  /** Opens a page of the app in a browser window of its own, for one of the demo's people, any user's id, or a visitor (`null`). */
-  open: (who: Person | { readonly id: string } | null, path: string) => Promise<Page>;
+  /**
+   * Opens a page of the app in a browser window of its own, for one of the demo's people, any user's id, or a visitor
+   * (`null`). A page that logs an error fails its test, unless that's what it has to do: `hasToLog` are its words.
+   */
+  open: (
+    who: Person | { readonly id: string } | null,
+    path: string,
+    hasToLog?: string,
+  ) => Promise<Page>;
 }
 interface EachWorker {
   api: BrowserServer;
@@ -192,7 +199,8 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
   ) => {
     const windows: BrowserContext[] = [];
     const errors: string[] = [];
-    await use(async (who, path) => {
+    const missing = new Set<string>();
+    await use(async (who, path, hasToLog) => {
       const window = await browser.newContext({
         viewport,
         isMobile,
@@ -207,16 +215,24 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
         await window.addCookies([{ name: "session", value, domain: "localhost", path: "/" }]);
       }
       const page = await window.newPage();
-      page.on("pageerror", (error) => errors.push(error.message));
+      if (hasToLog !== undefined) missing.add(hasToLog);
+      const hears = (text: string): void => {
+        if (hasToLog !== undefined && text.includes(hasToLog)) missing.delete(hasToLog);
+        else errors.push(text);
+      };
+      page.on("pageerror", (error) => {
+        hears(error.message);
+      });
       page.on("console", (message) => {
         const text = message.text();
-        if (message.type() === "error" && !NETWORK_LOG.test(text)) errors.push(text);
+        if (message.type() === "error" && !NETWORK_LOG.test(text)) hears(text);
       });
       await page.goto(addressOf(app, path));
       return page;
     });
     for (const window of windows) await window.close();
     expect(errors, "what the pages logged as errors").toEqual([]);
+    expect([...missing], "what they had to log, and didn't").toEqual([]);
   },
 });
 

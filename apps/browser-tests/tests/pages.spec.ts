@@ -15,6 +15,15 @@ function countLoads(page: Page): { readonly times: number } {
   });
   return loads;
 }
+/** What this page has of its own comes last, when the script that all of them share runs already. */
+async function filesOf(page: Page): Promise<ReadonlySet<string>> {
+  const files = new Set<string>();
+  page.on("request", (request) => files.add(request.url()));
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
+  page.removeAllListeners("request");
+  return files;
+}
 /** Opens what is about oneself. On a phone, that's behind the menu. */
 async function openMine(page: Page, name: string): Promise<void> {
   const mine = page.getByRole("button", { name });
@@ -193,12 +202,7 @@ test.describe("a page whose code is still on its way", () => {
 
   test("opened during a deploy, it gets well by itself", async ({ app, open }) => {
     const page = await open("user", "/nowhere");
-    // What this page has of its own comes last, when the script that all of them share runs already
-    const shared = new Set<string>();
-    page.on("request", (request) => shared.add(request.url()));
-    await page.reload();
-    await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
-    page.removeAllListeners("request");
+    const shared = await filesOf(page);
     const server = { isWhole: false };
     await page.route(/\/experimental\/chunks\//u, (route) =>
       server.isWhole || shared.has(route.request().url())
@@ -225,5 +229,31 @@ test.describe("a page whose code is still on its way", () => {
     await expect(page.getByText("No scores yet — go play!")).toBeVisible();
     await expect(page).toHaveURL(addressOf(app, "/scores"));
   });
+});
+
+test("a page with a mistake in its code says so, and isn't loaded again and again", async ({
+  app,
+  open,
+}) => {
+  const mistake = "Somebody has made a mistake";
+  const page = await open("user", "/nowhere", mistake);
+  const shared = await filesOf(page);
+  await page.route(/\/experimental\/chunks\//u, (route) => {
+    const body = `throw new Error(${JSON.stringify(mistake)})`;
+    return shared.has(route.request().url())
+      ? route.continue()
+      : route.fulfill({ contentType: "text/javascript", body });
+  });
+  const loads = countLoads(page);
+  await menu(page, "High Scores");
+  await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
+  await page.goto(addressOf(app, "/scores"));
+  await expect(page.getByText("This page didn't start.")).toBeVisible();
+  // A page that lacks a file comes again every two seconds
+  const from = Date.now();
+  await expect(() => {
+    expect(Date.now() - from).toBeGreaterThan(3_000);
+  }).toPass();
+  expect(loads.times).toBe(1);
 });
 // ── quickdraw-game:end ──
