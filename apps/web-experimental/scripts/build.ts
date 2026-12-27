@@ -62,6 +62,31 @@ function withWayBack(html: string): string {
 }
 
 /**
+ * During a deploy the web server is away for a moment. A page that came right before that gets no
+ * script any more, so nothing on it would ever run. It stays as it is until the server answers, and
+ * then it loads again. A reload any sooner would put an error page in its place, for good.
+ */
+const comeAgain = `<script>
+      let isWaiting = false;
+      async function comeAgain() {
+        if (isWaiting) return;
+        isWaiting = true;
+        let isBack = false;
+        while (!isBack) {
+          await new Promise((go) => setTimeout(go, 2000));
+          const options = { cache: "no-store", signal: AbortSignal.timeout(8000) };
+          isBack = await fetch(location.href, options).then(({ ok }) => ok, () => false);
+        }
+        location.reload();
+      }
+    </script>`;
+
+const untilItsWhole = (html: string): string =>
+  html
+    .replace("<title>", `${comeAgain}\n    $&`)
+    .replace(/<script type="module"|<link rel="stylesheet"/g, `$& onerror="comeAgain()"`);
+
+/**
  * A page asks for its script and style as they are now: `app.js?v=<time>`. The
  * files keep their names, and a CDN may let a browser hold on to one for minutes
  * after a deploy, whatever its header says. What several scripts share is in
@@ -73,7 +98,7 @@ const pages: Plugin = {
     bundle.onLoad({ filter: /\.html$/ }, ({ path }) => {
       const html = readFileSync(path, "utf8").replace(/\.(?:css|js)(?=")/g, `$&?v=${Date.now()}`);
       const isOurs = dirname(path) === resolve(".");
-      return { contents: isOurs ? html : withWayBack(html), loader: "copy" };
+      return { contents: isOurs ? untilItsWhole(html) : withWayBack(html), loader: "copy" };
     });
   },
 };

@@ -29,7 +29,9 @@ const checks = WATCHING
   : undefined;
 const ink = keptInk();
 dye(ink);
-play(find("#page", HTMLElement), page, { skin: boardsLook(ink), checks });
+const root = find("#page", HTMLElement);
+root.replaceChildren();
+play(root, page, { skin: boardsLook(ink), checks });
 connection.open();
 
 // Somebody comes back to this page, after they or their agent made a board elsewhere

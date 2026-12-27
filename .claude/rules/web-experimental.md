@@ -41,6 +41,10 @@ standard one in `apps/web`. Both have the same server, session and live data.
   click goes nowhere.
 - **Sign-in is the standard app's:** leave the page's address in
   `sessionStorage` under `returnTo` and go to `/auth/login`.
+- **A page that is opened during a deploy gets well by itself.** Without its scripts nothing
+  on it would run. So it asks for itself every two seconds, stays as it is until the web server
+  answers, and then loads again (`scripts/build.ts`). And a server that takes a connection and
+  says nothing is asked again after eight seconds (`src/app.ts`).
 
 ## quickdraw-ui
 
