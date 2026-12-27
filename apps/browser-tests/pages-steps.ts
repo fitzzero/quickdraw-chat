@@ -1,6 +1,11 @@
 /** What the tests of the experimental app's pages have in common: how things look, and their code. */
 
-import type { Locator, Page } from "playwright/test";
+import type {
+  Locator,
+  // ── quickdraw-game:start ──
+  Page,
+  // ── quickdraw-game:end ──
+} from "playwright/test";
 import { expect } from "./fixtures.js";
 
 /** A picture of it, once nothing moves in there any more. */

@@ -33,7 +33,7 @@ export async function menu(page: Page, name: string): Promise<void> {
 }
 
 /** Opens the menu behind one's own name. Answers with what has opened, which looks different in every app. */
-export async function openMine(page: Page, name: string): Promise<Locator> {
+async function openMine(page: Page, name: string): Promise<Locator> {
   const mine = page.getByRole("button", { name });
   await openDrawer(page, "Open menu", mine);
   // Where the button doesn't say which one it opens, that's the only menu there
@@ -42,6 +42,9 @@ export async function openMine(page: Page, name: string): Promise<Locator> {
   // oxlint-disable-next-line project/by-role-and-name -- by what the button tells a screen reader
   return id === null ? page.getByRole("menu") : page.locator(`[id="${id}"]`);
 }
+// ── quickdraw-experimental:start ──
+export { openMine };
+// ── quickdraw-experimental:end ──
 
 /** Opens the menu behind one's own name, and chooses from it. */
 export async function userMenu(page: Page, name: string, choice: string): Promise<void> {
