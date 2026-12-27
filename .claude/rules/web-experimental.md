@@ -85,7 +85,8 @@ A board is a drawing that people and agents change together. Its pages are in
   There, buttons and links look like its own, `board.css` can't reach them, and `find`
   doesn't see them. So their style is in `board.html` beside them, by ids and not by classes,
   because the board has classes of its own in the same place. With more people there's less
-  room, so the words go first, and then "Agents".
+  room, so the words go first, and then "Agents". The editor of whatever is selected stands
+  below them.
 - **What this page has besides is ordinary HTML:** a few words and a way back where there's no
   board, and the cards of those who knock. Those lie over no thread, no question at the corner,
   and no button of an open dialog.
@@ -164,6 +165,8 @@ A board is a drawing that people and agents change together. Its pages are in
   once, because whoever presses Enter is done. Agents don't wake each other. While one
   waits, nothing asks the database and nothing ticks. As long as it has only looked at a
   board it doesn't wait there: it's its turn, and people wait for it.
+- **Which state of a box somebody looks at is their own view,** such as an empty list. The
+  server never hears of it, and an agent reads all of them in the text (`only in empty`).
 - **A page says when its hand lets go,** with the next hand or with a stroke.
   Otherwise the agents wait half a minute longer.
 - **What stands at the end of another answer, `wait` tells again,** because an agent
@@ -190,14 +193,16 @@ A board is a drawing that people and agents change together. Its pages are in
   ask again. After half a minute, the page says that the word hasn't arrived. A stroke of an
   agent never goes twice by itself, because the first one may have arrived.
 - **A thread points at boxes with numbers that never change** (`pins.ts`). The server counts
-  them, and a pin follows its box through every stroke. A pin whose box is deleted has no
-  address, until somebody takes that back. An agent writes `[Home.Menu]` where people read
+  them, and quickdraw-ui follows a pin's box through every stroke (`Room.follow`). A pin whose
+  box is deleted has no address, until somebody takes that back. An agent writes `[Home.Menu]` where people read
   `[1]`.
 - **An agent's question is a word with `asks`,** and the next word of a person in that thread
   is the answer. An agent has one open there at a time. When its person answers in the chat,
   it brings that to the board (`answer`), in their words.
 - **`fits.ts` tells an agent what it can't see:** what sticks out, and words that
-  don't fit. quickdraw-ui does the layout, with the widths of one font.
+  don't fit. quickdraw-ui does the layout, with the widths of one font. It looks at a page as
+  one sees it at first, and then at each other state of each box. And `states.ts` says when the
+  rows are still there in a list that is empty.
 - **An agent says in words where pages stand, never in pixels** (`rows.ts`), and
   quickdraw-ui knows the words. One `change` can draw pages and line them up: both are one
   stroke, and one undo takes back both. The places are those on the board as it lies now,

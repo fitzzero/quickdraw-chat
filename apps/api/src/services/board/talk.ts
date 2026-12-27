@@ -7,14 +7,14 @@
  * - **Everything that happens here has a time of its own.** So with a single number, an agent
  *   says up to where it has heard everything.
  * - **A thread points at boxes, with numbers that never change.** A pin follows its box with
- *   each stroke (`pins.ts`), and is stored with the drawing.
+ *   each stroke (`Room.follow`), and is stored with the drawing.
  * - **Each thread is the matter of one agent** (`helper.ts`). Only that one is told what
  *   somebody says there (`told.ts`).
  */
 
 import { randomUUID } from "node:crypto";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import type { Kept, Room, Thread, Who } from "@fitzzero/quickdraw-ui/board";
+import type { Room, Thread, Who } from "@fitzzero/quickdraw-ui/board";
 import { boardContract } from "@project/shared";
 import { qd } from "../../quickdraw.js";
 import { createServiceLogger, errorMeta } from "../../utils/logger.js";
@@ -39,7 +39,7 @@ import {
   storeWord,
   threadOf,
 } from "./matters.js";
-import { canMove, finderIn, follow, nowAt, type Spot } from "./pins.js";
+import { canMove, finderIn, nowAt, type Spot, whereIs } from "./pins.js";
 
 export type { Matter };
 
@@ -234,7 +234,7 @@ export class Talk {
       const mine = known?.pins.find((pin) => pin.n === n);
       if (mine !== undefined) return mine;
       const spot = spotOf(on);
-      if (on !== null && spot.on !== on) this.moved.add(stored.id);
+      if (on !== null && whereIs(spot) !== on) this.moved.add(stored.id);
       return { n, spot };
     });
     if (known === undefined || known.given < stored.given) return { ...stored, pins };
@@ -293,9 +293,8 @@ export class Talk {
     await storeWord(this.db, word, { board: this.board, title, isNew, fresh });
 
     // Meanwhile somebody can have drawn, and an agent can have gone
-    const later = this.around.room().since(drawn);
-    const pins = fresh.map(({ n, spot }) => ({ n, spot: later.reduce(follow, spot) }));
-    if (pins.some(({ spot }, k) => spot !== fresh[k]?.spot)) this.moved.add(thread);
+    const pins = this.followed(fresh, drawn);
+    if (pins !== fresh) this.moved.add(thread);
     const now = this.matters.get(thread) ?? newMatter(thread, title, by);
     this.newest = word.when;
     const matter = this.handed(after({ ...now, pins: [...now.pins, ...pins] }, word));
@@ -380,7 +379,7 @@ export class Talk {
     const word = unheardIn(matter, here);
     if (word === undefined) return matter;
     const { helper: had, ...others } = matter;
-    const boxes = matter.pins.flatMap(({ spot }) => (spot.gone === undefined ? [spot.on] : []));
+    const boxes = matter.pins.flatMap(({ spot }) => whereIs(spot) ?? []);
     // Nobody can see whether an agent still draws or never comes back
     const isLate = Date.now() - word.when >= this.around.patience;
     const waiting = isLate ? here.filter(({ isWaiting }) => isWaiting) : [];
@@ -392,18 +391,22 @@ export class Talk {
     return { ...others, ...(helper && { helper }), given: this.newest, heard };
   }
 
-  /** Somebody has drawn. The pins go along with their boxes. */
-  public follow(kept: Kept): void {
-    if (!canMove(kept)) return;
+  /** Somebody has drawn since this stroke. The pins go along with their boxes. */
+  public follow(n: number): void {
     const changed = [...this.matters.values()].flatMap((matter) => {
-      const pins = matter.pins.map((pin): Pointer => {
-        const spot = follow(pin.spot, kept);
-        return spot === pin.spot ? pin : { ...pin, spot };
-      });
-      return pins.some((pin, k) => pin !== matter.pins[k]) ? [{ ...matter, pins }] : [];
+      const pins = this.followed(matter.pins, n);
+      return pins === matter.pins ? [] : [{ ...matter, pins }];
     });
     for (const { id } of changed) this.moved.add(id);
     this.set(changed);
+  }
+
+  /** Where these pins are that were known at this stroke. The same ones come back when none has moved. */
+  private followed(pins: readonly Pointer[], n: number): readonly Pointer[] {
+    const room = this.around.room();
+    if (!room.since(n).some(canMove)) return pins;
+    const next = pins.map((pin) => ({ ...pin, spot: room.follow(pin.spot, n) }));
+    return JSON.stringify(next) === JSON.stringify(pins) ? pins : next;
   }
 
   /** Stores where the pins stand now. It goes with the drawing. */
@@ -472,7 +475,7 @@ export class Talk {
       // One that has just gone. The words still count
       if (here === undefined) continue;
       const all = [...pins, ...fresh];
-      const known = all.find(({ spot }) => spot.gone === undefined && spot.on === here);
+      const known = all.find(({ spot }) => whereIs(spot) === here);
       if (known === undefined && all.length === MOST_PINS) {
         const most = `A thread points at ${String(MOST_PINS)} boxes at most`;
         throw new QuickdrawError("CONFLICT", `${most}. Begin another one for the rest.`);

@@ -6,6 +6,7 @@
 
 import { short, type Tree } from "@fitzzero/quickdraw-ui/bones";
 import type { Matter, Said } from "./matters.js";
+import { whereIs } from "./pins.js";
 
 /** Whose ears these are. */
 export interface Ear {
@@ -44,7 +45,7 @@ function pinsIn(tree: Tree, { pins }: Matter, only: readonly number[] = []): str
   const some = pins.filter(({ n }) => only.includes(n));
   return (some.length > 0 ? some : pins)
     .map(({ n, spot }) => {
-      const what = spot.gone === undefined ? `= ${short(tree, spot.on, true)}` : "is gone";
+      const what = "on" in spot ? `= ${short(tree, spot.on, true)}` : "is gone";
       return `, ${String(n)} ${what}`;
     })
     .join("");
@@ -139,9 +140,7 @@ export const boxesIn = (news: readonly News[]): string[] =>
   news.flatMap(({ matter, word }) => {
     const only = [...word.pins, ...meantIn(word.says)];
     const some = matter.pins.filter(({ n }) => only.includes(n));
-    return (some.length > 0 ? some : matter.pins).flatMap(({ spot }) =>
-      spot.gone === undefined ? [spot.on] : [],
-    );
+    return (some.length > 0 ? some : matter.pins).flatMap(({ spot }) => whereIs(spot) ?? []);
   });
 
 /** The open threads, for an agent that looks at a board. */
@@ -162,9 +161,14 @@ export function threadsIn({ tree, matters, name }: Ear): string[] {
   ];
 }
 
-/** Whether one title is in the other, and most of it. An agent may write "Ada: make this bigger". */
-function isNear(one: string, other: string): boolean {
-  const [part, whole] = one.length < other.length ? [one, other] : [other, one];
+/**
+ * Whether one title is in the other, and most of it. An agent may write "Ada: make this bigger", or
+ * the whole first word of a thread whose title is only the beginning of that.
+ */
+function isNear(title: string, meant: string): boolean {
+  const beginning = title.replace(/…$/u, "");
+  if (beginning !== title && meant.includes(beginning)) return true;
+  const [part, whole] = title.length < meant.length ? [title, meant] : [meant, title];
   return whole.includes(part) && 2 * part.length > whole.length;
 }
 

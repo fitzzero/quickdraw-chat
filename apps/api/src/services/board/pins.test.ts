@@ -1,9 +1,10 @@
-// A pin at a box, whatever becomes of the box. Real strokes in a real room, and undo as a page does it.
+// What the threads need from quickdraw-ui's `Room.follow`: a pin stands at its box, whatever becomes of
+// that. Real strokes in a real room, and undo as a page does it.
 
 import type { Change } from "@fitzzero/quickdraw-ui/bones";
 import { Room } from "@fitzzero/quickdraw-ui/board";
 import { describe, expect, it } from "vitest";
-import { follow, type Spot } from "./pins.js";
+import { type Spot, whereIs } from "./pins.js";
 
 const BEN = { id: "ben", name: "Ben" };
 const TEXT = "Hoard: screen\n  Head: row\n    Dragon: picture\n  Book\n\nMagic: screen\n  Head\n";
@@ -20,7 +21,7 @@ function hoard(on = "Hoard.Head.Dragon") {
     const back = undoes !== undefined && { undoes };
     const sent = { id, page: "ben", at: n, changes, ...back };
     expect(room.take(sent, BEN).wrong).toEqual([]);
-    for (const kept of room.since(n)) pin = follow(pin, kept);
+    pin = room.follow(pin, n);
     return sent.id;
   };
   return {
@@ -31,7 +32,7 @@ function hoard(on = "Hoard.Head.Dragon") {
       return draws(plan?.changes ?? [], plan?.undoes);
     },
     /** Where the pin stands, or nothing when its box is gone. */
-    at: () => (pin.gone === undefined ? pin.on : undefined),
+    at: () => whereIs(pin),
   };
 }
 

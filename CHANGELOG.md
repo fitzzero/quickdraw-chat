@@ -1,5 +1,31 @@
 # Changelog
 
+## States, lists and one editor at a board (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **A box can look another way,** such as a list that is empty or still loads. Its states are small
+  words at its corner, and a press on one shows that state to whoever has pressed.
+- **One editor for whatever is selected.** On a desk it stands at the left by itself. In a narrower
+  window, `E` or "Everything about it" opens it.
+- **One page in three looks,** in the lab at `/experimental/lab/garden`. The start page leads there.
+- **An agent knows about states.** It hears what doesn't fit in each of them, and when the rows are
+  still there in a list that it has drawn empty.
+
+### Changed
+
+- **An agent hears one sentence about a page that somebody has deleted,** also when others still
+  needed a part of it.
+- **Where many people don't fit into the corner, there's a number.** A press on it lists them.
+- **quickdraw-ui follows the pins of the threads** (`Room.follow`), so `pins.ts` is half as long.
+
+### Fixed
+
+- **An agent that wrote the whole first word of a thread began another one,** when the title was
+  only the beginning of that.
+
 ## A page that is opened during a deploy (2026-12-27)
 
 No migration. It's only for an app that kept the experimental one.

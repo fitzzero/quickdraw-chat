@@ -683,6 +683,16 @@ describe("what an agent says", () => {
     expect(await other.says("Hm", "Ben: make this bigger")).toContain("begins the thread");
   });
 
+  it("stands in a thread whose title is only the beginning of what it writes", async () => {
+    const { bens, claude } = await claudeAt();
+    const long = "Draw what this list looks like when nobody has a single coin, and while it loads";
+    await bens.says("t", long);
+    await claude.draws("add Hoard.List");
+    const cut = "Draw what this list looks like when nobody has a single…";
+    expect(await claude.says("Like this", long)).toContain(`can read it in "${cut}"`);
+    await bens.sees(cut, { count: 2 });
+  });
+
   it("isn't the end, and it hears that as long as a person is there", async () => {
     const { id, ada, bens, agentOf } = await hoard();
     const { boardService } = app.as(agent(ada));
@@ -1051,15 +1061,16 @@ describe("the threads of a board", () => {
     // what this server stores leaves alone what it doesn't know yet
     await bens.draws({ do: "rename", box: "Hoard", name: "Lair" });
     await boards().at(id)?.store();
-    const pins = [
-      { n: 1, on: "Lair.Dragon" },
-      { n: 2, on: "Magic.Book" },
-    ];
+    const dragon = { n: 1, on: "Lair.Dragon" };
+    const pins = [dragon, { n: 2, on: "Magic.Book" }];
     expect(await testPrisma.boardPin.findMany({ orderBy: { n: "asc" } })).toMatchObject(pins);
+    // nobody else has this stroke yet
+    await bens.draws({ do: "rename", box: "Magic", name: "School" });
     // it looks as soon as somebody comes
     await pageAt(id, ada, "ada's");
     expect(await wait.answer).toContain('Ben tells you in "The dragon"');
-    await bens.sees("The dragon", { count: 2, last: { says: "and red" }, pins });
+    const now = [dragon, { n: 2, on: "School.Book" }];
+    await bens.sees("The dragon", { count: 2, last: { says: "and red" }, pins: now });
   });
 });
 

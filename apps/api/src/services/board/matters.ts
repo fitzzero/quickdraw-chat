@@ -5,7 +5,7 @@
 
 import type { Thread, Who, Word } from "@fitzzero/quickdraw-ui/board";
 import type { Db } from "./database.js";
-import type { Spot } from "./pins.js";
+import { type Spot, whereIs } from "./pins.js";
 
 /** An agent at the board, by its name among the pages, and who it is to the others. */
 export interface Helper {
@@ -60,7 +60,7 @@ export function threadOf(matter: Matter): Thread {
   return {
     ...{ id, title, by, count },
     ...(helper && { with: helper.who }),
-    pins: pins.map(({ n, spot }) => ({ n, ...(spot.gone === undefined && { on: spot.on }) })),
+    pins: pins.map(({ n, spot }) => ({ n, ...("on" in spot && { on: spot.on }) })),
     ...(isDone && { isDone: true }),
     ...(last && { last: wordOf(last) }),
   };
@@ -187,7 +187,7 @@ export function storeWord(
       await tx.boardThread.update({ where: { id: thread }, data });
     }
     if (fresh.length > 0) {
-      const data = fresh.map(({ n, spot }) => ({ threadId: thread, n, on: spot.on }));
+      const data = fresh.map(({ n, spot }) => ({ threadId: thread, n, on: whereIs(spot) }));
       await tx.boardPin.createMany({ data });
     }
     await tx.boardWord.create({
@@ -245,7 +245,7 @@ export function storePins(db: Db, matters: readonly Matter[]): Promise<void> {
       // The thread can have gone meanwhile, with the account of whoever has begun it
       if (count === 0) continue;
       await tx.boardPin.createMany({
-        data: pins.map(({ n, spot }) => ({ threadId: id, n, on: spot.gone ? null : spot.on })),
+        data: pins.map(({ n, spot }) => ({ threadId: id, n, on: whereIs(spot) ?? null })),
       });
     }
   });
