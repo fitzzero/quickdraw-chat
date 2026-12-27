@@ -199,8 +199,8 @@ standard one in `apps/web`. Both have the same server, session and live data.
 side, by quickdraw-ui's `openLab`.
 
 - **Nobody writes a story.** All of it comes from the drawings, so a new state in a drawing is a new
-  look there. A new drawing goes into `library.ts` or `boards.ts`, by the name that people look for,
-  and a test says when one is missing.
+  look there. A new page comes by itself, out of the table of addresses. Any other drawing goes into
+  `library.ts` or `boards.ts`, by the name that people look for, and a test says when one is missing.
 - **It wears what the app wears:** the bones in the chosen ink, or the glass, on a desk or a phone, by
   day or at night. Its long words show at once where a page has no room for them. So have a look there
   before you say that a page is done.

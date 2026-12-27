@@ -32,8 +32,10 @@ export const look = lookOf(Drawing, "High Scores", {
     "High Scores.Page.Main.Best.Runs.Run.Guest": chip,
     "High Scores.Page.Main.Best.Runs.Run.You": chip,
     "High Scores.Page.Main.Best.Runs.Run.Longest.Length": { words: { weight: 600 } },
-    "High Scores.Page.Main.Best.Runs.Gray row": { round: 14 },
-    "High Scores.Page.Main.Best.Runs.Slow": { pad: [10, 0], words: small },
+    "High Scores.Page.Main.Best.Runs.Loading": { gap: 6 },
+    "High Scores.Page.Main.Best.Runs.Loading.Gray row": { round: 14 },
+    "High Scores.Page.Main.Best.Runs.Loading.Slow": { pad: [10, 0], words: small },
+    "High Scores.Page.Main.Best.Failed": { pad: [32, 0], gap: 12 },
   },
   bones: ({ surface, quiet, sign, loud }) => ({
     "High Scores.Page.Main.Best.Heads.Number": quiet,
@@ -47,8 +49,9 @@ export const look = lookOf(Drawing, "High Scores", {
     "High Scores.Page.Main.Best.Runs.Run.Face": sign,
     "High Scores.Page.Main.Best.Runs.Run.Guest": sign,
     "High Scores.Page.Main.Best.Runs.Run.You": loud,
-    "High Scores.Page.Main.Best.Runs.Gray row": surface,
-    "High Scores.Page.Main.Best.Runs.Slow": quiet,
+    "High Scores.Page.Main.Best.Runs.Loading.Gray row": surface,
+    "High Scores.Page.Main.Best.Runs.Loading.Slow": quiet,
+    "High Scores.Page.Main.Best.Failed.Why": quiet,
   }),
   glass: ({ surface, sign, soft }) => ({
     "High Scores.Page.Main.Title.High Scores": { ink: 0xf3f5ffff },
@@ -71,6 +74,7 @@ export const look = lookOf(Drawing, "High Scores", {
       ...{ glow: { soft: 12, strong: 0.5 }, light: 0x7c4dffff },
     },
     "High Scores.Page.Main.Best.Runs.Run.Longest.Length": { ink: 0xf3f5ffff },
-    "High Scores.Page.Main.Best.Runs.Slow": soft,
+    "High Scores.Page.Main.Best.Runs.Loading.Slow": soft,
+    "High Scores.Page.Main.Best.Failed.Why": soft,
   }),
 });

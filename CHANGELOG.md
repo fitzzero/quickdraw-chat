@@ -11,10 +11,12 @@ No migration. It's only for an app that kept the experimental one.
   phone, by day or at night, with short words or long ones. A press on one opens it alone, and there
   one can type and scroll. Whatever one sees has an address of its own.
 - **Nobody writes a story for that.** It comes out of the drawings, so a new state in a drawing is a
-  new look in the library. A drawing that is missing there fails a test.
+  new look in the library, and a new page is there by itself. Any other drawing that is missing there
+  fails a test.
 
 ### Changed
 
+- **What went wrong with the high scores stands in the middle,** as on all other pages.
 - **quickdraw-ui's own pages aren't in the app any more,** such as the garden and a board without a
   server. An old address below `/experimental/lab` leads to the library.
 - **On a phone, the parts of the bar are closer together,** so "High Scores" has room beside them, too,

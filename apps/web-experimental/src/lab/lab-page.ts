@@ -7,15 +7,16 @@ import { keptInk } from "../ink";
 import { bones } from "../looks/bones";
 import type { Puts } from "../looks/look";
 import { quickdraw } from "../looks/quickdraw";
-import { LIBRARY } from "./library";
+import { library } from "./library";
 
+const all = await library();
 const inLook =
   (puts: Puts): LabSkin =>
   (name) =>
-    LIBRARY[name].wears(puts);
+    all[name].wears(puts);
 openLab(document.body, {
   drawings: Object.fromEntries(
-    Object.entries(LIBRARY).map(([name, { drawing }]): [string, Drawing] => [name, drawing]),
+    Object.entries(all).map(([name, { drawing }]): [string, Drawing] => [name, drawing]),
   ),
   skins: { Bones: inLook(bones(keptInk())), Quickdraw: inLook(quickdraw) },
   home: HERE,
