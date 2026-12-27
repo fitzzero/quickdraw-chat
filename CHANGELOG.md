@@ -1,5 +1,36 @@
 # Changelog
 
+## States, lists and one editor at a board (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **A box can look another way,** such as a list that is empty or still loads. Its states are small
+  words at its corner, and a press on one shows that state to whoever has pressed. Until then, one
+  sees the rows of a list, and no errors.
+- **Whatever one pulls at a board snaps into place,** beside its neighbors or as large as they are.
+  Thin lines say why, and the others see them, too. `Alt` lets go of all of it.
+- **One editor for whatever is selected.** On a desk it stands at the left by itself. In a narrower
+  window, `E` or "Everything about it" opens it.
+- **One chooses the ink in the menu of a board.** It stays on the device, and the list of boards has
+  it, too.
+- **One page in three looks,** in the lab at `/experimental/lab/garden`. The start page leads there.
+- **An agent knows about states.** It hears what doesn't fit in each of them, and when the rows are
+  still there in a list that it has drawn empty.
+
+### Changed
+
+- **An agent hears one sentence about a page that somebody has deleted,** also when others still
+  needed a part of it.
+- **Where many people don't fit into the corner, there's a number.** A press on it lists them.
+- **quickdraw-ui follows the pins of the threads** (`Room.follow`), so `pins.ts` is half as long.
+
+### Fixed
+
+- **An agent that wrote the whole first word of a thread began another one,** when the title was
+  only the beginning of that. So did one that wrote the address of the thread's box as its title.
+
 ## A page that is opened during a deploy (2026-12-27)
 
 No migration. It's only for an app that kept the experimental one.
@@ -9,6 +40,11 @@ No migration. It's only for an app that kept the experimental one.
 - **A page that got no scripts stayed empty** until somebody loaded it again. Now it says
   "Connecting…" until the web server answers, and then loads again by itself.
 - **A connection that hung cost 20 seconds.** It's given up after eight.
+- **While a server was built where it runs, a new page was broken until the restart,** and in that
+  browser for two more minutes. The new files lay there already, but the old server didn't know the
+  names of the new scripts, and answered with the start page. Now the experimental pages are bundled
+  after `next build` (`apps/web/package.json`), a file that isn't there is a 404 (`next.config.mjs`),
+  and a page asks for its files past the browser's cache before it loads again.
 
 ## The board's second version (2026-12-26)
 

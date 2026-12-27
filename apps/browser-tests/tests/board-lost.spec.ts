@@ -1,6 +1,9 @@
 // What gets lost between a page and the server, such as during a deploy. Nobody has to do anything about it.
 
+import { once } from "node:events";
+import { createServer } from "node:http";
 import type { Route } from "playwright/test";
+import { webUrl } from "../apps.js";
 import { drawPage, hasInTheMiddle } from "../board-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 
@@ -96,6 +99,33 @@ for (const [path, how, refuse] of [
     await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
   });
 }
+
+test("a file that the browser remembers as missing is asked for again", async ({ app, open }) => {
+  // A server in front of the web app's, because `page.route` would switch off the browser's cache
+  const files = { areKnown: false };
+  const front = createServer((request, response) => {
+    const { url = "" } = request;
+    if (!files.areKnown && url.includes("/chunks/")) {
+      response.writeHead(404, { "cache-control": "max-age=120" }).end();
+      return;
+    }
+    void fetch(webUrl() + url).then(async (answer) => {
+      const type = answer.headers.get("content-type") ?? "";
+      response.writeHead(answer.status, { "content-type": type });
+      response.end(Buffer.from(await answer.arrayBuffer()));
+    });
+  }).listen(0);
+  await once(front, "listening");
+  const at = front.address();
+  const port = at === null || typeof at === "string" ? 0 : at.port;
+  const page = await open(null, "/");
+  await page.goto(`http://localhost:${port}${app.path}/board`);
+  await expect(page.getByText("Connecting…")).toBeVisible();
+  files.areKnown = true;
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await page.goto("about:blank");
+  front.close();
+});
 
 test("a server that takes a connection and says nothing is asked again soon", async ({
   app,

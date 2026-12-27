@@ -6,6 +6,13 @@ import { expect } from "./fixtures.js";
 /** One of the bars of a board: its tools, what is about the whole board, or about the selected box. */
 const barOf = (page: Page, name: "Tools" | "Board" | "Selected"): Locator =>
   page.getByRole("toolbar", { name });
+/** Everything about the selected box. In a wide window this is there instead of its bar. */
+const editorOf = (page: Page): Locator => page.getByRole("form", { name: /^Everything about /u });
+/** What says that this is selected: the editor, or the bar, which has the words of a button and the name of the rest. */
+export const selected = (page: Page, name: string): Locator =>
+  page
+    .getByRole("form", { name: `Everything about ${name}`, exact: true })
+    .or(page.getByRole("button", { name: new RegExp(`^(?:Name|Words): ${name}$`, "u") }));
 /** The tool that draws a page. Whoever may only look has none. */
 export const pageTool = (page: Page): Locator =>
   barOf(page, "Tools").getByRole("button", { name: "Page", exact: true });
@@ -25,14 +32,13 @@ export async function drawPage(page: Page, name: string): Promise<void> {
   await page.keyboard.press("Escape");
 }
 
-/** Waits until this lies in the middle of the board: a press there selects it, and its bar says its name. */
+/** Waits until this lies in the middle of the board: a press there selects it. */
 export async function hasInTheMiddle(page: Page, name: string): Promise<void> {
-  const said = page.getByRole("button", { name: `Name: ${name}` });
   await expect(async () => {
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Whole board" }).click({ timeout: 500 });
     await pressTheMiddle(page);
-    await expect(said).toBeVisible({ timeout: 500 });
+    await expect(selected(page, name)).toBeVisible({ timeout: 500 });
   }).toPass();
   await page.keyboard.press("Escape");
 }
@@ -47,14 +53,25 @@ export async function standInARow(page: Page, ...all: readonly Locator[]): Promi
   }).toPass();
 }
 
+/** Opens the editor for what is selected, where it isn't open by itself. */
+export async function openEditor(page: Page): Promise<Locator> {
+  const editor = editorOf(page);
+  const opens = barOf(page, "Selected").getByRole("button", { name: "Everything about it" });
+  await expect(editor.or(opens)).toBeVisible();
+  if (await opens.isVisible()) await opens.click();
+  await expect(editor).toBeVisible();
+  return editor;
+}
+
 /** Presses something that is about the board or the selected box. Some of it is behind the last button of the bar. */
 export async function pressInBar(
   page: Page,
   bar: "Board" | "Selected",
   name: string,
 ): Promise<void> {
-  const button = barOf(page, bar).getByRole("button", { name, exact: true });
-  const more = barOf(page, bar).getByRole("button", { name: bar === "Board" ? "Menu" : "More" });
+  const place = bar === "Board" ? barOf(page, bar) : barOf(page, bar).or(editorOf(page));
+  const button = place.getByRole("button", { name, exact: true });
+  const more = place.getByRole("button", { name: bar === "Board" ? "Menu" : "More" });
   await expect(async () => {
     if (!(await button.isVisible())) await more.click({ timeout: 500 });
     await button.click({ timeout: 500 });

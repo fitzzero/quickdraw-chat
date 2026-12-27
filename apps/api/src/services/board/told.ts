@@ -4,8 +4,9 @@
  * told twice to make something bigger.
  */
 
-import { short, type Tree } from "@fitzzero/quickdraw-ui/bones";
+import { find, short, type Tree } from "@fitzzero/quickdraw-ui/bones";
 import type { Matter, Said } from "./matters.js";
+import { isIn, whereIs } from "./pins.js";
 
 /** Whose ears these are. */
 export interface Ear {
@@ -44,7 +45,7 @@ function pinsIn(tree: Tree, { pins }: Matter, only: readonly number[] = []): str
   const some = pins.filter(({ n }) => only.includes(n));
   return (some.length > 0 ? some : pins)
     .map(({ n, spot }) => {
-      const what = spot.gone === undefined ? `= ${short(tree, spot.on, true)}` : "is gone";
+      const what = "on" in spot ? `= ${short(tree, spot.on, true)}` : "is gone";
       return `, ${String(n)} ${what}`;
     })
     .join("");
@@ -139,9 +140,7 @@ export const boxesIn = (news: readonly News[]): string[] =>
   news.flatMap(({ matter, word }) => {
     const only = [...word.pins, ...meantIn(word.says)];
     const some = matter.pins.filter(({ n }) => only.includes(n));
-    return (some.length > 0 ? some : matter.pins).flatMap(({ spot }) =>
-      spot.gone === undefined ? [spot.on] : [],
-    );
+    return (some.length > 0 ? some : matter.pins).flatMap(({ spot }) => whereIs(spot) ?? []);
   });
 
 /** The open threads, for an agent that looks at a board. */
@@ -162,24 +161,51 @@ export function threadsIn({ tree, matters, name }: Ear): string[] {
   ];
 }
 
-/** Whether one title is in the other, and most of it. An agent may write "Ada: make this bigger". */
-function isNear(one: string, other: string): boolean {
-  const [part, whole] = one.length < other.length ? [one, other] : [other, one];
+/** A title that is only the beginning of a word is longer than this (`titleOf` in `talk.ts`). */
+const CUT = 30;
+
+/**
+ * Whether one title is in the other, and most of it. An agent may write "Ada: make this bigger", or
+ * the whole first word of a thread whose title is only the beginning of that.
+ */
+function isNear(title: string, meant: string): boolean {
+  const [beginning = "", ...rest] = title.split(/…$/u);
+  if (rest.length > 0 && beginning.length > CUT && meant.includes(beginning)) return true;
+  const [part, whole] = title.length < meant.length ? [title, meant] : [meant, title];
   return whole.includes(part) && 2 * part.length > whole.length;
 }
+
+/** The box whose address stands there for a title. A single word is a title, whatever else is called so. */
+function boxFor(tree: Tree, title: string): string | undefined {
+  try {
+    return title.includes(".") ? find(tree, title).path : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether a thread points at this box, or at one around it. */
+const isAbout = ({ pins }: Matter, box: string): boolean =>
+  pins.some(({ spot }) => {
+    const on = whereIs(spot);
+    return on !== undefined && isIn(box, on);
+  });
 
 /**
  * The thread that an agent means: the one with this title, or else the one in which it was told
  * something last. When several have that title, it's its own one, or the newest. Of its own ones,
- * nearly the same title does as well.
+ * nearly the same title does as well, or the address of what it's about: a small model reads
+ * "1 = Shop.List" beside a title, and writes that.
  */
-export function threadFor(ear: Omit<Ear, "tree">, title: string | undefined): Matter | undefined {
-  const { matters, name, known = 0 } = ear;
+export function threadFor(ear: Ear, title: string | undefined): Matter | undefined {
+  const { tree, matters, name, known = 0 } = ear;
   const mine = matters.filter(({ helper }) => helper?.page === name);
   if (title !== undefined) {
     const meant = title.toLowerCase();
     const same = [...mine, ...matters].find((one) => one.title.toLowerCase() === meant);
-    return same ?? mine.find((one) => isNear(one.title.toLowerCase(), meant));
+    const near = same ?? mine.find((one) => isNear(one.title.toLowerCase(), meant));
+    const box = near === undefined ? boxFor(tree, title) : undefined;
+    return box === undefined ? near : mine.find((one) => isAbout(one, box));
   }
   const last = ({ words }: Matter): number =>
     words.filter(({ when, by }) => when <= known && by.isAgent !== true).at(-1)?.when ?? 0;

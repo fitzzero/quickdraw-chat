@@ -106,7 +106,9 @@ const nextConfig = {
   typescript: { tsconfigPath: "tsconfig.build.json" },
   // ── quickdraw-experimental:start ──
   // The experimental app (apps/web-experimental) is static files in
-  // public/experimental. A file there comes before the rewrite.
+  // public/experimental. A file there comes before the rewrite, and one that
+  // isn't there is a 404: a page in the place of a script stays in the
+  // browser's cache.
   redirects() {
     // Each page of the lab is a folder, and asks for its files from there
     const lab = "/experimental/lab/:page([\\w-]+)*";
@@ -121,7 +123,8 @@ const nextConfig = {
     return Promise.resolve([
       page("board", "boards"),
       page("board/:id", "board"),
-      page(":path*", "index"),
+      // Without "/" in there, or one long address would hold the server for minutes
+      page(":path([^./]+)*", "index"),
     ]);
   },
   // ── quickdraw-experimental:end ──

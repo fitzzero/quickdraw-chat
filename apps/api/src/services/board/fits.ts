@@ -5,7 +5,7 @@
  * they are as wide as those of Arial here, and other fonts are a little off that.
  */
 
-import { short, type Tree } from "@fitzzero/quickdraw-ui/bones";
+import { find, short, type Tree } from "@fitzzero/quickdraw-ui/bones";
 import {
   type Laid,
   layPage,
@@ -13,6 +13,7 @@ import {
   pathOf,
   rectOf,
   type Size,
+  type States,
   type Widths,
 } from "@fitzzero/quickdraw-ui/board";
 import { bones } from "@fitzzero/quickdraw-ui/skin";
@@ -63,16 +64,16 @@ function because(laid: Laid, cell: Cell, way: 0 | 1): string {
   return `${calls(laid, cell)} is only ${size}`;
 }
 
-/** A box that sticks out. */
-interface Out {
-  /** Out of which box, and on which side. */
-  readonly of: string;
+/** Something that doesn't fit. */
+interface Misfit {
+  /** Which box is too small, and which way. */
+  readonly key: string;
   readonly by: number;
   readonly says: string;
 }
 
 /** Whether a box sticks out of the one around it, to the right or below. */
-function sticksOut(laid: Laid, cell: Cell): Out[] {
+function sticksOut(laid: Laid, cell: Cell): Misfit[] {
   const around = laid.page.cells[cell.up];
   if (around === undefined) return [];
   const [own, outer] = [rectOf(laid.part, cell.at), rectOf(laid.part, around.at)];
@@ -85,12 +86,12 @@ function sticksOut(laid: Laid, cell: Cell): Out[] {
     if (by <= LITTLE || isMeant) return [];
     const what = `${calls(laid, cell)} sticks out of ${calls(laid, around)}`;
     const says = `${what} by ${String(Math.round(by))} ${where}: ${because(laid, around, way)}`;
-    return [{ of: `${String(around.at)} ${where}`, by, says }];
+    return [{ key: `${String(around.at)} ${where}`, by, says }];
   });
 }
 
 /** Whether a box is too small for its words. */
-function tooSmall(laid: Laid, cell: Cell): string[] {
+function tooSmall(laid: Laid, cell: Cell): Misfit[] {
   const { at, box, holds, look } = cell;
   const words = laid.part.words[at] ?? "";
   if (words === "" || holds) return [];
@@ -107,16 +108,16 @@ function tooSmall(laid: Laid, cell: Cell): string[] {
     wider > LITTLE ? ([wider, "wide", 0] as const) : ([higher, "high", 1] as const);
   if (by <= LITTLE) return [];
   const what = `the words in ${calls(laid, cell)} are ${String(Math.round(by))} too ${how}`;
-  return [`${what}: ${because(laid, cell, way)}`];
+  return [{ key: `${String(at)} ${how}`, by, says: `${what}: ${because(laid, cell, way)}` }];
 }
 
 /**
  * A page as a board shows it, or undefined when that fails. The agent's lines are
  * drawn by then, so its answer has to come all the same.
  */
-function laidOut(tree: Tree, name: string): Laid | undefined {
+function laidOut(tree: Tree, name: string, states: States = new Map()): Laid | undefined {
   try {
-    return layPage(tree, name, { skin: bones, ruler });
+    return layPage(tree, name, { skin: bones, ruler, states });
   } catch (error) {
     logger.warn("A page couldn't be laid out", { page: name, error: errorMeta(error) });
     return undefined;
@@ -134,19 +135,78 @@ export function sizeOf(page: string, tree: Tree): Size {
   return { wide, high };
 }
 
-/** What doesn't fit on one page. Of what sticks out of a box, the farthest is enough. */
-function misfitsOn(tree: Tree, name: string): string[] {
-  const laid = laidOut(tree, name);
-  if (laid === undefined) return [];
-  const shown = laid.page.cells.filter(({ at }) => laid.part.isThere[at]);
-  const out = new Map<string, Out>();
-  for (const one of shown.flatMap((cell) => sticksOut(laid, cell))) {
-    if (one.by > (out.get(one.of)?.by ?? 0)) out.set(one.of, one);
+/** A page has so many looks at most, and no more than these when it has many boxes. */
+const [LOOKS, CELLS] = [24, 4000];
+
+/** The part that a box repeats, by its address, or the box itself. */
+function partAt(tree: Tree, path: string, { same }: Cell["box"]): string {
+  const part = same === undefined ? undefined : find(tree, same);
+  return part === undefined ? path : partAt(tree, part.path, part.box);
+}
+
+/** The address of a box where it's written. What is in a part that is used again stands only there. */
+function writtenAt(laid: Laid, { box, within }: Cell): string {
+  const { tree, page } = laid;
+  const outer = page.cells[within];
+  const path = outer === undefined ? page.screen : `${writtenAt(laid, outer)}.${box.name}`;
+  return partAt(tree, path, box);
+}
+
+/** What one doesn't see here because its box shows another state: the address of that box, and the state. */
+function hiddenOn(laid: Laid): (readonly [path: string, is: string])[] {
+  const { cells } = laid.page;
+  const { isThere } = laid.part;
+  return cells.flatMap(({ at, box: { onlyIn }, within }) => {
+    const outer = cells[within];
+    if (onlyIn === undefined || isThere[at] || outer === undefined || !isThere[within]) return [];
+    return [[writtenAt(laid, outer), onlyIn] as const];
+  });
+}
+
+/**
+ * A page as one sees it at first, and then with each other state of each box, while the others
+ * stay as they are at first. A box in there can have states of its own.
+ */
+function* looksAt(tree: Tree, name: string): Generator<Laid> {
+  const all: States[] = [new Map()];
+  const known = new Set<string>();
+  for (const states of all) {
+    const laid = laidOut(tree, name, states);
+    if (laid === undefined) return;
+    yield laid;
+    const most = Math.min(LOOKS, CELLS / laid.page.cells.length);
+    for (const [path, is] of hiddenOn(laid)) {
+      const look = `${path}: ${is}`;
+      if (!known.has(look) && all.length < most) all.push(new Map([...states, [path, { is }]]));
+      known.add(look);
+    }
   }
-  return [
-    ...[...out.values()].map(({ says }) => says),
-    ...shown.flatMap((cell) => tooSmall(laid, cell)),
-  ];
+}
+
+/** Which states somebody has to choose to see this. Nothing for what one sees at first. */
+function whenIn({ tree, means: { states = new Map() } }: Laid): string {
+  const chosen = [...states].map(([path, { is = "" }]) => `${short(tree, path)} is "${is}"`);
+  return chosen.length === 0 ? "" : `when ${chosen.join(" and ")}, `;
+}
+
+/**
+ * What doesn't fit on one page. Of what sticks out of a box, the farthest is enough. In another
+ * state, that has to be farther than before.
+ */
+function misfitsOn(tree: Tree, name: string): string[] {
+  const told = new Map<string, number>();
+  return [...looksAt(tree, name)].flatMap((laid) => {
+    const shown = laid.page.cells.filter(({ at }) => laid.part.isThere[at]);
+    const found = new Map<string, Misfit>();
+    const all = [
+      ...shown.flatMap((cell) => sticksOut(laid, cell)),
+      ...shown.flatMap((cell) => tooSmall(laid, cell)),
+    ];
+    for (const one of all) if (one.by > (found.get(one.key)?.by ?? 0)) found.set(one.key, one);
+    const news = [...found.values()].filter(({ key, by }) => by > (told.get(key) ?? 0) + LITTLE);
+    for (const { key, by } of news) told.set(key, by);
+    return news.map(({ says }) => `${whenIn(laid)}${says}`);
+  });
 }
 
 /** So much of it is told at most. */

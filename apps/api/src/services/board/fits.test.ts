@@ -1,7 +1,7 @@
 // What an agent hears about a page that it can't see.
 
 import { readText, type Tree } from "@fitzzero/quickdraw-ui/bones";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { misfits, sizeOf } from "./fits.js";
 
 const EMPTY: Tree = { boxes: [], arrows: [] };
@@ -62,11 +62,9 @@ it.each([
     [],
   ],
   [
-    "nothing about what lies on top, or in another state",
-    `  List: 60 high
-    Empty: text "Nothing here yet, and that is all there is to say about it", 20 high, only in empty
-    Row: 40 high
-  Menu: over Home, 300 x 200, right
+    "nothing about what lies on top",
+    `  Row: 40 high
+  Menu: over Home, 60 x 20, right
     Item: 40 high`,
     [],
   ],
@@ -78,6 +76,82 @@ it.each([
   ["nothing about accents, which take no room", '  Save: button "éééééééééé", 110 wide', []],
 ])("tells %s", (_what, boxes, says) => {
   expect(misfits(EMPTY, drawn(boxes))).toEqual(says);
+});
+
+describe("a box that can look another way", () => {
+  it.each([
+    [
+      "what doesn't fit in another state, with its name",
+      `  List: 200 high
+    Row: 60 high, only in filled
+    Hint: button "Plant the first one", 60 wide, only in empty
+    Note: 300 high, only in no connection`,
+      [
+        'when List is "empty", the words in Hint are 91 too wide: Hint is only 60 wide',
+        'when List is "no connection", Note sticks out of List by 114 below: List is only 200 high',
+      ],
+    ],
+    [
+      "once what doesn't fit in any of them",
+      `  Save: button "Save all of the changes", 60 wide
+  List
+    Row: 60 high, only in filled
+    Hint: text "Nothing here yet", only in empty`,
+      ["the words in Save are 130 too wide: Save is only 60 wide"],
+    ],
+    [
+      "that something sticks out even farther in another state, but not that it does so less",
+      `  List: 100 high
+    Row: 120 high, only in filled
+    Hint: 150 high, only in empty
+    Wait: 110 high, only in loading`,
+      [
+        "Row sticks out of List by 34 below: List is only 100 high",
+        'when List is "empty", Hint sticks out of List by 64 below: List is only 100 high',
+      ],
+    ],
+    [
+      "what is in a state of a box that is only there in another one",
+      `  List: 200 high
+    Row: 60 high, only in filled
+    Hint: 100 high, only in empty
+      Short: 20 high, only in closed
+      Long: 120 high, only in open`,
+      [
+        'when List is "empty" and Hint is "open", Long sticks out of Hint by 34 below: Hint is only 100 high',
+      ],
+    ],
+  ])("tells %s", (_what, boxes, says) => {
+    expect(misfits(EMPTY, drawn(boxes))).toEqual(says);
+  });
+
+  it("is looked at on every page that shows it, by the address where it's drawn", () => {
+    const list = `  List: 200 high
+    Row: 60 high, only in filled
+    Hint: 190 high, only in empty`;
+    const { tree, wrong } = readText(
+      `Home: screen, 390 x 844\n${list}\nSide: screen, 390 x 844\n  Again: same as Home.List, 100 high`,
+    );
+    expect(wrong).toEqual([]);
+    expect(misfits(EMPTY, tree)).toEqual([
+      'when List is "empty", Hint sticks out of List by 4 below: List is only 200 high',
+      'when List is "empty", Again.Hint sticks out of Again by 104 below: Again is only 100 high',
+    ]);
+  });
+
+  it("doesn't cost more than so many looks, however many states somebody draws", () => {
+    const lastOf = (count: number): string[] => {
+      const states = Array.from({ length: count }, (_, k) => {
+        const high = k === count - 1 ? 150 : 50;
+        return `    Box ${String(k)}: ${String(high)} high, only in state ${String(k)}`;
+      });
+      return misfits(EMPTY, drawn(`  List: 100 high\n${states.join("\n")}`));
+    };
+    expect(lastOf(20)).toEqual([
+      'when List is "state 19", Box 19 sticks out of List by 64 below: List is only 100 high',
+    ]);
+    expect(lastOf(40)).toEqual([]);
+  });
 });
 
 it("looks only at the pages that have changed, and tells what is new first", () => {

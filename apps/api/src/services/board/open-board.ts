@@ -241,7 +241,7 @@ export class OpenBoard {
     const { stroke, isTaken, wrong } = this.room.take(sent, who, Date.now());
     if (stroke !== undefined && stroke.n > before) {
       strokes.push(this.id, stroke);
-      for (const kept of this.room.since(before)) this.talk.follow(kept);
+      this.talk.follow(before);
       this.used = Date.now();
       if (who.isAgent !== true) this.listeners.rests(stroke.page);
       this.soon();

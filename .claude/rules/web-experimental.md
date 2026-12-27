@@ -18,9 +18,11 @@ standard one in `apps/web`. Both have the same server, session and live data.
 - **No React, no Next.js, no Material UI.** quickdraw-core comes from
   `@fitzzero/quickdraw-core/client/core`. Its `/client` entry brings React
   along, and then `scripts/build.ts` refuses.
-- **It has no server of its own.** The standard app's build runs `bundle`
-  here first, which puts plain files into `apps/web/public/experimental/`.
-  Next.js serves them under `/experimental` (`apps/web/next.config.mjs`).
+- **It has no server of its own.** The standard app's build ends with `bundle`
+  here, which puts plain files into `apps/web/public/experimental/`. Next.js
+  serves them under `/experimental` (`apps/web/next.config.mjs`). Bundling comes
+  last, because a server that is built where it runs serves the new files at once,
+  and only knows their names after its restart.
 - **Both apps have the same addresses,** this one with `/experimental` in
   front, and the switch in each relies on it. A page that is only here has to
   lead back to `/`.
@@ -43,8 +45,9 @@ standard one in `apps/web`. Both have the same server, session and live data.
   `sessionStorage` under `returnTo` and go to `/auth/login`.
 - **A page that is opened during a deploy gets well by itself.** Without its scripts nothing
   on it would run. So it asks for itself every two seconds, stays as it is until the web server
-  answers, and then loads again (`scripts/build.ts`). And a server that takes a connection and
-  says nothing is asked again after eight seconds (`src/app.ts`).
+  answers, asks for its files past the browser's cache, and then loads again
+  (`scripts/build.ts`). And a server that takes a connection and says nothing is asked again
+  after eight seconds (`src/app.ts`).
 
 ## quickdraw-ui
 
@@ -82,7 +85,8 @@ A board is a drawing that people and agents change together. Its pages are in
   There, buttons and links look like its own, `board.css` can't reach them, and `find`
   doesn't see them. So their style is in `board.html` beside them, by ids and not by classes,
   because the board has classes of its own in the same place. With more people there's less
-  room, so the words go first, and then "Agents".
+  room, so the words go first, and then "Agents". The editor of whatever is selected stands
+  below them.
 - **What this page has besides is ordinary HTML:** a few words and a way back where there's no
   board, and the cards of those who knock. Those lie over no thread, no question at the corner,
   and no button of an open dialog.
@@ -161,6 +165,10 @@ A board is a drawing that people and agents change together. Its pages are in
   once, because whoever presses Enter is done. Agents don't wake each other. While one
   waits, nothing asks the database and nothing ticks. As long as it has only looked at a
   board it doesn't wait there: it's its turn, and people wait for it.
+- **Which state of a box somebody looks at is their own view,** such as an empty list. The
+  server never hears of it, and an agent reads all of them in the text (`only in empty`).
+  Which one people see at first, only quickdraw-ui says, and it tells the agents, too
+  (`BOARD_PAGE`). A second rule about that here would soon be a wrong one.
 - **A page says when its hand lets go,** with the next hand or with a stroke.
   Otherwise the agents wait half a minute longer.
 - **What stands at the end of another answer, `wait` tells again,** because an agent
@@ -179,7 +187,8 @@ A board is a drawing that people and agents change together. Its pages are in
 - **An agent hears a word once** (`told.ts`), in front of its next answer, whichever that is.
   Its mark says what it has heard, so a word whose answer got lost is told again. What it
   says first after that stands in the same thread, whatever title it gives. Once it has drawn,
-  only nearly the same title does that, since a finding of its own has a thread of its own.
+  only nearly the same title does that, or the address of a box that the thread is about, since a
+  finding of its own has a thread of its own.
 - **As long as a person is there, whatever an agent does ends with "wait again".** Without
   that, a small model left after its first answer, and nobody heard the next word.
 - **A deploy takes a few seconds, and nobody has to do anything about it.** A word that
@@ -187,14 +196,16 @@ A board is a drawing that people and agents change together. Its pages are in
   ask again. After half a minute, the page says that the word hasn't arrived. A stroke of an
   agent never goes twice by itself, because the first one may have arrived.
 - **A thread points at boxes with numbers that never change** (`pins.ts`). The server counts
-  them, and a pin follows its box through every stroke. A pin whose box is deleted has no
-  address, until somebody takes that back. An agent writes `[Home.Menu]` where people read
+  them, and quickdraw-ui follows a pin's box through every stroke (`Room.follow`). A pin whose
+  box is deleted has no address, until somebody takes that back. An agent writes `[Home.Menu]` where people read
   `[1]`.
 - **An agent's question is a word with `asks`,** and the next word of a person in that thread
   is the answer. An agent has one open there at a time. When its person answers in the chat,
   it brings that to the board (`answer`), in their words.
 - **`fits.ts` tells an agent what it can't see:** what sticks out, and words that
-  don't fit. quickdraw-ui does the layout, with the widths of one font.
+  don't fit. quickdraw-ui does the layout, with the widths of one font. It looks at a page as
+  one sees it at first, and then at each other state of each box. And `states.ts` says when the
+  rows are still there in a list that is empty.
 - **An agent says in words where pages stand, never in pixels** (`rows.ts`), and
   quickdraw-ui knows the words. One `change` can draw pages and line them up: both are one
   stroke, and one undo takes back both. The places are those on the board as it lies now,

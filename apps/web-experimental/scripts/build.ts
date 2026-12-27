@@ -45,8 +45,9 @@ function whichUi(): { readonly linked: boolean; readonly name: string } {
 /**
  * The way back to this app, for the lab: its pages are quickdraw-ui's own and
  * know no app. In a page's header it looks like the lab's buttons (`switch`).
+ * One page holds two others, and theirs leads out of all of them.
  */
-const wayBack = `<a class="switch icon" href="/experimental" aria-label="Back to the app"
+const wayBack = `<a class="switch icon" href="/experimental" target="_top" aria-label="Back to the app"
   style="display: grid; place-items: center; width: 44px; height: 44px; color: inherit"><span
   ><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentcolor"
   stroke-width="1.8" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /></svg
@@ -54,29 +55,54 @@ const wayBack = `<a class="switch icon" href="/experimental" aria-label="Back to
 
 function withWayBack(html: string): string {
   if (html.includes("<header>")) return html.replace("<header>", `$&${wayBack}`);
-  // A page that fills the screen has its title in the corner, so there it's a tab at the edge
-  const tab = `<nav style="position: fixed; z-index: 9; top: calc(50% - 23px); left: 0;
-  border: 1px solid; border-left: 0; border-radius: 0 12px 12px 0;
-  background: canvas; color: canvastext; opacity: 0.8">${wayBack}</nav>`;
-  return html.replace("<body>", `$&${tab}`);
+  const at = (style: string): string =>
+    html.replace("<body>", `$&<nav id="back" style="${style}">${wayBack}</nav>`);
+  // The page of the looks stands in a column with its switch, so there it's one more line. A look can
+  // be dark by day, and what lies between a dialog and the page goes on over this line
+  if (html.includes('<nav id="looks"')) {
+    const style = `#back a { mix-blend-mode: difference }
+      body:has(#app dialog[open]) #back { background: var(--shade) }`;
+    return at("padding: 0 4px; color: #fff").replace("</style>", `${style}$&`);
+  }
+  const sign =
+    "position: fixed; z-index: 9; border: 1px solid; background: canvas; color: canvastext";
+  // On a board, the upper left corner is the app's
+  if (html.includes('<div id="board"')) {
+    const edge = "clamp(8px, 1vw, 14px)";
+    return at(`${sign}; top: ${edge}; left: ${edge}; border-radius: 14px`);
+  }
+  // Any other page that fills the screen has its title there, so it's a tab at the edge
+  return at(
+    `${sign}; top: calc(50% - 23px); left: 0; border-left: 0; border-radius: 0 12px 12px 0; opacity: 0.8`,
+  );
 }
 
 /**
- * During a deploy the web server is away for a moment. A page that came right before that gets no
- * script any more, so nothing on it would ever run. It stays as it is until the server answers, and
- * then it loads again. A reload any sooner would put an error page in its place, for good.
+ * During a deploy the web server is away for a moment, and just before that it doesn't know the new
+ * files yet. A page that comes then lacks a script, so nothing on it would ever run. It stays as it
+ * is until the server answers, and then it loads again. A reload any sooner would put an error page
+ * in its place, for good. The browser may have kept a wrong answer for a file, so the page first
+ * asks for all of them again, past the browser's cache.
  */
 const comeAgain = `<script>
       let isWaiting = false;
       async function comeAgain() {
         if (isWaiting) return;
         isWaiting = true;
+        const get = async (address) => {
+          const signal = AbortSignal.timeout(8000);
+          const answer = await fetch(address, { cache: "reload", signal });
+          await answer.blob();
+          return answer.ok;
+        };
         let isBack = false;
         while (!isBack) {
           await new Promise((go) => setTimeout(go, 2000));
-          const options = { cache: "no-store", signal: AbortSignal.timeout(8000) };
-          isBack = await fetch(location.href, options).then(({ ok }) => ok, () => false);
+          isBack = await get(location.href).catch(() => false);
         }
+        const files = performance.getEntriesByType("resource").map(({ name }) => name);
+        const ours = files.filter((name) => name.startsWith(location.origin));
+        await Promise.allSettled(ours.map(get));
         location.reload();
       }
     </script>`;

@@ -225,6 +225,25 @@ describe("two at one board", () => {
     }
   });
 
+  it("see the thin lines that the other one's draft has clicked into, and a hand without any", async () => {
+    const { id, ada, ben } = await shop();
+    const [one, other] = [await open(id, ada, "ada's"), await open(id, ben, "ben's")];
+    await agreed(one, other);
+    // A page that was opened before there were lines sends none. The last one takes them away again
+    const plain = { does: "draws", draft: [406, 0, 390, 844] } as const;
+    const lined = { ...plain, lines: [[390, 422, 406, 422, "16"]] } as const;
+    for (const hand of [plain, lined, plain]) {
+      one.page.wire.hand(hand);
+      await vi.waitFor(() => {
+        expect(other.page.hands.get("ada's")).toEqual({
+          by: { id: ada, name: "Ada" },
+          page: "ada's",
+          ...hand,
+        });
+      });
+    }
+  });
+
   it("can't take away what the other one types in, until the hand is gone", async () => {
     const { ben, pageA, pageB } = await together(inHome("Title"));
     pageB.page.wire.hand({ box: "Home.Title", does: "types", words: "Cha" });

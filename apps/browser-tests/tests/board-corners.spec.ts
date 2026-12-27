@@ -1,8 +1,8 @@
 // What stands around a drawing: our own things in the board's corners, and whoever knocks. Nothing
-// of that lies over anything else.
+// of that lies over anything else, and all of it is in the ink that somebody has chosen.
 
-import { standInARow } from "../board-steps.js";
-import { expect, test } from "../fixtures.js";
+import { drawPage, openEditor, pressTheMiddle, standInARow } from "../board-steps.js";
+import { addressOf, expect, test } from "../fixtures.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app has boards");
 
@@ -32,9 +32,9 @@ test("the title and Share stand in the corners, beside whoever is there", async 
   for (const who of ["user", "moderator"] as const) await open(who, `/board/${board}`);
   await expect(here.getByRole("button")).toHaveCount(2);
   await standInARow(page, ...corners, here, share, agents, threads);
-  // with two more, a phone has no room for "Agents", and a desk none for the words
+  // with two more, a phone has a number for them and no room for "Agents", and a desk none for the words
   for (const id of [demo.userId, demo.adminId]) await api.agentOf(id)("board_wait", { board });
-  await expect(here.getByRole("button")).toHaveCount(4);
+  await expect(here.getByRole("button")).toHaveCount(isMobile ? 3 : 4);
   await standInARow(page, ...corners, here, share, threads);
   await expect(agents).toBeVisible({ visible: !isMobile });
 });
@@ -57,6 +57,32 @@ test("Agents has a word only where the board has one for its threads", async ({
   ] as const) {
     await page.setViewportSize({ width, height: 800 });
     for (const word of words) await expect(word).toBeVisible({ visible });
+  }
+});
+
+test("the editor of a box stands below both corners, in every window", async ({
+  isMobile,
+  open,
+  rows,
+}) => {
+  const title = "Plants, an app for people who forget to water them";
+  const page = await open("admin", `/board/${await rows.board(title, {})}`);
+  const heading = page.getByRole("heading", { name: title });
+  const share = page.getByRole("button", { name: "Share" });
+  const agents = page.getByRole("button", { name: "Agents" });
+  await expect(heading).toBeVisible();
+  await drawPage(page, "Home");
+  for (const width of isMobile ? [390] : [1440, 1100, 960, 700]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.getByRole("button", { name: "Whole board" }).click();
+    await pressTheMiddle(page);
+    const editor = await openEditor(page);
+    const top = (await editor.boundingBox())?.y;
+    for (const one of [heading, share, agents]) {
+      const { y, height } = (await one.boundingBox()) ?? { y: Number.NaN, height: 0 };
+      expect(top).toBeGreaterThan(y + height);
+    }
+    await page.keyboard.press("Escape");
   }
 });
 
@@ -121,6 +147,36 @@ test("whoever may only look has a title that isn't there to press", async ({ ope
   await title.hover();
   await expect(title).toHaveCSS("cursor", "default");
   await expect(title).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+});
+
+test("the ink that somebody chooses at a board stays on their device, and the list has it too", async ({
+  app,
+  open,
+  rows,
+}) => {
+  const board = `/board/${await rows.board("Shop", {})}`;
+  const page = await open("admin", "/board");
+  /** A spot at the edge of the list, where nothing but the ground is. */
+  const ground = async (): Promise<string> => {
+    await page.goto(addressOf(app, "/board"));
+    await expect(page.getByRole("link", { name: "Shop" })).toBeVisible();
+    const spot = await page.screenshot({ clip: { x: 1, y: 400, width: 3, height: 3 } });
+    return spot.toString("base64");
+  };
+  /** In the menu of the board, which opens with the ink that was chosen last. */
+  const chooses = async (name: string, before: string): Promise<void> => {
+    await page.goto(addressOf(app, board));
+    await page.getByRole("button", { name: "Menu" }).click();
+    const inks = page.getByRole("group", { name: "Ink" });
+    await expect(inks.getByRole("button", { name: before, pressed: true })).toBeVisible();
+    await inks.getByRole("button", { name }).click();
+    await expect(inks.getByRole("button", { name, pressed: true })).toBeVisible();
+  };
+  const usual = await ground();
+  await chooses("violet", "bone");
+  expect(await ground()).not.toBe(usual);
+  await chooses("bone", "violet");
+  expect(await ground()).toBe(usual);
 });
 
 test("on paper there's only the board", async ({ open, rows }) => {

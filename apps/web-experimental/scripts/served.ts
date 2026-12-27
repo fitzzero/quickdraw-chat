@@ -2,8 +2,8 @@
 // that they import: `bun run served http://localhost:3000 http://localhost:4000`. The
 // second address is the API's that the pages have to call.
 //
-// CI asks the web image with it. The pages share files, and where one of them is missing,
-// the standard app answers with a page. So nothing would fail before somebody opens it.
+// CI asks the web image with it. The pages share files, and nothing would fail for want of
+// one of them before somebody opens a page.
 import { argv } from "node:process";
 
 const [web = "http://localhost:3000", api = "http://localhost:4000"] = argv.slice(2);
@@ -29,6 +29,17 @@ async function follow(address: string, scripts: Map<string, string>): Promise<vo
   const imports = [...text.matchAll(/(?:from|import)\s*\(?\s*"(\.[^"]+)"/g)];
   await Promise.all(imports.map(([, file = ""]) => follow(new URL(file, address).href, scripts)));
 }
+
+// A page in its place would be a script that doesn't run, and the browser would keep it
+const missing = `${web}/experimental/chunks/none.js`;
+const { status } = await fetch(missing);
+if (status !== 404) throw new Error(`${missing} isn't there, and it answers ${status}`);
+
+// For as long as the server compares an address with its patterns, nobody else gets an answer
+const long = `${web}/experimental${"/a".repeat(30)}.`;
+await fetch(long, { signal: AbortSignal.timeout(1000) }).catch(() => {
+  throw new Error(`${long} isn't answered within a second`);
+});
 
 for (const [page, script] of Object.entries(PAGES)) {
   const address = `${web}/experimental${page}`;

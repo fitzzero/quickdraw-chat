@@ -14,7 +14,8 @@ import {
 } from "@fitzzero/quickdraw-ui/board";
 import { misfits } from "./fits.js";
 import { liesFor } from "./rows.js";
-import { answerOf, type Scene, takenBack, wrongIn } from "./words.js";
+import { rowsLeftIn } from "./states.js";
+import { answerOf, drawnIn, type Scene, takenBack, wrongIn } from "./words.js";
 
 /** An agent with its pen at a board. */
 export interface Pen {
@@ -59,12 +60,12 @@ export function drawLines(
   // Without a stroke, what is on the board was like that before, or nothing of it was taken
   const isRefused = mine === undefined && not.length > 0;
   return (scene) =>
-    answerOf(
-      scene,
-      [...(mine?.did.map(({ says }) => says) ?? []), ...(isRefused ? [] : board.did)],
-      [...wrongIn([...wrong, ...board.wrong]), ...not],
-      misfits(tree, room.tree),
-    );
+    answerOf(scene, {
+      did: [...(mine === undefined ? [] : drawnIn(mine)), ...(isRefused ? [] : board.did)],
+      wrong: [...wrongIn([...wrong, ...board.wrong]), ...not],
+      left: rowsLeftIn(tree, room.tree),
+      misfits: misfits(tree, room.tree),
+    });
 }
 
 /** Takes back an agent's last stroke that still stands, as a hand does with undo. */

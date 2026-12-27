@@ -72,9 +72,13 @@ function mostOf(did: readonly string[]): string[] {
   return [...did.slice(0, MOST_TOLD), ...(rest > 0 ? [`and ${String(rest)} more changes`] : [])];
 }
 
+/** What a stroke has drawn, each thing in a sentence. Many steps can be one, such as a page that is gone. */
+export const drawnIn = ({ did, says }: Kept): readonly string[] =>
+  says ?? did.map((step) => step.says);
+
 /** What somebody has done in one go, in a line. */
 function told(kept: Kept, scene: Scene): string {
-  const all = [...mostOf(kept.did.map(({ says }) => says)), ...remarksIn(kept, scene)];
+  const all = [...mostOf(drawnIn(kept)), ...remarksIn(kept, scene)];
   return `${kept.stroke.by.name}: ${all.join("; ")}`;
 }
 
@@ -169,16 +173,21 @@ export function wrongIn(wrong: readonly Wrong[]): string[] {
     });
 }
 
-/** What came of an agent's lines. */
-export function answerOf(
-  scene: Scene,
-  did: readonly string[],
-  wrong: readonly string[],
-  misfits: readonly string[],
-): string {
+/** What came of an agent's lines, and what it can't see in them by itself. */
+interface Came {
+  readonly did: readonly string[];
+  readonly wrong: readonly string[];
+  /** Rows that stay where a list is empty. */
+  readonly left: readonly string[];
+  readonly misfits: readonly string[];
+}
+
+/** The answer to an agent's lines. */
+export function answerOf(scene: Scene, { did, wrong, left, misfits }: Came): string {
   return [
     ...(did.length === 0 ? ["Nothing was done."] : part("Done:", did)),
     ...part("Not done:", wrong),
+    ...left,
     ...part("Doesn't fit:", misfits),
     ...part("Since you looked last:", newsIn(scene)),
   ].join("\n");

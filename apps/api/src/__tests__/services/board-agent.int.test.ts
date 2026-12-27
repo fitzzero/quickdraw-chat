@@ -744,6 +744,44 @@ describe("an agent at a board", () => {
     );
   });
 
+  it("hears what it can't see in its lines, also in a state that nobody looks at", async () => {
+    const { id, ada } = await shop();
+    const tool = agentOf(ada);
+    await tool("board_change", { board: id, lines: HOME });
+    const lines = "add Home.List: 80 high\n  Plant: row, many\n  Hint: 90 high, only in empty";
+    expect(await tool("board_change", { board: id, lines })).toBe(
+      [
+        "Done:",
+        "  new List: 80 high, with 2 boxes in it, in Home, first",
+        `Plant is still there when List is "empty". If it shouldn't be: set Plant: only in filled`,
+        "Doesn't fit:",
+        '  when List is "empty", Hint sticks out of List by 70 below: List is only 80 high',
+      ].join("\n"),
+    );
+  });
+
+  it("hears one sentence about a page that is gone, although another one needed a part of it", async () => {
+    const { id, ada, ben } = await shop();
+    const tool = agentOf(ada);
+    const menus = "add Home.Menu: 60 high\nadd Cart: screen, 390 x 844\n  Menu: same as Home.Menu";
+    await tool("board_change", { board: id, lines: `${HOME}\n${menus}` });
+    const page = await pageAt(id, ben, "ben's");
+    // what a hand does that deletes the page: its part goes to whoever repeats that
+    page.draw([
+      { do: "rename", box: "Home.Menu", name: "Menu 2" },
+      { do: "move", box: "Home.Menu 2", into: "Cart", place: { after: "Cart.Menu" } },
+      { do: "remove", box: "Cart.Menu" },
+      { do: "rename", box: "Cart.Menu 2", name: "Menu" },
+      { do: "remove", box: "Home" },
+    ]);
+    await vi.waitFor(() => {
+      expect(page.isDone).toBe(true);
+    });
+    expect(await tool("board_change", { board: id, lines: "add Cart.Foot" })).toContain(
+      'Since you looked last:\n  Ben: Home is gone, and its Menu stands on "Cart" now',
+    );
+  });
+
   it("brings onto the board what its person has answered in the chat", async () => {
     const { id, ada, ben } = await shop();
     const [page, tool] = [await pageAt(id, ben, "ben's"), agentOf(ada)];
