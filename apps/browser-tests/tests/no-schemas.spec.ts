@@ -42,9 +42,6 @@ test("no page loads zod or a contract schema", async ({
   rows,
   // ── quickdraw-experimental:end ──
 }) => {
-  const session = await api.sessionFor(demo.adminId);
-  await context.addCookies([{ name: "session", value: session, domain: "localhost", path: "/" }]);
-
   const page = await context.newPage();
   const errors: string[] = [];
   page.on("pageerror", (error) => {
@@ -52,9 +49,19 @@ test("no page loads zod or a contract schema", async ({
   });
 
   const watched = watchScripts(page);
-  const routes: Array<readonly [string, (current: Page) => Locator]> = [
+  const publicRoutes: Array<readonly [string, (current: Page) => Locator]> = [
     ["/", (current) => main(current)],
     ["/auth/login", (current) => current.getByRole("button", { name: "Continue as demo user" })],
+  ];
+  for (const [route, ready] of publicRoutes) {
+    await page.goto(addressOf(app, route));
+    await expect(ready(page)).toBeVisible();
+  }
+
+  const session = await api.sessionFor(demo.adminId);
+  await context.addCookies([{ name: "session", value: session, domain: "localhost", path: "/" }]);
+
+  const signedInRoutes: Array<readonly [string, (current: Page) => Locator]> = [
     ["/chats", (current) => main(current).getByRole("heading", { name: "Your Chats" })],
     [
       `/chats/${demo.chatId}`,
@@ -67,7 +74,7 @@ test("no page loads zod or a contract schema", async ({
           ["/admin", (current: Page) => main(current).getByRole("heading", { name: "Admin" })],
           [
             "/admin/userService",
-            (current: Page) => current.getByRole("cell", { name: "Demo User" }),
+            (current: Page) => current.getByRole("row", { name: "user@demo.local" }),
           ],
         ] as const)
       : []),
@@ -88,13 +95,13 @@ test("no page loads zod or a contract schema", async ({
     // ── quickdraw-experimental:end ──
   ];
 
-  for (const [route, ready] of routes) {
+  for (const [route, ready] of signedInRoutes) {
     await page.goto(addressOf(app, route));
     await expect(ready(page)).toBeVisible();
     if (route === "/admin/userService") {
       // Exercises UserServiceAccessEditor in the admin details sidebar
-      await page.getByRole("row", { name: /Demo User/u }).click();
-      await expect(page.getByRole("button", { name: "Grant All Admin" })).toBeVisible();
+      await page.getByRole("row", { name: "user@demo.local" }).click();
+      await expect(page.getByRole("button", { name: "Grant All" })).toBeVisible();
     }
   }
 

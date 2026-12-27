@@ -1,5 +1,22 @@
 # Changelog
 
+## Contracts in the browser without their schemas (2026-12-27)
+
+No migration. A fork brings over `packages/shared/package.json`, `packages/shared/tsup.config.ts`,
+`packages/shared/src/zod-browser.ts`, `packages/shared/src/types/access.ts`, `knip.json` and
+`apps/web/src/components/admin/UserServiceAccessEditor.tsx`.
+
+### Changed
+
+- **`@project/shared` builds a `"browser"` bundle alongside its server one.** In `dist/browser/`, a
+  small stand-in takes the place of `zod` while the contracts are assembled, so Next.js, esbuild and
+  Storybook load no schema in the browser while the types, projections, collections, watches and admin
+  descriptors stay those of the single contract source. Server, MCP, integration tests and
+  `docs:generate` continue reading the real schemas.
+- **Browser checks use plain guards, and stand-ins refuse `.parse` / `.safeParse`.** Asking a browser
+  stand-in to validate throws an error instead of silently accepting anything; `isAccessLevel` checks
+  stored grants in `UserServiceAccessEditor`.
+
 ## Who's in a chat, on the experimental app's own page (2026-12-27)
 
 No migration. It's only for an app that kept the experimental one.
