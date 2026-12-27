@@ -1,5 +1,24 @@
 # Changelog
 
+## One tries a page that one has drawn (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **"Try" at a board, and a press on a page:** it fills the window and works like an app. A press
+  follows its arrow, to another page or to a dialog, and nothing of that changes the drawing. What
+  others draw meanwhile is there at once. Escape, the small button at the edge and the back button
+  of a phone lead back to the board. Whoever may only look can try a page, too.
+- **A board reads what chats and agents write anyway,** such as `→`, curly quotes, `height 64`,
+  `delete` and `swap A and B`.
+
+### Fixed
+
+- **A look that somebody chooses while the next page is still on its way** is on that page, too.
+- **A page that is too old for the server** says so and offers to load again, when loading again
+  once by itself didn't help. It said that it was connecting, for good.
+
 ## The same pages in two looks (2026-12-27)
 
 No migration. It's only for an app that kept the experimental one.

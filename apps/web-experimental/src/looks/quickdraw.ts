@@ -57,6 +57,7 @@ const frame: Own<typeof Frame>["glass"] = {
   "Frame.Sidebar.User.Me.Called.Email": soft,
   "Frame.Sidebar.User.Wait": soft,
   "Frame.Sidebar.User.Slow": soft,
+  "Frame.Sidebar.User.Old": soft,
   "Frame.Page.Bar": bar,
   "Frame.Page.Bar.Where.Here": quiet,
   "Frame.Page.Bar.Looks": { line: 1, fill: 0x0c0d17b3, edge: faint },

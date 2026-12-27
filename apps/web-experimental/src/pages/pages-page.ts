@@ -60,6 +60,12 @@ function show<S extends object>(screen: Screen<S>, own: PageLook, { puts, at }: 
     playing.show(screen, { skin, at: at ?? "start" });
   }
 }
+/** The look that is chosen by the time its file is there. */
+async function chosenLook(): Promise<Puts> {
+  const now = look;
+  const puts = await now;
+  return now === look ? puts : chosenLook();
+}
 /** Puts another look on the page that is there, and on each one after it. */
 async function wear(chosen: LookName): Promise<void> {
   worn = chosen;
@@ -106,9 +112,14 @@ const router = new Router<Place>({
   load: async (address) => {
     const path = pathOf(address);
     const next = pageAt(path, ADDRESSES);
-    const both = await Promise.all([opened.get(path) ?? open(next), look]).catch(whenMissing);
+    const come = async () => {
+      const draw = await (opened.get(path) ?? open(next));
+      // Only now, because somebody can choose another look while the page is on its way
+      return { draw, puts: await chosenLook() };
+    };
+    const both = await come().catch(whenMissing);
     if (both === undefined) return undefined;
-    const [draw, puts] = both;
+    const { draw, puts } = both;
     opened.set(path, draw);
     return {
       title: next.title,

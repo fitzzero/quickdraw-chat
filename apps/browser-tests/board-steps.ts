@@ -46,6 +46,12 @@ export async function drawPage(page: Page, name: string): Promise<void> {
   await page.keyboard.press("Escape");
 }
 
+/** Tries the page in the middle of the board. */
+export async function tryTheMiddle(page: Page): Promise<void> {
+  await barOf(page, "Tools").getByRole("button", { name: "Try", exact: true }).click();
+  await pressTheMiddle(page);
+}
+
 /** Waits until this lies in the middle of the board: a press there selects it. */
 export async function hasInTheMiddle(page: Page, name: string): Promise<void> {
   await expect(async () => {

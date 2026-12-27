@@ -9,7 +9,7 @@ import {
 } from "@fitzzero/quickdraw-core/client/core";
 import { chatContract, userContract } from "@project/shared";
 import type { LookName } from "../looks/kept";
-import { sessionOf } from "../session";
+import { type Session, sessionOf } from "../session";
 
 export interface Chat {
   readonly id: string;
@@ -29,7 +29,11 @@ export interface Around {
   /** Where somebody is, as the standard app calls that address. */
   readonly path: string;
   readonly isPhone: boolean;
-  readonly who: "connecting" | "nobody" | Person;
+  /**
+   * "too old": the server was updated, and this page is from before. It has loaded again by itself
+   * already (quickdraw-core does that once), and that didn't help.
+   */
+  readonly who: "connecting" | "nobody" | "too old" | Person;
   readonly chats: "loading" | "failed" | readonly Chat[];
   /** It has taken so long that somebody wonders. */
   readonly isSlow: boolean;
@@ -123,16 +127,18 @@ export class Frame {
       this.held?.chats.release();
       this.held = userId === undefined ? undefined : this.hold(userId);
     }
-    const isAdmin = Object.values(state.serviceAccess ?? {}).includes("Admin");
-    const who = session.is === "signed out" ? "nobody" : this.person(isAdmin);
+    const who = this.who(session.is);
     this.wait(who === "connecting");
     this.set({ who, chats: this.chats(), isLost: state.reconnecting });
   };
 
-  private person(isAdmin: boolean): Around["who"] {
+  private who(is: Session["is"]): Around["who"] {
+    if (is === "signed out") return "nobody";
+    if (is === "failed") return "too old";
     const user = this.held?.user.current().data;
     if (user === undefined) return "connecting";
     const { id, name, email = "" } = user;
+    const isAdmin = Object.values(this.connection.getState().serviceAccess ?? {}).includes("Admin");
     return { id, name: name ?? "User", email, isGuest: isGuest(user), isAdmin };
   }
 

@@ -38,7 +38,7 @@ const isPlain = ({ button, metaKey, ctrlKey, shiftKey, altKey }: MouseEvent): bo
 export class Router<Place> {
   private readonly places = new Places<Place>();
   /** The entry in the history whose page is there. */
-  private shown: number | undefined;
+  private shown: string | undefined;
   /** Counts where somebody wanted to go. Only the last one counts. */
   private wanted = 0;
 

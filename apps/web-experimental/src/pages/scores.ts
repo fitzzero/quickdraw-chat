@@ -4,6 +4,13 @@ import { GLOBAL_WORLD_ID, type HighScoreEntry, gameContract } from "@project/sha
 import { type Answer, type Watching, watchQuery } from "../watched";
 
 export type Runs = Answer<readonly HighScoreEntry[]>;
+/** A row doesn't hear where it stands in the list, so its item knows that. */
+export interface Ranked extends HighScoreEntry {
+  readonly id: string;
+  readonly rank: number;
+}
+export const rankedIn = ({ data }: Runs): readonly Ranked[] | undefined =>
+  data?.map((one, k) => ({ ...one, id: one.userId, rank: k + 1 }));
 
 export const watchRuns = (connection: QuickdrawConnection, show: (runs: Runs) => void): Watching =>
   watchQuery<readonly HighScoreEntry[]>(

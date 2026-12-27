@@ -1,23 +1,18 @@
 // What High Scores shows for each state.
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
 import type { Screen } from "@fitzzero/quickdraw-ui/engine";
-import type { HighScoreEntry } from "@project/shared";
+import { reload } from "../app";
 import { letterOf, whyOf } from "../standard";
 import type { Code, Stand } from "./addresses";
 import type { Around } from "./frame";
 import { onDesk, onPhone } from "./frame-screen";
-import { type Runs, watchRuns } from "./scores";
+import { type Ranked, type Runs, rankedIn, watchRuns } from "./scores";
 import Drawing from "./scores-drawing";
 import { look } from "./scores-look";
 
 interface State {
   readonly around: Around;
   readonly runs: Runs;
-}
-/** A row doesn't hear where it stands in the list, so its item knows that. */
-interface Ranked extends HighScoreEntry {
-  readonly id: string;
-  readonly rank: number;
 }
 
 const PLACES = ["first", "second", "third"] as const;
@@ -36,19 +31,20 @@ const Gray = (_: number): Fill<typeof Drawing, "Gray row"> => ({});
 
 /** What is the page's own, on a desk as on a phone. */
 function best({ around, runs }: State, again: () => void) {
-  const { data, error } = runs;
-  const rows = data?.map((one, k): Ranked => ({ ...one, id: one.userId, rank: k + 1 }));
+  const { error } = runs;
+  const isOld = around.who === "too old";
+  const rows = rankedIn(runs);
   const filled = rows?.length === 0 ? "empty" : "filled";
   // What is there stays there when a later question fails
-  const hasFailed = error !== undefined && (rows ?? []).length === 0;
+  const hasFailed = (isOld || error !== undefined) && (rows ?? []).length === 0;
   return {
     Title: rows === undefined && around.isSlow ? "slow" : null,
     Best: hasFailed ? "failed" : "there",
     Runs: rows === undefined ? "loading" : filled,
     Run: each(rows, Run, typeof around.who === "string" ? undefined : around.who.id),
     "Gray row": each([1, 2, 3, 4, 5], Gray),
-    Why: whyOf(error),
-    "Try again": again,
+    Why: isOld ? "There's a new version of this page." : whyOf(error),
+    "Try again": isOld ? reload : again,
   } as const;
 }
 
