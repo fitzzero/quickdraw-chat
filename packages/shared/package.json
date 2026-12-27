@@ -3,16 +3,19 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "browser": "./dist/browser/index.js",
+      "import": "./dist/index.js"
     },
     "./board-wire": {
-      "import": "./dist/board-wire.js",
-      "types": "./dist/board-wire.d.ts"
+      "types": "./dist/board-wire.d.ts",
+      "browser": "./dist/browser/board-wire.js",
+      "import": "./dist/board-wire.js"
     }
   },
   "scripts": {

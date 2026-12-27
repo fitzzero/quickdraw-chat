@@ -145,7 +145,7 @@ it("makes a board, and finds one that was made elsewhere when somebody comes bac
 
 it("shows nothing of somebody else's once another person is signed in", async () => {
   const [ada = "", ben = ""] = await people("Ada", "Ben");
-  await board("Ada's own", ada);
+  await board("Ada's own", ada, [], 1_000);
   await board("Ben's own", ben, [ada]);
   const list = open(ada);
   await says(list, [

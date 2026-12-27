@@ -26,6 +26,7 @@
       "ignoreDependencies": ["tsx"]
     },
     "packages/shared": {
+      "entry": ["src/zod-browser.ts"],
       "project": ["src/**/*.ts"]
     },
     "packages/bench": {

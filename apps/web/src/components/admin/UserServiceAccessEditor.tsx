@@ -14,7 +14,7 @@ import {
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import { useTranslations } from "next-intl";
 import { useAdminServices } from "@fitzzero/quickdraw-core/client";
-import { accessLevelSchema, type AccessLevel } from "@project/shared";
+import { isAccessLevel, type AccessLevel } from "@project/shared";
 import { useErrorText } from "../../hooks/useErrorText";
 import { qd } from "../../lib/quickdraw";
 import { reloadPage } from "../../lib/reload";
@@ -40,7 +40,7 @@ function withChanges(
   changes: GrantChanges,
 ): Record<string, AccessLevel> {
   const kept = Object.entries(saved ?? {}).filter(
-    ([name, level]) => !(name in changes) && accessLevelSchema.safeParse(level).success,
+    ([name, level]) => !(name in changes) && isAccessLevel(level),
   );
   const granted = Object.entries(changes).filter(
     (entry): entry is [string, "Admin"] => entry[1] !== null,
