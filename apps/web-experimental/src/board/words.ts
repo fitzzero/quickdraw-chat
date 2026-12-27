@@ -24,10 +24,13 @@ const UNITS = [
   ["minute", MINUTE],
 ] as const;
 
+/** One reads a time at a glance, so no line ends in the middle of it. */
+const inOnePiece = (time: string): string => time.replaceAll(" ", "\u00A0");
+
 /** A day, and its year only when it's another one. */
 export function dateOf(time: number, now: number): string {
   const isThisYear = new Date(time).getFullYear() === new Date(now).getFullYear();
-  return (isThisYear ? day : dayAndYear).format(time);
+  return inOnePiece((isThisYear ? day : dayAndYear).format(time));
 }
 
 /** How long ago something was. The page's clock may be a little behind the server's. */
@@ -35,7 +38,7 @@ export function ago(then: number, now: number): string {
   const passed = now - then;
   if (passed >= 30 * DAY) return dateOf(then, now);
   for (const [unit, size] of UNITS) {
-    if (passed >= size) return relative.format(-Math.floor(passed / size), unit);
+    if (passed >= size) return inOnePiece(relative.format(-Math.floor(passed / size), unit));
   }
-  return "Just now";
+  return inOnePiece("Just now");
 }

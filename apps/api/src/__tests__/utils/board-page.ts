@@ -23,6 +23,8 @@ export class BoardPage {
   public refused: QuickdrawError | undefined;
   public readonly wire: BoardWire;
   private readonly connection: QuickdrawConnection;
+  /** The next stroke of somebody else gets lost on its way. */
+  public losesNext = false;
   /** Whether the board has arrived, and says everything that the server knows. */
   private isOpen = false;
   private isSending = false;
@@ -47,9 +49,7 @@ export class BoardPage {
         this.refused = why;
       },
     });
-    this.wire.follow((item) => {
-      this.hear(item);
-    });
+    this.follow();
     this.wire.hands((hand) => this.hands.set(hand.page, hand));
     this.wire.line(({ isUp, canDraw }) => {
       this.canDraw = canDraw;
@@ -84,11 +84,28 @@ export class BoardPage {
     void this.send();
   }
 
+  private follow(): void {
+    const leave = this.wire.follow((item) => {
+      if ("text" in item || (this.isOpen && item.n <= this.copy.n + 1)) {
+        this.hear(item);
+        return;
+      }
+      if (!this.isOpen) return;
+      // It has missed one. As quickdraw-ui's own page, it waits for the whole board now
+      this.isOpen = false;
+      leave();
+      this.follow();
+    });
+  }
+
   private hear(item: Start | Stroke): void {
     if ("text" in item) {
       const why = this.copy.open(item);
       if (why !== undefined) this.said.push(why);
       this.isOpen = true;
+    } else if (this.losesNext && item.page !== this.name) {
+      this.losesNext = false;
+      return;
     } else {
       this.copy.hear(item);
     }

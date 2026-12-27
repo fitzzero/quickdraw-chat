@@ -73,10 +73,18 @@ A board is a drawing that people and agents change together. Its pages are in
   order on the server, its `Copy` does it for a page, and `wrongSent` and `wrongHand`
   refuse what no drawing can have. Code here that would have to know what a box is
   belongs over there. The contract only says who may do what, and how much at once.
-- **What lies on top of a board is ordinary HTML** (`board.html`): the way back, the
-  title, and a few words where there's no board. `openBoard` hears with `cover` how much of
-  the upper edge that takes, so nothing of the board hides behind it. Right below, at the
-  right, it shows who is there. On a phone, the cards of those who knock leave that row free.
+- **Our title, "Share" and "Agents" stand in the upper corners of the board**
+  (`corners.ts`), beside its own things. The board takes both elements into its shadow root.
+  There, buttons and links look like its own, `board.css` can't reach them, and `find`
+  doesn't see them. So their style is in `board.html` beside them, by ids and not by classes,
+  because the board has classes of its own in the same place. With more people there's less
+  room, so the words go first, and then "Agents".
+- **What this page has besides is ordinary HTML:** a few words and a way back where there's no
+  board, and the cards of those who knock. Those lie over no thread, no question at the corner,
+  and no button of an open dialog.
+- **All pages that quickdraw-ui draws have one ink** (`src/ink.ts`): the one that somebody has
+  chosen at a board, on this device. Only its name is kept. A page takes every color from it,
+  also in its style sheet (`dye`), and has none of its own.
 - **`BoardWire` is a page's line to a board** (`packages/shared/src/board-wire.ts`).
   On every new connection it enters first, with `enter({ id, page })`, then it follows
   `strokes` and `hands`, and only then the line is up. By `enter` the server knows whose
@@ -86,6 +94,8 @@ A board is a drawing that people and agents change together. Its pages are in
   (`@project/shared/board-wire`): no server needs the client that it brings along.
 - **quickdraw-ui sends one stroke at a time.** One without an answer goes again with the
   same `id`, also on another connection and after a restart, and is drawn once.
+- **A page that has missed a stroke follows anew,** and then the whole board comes once more
+  (`BoardWire.follow`). It stays at the board meanwhile, so the others see nothing of that.
 - **`FORBIDDEN`, `NOT_FOUND` and `VALIDATION` are final:** the board takes the stroke
   back and says why. After any other error it keeps it. `CONFLICT` says that the page has
   to enter first, or once more.

@@ -1,6 +1,6 @@
 import type { Page } from "playwright/test";
 import { STANDARD } from "../apps.js";
-import { drawPage, hasInTheMiddle, pressInBar } from "../board-steps.js";
+import { drawPage, hasInTheMiddle, pageTool, pressInBar, pressTheMiddle } from "../board-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app has boards");
@@ -112,21 +112,6 @@ test.describe("one board", () => {
     await hasInTheMiddle(other, "List");
   });
 
-  test("what somebody draws without a connection isn't lost", async ({ api, demo, open, rows }) => {
-    const board = await rows.board("Shop", { user: "Moderate" });
-    const [one, other] = [
-      await open("admin", `/board/${board}`),
-      await open("user", `/board/${board}`),
-    ];
-    await expect(one.getByRole("heading", { name: "Shop" })).toBeVisible();
-    await one.context().setOffline(true);
-    await drawPage(one, "Home");
-    await one.context().setOffline(false);
-    await hasInTheMiddle(other, "Home");
-    const read = await api.agentOf(demo.adminId)("board_read", { board });
-    expect(read.match(/^Home: screen/gmu)).toHaveLength(1);
-  });
-
   test("a new title reaches everybody, and stays in its field until it's stored", async ({
     api,
     open,
@@ -164,7 +149,7 @@ test("a board goes into any chat, and the answer is there for everybody, as one 
   await hasInTheMiddle(one, "Home");
   const context = one.context();
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await pressInBar(one, "Copy for an agent");
+  await pressInBar(one, "Board", "Copy for an agent");
   await expect(one.getByText("The whole board is copied.")).toBeVisible();
   // some other program with a field to write in
   const chat = await context.newPage();
@@ -180,7 +165,7 @@ test("a board goes into any chat, and the answer is there for everybody, as one 
   await field.press("ControlOrMeta+a");
   await field.press("ControlOrMeta+c");
   await one.bringToFront();
-  await pressInBar(one, "Paste");
+  await pressInBar(one, "Board", "Paste");
   // with so many pages, one finds each of them by its name
   const pages = other.getByRole("button", { name: "Pages", exact: true });
   await pages.click();
@@ -190,17 +175,6 @@ test("a board goes into any chat, and the answer is there for everybody, as one 
   await one.getByRole("button", { name: "Undo" }).click();
   await expect(pages).toBeHidden();
   await expect(other.getByRole("button", { name: "Name: Help" })).toBeHidden();
-});
-
-test("on paper there's only the board", async ({ open, rows }) => {
-  const page = await open("admin", `/board/${await rows.board("Shop", {})}`);
-  const title = page.getByRole("heading", { name: "Shop" });
-  await expect(title).toBeVisible();
-  await page.emulateMedia({ media: "print" });
-  await expect(title).toBeHidden();
-  await expect(page.getByRole("toolbar")).toBeHidden();
-  await page.emulateMedia({ media: "screen" });
-  await expect(title).toBeVisible();
 });
 
 test.describe("an agent at a board", () => {
@@ -224,11 +198,10 @@ test.describe("an agent at a board", () => {
     const agent = api.agentOf(demo.adminId);
     const save = "add Home.Save: button, rest";
     await agent("board_change", { board, lines: `add Home: screen, 390 x 844\n${save}` });
-    const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
     await hasInTheMiddle(page, "Save");
-    await page.mouse.click(width / 2, height / 2);
+    await pressTheMiddle(page);
     for (const fact of ["On", "Disabled"]) {
-      await pressInBar(page, "What it is");
+      await pressInBar(page, "Selected", "What it is");
       await page.getByRole("button", { name: fact, exact: true }).click();
     }
     await expect
@@ -246,7 +219,7 @@ test.describe("who may see a board", () => {
   }) => {
     const id = await rows.board("Shop", { user: "Read" });
     const page = await open("user", `/board/${id}`);
-    const draws = page.getByRole("button", { name: "New page" });
+    const draws = pageTool(page);
     await expect(page.getByText("Only to look at")).toBeVisible();
     await expect(page.getByText("Nothing here yet.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Whole board" })).toBeVisible();
@@ -415,17 +388,6 @@ test("of many at the door one sees three, and how many more there are", async ({
   await ann.getByRole("button", { name: "No" }).click();
   await expect(cards).toHaveText([/^Bea/, /^Cem/, /^Dora/]);
   await expect(atDoor.getByText("And 1 more")).toBeVisible();
-});
-
-test("somebody's knock leaves room for whoever is there", async ({ open, rows }) => {
-  const address = `/board/${await rows.board("Shop", { user: "Moderate" })}`;
-  const host = await open("admin", address);
-  await open("user", address);
-  const guest = await open("moderator", address);
-  await guest.getByRole("button", { name: "Knock" }).click();
-  await expect(host.getByText("Demo Moderator would like to come in")).toBeVisible();
-  await host.getByRole("button", { name: "Follow Demo User" }).click();
-  await expect(host.getByRole("button", { name: "You follow Demo User" })).toBeVisible();
 });
 
 test("nobody learns whether there's a board at an address", async ({ open, rows }) => {

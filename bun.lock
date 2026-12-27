@@ -47,7 +47,7 @@
       },
       "devDependencies": {
         "@electric-sql/pglite": "^0.5.17",
-        "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/f232a71fcc2418afea3241eef9048c48aea13a37.tar.gz",
+        "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/9208315d5f7452ec122e6764b58a873e45f70b2c.tar.gz",
         "@types/cookie-parser": "^1.4.10",
         "@types/cors": "^2.8.17",
         "@types/express": "^4.17.21",
@@ -130,7 +130,7 @@
       "version": "0.0.1",
       "dependencies": {
         "@fitzzero/quickdraw-core": "^5.3.0",
-        "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/f232a71fcc2418afea3241eef9048c48aea13a37.tar.gz",
+        "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/9208315d5f7452ec122e6764b58a873e45f70b2c.tar.gz",
         "@project/shared": "workspace:*",
         "socket.io-client": "^4.8.0",
       },
@@ -177,7 +177,7 @@
         "zod": "^4.2.0",
       },
       "devDependencies": {
-        "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/f232a71fcc2418afea3241eef9048c48aea13a37.tar.gz",
+        "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/9208315d5f7452ec122e6764b58a873e45f70b2c.tar.gz",
         "tsup": "^8.0.0",
         "typescript": "^5.9.0",
         "vitest": "^4.0.17",
@@ -354,7 +354,7 @@
 
     "@fitzzero/quickdraw-skills": ["@fitzzero/quickdraw-skills@5.3.0", "", { "bin": { "quickdraw-skills": "bin/cli.mjs" } }, "sha512-UZg8Ri/CQS0ybrb20wkFalTXBIHW1qyOTfvG/H/A9YUHpYs8WkQJHXllxo70GnGKRsmj/CXMHhCX14r5g5JKkw=="],
 
-    "@fitzzero/quickdraw-ui": ["@fitzzero/quickdraw-ui@https://github.com/fitzzero/quickdraw-ui/archive/f232a71fcc2418afea3241eef9048c48aea13a37.tar.gz", {}, "sha512-1XAeDMyOG4QKDB78bKXD/jsWztlJgbcJ11L39AQ6T3cTMF+PrO1VEhzlZvNiJ3e1fFvEIuiW3Y7Cfv0Bo5CALw=="],
+    "@fitzzero/quickdraw-ui": ["@fitzzero/quickdraw-ui@https://github.com/fitzzero/quickdraw-ui/archive/9208315d5f7452ec122e6764b58a873e45f70b2c.tar.gz", {}, "sha512-Vt2DTbG6GhR7vyrMlYEX3DErjmvz1budAaUjxPOxYqXSz6GVl6Nk5r0CY42JVOtLxllL0xAhb/RxMNEeqY6QVw=="],
 
     "@formatjs/fast-memoize": ["@formatjs/fast-memoize@3.1.8", "", {}, "sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA=="],
 

@@ -95,7 +95,9 @@ export class BoardWire implements Wire {
   /** How often it has come in vain, one time after another. */
   private tries = 0;
   private again: ReturnType<typeof setTimeout> | undefined;
-  /** What it lets go of when it leaves the board, */
+  /** Lets go of the strokes, */
+  private letGo: () => void = () => undefined;
+  /** and of all that it hears, when it leaves the board, */
   private readonly feeds: (() => void)[] = [];
   /** and when it never comes back. */
   private readonly ends: (() => void)[];
@@ -125,8 +127,12 @@ export class BoardWire implements Wire {
     ];
   }
 
-  /** Hears the whole board first, and again each time the line is back. After that every stroke, in order. */
+  /**
+   * Hears the whole board first, and again each time the line is back. After that every stroke, in
+   * order. A page that has missed one follows anew, so then the whole board comes once more.
+   */
   public follow(heard: (item: Start | Stroke) => void): () => void {
+    if (this.now.isUp) this.hearAnew();
     return listen(this.items, heard);
   }
 
@@ -175,14 +181,18 @@ export class BoardWire implements Wire {
     }
   }
 
-  /** What this page's hand does. Nobody has to hear all of it, so it isn't sent again. */
+  /**
+   * What this page's hand does. Nobody has to hear all of it, so without a connection it isn't
+   * kept. But Socket.IO's `volatile` isn't for this: it also drops a message while another one
+   * goes out, and the first hand of a page is how the others see that somebody has come.
+   */
   public hand(hand: Hand): void {
     if (!this.now.isUp) return;
     const { id } = this.options;
     const message = { id, page: this.page, hand };
     // quickdraw-5.0 finding: the client without React has no way to send on a channel
     // oxlint-disable-next-line quickdraw/no-raw-socket -- see above
-    this.connection.socket.volatile.emit("qd:ch", [boardContract.name, "hand", message]);
+    this.connection.socket.emit("qd:ch", [boardContract.name, "hand", message]);
   }
 
   /** Leaves the board for good. The connection stays. */
@@ -213,6 +223,7 @@ export class BoardWire implements Wire {
   private leave(): void {
     this.visit += 1;
     clearTimeout(this.again);
+    this.letGo();
     for (const release of this.feeds.splice(0)) release();
     this.threads.leaves();
     this.turn({ isUp: false });
@@ -258,8 +269,8 @@ export class BoardWire implements Wire {
     this.options.onRefused(error);
   }
 
-  private hear(): void {
-    const store = liveStoreOf(this.connection);
+  /** The strokes begin with the whole board. */
+  private hearStrokes(): void {
     const strokes = onNew<Start | Stroke>((items) => {
       for (const item of items) {
         // Whoever hears the whole board may send something at once
@@ -270,6 +281,31 @@ export class BoardWire implements Wire {
         tell(this.items, item);
       }
     });
+    const at = { contract: boardContract, scope: this.options.id, stream: "strokes" } as const;
+    const feed = holdStream(liveStoreOf(this.connection), at, ({ items, error }) => {
+      if (error === null) strokes(items);
+      else this.fail(error);
+    });
+    this.letGo = (): void => {
+      feed.release();
+    };
+  }
+
+  /** The same from the beginning. The page stays at the board meanwhile, and nobody sees anything of it. */
+  private hearAnew(): void {
+    this.letGo();
+    // quickdraw keeps a stream for whoever takes it again in the same moment
+    const soon = setTimeout(() => {
+      this.hearStrokes();
+    });
+    this.letGo = (): void => {
+      clearTimeout(soon);
+    };
+  }
+
+  private hear(): void {
+    const store = liveStoreOf(this.connection);
+    this.hearStrokes();
     const hands = onNew<PageHand>((items) => {
       for (const hand of items) this.see(hand);
     });
@@ -281,10 +317,6 @@ export class BoardWire implements Wire {
     });
     const at = { contract: boardContract, scope: this.options.id };
     const feeds = [
-      holdStream(store, { ...at, stream: "strokes" }, ({ items, error }) => {
-        if (error === null) strokes(items);
-        else this.fail(error);
-      }),
       holdStream(store, { ...at, stream: "hands" }, ({ items, error }) => {
         if (error === null) hands(items);
         else this.fail(error);

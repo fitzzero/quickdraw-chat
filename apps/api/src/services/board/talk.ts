@@ -152,6 +152,8 @@ export class Talk {
   private newest = 0;
   /** The threads with a pin that has moved since they were stored. */
   private readonly moved = new Set<string>();
+  /** Such threads are on their way into the database, which may still refuse them. */
+  private isStoring = false;
   /** A word is on its way into the database. */
   private isSaying = false;
   /** Comes back for the next word that its agent takes too long to hear. */
@@ -172,7 +174,7 @@ export class Talk {
 
   /** Whether the database knows where all pins stand. */
   public get isStored(): boolean {
-    return this.moved.size === 0;
+    return this.moved.size === 0 && !this.isStoring;
   }
 
   /** All threads, for whoever comes. */
@@ -410,11 +412,14 @@ export class Talk {
       const moved = [...this.moved].flatMap((id) => this.matters.get(id) ?? []);
       this.moved.clear();
       if (moved.length === 0) return;
+      this.isStoring = true;
       try {
         await qd.run(() => storePins(this.db, moved), { detached: true });
       } catch (error) {
         for (const { id } of moved) this.moved.add(id);
         throw error;
+      } finally {
+        this.isStoring = false;
       }
     });
   }

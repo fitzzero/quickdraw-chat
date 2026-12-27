@@ -37,6 +37,7 @@ import {
 import { BoardPage } from "../utils/board-page.js";
 import { takeATurn } from "../utils/board-turn.js";
 import { Line } from "../utils/line.js";
+import { withoutTable } from "../utils/table-away.js";
 
 vi.setConfig({ testTimeout: 20_000 });
 
@@ -211,6 +212,19 @@ describe("two at one board", () => {
     expect(after.map((lines) => `Home: screen, 390 x 844\n  ${lines}`)).toContain(text);
   });
 
+  it("see each other's hands, also when something else goes out in the same moment", async () => {
+    const { id, ada, ben } = await shop();
+    const [one, other] = [await open(id, ada, "ada's"), await open(id, ben, "ben's")];
+    await agreed(one, other);
+    for (const x of [1, 2, 3]) {
+      void one.page.wire.talk.change("none", { title: "Hm" }).catch(() => undefined);
+      one.page.wire.hand({ at: [x, 0] });
+      await vi.waitFor(() => {
+        expect(other.page.hands.get("ada's")).toMatchObject({ at: [x, 0] });
+      });
+    }
+  });
+
   it("can't take away what the other one types in, until the hand is gone", async () => {
     const { ben, pageA, pageB } = await together(inHome("Title"));
     pageB.page.wire.hand({ box: "Home.Title", does: "types", words: "Cha" });
@@ -314,6 +328,31 @@ describe("nothing that was drawn gets lost", () => {
     expect(boxesIn(await agreed(pageA, pageB))).toEqual(["Menu", "Once"]);
   });
 
+  it("nor when a page misses a stroke of somebody else", async () => {
+    const { id, ada, ben } = await shop();
+    const [one, other] = [await open(id, ada, "ada's"), await open(id, ben, "ben's")];
+    await agreed(one, other);
+    one.page.draw([HOME]);
+    one.page.wire.hand({ box: "Home", does: "looks" });
+    await agreed(one, other);
+    const seen: unknown[] = [];
+    other.page.wire.line(({ isUp }) => seen.push(isUp));
+    other.page.wire.hands((hand) => seen.push(hand.box));
+
+    other.page.losesNext = true;
+    one.page.draw([inHome("Menu")]);
+    await agreed(one);
+    expect(textOf(other)).not.toContain("Menu");
+    one.page.draw([inHome("List")]);
+    expect(boxesIn(await agreed(one, other))).toEqual(["List", "Menu"]);
+    // it goes on from there, and nobody has noticed anything
+    other.page.draw([inHome("Foot")]);
+    one.page.draw([inHome("Head")]);
+    expect(boxesIn(await agreed(one, other))).toEqual(["Foot", "Head", "List", "Menu"]);
+    expect(seen).toEqual([true]);
+    expect(other.page.hands.get("ada's")).toMatchObject({ box: "Home" });
+  });
+
   it("nor when the server stops right after it took the stroke", async () => {
     const { pageA, pageB } = await together();
     pageA.line.isDeaf = true;
@@ -372,11 +411,11 @@ describe("nothing that was drawn gets lost", () => {
     });
     pageA.page.draw([inHome("Menu")]);
     await agreed(pageA);
-    await testPrisma.$executeRawUnsafe('ALTER TABLE "boards" RENAME TO "boards_away"');
-    await new Promise((resolve) => {
-      setTimeout(resolve, 200);
+    await withoutTable("boards", async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 200);
+      });
     });
-    await testPrisma.$executeRawUnsafe('ALTER TABLE "boards_away" RENAME TO "boards"');
     await vi.waitFor(async () => {
       expect(await drawingOf(id)).toBe("Home: screen, 390 x 844\n  Menu");
     });

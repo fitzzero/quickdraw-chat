@@ -1,9 +1,10 @@
 // What opens at the corner of a board: "Share" and "Agents". Our engine draws such a
 // page over the board. It's in a shadow root, so the board's style sheet stays out of it.
 import type { Screen } from "@fitzzero/quickdraw-ui/engine";
-import type { Skin } from "@fitzzero/quickdraw-ui/skin";
+import type { Ink, Skin } from "@fitzzero/quickdraw-ui/skin";
 import { play } from "@fitzzero/quickdraw-ui/web";
 import { find } from "../app";
+import { keptInk } from "../ink";
 
 const STYLE = `
   :host { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; background: #0007; }
@@ -21,7 +22,7 @@ export interface Panel {
 /** Opens with a press on `button`, which also has its name, and gives the focus back to it. */
 export function panelOf<State extends object>(
   button: HTMLButtonElement,
-  skin: Skin,
+  look: (ink: Ink) => Skin,
   screenOf: (close: () => void) => Screen<State>,
 ): Panel {
   const behind = [find("header", HTMLElement), find("main", HTMLElement)];
@@ -51,7 +52,7 @@ export function panelOf<State extends object>(
       for (const element of behind) element.inert = false;
       button.focus();
     };
-    const page = play(root, screenOf(close), { skin });
+    const page = play(root, screenOf(close), { skin: look(keptInk()) });
     host.focus();
     // Unless it has closed something on that page already
     const escape = (event: KeyboardEvent): void => {

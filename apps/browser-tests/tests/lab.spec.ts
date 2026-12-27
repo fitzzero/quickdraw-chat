@@ -54,14 +54,16 @@ test("the lab has a board, on which one draws with the mouse or a finger", async
 }) => {
   test.skip(app.name !== "experimental", "only the experimental app has the lab");
   const page = await open(null, "/lab/board");
-  await expect(page.getByText("A box, to begin a page.")).toBeVisible();
+  await expect(page.getByText("Choose the page, and pull one here.")).toBeVisible();
   const name = (words: string) => page.getByRole("button", { name: `Name: ${words}` });
-  // the first box is a page, and fills most of the window from then on. The next one is in it
+  const tools = page.getByRole("toolbar", { name: "Tools" });
+  // a page fills most of the window from then on, and the box is in it
+  await tools.getByRole("button", { name: "Page", exact: true }).click();
   await pull(page, hasTouch, [0.3, 0.25], [0.6, 0.65]);
-  await expect(name("Page")).toBeVisible();
   await page.keyboard.type("Home");
   await page.keyboard.press("Enter");
   await expect(name("Home")).toBeVisible();
+  await tools.getByRole("button", { name: "Box", exact: true }).click();
   await pull(page, hasTouch, [0.35, 0.4], [0.65, 0.6]);
   await expect(name("Box")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();

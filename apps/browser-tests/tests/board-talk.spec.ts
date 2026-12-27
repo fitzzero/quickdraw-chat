@@ -1,6 +1,6 @@
 // What people and agents say to each other at a board. How that looks, quickdraw-ui tests itself.
 
-import { hasInTheMiddle } from "../board-steps.js";
+import { hasInTheMiddle, pressInBar, pressTheMiddle } from "../board-steps.js";
 import { expect, test } from "../fixtures.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app has boards");
@@ -19,9 +19,8 @@ test("a word reaches the agent at once, with the box that it's about", async ({
   const page = await open("user", `/board/${board}`);
   await hasInTheMiddle(page, "Plant");
   const wait = agent("board_wait", { board });
-  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
-  await page.mouse.click(width / 2, height / 2);
-  await page.getByRole("button", { name: "Say something" }).click();
+  await pressTheMiddle(page);
+  await pressInBar(page, "Selected", "Say something");
   await page.keyboard.type("Make this green");
   await page.keyboard.press("Enter");
   expect(await wait).toMatch(

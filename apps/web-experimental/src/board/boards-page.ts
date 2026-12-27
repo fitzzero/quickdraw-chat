@@ -2,9 +2,10 @@
 import { watch } from "@fitzzero/quickdraw-ui/checks";
 import { play } from "@fitzzero/quickdraw-ui/web";
 import { HERE, connect, find, reload, signIn } from "../app";
+import { dye, keptInk } from "../ink";
 import { Boards } from "./boards";
 import { boardsScreen } from "./boards-screen";
-import { look } from "./look";
+import { boardsLook } from "./look";
 
 /** Whether `bun run dev` made this page. scripts/build.ts writes it in here. */
 declare const WATCHING: boolean;
@@ -26,7 +27,9 @@ const checks = WATCHING
       console.warn(what);
     })
   : undefined;
-play(find("#page", HTMLElement), page, { skin: look, checks });
+const ink = keptInk();
+dye(ink);
+play(find("#page", HTMLElement), page, { skin: boardsLook(ink), checks });
 connection.open();
 
 // Somebody comes back to this page, after they or their agent made a board elsewhere

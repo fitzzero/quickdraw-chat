@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, it, onTestFinished, vi } from "vitest";
 import { createTestUser } from "../../../api/src/__tests__/factories/user-factory";
 import { type ApiTestApp, startTestApp, user } from "../../../api/src/__tests__/utils/app";
 import { Keys, type Seen } from "./keys";
-import { dateOf } from "./words";
+import { ago, dateOf } from "./words";
 
 let app: ApiTestApp;
 beforeAll(async () => {
@@ -52,7 +52,7 @@ it("makes a key, says when it was used, and takes it back", async () => {
   await keys.make("Another");
   await says([
     ["Another", `Never used · ${ends}`],
-    ["My PC", `Last used: 5 minutes ago · ${ends}`],
+    ["My PC", `Last used: ${ago(0, 5 * 60_000)} · ${ends}`],
   ]);
   await keys.takeBack(id);
   await says([["Another", `Never used · ${ends}`]]);

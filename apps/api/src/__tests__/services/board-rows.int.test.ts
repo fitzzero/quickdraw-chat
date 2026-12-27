@@ -323,8 +323,9 @@ describe("taking back", () => {
         "  Ben: new Help: screen, 390 x 844, at the top level, after Cart",
       ].join("\n"),
     );
-    // nobody had put them anywhere before that
-    expect([...(await bens()).copy.places]).toEqual([]);
+    // they lie where everybody saw them before that. The row had room for the words on the arrow
+    const places = Object.fromEntries((await bens()).copy.places);
+    expect(places).toEqual({ Home: [0, 0], Cart: [480, 0] });
     expect(await claude.undoes()).toBe(
       "Taken back:\n  the arrow Buy -> Cart is gone\n  Buy is gone",
     );
@@ -334,7 +335,8 @@ describe("taking back", () => {
     // whatever it has done since then can go as well
     await claude.draws("add Help.Text: text");
     expect(await claude.undoes()).toBe("Taken back:\n  Text is gone");
-    await claude.draws("line up: Help");
+    await claude.draws(...screens("Map"));
+    await claude.draws("set Map: right of Help");
     expect(await claude.undoes()).toBe("Taken back:\n  what was moved lies where it did before");
   });
 

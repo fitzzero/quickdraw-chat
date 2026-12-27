@@ -1,4 +1,4 @@
-// The board's title, at the top left. A press on it turns it into a field.
+// The board's title, in its upper left corner. A press on it turns it into a field.
 import { find } from "../app";
 
 export interface Title {
@@ -10,6 +10,7 @@ export interface Title {
 export function titleOf(rename: (title: string) => Promise<void>): Title {
   const heading = find("h1", HTMLElement);
   const button = find("#title", HTMLButtonElement);
+  const words = find("#title span", HTMLElement);
   const field = find("#name", HTMLInputElement);
   const only = find("#only", HTMLElement);
   let shown = "";
@@ -24,16 +25,16 @@ export function titleOf(rename: (title: string) => Promise<void>): Title {
     if (hasFocus) button.focus();
   }
   async function save(): Promise<void> {
-    const words = field.value.trim();
+    const title = field.value.trim();
     if (!isTyping || field.readOnly) return;
-    if (words === "" || words === shown) {
+    if (title === "" || title === shown) {
       turn(false);
       return;
     }
     field.readOnly = true;
     try {
-      await rename(words);
-      button.textContent = words;
+      await rename(title);
+      words.textContent = title;
       turn(false);
     } catch {
       // The words stay, so one can try again
@@ -55,18 +56,20 @@ export function titleOf(rename: (title: string) => Promise<void>): Title {
   field.addEventListener("blur", () => void save());
 
   return {
-    show: (words, canChange) => {
-      shown = words;
-      button.textContent = words;
+    show: (title, canChange) => {
+      shown = title;
+      words.textContent = title;
+      // One that is too long for its corner ends with dots
+      button.title = title;
       button.disabled = !canChange;
       only.hidden = canChange;
       if (!isTyping || !canChange) turn(false);
-      document.title = words;
+      document.title = title;
     },
     hide: () => {
       [heading.hidden, field.hidden, only.hidden] = [true, true, true];
       // it's nobody's business any more, also in the browser's tab
-      [button.textContent, field.value, document.title] = ["", "", "Board"];
+      [words.textContent, button.title, field.value, document.title] = ["", "", "", "Board"];
     },
   };
 }
