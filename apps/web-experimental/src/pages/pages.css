@@ -18,6 +18,11 @@ html.glass {
   height: 100dvh;
 }
 
+/* What the build has written, for each window (written.ts) */
+#page > div {
+  height: 100%;
+}
+
 #page > p {
   margin: 0;
   padding: 24px;

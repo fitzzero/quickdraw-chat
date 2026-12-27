@@ -223,7 +223,6 @@ test.describe("the frame, when the server isn't as it should be", () => {
     await page.routeWebSocket(/\/socket\.io\//u, () => undefined);
     await page.goto(addressOf(app, "/nowhere"));
     if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
-    await expect(page.getByText("Connecting...")).toBeVisible();
     await expect(page.getByText(/^Warming up the server/u)).toBeVisible();
   });
 });

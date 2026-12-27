@@ -69,12 +69,15 @@ const SLOW = 2_500;
 /** So long one can read what it says. */
 const READING = 6_000;
 
+/** Nothing has come from the server yet, and nobody has done anything. */
+export const NOTHING_YET: Around = {
+  ...{ path: "/", chat: undefined, isPhone: false, across: 3, look: "bones" },
+  ...{ me: undefined, who: "connecting", chats: "loading" },
+  ...{ isSlow: false, isLost: false, isWaiting: false, isFolded: false, open: null, says: null },
+};
+
 export class Frame {
-  public now: Around = {
-    ...{ path: "/", chat: undefined, isPhone: false, across: 3, look: "bones" },
-    ...{ me: undefined, who: "connecting", chats: "loading" },
-    ...{ isSlow: false, isLost: false, isWaiting: false, isFolded: false, open: null, says: null },
-  };
+  public now = NOTHING_YET;
   private readonly heard = new Set<(now: Around) => void>();
   private held: ReturnType<Frame["hold"]> | undefined;
   /** Chats that are on their way. */

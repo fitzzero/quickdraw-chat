@@ -123,6 +123,14 @@ const nextConfig = {
     return Promise.resolve([
       page("board", "boards"),
       page("board/:id", "board"),
+      // Each of the app's own pages has an HTML of its own (src/pages/addresses.ts there)
+      page("", "home"),
+      page("chats", "chats"),
+      page("chats/:id([^./]+)", "chat"),
+      page("auth/login", "signin"),
+      // ── quickdraw-game:start ──
+      page("scores", "scores"),
+      // ── quickdraw-game:end ──
       // Without "/" in there, or one long address would hold the server for minutes
       page(":path([^./]+)*", "pages"),
     ]);

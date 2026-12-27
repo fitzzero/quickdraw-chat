@@ -81,6 +81,8 @@ export const look = lookOf(Drawing, "Home", {
     "Home.One feature.Story.Both.View source": { pad: [8, 16], words: { weight: 600 } },
   },
   bones: ({ surface, quiet, sign, top, loud, can }) => ({
+    // One sees through it, also before its script has come
+    "Home.Page.Main.Top.Pitch.Large logo": { fill: 0 },
     "Home.Page.Main.Top.Pitch.Subtitle": quiet,
     // ── quickdraw-game:start ──
     "Home.Page.Main.Top.Pitch.Ways.Play the demo": loud,

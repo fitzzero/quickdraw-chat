@@ -110,6 +110,7 @@ const FRAME: By<typeof Frame, Size> = {
   "Frame.Sidebar.Menu.Chats.Latest": { pad: [0, 12], gap: 2 },
   "Frame.Sidebar.User": { pad: 12, gap: 8 },
   "Frame.Sidebar.User.Me": { pad: [8, 12], round: 14 },
+  "Frame.Sidebar.User.Gray me": { round: 14 },
   "Frame.Sidebar.User.Me.Face": { round: 18 },
   "Frame.Sidebar.User.Me.Called.Name": { words: { weight: 600, line: 20 } },
   "Frame.Sidebar.User.Me.Called.Email": { words: small },
