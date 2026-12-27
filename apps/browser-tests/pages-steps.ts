@@ -14,6 +14,32 @@ export async function pictureOf(what: Locator): Promise<string> {
   return picture;
 }
 
+/** Where everything is that somebody can see, press or hear of, by its words. */
+export async function places(page: Page): Promise<string[]> {
+  const all: string[] = [];
+  for (const role of [
+    "button",
+    "heading",
+    "img",
+    "link",
+    "list",
+    "listitem",
+    "paragraph",
+  ] as const) {
+    for (const one of await page.getByRole(role).all()) {
+      const { x, y, width, height } = (await one.boundingBox()) ?? {
+        x: 0,
+        y: 0,
+        width: 0,
+        height: 0,
+      };
+      const at = [x, y, width, height].map((n) => Math.round(n)).join(" ");
+      all.push(`${role} ${(await one.textContent()) ?? ""}: ${at}`);
+    }
+  }
+  return all;
+}
+
 // ── quickdraw-game:start ──
 /** Holds the code of pages and looks that somebody asks for from now on. */
 export async function holdCode(page: Page): Promise<{

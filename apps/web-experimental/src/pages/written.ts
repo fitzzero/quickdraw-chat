@@ -82,7 +82,7 @@ async function shownIn(address: string, window: (typeof WINDOWS)[number]): Promi
   return shown;
 }
 
-/** Windows beside each other that get the same, with the number of the first and of the last one. */
+/** Windows beside each other that get the same, and the media query for all of those. */
 function runsOf(all: readonly string[]) {
   const runs: { readonly says: string; readonly first: number; last: number }[] = [];
   for (const [k, says] of all.entries()) {
@@ -103,18 +103,18 @@ async function pageAt(address: string): Promise<Written> {
     );
   const bodies = runsOf(all.map(({ body }) => body));
   const shows = bodies.map(
-    ({ first, media }) => `@media ${media}{[data-for="${String(first)}"]{display:block}}`,
+    ({ media }, k) => `@media ${media}{[data-for="${String(k)}"]{display:block}}`,
   );
   return {
     ...{ file, title },
     body: bodies
-      .map(({ says, first, last }) => {
-        const windows = `data-for="${String(first)}" data-last="${String(last)}"`;
-        return `<div class="qd" ${windows}>${says}</div>`;
-      })
+      .map(
+        ({ says, media }, k) =>
+          `<div class="qd" data-for="${String(k)}" data-in="${media}">${says}</div>`,
+      )
       .join(""),
     head: [
-      `<style>[data-for]{display:none}${shows.join("")}</style>`,
+      `<style id="windows">[data-for]{display:none}${shows.join("")}</style>`,
       // `data-media` says what the sheet is without the windows
       ...sheets(0).map(
         ({ about, is, media, rules }) =>

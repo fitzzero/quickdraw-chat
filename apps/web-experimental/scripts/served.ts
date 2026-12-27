@@ -8,12 +8,21 @@ import { argv } from "node:process";
 
 const [web = "http://localhost:3000", api = "http://localhost:4000"] = argv.slice(2);
 
-/** Each page's address, and the script that it has to bring along. */
-const PAGES = {
-  "": "pages.js",
-  "/anywhere": "pages.js",
-  "/board": "boards.js",
-  "/board/any": "board.js",
+/**
+ * Each page's address, the script that it has to bring along, and what the build has written there for
+ * it (written.ts).
+ */
+const PAGES: Readonly<Record<string, readonly [script: string, file?: string]>> = {
+  "": ["pages.js", "home"],
+  "/chats": ["pages.js", "chats"],
+  "/chats/any": ["pages.js", "chat"],
+  "/auth/login": ["pages.js", "signin"],
+  // ── quickdraw-game:start ──
+  "/scores": ["pages.js", "scores"],
+  // ── quickdraw-game:end ──
+  "/anywhere": ["pages.js"],
+  "/board": ["boards.js"],
+  "/board/any": ["board.js"],
 };
 
 async function load(address: string, type: string): Promise<string> {
@@ -46,18 +55,28 @@ await fetch(long, { signal: AbortSignal.timeout(1000) }).catch(() => {
   throw new Error(`${long} isn't answered within a second`);
 });
 
-for (const [page, script] of Object.entries(PAGES)) {
+for (const [page, [script, file]] of Object.entries(PAGES)) {
   const address = `${web}/experimental${page}`;
   const html = await load(address, "html");
   const named = [...html.matchAll(/(?:src|href)="(\/experimental\/[^"]+\.(js|css)\?[^"]+)"/g)];
   const scripts = new Map<string, string>();
-  for (const [, file = "", kind = ""] of named) {
-    const asset = new URL(file, web).href;
+  for (const [, path = ""] of html.matchAll(/rel="modulepreload" href="([^"]+)"/g)) {
+    await follow(new URL(path, web).href, scripts);
+  }
+  for (const [, path = "", kind = ""] of named) {
+    const asset = new URL(path, web).href;
     if (kind === "js") await follow(asset, scripts);
     else await load(asset, kind);
   }
-  if (!named.some(([, file]) => file?.startsWith(`/experimental/${script}?`))) {
+  if (!named.some(([, path]) => path?.startsWith(`/experimental/${script}?`))) {
     throw new Error(`${address} doesn't name ${script}`);
+  }
+  if (file !== undefined) {
+    if (!html.includes(`<div id="page" data-file="${file}"><div class="qd"`)) {
+      throw new Error(`${address} is empty before its script: next.config.mjs sends another HTML`);
+    }
+    // For whoever has chosen the other look
+    await load(`${web}/experimental/first/${file}.glass.css`, "css");
   }
   if (![...scripts.values()].some((text) => text.includes(api))) {
     throw new Error(`${address} was made for another API than ${api}`);

@@ -8,7 +8,6 @@ import type { PageLook, Puts } from "../looks/look";
 import { type Framed, fileOf } from "./addresses";
 import { firstOf } from "./first";
 import type { Frame } from "./frame";
-import { WINDOWS } from "./windows";
 
 /** scripts/build.ts writes in here whether `bun run dev` made this. */
 declare const WATCHING: boolean;
@@ -97,24 +96,17 @@ export class Stage {
   }
 
   /**
-   * The element of what the build has written for this page and this window, when there is one. An
-   * address with a question behind it can say more, and the build knew nothing of that.
+   * The element of what the build has written for this page and this window. A script in the HTML has
+   * taken those for other windows away. An address with a question behind it can say more, and the
+   * build knew nothing of that.
    */
   private takeWritten(path: string | undefined): HTMLElement | undefined {
-    const { root } = this;
-    if (path === undefined || root.dataset.file !== fileOf(path) || location.search !== "") {
-      return undefined;
-    }
-    const { isPhone, across } = this.frame.now;
-    const now = WINDOWS.findIndex((one) => one.isPhone === isPhone && one.across === across);
-    const isNow = ({ dataset }: HTMLElement): boolean =>
-      Number(dataset.for) <= now && now <= Number(dataset.last);
-    const all = [...root.querySelectorAll<HTMLElement>(":scope > [data-for]")];
-    const found = all.find(isNow);
-    if (found === undefined) return undefined;
-    for (const other of all) if (other !== found) other.remove();
+    const found = this.root.querySelector<HTMLElement>(":scope > [data-in]");
+    const isIt = path !== undefined && this.root.dataset.file === fileOf(path);
+    const isNow = isIt && location.search === "" && matchMedia(found?.dataset.in ?? "").matches;
+    if (found === null || !isNow) return undefined;
     delete found.dataset.for;
-    delete found.dataset.last;
+    delete found.dataset.in;
     // From now on, it's the script that asks how wide the window is
     for (const sheet of document.querySelectorAll<HTMLStyleElement>("style[data-media]")) {
       const windows = sheet.media.replace(/ and \(prefers-color-scheme:\w+\)$/u, "");

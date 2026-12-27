@@ -59,8 +59,15 @@ const inLook = (page: Written, version: string): string => `<script>
         }
       }
     </script>`;
-/** What the build can't know: the address of this very chat, and that the other look is chosen in the switch. */
+/**
+ * What the build can't know: how wide this window is, the address of this very chat, and that the other
+ * look is chosen in the switch. Without any script, the style sheets hide the pages for other windows.
+ */
 const LAST = `<script>
+      for (const page of document.querySelectorAll("#page > [data-in]")) {
+        if (!matchMedia(page.dataset.in).matches) page.remove();
+      }
+      document.querySelector("#windows").remove();
       for (const link of document.querySelectorAll('#page a[href*="["]')) {
         link.href = location.pathname.slice(${String(HERE.length)}).replace(/\\/$/, "");
       }
