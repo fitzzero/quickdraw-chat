@@ -25,7 +25,9 @@ No migration. It's only for an app that kept the experimental one.
 
 - **Somebody who had just come was invisible now and then,** until they moved. Their first
   hand got lost when something else went out in the same moment.
-- **A page that has missed a stroke** gets the whole board once more, and goes on.
+- **A page that has missed a stroke** gets the whole board once more, and goes on. It used to
+  stay behind until its connection broke.
+- **Whoever opens a thread sees all of its pins.** The panel used to lie over some of them.
 
 ## Talk at a board (2026-12-26)
 

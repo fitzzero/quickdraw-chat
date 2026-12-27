@@ -112,21 +112,6 @@ test.describe("one board", () => {
     await hasInTheMiddle(other, "List");
   });
 
-  test("what somebody draws without a connection isn't lost", async ({ api, demo, open, rows }) => {
-    const board = await rows.board("Shop", { user: "Moderate" });
-    const [one, other] = [
-      await open("admin", `/board/${board}`),
-      await open("user", `/board/${board}`),
-    ];
-    await expect(one.getByRole("heading", { name: "Shop" })).toBeVisible();
-    await one.context().setOffline(true);
-    await drawPage(one, "Home");
-    await one.context().setOffline(false);
-    await hasInTheMiddle(other, "Home");
-    const read = await api.agentOf(demo.adminId)("board_read", { board });
-    expect(read.match(/^Home: screen/gmu)).toHaveLength(1);
-  });
-
   test("a new title reaches everybody, and stays in its field until it's stored", async ({
     api,
     open,

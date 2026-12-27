@@ -330,6 +330,8 @@ describe("what an agent hears", () => {
 
 describe("a wait", () => {
   it("costs nothing", async () => {
+    // the driver of a real database has timers of its own, whenever it's done
+    vi.spyOn(board, "store").mockResolvedValue();
     const { ada, claude } = await together();
     await passes(10 * SECOND);
     const before = vi.getTimerCount();
