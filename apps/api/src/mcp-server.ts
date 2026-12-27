@@ -47,8 +47,8 @@ const { serviceNames, services } = await import("./services/index.js");
 const { createGrantsLoader } = await import("./auth/grants.js");
 // ── quickdraw-experimental:start ──
 const { boardKeyFor } = await import("./auth/board-keys.js");
-const { allowedOriginsFromEnv, apiUrl, jwtSecretFromEnv } = await import("./auth/config.js");
-const { boardTools, plainText } = await import("./board-tools.js");
+const { apiUrl, jwtSecretFromEnv } = await import("./auth/config.js");
+const { boardAccessFrom, boardTools, plainText } = await import("./board-tools.js");
 
 // A session ends when its client closes stdin. Whatever still waits at a board
 // then waits for nobody. This has to hear of it before the server below, which
@@ -114,10 +114,10 @@ const registry = createMcpRegistry({
   customTools: [
     // ── quickdraw-experimental:start ──
     ...boardTools({
-      api: apiUrl,
-      // CLIENT_URL
-      web: () => String(allowedOriginsFromEnv()[0]),
-      key: () => boardKeyFor(process.env.MCP_USER_ID ?? "", prisma, jwtSecretFromEnv()),
+      ...boardAccessFrom(process.env, {
+        api: apiUrl,
+        key: () => boardKeyFor(process.env.MCP_USER_ID ?? "", prisma, jwtSecretFromEnv()),
+      }),
       session: session.signal,
     }),
     // ── quickdraw-experimental:end ──

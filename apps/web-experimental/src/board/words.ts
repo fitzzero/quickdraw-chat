@@ -20,13 +20,16 @@ const UNITS = [
   ["minute", MINUTE],
 ] as const;
 
+/** A day, and its year only when it's another one. */
+export function dateOf(time: number, now: number): string {
+  const isThisYear = new Date(time).getFullYear() === new Date(now).getFullYear();
+  return (isThisYear ? day : dayAndYear).format(time);
+}
+
 /** How long ago something was. The page's clock may be a little behind the server's. */
 export function ago(then: number, now: number): string {
   const passed = now - then;
-  if (passed >= 30 * DAY) {
-    const isThisYear = new Date(then).getFullYear() === new Date(now).getFullYear();
-    return (isThisYear ? day : dayAndYear).format(then);
-  }
+  if (passed >= 30 * DAY) return dateOf(then, now);
   for (const [unit, size] of UNITS) {
     if (passed >= size) return relative.format(-Math.floor(passed / size), unit);
   }

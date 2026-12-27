@@ -10,7 +10,13 @@ import {
 } from "@fitzzero/quickdraw-core/server";
 import { wrongHand, wrongSent } from "@fitzzero/quickdraw-ui/board";
 import { AGENT, boardContract, boardOfRoom, boardRoom } from "@project/shared";
-import { isStillWelcome } from "../../auth/board-keys.js";
+import {
+  isStillWelcome,
+  listBoardKeys,
+  newBoardKey,
+  takeBoardKeyBack,
+} from "../../auth/board-keys.js";
+import { allowedOriginsFromEnv } from "../../auth/config.js";
 import { type AppPrincipal, qd } from "../../quickdraw.js";
 import type { Agents, Visitor } from "./agents.js";
 import { type Db, notEntered, type OpenBoard } from "./open-board.js";
@@ -97,7 +103,13 @@ async function comes(id: string, agent: string, { principal }: Call, db: Db) {
   // With its person in its name, nobody can take the one of somebody else's
   const name = `${AGENT}${principal.userId}:${agent}`;
   const person = user?.name ?? "Someone";
-  const visitor: Visitor = { name, who: whoIs(principal, person), person };
+  const { key } = principal.claims ?? {};
+  const visitor: Visitor = {
+    name,
+    who: whoIs(principal, person),
+    person,
+    key: typeof key === "string" ? key : undefined,
+  };
   return { board: boardAt(id), title, visitor };
 }
 
@@ -126,8 +138,10 @@ async function draws<Answer>(
   );
 }
 
-/** Only an agent may call these. */
+/** Only an agent may call these, */
 const forAgents = { kinds: ["agent", "board-agent"] } as const;
+/** and these no agent, or one could make itself another key. */
+const forPeople = { kinds: ["user"] } as const;
 
 /**
  * Boards: drawings that people and agents change together. A board has the
@@ -146,6 +160,8 @@ export const boardService = qd.defineService(boardContract, {
   access: jsonAcl("acl", { owner: "ownerId" }),
   // the only service that a key for boards opens
   kinds: ["user", "agent", "board-agent"],
+  // a key is a session, and has a name beside it (auth/board-keys.ts)
+  writes: ["session", "boardKey"],
   methods: {
     ...rows,
     delete: { ...rows.delete, kinds: ["user"] },
@@ -177,6 +193,18 @@ export const boardService = qd.defineService(boardContract, {
           const board = boards().at(id) ?? notEntered();
           return board.draw(ctx.socketId, sent);
         });
+      },
+    },
+    make: {
+      ...forAgents,
+      access: "authenticated",
+      handler: async ({ input: { title }, ctx, db }) => {
+        const data = { title, ownerId: ctx.principal.userId, acl: [] };
+        const { id } = await db.board.create({ data, select: { id: true } });
+        // the first allowed origin is the web app's
+        const address = `${String(allowedOriginsFromEnv()[0])}/experimental/board/${id}`;
+        // nothing is drawn yet, and that's the same everywhere
+        return { id, address, at: "0" };
       },
     },
     read: {
@@ -228,6 +256,27 @@ export const boardService = qd.defineService(boardContract, {
           signal: ctx.signal,
           askAgain: () => askAgain(id, "Read", ctx, db),
         });
+      },
+    },
+    keys: {
+      ...forPeople,
+      access: "authenticated",
+      handler: ({ ctx, db }) => listBoardKeys(ctx.principal.userId, db),
+    },
+    makeKey: {
+      ...forPeople,
+      access: "authenticated",
+      handler: ({ input: { name }, ctx, db }) =>
+        newBoardKey({ userId: ctx.principal.userId, name }, db),
+    },
+    takeKeyBack: {
+      ...forPeople,
+      access: "authenticated",
+      handler: async ({ input, ctx, db }) => {
+        const { userId } = ctx.principal;
+        await takeBoardKeyBack({ userId, id: input.key }, db);
+        boards().sendAway(userId, input.key);
+        return {};
       },
     },
     ...shares,

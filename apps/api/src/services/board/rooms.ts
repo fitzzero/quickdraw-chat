@@ -102,9 +102,9 @@ class Boards {
     }
   }
 
-  /** Nobody takes keys of this person any more, so their agents leave every board. */
-  public sendAway(userId: string): void {
-    for (const board of this.open.values()) board.agents.sendAway(userId);
+  /** The agents of this person leave every board at once, or only those with this key. */
+  public sendAway(userId: string, key?: string): void {
+    for (const board of this.open.values()) board.agents.sendAway(userId, key);
   }
 
   /**

@@ -75,8 +75,8 @@ function agent(name = "a") {
     who: { id: "Ada", name: "Ada's agent", isAgent: true as const },
     person: "Ada",
   };
-  let seen: number | undefined;
-  let heard: number | undefined;
+  let seen: string | undefined;
+  let heard: string | undefined;
   const ends = new AbortController();
   /** Waits, and says what it was told, or undefined while it waits. */
   const waits = () => {
@@ -88,14 +88,14 @@ function agent(name = "a") {
         signal: ends.signal,
         askAgain: () => Promise.resolve(),
       })
-      .then(({ n, says }) => {
-        if (n !== undefined) seen = heard = n;
+      .then(({ at, says }) => {
+        if (at !== undefined) seen = heard = at;
         wait.says = says;
       });
     return wait;
   };
-  const does = ({ n, says }: { n: number; says: string }): string => {
-    seen = n;
+  const does = ({ at, says }: { at: string; says: string }): string => {
+    seen = at;
     return says;
   };
   return {

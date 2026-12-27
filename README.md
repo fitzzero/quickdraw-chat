@@ -304,7 +304,8 @@ board, reads it and draws on it. `board_wait` answers when somebody has drawn an
 rests, so nobody has to tell the agent when it's its turn. `board_point` shows a box,
 or asks a short question there. When somebody answers that in the chat, it brings the
 answer onto the board. The tools call the running API, so `bun run dev` has to run, and
-everybody at the board sees each change at once.
+everybody at the board sees each change at once. Or they draw at a test site: somebody
+makes a key there, at a board under "Agents", and puts its two lines into `.env.local`.
 
 <!-- ── quickdraw-experimental:end ── -->
 

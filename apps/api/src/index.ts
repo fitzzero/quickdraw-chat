@@ -40,7 +40,7 @@ import { deleteExpiredParties } from "./services/game/party.js";
 import { createGameRuntime } from "./services/game/runtime.js";
 // ── quickdraw-game:end ──
 // ── quickdraw-experimental:start ──
-import { createAgentsRouter, takesBoardKeys } from "./auth/board-keys.js";
+import { boardKeysProblem, createAgentsRouter, takesBoardKeys } from "./auth/board-keys.js";
 import { createBoards } from "./services/board/rooms.js";
 // ── quickdraw-experimental:end ──
 
@@ -86,6 +86,16 @@ if (devAuthError !== null) {
   logger.error(`${devAuthError} — refusing to start`);
   process.exit(1);
 }
+
+// ── quickdraw-experimental:start ──
+// Agents come in with a key only on a developer's machine and at a test site:
+// production refuses to boot with BOARD_KEYS=on
+const boardKeysError = boardKeysProblem();
+if (boardKeysError !== null) {
+  logger.error(`${boardKeysError} — refusing to start`);
+  process.exit(1);
+}
+// ── quickdraw-experimental:end ──
 
 // Outside development and test, the grants every signed-in user starts with
 // (SERVICE_DEFAULT_ACCESS) stop at Read: refuse to boot with a higher one

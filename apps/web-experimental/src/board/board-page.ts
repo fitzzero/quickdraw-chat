@@ -4,6 +4,7 @@
 import { bones } from "@fitzzero/quickdraw-ui/skin";
 import { type Board, openBoard } from "@fitzzero/quickdraw-ui/web/board";
 import { HERE, connect, find, reload, signIn } from "../app";
+import { offerAgents } from "./agents";
 import { type Seen, openOne } from "./board";
 import { titleOf } from "./title";
 
@@ -37,6 +38,7 @@ let board: Board | undefined = openBoard(find("#board", HTMLElement), {
   skin: bones,
   cover: { top: Math.ceil(bottom) },
 });
+offerAgents(connection);
 connection.open();
 
 function tell(seen: Seen): void {

@@ -20,6 +20,8 @@ Each method below says who may call it.
 
 No other service: its declarations name none.
 
+It also `writes` models no service's rows live in: `session`, `boardKey`.
+
 ## Entity
 
 | Field       | Type                                                                               | Notes            |
@@ -175,9 +177,28 @@ Input:
 
 Output: `{ n?: integer; isTaken?: true; wrong: string[] }`.
 
+### `make`
+
+Makes an empty board for an agent's person. Answers with its address in the web app, for whoever draws along, and with the first `at`.
+
+A mutation.
+
+- MCP tool (default name): `boardService_make`
+- Callable by: `agent`, `board-agent`
+
+Access: `"authenticated"`: any signed-in caller.
+
+Input:
+
+| Field   | Type     | Notes               |
+| ------- | -------- | ------------------- |
+| `title` | `string` | 1 to 200 characters |
+
+Output: `{ id: string; address: string; at: string }`.
+
 ### `read`
 
-Shows a board to an agent, in words: who is there and what they have selected, the remarks, what the others have done since stroke `at`, and the drawing as short text, or only one page of it. `n` is the last stroke that the agent knows with this answer, so it's the `at` of the next call.
+Shows a board to an agent, in words: who is there and what they have selected, the remarks, what the others have done since `at`, and the drawing as short text, or only one page of it. Each answer has an `at`, which stands for the drawing that the agent knows now. It goes into the next call as it is.
 
 A mutation.
 
@@ -188,18 +209,18 @@ Access: `{ entry: "Read" }`: Read or more on the row `input.id` names.
 
 Input:
 
-| Field   | Type      | Notes                |
-| ------- | --------- | -------------------- |
-| `id`    | `string`  | at least 1 character |
-| `agent` | `string`  | 1 to 60 characters   |
-| `at?`   | `integer` | non-negative         |
-| `page?` | `string`  | 1 to 120 characters  |
+| Field   | Type     | Notes                  |
+| ------- | -------- | ---------------------- |
+| `id`    | `string` | at least 1 character   |
+| `agent` | `string` | 1 to 60 characters     |
+| `at?`   | `string` | at most 100 characters |
+| `page?` | `string` | 1 to 120 characters    |
 
-Output: `{ n: integer; says: string }`.
+Output: `{ at: string; says: string }`.
 
 ### `change`
 
-Draws what an agent's lines say, as one stroke, such as `add Toolbar.Save: button "Save"`. The lines are read on the drawing as it was at stroke `at`, which the agent has seen, and follow what others have renamed or moved since. Answers in words: what was done, what wasn't and why, what doesn't fit on the pages that it changed, and what the others have done meanwhile.
+Draws what an agent's lines say, as one stroke, such as `add Toolbar.Save: button "Save"`. The lines are read on the drawing that the agent has seen, which `at` stands for, and follow what others have renamed or moved since. Answers in words: what was done, what wasn't and why, what doesn't fit on the pages that it changed, and what the others have done meanwhile.
 
 A mutation.
 
@@ -210,14 +231,14 @@ Access: `{ entry: "Moderate" }`: Moderate or more on the row `input.id` names.
 
 Input:
 
-| Field   | Type      | Notes                 |
-| ------- | --------- | --------------------- |
-| `id`    | `string`  | at least 1 character  |
-| `agent` | `string`  | 1 to 60 characters    |
-| `at?`   | `integer` | non-negative          |
-| `lines` | `string`  | 1 to 20000 characters |
+| Field   | Type     | Notes                  |
+| ------- | -------- | ---------------------- |
+| `id`    | `string` | at least 1 character   |
+| `agent` | `string` | 1 to 60 characters     |
+| `at?`   | `string` | at most 100 characters |
+| `lines` | `string` | 1 to 20000 characters  |
 
-Output: `{ n: integer; says: string }`.
+Output: `{ at: string; says: string }`.
 
 ### `point`
 
@@ -232,14 +253,14 @@ Access: `{ entry: "Read" }`: Read or more on the row `input.id` names.
 
 Input:
 
-| Field   | Type      | Notes                |
-| ------- | --------- | -------------------- |
-| `id`    | `string`  | at least 1 character |
-| `agent` | `string`  | 1 to 60 characters   |
-| `at?`   | `integer` | non-negative         |
-| `box`   | `string`  | 1 to 2000 characters |
+| Field   | Type     | Notes                  |
+| ------- | -------- | ---------------------- |
+| `id`    | `string` | at least 1 character   |
+| `agent` | `string` | 1 to 60 characters     |
+| `at?`   | `string` | at most 100 characters |
+| `box`   | `string` | 1 to 2000 characters   |
 
-Output: `{ n: integer; says: string }`.
+Output: `{ at: string; says: string }`.
 
 ### `ask`
 
@@ -254,15 +275,15 @@ Access: `{ entry: "Moderate" }`: Moderate or more on the row `input.id` names.
 
 Input:
 
-| Field      | Type      | Notes                |
-| ---------- | --------- | -------------------- |
-| `id`       | `string`  | at least 1 character |
-| `agent`    | `string`  | 1 to 60 characters   |
-| `at?`      | `integer` | non-negative         |
-| `box`      | `string`  | 1 to 2000 characters |
-| `question` | `string`  | 1 to 300 characters  |
+| Field      | Type     | Notes                  |
+| ---------- | -------- | ---------------------- |
+| `id`       | `string` | at least 1 character   |
+| `agent`    | `string` | 1 to 60 characters     |
+| `at?`      | `string` | at most 100 characters |
+| `box`      | `string` | 1 to 2000 characters   |
+| `question` | `string` | 1 to 300 characters    |
 
-Output: `{ n: integer; says: string }`.
+Output: `{ at: string; says: string }`.
 
 ### `answer`
 
@@ -277,18 +298,18 @@ Access: `{ entry: "Moderate" }`: Moderate or more on the row `input.id` names.
 
 Input:
 
-| Field    | Type      | Notes                |
-| -------- | --------- | -------------------- |
-| `id`     | `string`  | at least 1 character |
-| `agent`  | `string`  | 1 to 60 characters   |
-| `at?`    | `integer` | non-negative         |
-| `answer` | `string`  | 1 to 2000 characters |
+| Field    | Type     | Notes                  |
+| -------- | -------- | ---------------------- |
+| `id`     | `string` | at least 1 character   |
+| `agent`  | `string` | 1 to 60 characters     |
+| `at?`    | `string` | at most 100 characters |
+| `answer` | `string` | 1 to 2000 characters   |
 
-Output: `{ n: integer; says: string }`.
+Output: `{ at: string; says: string }`.
 
 ### `wait`
 
-Answers when it's an agent's turn: somebody has drawn or said something since stroke `at`, and nobody has touched the board for 2.5 seconds. A hand that draws, carries or types touches it. The answer says who did what, and shows the pages that have changed. Without `at` it answers at once with all of the board. After 50 seconds without news it says so, and after the third time that the agent can stop. An answer without `n` has told nothing, so `at` stays. It ends with the request, when the agent's key is taken back, and when the server stops.
+Answers when it's an agent's turn: somebody has drawn or said something since `at`, and nobody has touched the board for 2.5 seconds. A hand that draws, carries or types touches it. The answer says who did what, and shows the pages that have changed. Without `at` it answers at once with all of the board. After 50 seconds without news it says so, and after the third time that the agent can stop. An answer without `at` has told nothing, so the last one stays. It ends with the request, when the agent's key is taken back, and when the server stops.
 
 A query.
 
@@ -300,13 +321,67 @@ Access: `{ entry: "Read" }`: Read or more on the row `input.id` names.
 
 Input:
 
-| Field   | Type      | Notes                |
-| ------- | --------- | -------------------- |
-| `id`    | `string`  | at least 1 character |
-| `agent` | `string`  | 1 to 60 characters   |
-| `at?`   | `integer` | non-negative         |
+| Field   | Type     | Notes                  |
+| ------- | -------- | ---------------------- |
+| `id`    | `string` | at least 1 character   |
+| `agent` | `string` | 1 to 60 characters     |
+| `at?`   | `string` | at most 100 characters |
 
-Output: `{ n?: integer; says: string }`.
+Output: `{ at?: string; says: string }`.
+
+### `keys`
+
+Lists the keys with which the caller's agents draw on boards, but not the keys themselves. `api` is the address that belongs to them, or null when this server takes no keys.
+
+A query.
+
+- MCP tool (default name): `boardService_keys`
+- MCP read-only hint: yes, as on every query's tool
+- Callable by: `user`
+
+Access: `"authenticated"`: any signed-in caller.
+
+Input: `{}`.
+
+Output: `{ api: string | null; keys: { id: string; name: string | null; createdAt: string; lastUsedAt: string | null; expiresAt: string }[] }`.
+
+### `makeKey`
+
+Makes a key for the caller's agents. It opens their boards and nothing else, for 30 days. Nobody gets to see it a second time. A person has five of them at most, and the next one is refused (CONFLICT), as is any on a server that takes no keys.
+
+A mutation.
+
+- MCP tool (default name): `boardService_makeKey`
+- Callable by: `user`
+
+Access: `"authenticated"`: any signed-in caller.
+
+Input:
+
+| Field  | Type     | Notes              |
+| ------ | -------- | ------------------ |
+| `name` | `string` | 1 to 60 characters |
+
+Output: `{ api: string; key: string }`.
+
+### `takeKeyBack`
+
+Takes back one of the caller's keys, by its id in the list. It ends at once, also in the middle of an agent's call.
+
+A mutation.
+
+- MCP tool (default name): `boardService_takeKeyBack`
+- Callable by: `user`
+
+Access: `"authenticated"`: any signed-in caller.
+
+Input:
+
+| Field | Type     | Notes                |
+| ----- | -------- | -------------------- |
+| `key` | `string` | at least 1 character |
+
+Output: `{}`.
 
 ### `share`
 

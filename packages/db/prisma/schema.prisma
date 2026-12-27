@@ -98,6 +98,9 @@ model Session {
 
   // Relations
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // ── quickdraw-experimental:start ──
+  boardKey BoardKey?
+  // ── quickdraw-experimental:end ──
 
   @@index([userId])
   @@index([expiresAt])
@@ -250,6 +253,21 @@ model Board {
 
   @@index([ownerId])
   @@map("boards")
+}
+
+// What somebody calls a key for their agents, and when one used it last. The key
+// itself is a row in `sessions` with the provider "board-key", and this goes with it
+// (apps/api/src/auth/board-keys.ts). It has a table of its own, because `sessions`
+// belongs to the sign-in, and nobody could sign in while a database lacks a column.
+
+model BoardKey {
+  id         String    @id // the session's
+  name       String
+  lastUsedAt DateTime? @map("last_used_at")
+
+  session Session @relation(fields: [id], references: [id], onDelete: Cascade)
+
+  @@map("board_keys")
 }
 // ── quickdraw-experimental:end ──
 

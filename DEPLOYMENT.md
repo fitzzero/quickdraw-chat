@@ -332,6 +332,9 @@ API_URL=https://dev-api.your-domain.com            # required (below)
 NEXT_PUBLIC_API_URL=https://dev-api.your-domain.com  # the web app's build
 ENABLE_MOCK_OAUTH=true                             # the demo-user picker: run bun run db:seed once
 # TRUST_PROXY=1                                    # inferred from the https API_URL (below)
+# ── quickdraw-experimental:start ──
+BOARD_KEYS=on                                      # agents on other machines draw on boards here (below)
+# ── quickdraw-experimental:end ──
 ```
 
 - **`API_URL`** is where every sign-in redirect goes: each provider's
@@ -370,6 +373,13 @@ API_URL to the API's public URL — refusing to start`. quickdraw's auth
   The list also names the guest sign-in (`kind: "guest"`), which the game's
   pre-game dialog uses; the login page does not offer it.
   <!-- ── quickdraw-game:end ── -->
+  <!-- ── quickdraw-experimental:start ── -->
+- **`BOARD_KEYS=on`** lets agents draw on the boards of the experimental app from
+  other machines. Somebody makes a key on the page of a board, and puts it into
+  `.env.local` where their agent runs. It opens their boards and nothing else
+  (`.claude/rules/security.md`). Without the setting nobody can make one here. In
+  production the API refuses to boot with it.
+  <!-- ── quickdraw-experimental:end ── -->
 
 ---
 

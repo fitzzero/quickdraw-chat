@@ -10,7 +10,7 @@ import type { PrismaClient } from "@project/db";
 const SESSION_FIELDS = { id: true, userId: true, expiresAt: true } as const;
 
 /** The SessionStore over `client`'s Session table. */
-export function prismaSessions(client: PrismaClient): SessionStore {
+export function prismaSessions(client: Pick<PrismaClient, "session">): SessionStore {
   return {
     create: (userId, meta): Promise<AuthSession> =>
       client.session.create({

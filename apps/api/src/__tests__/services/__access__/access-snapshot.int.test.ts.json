@@ -195,6 +195,18 @@
       "serviceModerator": "FORBIDDEN",
       "stranger": "FORBIDDEN"
     },
+    "boardService.keys": {
+      "admin": "ok",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "FORBIDDEN",
+      "anonymous": "UNAUTHENTICATED",
+      "boardAgent": "FORBIDDEN",
+      "member": "ok",
+      "moderator": "ok",
+      "owner": "ok",
+      "serviceModerator": "ok",
+      "stranger": "ok"
+    },
     "boardService.list": {
       "admin": "ok",
       "agent": "ok",
@@ -218,6 +230,30 @@
       "owner": "ok",
       "serviceModerator": "FORBIDDEN",
       "stranger": "FORBIDDEN"
+    },
+    "boardService.make": {
+      "admin": "FORBIDDEN",
+      "agent": "ok",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "boardAgent": "ok",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "FORBIDDEN",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
+    "boardService.makeKey": {
+      "admin": "ok",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "FORBIDDEN",
+      "anonymous": "UNAUTHENTICATED",
+      "boardAgent": "FORBIDDEN",
+      "member": "ok",
+      "moderator": "ok",
+      "owner": "ok",
+      "serviceModerator": "ok",
+      "stranger": "ok"
     },
     "boardService.point": {
       "admin": "FORBIDDEN",
@@ -278,6 +314,18 @@
       "owner": "CONFLICT",
       "serviceModerator": "FORBIDDEN",
       "stranger": "FORBIDDEN"
+    },
+    "boardService.takeKeyBack": {
+      "admin": "ok",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "FORBIDDEN",
+      "anonymous": "UNAUTHENTICATED",
+      "boardAgent": "FORBIDDEN",
+      "member": "ok",
+      "moderator": "ok",
+      "owner": "ok",
+      "serviceModerator": "ok",
+      "stranger": "ok"
     },
     "boardService.unshare": {
       "admin": "ok",

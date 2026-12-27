@@ -109,9 +109,16 @@ server's dispatcher, whose `authenticate` knows keys and nothing else. Never wra
 gets the session cookie on `/qd`.
 
 A key is `board_` and a JWT over a row in `sessions` with the provider `board-key`,
-signed with a secret made from `JWT_SECRET`. The MCP server takes the last one
-again (`boardKeyFor`), because every session of an agent starts one. What it may do
-is in `security.md`.
+signed with a secret made from `JWT_SECRET`. What it may do is in `security.md`. There
+are two ways to get one:
+
+- **On the developer's machine the MCP server makes it** (`boardKeyFor`). It takes the
+  last one again, because every session of an agent starts such a server.
+- **At a test site a person makes it** (`boardService.makeKey`), and puts it into
+  `.env.local` on the machine of their agent, with the address that belongs to it
+  (`BOARD_KEY` and `BOARD_URL`). From then on the tools of the MCP server there call
+  that site. Its name and its last use are in `board_keys`, a table of its own, because
+  nobody could sign in with a `sessions` that lacks a column.
 
 <!-- ── quickdraw-experimental:end ── -->
 

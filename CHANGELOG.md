@@ -1,5 +1,26 @@
 # Changelog
 
+## An agent draws at a test site (2026-12-26)
+
+One migration adds the table `board_keys`. It's only for an app that kept the
+experimental one.
+
+### Added
+
+- **Somebody draws on their phone, and the agent on their computer draws along.** A phone
+  doesn't reach the computer, but both reach a test site. There, "Agents" at the corner of
+  a board makes a key. Its two lines go into `.env.local` where the agent runs, and from
+  then on its tools draw at that site.
+- **A list of the keys,** with when each was used last. "Take back" ends one at once.
+- **`BOARD_KEYS=on` switches that on,** for a test site. The API refuses to start with it
+  in production, and anywhere else it's off. On a developer's own machine nothing changes.
+
+### Fixed
+
+- **An agent notices when a board has lost something in a crash.** The board counts its
+  strokes, and after a crash others got the numbers of the lost ones. An agent that knew
+  those took the drawing for another one. Now it's told to read the board again.
+
 ## Draw together (2026-12-26)
 
 No migration: the table `boards` came with "A board lives on the server", below. It's
