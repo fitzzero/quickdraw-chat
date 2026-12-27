@@ -4,7 +4,7 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: light-dark(#fff, #15141c);
+  background: var(--page, canvas);
 }
 
 #page {
@@ -16,7 +16,7 @@ body {
   body {
     display: grid;
     place-items: center;
-    background: light-dark(#e3e7f1, #0c0b11);
+    background: var(--ground, canvas);
   }
 
   #page {

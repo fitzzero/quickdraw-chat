@@ -21,7 +21,7 @@ it.each([
       Name: title "Monstera"
       Due: text "Every 7 days"
       Next: text "Due today"`,
-    ["Next sticks out of About by 8 below: Plant is only 84 high"],
+    ["Next sticks out of About by 9 below: Plant is only 84 high"],
   ],
   [
     "a row that is too full, once",

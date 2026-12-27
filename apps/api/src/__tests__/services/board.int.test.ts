@@ -211,6 +211,19 @@ describe("two at one board", () => {
     expect(after.map((lines) => `Home: screen, 390 x 844\n  ${lines}`)).toContain(text);
   });
 
+  it("see each other's hands, also when something else goes out in the same moment", async () => {
+    const { id, ada, ben } = await shop();
+    const [one, other] = [await open(id, ada, "ada's"), await open(id, ben, "ben's")];
+    await agreed(one, other);
+    for (const x of [1, 2, 3]) {
+      void one.page.wire.talk.change("none", { title: "Hm" }).catch(() => undefined);
+      one.page.wire.hand({ at: [x, 0] });
+      await vi.waitFor(() => {
+        expect(other.page.hands.get("ada's")).toMatchObject({ at: [x, 0] });
+      });
+    }
+  });
+
   it("can't take away what the other one types in, until the hand is gone", async () => {
     const { ben, pageA, pageB } = await together(inHome("Title"));
     pageB.page.wire.hand({ box: "Home.Title", does: "types", words: "Cha" });
@@ -312,6 +325,31 @@ describe("nothing that was drawn gets lost", () => {
     await agreed(pageB);
     pageA.line.cut();
     expect(boxesIn(await agreed(pageA, pageB))).toEqual(["Menu", "Once"]);
+  });
+
+  it("nor when a page misses a stroke of somebody else", async () => {
+    const { id, ada, ben } = await shop();
+    const [one, other] = [await open(id, ada, "ada's"), await open(id, ben, "ben's")];
+    await agreed(one, other);
+    one.page.draw([HOME]);
+    one.page.wire.hand({ box: "Home", does: "looks" });
+    await agreed(one, other);
+    const seen: unknown[] = [];
+    other.page.wire.line(({ isUp }) => seen.push(isUp));
+    other.page.wire.hands((hand) => seen.push(hand.box));
+
+    other.page.losesNext = true;
+    one.page.draw([inHome("Menu")]);
+    await agreed(one);
+    expect(textOf(other)).not.toContain("Menu");
+    one.page.draw([inHome("List")]);
+    expect(boxesIn(await agreed(one, other))).toEqual(["List", "Menu"]);
+    // it goes on from there, and nobody has noticed anything
+    other.page.draw([inHome("Foot")]);
+    one.page.draw([inHome("Head")]);
+    expect(boxesIn(await agreed(one, other))).toEqual(["Foot", "Head", "List", "Menu"]);
+    expect(seen).toEqual([true]);
+    expect(other.page.hands.get("ada's")).toMatchObject({ box: "Home" });
   });
 
   it("nor when the server stops right after it took the stroke", async () => {

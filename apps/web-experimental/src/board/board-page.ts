@@ -1,11 +1,13 @@
 // The page of one board, at /experimental/board/<id>. quickdraw-ui draws the
-// board in the whole window. The way back, the title and a few words lie on top
-// of it, as ordinary HTML in board.html.
+// board in the whole window, and puts our title, "Share" and "Agents" into its
+// upper corners. Where there's no board, a few words stand there (board.html).
 import { bones } from "@fitzzero/quickdraw-ui/skin";
 import { type Board, openBoard } from "@fitzzero/quickdraw-ui/web/board";
 import { HERE, connect, find, reload, signIn } from "../app";
+import { dye, keepInk, keptInk } from "../ink";
 import { offerAgents } from "./agents";
 import { type OneBoard, type Seen, openOne } from "./board";
+import { cornersOf } from "./corners";
 import { type AtDoor, Door } from "./door";
 import { offerShare } from "./share";
 import { titleOf } from "./title";
@@ -49,8 +51,8 @@ const title = titleOf(async (name) => {
 });
 const share = offerShare(connection, id);
 const agents = offerAgents(connection);
-/** The way back and the title lie there, and the board's own things come below them. */
-const { bottom } = find("header", HTMLElement).getBoundingClientRect();
+const corners = cornersOf();
+dye(keptInk());
 come();
 connection.open();
 
@@ -60,7 +62,12 @@ function come(): void {
   const board = openBoard(find("#board", HTMLElement), {
     wire: one.wire,
     skin: bones,
-    cover: { top: Math.ceil(bottom) },
+    ink: keptInk(),
+    onInk: (ink) => {
+      keepInk(ink);
+      dye(ink);
+    },
+    corners,
   });
   there = { one, board };
 }

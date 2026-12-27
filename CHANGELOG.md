@@ -1,5 +1,32 @@
 # Changelog
 
+## The board's second version (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **A tool for each thing that one does at a board.** They stand at the top, and on a phone
+  near the thumb. A letter chooses one, and `?` shows all keys. With "Select" nobody draws by
+  accident any more.
+- **What is about the whole board stands at the lower left:** how near one is, taking back, all
+  pages, and behind the three dots "Copy for an agent" and "Paste". What is about the selected
+  box stands in a small bar at that box.
+
+### Changed
+
+- **The title, "Share" and "Agents" stand in the upper corners,** beside whoever is there and
+  the threads. Nothing lies over anything else, also on a phone.
+- **Everything is in one ink,** off-black on off-white by day and the other way round at night.
+  A color always means that somebody is there. The list of boards, "Share" and "Agents" have
+  the same ink.
+
+### Fixed
+
+- **Somebody who had just come was invisible now and then,** until they moved. Their first
+  hand got lost when something else went out in the same moment.
+- **A page that has missed a stroke** gets the whole board once more, and goes on.
+
 ## Talk at a board (2026-12-26)
 
 One migration adds the tables `board_threads`, `board_words` and `board_pins`. It's only for
