@@ -56,6 +56,16 @@ const pathOf = ({ pathname }: URL): string =>
     .replace(/(?<=.)\/$/, "") || "/";
 /** These have an HTML of their own, and what has a dot in its name is a file. */
 const isElsewhere = (path: string): boolean => /^\/(?:$|(?:board|lab)(?:\/|$))|\./.test(path);
+/**
+ * One of its files hasn't come: all browsers say something about an import then. Whatever else goes
+ * wrong is a mistake in the page, and loading it again doesn't help.
+ */
+function whenMissing(error: unknown): undefined {
+  if (error instanceof TypeError && /import/iu.test(error.message)) return undefined;
+  if (playing === undefined) find("#page > p", HTMLElement).textContent = "This page didn't start.";
+  throw error;
+}
+
 /** What somebody has opened. It keeps what was there last for when they come back. */
 const opened = new Map<string, () => void>();
 async function open(page: Page): Promise<() => void> {
@@ -73,7 +83,8 @@ const router = new Router({
   load: async (address) => {
     const path = pathOf(address);
     const page = pageAt(path, ADDRESSES);
-    const draw = opened.get(path) ?? (await open(page));
+    const draw = opened.get(path) ?? (await open(page).catch(whenMissing));
+    if (draw === undefined) return undefined;
     opened.set(path, draw);
     return {
       title: page.title,
