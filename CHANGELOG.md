@@ -1,5 +1,16 @@
 # Changelog
 
+## A die turns the board (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **A small die in the lower right corner turns a board.** It has four faces: the front, from the
+  left, from the right, and as if the board lay on a table. The keys `1` to `4` are the faces, too.
+  From the side, the layers of a page come apart, so one sees what lies in what, and one can select
+  a box there or say something about it. Whoever draws or types gets to the front for that.
+
 ## States, lists and one editor at a board (2026-12-27)
 
 No migration. It's only for an app that kept the experimental one.

@@ -1,7 +1,16 @@
 // What stands around a drawing: our own things in the board's corners, and whoever knocks. Nothing
 // of that lies over anything else, and all of it is in the ink that somebody has chosen.
 
-import { drawPage, openEditor, pressTheMiddle, standInARow } from "../board-steps.js";
+import { createHash } from "node:crypto";
+import {
+  drawPage,
+  hasInTheMiddle,
+  openEditor,
+  pressTheDie,
+  pressTheMiddle,
+  selected,
+  standInARow,
+} from "../board-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app has boards");
@@ -137,6 +146,40 @@ test("a knock stands at the edge again for whoever has lost their board with the
   await expect(card).toBeVisible();
   const { x, width } = (await card.boundingBox()) ?? { x: 0, width: 0 };
   expect(x + width).toBeGreaterThan((host.viewportSize()?.width ?? 0) - 20);
+});
+
+test("the die turns the board and back, and from the side one selects what one presses", async ({
+  api,
+  demo,
+  open,
+  rows,
+}) => {
+  const board = await rows.board("Shop", {});
+  const page = await open("admin", `/board/${board}`);
+  const lines = "add Home: screen, 390 x 844\n  List: rest";
+  await api.agentOf(demo.adminId)("board_change", { board, lines });
+  await hasInTheMiddle(page, "List");
+  /** A mark for what one sees of the drawing. */
+  const drawing = async (): Promise<string> => {
+    const { width = 0 } = page.viewportSize() ?? {};
+    const picture = await page.screenshot({ clip: { x: 0, y: 130, width, height: 400 } });
+    return createHash("sha1").update(picture).digest("hex");
+  };
+  // The mouse is at the die from the first picture on
+  await pressTheDie(page);
+  await pressTheDie(page);
+  let front = "";
+  await expect(async () => {
+    const before = front;
+    front = await drawing();
+    expect(front).toBe(before);
+  }).toPass();
+  await pressTheDie(page);
+  await expect.poll(drawing).not.toBe(front);
+  await pressTheMiddle(page);
+  await expect(selected(page, "List")).toBeVisible();
+  await pressTheDie(page);
+  await expect.poll(drawing).toBe(front);
 });
 
 test("whoever may only look has a title that isn't there to press", async ({ open, rows }) => {

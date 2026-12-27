@@ -86,7 +86,7 @@ A board is a drawing that people and agents change together. Its pages are in
   doesn't see them. So their style is in `board.html` beside them, by ids and not by classes,
   because the board has classes of its own in the same place. With more people there's less
   room, so the words go first, and then "Agents". The editor of whatever is selected stands
-  below them.
+  below them. The lower corners are the board's own, with its menu and the die that turns it.
 - **What this page has besides is ordinary HTML:** a few words and a way back where there's no
   board, and the cards of those who knock. Those lie over no thread, no question at the corner,
   and no button of an open dialog.

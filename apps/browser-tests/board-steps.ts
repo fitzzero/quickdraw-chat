@@ -23,6 +23,20 @@ export async function pressTheMiddle(page: Page): Promise<void> {
   await page.mouse.click(width / 2, height / 2);
 }
 
+/**
+ * Lets go of what is selected, and presses the left face of the die in the lower right corner, to
+ * look at the board from there. One more press, and it's from the front again. The die has no name:
+ * with a keyboard, that's `2` and `1`.
+ */
+export async function pressTheDie(page: Page): Promise<void> {
+  // First the box, then the page around it. On a phone, the die stands higher until then
+  for (const _ of ["box", "page"]) await page.keyboard.press("Escape");
+  await expect(barOf(page, "Selected")).toBeHidden();
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  const [right, low] = width < 640 ? [42, 94] : [82, 104];
+  await page.mouse.click(width - right, height - low);
+}
+
 /** Draws a page in the middle of an empty board, and gives it a name. */
 export async function drawPage(page: Page, name: string): Promise<void> {
   await pageTool(page).click();
