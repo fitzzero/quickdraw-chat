@@ -20,7 +20,11 @@ export default defineConfig({
     include: ["src/**/*.int.test.tsx"],
     exclude: ["**/node_modules/**", "**/.next/**"],
     globalSetup: ["../api/src/__tests__/utils/global-setup.ts"],
-    setupFiles: ["../api/src/__tests__/setup.ts", "./src/__tests__/dom-setup.ts"],
+    setupFiles: [
+      "../api/src/__tests__/setup.ts",
+      "./src/__tests__/dom-setup.ts",
+      "./src/__tests__/int-setup.ts",
+    ],
     pool: "forks",
     testTimeout: 20_000,
   },

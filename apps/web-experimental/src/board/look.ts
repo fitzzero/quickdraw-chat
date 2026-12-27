@@ -17,7 +17,28 @@ const lookOf = (lines: string, first: string, second: string, pad: Skin["over"])
   }),
 });
 
-export const look = lookOf("Boards.List.Board", "Name", "About", { pad: [10, 12] });
+const boardsLook = lookOf("Boards.List.Board.Open", "Name", "About", {
+  ...{ pad: [8, 8], line: 0, pressed: light.many?.pressed },
+});
+/** What opens a board fills its row, up to the dots. They are quieter than what one mostly presses. */
+export const look: Skin = {
+  ...boardsLook,
+  boxes: {
+    ...boardsLook.boxes,
+    "Boards.List.Board": { pad: [2, 4], gap: 0 },
+    "Boards.List.Board.More": { pad: 0, high: 44, line: 0, fill: 0 },
+    "Boards.List.Board.More.Dots": { words: { size: 20, weight: 700 } },
+  },
+  ...(boardsLook.dark && {
+    dark: {
+      ...boardsLook.dark,
+      boxes: {
+        ...boardsLook.dark.boxes,
+        "Boards.List.Board.Open": { pressed: dark?.many?.pressed },
+      },
+    },
+  }),
+};
 export const keysLook = lookOf("Agents.List.Key.Column", "Called", "About", {});
 /** What nobody can press here is as quiet as the second line elsewhere, and all rows are as high as a button. */
 export const sharesLook: Skin = {

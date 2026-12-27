@@ -3,6 +3,7 @@ import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
 import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
 import type { Boards, Row, Seen } from "./boards";
 import Drawing from "./boards-drawing";
+import { lossOf } from "./words";
 
 export interface Around {
   readonly boards: Boards;
@@ -19,14 +20,30 @@ interface State {
   readonly title: string | null;
   /** The new board is on its way, or that went wrong. */
   readonly making: "not yet" | "now" | "wrong";
+  /** The board that the other dialog is about: one deletes it, or leaves it. */
+  readonly going: Row | null;
+  readonly isGoing: "not yet" | "now" | "wrong";
 }
 
-const BoardRow = ({ id, title, about }: Row, here: string): Fill<typeof Drawing, "Board"> => ({
-  to: `${here}/board/${id}`,
-  says: `${title}, ${about}`,
-  Name: title,
-  About: about,
-});
+/** What all rows share. */
+interface Rows {
+  readonly here: string;
+  readonly ask: (row: Row) => void;
+}
+const BoardRow = (row: Row, { here, ask }: Rows): Fill<typeof Drawing, "Board"> => {
+  const { id, title, about, owner } = row;
+  return {
+    Open: { to: `${here}/board/${id}`, says: `${title}, ${about}` },
+    Name: title,
+    About: about,
+    More: {
+      says: `${owner === undefined ? "Delete" : "Leave"} ${title}`,
+      onPress: () => {
+        ask(row);
+      },
+    },
+  };
+};
 
 /** The server takes no longer title. */
 const LONGEST = 200;
@@ -64,6 +81,40 @@ function askFor(
   };
 }
 
+/** The dialog in which one deletes a board, or leaves it. */
+function goodbye(
+  { going, isGoing }: State,
+  set: Setter<State>,
+  { boards }: Around,
+): Fill<typeof Drawing, "Goodbye"> | null {
+  if (going === null) return null;
+  const { id, title, owner, others } = going;
+  const isMine = owner === undefined;
+  const close = (): void => {
+    set(() => ({ going: null, isGoing: "not yet" }));
+  };
+  const go = (): void => {
+    set(() => ({ isGoing: "now" }));
+    (isMine ? boards.delete(id) : boards.goFrom(id)).then(close, () => {
+      set(() => ({ isGoing: "wrong" }));
+    });
+  };
+  const press = isGoing === "now" ? null : go;
+  const states = [
+    ...(isMine ? (["mine"] as const) : (["somebody else's"] as const)),
+    ...(isMine && others.length > 0 ? (["with others"] as const) : []),
+    ...(isGoing === "wrong" ? (["wrong"] as const) : []),
+  ];
+  return {
+    is: states,
+    Question: `${isMine ? "Delete" : "Leave"} “${title}”?`,
+    Others: lossOf(others),
+    Owner: `${owner ?? ""} can let you in again.`,
+    ...{ Delete: press, Leave: press, Keep: close, Stay: close },
+    onClose: close,
+  };
+}
+
 /** What the list is right now. Several of these can be true at once. */
 function statesOf(seen: Seen) {
   if (seen.is !== "there") return seen.is;
@@ -71,31 +122,49 @@ function statesOf(seen: Seen) {
   return seen.hasMore ? (["there", "more"] as const) : "there";
 }
 
-export const boardsScreen = (around: Around): Screen<State> => ({
-  start: () => ({ seen: { is: "connecting" }, title: null, making: "not yet" }),
-  follow: (set) =>
-    around.boards.follow((seen) => {
-      set(() => ({ seen }));
+export function boardsScreen(around: Around): Screen<State> {
+  // one object for all rows, so none of them runs again for nothing
+  let rows: Rows | undefined;
+  return {
+    start: () => ({
+      seen: { is: "connecting" },
+      title: null,
+      making: "not yet",
+      going: null,
+      isGoing: "not yet",
     }),
-  show: (now, set) => {
-    const { seen } = now;
-    const isThere = seen.is === "there";
-    return fill(Drawing, "Boards", {
-      Home: around.here,
-      New: isThere
-        ? () => {
-            set(() => ({ title: "", making: "not yet" }));
-          }
-        : null,
-      List: statesOf(seen),
-      Board: isThere ? each(seen.rows, BoardRow, around.here) : undefined,
-      Older: () => {
-        around.boards.more();
-      },
-      "Sign in": around.signIn,
-      Again: around.reload,
-      Standard: "/",
-      "New board": askFor(now, set, around),
-    });
-  },
-});
+    follow: (set) => {
+      rows = {
+        here: around.here,
+        ask: (row) => {
+          set(() => ({ going: row, isGoing: "not yet" }));
+        },
+      };
+      return around.boards.follow((seen) => {
+        set(() => ({ seen }));
+      });
+    },
+    show: (now, set) => {
+      const { seen } = now;
+      const isThere = seen.is === "there";
+      return fill(Drawing, "Boards", {
+        Home: around.here,
+        New: isThere
+          ? () => {
+              set(() => ({ title: "", making: "not yet" }));
+            }
+          : null,
+        List: statesOf(seen),
+        Board: isThere && rows ? each(seen.rows, BoardRow, rows) : undefined,
+        Older: () => {
+          around.boards.more();
+        },
+        "Sign in": around.signIn,
+        Again: around.reload,
+        Standard: "/",
+        "New board": askFor(now, set, around),
+        Goodbye: isThere ? goodbye(now, set, around) : null,
+      });
+    },
+  };
+}

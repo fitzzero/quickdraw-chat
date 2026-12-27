@@ -19,6 +19,8 @@ export type Seen =
   | { readonly is: "somebody else" }
   /** There's no such board, or this person may not see it, or not any more. */
   | { readonly is: "not here" }
+  /** It was there, and somebody has deleted it since. */
+  | { readonly is: "deleted" }
   | {
       readonly is: "there";
       readonly title: string;
@@ -52,19 +54,29 @@ export function openOne(
     id,
     page: newId(),
     onRefused: () => {
-      isRefused = true;
-      update();
+      const refuse = (): void => {
+        isRefused = true;
+        update();
+      };
+      if (canDraw === undefined) refuse();
+      // When a board is deleted, the server says so right after it has ended the streams. A
+      // connection keeps its order, so that has arrived once the server answers something else
+      else call("get", "query", { id }).then(refuse, refuse);
     },
   });
   const row = holdEntity(store, { contract: boardContract, id }, update);
+  const { name: service } = boardContract;
+  const call = (method: string, kind: "query" | "mutation", input: object): Promise<unknown> =>
+    callData(connection, { service, method, kind, input });
 
   function seen(): Seen {
     const session = sessionOf(connection.getState());
     if (session.is !== "signed in") return session;
     who ??= session.userId;
     if (who !== session.userId) return { is: "somebody else" };
+    const { data, isLoading, isRemoved } = row.current();
+    if (isRemoved) return { is: "deleted" };
     if (isRefused) return { is: "not here" };
-    const { data, isLoading } = row.current();
     if (canDraw === undefined || isLoading) return { is: "connecting" };
     const { userId } = session;
     const mine = data?.acl?.find((one) => one.userId === userId);
@@ -83,9 +95,7 @@ export function openOne(
   return {
     wire,
     rename: async (title) => {
-      const input = { id, title };
-      const service = boardContract.name;
-      await callData(connection, { service, method: "update", kind: "mutation", input });
+      await call("update", "mutation", { id, title });
     },
     close: () => {
       for (const end of ends) end();

@@ -1,5 +1,17 @@
 # Changelog
 
+## Delete a board, or leave one (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **The list of boards gets shorter, too.** The dots at a board delete it, or leave it when
+  it's somebody else's. A dialog asks first, and says who loses the board as well. The row
+  goes at once, wherever else the list is open.
+- **Whoever is at a board while somebody deletes it reads that,** and nothing of the
+  drawing stays on their page.
+
 ## Knock at a board (2026-12-26)
 
 No migration. It's only for an app that kept the experimental one.

@@ -768,6 +768,18 @@ describe("who may do what on a board", () => {
           },
           allow: ["owner", "admin"],
         },
+        // whoever may look goes, but not the owner, and somebody without a place on the list can't
+        {
+          method: "leave",
+          input: async ({ name }) => {
+            const { id: mine } = await owner.create({ title: "Mine" });
+            for (const userId of [ben, cleo])
+              await owner.share({ id: mine, userId, level: "Read" });
+            if (name === "admin") await owner.share({ id: mine, userId: admin.id, level: "Read" });
+            return { id: mine };
+          },
+          expect: { owner: "CONFLICT", editor: "allow", reader: "allow", admin: "allow" },
+        },
         // anybody knocks, wherever that is, but only over a socket
         { method: "knock", input: { id }, expect: says(people, "VALIDATION") },
         { method: "knock", input: { id: "nowhere" }, expect: says(people, "VALIDATION") },
@@ -1064,6 +1076,37 @@ describe("sharing a board by somebody's name", () => {
     const code = await other.shareByName({ id, name: "Ada", level: "Read" }).catch(codeOf);
     expect(code).toBe("CONFLICT");
     expect((await owner.get({ id })).ownerId).toBe(ada);
+  });
+});
+
+describe("leaving a board", () => {
+  it("is as if somebody had been taken off, and they can come back", async () => {
+    const { id, ben, cleo, owner, pageA, pageB } = await together();
+    const watcher = await app.connect(user(ben));
+    await subscribeEntity(watcher, "boardService", id);
+    expect(await app.as(user(ben)).boardService.leave({ id })).toEqual({});
+    await vi.waitFor(() => {
+      expect(pageB.page.refused?.code).toBe("FORBIDDEN");
+      // whoever stays sees that his hand has gone
+      expect(pageA.page.hands.get("ben's")?.does).toBeUndefined();
+    });
+    await app.frames.waitFor({ event: "qd:revoked", socketId: watcher.socket.id });
+    expect((await owner.listShares({ id })).map(({ userId }) => userId)).toEqual([cleo]);
+    await expect(app.as(user(ben)).boardService.get({ id })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    await owner.shareByName({ id, name: "Ben", level: "Read" });
+    expect((await app.as(user(ben)).boardService.get({ id })).title).toBe("Shop");
+  });
+
+  it("isn't for its owner, nor for an administrator who has no place on it", async () => {
+    const { id, owner } = await shop();
+    const admin = await createTestUser({ serviceAccess: { boardService: "Admin" } });
+    await expect(owner.leave({ id })).rejects.toThrow("It's yours. You can only delete it");
+    await expect(app.as(user(admin.id)).boardService.leave({ id })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    expect(await owner.listShares({ id })).toHaveLength(2);
   });
 });
 

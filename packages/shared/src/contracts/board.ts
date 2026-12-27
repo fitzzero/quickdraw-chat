@@ -246,6 +246,12 @@ export const boardContract = defineContract("boardService", {
           "Shares a board, as `share` does, with whoever has this name. Capital letters make no difference, unless two people differ in nothing else. An email address finds nobody.",
       },
     }),
+    leave: mutation({
+      input: z.object({ id: z.string().min(1) }),
+      output: z.object({}),
+      describe:
+        "Takes the caller off a board that somebody else has shared with them. They don't see it any more, until it's shared with them again. Its owner can't leave it, only delete it (CONFLICT).",
+    }),
     knock: mutation({
       input: z.object({ id: z.string().min(1).max(100) }),
       output: z.object({}),

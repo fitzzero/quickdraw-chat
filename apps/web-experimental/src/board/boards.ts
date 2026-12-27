@@ -23,6 +23,10 @@ export interface Row {
   readonly title: string;
   /** Who else is on it, and when it was drawn on last. */
   readonly about: string;
+  /** Whose it is, unless it's one's own. */
+  readonly owner: string | undefined;
+  /** The names of the others on it, or of the first few and how many more there are. */
+  readonly others: readonly string[];
 }
 /** What the list has to say right now. */
 export type Seen =
@@ -109,6 +113,16 @@ export class Boards {
     const input = { title };
     const { id } = await this.call<Board>({ method: "create", kind: "mutation", input });
     return id;
+  }
+
+  /** Deletes one's own board. The row goes by itself, here and wherever else the list is open. */
+  public async delete(id: string): Promise<void> {
+    await this.call({ method: "delete", kind: "mutation", input: { id } });
+  }
+
+  /** Goes from somebody else's board. */
+  public async goFrom(id: string): Promise<void> {
+    await this.call({ method: "leave", kind: "mutation", input: { id } });
   }
 
   /** Soon, and once for everything that has changed at the same time. */
@@ -200,7 +214,7 @@ export class Boards {
     const about = `${company}${company === "" ? "" : " · "}${ago(Date.parse(updatedAt), now)}`;
     const before = this.rows.get(id);
     if (before?.title === title && before.about === about) return before;
-    const row = { id, title, about };
+    const row = { id, title, about, owner, others: names };
     this.rows.set(id, row);
     return row;
   }

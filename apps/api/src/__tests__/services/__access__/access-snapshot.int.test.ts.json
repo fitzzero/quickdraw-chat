@@ -219,6 +219,18 @@
       "serviceModerator": "VALIDATION",
       "stranger": "VALIDATION"
     },
+    "boardService.leave": {
+      "admin": "NOT_FOUND",
+      "agent": "FORBIDDEN",
+      "agentAdmin": "FORBIDDEN",
+      "anonymous": "UNAUTHENTICATED",
+      "boardAgent": "FORBIDDEN",
+      "member": "ok",
+      "moderator": "ok",
+      "owner": "CONFLICT",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
     "boardService.list": {
       "admin": "ok",
       "agent": "ok",
