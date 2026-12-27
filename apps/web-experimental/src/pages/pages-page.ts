@@ -116,7 +116,7 @@ const router = new Router<Place>({
     return {
       show: (at) => {
         name = next.title;
-        frame.set({ path, open: null });
+        frame.set({ path, open: null, chat: next.chat });
         locked = next.isPrivate && draw;
         draw({ puts, at });
       },
@@ -150,15 +150,6 @@ frame.follow(({ look: chosen, who, chat }) => {
     });
   }
 });
-// quickdraw-ui, to go with fields of many lines: Shift+Enter begins a new one there. Until then it does
-// nothing, because whoever presses it isn't done yet, and doesn't want to send anything
-document.addEventListener(
-  "keydown",
-  (event) => {
-    if (event.key === "Enter" && event.shiftKey) event.stopPropagation();
-  },
-  { capture: true },
-);
 // Whatever is there belongs to whoever was signed in, so somebody else begins anew
 let known: string | null | undefined;
 connection.onHello(({ userId }) => {

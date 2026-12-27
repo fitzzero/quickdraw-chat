@@ -87,12 +87,14 @@ describePage(["/chats", "/chats/[chatId]"], "a long list of chats", () => {
     const talk = main(page).getByRole("link", { name: "Talk 05" });
     await talk.scrollIntoViewIfNeeded();
     await expect(main(page).getByRole("heading", { name: "Your Chats" })).not.toBeInViewport();
-    // the page can't scroll while something lies over it
+    const [button, inside] = isMobile
+      ? ["Open menu", page.getByRole("link", { name: "Home", exact: true })]
+      : ["Demo User", page.getByText("Sign Out", { exact: true })];
     await staysPut(talk, async () => {
-      await page.getByRole("button", { name: isMobile ? "Open menu" : "Demo User" }).click();
-      await expect(talk).toBeHidden();
+      await page.getByRole("button", { name: button }).click();
+      await expect(inside).toBeVisible();
       await page.keyboard.press("Escape");
-      await expect(talk).toBeVisible();
+      await expect(inside).toBeHidden();
     });
     await staysPut(talk, async () => {
       await talk.click();

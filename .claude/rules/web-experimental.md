@@ -138,17 +138,31 @@ standard one in `apps/web`. Both have the same server, session and live data.
 - **`me` is known before `who`** (`frame.ts`): whose session it is, before what they're called. A page
   asks for its data with `me`, so it waits for no name, and it's there when that never comes.
 - **What the chat is called that somebody is in** stands in the bar and in the browser's tab: its page
-  says it to the frame (`chat`), and whoever goes on takes it away.
+  says it to the frame (`chat`), and whoever goes on takes it away. Until somebody knows it, that's
+  `null`, and its place is gray. The table of addresses says so too (`chat: null`), for the first picture.
 - **`myChats` is one subscription,** for the sidebar and the list. So nobody asks for it with a
   `limit`: the first who holds a list says how large its pages are.
 - **A message is the same object as long as nothing in it changes** (`chat.ts`), so a new one costs one
   row and not a thousand. What is on its way and what was refused stand in lists of their own below
   the others, because a row has the boxes of all its states in the page, also those that aren't there.
-- **What a page holds from the server ends when somebody leaves it, and a late answer changes nothing
-  on the page after that.** What they have done there outlives it, in the closure of its screen: a
-  message that is refused meanwhile is still there for whoever comes back (`outbox.ts`). And what
-  says its first word at once does that in a `start` of its own, because that word can lead back to
-  the place where it's just being made (`LiveChat`).
+- **A late answer changes nothing on the page after that.** What somebody has done outlives the page
+  where they did it: a message that is refused meanwhile is still there for whoever comes back
+  (`outbox.ts`), and so is what became of an invitation (`details-screen.ts`). And what says its
+  first word at once does that in a `start` of its own, because that word can lead back to the place
+  where it's just being made.
+- **The messages of the last five chats that somebody has left go on listening** (`resting.ts`), so
+  whoever comes back has all of them at once, with the news in them and at the same line. There's one
+  `LiveChat` for each chat as long as the app is open. It tells its page from `start` to `rest`, and
+  holds what it has from the server until `end`. What has failed doesn't rest, and what has closed
+  meanwhile is asked for anew.
+- **Who's in a chat is only live for the one that somebody looks at** (`members.ts`). The server tells
+  each connection of one chat's members: of those that it has asked for last. So they're asked for with
+  every visit, and until the answer the old ones stay on the page. A chat that rests never asks, or it
+  would take the place of the one that is there.
+- **What somebody may do comes from the server,** and only decides which buttons and questions are there.
+  A question goes with the right to answer it. The server looks at every call by itself.
+- **What stands beside a page** is drawn once, inside of what goes around it on a desk (`Aside`) and
+  over the page (`About the chat`). `hasRoom` (`frame-screen.ts`) says which one is there.
 - **Who has written a message** is said once for as long as they go on: within five minutes, and on
   the same day. Each message looks at the one above it. So when that one goes, or older ones come in,
   the next one says it.

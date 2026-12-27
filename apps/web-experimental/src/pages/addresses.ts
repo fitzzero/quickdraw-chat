@@ -33,6 +33,8 @@ export interface Page {
   readonly load: () => Promise<Code>;
   /** It's there for whoever is signed in. Everybody else reads that in its place (`SIGNED_OUT`). */
   readonly isPrivate?: true;
+  /** One is in a chat there, and what that's called comes later (`Around`). */
+  readonly chat?: null;
 }
 /** A page that this app has. */
 interface Own extends Page {
@@ -62,6 +64,7 @@ export const OURS: Readonly<Record<string, Own>> = {
     file: "chat",
     // Until it says its own
     title: "Chat",
+    chat: null,
     load: async () => (await import("./chat-screen")).chat,
     isPrivate: true,
   },

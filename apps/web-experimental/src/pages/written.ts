@@ -65,7 +65,8 @@ const inGlass = (body: string): string =>
 
 async function shownIn(address: string, window: (typeof WINDOWS)[number]): Promise<Shown> {
   const { isPhone, across } = window;
-  const own = await OURS[address]?.load();
+  const { chat, load } = OURS[address] ?? {};
+  const own = await load?.();
   const connection = connect();
   const stand = { path: address, connection, frame: new Frame(connection), go: () => undefined };
   let shown: Shown | undefined;
@@ -73,7 +74,7 @@ async function shownIn(address: string, window: (typeof WINDOWS)[number]): Promi
     const all = EVERY_LOOK.map(({ look, puts }) =>
       // The most chats that can stand there. A script takes away those that aren't awaited
       write(
-        firstOf(screen, { path: address, isPhone, across, look, awaited: LATEST }),
+        firstOf(screen, { path: address, isPhone, across, look, awaited: LATEST, chat }),
         puts(own.look),
       ),
     );

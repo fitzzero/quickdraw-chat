@@ -53,7 +53,7 @@ export const frame = {
           Lab: link("Lab"),
         }),
       }),
-      Looks: same("Frame.Page.Header.Looks").at("top middle").onlyIn("on a phone"),
+      Looks: same("Frame.Page.Header.Looks").at("top middle").onlyIn("with the looks"),
       User: column.states({
         "signed in": {
           Me: button.row({
@@ -84,12 +84,17 @@ export const frame = {
           // quickdraw-ui, to go with a later version: it goes on in the next line where there's no
           // room, and with `linesUpTo(2)` it will end in "…"
           "This chat": title("Weekend trip").example.rest.onlyIn("in a chat"),
+          "Gray name": box.wide(140).high(20).at("left middle").onlyIn("in some chat"),
         }),
-        Looks: row.at("right middle")({ Look: button("Bones").example.many }),
+        Looks: row.at("right middle").onlyIn("with room")({ Look: button("Bones").example.many }),
         Standard: link.row.wide(44).high(44).at("right middle")({
           Flask: text("⚗").at("middle"),
         }),
-        Code: link("GitHub"),
+        Code: link("GitHub").onlyIn("with room"),
+        // Where a window has no room for them beside the page
+        Details: button.row.wide(44).high(44).at("right middle").onlyIn("with details")({
+          About: text("ⓘ").at("middle"),
+        }),
       }),
       Main: box.rest,
     }),
@@ -120,9 +125,14 @@ export const frame = {
           More: text("⌄"),
         }),
         "This chat": title("Weekend trip").example.rest.onlyIn("in a chat"),
+        "Gray name": box.wide(140).high(20).at("left middle").onlyIn("in some chat"),
       }),
       Standard: link.row.wide(44).high(44).at("right middle")({ Flask: text("⚗").at("middle") }),
-      Code: link("GitHub"),
+      // The name of a chat needs the room more
+      Code: link("GitHub").onlyIn("with room"),
+      Details: button.row.wide(44).high(44).at("right middle").onlyIn("with details")({
+        About: text("ⓘ").at("middle"),
+      }),
     }),
     Main: box.rest,
     Sidebar: same("Frame.Sidebar").over("Frame phone").at("left"),
