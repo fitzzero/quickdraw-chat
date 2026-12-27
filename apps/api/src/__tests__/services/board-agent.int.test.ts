@@ -7,8 +7,9 @@ import { PROTOCOL_VERSION } from "@fitzzero/quickdraw-core";
 import { issueSession } from "@fitzzero/quickdraw-core/server/auth";
 import { createTestApp, type TestApp } from "@fitzzero/quickdraw-core/testing";
 import { type Change, writeText } from "@fitzzero/quickdraw-ui/bones";
+import type { Word } from "@fitzzero/quickdraw-ui/board";
 import { resetDatabase, testDb, testPrisma } from "@project/db/testing";
-import { AGENT, contracts, type Word } from "@project/shared";
+import { AGENT, contracts } from "@project/shared";
 import { io } from "socket.io-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {

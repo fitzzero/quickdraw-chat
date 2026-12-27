@@ -5,12 +5,9 @@
 // the service (`jsonAcl("acl", { owner: "ownerId" })`).
 
 import { admin, crud, defineContract, mutation, query, sharing } from "@fitzzero/quickdraw-core";
-import type { Hand, Sent, Start, Stroke, Who } from "@fitzzero/quickdraw-ui/board";
+import type { Hand, Sent, Start, Stroke, Thread, Who, Word } from "@fitzzero/quickdraw-ui/board";
 import { z } from "zod";
-import type { Thread, Word } from "../board-talk.js";
 import { aceSchema, isoDateSchema } from "./helpers.js";
-
-export type { Pin, Talk, Thread, Word } from "../board-talk.js";
 
 /** The most changes in one stroke. */
 const MOST_CHANGES = 500;

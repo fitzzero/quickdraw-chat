@@ -28,8 +28,6 @@ export { definitionContract, gameContract, worldSnapshotSchema };
 export { boardContract };
 // What a stored board is read with, the app room of the pages at one, and an agent's name there
 export { AGENT, boardOfRoom, boardRoom, boardStartSchema, KNOCK_LASTS } from "./board.js";
-// What people and agents say to each other there
-export type { Pin, Talk, Thread, Word } from "./board.js";
 // ── quickdraw-experimental:end ──
 
 export const contracts = {

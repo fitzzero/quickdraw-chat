@@ -6,8 +6,9 @@
 import type { StreamSubscribeReply } from "@fitzzero/quickdraw-core";
 import { emitWithAck, expectBudget } from "@fitzzero/quickdraw-core/testing";
 import { type Change, writeText } from "@fitzzero/quickdraw-ui/bones";
+import type { Thread, Word } from "@fitzzero/quickdraw-ui/board";
 import { testPrisma } from "@project/db/testing";
-import { AGENT, type Thread, type Word } from "@project/shared";
+import { AGENT } from "@project/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { boards } from "../../services/board/rooms.js";
 import { createTestUser } from "../factories/user-factory.js";

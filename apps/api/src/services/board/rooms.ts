@@ -6,7 +6,8 @@
 
 import { setTimeout as pause } from "node:timers/promises";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import { boardContract, KNOCK_LASTS, type Word } from "@project/shared";
+import type { Word } from "@fitzzero/quickdraw-ui/board";
+import { boardContract, KNOCK_LASTS } from "@project/shared";
 import { allowedOriginsFromEnv } from "../../auth/config.js";
 import { type AppPrincipal, qd } from "../../quickdraw.js";
 import { Doors, type DoorTimes } from "./doors.js";

@@ -14,8 +14,8 @@
 
 import { randomUUID } from "node:crypto";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import type { Kept, Room, Who } from "@fitzzero/quickdraw-ui/board";
-import { boardContract, type Thread } from "@project/shared";
+import type { Kept, Room, Thread, Who } from "@fitzzero/quickdraw-ui/board";
+import { boardContract } from "@project/shared";
 import { qd } from "../../quickdraw.js";
 import { createServiceLogger, errorMeta } from "../../utils/logger.js";
 import { type Db, newQueue } from "./database.js";

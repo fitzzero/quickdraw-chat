@@ -5,8 +5,8 @@
  */
 
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
+import type { Talk, Thread, Word } from "@fitzzero/quickdraw-ui/board";
 import type { z } from "zod";
-import type { Talk, Thread, Word } from "./board-talk.js";
 import type { threadNewsSchema } from "./contracts/board.js";
 
 /** A thread that is new or has changed, or one that has gone. */

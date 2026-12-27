@@ -16,8 +16,7 @@ import {
   liveStoreOf,
   type QuickdrawConnection,
 } from "@fitzzero/quickdraw-core/client/core";
-import type { Hand, Sent, Start, Stroke, Who, Wire } from "@fitzzero/quickdraw-ui/board";
-import type { Talk } from "./board-talk.js";
+import type { Hand, Sent, Start, Stroke, Talk, Who, Wire } from "@fitzzero/quickdraw-ui/board";
 import { TalkWire, type ThreadNews } from "./board-talk-wire.js";
 import { boardContract, levelSchema } from "./contracts/board.js";
 

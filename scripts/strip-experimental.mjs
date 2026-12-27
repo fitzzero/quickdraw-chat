@@ -47,7 +47,6 @@ for (const path of [
   ".claude/rules/web-experimental.md",
   "packages/shared/src/contracts/board.ts",
   "packages/shared/src/board-wire.ts",
-  "packages/shared/src/board-talk.ts",
   "packages/shared/src/board-talk-wire.ts",
   "apps/api/src/services/board",
   "apps/api/src/auth/board-keys.ts",

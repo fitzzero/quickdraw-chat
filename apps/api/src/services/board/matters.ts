@@ -3,8 +3,7 @@
  * them. What happens there is in `talk.ts`.
  */
 
-import type { Who } from "@fitzzero/quickdraw-ui/board";
-import type { Thread, Word } from "@project/shared";
+import type { Thread, Who, Word } from "@fitzzero/quickdraw-ui/board";
 import type { Db } from "./database.js";
 import type { Spot } from "./pins.js";
 
