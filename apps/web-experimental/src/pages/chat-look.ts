@@ -20,7 +20,7 @@ const instead = { gap: 12 } as const;
 const pane = { round: 20, pad: 12 } as const;
 /** A small line, such as what went wrong right here, or what a few boxes are about. */
 const line = { words: { ...small, weight: 600 } } as const;
-const way = { pad: [8, 20], words: { weight: 600 } } as const;
+const way = { pad: [8, 20], middle: true, words: { weight: 600 } } as const;
 
 export const look = lookOf(
   Drawing,

@@ -63,7 +63,7 @@ export default drawing({
                 }),
                 // Only my own are ever on their way or refused, and they stand below all others. In
                 // lists of their own, they cost the many messages above nothing
-                Coming: column.many({
+                Coming: column.many.onlyIn("sending")({
                   Room: box.high(8).onlyIn("first"),
                   "On its way": row.wide(604).at("top right")({
                     Beside: column.rest({
@@ -78,7 +78,7 @@ export default drawing({
                     }),
                   }),
                 }),
-                Refused: column.many({
+                Refused: column.many.onlyIn("not sent")({
                   Room: box.high(8),
                   "Not sent": row.wide(604).at("top right")({
                     Beside: column.rest({

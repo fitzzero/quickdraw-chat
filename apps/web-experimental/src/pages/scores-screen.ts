@@ -33,12 +33,12 @@ function best({ around, runs }: State, again: () => void) {
   const isOld = around.who === "too old";
   const rows = rankedIn(runs);
   const filled = rows?.length === 0 ? "empty" : "filled";
+  const loading = around.isSlow ? (["loading", "slow"] as const) : "loading";
   // What is there stays there when a later question fails
   const hasFailed = (isOld || error !== undefined) && (rows ?? []).length === 0;
   return {
-    Title: rows === undefined && around.isSlow ? "slow" : null,
     Best: hasFailed ? "failed" : "there",
-    Runs: rows === undefined ? "loading" : filled,
+    Runs: rows === undefined ? loading : filled,
     Run: each(rows, Run, around.me),
     "Gray row": each([1, 2, 3, 4, 5], Gray),
     ...sorry(around, error, again),

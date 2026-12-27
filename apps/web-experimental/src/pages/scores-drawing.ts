@@ -23,7 +23,6 @@ export default drawing({
         Title: row.wide(640).at("top middle")({
           Cup: text("🏆"),
           "High Scores": title("High Scores").rest,
-          Slow: text("Warming up the server… (demo budget ☕)").onlyIn("slow"),
         }),
         Best: column
           .wide(640)
@@ -51,7 +50,12 @@ export default drawing({
                     Longest: row.wide(48)({ Length: text("128").example.at("right") }),
                   }),
                 },
-                loading: { "Gray row": box.many.high(44) },
+                loading: {
+                  "Gray row": box.many.high(44),
+                  Slow: text("Warming up the server… (demo budget ☕)")
+                    .at("top middle")
+                    .onlyIn("slow"),
+                },
                 empty: { Nobody: text("No scores yet — go play!").at("top middle") },
               }),
             },

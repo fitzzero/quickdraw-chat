@@ -37,9 +37,9 @@ export const frame = {
               }),
             },
             failed: {
-              Failed: row({
-                Sorry: text("Couldn't load your chats").rest,
-                Again: button("Try again"),
+              Failed: column({
+                Sorry: text("Couldn't load your chats"),
+                Again: button("Try again").at("top left"),
               }),
             },
           }),
