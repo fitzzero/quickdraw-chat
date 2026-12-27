@@ -1,5 +1,28 @@
 # Changelog
 
+## An agent puts its pages in rows (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **An agent says where its pages stand,** in words and never in pixels.
+  `line up "2 Chats": Your chats, One chat` puts them side by side with a heading, and
+  `write "Ask first": above Your chats` writes a sentence on the board. That goes into the
+  same `board_change` as what it draws, so six new pages can come in two rows at once.
+- **It reads how a board lies.** `board_read` names the rows with their headings.
+- **"Take that back."** `board_undo` takes back the last thing that the agent has done, all
+  of it, and once more the one before. What others have worked on since then stays, and it
+  says so.
+- **"What it is"** makes a button, a field or a database of a box, with one press.
+- **One can delete any page,** also when others show a part of it. The next page that shows
+  that part gets it, and the board says so.
+
+### Changed
+
+- **An agent may draw a page that it knows already in one call.** It was told to draw five
+  boxes at a time, and still is while somebody draws along.
+
 ## Delete a board, or leave one (2026-12-26)
 
 No migration. It's only for an app that kept the experimental one.

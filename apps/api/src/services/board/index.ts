@@ -178,6 +178,12 @@ export const boardService = qd.defineService(boardContract, {
       handler: ({ input, ctx, db }) =>
         draws(input, ctx, db, (agents, visitor) => agents.change(visitor, input.lines, input.at)),
     },
+    undo: {
+      ...forAgents,
+      access: { entry: "Moderate" },
+      handler: ({ input, ctx, db }) =>
+        draws(input, ctx, db, (agents, visitor) => agents.undo(visitor, input.at)),
+    },
     point: {
       ...forAgents,
       access: { entry: "Read" },

@@ -132,6 +132,20 @@ test.describe("one board", () => {
     await hasInTheMiddle(other, "List");
   });
 
+  test("an agent puts pages in a row, and takes that back", async ({ api, demo, open, rows }) => {
+    const board = await rows.board("Shop", {});
+    const page = await open("admin", `/board/${board}`);
+    await expect(page.getByRole("heading", { name: "Shop" })).toBeVisible();
+    const agent = api.agentOf(demo.adminId);
+    const screens = ["Home", "Pay", "Cart"].map((name) => `add ${name}: screen, 390 x 844`);
+    await agent("board_change", { board, lines: screens.join("\n") });
+    await hasInTheMiddle(page, "Pay");
+    await agent("board_change", { board, lines: 'line up "1 Shop": Home, Cart, Pay' });
+    await hasInTheMiddle(page, "Cart");
+    expect(await agent("board_undo", { board })).toContain('Taken back:\n  "1 Shop" is gone');
+    await hasInTheMiddle(page, "Pay");
+  });
+
   test("what somebody draws without a connection isn't lost", async ({ api, demo, open, rows }) => {
     const board = await rows.board("Shop", { user: "Moderate" });
     const [one, other] = [

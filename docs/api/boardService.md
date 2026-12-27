@@ -170,10 +170,10 @@ Access: `{ entry: "Moderate" }`: Moderate or more on the row `input.id` names.
 
 Input:
 
-| Field  | Type                                                                                                                      | Notes                |
-| ------ | ------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| `id`   | `string`                                                                                                                  | at least 1 character |
-| `sent` | `{ id: string; page: string; at: number; changes: unknown[]; beside?: unknown; undoes?: string; [key: string]: unknown }` |                      |
+| Field  | Type                                                                                                                                    | Notes                |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `id`   | `string`                                                                                                                                | at least 1 character |
+| `sent` | `{ id: string; page: string; at: number; changes: unknown[]; beside?: unknown; undoes?: string; whole?: true; [key: string]: unknown }` |                      |
 
 Output: `{ n?: integer; isTaken?: true; wrong: string[] }`.
 
@@ -198,7 +198,7 @@ Output: `{ id: string; address: string; at: string }`.
 
 ### `read`
 
-Shows a board to an agent, in words: who is there and what they have selected, the remarks, what the others have done since `at`, and the drawing as short text, or only one page of it. Each answer has an `at`, which stands for the drawing that the agent knows now. It goes into the next call as it is.
+Shows a board to an agent, in words: who is there and what they have selected, the remarks, what the others have done since `at`, how the pages lie in rows, and the drawing as short text, or only one page of it. Each answer has an `at`, which stands for the drawing that the agent knows now. It goes into the next call as it is.
 
 A mutation.
 
@@ -220,7 +220,7 @@ Output: `{ at: string; says: string }`.
 
 ### `change`
 
-Draws what an agent's lines say, as one stroke, such as `add Toolbar.Save: button "Save"`. The lines are read on the drawing that the agent has seen, which `at` stands for, and follow what others have renamed or moved since. Answers in words: what was done, what wasn't and why, what doesn't fit on the pages that it changed, and what the others have done meanwhile.
+Draws what an agent's lines say, as one stroke, such as `add Toolbar.Save: button "Save"`. Some of them can say where pages stand, never in pixels, such as `line up "2 Chats": Your chats, One chat`. The lines are read on the drawing that the agent has seen, which `at` stands for, and follow what others have renamed or moved since. Answers in words: what was done, what wasn't and why, what doesn't fit on the pages that it changed, and what the others have done meanwhile.
 
 A mutation.
 
@@ -237,6 +237,27 @@ Input:
 | `agent` | `string` | 1 to 60 characters     |
 | `at?`   | `string` | at most 100 characters |
 | `lines` | `string` | 1 to 20000 characters  |
+
+Output: `{ at: string; says: string }`.
+
+### `undo`
+
+Takes back the last stroke of an agent that still stands, and with the next call the one before. That's all the lines of a `change`, a question, or an answer. What others have worked on since then stays, and so does everything that isn't this agent's. Nobody can take back what was drawn before the server has started. Answers what has gone again, and what stays and why.
+
+A mutation.
+
+- MCP tool (default name): `boardService_undo`
+- Callable by: `agent`, `board-agent`
+
+Access: `{ entry: "Moderate" }`: Moderate or more on the row `input.id` names.
+
+Input:
+
+| Field   | Type     | Notes                  |
+| ------- | -------- | ---------------------- |
+| `id`    | `string` | at least 1 character   |
+| `agent` | `string` | 1 to 60 characters     |
+| `at?`   | `string` | at most 100 characters |
 
 Output: `{ at: string; says: string }`.
 

@@ -12,6 +12,7 @@ import {
   newRuler,
   pathOf,
   rectOf,
+  type Size,
   type Widths,
 } from "@fitzzero/quickdraw-ui/board";
 import { bones } from "@fitzzero/quickdraw-ui/skin";
@@ -120,6 +121,17 @@ function laidOut(tree: Tree, name: string): Laid | undefined {
     logger.warn("A page couldn't be laid out", { page: name, error: errorMeta(error) });
     return undefined;
   }
+}
+
+/** A phone. */
+const USUAL: Size = { wide: 390, high: 844 };
+
+/** How large a page is on a board. It grows with what's in it, and its own numbers are only the least. */
+export function sizeOf(page: string, tree: Tree): Size {
+  const laid = laidOut(tree, page);
+  if (laid === undefined) return USUAL;
+  const { wide, high } = rectOf(laid.part, 0);
+  return { wide, high };
 }
 
 /** What doesn't fit on one page. Of what sticks out of a box, the farthest is enough. */

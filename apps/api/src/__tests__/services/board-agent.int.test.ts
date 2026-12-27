@@ -241,6 +241,7 @@ describe.each([
       const key = await keyOf(userId);
       expect((await atBoards("read", key, visit)).status).toBe(read);
       expect((await atBoards("change", key, { ...visit, lines: "add Box" })).status).toBe(change);
+      expect((await atBoards("undo", key, visit)).status).toBe(change);
     }
     const key = await keyOf(ada);
     for (const [method, input] of [
@@ -576,8 +577,8 @@ describe("an agent at a board", () => {
     const { ada } = await shop();
     const tool = agentOf(ada);
     const made = await tool("board_new", { title: "Plants" });
-    // the first answer explains the language, and no other one does
-    expect(made).toContain("One line is one box.");
+    // the first answer explains the language, on a page and on a board, and no other one does
+    expect(made).toMatch(/One line is one box\.[^]+line up "1 Start": /u);
     const address = /http:\S+/u.exec(made)?.[0] ?? "";
     const { id } = await testPrisma.board.findFirstOrThrow({ where: { title: "Plants" } });
     expect(address).toBe(`${TEST_WEB_ORIGIN}/experimental/board/${id}`);
@@ -589,6 +590,11 @@ describe("an agent at a board", () => {
       expect(textOf(page)).toContain('Name: title "Monstera"');
     }, 1_000);
     expect(await tool("board_read", {})).toContain(`${id}: "Plants"`);
+
+    expect(await tool("board_undo", { board: address })).toMatch(/^Taken back:\n {2}Name is gone/u);
+    await vi.waitFor(() => {
+      expect(textOf(page)).toBe("");
+    }, 1_000);
   });
 
   it("reads who is there, what they have selected, and what they say", async () => {

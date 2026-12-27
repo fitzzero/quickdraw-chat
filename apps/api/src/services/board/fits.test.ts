@@ -2,7 +2,7 @@
 
 import { readText, type Tree } from "@fitzzero/quickdraw-ui/bones";
 import { expect, it } from "vitest";
-import { misfits } from "./fits.js";
+import { misfits, sizeOf } from "./fits.js";
 
 const EMPTY: Tree = { boxes: [], arrows: [] };
 
@@ -104,5 +104,7 @@ it("says nothing about a page that can't be laid out, and doesn't fail", () => {
       throw new Error("A mistake in the layout");
     },
   };
-  expect(misfits(EMPTY, { boxes: [home], arrows: [] })).toEqual([]);
+  const tree = { boxes: [home], arrows: [] };
+  expect(misfits(EMPTY, tree)).toEqual([]);
+  expect(sizeOf("Home", tree)).toEqual({ wide: 390, high: 844 });
 });

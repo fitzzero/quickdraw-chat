@@ -128,13 +128,13 @@ A board is a drawing that people and agents change together. Its pages are in
   written by the other one takes it, and does its own strokes again on it
   (`again.ts`). What can't be done again is in the log.
 - **An agent has no connection that stays** (`agents.ts`). It calls `read`,
-  `change`, `point`, `ask`, `answer` and `wait` over HTTP, with a key for boards
+  `change`, `undo`, `point`, `ask`, `answer` and `wait` over HTTP, with a key for boards
   (`auth.md`), and only agents may. The others see it for a minute after each call, and one
   person has five of them at a board at most.
 - **Each call says which drawing the agent knows** (`at`), and each answer tells what
   the others have done since. Its lines and addresses are read on the drawing as it was
   then. The server keeps none of that, so an answer that gets lost loses nothing. The
-  MCP server's tools (`apps/api/src/board-tools.ts`) remember it, and bring the page
+  MCP server's tools (`apps/api/src/board-tools.ts`) remember it, and bring the pages
   about the language with the first answer.
 - **`at` is one word that only the server reads:** a stroke, and the run of the server
   that it's from. After a crash a board can lack its last strokes, and then others get
@@ -156,6 +156,14 @@ A board is a drawing that people and agents change together. Its pages are in
   question whose box is gone isn't open any more, and nobody has answered it.
 - **`fits.ts` tells an agent what it can't see:** what sticks out, and words that
   don't fit. quickdraw-ui does the layout, with the widths of one font.
+- **An agent says in words where pages stand, never in pixels** (`rows.ts`), and
+  quickdraw-ui knows the words. One `change` can draw pages and line them up: both are one
+  stroke, and one undo takes back both. The places are those on the board as it lies now,
+  but a page has the name under which the agent has seen it.
+- **What an agent writes on a board has its name with it** (`by`). quickdraw-ui takes words
+  of an agent without a name for a question.
+- **Where something lies is no news to an agent.** A page or a sentence that is only moved
+  wakes nobody, and no answer tells it. `read` says how the pages lie in rows.
 - **`board-page.ts` in the API's tests is a whole page without a picture,** and
   `board-agent.ts` an agent without a model. In the browser tests `api.agentOf(id)` is
   one. A test in which somebody waits because they keep the server busy
