@@ -17,6 +17,8 @@ import { useAdminServices } from "@fitzzero/quickdraw-core/client";
 import { accessLevelSchema, type AccessLevel } from "@project/shared";
 import { useErrorText } from "../../hooks/useErrorText";
 import { qd } from "../../lib/quickdraw";
+import { reloadPage } from "../../lib/reload";
+import { LoadFailed } from "../feedback";
 
 interface UserServiceAccessEditorProps {
   userId: string;
@@ -66,7 +68,7 @@ export function UserServiceAccessEditor({
   const errorText = useErrorText();
   const unshownLabelId = React.useId();
   const { services: adminServices, isLoading: servicesLoading } = useAdminServices(qd);
-  const { data: user } = qd.userService.useEntity(userId);
+  const { data: user, error, isRemoved } = qd.userService.useEntity(userId);
   const setServiceAccess = qd.userService.admin.adminUpdate.useMutation();
   const isSaving = setServiceAccess.isPending;
 
@@ -117,6 +119,11 @@ export function UserServiceAccessEditor({
     setChanges({});
     setServiceAccess.reset();
   };
+
+  // No row will come: a spinner would wait forever
+  if (user === undefined && (error !== null || isRemoved)) {
+    return <LoadFailed title={t("accessLoadFailed")} error={error} onRetry={reloadPage} />;
+  }
 
   // Without the saved grants (a row read below Admin leaves them out) there is
   // nothing to put the changes on: a save would drop every other grant

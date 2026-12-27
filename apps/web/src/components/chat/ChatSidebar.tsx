@@ -161,9 +161,13 @@ function InviteSection({ chatId }: InviteSectionProps): React.ReactElement {
   // chat in their list through myChats. An invite above the inviter's own
   // level is FORBIDDEN (this form invites at Read).
   const inviteByName = qd.chatService.inviteByName.useMutation({
-    onSuccess: (result) => {
+    onSuccess: (result, { userName }) => {
       if ("error" in result) {
-        setInviteError(t("inviteUserNotFound"));
+        setInviteError(
+          result.error === "already_member"
+            ? t("inviteAlreadyMember", { name: userName })
+            : t("inviteUserNotFound"),
+        );
       } else {
         setInviteUsername("");
         setInviteError(null);

@@ -8,15 +8,8 @@ import { useTranslations } from "next-intl";
 import { ChatWindow, ChatSidebar } from "../../../components/chat";
 import { usePageTitle, useRightSidebar } from "../../../providers";
 import { qd } from "../../../lib/quickdraw";
+import { reloadPage } from "../../../lib/reload";
 import { FeedbackPanel, LoadFailed, NotFound } from "../../../components/feedback";
-
-/** Asks for the chat again, by loading the page again. */
-function reload(): Promise<void> {
-  // quickdraw-5.0 finding: `useEntity` has no `refresh`, so a row that failed
-  // to load is read again only on the next connection, or with the whole page
-  window.location.reload();
-  return Promise.resolve();
-}
 
 export default function ChatPage(): React.ReactElement {
   const params = useParams<{ chatId: string }>();
@@ -58,7 +51,7 @@ export default function ChatPage(): React.ReactElement {
     return <NotFound message={t("notFound")} backHref="/chats" backLabel={t("backToChats")} />;
   }
   if (isMissing) {
-    return <LoadFailed title={t("loadFailed")} error={error} onRetry={reload} />;
+    return <LoadFailed title={t("loadFailed")} error={error} onRetry={reloadPage} />;
   }
 
   // Loading state handled by ChatWindow

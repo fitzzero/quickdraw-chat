@@ -128,7 +128,7 @@ how the web app uses it.
   `refresh` or `refetch` behind its "Try again". Ask for the `error` before
   saying that there is nothing: a failed `useCollection` hands back an empty
   list with `isLoading` false. A row that failed to load (`useEntity`) has no
-  way to ask again: its "Try again" reloads the page, and a row on the screen
+  way to ask again: its "Try again" reloads the page (`reloadPage` in `lib/reload.ts`), and a row on the screen
   stays there whatever a later read says (`app/chats/[chatId]/page.tsx`).
 
 <!-- ── quickdraw-game:start ── -->

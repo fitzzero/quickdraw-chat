@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Box, CircularProgress, Typography } from "@mui/material";
+import { Box, Button, CircularProgress, Typography } from "@mui/material";
 import { useTranslations } from "next-intl";
+import type { DiscordSDK } from "@discord/embedded-app-sdk";
 import { QuickdrawProvider } from "@fitzzero/quickdraw-core/client";
 import { GameSurface } from "../game";
 import { qd } from "../../lib/quickdraw";
@@ -15,7 +16,7 @@ type ActivityPhase =
   | { phase: "sdk" }
   | { phase: "authorizing" }
   | { phase: "ready"; token: string }
-  | { phase: "error"; message: string };
+  | { phase: "error" };
 
 /**
  * Discord Activity entry: Embedded App SDK handshake → authorization code →
@@ -29,6 +30,10 @@ type ActivityPhase =
 export function DiscordActivityShell(): React.ReactElement {
   const t = useTranslations("DiscordActivity");
   const [state, setState] = React.useState<ActivityPhase>({ phase: "sdk" });
+  // "Try again" counts up, which runs the sign-in again
+  const [attempt, setAttempt] = React.useState(0);
+  // One SDK for every attempt: Discord says "ready" once, to the first
+  const sdkRef = React.useRef<DiscordSDK | null>(null);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -39,8 +44,9 @@ export function DiscordActivityShell(): React.ReactElement {
         throw new Error("NEXT_PUBLIC_DISCORD_CLIENT_ID is not configured");
       }
 
-      const { DiscordSDK } = await import("@discord/embedded-app-sdk");
-      const sdk = new DiscordSDK(clientId);
+      const { DiscordSDK: Sdk } = await import("@discord/embedded-app-sdk");
+      sdkRef.current ??= new Sdk(clientId);
+      const sdk = sdkRef.current;
       await sdk.ready();
       if (cancelled) return;
 
@@ -69,18 +75,21 @@ export function DiscordActivityShell(): React.ReactElement {
     }
 
     handshake().catch((error: unknown) => {
-      if (!cancelled) {
-        setState({
-          phase: "error",
-          message: error instanceof Error ? error.message : String(error),
-        });
-      }
+      if (cancelled) return;
+      // oxlint-disable-next-line no-console -- the technical reason, for whoever looks into it: the page says it in plain words
+      console.error("Discord sign-in failed:", error);
+      setState({ phase: "error" });
     });
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
+
+  const tryAgain = (): void => {
+    setState({ phase: "sdk" });
+    setAttempt((count) => count + 1);
+  };
 
   if (state.phase !== "ready") {
     return (
@@ -96,9 +105,14 @@ export function DiscordActivityShell(): React.ReactElement {
         }}
       >
         {state.phase === "error" ? (
-          <Typography color="error" sx={{ maxWidth: 420, textAlign: "center" }}>
-            {state.message}
-          </Typography>
+          <>
+            <Typography role="alert" color="error" sx={{ maxWidth: 420, textAlign: "center" }}>
+              {t("signInFailed")}
+            </Typography>
+            <Button variant="outlined" onClick={tryAgain}>
+              {t("tryAgain")}
+            </Button>
+          </>
         ) : (
           <>
             <CircularProgress />

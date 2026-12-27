@@ -77,7 +77,7 @@ server's memory while somebody is at the board: `web-experimental.md`, "Boards".
 - A method a kit implements but this app writes by hand says why, right
   above it: `// quickdraw: hand-written because it answers { error: ... }`.
   Most do so because the web shows a typed result (`{ error: "name_taken" }`,
-  `{ error: "user_not_found" }`) where the kit would throw a code.
+  `{ error: "user_not_found" }`, `{ error: "already_member" }`) where the kit would throw a code.
 - Expected failures throw `QuickdrawError` with a code; a typed `{ error }`
   result is only for a failure a form shows as a normal outcome.
 - Every contract member has a `describe` (the contract, each method,

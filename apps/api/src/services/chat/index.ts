@@ -168,16 +168,18 @@ export async function emptyChats(
  * Changes a chat's members under the sharing kit's rules (`changeMembership`
  * in `membership.ts`: nobody gives above their own level, only an Admin
  * changes a member at or above the caller's level, the last Admin stays),
- * then tells the roster's viewers when anything changed.
+ * then tells the roster's viewers when anything changed. Answers whether it did.
  */
 async function changeMembers(
   ctx: Pick<BaseContext, "rooms"> & { readonly principal: Principal },
   db: Db,
   change: MembershipChange,
-): Promise<void> {
-  if (await changeMembership(ctx.principal, db, change)) {
+): Promise<boolean> {
+  const changed = await changeMembership(ctx.principal, db, change);
+  if (changed) {
     await membersChanged(ctx, db, change.chatId, change.level === null ? change.userId : null);
   }
+  return changed;
 }
 
 // The time limit of a chat delete's transaction, which first removes the
@@ -294,7 +296,7 @@ export const chatService = qd.defineService(chatContract, {
         return { id: input.id };
       },
     },
-    // quickdraw: hand-written because it answers { error: "user_not_found" } for an unknown name and keeps the chat's id as `chatId`, as the web app's invite box expects; the sharing kit's inviteByName answers NOT_FOUND
+    // quickdraw: hand-written because it answers { error: "user_not_found" } for an unknown name and { error: "already_member" } for a member, and keeps the chat's id as `chatId`, as the web app's invite box expects; the sharing kit's inviteByName answers NOT_FOUND
     inviteByName: {
       access: { service: "Moderate", entry: "Moderate", id: "chatId" },
       handler: async ({ input, ctx, db }) => {
@@ -305,12 +307,13 @@ export const chatService = qd.defineService(chatContract, {
         if (!user) {
           return { error: "user_not_found" as const };
         }
-        await changeMembers(ctx, db, {
+        const added = await changeMembers(ctx, db, {
           chatId: input.chatId,
           userId: user.id,
           level: input.level,
+          onlyAdd: true,
         });
-        return { id: input.chatId };
+        return added ? { id: input.chatId } : { error: "already_member" as const };
       },
     },
     removeUser: {
