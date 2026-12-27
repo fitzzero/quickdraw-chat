@@ -5,7 +5,7 @@ import type { Filled } from "@fitzzero/quickdraw-ui/draw";
 import type { Screen } from "@fitzzero/quickdraw-ui/engine";
 import { type Place, type Playing, play } from "@fitzzero/quickdraw-ui/web";
 import type { PageLook, Puts } from "../looks/look";
-import { type Framed, fileOf } from "./addresses";
+import { type Framed, ownAt } from "./addresses";
 import { firstOf } from "./first";
 import type { Frame } from "./frame";
 
@@ -30,9 +30,19 @@ export interface Shown {
   readonly path: string | undefined;
 }
 
+/** Somebody has scrolled, typed or pressed something since the HTML came, or stands in a field. */
+function isAtWork(page: HTMLElement, { top }: DOMStringMap): boolean {
+  const view = page.querySelector("main > .v");
+  return (
+    (view !== null && String(view.scrollTop) !== top) ||
+    [...page.querySelectorAll("input")].some(({ value }) => value !== "") ||
+    page.querySelector("[data-early]") !== null ||
+    page.contains(document.activeElement)
+  );
+}
 /**
- * Somebody can be quicker than this script: they have typed something by now, or pressed a button. The
- * HTML remembers which one was the last (scripts/written.ts). The page hears of it now.
+ * Whoever is quicker than this script has typed something by now, or pressed a button. The HTML remembers
+ * which one was the last (scripts/written.ts). The page hears of it now.
  */
 function catchUp(page: HTMLElement): void {
   for (const field of page.querySelectorAll("input")) {
@@ -64,6 +74,7 @@ export class Stage {
       return;
     }
     const written = this.takeWritten(shown.path);
+    const isBusy = written !== undefined && isAtWork(written, this.root.dataset);
     if (written) {
       this.playing = play(written, this.beginning(screen), { skin, checks });
       // Then the next picture shows whatever has come since
@@ -76,8 +87,9 @@ export class Stage {
     }
     // Whoever has chosen another look has the style sheets of that by now
     document.querySelector("#look")?.remove();
-    // Somebody has loaded the page again, or comes back to it from the home page
-    if (at !== undefined) this.playing.show(screen, { at });
+    // Somebody has loaded the page again, or comes back to it from the home page. quickdraw-ui, to go with
+    // a later version: `play` goes there itself, begins nothing anew for that, and sends nobody back
+    if (at !== undefined && !isBusy) this.playing.show(screen, { at });
   }
 
   /** Puts another look on the page that is there. */
@@ -113,14 +125,15 @@ export class Stage {
 
   /**
    * The element of what the build has written for this page and this window: a script in the HTML has
-   * taken the right one. An address with a question behind it can say more, and the build knew nothing
-   * of that. And during a deploy, the HTML can be from another build than this script.
+   * taken the right one. During a deploy, the HTML can be from another build than this script.
    */
   private takeWritten(path: string | undefined): HTMLElement | undefined {
     const found = this.root.querySelector<HTMLElement>(":scope > div[data-in]");
     const { file, built } = this.root.dataset;
-    const isIt = path !== undefined && file === fileOf(path) && built === BUILT;
-    const isNow = isIt && location.search === "" && matchMedia(found?.dataset.in ?? "").matches;
+    const own = path === undefined ? undefined : ownAt(path);
+    const isIt = own !== undefined && own.file === file && built === BUILT;
+    const isAsked = own?.readsQuestion === true && location.search !== "";
+    const isNow = isIt && !isAsked && matchMedia(found?.dataset.in ?? "").matches;
     if (found === null || !isNow) return undefined;
     delete found.dataset.for;
     delete found.dataset.in;

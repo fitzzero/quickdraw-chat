@@ -11,18 +11,14 @@ test.skip(({ app }) => app.name !== "experimental", "only the experimental app d
 
 /** One that nobody has, but its page is there before it can know that. */
 const CHAT = "/chats/cm0000000000000000000000";
-/**
- * Each of its own pages, and its title, or the field that one finds there. A browser may put letters on
- * whole pixels, and the engine never does. So where small words stand between two, so many pixels are a
- * little lighter or darker.
- */
+/** Each of its own pages, and its title, or the field that one finds there. */
 const PAGES = [
-  ["/", "quickdraw", 400],
-  ["/chats", "Your Chats", 40],
-  [CHAT, "Type a message...", 40],
-  ["/auth/login", "Welcome", 40],
+  ["/", "quickdraw"],
+  ["/chats", "Your Chats"],
+  [CHAT, "Type a message..."],
+  ["/auth/login", "Welcome"],
   // ── quickdraw-game:start ──
-  ["/scores", "High Scores", 40],
+  ["/scores", "High Scores"],
   // ── quickdraw-game:end ──
 ] as const;
 
@@ -102,6 +98,18 @@ async function holdScripts(page: Page): Promise<{ readonly letGo: () => Promise<
     },
   };
 }
+/** From now on, the HTML of this page is from another build, so its script writes the page itself. */
+async function comesFromAnother(
+  page: Page,
+  address: string,
+  as: (html: string) => string = (html) => html,
+): Promise<void> {
+  await page.route(address, async (route) => {
+    const response = await route.fetch();
+    const html = (await response.text()).replace(/data-built="\w+"/u, 'data-built="older"');
+    await route.fulfill({ response, body: as(html) });
+  });
+}
 /** The color of the bar that a phone's browser has, by day and at night. */
 const barsOf = (page: Page): Promise<(string | null)[]> =>
   page
@@ -109,24 +117,71 @@ const barsOf = (page: Page): Promise<(string | null)[]> =>
     .locator('meta[name="theme-color"]')
     .evaluateAll((all) => all.map((one) => one.getAttribute("content")));
 
-/** Looks at a page. What comes back says whether it's still the same, but for a few pixels. */
-async function lookAt(page: Page, name: string, most: number): Promise<() => Promise<void>> {
+/** Lays a patch over each word and each field's hint, or takes them away again. */
+const coverWords = (page: Page, isCovered: boolean): Promise<void> =>
+  // oxlint-disable-next-line project/by-role-and-name -- for a picture of all the rest
+  page.evaluate((covers) => {
+    document.querySelector("#patches")?.remove();
+    const root = document.querySelector("#page");
+    if (!covers || root === null) return;
+    const all = [...root.querySelectorAll("input")].map((field) => {
+      const { x, y, width, height } = field.getBoundingClientRect();
+      return new DOMRect(x + 4, y + 4, width - 8, height - 8);
+    });
+    const words = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (words.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(words.currentNode);
+      all.push(...range.getClientRects());
+    }
+    const patches = document.createElement("div");
+    patches.id = "patches";
+    for (const { left, top, right, bottom } of all) {
+      const patch = document.createElement("div");
+      // One pixel more on each side, because letters stand between two
+      const [x, y] = [Math.floor(left) - 1, Math.floor(top) - 1];
+      const size = `width:${Math.ceil(right) + 1 - x}px;height:${Math.ceil(bottom) + 1 - y}px`;
+      patch.style.cssText = `position:fixed;z-index:9;left:${x}px;top:${y}px;${size};background:gray`;
+      patches.append(patch);
+    }
+    document.body.append(patches);
+  }, isCovered);
+
+/**
+ * Looks at a page. What comes back says whether it's still the same. A browser may put letters on whole
+ * pixels, and the engine never does. So where words begin between two, which depends on the font, a few
+ * hundred pixels are a little lighter or darker. Of all the rest, nearly every pixel has to be the same:
+ * one line around a small button would be 100.
+ */
+async function lookAt(page: Page, name: string): Promise<() => Promise<void>> {
   const title = page.getByRole("heading", { name, exact: true });
   const isThere = expect(title.or(page.getByRole("textbox", { name, exact: true })));
   const all = async () => ({
     ...{ name: await page.title(), bars: await barsOf(page), places: await places(page) },
   });
+  const pictures = [
+    ["before.png", false, 600],
+    ["without-words.png", true, 40],
+  ] as const;
   await isThere.toBeVisible();
   const before = await all();
-  await page.screenshot({ path: test.info().snapshotPath("before.png") });
+  for (const [picture, isCovered] of pictures) {
+    await coverWords(page, isCovered);
+    await page.screenshot({ path: test.info().snapshotPath(picture) });
+  }
+  await coverWords(page, false);
   return async () => {
     await isThere.toBeVisible();
     expect(await all()).toEqual(before);
-    await expect(page).toHaveScreenshot("before.png", { maxDiffPixels: most });
+    for (const [picture, isCovered, maxDiffPixels] of pictures) {
+      await coverWords(page, isCovered);
+      await expect.soft(page).toHaveScreenshot(picture, { maxDiffPixels });
+    }
+    await coverWords(page, false);
   };
 }
 
-for (const [path, name, most] of PAGES) {
+for (const [path, name] of PAGES) {
   test(`${path} is there without its script, and is the same with it`, async ({
     app,
     context,
@@ -138,14 +193,15 @@ for (const [path, name, most] of PAGES) {
     await watchLoads(page);
     const { letGo } = await holdScripts(page);
     await openSilent(page, app, path);
-    const isAsBefore = await lookAt(page, name, most);
+    const isAsBefore = await lookAt(page, name);
     await letGo();
     await isAsBefore();
     // Nor did anything glide, or go away for a moment
     const hasLogo = path !== "/auth/login";
     expect(await seenOn(page)).toEqual({ glides: [], hasLogo, hasLost: false });
-    // With a question behind its address, the script writes the page itself
-    await openSilent(page, app, `${path}?anew`);
+    // And that's what the script writes where it begins with nothing
+    await comesFromAnother(page, addressOf(app, path));
+    await openSilent(page, app, path);
     await isTaken(page);
     await isAsBefore();
   });
@@ -158,7 +214,7 @@ test("somebody who has chosen another ink never sees the usual one", async ({ ap
   });
   const { letGo } = await holdScripts(page);
   await openSilent(page, app, "/chats");
-  const isAsBefore = await lookAt(page, "Your Chats", 40);
+  const isAsBefore = await lookAt(page, "Your Chats");
   await letGo();
   await isAsBefore();
 });
@@ -170,16 +226,11 @@ test("during a deploy, a script from another build writes the page itself", asyn
   const page = await context.newPage();
   await openSilent(page, app, "/chats");
   await isTaken(page);
-  const isAsBefore = await lookAt(page, "Your Chats", 40);
-  // As if it had been written for other words, and with other sizes
-  await page.route(/\/experimental\/chats$/u, async (route) => {
-    const response = await route.fetch();
-    const html = (await response.text())
-      .replace(/data-built="\w+"/u, 'data-built="older"')
-      .replaceAll("New Chat", "New")
-      .replaceAll("44px", "60px");
-    await route.fulfill({ response, body: html });
-  });
+  const isAsBefore = await lookAt(page, "Your Chats");
+  // It had other words then, and other sizes
+  await comesFromAnother(page, addressOf(app, "/chats"), (html) =>
+    html.replaceAll("New Chat", "New").replaceAll("44px", "60px"),
+  );
   const { letGo } = await holdScripts(page);
   await openSilent(page, app, "/chats");
   await expect(main(page).getByRole("button", { name: "New", exact: true })).toBeVisible();
@@ -209,7 +260,7 @@ test.describe("in a window that gets another width", () => {
     await page.setViewportSize(there);
     await openSilent(page, app, "/chats");
     await isTaken(page);
-    const isAsBefore = await lookAt(page, "Your Chats", 40);
+    const isAsBefore = await lookAt(page, "Your Chats");
     await page.setViewportSize(here);
     await openSilent(page, app, "/chats");
     await isTaken(page);
@@ -227,7 +278,7 @@ test.describe("in a window that gets another width", () => {
     await page.setViewportSize(there);
     expect(await heights(page)).toEqual(before);
     await letGo();
-    const isAsNow = await lookAt(page, "Your Chats", 40);
+    const isAsNow = await lookAt(page, "Your Chats");
     await openSilent(page, app, "/chats");
     await isTaken(page);
     await isAsNow();
@@ -324,7 +375,7 @@ test("what the server says before the page's own code is there stands on it then
   await openLate(mine, addressOf(app, "/"), "Zero to realtime", "Demo User");
   await openMine(mine, "Demo User");
   const nobodys = await open(null, "/chats");
-  const isAsBefore = await lookAt(nobodys, "Sign In Required", 40);
+  const isAsBefore = await lookAt(nobodys, "Sign In Required");
   await openLate(nobodys, addressOf(app, "/chats"), "Create New Chat", '"userId":null');
   await isAsBefore();
 });
@@ -335,7 +386,7 @@ test("whoever has scrolled before the script has come stays there", async ({ app
   await openSilent(page, app, "/");
   const title = "Zero to realtime in four commands";
   await page.getByRole("heading", { name: title }).scrollIntoViewIfNeeded();
-  const isAsBefore = await lookAt(page, title, 400);
+  const isAsBefore = await lookAt(page, title);
   await letGo();
   await isAsBefore();
 });
@@ -379,35 +430,70 @@ test("its links lead on before the script has come, also those of a chat", async
   await expect(page).toHaveURL(addressOf(STANDARD, "/"));
 });
 
-test("what somebody has typed before the script has come isn't lost", async ({
-  app,
-  demo,
-  open,
-}) => {
-  const page = await open("user", "/nowhere");
-  const { letGo } = await holdScripts(page);
-  await page.goto(addressOf(app, `/chats/${demo.chatId}`), { waitUntil: "commit" });
-  const field = page.getByRole("textbox", { name: "Message" });
-  await field.pressSequentially("I was quicker");
-  await letGo();
-  await expect(field).toHaveValue("I was quicker");
-  await expect(field).toBeFocused();
-  await page.getByRole("button", { name: "Send message" }).click();
-  await expect(page.getByText("I was quicker")).toBeVisible();
-  await expect(field).toHaveValue("");
-});
+/** Somebody comes to this page, and its script takes long. */
+const WAYS = {
+  "for the first time": async (page: Page, address: string) => {
+    const scripts = await holdScripts(page);
+    await page.goto(address, { waitUntil: "commit" });
+    return scripts;
+  },
+  "after loading it again": async (page: Page, address: string) => {
+    await beThere(page, address);
+    const scripts = await holdScripts(page);
+    await page.reload({ waitUntil: "commit" });
+    return scripts;
+  },
+  "after coming back": async (page: Page, address: string) => {
+    await beThere(page, address);
+    await page.goto(addressOf(STANDARD, "/"));
+    const scripts = await holdScripts(page);
+    await page.goBack({ waitUntil: "commit" });
+    return scripts;
+  },
+} as const;
+/** The browser keeps where somebody was on a page, and what had the focus there. */
+async function beThere(page: Page, address: string): Promise<void> {
+  await page.goto(address);
+  await isTaken(page);
+  await page.getByRole("link", { name: "Open in the standard app" }).focus();
+}
 
-test("what somebody has pressed before the script has come happens then", async ({ app, open }) => {
-  const page = await open("user", "/nowhere");
-  const { letGo } = await holdScripts(page);
-  await page.goto(addressOf(app, "/chats"), { waitUntil: "commit" });
-  await page.getByRole("button", { name: "Chats", exact: true }).click();
-  await page.getByRole("button", { name: "New Chat" }).click();
-  const dialog = page.getByRole("dialog", { name: "Create New Chat" });
-  await expect(dialog).toBeHidden();
-  await letGo();
-  await expect(dialog).toBeVisible();
-  await page.keyboard.type("Weekend");
-  await page.keyboard.press("Enter");
-  await expect(page.getByText("No messages yet. Start the conversation!")).toBeVisible();
-});
+for (const [way, comeTo] of Object.entries(WAYS)) {
+  test.describe(`whoever is quicker than the script, ${way}`, () => {
+    test("stays where they have scrolled", async ({ app, open }) => {
+      const page = await open("user", "/nowhere");
+      // What somebody adds to a link changes nothing
+      const { letGo } = await comeTo(page, `${addressOf(app, "/")}?from=elsewhere`);
+      const title = page.getByRole("heading", { name: "Zero to realtime in four commands" });
+      await title.scrollIntoViewIfNeeded();
+      await staysPut(title, letGo);
+    });
+
+    test("loses no word that they have typed", async ({ app, demo, open }) => {
+      const page = await open("user", "/nowhere");
+      const { letGo } = await comeTo(page, addressOf(app, `/chats/${demo.chatId}`));
+      const field = page.getByRole("textbox", { name: "Message" });
+      await field.pressSequentially("I was quicker");
+      await letGo();
+      await expect(field).toHaveValue("I was quicker");
+      await expect(field).toBeFocused();
+      await page.getByRole("button", { name: "Send message" }).click();
+      await expect(page.getByText("I was quicker")).toBeVisible();
+      await expect(field).toHaveValue("");
+    });
+
+    test("gets what they have pressed", async ({ app, open }) => {
+      const page = await open("user", "/nowhere");
+      const { letGo } = await comeTo(page, addressOf(app, "/chats"));
+      await page.getByRole("button", { name: "Chats", exact: true }).click();
+      await page.getByRole("button", { name: "New Chat" }).click();
+      const dialog = page.getByRole("dialog", { name: "Create New Chat" });
+      await expect(dialog).toBeHidden();
+      await letGo();
+      await expect(dialog).toBeVisible();
+      await page.keyboard.type("Weekend");
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("No messages yet. Start the conversation!")).toBeVisible();
+    });
+  });
+}

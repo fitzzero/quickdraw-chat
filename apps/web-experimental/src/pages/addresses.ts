@@ -41,6 +41,8 @@ interface Own extends Page {
    * looks for the code of that page in `<file>-screen.ts`.
    */
   readonly file: string;
+  /** What it shows at first depends on the question behind its address, which the build doesn't know. */
+  readonly readsQuestion?: true;
 }
 
 /** The pages that this app has, by the standard app's addresses. */
@@ -67,6 +69,7 @@ export const OURS: Readonly<Record<string, Own>> = {
     file: "signin",
     title: "Sign In",
     load: async () => (await import("./signin-screen")).signIn,
+    readsQuestion: true,
   },
   // ── quickdraw-game:start ──
   "/scores": {
@@ -96,9 +99,9 @@ const isLike = (path: string, address: string): boolean => {
   );
 };
 
-/** The name of the HTML for this path, if one of our own pages stands there. */
-export const fileOf = (path: string): string | undefined =>
-  Object.entries(OURS).find(([address]) => isLike(path, address))?.[1].file;
+/** Our own page for this path, if there's one. */
+export const ownAt = (path: string): Own | undefined =>
+  Object.entries(OURS).find(([address]) => isLike(path, address))?.[1];
 
 /** `standard` are the addresses of the standard app. */
 export function pageAt(path: string, standard: readonly string[]): Page {

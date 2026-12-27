@@ -87,8 +87,11 @@ standard one in `apps/web`. Both have the same server, session and live data.
 - **`first-here.spec.ts` compares the picture of a page before its script with the one after it,** and
   `scripts/served.ts` what a server sends: each address its own HTML, which asks for its scripts at
   once and has at most 20 KB. Only what has no page of its own gets `pages.html`, which is empty:
-  "Not Found", and a page that only the standard app has. With a question behind its address, the
-  script writes a page anew, because the build knew nothing of that.
+  "Not Found", and a page that only the standard app has. A page whose first state depends on the
+  question behind its address (`readsQuestion`) is written anew when there's one.
+- **Whoever has done something since the HTML came isn't sent back** to where they were when they load a
+  page again or come back to it (`isAtWork` in `stage.ts`). So a test of that also goes there with
+  `reload` and `goBack`, and not only for the first time.
 - **The table knows every address of the standard app,** because the build reads them from
   its folders. A page that only the standard one has says so and leads there. Any other
   address is "Not Found".
