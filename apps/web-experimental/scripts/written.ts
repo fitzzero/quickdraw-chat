@@ -47,13 +47,14 @@ function scriptsFor(sources: readonly string[], { out, metafile }: Made): readon
   return [...all].map((path) => path.replace(out, HERE));
 }
 
-/** For whoever has chosen another look or ink: its style sheets in the place of the usual ones, and the color of a phone's bar. */
+/** For whoever has chosen another look, ink or light: its style sheets in the place of the usual ones, and the color of a phone's bar. */
 function inLook({ file, windows, others }: Written, version: string): string {
   const bars = Object.fromEntries(Object.entries(others).map(([name, one]) => [name, one.bars]));
   return `<script>
       {
         const { classList, dataset } = document.documentElement;
-        const name = classList.contains("glass") ? "glass" : dataset.ink;
+        const { ink, light } = dataset;
+        const name = classList.contains("glass") ? "glass" : (ink || "bone") + (light ? "." + light : "");
         const bars = ${JSON.stringify(bars)}[name];
         if (bars) {
           document.querySelectorAll("meta[name=theme-color]").forEach((bar, k) => (bar.content = bars[k]));

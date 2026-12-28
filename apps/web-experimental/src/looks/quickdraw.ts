@@ -146,6 +146,11 @@ const kinds: Looks<BoxLook> = {
     },
   },
   field: { line: 1, fill: 0x0c0d17ff, edge: 0x59628fff, hover: { edge: BLUE } },
+  // The edge is the color of its knob, too, and it has the one of `press` while it's on
+  toggle: {
+    ...{ fill: 0x0c0d17ff, edge: 0xb4bde2ff, press: { fill: VIOLET } },
+    off: { fill: 0x1b1d30ff, edge: 0x59628fff, ink: 0x8790b8ff },
+  },
 };
 
 const whole: Omit<WholeLook, "boxes"> = {

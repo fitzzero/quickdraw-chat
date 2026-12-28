@@ -4,6 +4,7 @@ import type { Ink } from "@fitzzero/quickdraw-ui/skin";
 import { dye } from "../ink";
 import { onDevice } from "../storage";
 import { bones } from "./bones";
+import type { Light } from "./light";
 import type { Puts } from "./look";
 
 const KEPT = "quickdraw-look";
@@ -42,11 +43,15 @@ export const barsIn = (
   look === "quickdraw" ? [DARK, DARK] : [css(day.depths[0]), css(night.depths[0])];
 
 /** What lies around the page, and what belongs to the browser: its scroll bars, and on a phone its bar. */
-export function surround(look: LookName, ink: Ink): void {
+export function surround(look: LookName, ink: Ink, light: Light | undefined): void {
   dye(ink);
-  document.documentElement.classList.toggle("glass", look === "quickdraw");
+  const { classList, dataset } = document.documentElement;
+  classList.toggle("glass", look === "quickdraw");
+  if (light === undefined) delete dataset.light;
+  else dataset.light = light;
   const [day, night] = barsIn(look, ink);
   for (const bar of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
-    bar.content = bar.media.includes("dark") ? night : day;
+    const isForNight = light === undefined ? bar.media.includes("dark") : light === "night";
+    bar.content = isForNight ? night : day;
   }
 }

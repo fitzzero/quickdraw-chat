@@ -3,9 +3,7 @@
 import type { Place } from "@fitzzero/quickdraw-ui/web";
 import { HERE, connect, find, here } from "../app";
 import { Router } from "../go";
-import { keptInk } from "../ink";
-import { type LookName, keepLook, keptLook, loadLook, surround } from "../looks/kept";
-import type { Puts } from "../looks/look";
+import { Worn } from "../looks/worn";
 import { type Page, SIGNED_OUT, pageAt } from "./addresses";
 import { frameOn } from "./awaited";
 import { type Coming, Stage } from "./stage";
@@ -18,7 +16,6 @@ declare function comeAgain(): Promise<void>;
 
 const connection = connect();
 const frame = frameOn(connection);
-const ink = keptInk();
 
 /** Each window that is wider than the one before. */
 const wider = WINDOWS.slice(1).map(({ from }) => matchMedia(`(min-width: ${String(from)}px)`));
@@ -31,28 +28,7 @@ for (const width of wider) width.addEventListener("change", measure);
 measure();
 
 const stage = new Stage(find("#page", HTMLElement), frame);
-/** The look that all pages wear. Its file may still be on its way. */
-let worn = keptLook();
-let look: Promise<Puts> = loadLook(worn, ink);
-surround(worn, ink);
-frame.set({ look: worn });
-
-/** The look that is chosen by the time its file is there. */
-async function chosenLook(): Promise<Puts> {
-  const now = look;
-  const puts = await now;
-  return now === look ? puts : chosenLook();
-}
-/** Puts another look on the page that is there, and on each one after it. */
-async function wear(chosen: LookName): Promise<void> {
-  worn = chosen;
-  keepLook(chosen);
-  look = loadLook(chosen, ink);
-  const puts = await look;
-  if (worn !== chosen) return;
-  surround(chosen, ink);
-  stage.wear(puts);
-}
+const worn = new Worn(frame);
 
 /** The address as the standard app has it. */
 const pathOf = ({ pathname }: URL): string =>
@@ -107,7 +83,7 @@ const router = new Router<Place>({
     const come = async () => {
       const draw = await (opened.get(path) ?? open(path, next));
       // Only now, because somebody can choose another look while the page is on its way
-      return { draw, puts: await chosenLook() };
+      return { draw, puts: await worn.now() };
     };
     const both = await come().catch(whenMissing);
     if (both === undefined) return undefined;
@@ -136,19 +112,21 @@ function go(path: string): void {
 router.start();
 /** Somebody has signed out, here or elsewhere. */
 let isOut = false;
-frame.follow(({ look: chosen, who, chat }) => {
+frame.follow((around) => {
+  const { who, chat } = around;
   // Its page takes that back when it goes, also when the session has ended
   if (document.title !== (chat ?? name)) document.title = chat ?? name;
   if ((who === "nobody") !== isOut) {
     isOut = !isOut;
-    void chosenLook().then((puts) => locked?.({ puts, at: undefined }));
+    void worn.now().then((puts) => locked?.({ puts, at: undefined }));
   }
-  // Its file is gone after a deploy. The page that is loaded anew has the look
-  if (chosen !== worn) {
-    wear(chosen).catch(() => {
-      router.anew();
-    });
-  }
+  const wear = (puts: Coming["puts"]): void => {
+    stage.wear(puts);
+  };
+  // The file of a look is gone after a deploy. The page that is loaded anew has it
+  worn.change(around, wear).catch(() => {
+    router.anew();
+  });
 });
 // Whatever is there belongs to whoever was signed in, so somebody else begins anew
 let known: string | null | undefined;

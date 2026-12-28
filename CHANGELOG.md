@@ -1,5 +1,25 @@
 # Changelog
 
+## My account and my profile on pages of the experimental app's own (2026-12-27)
+
+No migration. Only `apps/web/src/lib/push.ts` and the two hooks that use it are for every app.
+
+### Added
+
+- **`/experimental/profile` runs on quickdraw-ui,** in both looks: my face, my name and my address,
+  live. The pencil opens a field with the whole name marked. A name that somebody else has says so right
+  there, and a new one is everywhere at once.
+- **`/experimental/account` does, too:** who I am, notifications with a test, and signing out on all
+  devices. It says why notifications can't be on, and what doesn't work.
+- **"Dark Mode" is a switch there.** Until somebody presses it, the pages are as the device says. After
+  that, all pages in this browser are by day or at night, from their first picture on. Whoever switches
+  back to what the device says goes with it again. "Quickdraw" has only a night, and says so.
+
+### Changed
+
+- **The browser's half of push is in `apps/web/src/lib/push.ts`,** without React.
+  `usePushNotifications` does what it did.
+
 ## The experimental app has a library of its own (2026-12-27)
 
 No migration. It's only for an app that kept the experimental one.

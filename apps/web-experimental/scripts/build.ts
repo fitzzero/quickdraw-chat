@@ -19,6 +19,7 @@ function setting(name: string): string | undefined {
 }
 const standard = setting("CLIENT_URL") ?? "http://localhost:3000";
 const api = setting("NEXT_PUBLIC_API_URL") ?? "http://localhost:4000";
+const pushKey = setting("NEXT_PUBLIC_VAPID_PUBLIC_KEY") ?? "";
 const folder = setting("QUICKDRAW_UI");
 /** The addresses of the standard app's pages, such as `/chats/[chatId]`. */
 const addresses = globSync("**/page.tsx", { cwd: "../web/src/app" }).map((file) =>
@@ -139,6 +140,7 @@ if (!watching && whichUi().linked) {
 /** What the build writes into the code. */
 const define = {
   API_URL: JSON.stringify(api),
+  PUSH_KEY: JSON.stringify(pushKey),
   WATCHING: String(watching),
   // The HTML of a page says it as well
   BUILT: JSON.stringify(Date.now().toString(36)),

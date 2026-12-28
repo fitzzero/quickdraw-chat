@@ -41,7 +41,7 @@ export default defineConfig<ProjectOptions>({
       SCREENS.map(({ name, ...screen }) => ({
         name: `${app.name} ${name}, glass`,
         testMatch:
-          /(?:chats?|details|first|frame|landing|not-built|pages|sign-in)(?:-here)?\.spec\.ts$/u,
+          /(?:account|chats?|details|first|frame|landing|mine|not-built|pages|profile|sign-in)(?:-here)?\.spec\.ts$/u,
         use: { ...screen, app, look: "quickdraw" as const },
       })),
     ),

@@ -128,6 +128,8 @@ const nextConfig = {
       page("/chats", "chats"),
       page("/chats/:id([^./]+)", "chat"),
       page("/auth/login", "signin"),
+      page("/account", "account"),
+      page("/profile", "profile"),
       // ── quickdraw-game:start ──
       page("/scores", "scores"),
       // ── quickdraw-game:end ──

@@ -11,12 +11,14 @@
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcfbf8" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121316" />
     <title>Quickdraw, experimental</title>
-    <!-- The look and the ink that somebody has chosen (src/looks/kept.ts, src/ink.ts), before anything is there to see -->
+    <!-- The look, the ink and the light that somebody has chosen (src/looks, src/ink.ts), before anything is there to see -->
     <script>
       try {
         const { classList, dataset } = document.documentElement;
         classList.toggle("glass", localStorage.getItem("quickdraw-look") === "quickdraw");
         dataset.ink = localStorage.getItem("quickdraw-ink") ?? "";
+        const light = localStorage.getItem("quickdraw-light");
+        if (light) dataset.light = light;
       } catch {}
     </script>
     <link rel="icon" href="/favicon.svg" />

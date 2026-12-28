@@ -95,6 +95,7 @@ export const KINDS = {
   },
   link: { pad: [8, 12], high: 44, round: 12, line: 0 },
   field: { pad: [0, 14], high: 48, round: 12, words: { size: 16 } },
+  toggle: { pad: [11, 0], high: 44, line: 1 },
 } as const satisfies Skin["kinds"];
 /** One of many. */
 export const MANY = { pad: [6, 12], round: 12 } as const;

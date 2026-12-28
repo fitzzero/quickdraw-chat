@@ -12,6 +12,7 @@ paths:
   - "apps/browser-tests/tests/looks.spec.ts"
   - "apps/browser-tests/tests/first-here.spec.ts"
   - "apps/browser-tests/tests/lab.spec.ts"
+  - "apps/browser-tests/tests/mine-here.spec.ts"
 ---
 
 # The experimental web app
@@ -128,6 +129,10 @@ standard one in `apps/web`. Both have the same server, session and live data.
   `looks.spec.ts` compares the place of everything on a page. A page says its own sizes, and
   then its colors for each look, in one file (`scores-look.ts`). The compiler knows the
   addresses in there.
+- **Day and night are the device's,** until somebody chooses the other one on their account page
+  (`light.ts`). From then on, all pages wear that side of their look alone (`worn.ts`), and the first
+  picture has style sheets for it. Whoever goes back to what the device says follows it again. Only a
+  board is always as the device says, because quickdraw-ui has no word for that yet.
 - **A box called `Main` is the page's `<main>`, and `Header` its `<header>`,** on a desk and on a
   phone. So every page has a `Main` that is always there, and has its states inside of it.
 - **A menu stands at its button** (`above` and `below` in `frame-drawing.ts`), and so it does on
@@ -169,6 +174,8 @@ standard one in `apps/web`. Both have the same server, session and live data.
   the next one says it.
 - **What a page says that has nothing to show** is `sorry` (`frame-screen.ts`), with the button
   that helps then.
+- **Notifications are the standard app's own code** (`apps/web/src/lib/push.ts`, which knows no React).
+  `notifications.ts` only keeps what the page shows of it.
 - **A page can have no frame,** such as the one where one signs in. Then its look has no name
   (`lookOf(Drawing, undefined, …)`), and nothing of the frame is in it.
 - **What went wrong has one tone,** `wrong` with `wrongWords`: words in the middle, by themselves,

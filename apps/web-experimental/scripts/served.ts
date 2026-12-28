@@ -18,6 +18,8 @@ const PAGES: Readonly<Record<string, readonly [script: string, file?: string]>> 
   "/chats": ["pages.js", "chats"],
   "/chats/any": ["pages.js", "chat"],
   "/auth/login": ["pages.js", "signin"],
+  "/account": ["pages.js", "account"],
+  "/profile": ["pages.js", "profile"],
   // ── quickdraw-game:start ──
   "/scores": ["pages.js", "scores"],
   // ── quickdraw-game:end ──

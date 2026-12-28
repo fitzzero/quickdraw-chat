@@ -8,6 +8,7 @@ it("has every drawing", async () => {
   // The build writes these into the code of the pages
   vi.stubGlobal("API_URL", "");
   vi.stubGlobal("LANDING", "{}");
+  vi.stubGlobal("PUSH_KEY", "");
   const there = new Set<unknown>(Object.values(await library()).map(({ drawing }) => drawing));
   const missing: string[] = [];
   for (const file of globSync("src/**/*-drawing.ts")) {
