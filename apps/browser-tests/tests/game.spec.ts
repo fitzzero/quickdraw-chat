@@ -14,6 +14,18 @@ describePage("/game", "playing", () => {
     await playSession({ server: api, browser, webUrl: webUrl(), hostUserId: demo.userId });
   });
 
+  test("a page hosts a party, and whoever joins by its code sees its snake", async ({
+    api,
+    browser,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "the probe steers, so the screen makes no difference");
+    test.slow();
+    expect(api.port).toBeGreaterThan(0);
+    const { playHostedParty } = await import("../game/party.js");
+    await playHostedParty(browser, webUrl());
+  });
+
   test("a guest's name that the server refuses: the dialog says which letters work", async ({
     open,
   }) => {

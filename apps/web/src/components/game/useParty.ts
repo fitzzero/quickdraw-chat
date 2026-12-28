@@ -20,19 +20,26 @@ import { useTranslations } from "next-intl";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { useJoin, useQuickdraw } from "@fitzzero/quickdraw-core/client";
 import type { GameDeathEvent, PartyEvent, PartyLeaderboard } from "@project/shared";
+import type { gameContract } from "@project/shared/checked";
 import { qd } from "../../lib/quickdraw";
 import { useErrorText } from "../../hooks/useErrorText";
 import { useNewItems } from "../../hooks/useNewItems";
 import { usePartyHost } from "./partyHost";
 
 /** The party the page is in. */
-export interface PartyState {
+export type PartyState = {
   readonly worldId: string;
   readonly code: string;
   readonly chatId: string | null;
-  /** "host": this page runs the party's world; "guest": it joined one by its code. */
-  readonly role: "host" | "guest";
-}
+} & (
+  | {
+      /** This page runs the party's world, and checks what its players send with the game's schemas. */
+      readonly role: "host";
+      readonly contract: typeof gameContract;
+    }
+  /** It joined one by its code. */
+  | { readonly role: "guest" }
+);
 
 /**
  * Why the page's last party ended without its leaving: its host closed it,
@@ -125,6 +132,8 @@ export function useParty(options: {
   const [ended, setEnded] = React.useState<PartyEnd | null>(null);
 
   const hostParty = qd.gameService.hostParty.useMutation();
+  /** From the press until there is a party. */
+  const [starting, setStarting] = React.useState(false);
   /** The party the page is ending or leaving itself: its end is no news. */
   const leaving = React.useRef<string | null>(null);
   /** The party whose end the page already shows: a later word of its end is no news. */
@@ -183,13 +192,9 @@ export function useParty(options: {
 
   // the host's page no longer hosts once its socket is gone: the server
   // ended the party (hostLeft), which a new socket does not hear
-  const hosting = usePartyHost(
-    party?.role === "host" ? party.worldId : null,
-    options.fairLink,
-    () => {
-      if (party !== null) endedBy(party.worldId, "hostLeft");
-    },
-  );
+  const hosting = usePartyHost(party?.role === "host" ? party : null, options.fairLink, () => {
+    if (party !== null) endedBy(party.worldId, "hostLeft");
+  });
   // quickdraw-5.0 finding: the host's own feed of a room it hosts reaches it
   // over an in-process link, but one subscribed before `serve` (core 5.1.4)
   // never gets its seed or items: the host's page subscribes once it serves.
@@ -211,7 +216,7 @@ export function useParty(options: {
 
   return {
     party,
-    busy: hostParty.isPending || joining.status === "joining",
+    busy: starting || joining.status === "joining",
     error,
     ended,
     leaderboard: latestBoard(events.items),
@@ -221,14 +226,20 @@ export function useParty(options: {
       endedWorld.current = null;
       setError(undefined);
       setEnded(null);
-      hostParty.mutateAsync({}).then(
-        (hosted) => {
-          setParty({ ...hosted, role: "host" });
-        },
-        (failure: unknown) => {
+      setStarting(true);
+      // No page has the game's schemas before it hosts. They come first, so
+      // there is no party that this page can't serve
+      import("@project/shared/checked")
+        .then(async ({ gameContract: contract }) => {
+          const hosted = await hostParty.mutateAsync({});
+          setParty({ ...hosted, role: "host", contract });
+        })
+        .catch((failure: unknown) => {
           setError(errorText(failure));
-        },
-      );
+        })
+        .finally(() => {
+          setStarting(false);
+        });
     },
     join: (code) => {
       leaving.current = null;

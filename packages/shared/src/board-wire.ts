@@ -19,7 +19,7 @@ import {
 } from "@fitzzero/quickdraw-core/client/core";
 import type { Hand, Sent, Start, Stroke, Talk, Who, Wire } from "@fitzzero/quickdraw-ui/board";
 import { TalkWire, type ThreadNews } from "./board-talk-wire.js";
-import { boardContract, levelSchema } from "./contracts/board.js";
+import { boardContract, parseBoardLevel } from "./contracts/board.js";
 
 /** Whether the line is up, and whether one may draw. */
 export interface Line {
@@ -121,7 +121,7 @@ export class BoardWire implements Wire {
       connection.onHello(() => void this.enter()),
       // Somebody has given this person another level
       events.on(boardContract.name, "level", (said) => {
-        const { id, canDraw } = levelSchema.parse(said);
+        const { id, canDraw } = parseBoardLevel(said);
         if (id === options.id) this.turn({ canDraw });
       }),
     ];

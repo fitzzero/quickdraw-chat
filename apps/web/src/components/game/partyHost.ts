@@ -33,11 +33,21 @@ import {
   GAME_TICK_RATE,
   MAX_TICK_LATE_MS,
   PartyWorld,
-  gameContract,
   partyRoom,
   settleFairLink,
 } from "@project/shared";
+import type { gameContract } from "@project/shared/checked";
 import { qd } from "../../lib/quickdraw";
+
+/** A party that this page hosts. */
+interface HostedParty {
+  readonly worldId: string;
+  /**
+   * The game's contract with its schemas, which no other page has: the host
+   * is this game's server, and checks what the players' pages send.
+   */
+  readonly contract: typeof gameContract;
+}
 
 /** What the host's page knows of the party it hosts. */
 export interface PartyHosting {
@@ -76,7 +86,7 @@ function startTicker(onTick: () => void): () => void {
 }
 
 /**
- * Hosts the party `worldId` while this page's socket is its host: runs its
+ * Hosts the party `hosted` while this page's socket is its host: runs its
  * world and serves it. Null hosts nothing. Answers whether it serves (the
  * party's leaderboard carries what the links measure, every 5 s). Once it
  * served, `onLost` hears the socket stop being the host (a reconnect is a
@@ -84,11 +94,13 @@ function startTicker(onTick: () => void): () => void {
  */
 // oxlint-disable-next-line max-lines-per-function -- one effect: the world, its host, its timers
 export function usePartyHost(
-  worldId: string | null,
+  hosted: HostedParty | null,
   fairLink: boolean,
   onLost: () => void,
 ): PartyHosting {
   const { connection, userId } = useQuickdraw();
+  const worldId = hosted?.worldId ?? null;
+  const contract = hosted?.contract ?? null;
   const [serving, setServing] = React.useState(false);
   /** The world hosted now, which the server's events reach. */
   const world = React.useRef<PartyWorld | null>(null);
@@ -113,11 +125,11 @@ export function usePartyHost(
   });
 
   React.useEffect(() => {
-    if (worldId === null || userId === null) return undefined;
+    if (worldId === null || contract === null || userId === null) return undefined;
     const room = partyRoom(worldId);
     const sockets = inputSockets.current;
     sockets.clear();
-    let host: Host<typeof gameContract> | undefined;
+    let host: Host<typeof contract> | undefined;
     const party = new PartyWorld({
       emit: {
         world: (snapshot) => host?.stream("partyWorld").push(worldId, snapshot),
@@ -126,7 +138,7 @@ export function usePartyHost(
     });
     // each message is that player's word: the sim steers only the snake of
     // the user the server named for the link
-    const served = defineHost(gameContract, {
+    const served = defineHost(contract, {
       channels: {
         partyInput: (payload, { peer }) => {
           sockets.set(peer.userId, peer.socketId);
@@ -176,7 +188,7 @@ export function usePartyHost(
       world.current = null;
       setServing(false);
     };
-  }, [connection, worldId, userId]);
+  }, [connection, worldId, contract, userId]);
 
   return { serving };
 }

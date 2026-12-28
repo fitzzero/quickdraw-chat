@@ -60,6 +60,7 @@ const DELETE_PATHS = [
   "packages/shared/src/contracts/game.ts",
   "packages/shared/src/contracts/definition.ts",
   "packages/shared/src/game",
+  "packages/shared/src/checked.ts",
   "packages/bench",
   "apps/api/src/bench",
   "apps/bench-web",
@@ -256,12 +257,9 @@ editJson("apps/browser-tests/package.json", (data) => {
   delete data.devDependencies["@project/bench"];
 });
 
-// The shared package's tests are the game's (packages/shared/src/game):
-// without them its test run would find none, and fail
+// The game's contract with its schemas, for the page of whoever hosts a party
 editJson("packages/shared/package.json", (data) => {
-  delete data.scripts?.test;
-  delete data.scripts?.["test:unit"];
-  delete data.devDependencies?.vitest;
+  delete data.exports?.["./checked"];
 });
 
 // Lint allowances recorded for files DELETE_PATHS removed (a fork that adopted
