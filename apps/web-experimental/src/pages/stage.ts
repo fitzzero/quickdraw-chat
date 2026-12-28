@@ -30,27 +30,11 @@ export interface Shown {
   readonly path: string | undefined;
 }
 
-const fieldsIn = (page: HTMLElement): (HTMLInputElement | HTMLTextAreaElement)[] => [
-  ...page.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea"),
-];
-/** Somebody has scrolled, typed or pressed something since the HTML came, or stands in a field. */
-function isAtWork(page: HTMLElement, { top }: DOMStringMap): boolean {
-  const view = page.querySelector("main > .v");
-  return (
-    (view !== null && String(view.scrollTop) !== top) ||
-    fieldsIn(page).some(({ value }) => value !== "") ||
-    page.querySelector("[data-early]") !== null ||
-    page.contains(document.activeElement)
-  );
-}
 /**
- * Whoever is quicker than this script has typed something by now, or pressed a button. The HTML remembers
- * which one was the last (scripts/written.ts). The page hears of it now.
+ * Whoever is quicker than this script can have pressed a button by now. The HTML remembers which one was
+ * the last (scripts/written.ts). The page hears of it now. What somebody has typed, quickdraw-ui tells it.
  */
 function catchUp(page: HTMLElement): void {
-  for (const field of fieldsIn(page)) {
-    if (field.value !== "") field.dispatchEvent(new Event("input", { bubbles: true }));
-  }
   const pressed = page.querySelector<HTMLElement>("[data-early]");
   pressed?.removeAttribute("data-early");
   pressed?.click();
@@ -77,22 +61,18 @@ export class Stage {
       return;
     }
     const written = this.takeWritten(shown.path);
-    const isBusy = written !== undefined && isAtWork(written, this.root.dataset);
     if (written) {
-      this.playing = play(written, this.beginning(screen), { skin, checks });
+      this.playing = play(written, this.beginning(screen), { skin, checks, at });
       // Then the next picture shows whatever has come since
       this.frame.set({});
       catchUp(written);
     } else {
       for (const sheet of document.querySelectorAll("style[data-qd]")) sheet.remove();
       this.root.replaceChildren();
-      this.playing = play(this.root, screen, { skin, checks });
+      this.playing = play(this.root, screen, { skin, checks, at });
     }
     // Whoever has chosen another look has the style sheets of that by now
     document.querySelector("#look")?.remove();
-    // Somebody has loaded the page again, or comes back to it from the home page. quickdraw-ui, to go with
-    // a later version: `play` goes there itself, begins nothing anew for that, and sends nobody back
-    if (at !== undefined && !isBusy) this.playing.show(screen, { at });
   }
 
   /** Puts another look on the page that is there. */

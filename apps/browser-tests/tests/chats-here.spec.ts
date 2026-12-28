@@ -73,6 +73,8 @@ test("whoever comes back from a chat is where they left the list", async ({ open
   await staysPut(talk, async () => {
     await talk.click();
     await expect(page.getByText("No messages yet. Start the conversation!")).toBeVisible();
+    // A chat can come toward the mouse, so that's elsewhere by then
+    await page.mouse.move(0, 0);
     await page.goBack();
     await expect(talk).toBeVisible();
   });

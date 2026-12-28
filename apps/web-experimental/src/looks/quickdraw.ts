@@ -1,7 +1,9 @@
 // The look "Quickdraw": dark glass, with light at its edges. It's the one from the garden of
-// quickdraw-ui, and it's dark by day as well. Most of it is about kinds of boxes, so a page needs
-// only a few lines of its own.
-import { type BoxLook, type WholeLook, dress } from "@fitzzero/quickdraw-ui/flesh";
+// quickdraw-ui, and it's dark by day as well. What one can press on a page is a thing: it has a side,
+// comes toward the mouse, leans a little, and goes in when somebody presses it. Most of the look is
+// about kinds of boxes, so a page needs only a few lines of its own.
+import type { BoxLook, WholeLook } from "@fitzzero/quickdraw-ui/flesh";
+import { dress } from "@fitzzero/quickdraw-ui/solid";
 import type { Address } from "@fitzzero/quickdraw-ui/draw";
 import type Frame from "../pages/frame-drawing";
 import { KINDS, type Looks, MANY, OVER, type Panes, type Puts, aroundOf, merged } from "./look";
@@ -32,11 +34,16 @@ const top: BoxLook = {
 };
 /** What somebody has to hear right now. */
 const loud: BoxLook = { ...top, edge: lit, ink: 0xffffffff, glow: { soft: 30, strong: 0.5 } };
+/** So much of its side a button shows, so far it comes toward the mouse, and so far it goes in. */
+const [SIDE, UP, DOWN] = [{ thick: 5 }, { rises: 4, leans: 3 }, { rises: -3 }] as const;
+/** What stands in the bar or in the menu stays flat. When everything rises, nothing does. */
+const STILL = { rises: 0, leans: 0 } as const;
+const flat: BoxLook = { thick: 0, hover: STILL, press: STILL };
 /** As quiet as a link: it only shows itself under the hand. */
 const quiet: BoxLook = {
-  ...{ line: 1, fill: NONE, edge: NONE, ink: 0xb4bde2ff, glow: "none", shadow: "none" },
-  hover: { fill: 0x7aa2f724, edge: NONE, ink: 0xffffffff, glow: "none" },
-  press: { fill: 0x7aa2f740, edge: NONE, glow: "none" },
+  ...{ line: 1, fill: NONE, edge: NONE, ink: 0xb4bde2ff, glow: "none", shadow: "none", thick: 0 },
+  hover: { fill: 0x7aa2f724, edge: NONE, ink: 0xffffffff, glow: "none", ...STILL },
+  press: { fill: 0x7aa2f740, edge: NONE, glow: "none", ...STILL },
 };
 /** The first letter of a name, on a small light, until the face has come. */
 const face: BoxLook = {
@@ -50,14 +57,17 @@ const logo: BoxLook = { fill: NONE, glow: "none" };
 const soft: BoxLook = { ink: 0xa3adcfff };
 /** What one mostly presses on a page. */
 const first: BoxLook = {
-  line: 1,
+  ...{ line: 1, ...SIDE },
   fill: { from: 0x7f52ffff, to: 0x5b2fe0ff },
   edge: { from: 0xd6c6ffff, to: 0x8a62ffff },
   ink: 0xffffffff,
   light: VIOLET,
   glow: { soft: 22, strong: 0.6 },
-  hover: { edge: { from: 0xffffffff, to: 0xb79dffff }, glow: { far: 1, soft: 34, strong: 0.95 } },
-  press: { fill: { from: 0x5326d6ff, to: 0x6d40f5ff }, glow: { soft: 14, strong: 0.7 } },
+  hover: {
+    ...{ edge: { from: 0xffffffff, to: 0xb79dffff }, glow: { far: 1, soft: 34, strong: 0.95 } },
+    ...UP,
+  },
+  press: { fill: { from: 0x5326d6ff, to: 0x6d40f5ff }, glow: { soft: 14, strong: 0.7 }, ...DOWN },
 };
 const sign: BoxLook = { line: 1, fill: 0x7aa2f71f, edge: 0x7aa2f766, ink: 0xc4d3ffff };
 /** One of many, or whatever else stands out from the ground. */
@@ -65,22 +75,33 @@ const surface: BoxLook = {
   ...{ line: 1, fill: { from: 0x2a2e52e6, to: 0x1c1f39e6 }, edge: faint },
   shadow: { far: 3, soft: 8, strong: 0.3 },
 };
+const thing: BoxLook = {
+  ...surface,
+  ...{ light: BLUE, thick: 6, shadow: { far: 4, soft: 10, strong: 0.35 } },
+  hover: {
+    ...{ edge: rim, glow: { soft: 20, strong: 0.2 }, shadow: { far: 5, soft: 12, strong: 0.6 } },
+    ...{ rises: 5, leans: 3 },
+  },
+  press: { fill: { from: 0x1c1f39ff, to: 0x282c4fff }, glow: { soft: 10, strong: 0.5 }, ...DOWN },
+};
 const wrong: BoxLook = { ink: 0xff9d94ff };
-const panes: Panes = { surface, side, top, soft, sign, loud, wrong, first, can: quiet };
+const panes: Panes = { surface, side, top, soft, sign, loud, wrong, first, thing, can: quiet };
 
 const frame: { readonly [address in Address<typeof Frame>]?: BoxLook } = {
   "Frame.Sidebar": side,
   "Frame.Sidebar.Head.Logo": logo,
   "Frame.Sidebar.Menu.Chats.Head.Fold": quiet,
+  "Frame.Sidebar.Menu.Chats.Latest.Failed.Again": flat,
   "Frame.Sidebar.User.Me": {
-    ...{ line: 1, fill: { from: 0x2d325780, to: 0x1f224080 }, edge: faint, glow: "none" },
-    hover: { edge: lit, glow: { soft: 18, strong: 0.35 } },
-    press: { fill: 0x7aa2f740 },
+    ...{ line: 1, fill: { from: 0x2d325780, to: 0x1f224080 }, edge: faint, glow: "none", thick: 0 },
+    hover: { edge: lit, glow: { soft: 18, strong: 0.35 }, ...STILL },
+    press: { fill: 0x7aa2f740, ...STILL },
   },
   "Frame.Sidebar.User.Me.Face": face,
   "Frame.Sidebar.User.Me.Called.Email": soft,
   "Frame.Sidebar.User.Slow": soft,
   "Frame.Sidebar.User.Old": soft,
+  "Frame.Sidebar.User.Load again": flat,
   "Frame.Page.Header": bar,
   "Frame.Page.Header.Where.Here": quiet,
   "Frame.Page.Header.Details": quiet,
@@ -129,9 +150,9 @@ const kinds: Looks<BoxLook> = {
   box: { fill: 0x7aa2f71a },
   button: {
     ...{ line: 1, fill: { from: 0x2d3257ff, to: 0x1f2240ff }, edge: rim, light: BLUE },
-    glow: { soft: 14, strong: 0.22 },
-    hover: { edge: lit, ink: 0xffffffff, glow: { soft: 24, strong: 0.55 } },
-    press: { fill: { from: 0x1b1e38ff, to: 0x2a2e52ff }, glow: { soft: 10, strong: 0.6 } },
+    ...{ glow: { soft: 14, strong: 0.22 }, ...SIDE },
+    hover: { edge: lit, ink: 0xffffffff, glow: { soft: 24, strong: 0.55 }, ...UP },
+    press: { fill: { from: 0x1b1e38ff, to: 0x2a2e52ff }, glow: { soft: 10, strong: 0.6 }, ...DOWN },
     off: { fill: 0x1b1d30ff, edge: 0x3a406899, ink: 0x8790b8ff, glow: "none" },
   },
   link: {
@@ -146,9 +167,9 @@ const kinds: Looks<BoxLook> = {
     },
   },
   field: { line: 1, fill: 0x0c0d17ff, edge: 0x59628fff, hover: { edge: BLUE } },
-  // The edge is the color of its knob, too, and it has the one of `press` while it's on
+  // The edge is the color of its knob, too
   toggle: {
-    ...{ fill: 0x0c0d17ff, edge: 0xb4bde2ff, press: { fill: VIOLET } },
+    ...{ fill: 0x0c0d17ff, edge: 0xb4bde2ff, on: { fill: VIOLET } },
     off: { fill: 0x1b1d30ff, edge: 0x59628fff, ink: 0x8790b8ff },
   },
 };

@@ -33,6 +33,12 @@ function lineFor({ support, isBlocked }: Push): string {
     ? "Blocked by your browser — update this site's notification permission in browser settings"
     : "Receive notifications for new messages";
 }
+/** Day and night are the device's, until somebody chooses the other one. */
+function lineAt({ isNight, isNightOutside }: Around): string {
+  return isNight === isNightOutside
+    ? "As on your device, until you switch it"
+    : "Kept in this browser, whatever your device says";
+}
 const GrayWords = (_: number): Fill<typeof Drawing, "Gray words"> => ({});
 const GraySwitch = (_: number): Fill<typeof Drawing, "Gray switch"> => ({});
 
@@ -58,9 +64,7 @@ function switches({ around, push, isTesting }: State, { turn, test, toNight }: D
       on: isGlass || around.isNight,
       ...(!isGlass && { onToggle: toNight }),
     },
-    "When it's dark": isGlass
-      ? "“Quickdraw” is always dark"
-      : "As on your device, until you switch it",
+    "When it's dark": isGlass ? "“Quickdraw” is always dark" : lineAt(around),
     "Gray switch": each([1, 2], GraySwitch),
   } as const;
 }

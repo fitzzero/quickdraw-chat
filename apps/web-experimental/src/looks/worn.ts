@@ -16,11 +16,12 @@ export class Worn {
   private puts = loadLook(this.look, this.ink);
 
   constructor(frame: Frame) {
+    const tell = (): void => {
+      frame.set({ look: this.look, isNight: this.isNight, isNightOutside: this.dark.matches });
+    };
     this.surround();
-    frame.set({ look: this.look, isNight: this.isNight });
-    this.dark.addEventListener("change", () => {
-      frame.set({ isNight: this.isNight });
-    });
+    this.dark.addEventListener("change", tell);
+    tell();
   }
 
   private get isNight(): boolean {

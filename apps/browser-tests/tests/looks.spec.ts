@@ -6,11 +6,11 @@ import { addressOf, expect, test } from "../fixtures.js";
 import {
   // ── quickdraw-game:start ──
   holdCode,
-  pictureOf,
   // ── quickdraw-game:end ──
+  pictureOf,
   places,
 } from "../pages-steps.js";
-import { menu } from "../steps.js";
+import { main, menu } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app has two");
 
@@ -35,9 +35,10 @@ async function choose(page: Page, name: "Bones" | "Quickdraw"): Promise<void> {
 async function nothingMoves(
   page: Page,
   name: string,
-  { level, inOther = (line) => line }: { level?: number; inOther?: (line: string) => string } = {},
+  inOther = (line: string): string => line,
 ): Promise<void> {
-  await expect(page.getByRole("heading", { name, level, exact: true })).toBeVisible();
+  // On a desk, the name of a chat is there once more, beside it
+  await expect(page.getByRole("heading", { name, exact: true })).not.toHaveCount(0);
   // on a phone, this opens the menu for both
   await lookOf(page, "Bones");
   await expect(page.getByRole("link", { name: "Welcome 👋", exact: true })).toBeVisible();
@@ -54,16 +55,14 @@ test("nothing moves when somebody takes another look", async ({ app, demo, open 
   await page.goto(addressOf(app, "/profile"));
   await nothingMoves(page, "Profile");
   await page.goto(addressOf(app, "/account"));
-  await nothingMoves(page, "Account Settings", {
-    // All that a page says about its look
-    inOther: (line) =>
-      line.replace("As on your device, until you switch it", "“Quickdraw” is always dark"),
-  });
+  // All that a page says about its look
+  await nothingMoves(page, "Account Settings", (line) =>
+    line.replace("As on your device, until you switch it", "“Quickdraw” is always dark"),
+  );
   await page.goto(addressOf(app, "/chats"));
   await nothingMoves(page, "Your Chats");
   await page.goto(addressOf(app, `/chats/${demo.chatId}`));
-  // On a desk, its name is there once more, beside the chat
-  await nothingMoves(page, "Welcome 👋", { level: 1 });
+  await nothingMoves(page, "Welcome 👋");
   await page.goto(addressOf(app, "/nowhere"));
   await nothingMoves(page, "Not Found");
 });
@@ -127,4 +126,85 @@ test("the look stays on the device, for each page and after loading again", asyn
   await expect(page.getByRole("heading", { name: "Your Chats" })).toBeVisible();
   await lookOf(page, "Quickdraw");
   await expect(page.getByRole("button", { name: "Quickdraw", pressed: true })).toBeVisible();
+});
+
+test.describe("a chat in the list", () => {
+  /** How large one sees it, once it stands still. Whatever comes toward the hand looks larger. */
+  async function sizeOf(what: Locator): Promise<number> {
+    await pictureOf(what);
+    return (await what.boundingBox())?.width ?? 0;
+  }
+  const chat = (page: Page): Locator => main(page).getByRole("link", { name: /^Welcome/u });
+
+  test("comes toward the mouse in the glass, goes in when pressed, and stays flat in the bones", async ({
+    isMobile,
+    open,
+  }) => {
+    test.skip(isMobile, "a phone has no mouse");
+    const page = await open("user", "/chats");
+    const welcome = chat(page);
+    const flat = await sizeOf(welcome);
+    await welcome.hover();
+    expect(await sizeOf(welcome)).toBe(flat);
+    await choose(page, "Quickdraw");
+    expect(await sizeOf(welcome)).toBe(flat);
+    await welcome.hover();
+    expect(await sizeOf(welcome)).toBeGreaterThan(flat);
+    await page.mouse.down();
+    expect(await sizeOf(welcome)).toBeLessThan(flat);
+    // Whoever lets go elsewhere has pressed nothing
+    await page.mouse.move(2, 2);
+    await page.mouse.up();
+    expect(await sizeOf(welcome)).toBe(flat);
+    await expect(page).toHaveTitle("Your Chats");
+  });
+
+  test("is the only thing that does: what stands in the bar and in the menu stays flat", async ({
+    isMobile,
+    open,
+  }) => {
+    test.skip(isMobile, "a phone has no mouse");
+    const page = await open("user", "/chats");
+    await choose(page, "Quickdraw");
+    const others = [
+      page.getByRole("button", { name: "Chats", exact: true }),
+      page.getByRole("button", { name: "Hide the latest chats" }),
+      page.getByRole("link", { name: "Welcome 👋", exact: true }),
+      page.getByRole("button", { name: "Demo User" }),
+    ];
+    for (const other of others) {
+      const flat = await sizeOf(other);
+      await other.hover();
+      expect(await sizeOf(other)).toBe(flat);
+    }
+  });
+
+  test("only goes in for whoever wants less motion", async ({ isMobile, open }) => {
+    test.skip(isMobile, "a phone has no mouse");
+    const page = await open("user", "/chats");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await choose(page, "Quickdraw");
+    const welcome = chat(page);
+    const flat = await sizeOf(welcome);
+    await welcome.hover();
+    expect(await sizeOf(welcome)).toBe(flat);
+    await page.mouse.down();
+    expect(await sizeOf(welcome)).toBeLessThan(flat);
+  });
+
+  test("goes in below a finger", async ({ hasTouch, open }) => {
+    test.skip(!hasTouch, "a desk has a mouse");
+    const page = await open("user", "/chats");
+    await choose(page, "Quickdraw");
+    await page.keyboard.press("Escape");
+    const welcome = chat(page);
+    const flat = await sizeOf(welcome);
+    const { x = 0, y = 0 } = (await welcome.boundingBox()) ?? {};
+    const finger = await page.context().newCDPSession(page);
+    const touchPoints = [{ x: x + 40, y: y + 20 }];
+    await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
+    expect(await sizeOf(welcome)).toBeLessThan(flat);
+    await finger.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+    expect(await sizeOf(welcome)).toBe(flat);
+  });
 });

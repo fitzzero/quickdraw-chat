@@ -14,6 +14,22 @@ export async function pictureOf(what: Locator): Promise<string> {
   return picture;
 }
 
+/**
+ * What the browser tells a screen reader to be the main title. While a page runs, `aria-level` hands that on
+ * from one title to the next, and Playwright's own `level` only knows whether something is an `<h1>`.
+ */
+export async function mainTitles(page: Page): Promise<string[]> {
+  const line = await page.context().newCDPSession(page);
+  const { nodes } = await line.send("Accessibility.getFullAXTree");
+  await line.detach();
+  return nodes
+    .filter(({ ignored, role }) => !ignored && role?.value === "heading")
+    .filter(({ properties = [] }) =>
+      properties.some(({ name, value }) => name === "level" && value.value === 1),
+    )
+    .map(({ name }) => String(name?.value));
+}
+
 /** The color of the bar that a phone's browser has, by day and at night. */
 export const barsOf = (page: Page): Promise<(string | null)[]> =>
   page

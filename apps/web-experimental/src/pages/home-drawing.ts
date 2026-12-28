@@ -75,14 +75,12 @@ export default drawing({
         }),
       }),
     }),
-    "User menu": same("Frame.User menu").over("Home"),
-    "Page menu": same("Frame.Page menu").over("Home"),
-    "Lost connection": same("Frame.Lost connection").over("Home").at("bottom middle"),
-    Toast: same("Frame.Toast").over("Home").at("bottom middle"),
-    // quickdraw-ui, to go with a later version: a dialog isn't cut to the window by itself. This one
-    // has a height, which is, and so a long story scrolls in it. A short one leaves room below
-    "One feature": column.wide(884).high(860).over("Home").at("middle")({
-      Story: column.rest.scrolls({
+    "User menu": same("Frame.User menu"),
+    "Page menu": same("Frame.Page menu"),
+    "Lost connection": same("Frame.Lost connection"),
+    Toast: same("Frame.Toast"),
+    "One feature": column.wide(884).over("Home").at("middle")({
+      Story: column.scrolls({
         Head: row({
           "Its sign": text("⚡").example,
           "Its title": title("Typed realtime services").example.rest,
@@ -104,7 +102,7 @@ export default drawing({
           }),
         }),
         "Where it is": text("apps/api/src/services/chat/index.ts").example,
-        Both: row.at("bottom right")({
+        Both: row.at("right")({
           Close: button("Close"),
           "View source": link("View source on GitHub").example,
         }),
@@ -116,10 +114,10 @@ export default drawing({
     Header: same("Frame phone.Header"),
     Main: same("Home.Page.Main"),
     Sidebar: same("Frame.Sidebar").over("Home phone").at("left"),
-    "User menu": same("Frame.User menu").over("Home phone"),
-    "Page menu": same("Frame phone.Page menu").over("Home phone"),
-    "Lost connection": same("Frame.Lost connection").over("Home phone").at("bottom middle"),
-    Toast: same("Frame.Toast").over("Home phone").at("bottom middle"),
-    "One feature": same("Home.One feature").over("Home phone").at("middle"),
+    "User menu": same("Frame.User menu"),
+    "Page menu": same("Frame phone.Page menu"),
+    "Lost connection": same("Frame.Lost connection"),
+    Toast: same("Frame.Toast"),
+    "One feature": same("Home.One feature"),
   }),
 });

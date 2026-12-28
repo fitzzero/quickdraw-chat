@@ -43,10 +43,11 @@ if (process.env.TEST_DATABASE_URL !== undefined && process.env.TEST_DATABASE_URL
 
   let pglite: Awaited<ReturnType<typeof openPgliteFromTemplate>>;
 
+  // It takes a second, and on a busy computer more than the ten that a hook has
   beforeAll(async () => {
     pglite = await openPgliteFromTemplate(TEST_TEMPLATE);
     setTestPrisma(new PrismaClient({ adapter: withSavepoints(new PrismaPGlite(pglite)), log: [] }));
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await pglite.close();

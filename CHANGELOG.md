@@ -1,5 +1,28 @@
 # Changelog
 
+## In the experimental app's glass look, what one can press is a real thing (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **Buttons, chats in the list and the cards on the home page have a side** in the look "Quickdraw". They
+  come toward the mouse, lean a little, and go in when somebody presses them. The first picture has their
+  sides already. On a phone they only go in below the finger, and for whoever wants less motion as well.
+  What stands in the bar, in the menu and in a chat stays flat.
+
+### Changed
+
+- **There's more room between two chats in the list,** and between the cards of the home page, in both
+  looks. So nothing moves from one to the other.
+- **The dialog with the code of a card is as high as that code,** and ends at the window. A short one had
+  empty room below.
+- **The line below "Dark Mode" says whether it's as on the device,** or kept in this browser.
+- **Each page has one main title for whoever listens to it,** also in a chat, whose name comes later than
+  the page.
+- **quickdraw-ui is at its release 2026.12.2.** Since that one, a part that a page borrows lies where the
+  first one does, so no drawing says that a second time.
+
 ## A page loads no schemas any more (2026-12-27)
 
 No migration. A fork takes `packages/shared` over with its `package.json` and its `tsup.config.ts`,

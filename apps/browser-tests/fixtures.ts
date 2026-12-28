@@ -26,6 +26,19 @@ async function readQuickdrawUi(): Promise<void> {
     },
   });
 }
+
+/**
+ * Playwright asks a page everything as if somebody had just pressed something there, and
+ * quickdraw-ui leaves whoever has done that where they are. So only what a test presses counts.
+ */
+function countOnlyHands(): void {
+  const now = { hasBeenActive: false, isActive: false };
+  const press = ({ isTrusted }: Event): void => {
+    now.hasBeenActive ||= isTrusted;
+  };
+  for (const name of ["pointerdown", "keydown"]) addEventListener(name, press, true);
+  Object.defineProperty(navigator, "userActivation", { value: now });
+}
 // ── quickdraw-experimental:end ──
 
 /** The demo's people. Their rights: packages/db/src/demo.ts. */
@@ -97,6 +110,10 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
   storageState: async ({ look }, use) => {
     const localStorage = [{ name: "quickdraw-look", value: look }];
     await use({ cookies: [], origins: [{ origin: webUrl(), localStorage }] });
+  },
+  context: async ({ context }, use) => {
+    await context.addInitScript(countOnlyHands);
+    await use(context);
   },
   // ── quickdraw-experimental:end ──
 
@@ -236,6 +253,9 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
         storageState,
       });
       windows.push(window);
+      // ── quickdraw-experimental:start ──
+      await window.addInitScript(countOnlyHands);
+      // ── quickdraw-experimental:end ──
       if (who !== null) {
         const userId = typeof who === "string" ? demo[`${who}Id`] : who.id;
         const value = await api.sessionFor(userId);

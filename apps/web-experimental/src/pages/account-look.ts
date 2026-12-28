@@ -85,6 +85,9 @@ export const look = lookOf(Drawing, "My account", {
     "My account.Page.Main.Safety": surface,
     "My account.Page.Main.Safety.What it's about": soft,
     "My account.Page.Main.Safety.Other accounts.Words.What they are": soft,
+    // Nobody can press these two yet
+    "My account.Page.Main.Safety.Other accounts.Manage": { thick: 0 },
+    "My account.Page.Main.Danger.All of it.Delete": { thick: 0 },
     "My account.Page.Main.Safety.All devices.Where that is": soft,
     "My account.Page.Main.Danger": { ...surface, edge: 0xff9d9480 },
     "My account.Page.Main.Danger.Danger Zone": wrong,

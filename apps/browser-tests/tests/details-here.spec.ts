@@ -8,6 +8,8 @@ import { details, main, menu } from "../steps.js";
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app does all of this");
 
 const button = (page: Page, name: string): Locator => page.getByRole("button", { name });
+const inBar = (page: Page, name: string): Locator =>
+  page.getByRole("banner").getByRole("heading", { name });
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) < 900;
 
 test("whoever may do more sees the buttons for it at once, and loses them the same way", async ({
@@ -19,11 +21,11 @@ test("whoever may do more sees the buttons for it at once, and loses them the sa
   const id = await rows.chat("Plans", { admin: "Admin", user: "Read" });
   const page = await open("user", `/chats/${id}`);
   // Also after another chat, whose members the server tells instead
-  await expect(page.getByRole("heading", { name: "Plans", level: 1 })).toBeVisible();
+  await expect(inBar(page, "Plans")).toBeVisible();
   await menu(page, "Welcome 👋");
-  await expect(page.getByRole("heading", { name: "Welcome 👋", level: 1 })).toBeVisible();
+  await expect(inBar(page, "Welcome 👋")).toBeVisible();
   await menu(page, "Plans");
-  await expect(page.getByRole("heading", { name: "Plans", level: 1 })).toBeVisible();
+  await expect(inBar(page, "Plans")).toBeVisible();
   await details(page, page.getByText("Members", { exact: true }));
   const [rename, remove] = [button(page, "Rename chat"), button(page, "Delete Chat")];
   const username = page.getByRole("textbox", { name: "Username" });
@@ -131,8 +133,8 @@ test("a new name: one can type at once, Enter or going elsewhere keeps it, and E
   await main(page).getByRole("link", { name: "Plans" }).click();
   const rename = button(page, "Rename chat");
   const field = page.getByRole("textbox", { name: "Chat Title" });
-  // The one in the bar has another level
-  const inTheDetails = (name: string): Locator => page.getByRole("heading", { name, level: 2 });
+  // In the bar, and in the details
+  const both = (name: string): Locator => page.getByRole("heading", { name });
   await details(page, rename);
 
   await rename.click();
@@ -143,19 +145,19 @@ test("a new name: one can type at once, Enter or going elsewhere keeps it, and E
   await page.keyboard.press("Escape");
   await expect(field).toBeHidden();
   await expect(rename).toBeFocused();
-  await expect(inTheDetails("Plans")).toBeVisible();
+  await expect(both("Plans")).toHaveCount(2);
 
   await page.keyboard.press("Enter");
   await page.keyboard.type("Lake");
   await page.keyboard.press("Enter");
   await expect(rename).toBeFocused();
-  await expect(inTheDetails("Lake")).toBeVisible();
+  await expect(both("Lake")).toHaveCount(2);
 
   await rename.click();
   await page.keyboard.type("Sea");
   await page.getByText("Members", { exact: true }).click();
   await expect(field).toBeHidden();
-  await expect(inTheDetails("Sea")).toBeVisible();
+  await expect(both("Sea")).toHaveCount(2);
 
   // These take the field away as well
   await rename.click();
@@ -163,7 +165,7 @@ test("a new name: one can type at once, Enter or going elsewhere keeps it, and E
   if (isPhone(page)) await button(page, "Close").click();
   else await page.goBack();
   const other = await open("user", `/chats/${id}`);
-  await expect(other.getByRole("heading", { name: "Hills", level: 1 })).toBeVisible();
+  await expect(inBar(other, "Hills")).toBeVisible();
 });
 
 test("members that didn't load say so, and Retry loads them", async ({ api, open, rows }) => {

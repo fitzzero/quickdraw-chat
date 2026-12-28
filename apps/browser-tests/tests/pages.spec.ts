@@ -10,6 +10,7 @@ import {
   // ── quickdraw-game:start ──
   holdCode,
   // ── quickdraw-game:end ──
+  mainTitles,
   pictureOf,
 } from "../pages-steps.js";
 import {
@@ -111,6 +112,39 @@ test.describe("from page to page", () => {
     await page.getByRole("link", { name: "Open it in the standard app" }).click();
     await expect(page.getByRole("heading", { name: "Access Denied" })).toBeVisible();
   });
+});
+
+test("each page has exactly one main title, for whoever listens to it", async ({
+  app,
+  demo,
+  open,
+}) => {
+  const mine = await open("user", "/nowhere");
+  const isCalled = (page: Page, name: unknown): Promise<void> =>
+    expect.poll(() => mainTitles(page)).toEqual([name]);
+  for (const [path, name] of [
+    ["/", expect.any(String)],
+    ["/chats", "Your Chats"],
+    [`/chats/${demo.chatId}`, "Welcome 👋"],
+    ["/profile", "Profile"],
+    ["/account", "Account Settings"],
+    // ── quickdraw-game:start ──
+    ["/scores", "High Scores"],
+    // ── quickdraw-game:end ──
+    ["/admin", "This page isn't here yet."],
+    ["/board", "Boards"],
+    ["/nowhere", "Not Found"],
+  ] as const) {
+    await mine.goto(addressOf(app, path));
+    await isCalled(mine, name);
+  }
+  // And the page that runs hands it on
+  await menu(mine, "Chats");
+  await isCalled(mine, "Your Chats");
+  const nobodys = await open(null, "/chats");
+  await isCalled(nobodys, "Sign In Required");
+  await nobodys.goto(addressOf(app, "/auth/login"));
+  await isCalled(nobodys, "Welcome");
 });
 
 test.describe("the frame", () => {
