@@ -6,6 +6,9 @@ import { expect } from "./fixtures.js";
 /** One of the bars of a board: its tools, what is about the whole board, or about the selected box. */
 const barOf = (page: Page, name: "Tools" | "Board" | "Selected"): Locator =>
   page.getByRole("toolbar", { name });
+/** Something that one draws with. */
+const toolOf = (page: Page, name: string): Locator =>
+  barOf(page, "Tools").getByRole("button", { name, exact: true });
 /** Everything about the selected box. In a wide window this is there instead of its bar. */
 const editorOf = (page: Page): Locator => page.getByRole("form", { name: /^Everything about /u });
 /** What says that this is selected: the editor, or the bar, which has the words of a button and the name of the rest. */
@@ -14,8 +17,7 @@ export const selected = (page: Page, name: string): Locator =>
     .getByRole("form", { name: `Everything about ${name}`, exact: true })
     .or(page.getByRole("button", { name: new RegExp(`^(?:Name|Words): ${name}$`, "u") }));
 /** The tool that draws a page. Whoever may only look has none. */
-export const pageTool = (page: Page): Locator =>
-  barOf(page, "Tools").getByRole("button", { name: "Page", exact: true });
+export const pageTool = (page: Page): Locator => toolOf(page, "Page");
 
 /** Presses into the middle of the board. */
 export async function pressTheMiddle(page: Page): Promise<void> {
@@ -46,9 +48,43 @@ export async function drawPage(page: Page, name: string): Promise<void> {
   await page.keyboard.press("Escape");
 }
 
+interface Pull {
+  readonly hand: "mouse" | "finger";
+  /** Both as parts of the window. */
+  readonly from: readonly [x: number, y: number];
+  readonly to: readonly [x: number, y: number];
+}
+/** Draws something from one corner to the other one. */
+export async function drawFromTo(
+  page: Page,
+  tool: "Page" | "Box",
+  { hand, from, to }: Pull,
+): Promise<void> {
+  await toolOf(page, tool).click();
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  const way = Array.from({ length: 11 }, (_, k) => ({
+    x: width * (from[0] + ((to[0] - from[0]) * k) / 10),
+    y: height * (from[1] + ((to[1] - from[1]) * k) / 10),
+  }));
+  if (hand === "finger") {
+    const finger = await page.context().newCDPSession(page);
+    for (const [k, point] of way.entries()) {
+      const type = k === 0 ? "touchStart" : "touchMove";
+      await finger.send("Input.dispatchTouchEvent", { type, touchPoints: [point] });
+    }
+    await finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    return;
+  }
+  for (const [k, { x, y }] of way.entries()) {
+    await page.mouse.move(x, y);
+    if (k === 0) await page.mouse.down();
+  }
+  await page.mouse.up();
+}
+
 /** Tries the page in the middle of the board. */
 export async function tryTheMiddle(page: Page): Promise<void> {
-  await barOf(page, "Tools").getByRole("button", { name: "Try", exact: true }).click();
+  await toolOf(page, "Try").click();
   await pressTheMiddle(page);
 }
 

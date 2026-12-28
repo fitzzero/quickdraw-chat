@@ -11,6 +11,7 @@ paths:
   - "apps/browser-tests/tests/pages.spec.ts"
   - "apps/browser-tests/tests/looks.spec.ts"
   - "apps/browser-tests/tests/first-here.spec.ts"
+  - "apps/browser-tests/tests/lab.spec.ts"
 ---
 
 # The experimental web app
@@ -180,8 +181,8 @@ standard one in `apps/web`. Both have the same server, session and live data.
 - **Pinned:** this app, the API and the shared package name the same commit of
   its repository, because the page of a board and the server that keeps it have
   to agree. `bun run --cwd apps/web-experimental ui:update` takes the newest one
-  in all three, checks the types, draws on a board and opens each page of the
-  lab in a real browser. Then have a look at `/experimental/lab` yourself.
+  in all three, checks the types, draws on a board and opens the library in a real
+  browser. Then have a look at `/experimental/lab` yourself.
 - **It comes as TypeScript,** which Node refuses inside `node_modules`. So the
   API's build takes it in (`noExternal` in its `tsup.config.ts`), and the browser
   tests, which run the API from its source, read it through a hook
@@ -191,9 +192,21 @@ standard one in `apps/web`. Both have the same server, session and live data.
   after a reload. Its types count too: when they are red, the folder may be
   half-finished. `bun install` brings the commit back, and a build takes
   nothing else. The API keeps the pinned commit, also then.
-- **The lab** (`/experimental/lab`) is quickdraw-ui's own `demo/` folder: each
-  `index.html` with the `main.ts` beside it. `scripts/build.ts` finds them, and
-  gives each page its way back to the app. `demo/box/` is `/experimental/lab/box`.
+
+## The library
+
+`src/lab/`, at `/experimental/lab`: every part and every page of this app in all its looks, side by
+side, by quickdraw-ui's `openLab`.
+
+- **Nobody writes a story.** All of it comes from the drawings, so a new state in a drawing is a new
+  look there. A new page comes by itself, out of the table of addresses. Any other drawing goes into
+  `library.ts` or `boards.ts`, by the name that people look for, and a test says when one is missing.
+- **It wears what the app wears:** the bones in the chosen ink, or the glass, on a desk or a phone, by
+  day or at night. Its long words show at once where a page has no room for them. So have a look there
+  before you say that a page is done.
+- **It shows no data,** only the examples of the drawings. What a page does with the server, only the
+  page itself shows.
+- **No other page loads any of it,** and nothing but `lab-page.ts` imports `web/lab`.
 
 ## Boards
 

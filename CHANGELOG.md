@@ -1,5 +1,34 @@
 # Changelog
 
+## The experimental app has a library of its own (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **`/experimental/lab` shows every part and every page of the app, each in all its looks:** signed
+  out, loading, empty, failed, with a menu open. All of it stands there in both looks, on a desk or a
+  phone, by day or at night, with short words or long ones. A press on one opens it alone, and there
+  one can type and scroll. Whatever one sees has an address of its own.
+- **Nobody writes a story for that.** It comes out of the drawings, so a new state in a drawing is a
+  new look in the library, and a new page is there by itself. Any other drawing that is missing there
+  fails a test.
+
+### Changed
+
+- **What went wrong with the high scores stands in the middle,** as on all other pages.
+- **quickdraw-ui's own pages aren't in the app any more,** such as the garden and a board without a
+  server. An old address below `/experimental/lab` leads to the library.
+- **On a phone, the parts of the bar are closer together,** so "High Scores" has room beside them, too,
+  in a window 360 pixels wide.
+
+### Fixed
+
+- **"High Scores" keeps its title in one line** when the server is slow to wake up, also on a phone. The
+  hint stands below the gray rows now.
+- **The light around a face or a chosen link isn't cut off** in the glass look: in a chat, in the list
+  of its members, and in the menu.
+
 ## Who's in a chat, on the experimental app's own page (2026-12-27)
 
 No migration. It's only for an app that kept the experimental one.
