@@ -40,6 +40,8 @@ export interface Panes {
   readonly wrong: BoxLook;
   /** What one mostly presses on a page. */
   readonly first: BoxLook;
+  /** Something large that one can press, such as a chat in a list. It's a thing with a side, as each button is. */
+  readonly thing: BoxLook;
   /** A button that is only a sign: it shows itself under the hand. */
   readonly can: BoxLook;
 }
@@ -107,6 +109,9 @@ export const OVER = { pad: 12, gap: 0, line: 0, fill: 0 } as const;
  * list has so much room at its sides, and what is around it has as much less.
  */
 export const LIGHT = 12;
+
+/** In a look with depth, one sees the side of whatever one can press, below its lower edge. So there's room for that. */
+export const APART = 14;
 
 const menu: Size = { pad: 8, gap: 2, round: 18 };
 const pill: Size = { pad: [10, 18], round: 21 };

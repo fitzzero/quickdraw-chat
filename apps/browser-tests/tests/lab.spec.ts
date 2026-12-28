@@ -46,6 +46,7 @@ test("the lab has all looks of each part and page, and one of them alone works",
   // On a phone, the switches stay open for the next one
   await page.keyboard.press("Escape");
   await lookOf(page, "Name the chat").click();
+  await expect(looks).toHaveCount(0);
   const title = page.getByRole("textbox", { name: "Chat Title" });
   await title.fill("Weekend trip");
   await expect(title).toHaveValue("Weekend trip");

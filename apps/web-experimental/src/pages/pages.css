@@ -26,14 +26,6 @@ html.glass {
   height: 100%;
 }
 
-/*
- * quickdraw-ui, to go with a later version: a picture that the browser has already loaded stays until the
- * engine has drawn it. Until then the logo would be gone for a moment on every load, when the script comes.
- */
-#page [data-picture="coming"] img[src="/logo.png"] {
-  opacity: 1;
-}
-
 #page > p {
   margin: 0;
   padding: 24px;

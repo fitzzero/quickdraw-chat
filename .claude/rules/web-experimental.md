@@ -92,7 +92,8 @@ standard one in `apps/web`. Both have the same server, session and live data.
   "Not Found", and a page that only the standard app has. A page whose first state depends on the
   question behind its address (`readsQuestion`) is written anew when there's one.
 - **Whoever has done something since the HTML came isn't sent back** to where they were when they load a
-  page again or come back to it (`isAtWork` in `stage.ts`). So a test of that also goes there with
+  page again or come back to it. quickdraw-ui sees that, because the HTML says how far it has scrolled a
+  list by itself (`dataset.scrolled` in `scripts/written.ts`). So a test of that also goes there with
   `reload` and `goBack`, and not only for the first time.
 - **The table knows every address of the standard app,** because the build reads them from
   its folders. A page that only the standard one has says so and leads there. Any other
@@ -116,9 +117,8 @@ standard one in `apps/web`. Both have the same server, session and live data.
   it: the build writes the words of the home page into the code (`LANDING`), and its lists
   come from `components/landing/` (`home-words.ts`).
 - **What quickdraw-ui can't do yet** is marked with `quickdraw-ui, to go with a later version`,
-  beside the smallest thing that does it here. A new pin takes both away. Right now: a dialog
-  that can be longer than the window has a height, or nobody gets to its end on a phone. And
-  cards are cut into rows (`inRows` in `home-screen.ts`), as many as have room (`across`).
+  beside the smallest thing that does it here. A new pin takes both away. Right now: cards are cut
+  into rows (`inRows` in `home-screen.ts`), as many as have room (`across`).
 - **A query that somebody watches** is `watchQuery` (`watched.ts`): it asks again when its
   models have changed, and after a lost connection.
 - **There are two looks** (`src/looks/`): the bones in the chosen ink, and dark glass from
@@ -129,6 +129,11 @@ standard one in `apps/web`. Both have the same server, session and live data.
   `looks.spec.ts` compares the place of everything on a page. A page says its own sizes, and
   then its colors for each look, in one file (`scores-look.ts`). The compiler knows the
   addresses in there.
+- **In the glass, what one can press on a page is a thing:** a button, or a `thing` such as a chat in
+  the list. It has a side, comes toward the mouse, leans a little, and goes in when pressed. Its side
+  lies below its lower edge and takes no room, so there's `APART` between two of them, in both looks.
+  What stands in the bar or in the menu stays flat, and so do rows and messages: when everything rises,
+  nothing does. Whoever stays with the bones loads nothing of that.
 - **Day and night are the device's,** until somebody chooses the other one on their account page
   (`light.ts`). From then on, all pages wear that side of their look alone (`worn.ts`), and the first
   picture has style sheets for it. Whoever goes back to what the device says follows it again. Only a

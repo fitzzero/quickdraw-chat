@@ -41,7 +41,7 @@ export const look = lookOf(Drawing, "Home", {
     "Home.Page.Main.What you get": { pad: [32, 0], gap: 12 },
     "Home.Page.Main.What you get.Over": over,
     "Home.Page.Main.What you get.Promise": heading,
-    "Home.Page.Main.What you get.Shelf": { pad: 0, gap: 12 },
+    "Home.Page.Main.What you get.Shelf": { pad: [3, 0], gap: 12 },
     "Home.Page.Main.What you get.Shelf.Feature": {
       ...{ pad: 20, gap: 8, round: 18, middle: false },
       words: { weight: 400 },
@@ -107,7 +107,7 @@ export const look = lookOf(Drawing, "Home", {
     "Home.One feature.Story.Both.Close": can,
     "Home.One feature.Story.Both.View source": loud,
   }),
-  glass: ({ surface, top, soft, sign, first }) => ({
+  glass: ({ thing, top, soft, sign, first }) => ({
     // One light: at its edge, a glow begins with half its strength
     "Home.Page.Main.Top.Pitch": {
       ...{ fill: 0x7c4dff29, light: 0x7c4dffff },
@@ -120,10 +120,10 @@ export const look = lookOf(Drawing, "Home", {
     // ── quickdraw-game:start ──
     "Home.Page.Main.Top.Pitch.Ways.Play the demo": first,
     // ── quickdraw-game:end ──
-    "Home.Page.Main.Top.Pitch.Ways.View on GitHub": { ...surface, ink: 0xe4e9fdff },
+    "Home.Page.Main.Top.Pitch.Ways.View on GitHub": { ...thing, ink: 0xe4e9fdff },
     "Home.Page.Main.Top.Pitch.Built with.Parts.Part": sign,
     "Home.Page.Main.What you get.Over": violet,
-    "Home.Page.Main.What you get.Shelf.Feature": surface,
+    "Home.Page.Main.What you get.Shelf.Feature": thing,
     "Home.Page.Main.What you get.Shelf.Feature.Feature title": ink(0xf3f5ffff),
     "Home.Page.Main.What you get.Shelf.Feature.Short": soft,
     "Home.Page.Main.What you get.Shelf.Feature.View the code": violet,

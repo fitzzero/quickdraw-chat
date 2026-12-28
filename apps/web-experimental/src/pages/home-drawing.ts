@@ -79,10 +79,8 @@ export default drawing({
     "Page menu": same("Frame.Page menu").over("Home"),
     "Lost connection": same("Frame.Lost connection").over("Home").at("bottom middle"),
     Toast: same("Frame.Toast").over("Home").at("bottom middle"),
-    // quickdraw-ui, to go with a later version: a dialog isn't cut to the window by itself. This one
-    // has a height, which is, and so a long story scrolls in it. A short one leaves room below
-    "One feature": column.wide(884).high(860).over("Home").at("middle")({
-      Story: column.rest.scrolls({
+    "One feature": column.wide(884).over("Home").at("middle")({
+      Story: column.scrolls({
         Head: row({
           "Its sign": text("⚡").example,
           "Its title": title("Typed realtime services").example.rest,
@@ -104,7 +102,7 @@ export default drawing({
           }),
         }),
         "Where it is": text("apps/api/src/services/chat/index.ts").example,
-        Both: row.at("bottom right")({
+        Both: row.at("right")({
           Close: button("Close"),
           "View source": link("View source on GitHub").example,
         }),

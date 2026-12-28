@@ -416,17 +416,43 @@ test("whoever has scrolled before the script has come stays there", async ({ app
   await isAsBefore();
 });
 
-test("whoever comes back is where they were from the first picture on", async ({ open }) => {
-  const page = await open("user", "/");
-  const title = page.getByRole("heading", { name: "Zero to realtime in four commands" });
-  await title.scrollIntoViewIfNeeded();
-  const before = await topOf(title);
-  await page.goto(addressOf(STANDARD, "/"));
-  const { letGo } = await holdScripts(page);
-  await page.goBack({ waitUntil: "commit" });
-  await expect(title).toBeVisible();
-  expect(Math.abs((await topOf(title)) - before)).toBeLessThan(1);
-  await staysPut(title, letGo);
+test.describe("whoever comes back to where they have read on", () => {
+  /** Somebody reads on, goes elsewhere and comes back. The title that they were at, and where it was. */
+  async function comeBack(page: Page) {
+    const title = page.getByRole("heading", { name: "Zero to realtime in four commands" });
+    await title.scrollIntoViewIfNeeded();
+    const at = await topOf(title);
+    await page.goto(addressOf(STANDARD, "/"));
+    const { letGo } = await holdScripts(page);
+    await page.goBack({ waitUntil: "commit" });
+    await expect(title).toBeVisible();
+    return { title, at, letGo };
+  }
+
+  test("is there from the first picture on", async ({ open }) => {
+    const { title, at, letGo } = await comeBack(await open("user", "/"));
+    expect(Math.abs((await topOf(title)) - at)).toBeLessThan(1);
+    await staysPut(title, letGo);
+  });
+
+  test("is there too when a script from another build writes the page", async ({ app, open }) => {
+    const page = await open("user", "/");
+    await comesFromAnother(page, addressOf(app, "/"));
+    const { title, at, letGo } = await comeBack(page);
+    await letGo();
+    expect(Math.abs((await topOf(title)) - at)).toBeLessThan(1);
+  });
+
+  test("stays at the beginning once they have gone up there", async ({ open, viewport }) => {
+    const page = await open("user", "/");
+    const first = page.getByRole("heading", { name: "quickdraw", exact: true });
+    const atFirst = await topOf(first);
+    const { letGo } = await comeBack(page);
+    await page.mouse.move((viewport?.width ?? 0) * 0.7, 400);
+    await page.mouse.wheel(0, -5000);
+    await expect.poll(() => topOf(first)).toBe(atFirst);
+    await staysPut(first, letGo);
+  });
 });
 
 test("nothing moves when the script comes, and then the page works", async ({ app, context }) => {

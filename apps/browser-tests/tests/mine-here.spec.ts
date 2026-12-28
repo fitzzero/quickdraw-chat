@@ -27,8 +27,10 @@ test.describe("day and night", () => {
     await expect(dark).not.toBeChecked();
     expect(await isDark(page)).toBe(false);
     const byDay = await barsOf(page);
+    await expect(main(page).getByText(/^As on your device/u)).toBeVisible();
     await dark.click();
     await expect(dark).toBeChecked();
+    await expect(main(page).getByText(/^Kept in this browser/u)).toBeVisible();
     await expect.poll(() => isDark(page)).toBe(true);
     // Whatever the device says, the bar of a phone's browser has the color of the night
     const atNight = byDay[1];

@@ -31,7 +31,10 @@ async function writtenPages({ define }: Pick<Made, "define">): Promise<readonly 
   return pages.written();
 }
 
-/** The scripts that a page can't run without, by their addresses: all that these files of the code import. */
+/**
+ * The scripts that a page can't run without, by their addresses: all that these files of the code import.
+ * Whoever stays with the bones loads nothing of what only the glass needs.
+ */
 function scriptsFor(sources: readonly string[], { out, metafile }: Made): readonly string[] {
   const all = new Set<string>();
   const add = (path: string): void => {
@@ -43,6 +46,11 @@ function scriptsFor(sources: readonly string[], { out, metafile }: Made): readon
   };
   for (const [path, { entryPoint }] of Object.entries(metafile.outputs)) {
     if (entryPoint !== undefined && sources.includes(entryPoint)) add(path);
+  }
+  const inputs = [...all].flatMap((path) => Object.keys(metafile.outputs[path]?.inputs ?? {}));
+  const depth = inputs.find((input) => input.includes("/quickdraw-ui/src/solid/"));
+  if (depth !== undefined) {
+    throw new Error(`All pages would load ${depth}. Only src/looks/quickdraw.ts imports /solid`);
   }
   return [...all].map((path) => path.replace(out, HERE));
 }
@@ -69,9 +77,8 @@ function inLook({ file, windows, others }: Written, version: string): string {
 /**
  * What the build can't know about the page that is there: the address of this very chat, that the other
  * look is chosen in the switch, how many chats will stand in the menu, if any (src/pages/awaited.ts), and
- * how far somebody had scrolled who comes back now (src/places.ts). It notes where that has led, so the
- * page's own script can see who has gone on since (stage.ts). This stands right behind the page for a
- * phone, which one sees before the rest of the HTML has come.
+ * how far somebody had scrolled who comes back now (src/places.ts). This stands right behind the page for
+ * a phone, which one sees before the rest of the HTML has come.
  */
 const HERE_NOW = `<script>
       function hereNow() {
@@ -105,8 +112,9 @@ const HERE_NOW = `<script>
         const view = document.querySelector("#page main > .v");
         if (view) {
           view.scrollTop = by;
-          // So far it goes: a list whose rows haven't come is at its beginning
-          document.querySelector("#page").dataset.top = view.scrollTop;
+          // So far it goes: a list whose rows haven't come is at its beginning. Whoever is elsewhere when the
+          // page's own script comes has scrolled since, and quickdraw-ui leaves them there
+          view.dataset.scrolled = view.scrollTop;
         }
       }
       hereNow();

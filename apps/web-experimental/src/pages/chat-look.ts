@@ -211,6 +211,8 @@ export const look = lookOf(
       "One chat.Page.Body.Aside.Details.Members.Member.Remove": can,
       "One chat.Page.Body.Aside.Details.Not renamed": wrong,
       "One chat.Page.Body.Aside.Details.Invite.Invite User": soft,
+      // A button that holds others has no side by itself
+      "One chat.Page.Body.Aside.Details.Invite.Both.Let in": { line: 1, thick: 5 },
       "One chat.Page.Body.Aside.Details.Invite.Not invited": wrong,
       "One chat.Page.Body.Aside.Details.Members.Who's here": soft,
       "One chat.Page.Body.Aside.Details.Members.Member.Face": sign,
