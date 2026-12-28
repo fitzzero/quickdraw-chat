@@ -150,7 +150,8 @@ export async function playHostedParty(browser: Browser, webUrl: string): Promise
     ] as const;
     await checkMove({ both, pairs }, marks);
     await step("the party ends when its host says so", async () => {
-      await host.click(/^end (?:the )?party$/i);
+      // The one beside the leaderboard. After a death, the dialog has one, too
+      await host.click(/^end party$/i);
       await guest.waitForText(/the party ended: its host closed it/i);
     });
     for (const { name, errors } of both) {
