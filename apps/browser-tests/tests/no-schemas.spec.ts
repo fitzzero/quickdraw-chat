@@ -4,7 +4,7 @@
 
 import type { Locator, Page } from "playwright/test";
 import type { App, AppPage } from "../apps.js";
-import { addressOf, describePage, expect, test } from "../fixtures.js";
+import { addressOf, expect, test } from "../fixtures.js";
 import { main } from "../steps.js";
 
 test.skip(({ isMobile }) => isMobile, "a page gets the same scripts on every screen");
@@ -103,22 +103,21 @@ test("nor does somebody who is, on any page", async ({
 });
 
 // ── quickdraw-game:start ──
-describePage("/game", "the game's schemas", () => {
-  test("come once somebody hosts a party, because then their page is the server", async ({
-    app,
-    open,
-  }) => {
-    const page = await open("user", "/nowhere");
-    const { all, withSchemas } = await readScripts(page);
-    await page.goto(addressOf(app, "/game"));
-    const host = page.getByRole("button", { name: "Host a party" });
-    await expect(host).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole("button", { name: "Start" })).toBeEnabled({ timeout: 15_000 });
-    expect(all.size, "scripts that were read").toBeGreaterThan(5);
-    expect([...withSchemas]).toEqual([]);
-    await host.click();
-    await expect(page.getByText("You host this party")).toBeVisible();
-    expect(withSchemas.size).toBeGreaterThan(0);
-  });
+test("the game's schemas come once somebody hosts a party, because then their page is the server", async ({
+  app,
+  open,
+}) => {
+  test.skip(!hasPage(app, "/game"), "only the standard app has the game");
+  const page = await open("user", "/nowhere");
+  const { all, withSchemas } = await readScripts(page);
+  await page.goto(addressOf(app, "/game"));
+  const host = page.getByRole("button", { name: "Host a party" });
+  await expect(host).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Start" })).toBeEnabled({ timeout: 15_000 });
+  expect(all.size, "scripts that were read").toBeGreaterThan(5);
+  expect([...withSchemas]).toEqual([]);
+  await host.click();
+  await expect(page.getByText("You host this party")).toBeVisible();
+  expect(withSchemas.size).toBeGreaterThan(0);
 });
 // ── quickdraw-game:end ──
