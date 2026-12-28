@@ -107,9 +107,9 @@ test.describe("from page to page", () => {
   });
 
   test("a page that isn't here yet leads to the standard app", async ({ open }) => {
-    const page = await open("user", "/account");
+    const page = await open("user", "/admin");
     await page.getByRole("link", { name: "Open it in the standard app" }).click();
-    await expect(page.getByRole("heading", { name: "Account Settings" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Access Denied" })).toBeVisible();
   });
 });
 

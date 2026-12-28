@@ -22,7 +22,10 @@ export interface Written {
   readonly wider: string;
   /** The windows that have the same sheets, as media queries. */
   readonly windows: readonly string[];
-  /** The style sheets in every other look, by its name. Only whoever has chosen one asks for them. */
+  /**
+   * The style sheets for whoever has chosen something, by its name: an ink or the glass, such as "blue", or
+   * an ink in one light, such as "blue.night". Nobody else asks for them.
+   */
   readonly others: Readonly<Record<string, Other>>;
 }
 interface Other {
@@ -44,9 +47,16 @@ const sheetsIn = (head: string): readonly Sheet[] =>
   [...head.matchAll(SHEET)].map(({ groups: { about = "", media = "", rules = "" } = {} }) => ({
     ...{ about, media, rules },
   }));
+const [DAY, NIGHT] = ["(prefers-color-scheme:light)", "(prefers-color-scheme:dark)"];
 /** By day or at night, or both. quickdraw-ui says "not at night" for the day, which can't stand behind an "and". */
-const sideOf = ({ media }: Sheet): string =>
-  media === "" || media === "(prefers-color-scheme:dark)" ? media : "(prefers-color-scheme:light)";
+const sideOf = ({ media }: Sheet): string => (media === "" || media === NIGHT ? media : DAY);
+
+/** All that these sheets say, by day and at night. */
+const inBoth = (sheets: readonly Sheet[]): string =>
+  sheets.map((sheet) => `@media ${sideOf(sheet) || "all"}{${sheet.rules}}`).join("\n");
+/** And for whoever has chosen one of both. */
+const inOne = (sheets: readonly Sheet[], light: string): string =>
+  sheets.flatMap((sheet) => (["", light].includes(sideOf(sheet)) ? sheet.rules : [])).join("\n");
 
 /** A page in all looks, for one window. */
 interface Shown {
@@ -132,11 +142,20 @@ async function pageAt(address: string): Promise<Written> {
       .map(({ media, html }) => `<noscript data-in="${media}">${html}</noscript>`)
       .join(""),
     others: Object.fromEntries(
-      EVERY_LOOK.slice(1).map(({ name, bars }, k) => {
-        const rules = sheetsOf(k + 1).map((sheets) =>
-          sheets.map((sheet) => `@media ${sideOf(sheet) || "all"}{${sheet.rules}}`).join("\n"),
-        );
-        return [name, { bars, rules }];
+      EVERY_LOOK.flatMap(({ name, look, bars: [day, night] }, k): [string, Other][] => {
+        const sheets = sheetsOf(k);
+        const own: [string, Other] = [name, { bars: [day, night], rules: sheets.map(inBoth) }];
+        // The glass has only a night
+        if (look !== "bones") return [own];
+        const lights: [string, Other][] = [
+          [`${name}.day`, { bars: [day, day], rules: sheets.map((one) => inOne(one, DAY)) }],
+          [
+            `${name}.night`,
+            { bars: [night, night], rules: sheets.map((one) => inOne(one, NIGHT)) },
+          ],
+        ];
+        // The usual one stands in the HTML
+        return k === 0 ? lights : [own, ...lights];
       }),
     ),
   };

@@ -8,12 +8,27 @@ describePage("/account", "my account", () => {
       open("user", "/account"),
     ]);
     await expect(main(page).getByText("user@demo.local")).toBeVisible();
-    await expect(page.getByRole("switch", { name: "Dark Mode" })).toBeChecked();
     await expect(elsewhere.getByRole("heading", { name: "Account Settings" })).toBeVisible();
     await page.getByRole("button", { name: "Sign Out All Devices" }).click();
     const question = page.getByRole("dialog", { name: "Sign out all devices?" });
     await question.getByRole("button", { name: "Sign Out All Devices" }).click();
     await expect(page.getByRole("button", { name: "Continue as demo user" })).toBeVisible();
     await expect(elsewhere.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
+  });
+
+  test("it's always dark, and nobody can switch that off", async ({
+    // ── quickdraw-experimental:start ──
+    app,
+    look,
+    // ── quickdraw-experimental:end ──
+    open,
+  }) => {
+    // ── quickdraw-experimental:start ──
+    test.skip(app.name === "experimental" && look === "bones", "it has a day, too (mine-here)");
+    // ── quickdraw-experimental:end ──
+    const page = await open("user", "/account");
+    const dark = page.getByRole("switch", { name: "Dark Mode" });
+    await expect(dark).toBeChecked();
+    await expect(dark).toBeDisabled();
   });
 });

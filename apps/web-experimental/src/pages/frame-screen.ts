@@ -23,6 +23,11 @@ const MENU: readonly Entry[] = [
   { id: "/scores", name: "High Scores" },
   // ── quickdraw-game:end ──
 ];
+/** One comes to these by the menu about oneself. The bar says where one is all the same. */
+const ABOUT_ME: readonly Entry[] = [
+  { id: "/profile", name: "Profile" },
+  { id: "/account", name: "Account" },
+];
 /** A link to a page, and whether somebody is on it. */
 export const leads = (path: string, { path: at }: Around) => ({ to: here(path), on: at === path });
 
@@ -137,7 +142,9 @@ const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
 function bar(around: Around, frame: Frame): Omit<Part<"Frame.Page.Header">, "Look"> {
   const { path, isPhone } = around;
   const chat = chatIn(around);
-  const at = MENU.find(({ id }) => id === path || (id !== "/" && path.startsWith(`${id}/`)));
+  const at = [...MENU, ...ABOUT_ME].find(
+    ({ id }) => id === path || (id !== "/" && path.startsWith(`${id}/`)),
+  );
   // A phone has room for one of both, and its menu leads to the pages, too
   const page = isPhone && chat !== undefined ? undefined : at;
   return {

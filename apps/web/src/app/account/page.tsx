@@ -22,16 +22,16 @@ import { useTranslations } from "next-intl";
 import { signOutEverywhere, useQuickdraw } from "@fitzzero/quickdraw-core/client";
 import { useToast } from "../../providers";
 import { usePushNotifications } from "../../hooks";
-import { PushError, type PushSupport } from "../../hooks/usePushNotifications";
 import { useErrorText } from "../../hooks/useErrorText";
 import { ConfirmDialog, LoadFailed } from "../../components/feedback";
+import { PushError } from "../../lib/push";
 import { qd } from "../../lib/quickdraw";
 import { reloadPage } from "../../lib/reload";
 import { AUTH_ROUTES } from "../../lib/auth";
 
 /** The line below the notifications' switch: what it does, or why it can't. */
 function notificationsLine(
-  support: PushSupport,
+  support: ReturnType<typeof usePushNotifications>["support"],
   permission: NotificationPermission,
 ):
   | "notificationsUnsupported"

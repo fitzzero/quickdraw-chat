@@ -4,7 +4,7 @@
 import type { Locator, Page } from "playwright/test";
 import { type App, STANDARD } from "../apps.js";
 import { addressOf, expect, test } from "../fixtures.js";
-import { places } from "../pages-steps.js";
+import { barsOf, places } from "../pages-steps.js";
 import { main, openMine, staysPut, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "experimental", "only the experimental app does all of this");
@@ -17,6 +17,8 @@ const PAGES = [
   ["/chats", "Your Chats"],
   [CHAT, "Type a message..."],
   ["/auth/login", "Welcome"],
+  ["/profile", "Profile"],
+  ["/account", "Account Settings"],
   // ── quickdraw-game:start ──
   ["/scores", "High Scores"],
   // ── quickdraw-game:end ──
@@ -110,13 +112,6 @@ async function comesFromAnother(
     await route.fulfill({ response, body: as(html) });
   });
 }
-/** The color of the bar that a phone's browser has, by day and at night. */
-const barsOf = (page: Page): Promise<(string | null)[]> =>
-  page
-    // oxlint-disable-next-line project/by-role-and-name -- only the browser reads it
-    .locator('meta[name="theme-color"]')
-    .evaluateAll((all) => all.map((one) => one.getAttribute("content")));
-
 /** Lays a patch over each word and each field's hint, or takes them away again. */
 const coverWords = (page: Page, isCovered: boolean): Promise<void> =>
   // oxlint-disable-next-line project/by-role-and-name -- for a picture of all the rest
@@ -207,17 +202,34 @@ for (const [path, name] of PAGES) {
   });
 }
 
-test("somebody who has chosen another ink never sees the usual one", async ({ app, context }) => {
-  const page = await context.newPage();
-  await page.addInitScript(() => {
-    localStorage.setItem("quickdraw-ink", "blue");
+for (const [what, ink, light] of [
+  ["another ink", "blue", undefined],
+  ["the night", undefined, "night"],
+  ["another ink and the day", "green", "day"],
+] as const) {
+  test(`somebody who has chosen ${what} never sees anything else`, async ({ app, context }) => {
+    const page = await context.newPage();
+    // The device has the other light
+    await page.emulateMedia({ colorScheme: light === "day" ? "dark" : "light" });
+    await page.addInitScript(
+      (kept) => {
+        if (kept.ink !== undefined) localStorage.setItem("quickdraw-ink", kept.ink);
+        if (kept.light !== undefined) localStorage.setItem("quickdraw-light", kept.light);
+      },
+      { ink, light },
+    );
+    const { letGo } = await holdScripts(page);
+    await openSilent(page, app, "/chats");
+    const isAsBefore = await lookAt(page, "Your Chats");
+    await letGo();
+    await isAsBefore();
+    // And that's what the script writes where it begins with nothing
+    await comesFromAnother(page, addressOf(app, "/chats"));
+    await openSilent(page, app, "/chats");
+    await isTaken(page);
+    await isAsBefore();
   });
-  const { letGo } = await holdScripts(page);
-  await openSilent(page, app, "/chats");
-  const isAsBefore = await lookAt(page, "Your Chats");
-  await letGo();
-  await isAsBefore();
-});
+}
 
 test("during a deploy, a script from another build writes the page itself", async ({
   app,

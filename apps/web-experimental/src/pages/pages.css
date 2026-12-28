@@ -1,3 +1,5 @@
+@import "../looks/light.css";
+
 /* What lies around the page that the engine draws. */
 html,
 body {

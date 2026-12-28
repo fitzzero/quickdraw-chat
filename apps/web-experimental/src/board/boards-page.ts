@@ -3,6 +3,7 @@ import { watch } from "@fitzzero/quickdraw-ui/checks";
 import { play } from "@fitzzero/quickdraw-ui/web";
 import { HERE, connect, find, reload, signIn } from "../app";
 import { dye, keptInk } from "../ink";
+import { inOneLight, keptLight } from "../looks/light";
 import { Boards } from "./boards";
 import { boardsScreen } from "./boards-screen";
 import { boardsLook } from "./look";
@@ -29,9 +30,12 @@ const checks = WATCHING
   : undefined;
 const ink = keptInk();
 dye(ink);
+// quickdraw-ui, to go with a later version: a board itself is always as the device says
+const light = keptLight();
+if (light !== undefined) document.documentElement.dataset.light = light;
 const root = find("#page", HTMLElement);
 root.replaceChildren();
-play(root, page, { skin: boardsLook(ink), checks });
+play(root, page, { skin: inOneLight(boardsLook(ink), light), checks });
 connection.open();
 
 // Somebody comes back to this page, after they or their agent made a board elsewhere

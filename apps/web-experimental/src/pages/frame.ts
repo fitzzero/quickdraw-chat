@@ -27,6 +27,8 @@ interface Person {
   readonly isGuest: boolean;
   /** Has a service to look after. */
   readonly isAdmin: boolean;
+  /** Why nobody knows what they're called, when their own row didn't come. */
+  readonly error?: unknown;
 }
 export interface Around {
   /** Where somebody is, as the standard app calls that address. */
@@ -55,6 +57,8 @@ export interface Around {
   readonly isFolded: boolean;
   /** Which look all pages wear. */
   readonly look: LookName;
+  /** Whether it's dark on them, as on the device or because somebody has chosen that. */
+  readonly isNight: boolean;
   /** What lies over the page: the sidebar on a phone, what is about oneself, or the other pages. */
   readonly open: "menu" | "me" | "pages" | "details" | null;
   /** What somebody has to hear right now. */
@@ -73,7 +77,7 @@ const READING = 6_000;
 
 /** Nothing has come from the server yet, and nobody has done anything. */
 export const NOTHING_YET: Around = {
-  ...{ path: "/", chat: undefined, isPhone: false, across: 3, look: "bones" },
+  ...{ path: "/", chat: undefined, isPhone: false, across: 3, look: "bones", isNight: false },
   ...{ me: undefined, who: "connecting", chats: "loading", awaited: undefined },
   ...{ isSlow: false, isLost: false, isWaiting: false, isFolded: false, open: null, says: null },
 };
@@ -157,7 +161,7 @@ export class Frame {
     if (user === undefined) {
       // Without that row, one can still do everything else
       const unnamed = { id: this.held.userId, name: "User", email: "", face: null };
-      return error === null ? "connecting" : { ...unnamed, isGuest: false, isAdmin };
+      return error === null ? "connecting" : { ...unnamed, isGuest: false, isAdmin, error };
     }
     const { id, name, email = "", image: face } = user;
     // The one of a guest only says that they are one

@@ -14,6 +14,13 @@ export async function pictureOf(what: Locator): Promise<string> {
   return picture;
 }
 
+/** The color of the bar that a phone's browser has, by day and at night. */
+export const barsOf = (page: Page): Promise<(string | null)[]> =>
+  page
+    // oxlint-disable-next-line project/by-role-and-name -- only the browser reads it
+    .locator('meta[name="theme-color"]')
+    .evaluateAll((all) => all.map((one) => one.getAttribute("content")));
+
 /** Where everything is that somebody can see, press or hear of, by its words. */
 export async function places(page: Page): Promise<string[]> {
   const all: string[] = [];
