@@ -41,6 +41,8 @@ async function visit(page: Page, app: App, stops: readonly Stop[]): Promise<void
     await page.goto(addressOf(app, path));
     await expect(seen(page)).toBeVisible();
   }
+  // Some come after what one sees, and they're read as well
+  await page.unrouteAll({ behavior: "wait" });
   expect(all.size, "scripts that were read").toBeGreaterThan(5);
   expect([...withSchemas], "scripts with zod in them").toEqual([]);
 }

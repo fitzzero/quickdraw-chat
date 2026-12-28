@@ -277,7 +277,11 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
       await page.goto(addressOf(app, path));
       return page;
     });
-    for (const window of windows) await window.close();
+    for (const window of windows) {
+      // What a test's own route still has on its way when that ends is no error
+      for (const page of window.pages()) await page.unrouteAll({ behavior: "ignoreErrors" });
+      await window.close();
+    }
     expect(errors, "what the pages logged as errors").toEqual([]);
     expect([...missing], "what they had to log, and didn't").toEqual([]);
   },
