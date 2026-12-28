@@ -136,6 +136,12 @@ export class WebClient {
     await this.current().getByPlaceholder(placeholder).fill(value, { timeout: STEP_TIMEOUT_MS });
   }
 
+  /** The code of the party that this page hosts, which stands in the dialog until its player starts. */
+  public async partyCode(): Promise<string> {
+    const code = this.current().getByRole("heading", { name: /^[A-Z2-9]{4}$/ });
+    return (await code.textContent({ timeout: STEP_TIMEOUT_MS })) ?? "";
+  }
+
   /** Resolves once the page shows `text`. */
   public async waitForText(text: RegExp): Promise<void> {
     await this.current().getByText(text).first().waitFor({ timeout: STEP_TIMEOUT_MS });

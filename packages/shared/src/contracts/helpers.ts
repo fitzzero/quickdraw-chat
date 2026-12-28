@@ -1,7 +1,7 @@
 // Schema helpers shared by the contracts' schemas.
 
 import { z } from "zod";
-import type { AccessLevel } from "../types/access.js";
+import { ACCESS_LEVELS } from "../types/access.js";
 
 /** A cuid id field with a labeled error ("Invalid chat ID"). */
 export function cuidSchema(label: string): z.ZodString {
@@ -47,13 +47,7 @@ export const pushSubscriptionSchema = z.object({
  */
 export const isoDateSchema = z.iso.datetime();
 
-/** The four access levels, lowest first: grants in `User.serviceAccess`, access lists. */
-export const accessLevelSchema = z.enum([
-  "Public",
-  "Read",
-  "Moderate",
-  "Admin",
-]) satisfies z.ZodType<AccessLevel>;
+export const accessLevelSchema = z.enum(ACCESS_LEVELS);
 
 /** One entry of a JSON access list (`Document.acl`): `{ userId, level }`. */
 export const aceSchema = z.object({

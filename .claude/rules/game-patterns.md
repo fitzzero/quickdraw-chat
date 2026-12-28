@@ -225,6 +225,9 @@ place of them: one member is served by the server or by a host, never both.
   replaces the world's events in a party. A host spawns a snake only on
   the server's `partyPlayer`: a host-served channel rides the link's
   `fast`, which may lose a one-off command.
+- **What the host checks**: all that the other players' pages send, with the
+  contract's schemas, as the server does. Other pages have none, so the page
+  gets them before there is a party (`@project/shared/checked`, in `useParty`).
 - **What the server trusts**: nothing the host reports. No party score is
   stored; the party's leaderboard lives in the host's sim. The server says
   who plays (`partyPlayer`; `partyPlayerLeft` from its `onRoomLeave`, when

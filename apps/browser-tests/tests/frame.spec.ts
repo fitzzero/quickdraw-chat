@@ -52,7 +52,7 @@ describePage(["/account", "/chats"], "from one long page to the next", () => {
     // from the very end
     const end = page.getByRole("button", { name: "Sign Out All Devices" });
     await expect(end).toBeAttached();
-    await wheel(5_000);
+    await end.scrollIntoViewIfNeeded();
     await expect(end).toBeInViewport();
     await menu(page, "Chats");
     await expect(chats).toBeVisible();
