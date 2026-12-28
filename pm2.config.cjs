@@ -1,17 +1,17 @@
-// PM2 process definitions for the reaper1-hosted DEV instance (the built
-// "dev-hosted" deploy — production deploys through .github/workflows/
-// deploy.yml: the API to Cloud Run, the web app to Vercel). Used from the
-// deploy-managed clone at
-// ~app-quickdraw-chat/apps/quickdraw-chat-dev by telariel's
-// quickdraw-chat-dev-deploy.service:
+// PM2 process definitions for the hosted DEV instance, built like production
+// (which deploys through .github/workflows/deploy.yml: the API to Cloud Run,
+// the web app to Vercel). It runs on the maintainer's home server, and no
+// workflow deploys it: telariel's deploy-dev@quickdraw-chat.timer looks for a
+// new commit on dev every minute, builds it in the clone
+// ~app-quickdraw-chat/apps/quickdraw-chat-dev, and runs
 //   pm2 startOrReload pm2.config.cjs --only quickdraw-chat-dev-api,quickdraw-chat-dev-web
 //
 // Ports come from .env.dev (scaffolded by tel server enable; matches
 // telariel projects.json dev_prod_* — 5015 web / 5016 api).
 //
 // There is deliberately no plain quickdraw-chat-dev app: interactive dev is
-// `bun run dev` in the dev-quickdraw-chat sandbox (`tel dev quickdraw-chat`),
-// and a pm2-supervised watcher would fight it over the 3000/4000 ports.
+// `bun run dev`, and a pm2-supervised watcher would fight it over the
+// 3000/4000 ports.
 const fs = require("node:fs");
 const path = require("node:path");
 
