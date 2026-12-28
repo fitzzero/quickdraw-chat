@@ -182,10 +182,10 @@ export default drawing({
         }),
       }),
     }),
-    "User menu": same("Frame.User menu").over("One chat"),
-    "Page menu": same("Frame.Page menu").over("One chat"),
-    "Lost connection": same("Frame.Lost connection").over("One chat").at("bottom middle"),
-    Toast: same("Frame.Toast").over("One chat").at("bottom middle"),
+    "User menu": same("Frame.User menu"),
+    "Page menu": same("Frame.Page menu"),
+    "Lost connection": same("Frame.Lost connection"),
+    Toast: same("Frame.Toast"),
     // Where a window has no room for it beside the chat
     "About the chat": column.wide(332).over("One chat").at("right")({
       Pane: column.rest({
@@ -212,11 +212,11 @@ export default drawing({
     Header: same("Frame phone.Header"),
     Main: same("One chat.Page.Body.Main"),
     Sidebar: same("Frame.Sidebar").over("One chat phone").at("left"),
-    "User menu": same("Frame.User menu").over("One chat phone"),
-    "Page menu": same("Frame phone.Page menu").over("One chat phone"),
-    "Lost connection": same("Frame.Lost connection").over("One chat phone").at("bottom middle"),
-    Toast: same("Frame.Toast").over("One chat phone").at("bottom middle"),
-    "About the chat": same("One chat.About the chat").over("One chat phone").at("right"),
-    Question: same("One chat.Question").wide(382).over("One chat phone").at("middle"),
+    "User menu": same("Frame.User menu"),
+    "Page menu": same("Frame phone.Page menu"),
+    "Lost connection": same("Frame.Lost connection"),
+    Toast: same("Frame.Toast"),
+    "About the chat": same("One chat.About the chat"),
+    Question: same("One chat.Question").wide(382),
   }),
 });

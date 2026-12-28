@@ -136,7 +136,7 @@ export const frame = {
     }),
     Main: box.rest,
     Sidebar: same("Frame.Sidebar").over("Frame phone").at("left"),
-    "Page menu": same("Frame.Page menu").over("Frame phone").below("Frame phone.Header.Where.Here"),
+    "Page menu": same("Frame.Page menu").below("Frame phone.Header.Where.Here"),
   }),
 };
 

@@ -35,9 +35,10 @@ async function choose(page: Page, name: "Bones" | "Quickdraw"): Promise<void> {
 async function nothingMoves(
   page: Page,
   name: string,
-  { level, inOther = (line) => line }: { level?: number; inOther?: (line: string) => string } = {},
+  inOther = (line: string): string => line,
 ): Promise<void> {
-  await expect(page.getByRole("heading", { name, level, exact: true })).toBeVisible();
+  // On a desk, the name of a chat is there once more, beside it
+  await expect(page.getByRole("heading", { name, exact: true })).not.toHaveCount(0);
   // on a phone, this opens the menu for both
   await lookOf(page, "Bones");
   await expect(page.getByRole("link", { name: "Welcome 👋", exact: true })).toBeVisible();
@@ -54,16 +55,14 @@ test("nothing moves when somebody takes another look", async ({ app, demo, open 
   await page.goto(addressOf(app, "/profile"));
   await nothingMoves(page, "Profile");
   await page.goto(addressOf(app, "/account"));
-  await nothingMoves(page, "Account Settings", {
-    // All that a page says about its look
-    inOther: (line) =>
-      line.replace("As on your device, until you switch it", "“Quickdraw” is always dark"),
-  });
+  // All that a page says about its look
+  await nothingMoves(page, "Account Settings", (line) =>
+    line.replace("As on your device, until you switch it", "“Quickdraw” is always dark"),
+  );
   await page.goto(addressOf(app, "/chats"));
   await nothingMoves(page, "Your Chats");
   await page.goto(addressOf(app, `/chats/${demo.chatId}`));
-  // On a desk, its name is there once more, beside the chat
-  await nothingMoves(page, "Welcome 👋", { level: 1 });
+  await nothingMoves(page, "Welcome 👋");
   await page.goto(addressOf(app, "/nowhere"));
   await nothingMoves(page, "Not Found");
 });

@@ -18,6 +18,10 @@ No migration. It's only for an app that kept the experimental one.
 - **The dialog with the code of a card is as high as that code,** and ends at the window. A short one had
   empty room below.
 - **The line below "Dark Mode" says whether it's as on the device,** or kept in this browser.
+- **Each page has one main title for whoever listens to it,** also in a chat, whose name comes later than
+  the page.
+- **quickdraw-ui is at its release 2026.12.2.** Since that one, a part that a page borrows lies where the
+  first one does, so no drawing says that a second time.
 
 ## My account and my profile on pages of the experimental app's own (2026-12-27)
 

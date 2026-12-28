@@ -13,7 +13,7 @@ test.skip(({ app }) => app.name !== "experimental", "only the experimental app d
 const CHAT = "/chats/cm0000000000000000000000";
 /** Each of its own pages, and its title, or the field that one finds there. */
 const PAGES = [
-  ["/", "quickdraw"],
+  ["/", "Everything wired, nothing hidden"],
   ["/chats", "Your Chats"],
   [CHAT, "Type a message..."],
   ["/auth/login", "Welcome"],
@@ -358,7 +358,7 @@ test("the bar of a chat stands still when its name comes", async ({ app, demo, o
   await expect(standard).toBeVisible();
   const before = await standard.boundingBox();
   await letGo();
-  await expect(page.getByRole("heading", { name: "Welcome 👋", level: 1 })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("heading", { name: "Welcome 👋" })).toBeVisible();
   expect(await standard.boundingBox()).toEqual(before);
 });
 
@@ -445,7 +445,7 @@ test.describe("whoever comes back to where they have read on", () => {
 
   test("stays at the beginning once they have gone up there", async ({ open, viewport }) => {
     const page = await open("user", "/");
-    const first = page.getByRole("heading", { name: "quickdraw", exact: true });
+    const first = page.getByRole("heading", { level: 1 });
     const atFirst = await topOf(first);
     const { letGo } = await comeBack(page);
     await page.mouse.move((viewport?.width ?? 0) * 0.7, 400);

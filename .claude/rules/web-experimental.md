@@ -91,6 +91,9 @@ standard one in `apps/web`. Both have the same server, session and live data.
   once and has at most 20 KB. Only what has no page of its own gets `pages.html`, which is empty:
   "Not Found", and a page that only the standard app has. A page whose first state depends on the
   question behind its address (`readsQuestion`) is written anew when there's one.
+- **The first title that is there right now is the page's main one.** While a page runs, quickdraw-ui hands
+  that on in `aria-level`, which Playwright's `level` doesn't read. A test asks `mainTitles(page)`
+  (`pages-steps.ts`), or looks for a title in the bar (`banner`).
 - **Whoever has done something since the HTML came isn't sent back** to where they were when they load a
   page again or come back to it. quickdraw-ui sees that, because the HTML says how far it has scrolled a
   list by itself (`dataset.scrolled` in `scripts/written.ts`). So a test of that also goes there with

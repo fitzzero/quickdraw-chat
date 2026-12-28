@@ -59,10 +59,10 @@ export default drawing({
           }),
       }),
     }),
-    "User menu": same("Frame.User menu").over("Your chats"),
-    "Page menu": same("Frame.Page menu").over("Your chats"),
-    "Lost connection": same("Frame.Lost connection").over("Your chats").at("bottom middle"),
-    Toast: same("Frame.Toast").over("Your chats").at("bottom middle"),
+    "User menu": same("Frame.User menu"),
+    "Page menu": same("Frame.Page menu"),
+    "Lost connection": same("Frame.Lost connection"),
+    Toast: same("Frame.Toast"),
     "Name the chat": column.wide(444).over("Your chats").at("middle")({
       Ask: column({
         "Create New Chat": title("Create New Chat"),
@@ -80,13 +80,10 @@ export default drawing({
     Header: same("Frame phone.Header"),
     Main: same("Your chats.Page.Main"),
     Sidebar: same("Frame.Sidebar").over("Your chats phone").at("left"),
-    "User menu": same("Frame.User menu").over("Your chats phone"),
-    "Page menu": same("Frame phone.Page menu").over("Your chats phone"),
-    "Lost connection": same("Frame.Lost connection").over("Your chats phone").at("bottom middle"),
-    Toast: same("Frame.Toast").over("Your chats phone").at("bottom middle"),
-    "Name the chat": same("Your chats.Name the chat")
-      .wide(382)
-      .over("Your chats phone")
-      .at("middle"),
+    "User menu": same("Frame.User menu"),
+    "Page menu": same("Frame phone.Page menu"),
+    "Lost connection": same("Frame.Lost connection"),
+    Toast: same("Frame.Toast"),
+    "Name the chat": same("Your chats.Name the chat").wide(382),
   }),
 });

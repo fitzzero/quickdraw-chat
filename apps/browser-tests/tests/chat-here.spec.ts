@@ -18,7 +18,7 @@ test("the bar and the tab say what it's called, also when somebody gives it anot
 }) => {
   const page = await open("user", `/chats/${demo.chatId}`);
   // On a desk it's there once more, beside the chat
-  const inBar = (name: string): Locator => page.getByRole("heading", { name, level: 1 });
+  const inBar = (name: string): Locator => page.getByRole("banner").getByRole("heading", { name });
   await expect(inBar("Welcome 👋")).toBeVisible();
   await expect(page).toHaveTitle("Welcome 👋");
   await api.as(demo.adminId).chatService.updateTitle({ id: demo.chatId, title: "Release day" });
