@@ -24,7 +24,9 @@ to this app.
   client is built from, keyed by service name: `qd.chatService`). Schema
   helpers shared by the contracts are in `contracts/helpers.ts`. A browser
   gets the same contracts without their schemas (`client-patterns.md`), and a
-  new one needs nothing for that.
+  new one needs nothing for that. Only the values of an enum come from a
+  constant, as `ACCESS_LEVELS` does, and not from its schema: `options`, `enum`
+  and `values` throw there.
 - **Named shapes**: `packages/shared/src/types/<service>.ts` names what the
   apps use (`ChatDTO = EntityOf<typeof chatContract>`, `ChatListItem`) and
   holds the wire types no contract owns.
