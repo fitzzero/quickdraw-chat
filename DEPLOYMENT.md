@@ -323,7 +323,9 @@ demo-user sign-in can stay on (quickdraw serves it under `development` or
 `test` only), on public addresses behind whatever ends its TLS (a tunnel, a
 reverse proxy). The template's own is
 `https://quickdraw-dev.techtree.gg` with its API at
-`https://quickdraw-io-dev.techtree.gg`, behind a Cloudflare tunnel. It needs:
+`https://quickdraw-io-dev.techtree.gg`, behind a Cloudflare tunnel. Its server
+looks for a new commit on `dev` every minute and releases it (`pm2.config.cjs`),
+so no workflow deploys it. Such a deploy needs:
 
 ```bash
 NODE_ENV=development                               # the API process only (pm2.config.cjs defaults it); keep it out of the env `next build` runs in
