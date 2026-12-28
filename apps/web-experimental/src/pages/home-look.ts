@@ -12,7 +12,7 @@ const code = {
 /** The small words above a title. */
 const over = { words: { size: 12, weight: 600, line: 18, track: 1, caps: true } } as const;
 const heading = { pad: [4, 0], words: { size: 26, line: 34, track: -0.5 } } as const;
-const way = { pad: [12, 22], words: { weight: 600 } } as const;
+const way = { pad: [12, 22], middle: true, words: { weight: 600 } } as const;
 const shell = { pad: 20, round: 16 } as const;
 
 const ink = (color: number): BoxLook => ({ ink: color });

@@ -36,9 +36,9 @@ function best({ around, runs }: State, again: () => void) {
   // What is there stays there when a later question fails
   const hasFailed = (isOld || error !== undefined) && (rows ?? []).length === 0;
   return {
-    Title: rows === undefined && around.isSlow ? "slow" : null,
     Best: hasFailed ? "failed" : "there",
     Runs: rows === undefined ? "loading" : filled,
+    Loading: around.isSlow ? "slow" : null,
     Run: each(rows, Run, around.me),
     "Gray row": each([1, 2, 3, 4, 5], Gray),
     ...sorry(around, error, again),

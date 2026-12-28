@@ -110,10 +110,9 @@ const nextConfig = {
   // isn't there is a 404: a page in the place of a script stays in the
   // browser's cache.
   redirects() {
-    // Each page of the lab is a folder, and asks for its files from there
-    const lab = "/experimental/lab/:page([\\w-]+)*";
-    const file = "/experimental/lab/:page*/index.html";
-    return Promise.resolve([{ source: lab, destination: file, permanent: false }]);
+    // Pages of quickdraw-ui were below the lab, before this app had a library of its own there
+    const lab = "/experimental/lab";
+    return Promise.resolve([{ source: `${lab}/:page+`, destination: lab, permanent: false }]);
   },
   rewrites() {
     const page = (address, file) => ({
@@ -123,11 +122,14 @@ const nextConfig = {
     return Promise.resolve([
       page("/board", "boards"),
       page("/board/:id", "board"),
+      page("/lab", "lab"),
       // Each of the app's own pages has an HTML of its own (`file` in its src/pages/addresses.ts)
       page("", "home"),
       page("/chats", "chats"),
       page("/chats/:id([^./]+)", "chat"),
       page("/auth/login", "signin"),
+      page("/account", "account"),
+      page("/profile", "profile"),
       // ── quickdraw-game:start ──
       page("/scores", "scores"),
       // ── quickdraw-game:end ──

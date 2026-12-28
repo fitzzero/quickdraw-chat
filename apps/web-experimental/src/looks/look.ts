@@ -95,11 +95,18 @@ export const KINDS = {
   },
   link: { pad: [8, 12], high: 44, round: 12, line: 0 },
   field: { pad: [0, 14], high: 48, round: 12, words: { size: 16 } },
+  toggle: { pad: [11, 0], high: 44, line: 1 },
 } as const satisfies Skin["kinds"];
 /** One of many. */
 export const MANY = { pad: [6, 12], round: 12 } as const;
 /** What opens over a page stands a little away from its edge. */
 export const OVER = { pad: 12, gap: 0, line: 0, fill: 0 } as const;
+
+/**
+ * What scrolls is cut off at its edge, and so is the light around whatever stands close to that. So a
+ * list has so much room at its sides, and what is around it has as much less.
+ */
+export const LIGHT = 12;
 
 const menu: Size = { pad: 8, gap: 2, round: 18 };
 const pill: Size = { pad: [10, 18], round: 21 };
@@ -113,7 +120,7 @@ const FRAME: By<typeof Frame, Size> = {
   "Frame.Sidebar": { round: 20, pad: 0 },
   "Frame.Sidebar.Head": { pad: [0, 20] },
   "Frame.Sidebar.Head.App": { words: { size: 17, weight: 600, line: 24 } },
-  "Frame.Sidebar.Menu": { pad: [4, 12], gap: 2 },
+  "Frame.Sidebar.Menu": { pad: LIGHT, gap: 2 },
   "Frame.Sidebar.Menu.Only here": { pad: [14, 0], gap: 2 },
   "Frame.Sidebar.Menu.Chats": { gap: 2 },
   "Frame.Sidebar.Menu.Chats.Head": { gap: 0 },
@@ -134,12 +141,14 @@ const FRAME: By<typeof Frame, Size> = {
   "Frame.Page.Header.Where.This chat": { words: { size: 17, line: 24 } },
   "Frame.Page.Header.Standard": only,
   "Frame.Page.Header.Details": only,
-  "Frame phone.Header": { round: 20, pad: [0, 8], gap: 8 },
+  // So close to each other that a window 360 wide has room for all of them
+  "Frame phone.Header": { round: 20, pad: [0, 8], gap: 4 },
   "Frame phone.Header.Open": only,
-  "Frame phone.Header.Where.Here": place,
+  "Frame phone.Header.Where.Here": { ...place, pad: [6, 8], gap: 6 },
   "Frame phone.Header.Where.Here.Title": { words: { weight: 600 } },
   "Frame phone.Header.Where.This chat": { words: { size: 16, line: 20 } },
   "Frame phone.Header.Standard": only,
+  "Frame phone.Header.Code": { pad: 8 },
   "Frame phone.Header.Details": only,
   "Frame.User menu": menu,
   "Frame.User menu.Sign Out": entry,

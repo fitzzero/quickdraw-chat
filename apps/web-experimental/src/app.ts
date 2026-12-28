@@ -4,6 +4,7 @@ import {
   type QuickdrawConnection,
   createQuickdrawConnection,
   signInUrl,
+  signOutEverywhere,
 } from "@fitzzero/quickdraw-core/client/core";
 import { inTab } from "./storage";
 
@@ -53,6 +54,12 @@ export function goOn(): void {
 export function signInWith(provider: string): void {
   inTab.set("returnTo", wanted());
   location.assign(signInUrl(provider, { apiUrl: API }));
+}
+
+/** Signs out on all devices, here too. When that fails, the sessions may still be there, so one stays. */
+export async function leaveEverywhere(): Promise<void> {
+  await signOutEverywhere({ apiUrl: API });
+  location.assign(here(SIGN_IN_AT));
 }
 
 export function reload(): void {

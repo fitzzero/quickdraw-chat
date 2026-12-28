@@ -81,7 +81,11 @@ const NotSent = (
 function besides({ messages, coming = [], refused = [], older }: Talk) {
   if (messages === undefined) return "loading";
   if (messages.length + coming.length + refused.length === 0) return "empty";
-  return older === undefined ? null : "older";
+  return [
+    ...(older === undefined ? [] : ["older" as const]),
+    ...(coming.length === 0 ? [] : ["sending" as const]),
+    ...(refused.length === 0 ? [] : ["not sent" as const]),
+  ];
 }
 
 /** The field below them, and its button. Without a connection, it keeps what somebody has written. */

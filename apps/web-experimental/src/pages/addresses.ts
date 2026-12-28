@@ -74,6 +74,18 @@ export const OURS: Readonly<Record<string, Own>> = {
     load: async () => (await import("./signin-screen")).signIn,
     readsQuestion: true,
   },
+  "/account": {
+    file: "account",
+    title: "Account Settings",
+    load: async () => (await import("./account-screen")).account,
+    isPrivate: true,
+  },
+  "/profile": {
+    file: "profile",
+    title: "Profile",
+    load: async () => (await import("./profile-screen")).profile,
+    isPrivate: true,
+  },
   // ── quickdraw-game:start ──
   "/scores": {
     file: "scores",

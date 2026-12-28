@@ -1,5 +1,5 @@
 // What a chat looks like, beside the frame.
-import { lookOf, only, small } from "../looks/look";
+import { LIGHT, lookOf, only, small } from "../looks/look";
 import Drawing from "./chat-drawing";
 
 /** So close stand two messages of one run. */
@@ -17,21 +17,22 @@ const nothing = { fill: 0 } as const;
 /** What stands in the place of a chat. */
 const instead = { gap: 12 } as const;
 /** What stands beside a chat, or on a phone lies over it. */
-const pane = { round: 20, pad: 12 } as const;
+const pane = { round: 20, pad: [12, 4] } as const;
+/** All that is in there stands as far from its sides as the list of the members. */
+const inPane = { pad: [0, LIGHT] } as const;
 /** A small line, such as what went wrong right here, or what a few boxes are about. */
 const line = { words: { ...small, weight: 600 } } as const;
-const way = { pad: [8, 20], words: { weight: 600 } } as const;
+const way = { pad: [8, 20], middle: true, words: { weight: 600 } } as const;
 
 export const look = lookOf(
   Drawing,
   "One chat",
   {
     sizes: {
-      // What scrolls needs a little room at its sides, or it would cut off the light around a bubble
       "One chat.Page.Body": { gap: 12 },
-      "One chat.Page.Body.Main": { pad: [0, 20], gap: 0 },
-      "One chat phone.Main": { pad: [0, 8], gap: 0 },
-      "One chat.Page.Body.Main.Messages": { pad: [16, 4] },
+      "One chat.Page.Body.Main": { pad: [0, 12], gap: 0 },
+      "One chat phone.Main": { pad: 0, gap: 0 },
+      "One chat.Page.Body.Main.Messages": { pad: [16, LIGHT] },
       "One chat.Page.Body.Main.Messages.Talk": close,
       "One chat.Page.Body.Main.Messages.Talk.Message": close,
       "One chat.Page.Body.Main.Messages.Talk.Message.Theirs": beside,
@@ -66,7 +67,7 @@ export const look = lookOf(
       "One chat.Page.Body.Main.Messages.Talk.Loading.Gray mine": gray,
       "One chat.Page.Body.Main.Messages.Talk.Loading.Gray theirs too": gray,
       "One chat.Page.Body.Main.Messages.Talk.No messages yet": { pad: [32, 0] },
-      "One chat.Page.Body.Main.Write": { pad: [12, 4], gap: 8 },
+      "One chat.Page.Body.Main.Write": { pad: [12, LIGHT], gap: 8 },
       "One chat.Page.Body.Main.Write.Send": { round: 24 },
       "One chat.Page.Body.Main.Write.Send.Arrow": arrow,
       "One chat.Page.Body.Main.Write.Send.Pale arrow": arrow,
@@ -75,20 +76,20 @@ export const look = lookOf(
       "One chat.Page.Body.Main.Failed": instead,
       "One chat.Page.Body.Aside": pane,
       "One chat.Page.Body.Aside.Details": { gap: 14 },
-      "One chat.Page.Body.Aside.Details.Title": { pad: [0, 4] },
+      "One chat.Page.Body.Aside.Details.Title": inPane,
       "One chat.Page.Body.Aside.Details.Title.Its title": { gap: 4 },
       "One chat.Page.Body.Aside.Details.Title.Its title.Chat title": {
         words: { size: 17, line: 24 },
       },
       "One chat.Page.Body.Aside.Details.Title.Its title.Rename": only,
-      "One chat.Page.Body.Aside.Details.Not renamed": { pad: [0, 4], ...line },
-      "One chat.Page.Body.Aside.Details.Invite": { pad: [0, 4], gap: 6 },
+      "One chat.Page.Body.Aside.Details.Not renamed": { ...inPane, ...line },
+      "One chat.Page.Body.Aside.Details.Invite": { ...inPane, gap: 6 },
       "One chat.Page.Body.Aside.Details.Invite.Invite User": line,
       "One chat.Page.Body.Aside.Details.Invite.Both": { gap: 6 },
       "One chat.Page.Body.Aside.Details.Invite.Both.Let in": { round: 12 },
       "One chat.Page.Body.Aside.Details.Invite.Both.Let in.Plus": { words: { size: 22, line: 26 } },
       "One chat.Page.Body.Aside.Details.Invite.Not invited": line,
-      "One chat.Page.Body.Aside.Details.Members": { pad: [0, 4], gap: 2 },
+      "One chat.Page.Body.Aside.Details.Members": { ...inPane, gap: 2 },
       "One chat.Page.Body.Aside.Details.Members.Who's here": line,
       "One chat.Page.Body.Aside.Details.Members.Member": { pad: [6, 0], gap: 10 },
       "One chat.Page.Body.Aside.Details.Members.Member.Face": face,
@@ -97,9 +98,10 @@ export const look = lookOf(
       "One chat.Page.Body.Aside.Details.Members.Gray member": { round: 12 },
       "One chat.Page.Body.Aside.Details.Members.Not loaded": { gap: 8 },
       "One chat.Page.Body.Aside.Details.Members.Not loaded.Why no members": line,
-      "One chat.Page.Body.Aside.Details.Not done": { pad: [0, 4], ...line },
+      "One chat.Page.Body.Aside.Details.Not done": { ...inPane, ...line },
+      "One chat.Page.Body.Aside.Details.Row": { pad: [0, 8] },
       "One chat.About the chat.Pane": { ...pane, gap: 4 },
-      "One chat.About the chat.Pane.Head": { pad: [0, 4] },
+      "One chat.About the chat.Pane.Head": inPane,
       "One chat.About the chat.Pane.Head.Close": only,
       "One chat.Question.Ask": { pad: 24, gap: 16, round: 24 },
     },
@@ -215,7 +217,7 @@ export const look = lookOf(
       "One chat.Page.Body.Aside.Details.Members.Member.Called.Role": soft,
       "One chat.Page.Body.Aside.Details.Members.Not loaded.Why no members": wrong,
       "One chat.Page.Body.Aside.Details.Not done": wrong,
-      "One chat.Page.Body.Aside.Details.Delete Chat": { ...wrong, edge: 0xff9d9480 },
+      "One chat.Page.Body.Aside.Details.Row.Delete Chat": { ...wrong, edge: 0xff9d9480 },
       "One chat.Question.Ask": top,
       "One chat.Question.Ask.Answers.Do it": first,
     }),

@@ -11,6 +11,7 @@ turns the notification features on.
 | Web app manifest (`id`/`start_url`/`scope`, maskable icons)           | `apps/web/public/site.webmanifest`                                             |
 | Service worker: installability, push, notification click, resubscribe | `apps/web/public/sw.js`                                                        |
 | SW registration (API origin passed via query string)                  | `apps/web/src/hooks/useServiceWorker.ts` → called in `src/providers/index.tsx` |
+| The browser's half of push, without React                             | `apps/web/src/lib/push.ts`                                                     |
 | Apple/standalone metadata                                             | `apps/web/src/app/layout.tsx` (`appleWebApp`, `manifest`)                      |
 | `sw.js` no-cache header (new versions roll out without hard refresh)  | `apps/web/next.config.mjs`                                                     |
 | Push opt-in toggle + test-notification button                         | `apps/web/src/app/account/page.tsx` via `usePushNotifications`                 |
@@ -18,6 +19,13 @@ turns the notification features on.
 | REST `POST /api/push/resubscribe` (SW renewal — SWs have no socket)   | `apps/api/src/services/push-subscription/rest.ts`                              |
 | New-message pushes to offline chat members                            | `messageService.postMessage` → `notifyNewMessage` (push-subscription)          |
 | `PushSubscription` rows (endpoint-unique, pruned on 410/404)          | `packages/db/prisma/schema.prisma`                                             |
+
+<!-- ── quickdraw-experimental:start ── -->
+
+The experimental app's account page switches push with the same `lib/push.ts`, and needs
+nothing else.
+
+<!-- ── quickdraw-experimental:end ── -->
 
 ## Enabling push
 
