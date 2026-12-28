@@ -1,21 +1,25 @@
 # Changelog
 
-## Contracts in the browser without their schemas (2026-12-27)
+## A page loads no schemas any more (2026-12-27)
 
-No migration. A fork brings over `packages/shared/package.json`, `packages/shared/tsup.config.ts`,
-`packages/shared/src/zod-browser.ts`, `packages/shared/src/types/access.ts`, `knip.json` and
-`apps/web/src/components/admin/UserServiceAccessEditor.tsx`.
+No migration. A fork takes `packages/shared` over with its `package.json` and its `tsup.config.ts`,
+`turbo.json`, `apps/web/src/components/admin/UserServiceAccessEditor.tsx`, and with the game also
+`useParty.ts` and `partyHost.ts` in `apps/web/src/components/game`. Three tests come along:
+`packages/shared/src/zod-browser.test.ts`, `apps/web/src/__tests__/browser-contracts.test.ts` and
+`apps/browser-tests/tests/no-schemas.spec.ts`.
 
 ### Changed
 
-- **`@project/shared` builds a `"browser"` bundle alongside its server one.** In `dist/browser/`, a
-  small stand-in takes the place of `zod` while the contracts are assembled, so Next.js, esbuild and
-  Storybook load no schema in the browser while the types, projections, collections, watches and admin
-  descriptors stay those of the single contract source. Server, MCP, integration tests and
-  `docs:generate` continue reading the real schemas.
-- **Browser checks use plain guards, and stand-ins refuse `.parse` / `.safeParse`.** Asking a browser
-  stand-in to validate throws an error instead of silently accepting anything; `isAccessLevel` checks
-  stored grants in `UserServiceAccessEditor`.
+- **`@project/shared` has a build of its own for browsers.** The contracts are all there, and a small
+  stand-in takes zod's place in them, so a page loads no schema. For the pages of the experimental app
+  that's a fifth to a quarter of all they load. The server, the MCP server, the tests and the API's
+  docs read the schemas as before, and a new contract needs nothing for all of this.
+- **A page checks a value with a plain guard.** `.parse`, `.safeParse` and whatever else asks a schema
+  throw there, so nobody goes on with an answer that isn't one. The editor of somebody's rights checks
+  the levels with `isAccessLevel`.
+- **Whoever hosts a party still checks all that the others send,** because their page is the server of
+  that game. It loads the game's schemas from `@project/shared/checked` when it begins to host, and no
+  other page does.
 
 ## My account and my profile on pages of the experimental app's own (2026-12-27)
 

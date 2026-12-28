@@ -63,7 +63,7 @@ function outputShape(output: unknown): unknown {
 }
 
 describe("@project/shared browser build", () => {
-  it("places the browser condition before import on every exported subpath", () => {
+  it("gives a browser its own build under every address but the checked one", () => {
     const manifest: unknown = JSON.parse(
       readFileSync(path.join(sharedRoot, "package.json"), "utf8"),
     );
@@ -73,20 +73,13 @@ describe("@project/shared browser build", () => {
 
     for (const [subpath, target] of Object.entries(manifest.exports)) {
       if (!isRecord(target)) throw new Error(`expected exports["${subpath}"] to be an object`);
-      const keys = Object.keys(target);
-      const browserIdx = keys.indexOf("browser");
-      const importIdx = keys.indexOf("import");
-      expect(browserIdx, `${subpath} must declare a "browser" condition`).toBeGreaterThanOrEqual(0);
-      expect(importIdx, `${subpath} must declare an "import" condition`).toBeGreaterThanOrEqual(0);
-      expect(
-        browserIdx < importIdx,
-        `${subpath} must list "browser" before "import" (got ${keys.join(", ")})`,
-      ).toBe(true);
-      const browserRel = target.browser;
-      expect(typeof browserRel).toBe("string");
-      if (typeof browserRel === "string") {
-        expect(existsSync(path.join(sharedRoot, browserRel))).toBe(true);
-      }
+      const { types: _types, ...conditions } = target;
+      const file = subpath === "." ? "index" : subpath.slice("./".length);
+      // Whoever asks takes the first one that fits, so a browser's comes first
+      expect(Object.entries(conditions), subpath).toEqual([
+        ...(subpath === "./checked" ? [] : [["browser", `./dist/browser/${file}.js`]]),
+        ["import", `./dist/${file}.js`],
+      ]);
     }
   });
 
@@ -105,8 +98,8 @@ describe("@project/shared browser build", () => {
   it("keeps the real schemas in Vitest's Node/SSR module runner while the browser build carries stand-ins", async () => {
     // Vitest runs jsdom suites through Vite's Node runner (which powers
     // `vitest.int.config.ts`'s in-process `startTestApp()` server), so direct
-    // imports in Vitest get the real Zod contracts while bundlers targeting
-    // the browser (`next`, `esbuild`, `storybook`) pick `"browser"`.
+    // imports in Vitest get the real Zod contracts while whatever bundles for
+    // a browser picks `"browser"`.
     expect(serverShared.chatContract.entity["~standard"].vendor).toBe("zod");
 
     const browserShared = await loadBrowserShared();
@@ -158,16 +151,28 @@ describe("@project/shared browser build", () => {
     const browserShared = await loadBrowserShared();
     const message = /Contract schemas are not sent to the browser/u;
 
-    expect(() => browserShared.accessLevelSchema.parse("Read")).toThrow(message);
-    expect(() => browserShared.accessLevelSchema.safeParse("Read")).toThrow(message);
-    await expect(browserShared.accessLevelSchema.parseAsync("Read")).rejects.toThrow(message);
-    await expect(browserShared.accessLevelSchema.safeParseAsync("Read")).rejects.toThrow(message);
+    expect(() => browserShared.pushSubscriptionSchema.parse({})).toThrow(message);
+    expect(() => browserShared.pushSubscriptionSchema.safeParse({})).toThrow(message);
     expect(() =>
       browserShared.chatContract.methods.createChat.input["~standard"].validate({ title: "Hi" }),
     ).toThrow(message);
   });
 
-  it("checks access levels and board level events with plain guards instead of zod", async () => {
+  // ── quickdraw-game:start ──
+  it("has the game's real schemas under the checked address, for whoever hosts a party", async () => {
+    const url = pathToFileURL(path.join(sharedRoot, "dist/checked.js")).href;
+    const checked: unknown = await import(url);
+    expect(checked).toHaveProperty("gameContract.name", "gameService");
+    const { partyInput } = serverShared.gameContract.channels;
+    expect(partyInput.payload["~standard"].vendor).toBe("zod");
+    expect(checked).toHaveProperty(
+      ["gameContract", "channels", "partyInput", "payload"],
+      partyInput.payload,
+    );
+  });
+  // ── quickdraw-game:end ──
+
+  it("checks access levels with a plain guard instead of zod", () => {
     expect(serverShared.isAccessLevel("Public")).toBe(true);
     expect(serverShared.isAccessLevel("Read")).toBe(true);
     expect(serverShared.isAccessLevel("Moderate")).toBe(true);
@@ -176,8 +181,10 @@ describe("@project/shared browser build", () => {
     expect(serverShared.isAccessLevel("")).toBe(false);
     expect(serverShared.isAccessLevel(null)).toBe(false);
     expect(serverShared.isAccessLevel(undefined)).toBe(false);
+  });
 
-    // ── quickdraw-experimental:start ──
+  // ── quickdraw-experimental:start ──
+  it("checks what a board says of one's level with a plain guard, too", async () => {
     const boardWireUrl = pathToFileURL(path.join(browserDistDir, "board-wire.js")).href;
     const browserBoardWire: unknown = await import(boardWireUrl);
     expect(isRecord(browserBoardWire) && typeof browserBoardWire.BoardWire === "function").toBe(
@@ -195,8 +202,8 @@ describe("@project/shared browser build", () => {
     expect(() => serverShared.parseBoardLevel({ id: "board-1" })).toThrow(TypeError);
     expect(() => serverShared.parseBoardLevel({ id: 42, canDraw: true })).toThrow(TypeError);
     expect(() => serverShared.parseBoardLevel(null)).toThrow(TypeError);
-    // ── quickdraw-experimental:end ──
   });
+  // ── quickdraw-experimental:end ──
 
   it("keeps direct zod imports out of browser app sources outside /discord", () => {
     const webSources = walkTsFiles(path.join(webRoot, "src")).filter(

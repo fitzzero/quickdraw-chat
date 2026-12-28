@@ -1,110 +1,124 @@
-// Checks that no page of either web app loads contract schemas or `zod` in the
-// browser. Only `/discord` may bring its own `zod` (inside Discord's SDK).
+// No page of either web app gets the contracts' schemas, or zod at all: `@project/shared` has a build for
+// browsers without them (packages/shared/tsup.config.ts). There are two exceptions: a page that hosts a
+// party, and Discord's own code in its Activity, which isn't opened here.
 
 import type { Locator, Page } from "playwright/test";
-import { addressOf, expect, test } from "../fixtures.js";
+import type { App, AppPage } from "../apps.js";
+import { addressOf, describePage, expect, test } from "../fixtures.js";
 import { main } from "../steps.js";
 
-test.skip(({ isMobile }) => isMobile, "a page loads the same scripts on every screen");
+test.skip(({ isMobile }) => isMobile, "a page gets the same scripts on every screen");
 
-const ZOD_PATTERN = /\$Zod|ZodError|zod\/v4/u;
-
-function watchScripts(page: Page): { readonly tainted: () => Promise<string[]> } {
-  const scripts = new Map<string, Promise<string>>();
-  page.on("response", (response) => {
-    const url = response.url();
-    const type = response.headers()["content-type"] ?? "";
-    if (!url.includes(".js") && !type.includes("javascript")) return;
-    if (scripts.has(url)) return;
-    scripts.set(
-      url,
-      response.text().catch(() => ""),
-    );
+/** From now on, this page gets no script that isn't read before. Answers with those that have zod in them. */
+async function readScripts(page: Page): Promise<{
+  readonly all: ReadonlySet<string>;
+  readonly withSchemas: ReadonlySet<string>;
+}> {
+  const [all, withSchemas] = [new Set<string>(), new Set<string>()];
+  await page.route(/\.js(?:\?|$)/u, async (route) => {
+    const response = await route.fetch();
+    const { pathname } = new URL(route.request().url());
+    all.add(pathname);
+    if (/\$Zod|ZodError/u.test(await response.text())) withSchemas.add(pathname);
+    await route.fulfill({ response });
   });
-  return {
-    tainted: async () => {
-      const found: string[] = [];
-      for (const [url, pending] of scripts) {
-        const body = await pending;
-        if (ZOD_PATTERN.test(body)) found.push(new URL(url).pathname);
-      }
-      return found;
-    },
-  };
+  return { all, withSchemas };
 }
 
-test("no page loads zod or a contract schema", async ({
-  api,
+/** A page, and what one sees there once its scripts run. */
+type Stop = readonly [page: AppPage, path: string, seen: (page: Page) => Locator];
+const titled =
+  (name: string) =>
+  (page: Page): Locator =>
+    main(page).getByRole("heading", { name, exact: true });
+const hasPage = (app: App, page: AppPage): boolean =>
+  app.pages === "all" || app.pages.includes(page) || app.begun?.includes(page) === true;
+
+async function visit(page: Page, app: App, stops: readonly Stop[]): Promise<void> {
+  const { all, withSchemas } = await readScripts(page);
+  for (const [name, path, seen] of stops) {
+    if (!hasPage(app, name)) continue;
+    await page.goto(addressOf(app, path));
+    await expect(seen(page)).toBeVisible();
+  }
+  expect(all.size, "scripts that were read").toBeGreaterThan(5);
+  expect([...withSchemas], "scripts with zod in them").toEqual([]);
+}
+
+test("somebody who isn't signed in gets no schema", async ({ app, open }) => {
+  const page = await open(null, "/nowhere");
+  await visit(page, app, [
+    ["/", "/", (at) => at.getByRole("link", { name: "Sign In" })],
+    [
+      "/auth/login",
+      "/auth/login",
+      (at) => at.getByRole("button", { name: "Continue as demo user" }),
+    ],
+    // ── quickdraw-game:start ──
+    ["/scores", "/scores", titled("High Scores")],
+    // ── quickdraw-game:end ──
+  ]);
+});
+
+test("nor does somebody who is, on any page", async ({
   app,
-  context,
   demo,
+  open,
   // ── quickdraw-experimental:start ──
   rows,
   // ── quickdraw-experimental:end ──
 }) => {
-  const page = await context.newPage();
-  const errors: string[] = [];
-  page.on("pageerror", (error) => {
-    errors.push(error.message);
-  });
-
-  const watched = watchScripts(page);
-  const publicRoutes: Array<readonly [string, (current: Page) => Locator]> = [
-    ["/", (current) => main(current)],
-    ["/auth/login", (current) => current.getByRole("button", { name: "Continue as demo user" })],
-  ];
-  for (const [route, ready] of publicRoutes) {
-    await page.goto(addressOf(app, route));
-    await expect(ready(page)).toBeVisible();
-  }
-
-  const session = await api.sessionFor(demo.adminId);
-  await context.addCookies([{ name: "session", value: session, domain: "localhost", path: "/" }]);
-
-  const signedInRoutes: Array<readonly [string, (current: Page) => Locator]> = [
-    ["/chats", (current) => main(current).getByRole("heading", { name: "Your Chats" })],
+  const page = await open("admin", "/nowhere");
+  await visit(page, app, [
+    ["/", "/", (at) => at.getByRole("link", { name: "Welcome 👋" })],
+    ["/chats", "/chats", titled("Your Chats")],
     [
+      "/chats/[chatId]",
       `/chats/${demo.chatId}`,
-      (current) => main(current).getByText("Welcome to the demo chat!", { exact: false }),
+      (at) => main(at).getByText("Welcome to the demo chat!"),
     ],
-    ...(app.pages === "all"
-      ? ([
-          ["/profile", (current: Page) => main(current)],
-          ["/account", (current: Page) => main(current)],
-          ["/admin", (current: Page) => main(current).getByRole("heading", { name: "Admin" })],
-          [
-            "/admin/userService",
-            (current: Page) => current.getByRole("row", { name: "user@demo.local" }),
-          ],
-        ] as const)
-      : []),
-    // ── quickdraw-game:start ──
-    ...(app.pages === "all" ? ([["/game", (current: Page) => main(current)]] as const) : []),
-    ["/scores", (current) => main(current).getByRole("heading", { name: "High Scores" })],
-    // ── quickdraw-game:end ──
-    // ── quickdraw-experimental:start ──
-    ...(app.path === "/experimental"
-      ? ([
-          ["/board", (current: Page) => current.getByRole("button", { name: "New" })],
-          [
-            `/board/${await rows.board("Sketch", { user: "Read" })}`,
-            (current: Page) => current.getByText("Sketch"),
-          ],
-        ] as const)
-      : []),
-    // ── quickdraw-experimental:end ──
-  ];
-
-  for (const [route, ready] of signedInRoutes) {
-    await page.goto(addressOf(app, route));
-    await expect(ready(page)).toBeVisible();
-    if (route === "/admin/userService") {
-      // Exercises UserServiceAccessEditor in the admin details sidebar
-      await page.getByRole("row", { name: "user@demo.local" }).click();
-      await expect(page.getByRole("button", { name: "Grant All" })).toBeVisible();
-    }
+    ["/profile", "/profile", titled("Profile")],
+    ["/account", "/account", titled("Account Settings")],
+    ["/admin", "/admin", titled("Admin Dashboard")],
+    [
+      "/admin/[serviceName]",
+      "/admin/userService",
+      (at) => at.getByRole("row", { name: "user@demo.local" }),
+    ],
+  ]);
+  if (hasPage(app, "/admin/[serviceName]")) {
+    // The editor of somebody's rights looks which of the levels that are stored it knows
+    await page.getByRole("row", { name: "user@demo.local" }).click();
+    await expect(page.getByRole("button", { name: "Grant All" })).toBeVisible();
   }
-
-  expect(errors, "page errors while visiting every route").toEqual([]);
-  expect(await watched.tainted(), "scripts carrying zod outside /discord").toEqual([]);
+  // ── quickdraw-experimental:start ──
+  if (app.path === "/experimental") {
+    const board = await rows.board("Sketch", { user: "Read" });
+    await visit(page, app, [
+      ["/", "/board", (at) => at.getByRole("button", { name: "New" })],
+      ["/", `/board/${board}`, (at) => at.getByText("Sketch")],
+    ]);
+  }
+  // ── quickdraw-experimental:end ──
 });
+
+// ── quickdraw-game:start ──
+describePage("/game", "the game's schemas", () => {
+  test("come once somebody hosts a party, because then their page is the server", async ({
+    app,
+    open,
+  }) => {
+    const page = await open("user", "/nowhere");
+    const { all, withSchemas } = await readScripts(page);
+    await page.goto(addressOf(app, "/game"));
+    const host = page.getByRole("button", { name: "Host a party" });
+    await expect(host).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("button", { name: "Start" })).toBeEnabled({ timeout: 15_000 });
+    expect(all.size, "scripts that were read").toBeGreaterThan(5);
+    expect([...withSchemas]).toEqual([]);
+    await host.click();
+    await expect(page.getByText("You host this party")).toBeVisible();
+    expect(withSchemas.size).toBeGreaterThan(0);
+  });
+});
+// ── quickdraw-game:end ──

@@ -16,6 +16,10 @@
       "types": "./dist/board-wire.d.ts",
       "browser": "./dist/browser/board-wire.js",
       "import": "./dist/board-wire.js"
+    },
+    "./checked": {
+      "types": "./dist/checked.d.ts",
+      "import": "./dist/checked.js"
     }
   },
   "scripts": {

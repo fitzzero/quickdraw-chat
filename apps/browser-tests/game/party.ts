@@ -1,8 +1,8 @@
 /**
- * The session's party (host mode): a Node host (apps/api/src/bench/party-host.ts)
- * hosts one on the worker's server, and the two pages join it by its code
- * through the pre-game dialog, over the server's relay to the host (a
- * Node host has no WebRTC):
+ * Parties (host mode). The session's has a Node host
+ * (apps/api/src/bench/party-host.ts) on the worker's server, and the two
+ * pages join it by its code through the pre-game dialog, over the server's
+ * relay to the host (a Node host has no WebRTC):
  *
  *   1. both join the party (the dialog's code field: joinParty, then
  *      partyEvents and partyWorld from the host through PartyWire) and
@@ -11,10 +11,14 @@
  *   3. a death reaches both on partyEvents, and the dead player respawns
  *      (Respawn: playParty again);
  *   4. the host ends the party (closeParty): both pages say so.
+ *
+ * The other one is hosted as people do it, by a page (`playHostedParty`).
  */
 
+import type { Browser } from "playwright/test";
+
 import { hostNodeParty } from "../../api/src/bench/party-host.js";
-import { sawMove, step, type Probe, type WebClient } from "./client.js";
+import { sawMove, step, type Probe, WebClient } from "./client.js";
 
 /** The party's world is the default size; its centre is where the snakes meet. */
 const PARTY_CENTRE = { x: 1200, y: 1200 };
@@ -28,6 +32,29 @@ interface Guests {
 /** True when a `seen` probe places the local snake: the host spawned it. */
 const playing = (probe: Probe): boolean => probe.kind === "seen" && probe.me !== null;
 
+/** Goes to the game to be in a party there, and starts. Answers from which probe on all are the party's. */
+async function startIn(client: WebClient, enter: () => Promise<void>): Promise<number> {
+  await client.goToGame();
+  // the party's client is the page's next: the sink keeps the target for it
+  await client.steer(PARTY_CENTRE.x, PARTY_CENTRE.y);
+  const opened = client.probes.length;
+  await enter();
+  // the party's client joined its world (the server world's client before it did not)
+  const joined = await client.waitFor(
+    "the party's world",
+    opened,
+    (p) => p.kind === "joined" && p.party === true,
+  );
+  await client.click(/^start$/i);
+  return client.probes.indexOf(joined);
+}
+const startByCode = (client: WebClient, code: string): Promise<number> =>
+  startIn(client, async () => {
+    await client.fill(/party code/i, code);
+    await client.click(/^join$/i);
+    await client.waitForText(/you joined this party/i);
+  });
+
 async function checkJoin(
   { both }: Guests,
   code: string,
@@ -36,24 +63,7 @@ async function checkJoin(
   await step(
     "both join the party by its code over the relay to its host, and the host spawns them",
     async () => {
-      for (const client of both) {
-        await client.goToGame();
-        // the party's client is the page's next: the sink keeps the target for it
-        await client.steer(PARTY_CENTRE.x, PARTY_CENTRE.y);
-        const opened = client.probes.length;
-        await client.fill(/party code/i, code);
-        await client.click(/^join$/i);
-        await client.waitForText(/you joined this party/i);
-        // the party's client joined its world (the server world's client before it did not):
-        // everything the page records from here on is the party's
-        const joined = await client.waitFor(
-          "the party's world",
-          opened,
-          (p) => p.kind === "joined" && p.party === true,
-        );
-        marks.set(client, client.probes.indexOf(joined));
-        await client.click(/^start$/i);
-      }
+      for (const client of both) marks.set(client, await startByCode(client, code));
       for (const client of both) {
         await client.waitFor("its snake, from the host", marks.get(client) ?? 0, playing);
       }
@@ -106,5 +116,47 @@ export async function checkParty(url: string, guests: Guests, hostUserId: string
     });
   } finally {
     host.stop();
+  }
+}
+
+/** One page hosts a party, and another one joins it by its code: each sees the other's snake move. */
+export async function playHostedParty(browser: Browser, webUrl: string): Promise<void> {
+  const host = new WebClient("ada", browser, webUrl);
+  const guest = new WebClient("bo", browser, webUrl);
+  const both = [host, guest];
+  const marks = new Map<WebClient, number>();
+  try {
+    for (const client of both) {
+      await client.open();
+      await client.playAsGuest();
+    }
+    let code = "";
+    await step("a page hosts a party, and plays in it", async () => {
+      const mark = await startIn(host, async () => {
+        await host.click(/^host a party$/i);
+        code = await host.partyCode();
+      });
+      marks.set(host, mark);
+      await host.waitFor("its snake, from itself", mark, playing);
+    });
+    await step("another one joins it by its code", async () => {
+      const mark = await startByCode(guest, code);
+      marks.set(guest, mark);
+      await guest.waitFor("its snake, from the host", mark, playing);
+    });
+    const pairs = [
+      [host, guest],
+      [guest, host],
+    ] as const;
+    await checkMove({ both, pairs }, marks);
+    await step("the party ends when its host says so", async () => {
+      await host.click(/^end (?:the )?party$/i);
+      await guest.waitForText(/the party ended: its host closed it/i);
+    });
+    for (const { name, errors } of both) {
+      if (errors.length > 0) throw new Error(`${name}'s page logged errors: ${errors.join(", ")}`);
+    }
+  } finally {
+    for (const client of both) await client.stop();
   }
 }

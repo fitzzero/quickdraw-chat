@@ -22,7 +22,9 @@ to this app.
 - **Contracts**: `packages/shared/src/contracts/<service>.ts`, one per
   service, collected in `contracts/index.ts` (the `contracts` map the web
   client is built from, keyed by service name: `qd.chatService`). Schema
-  helpers shared by the contracts are in `contracts/helpers.ts`.
+  helpers shared by the contracts are in `contracts/helpers.ts`. A browser
+  gets the same contracts without their schemas (`client-patterns.md`), and a
+  new one needs nothing for that.
 - **Named shapes**: `packages/shared/src/types/<service>.ts` names what the
   apps use (`ChatDTO = EntityOf<typeof chatContract>`, `ChatListItem`) and
   holds the wire types no contract owns.

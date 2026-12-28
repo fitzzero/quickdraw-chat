@@ -2,11 +2,11 @@
 // Access Control Types
 // ============================================================================
 
-const ACCESS_LEVELS = ["Public", "Read", "Moderate", "Admin"] as const;
-
+/** The four levels, lowest first: grants in `User.serviceAccess`, access lists. */
+export const ACCESS_LEVELS = ["Public", "Read", "Moderate", "Admin"] as const;
 export type AccessLevel = (typeof ACCESS_LEVELS)[number];
 
-/** Whether `value` is one of the four access levels, without loading a schema in the browser. */
+/** Whether it's one of the four, for a page, which has no schema to check that with. */
 export function isAccessLevel(value: unknown): value is AccessLevel {
-  return typeof value === "string" && ACCESS_LEVELS.some((level) => level === value);
+  return ACCESS_LEVELS.some((level) => level === value);
 }

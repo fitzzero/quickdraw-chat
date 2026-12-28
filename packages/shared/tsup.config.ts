@@ -1,6 +1,7 @@
 import { rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig } from "tsup";
+import { zodBrowser } from "./src/zod-browser-plugin.js";
 
 const entry = [
   "src/index.ts",
@@ -9,8 +10,6 @@ const entry = [
   "src/board-wire.ts",
   // ── quickdraw-experimental:end ──
 ];
-
-const zodBrowserPath = resolve(import.meta.dirname, "src/zod-browser.ts");
 
 export default defineConfig((options) => {
   // The dev server's watcher keeps dist filled: emptied on each rebuild, it
@@ -23,7 +22,13 @@ export default defineConfig((options) => {
 
   return [
     {
-      entry,
+      entry: [
+        ...entry,
+        // ── quickdraw-game:start ──
+        // What a browser gets with its schemas, so it has no build of its own below
+        "src/checked.ts",
+        // ── quickdraw-game:end ──
+      ],
       outDir: "dist",
       format: ["esm"],
       dts: true,
@@ -36,14 +41,7 @@ export default defineConfig((options) => {
       dts: false,
       clean: false,
       noExternal: ["zod"],
-      esbuildPlugins: [
-        {
-          name: "zod-browser-stand-in",
-          setup(build) {
-            build.onResolve({ filter: /^zod$/ }, () => ({ path: zodBrowserPath }));
-          },
-        },
-      ],
+      esbuildPlugins: [zodBrowser(resolve(import.meta.dirname, "src"))],
     },
   ];
 });

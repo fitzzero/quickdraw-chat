@@ -30,6 +30,16 @@ how the web app uses it.
   The Discord Activity route (`/discord`) mounts its own provider with a
   token, since the Discord iframe drops third-party cookies.
   <!-- ── quickdraw-game:end ── -->
+- **A page has no schemas.** `@project/shared` has a build of its own for
+  browsers (`packages/shared/tsup.config.ts`): every contract is there, and a
+  stand-in takes zod's place in it. `.parse`, `.safeParse` and whatever else
+  checks a value throw. What comes from outside is checked with a plain guard
+  there (`isAccessLevel`). Vitest runs in Node, where the schemas are, so a
+  `.parse` that throws in the app passes in a component's test.
+  <!-- ── quickdraw-game:start ── -->
+  One page is an exception: whoever hosts a party is the server of that game,
+  and loads `@project/shared/checked` for it (`useParty`).
+  <!-- ── quickdraw-game:end ── -->
 - Server data never gets a wrapper hook in `src/hooks/` and is never copied
   into React state: read it from `qd.<service>.<member>` where it is shown.
   `src/hooks/` holds UI hooks only (`useFilteredNavigation`,
