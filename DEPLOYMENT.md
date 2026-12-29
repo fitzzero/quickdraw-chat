@@ -408,7 +408,7 @@ What to know before people who don't know each other draw on boards (`/board`):
   drawn on each. After that, whoever wants to open one more waits until another one closes. For more, give
   the API more memory (`--memory` in `deploy.yml`), and nothing else has to be set.
 - **One API instance** (`--max-instances=1`), because one server puts the strokes of a board in order.
-- **A board's row has 2 million letters at most,** and its threads come on top. Nothing deletes an old
+- **A board's row has 2.5 million letters at most,** and its threads come on top. Nothing deletes an old
   board by itself.
 - **Names are on one line,** also those from Google, Discord and GitHub. That says nothing about who
   somebody is: people choose their own.

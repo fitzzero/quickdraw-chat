@@ -69,6 +69,9 @@ export interface House {
   readonly isTooMuch: (bytes: number) => boolean;
 }
 
+/** A stroke that comes again is known among so many. quickdraw-ui's room keeps as many. */
+const KNOWN = 400;
+
 const FULL = "This board is full. Take something away first, or begin a new one.";
 
 const logger = createServiceLogger("boardService");
@@ -112,6 +115,8 @@ export class OpenBoard {
   private bytes: number;
   /** and each of its last strokes. */
   private strokeBytes: number[] = [];
+  /** The ids of the last strokes, up to the newest one. By that, one that comes again is known. */
+  private drawn: readonly string[];
   /** Since when a stroke waits to be stored. */
   private waiting: number | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -132,6 +137,7 @@ export class OpenBoard {
     this.room = new Room(start);
     this.kept = start.n;
     this.last = house.by;
+    this.drawn = start.done ?? [];
     this.letters = lettersOf(start);
     this.bytes = weightOf(this.room, this.letters);
     this.listeners = new Listeners(times);
@@ -265,6 +271,7 @@ export class OpenBoard {
       this.used = Date.now();
       if (who.isAgent !== true) this.listeners.rests(stroke.page);
       this.letters += JSON.stringify(stroke).length;
+      this.drawn = [...this.drawn, stroke.id].slice(-KNOWN);
       this.soon(this.weighs(weightsSince(this.room, before)) ? 0 : undefined);
     }
     return {
@@ -320,7 +327,8 @@ export class OpenBoard {
 
   private beginAnew(): void {
     if (this.room.n !== this.kept || this.strokeBytes.length === 0) return;
-    this.room = new Room(this.start());
+    // A row has only the ids of the last few dozen strokes, and here nobody has to forget the others
+    this.room = new Room({ ...this.start(), done: this.drawn });
     this.written = undefined;
     this.strokeBytes = [];
     for (const [name, { who, canDraw, hand }] of this.pages) {
@@ -444,6 +452,7 @@ export class OpenBoard {
     }
     this.room = room;
     this.strokeBytes = weightsSince(room, 0);
+    this.drawn = room.start().done ?? [];
     this.written = undefined;
     this.kept = start.n;
     strokes.push(this.id, this.start());

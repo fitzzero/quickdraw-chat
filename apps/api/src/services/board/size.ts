@@ -20,6 +20,12 @@ import type { Room, Start } from "@fitzzero/quickdraw-ui/board";
  */
 export const MOST_LETTERS = 2_000_000;
 
+/**
+ * What the last strokes have moved has room for so many letters, also on a full board. Without
+ * that, a page that is one stroke behind couldn't take anything away there.
+ */
+const FOR_MOVES = 500_000;
+
 /** What a drawing has, and what stands beside it: its places and its remarks. */
 export const lettersOf = ({ text, beside }: Pick<Start, "text" | "beside">): number =>
   text.length + JSON.stringify(beside).length;
@@ -31,9 +37,9 @@ export const lettersIn = (room: Room): number =>
  * strokes have moved, for whoever has missed them. That's never more than there's room for:
  * the oldest goes first.
  */
-export function fitting(start: Start, most = MOST_LETTERS): Start {
+export function fitting(start: Start, most = MOST_LETTERS, forMoves = FOR_MOVES): Start {
   const { moved = [], since = 0 } = start;
-  let left = most - lettersOf(start);
+  let left = Math.max(forMoves, most - lettersOf(start));
   const newest = [...moved].reverse();
   const none = newest.findIndex((one) => {
     left -= JSON.stringify(one).length;

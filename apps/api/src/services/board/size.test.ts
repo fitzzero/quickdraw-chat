@@ -16,11 +16,13 @@ const oneMove = JSON.stringify(start.moved?.[0]).length;
 
 it("lets go of what was moved first, when there's no room for all of it", () => {
   const most = lettersOf(start);
-  expect(fitting(start, most + 3 * oneMove)).toBe(start);
-  const some = fitting(start, most + 2 * oneMove);
+  expect(fitting(start, most + 3 * oneMove, 0)).toBe(start);
+  const some = fitting(start, most + 2 * oneMove, 0);
   expect(some).toEqual({ ...start, since: 6, moved: start.moved?.slice(1) });
   // the board itself stays, whatever it has
-  expect(fitting(start, 10)).toEqual({ ...start, since: 8, moved: [] });
+  expect(fitting(start, 10, 0)).toEqual({ ...start, since: 8, moved: [] });
+  // and what was moved last has some room on a full one, too
+  expect(fitting(start, 10, oneMove)).toEqual({ ...start, since: 7, moved: start.moved?.slice(2) });
 
   // A page that was there at stroke 5 has missed something that nobody knows any more
   const { wrong } = new Room(some).take({ id: "s", page: "q", at: 5, changes: [] }, ADA);

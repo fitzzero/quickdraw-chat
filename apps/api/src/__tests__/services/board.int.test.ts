@@ -782,6 +782,36 @@ describe("an open board", () => {
     expect(pageB.page.said).toEqual([]);
   });
 
+  it("draws a stroke only once that comes again after the board has let go of it", async () => {
+    const { id, ada, ben } = await shop();
+    const [adas, bens] = [await app.connect(user(ada)), await app.connect(user(ben))];
+    await adas.call.boardService.enter({ id, page: "ada's" });
+    await bens.call.boardService.enter({ id, page: "ben's" });
+    const first: Sent = { id: "first", page: "ada's", at: 0, changes: [HOME] };
+    expect(await adas.call.boardService.stroke({ id, sent: first })).toEqual({ n: 1, wrong: [] });
+    // Its answer got lost, and others go on drawing meanwhile
+    for (let k = 1; k <= 60; k += 1) {
+      const change: Change = { do: "set", box: "Home", facts: { wide: k } };
+      const sent: Sent = { id: `b${String(k)}`, page: "ben's", at: k, changes: [change] };
+      await bens.call.boardService.stroke({ id, sent });
+      if (k % 30 === 0) await boards().at(id)?.lighten();
+    }
+    expect(await adas.call.boardService.stroke({ id, sent: first })).toEqual({ n: 1, wrong: [] });
+    expect(boards().at(id)?.start()).toMatchObject({ n: 61, text: "Home: screen, 60 x 844\n" });
+  });
+
+  it("takes the stroke of a page that is behind, also when it's full and begins anew", async () => {
+    const { id, ada, ben } = await shop();
+    const notes = Array.from({ length: 200 }, (_, k) => ({ id: `n${String(k)}`, says: LONG }));
+    const beside = JSON.stringify({ beside: { notes } });
+    await testPrisma.board.update({ where: { id }, data: { beside, drawing: "Home\n", n: 1 } });
+    const [adas, bens] = [await atBoard(id, ada, "ada's"), await atBoard(id, ben, "ben's")];
+    expect(await adas({ do: "rename", box: "Home", name: "Shop" })).toEqual({ n: 2, wrong: [] });
+    await boards().at(id)?.lighten();
+    // Ben's page hasn't heard yet what the box is called now
+    expect(await bens({ do: "remove", box: "Home" })).toEqual({ n: 3, wrong: [] });
+  });
+
   it("is let go when nobody has been there for a while, and read again", async () => {
     await app.close();
     await start({ boards: { open: 100 } });

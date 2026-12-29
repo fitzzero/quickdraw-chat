@@ -95,7 +95,8 @@ closed) is the linked `quickdraw-access.md`.
     through the contract.
   - _Limits:_ 500 changes and 100,000 letters in one stroke; 2,000 boxes on a page and 500,000
     letters in a drawing (quickdraw-ui); 2 million letters for the drawing and what stands beside
-    it, and a stroke that makes a full board smaller is always taken; 200 open threads, with 500
+    it, and a stroke that makes a full board smaller is always taken (its row has room for another
+    500,000, for what the last strokes have moved); 200 open threads, with 500
     words each; five agents of one person at a board. Whoever keeps the server busy waits ten
     times as long as their last stroke took.
   - _Open boards_ (`size.ts`, `space.ts`) have a third of the memory that Node lets the server
