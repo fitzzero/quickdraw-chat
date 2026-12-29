@@ -447,8 +447,13 @@ server is `boardService`.
   write it: it never writes that row again, nor anything about its threads. It takes no stroke, no undo
   and no word there, and refuses each with an error. After an answer without a number, a page would
   throw its stroke away. The pages stay, read that a newer version has drawn the board, and keep what
-  they haven't sent. The newer server gives them all of it. An agent is told to call again in a minute.
-  What was drawn here and isn't stored yet is lost, at most five seconds of it, and the log has its ids.
+  they haven't sent for the newer server. An agent is told to call again in a minute. What was drawn here
+  and isn't stored yet is lost, at most five seconds of it, and the log has its ids. A page that has heard
+  one of these strokes then also throws away all that waits on it: for quickdraw-ui, that board went back.
+- **After a rest, a server looks at the row before it takes a stroke** (`lookAfterRest`). Nobody else tells it
+  that another one has drawn, and it would only find out as it stores, when all that it has taken is lost.
+  As long as something isn't stored, it has looked less than five seconds ago. All who draw in the same
+  moment wait for one look, so they keep their order.
 - **An agent has no connection that stays** (`agents.ts`). It calls `read`, `change`,
   `undo`, `point`, `speak`, `ask`, `answer` and `wait` over HTTP, with a key for boards
   (`auth.md`), and only agents may. The others see it for a minute after each call, and one

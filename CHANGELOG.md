@@ -16,8 +16,9 @@ name. `DEPLOYMENT.md` has the steps ("A deploy while people draw").
 - **A board that a newer version has drawn stays as it is.** During a deploy, two versions of the app can have
   the same board open. When the newer one has drawn something that the older one can't read, the older one
   never writes that board again, and takes nothing for it. Until now it would have stored the board without
-  what it can't read. Its pages say that a newer version has drawn the board. They keep what they haven't
-  sent, and the newer server gives them all of it. An agent is told to call again in a minute.
+  what it can't read. Its pages say that a newer version has drawn the board. What somebody has drawn there
+  waits on the page and goes to the newer server. An agent is told to call again in a minute. Something can
+  only get lost when both draw on the same board within five seconds: `DEPLOYMENT.md` says what.
 - **What nobody can read of a stored board stays with it,** for example after somebody has changed its row by
   hand, and the log says which line it is.
 - **`DEPLOYMENT.md` says what happens to boards during a deploy,** and what to do once before this version.
@@ -35,6 +36,8 @@ name. `DEPLOYMENT.md` has the steps ("A deploy while people draw").
   that has more already stays as it is, and only gets no larger.
 - **An open board takes about 2 MB of the server's memory,** and a full one 10 to 30. That was up to 10 MB, and
   many times that for large pages.
+- **The first stroke after a rest asks the database once more,** because another server can have drawn on the
+  board meanwhile.
 - **Each page loads about 10 KB more** (packed), and a board 23 KB more.
 
 ### Fixed

@@ -570,8 +570,10 @@ Whoever opens or loads a page comes to the new one.
   the older one has ended. An agent is told to call again in a minute.
 - **A page can be older than its server, too,** because the web app deploys after the API. What was drawn there
   still arrives. Then the page says the same, also when it was loaded again, until the new web app is there.
-- **At most five seconds can get lost,** when both draw on the same board right then: what the older server
-  had taken and not stored yet. Its log says which strokes these were ("A newer server has this board").
+- **Up to five seconds of drawing can get lost, but only when both draw on the same board in that time.**
+  That's what the older server has taken and not stored yet. Its log says which strokes these were ("A newer
+  server has this board"). A page that has shown one of them then also drops all that still waits there, and
+  says that the board went back to an earlier state.
 
 **Once, everybody has to go before the new one comes:** when boards are on your server already, and it still
 has quickdraw-ui 2026.12.2 or older. Those versions don't look whether a board is newer than they are. They
