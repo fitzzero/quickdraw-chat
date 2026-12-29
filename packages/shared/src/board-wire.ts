@@ -17,9 +17,19 @@ import {
   liveStoreOf,
   type QuickdrawConnection,
 } from "@fitzzero/quickdraw-core/client/core";
-import type { Hand, Sent, Start, Stroke, Talk, Who, Wire } from "@fitzzero/quickdraw-ui/board";
+import type {
+  Answer,
+  Hand,
+  Newer,
+  Sent,
+  Start,
+  Stroke,
+  Talk,
+  Who,
+  Wire,
+} from "@fitzzero/quickdraw-ui/board";
 import { TalkWire, type ThreadNews } from "./board-talk-wire.js";
-import { boardContract, parseBoardLevel } from "./contracts/board.js";
+import { boardContract, parseBoardLevel, tooLong } from "./contracts/board.js";
 
 /** Whether the line is up, and whether one may draw. */
 export interface Line {
@@ -38,8 +48,6 @@ interface Options {
   /** The board isn't there for this person, or not any more. Nothing comes after that. */
   readonly onRefused: (why: QuickdrawError) => void;
 }
-
-type Answer = Awaited<ReturnType<Wire["send"]>>;
 
 /** After these the server means it. After any other error a stroke may have been drawn, or may be yet. */
 const FINAL: ReadonlySet<string> = new Set([
@@ -76,16 +84,24 @@ function onNew<Item>(heard: (news: readonly Item[]) => void): (items: readonly I
   };
 }
 
+/**
+ * What comes over the line: the whole board, or a stroke. Or a newer server has written the board, and
+ * this one can't read it, as during a deploy.
+ */
+type BoardItem = Start | Stroke | Newer;
+
 export class BoardWire implements Wire {
   /** The name of this open page: its strokes, its hand and its undo go by it. */
   public readonly page: string;
   private readonly threads: TalkWire;
-  private readonly items: Ears<Start | Stroke> = new Set();
+  private readonly items: Ears<BoardItem> = new Set();
   private readonly others: Ears<PageHand> = new Set();
   private readonly lines: Ears<Line> = new Set();
   private now: Line = { isUp: false, canDraw: false };
   /** The stroke that the server hasn't answered. */
   private unsent: string | undefined;
+  /** A newer server had the board when the server said something about all of it last. */
+  private wasNewer = false;
   /** Why this page can't come back to the board. */
   private refusal: QuickdrawError | undefined;
   /** Whose hands the page shows. */
@@ -129,9 +145,10 @@ export class BoardWire implements Wire {
 
   /**
    * Hears the whole board first, and again each time the line is back. After that every stroke, in
-   * order. A page that has missed one follows anew, so then the whole board comes once more.
+   * order. A page that has missed one follows anew, so then the whole board comes once more. While a
+   * newer server has the board, `isNewer` comes in its place, and that server gives it to the page.
    */
-  public follow(heard: (item: Start | Stroke) => void): () => void {
+  public follow(heard: (item: BoardItem) => void): () => void {
     if (this.now.isUp) this.hearAnew();
     return listen(this.items, heard);
   }
@@ -158,12 +175,13 @@ export class BoardWire implements Wire {
   }
 
   /**
-   * What the server said to a stroke. Without `n` it's refused for good. It
-   * rejects when nobody knows whether the stroke arrived. The whole board then
-   * comes once more, and says so.
+   * What the server said to a stroke. Without `n` it's refused for good, and one that
+   * is too long doesn't leave at all. It rejects when nobody knows whether the stroke
+   * arrived. The whole board then comes once more, and says so.
    */
   public async send(sent: Sent): Promise<Answer> {
-    if (this.refusal !== undefined) return { wrong: [this.refusal.message] };
+    const why = this.refusal?.message ?? tooLong(sent);
+    if (why !== undefined) return { wrong: [why] };
     this.unsent = sent.id;
     if (!this.now.isUp) throw new QuickdrawError("CONFLICT", "There's no connection");
     const { visit } = this;
@@ -271,14 +289,19 @@ export class BoardWire implements Wire {
 
   /** The strokes begin with the whole board. */
   private hearStrokes(): void {
-    const strokes = onNew<Start | Stroke>((items) => {
+    const strokes = onNew<BoardItem>((items) => {
       for (const item of items) {
-        // Whoever hears the whole board may send something at once
-        if ("text" in item) {
+        // Whoever hears the whole board may send something at once. And a page at which there's
+        // none has a line all the same: it says why
+        if (!("changes" in item)) {
           this.tries = 0;
           this.turn({ isUp: true });
         }
         tell(this.items, item);
+        // quickdraw-ui, to go with a later version: after `isNewer`, a page says that one can draw
+        // again. But it only brings its tools back once it hears of the line after that
+        if (this.wasNewer && "text" in item) tell(this.lines, this.now);
+        if (!("changes" in item)) this.wasNewer = "isNewer" in item;
       }
     });
     const at = { contract: boardContract, scope: this.options.id, stream: "strokes" } as const;
