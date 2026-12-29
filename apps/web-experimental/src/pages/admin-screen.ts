@@ -25,8 +25,12 @@ const GrayCard = (_: number): Fill<typeof Drawing, "Gray card"> => ({});
 const GrayShelf = ({ all }: Some<number>): Fill<typeof Drawing, "Gray shelf"> => ({
   "Gray card": each(all, GrayCard),
 });
-/** Nobody knows yet how many there will be. These fill each row, however many have room in it. */
-const GRAY = [1, 2, 3, 4, 5, 6];
+/**
+ * Nobody knows yet how many there will be. These fill each row, however many have room in it, and what stands
+ * below them is still in sight.
+ */
+const grayFor = (across: number): readonly number[] =>
+  across === 1 ? [1, 2, 3] : [1, 2, 3, 4, 5, 6];
 
 /** What is the page's own, on a desk as on a phone. */
 function cards(around: Around, again: () => void) {
@@ -38,7 +42,7 @@ function cards(around: Around, again: () => void) {
     All: all === undefined ? without : "filled",
     Shelf: each(all && inRows(all, across), Shelf),
     Loading: isSlow ? "slow" : null,
-    "Gray shelf": each(inRows(GRAY, across), GrayShelf),
+    "Gray shelf": each(inRows(grayFor(across), across), GrayShelf),
     "Go Home": HOME,
     ...sorry(around, error, again),
   } as const;

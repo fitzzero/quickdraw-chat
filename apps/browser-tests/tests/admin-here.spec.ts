@@ -38,27 +38,33 @@ test("three cards stand beside each other on a desk, two in a narrow window, and
   await standInARow(page, first, second);
 });
 
-test("nothing moves when the cards come: their gray places are as high", async ({ open }) => {
+test("nothing moves when the cards come: their gray places are as high", async ({
+  isMobile,
+  open,
+}) => {
   const page = await open("admin", "/nowhere");
   const { letGo } = await holdAnswers(page, "adminMeta");
   await page.goto(addressOf("/admin"));
   const gray = main(page).getByRole("list", { name: "Gray card" }).getByRole("listitem");
-  await expect(gray).toHaveCount(6);
-  /** The first six of them, in two rows on a desk. A list's own element around each has no size. */
+  const count = isMobile ? 3 : 6;
+  await expect(gray).toHaveCount(count);
+  /** As many as there are gray ones, in two rows on a desk. A list's own element around each has no size. */
   const placesOf = (all: Locator) =>
-    all.evaluateAll((ones) =>
-      ones.slice(0, 6).map((one) => {
-        const seen = one.role === "listitem" ? one.firstElementChild : one;
-        const { x, y, width, height } = seen?.getBoundingClientRect() ?? new DOMRect();
-        return [x, y, width, height].map((n) => Math.round(n));
-      }),
+    all.evaluateAll(
+      (ones, most) =>
+        ones.slice(0, most).map((one) => {
+          const seen = one.role === "listitem" ? one.firstElementChild : one;
+          const { x, y, width, height } = seen?.getBoundingClientRect() ?? new DOMRect();
+          return [x, y, width, height].map((n) => Math.round(n));
+        }),
+      count,
     );
   const places = await placesOf(gray);
   letGo();
   await expect(gray).toHaveCount(0);
   // An app without the game has fewer services than there were gray places
   const now = await placesOf(cards(page));
-  expect(now.length).toBeGreaterThan(3);
+  expect(now.length).toBeGreaterThan(2);
   expect(now).toEqual(places.slice(0, now.length));
 });
 

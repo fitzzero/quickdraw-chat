@@ -82,7 +82,8 @@ export const frame = {
         "signed out": { "Sign In": link("Sign In") },
         // As high as the row with a name, so nothing blinks from one to the other
         connecting: { "Gray me": box.high(54) },
-        slow: { Slow: text("Warming up the server… (demo budget ☕)") },
+        // And this as well, or whatever stands right above it would move
+        slow: { Slow: text("Warming up the server… (demo budget ☕)").high(54) },
         "too old": {
           Old: text("There's a new version of this page."),
           "Load again": button("Load again"),
