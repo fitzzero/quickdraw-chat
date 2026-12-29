@@ -1,6 +1,7 @@
 /**
  * `bun run test:browser`: builds the web app, and then runs the tests. It ends with that command
  * (ends-with-its-run.ts), and what runs right now ends with it, also in the middle of a build.
+ * `bun run test:cloudflare` does the same with the web app as Cloudflare gets it (cloudflare.config.ts).
  */
 
 import { type ChildProcess, spawn } from "node:child_process";
@@ -26,6 +27,14 @@ async function run(command: string, args: readonly string[], cwd: string): Promi
 }
 
 const [atRoot, here] = ["../..", "."];
-await run("turbo", ["build:browser", "--output-logs=errors-only"], atRoot);
-const playwright = ["--import", "./ends-with-its-run.ts", "node_modules/playwright/cli.js"];
-await run("node", [...playwright, "test", ...process.argv.slice(2)], here);
+const [first, ...others] = process.argv.slice(2);
+const isCloudflare = first === "--cloudflare";
+// The API's address as the tests know it (apps.ts), whatever somebody has set
+if (isCloudflare) process.env.NEXT_PUBLIC_API_URL = "";
+const build = isCloudflare ? "build:cloudflare" : "build:browser";
+await run("turbo", [build, "--output-logs=errors-only"], atRoot);
+const playwright = ["--import", "./ends-with-its-run.ts", "node_modules/playwright/cli.js", "test"];
+const asked = isCloudflare
+  ? ["--config", "cloudflare.config.ts", ...others]
+  : process.argv.slice(2);
+await run("node", [...playwright, ...asked], here);

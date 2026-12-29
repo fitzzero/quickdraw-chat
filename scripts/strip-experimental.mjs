@@ -129,6 +129,9 @@ editJson("apps/web/package.json", (data) => {
   data.scripts.build = "next build";
   delete data.devDependencies["@project/web-experimental"];
 });
+editJson("apps/web-cloudflare/package.json", (data) => {
+  delete data.devDependencies["@project/web-experimental"];
+});
 for (const path of ["apps/api/package.json", "packages/shared/package.json"]) {
   editJson(path, (data) => {
     delete data.devDependencies["@fitzzero/quickdraw-ui"];

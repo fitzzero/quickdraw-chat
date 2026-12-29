@@ -190,7 +190,7 @@ await expectBudget(() => openMyChats(member), { name: "open myChats with 30 chat
 
   featDeploy: {
     path: ".github/workflows/deploy.yml",
-    lines: [219, 258],
+    lines: [227, 266],
     language: "yaml",
     code: `- name: Deploy to Cloud Run
   uses: google-github-actions/deploy-cloudrun@v2
