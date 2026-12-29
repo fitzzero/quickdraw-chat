@@ -19,14 +19,14 @@ interface State {
   readonly title: string | null;
   /** The new board is on its way, or that went wrong. */
   readonly making: "not yet" | "now" | "wrong";
-  /** The board that the other dialog is about: one deletes it, or leaves it. */
-  readonly going: Row | null;
+  /** The id of the board that the other dialog is about: one deletes it, or leaves it. */
+  readonly going: string | null;
   readonly isGoing: "not yet" | "now" | "wrong";
 }
 
 /** What all rows share. */
 interface Rows {
-  readonly ask: (row: Row) => void;
+  readonly ask: (id: string) => void;
 }
 const BoardRow = (row: Row, { ask }: Rows): Fill<typeof Drawing, "Board"> => {
   const { id, title, about, owner } = row;
@@ -37,7 +37,7 @@ const BoardRow = (row: Row, { ask }: Rows): Fill<typeof Drawing, "Board"> => {
     More: {
       says: `${owner === undefined ? "Delete" : "Leave"} ${title}`,
       onPress: () => {
-        ask(row);
+        ask(id);
       },
     },
   };
@@ -81,12 +81,13 @@ function askFor(
 
 /** The dialog in which one deletes a board, or leaves it. */
 function goodbye(
-  { going, isGoing }: State,
+  { seen, going, isGoing }: State,
   set: Setter<State>,
   { boards }: Around,
 ): Fill<typeof Drawing, "Goodbye"> | null {
-  if (going === null) return null;
-  const { id, title, owner, others } = going;
+  const row = seen.is === "there" ? seen.rows.find((one) => one.id === going) : undefined;
+  if (row === undefined) return null;
+  const { id, title, owner, others } = row;
   const isMine = owner === undefined;
   const close = (): void => {
     set(() => ({ going: null, isGoing: "not yet" }));
@@ -133,8 +134,8 @@ export function boardsScreen(around: Around): Screen<State> {
     }),
     follow: (set) => {
       rows = {
-        ask: (row) => {
-          set(() => ({ going: row, isGoing: "not yet" }));
+        ask: (id) => {
+          set(() => ({ going: id, isGoing: "not yet" }));
         },
       };
       return around.boards.follow((seen) => {
@@ -163,7 +164,7 @@ export function boardsScreen(around: Around): Screen<State> {
           toStandard(HOME);
         },
         "New board": askFor(now, set, around),
-        Goodbye: isThere ? goodbye(now, set, around) : null,
+        Goodbye: goodbye(now, set, around),
       });
     },
   };

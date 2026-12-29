@@ -2,18 +2,22 @@
 // of each comes when somebody goes there.
 import type { Place } from "@fitzzero/quickdraw-ui/web";
 import { connect, find } from "../app";
+import { type Dev, GoingOn } from "../dev/going-on";
 import { Router } from "../go";
 import { Worn } from "../looks/worn";
 import { isStandardChosen } from "../ours";
-import { type Page, SIGNED_OUT, isDrawn, pageAt } from "./addresses";
+import { type Page, SIGNED_OUT, isDrawn, ownAt, pageAt } from "./addresses";
 import { frameOn } from "./awaited";
 import { type Coming, Stage } from "./stage";
 import { WINDOWS } from "./windows";
 
-/** scripts/build.ts writes the standard app's addresses in here. */
+/** scripts/parts.ts writes the standard app's addresses in here. */
 declare const ADDRESSES: readonly string[];
 /** It writes this one into the HTML. */
 declare function comeAgain(): Promise<void>;
+/** Whether `bun run dev` made this. Then the HTML has the other one, too (../dev/changes.ts). */
+declare const WATCHING: boolean;
+declare const dev: Dev;
 
 const connection = connect();
 const frame = frameOn(connection);
@@ -29,10 +33,13 @@ for (const width of wider) width.addEventListener("change", measure);
 measure();
 
 const stage = new Stage(find("#page", HTMLElement), frame);
-const worn = new Worn((now) => {
-  frame.set(now);
-});
+const wornNow = (): Worn =>
+  new Worn((now) => {
+    frame.set(now);
+  });
+let worn = wornNow();
 frame.set(worn.now);
+const going = WATCHING ? new GoingOn(frame) : undefined;
 
 /** Without a slash at its end. */
 const pathOf = ({ pathname }: URL): string =>
@@ -50,11 +57,13 @@ function whenMissing(error: unknown): undefined {
 type Draws = (coming: Coming) => void;
 /** `isOwn`: it's the page of that address, and not the one in the place of it. */
 async function drawsOf(path: string, load: Page["load"], isOwn: boolean): Promise<Draws> {
-  const { look: own, open: opens } = await load();
+  const { look, open: opens } = await load();
+  const own = WATCHING && going ? going.look(load, look) : look;
   const shows = opens({ path, connection, frame, go });
   return (coming) => {
     shows((screen) => {
-      stage.show(screen, { own, path: isOwn ? path : undefined }, coming);
+      const its = WATCHING && going ? going.screen(screen, own) : screen;
+      stage.show(its, { own, path: isOwn ? path : undefined }, coming);
     });
   };
 }
@@ -110,6 +119,35 @@ function go(path: string): void {
   router.go(new URL(path, location.origin));
 }
 router.start();
+if (WATCHING && going) {
+  dev.leave = () => {
+    going.store();
+  };
+  const fileOf = (path: string): string => `src/pages/${ownAt(path)?.file ?? "nowhere"}-screen.ts`;
+  // When the new code can't begin, this throws, and the page stays as it is
+  dev.goOn = async (change) => {
+    if ([...change.keys()].some((file) => file.startsWith("src/looks/"))) worn = wornNow();
+    const { path } = frame.now;
+    for (const one of opened.keys()) {
+      if (one !== path && change.get(fileOf(one)) === "code") opened.delete(one);
+    }
+    // In the place of a private page, somebody can see that one has to sign in
+    const isNew = [fileOf(path), fileOf("")].some((file) => change.get(file) === "code");
+    const [draw, puts] = await Promise.all([
+      isNew ? open(path, pageAt(path)) : opened.get(path),
+      worn.puts(),
+    ]);
+    // Somebody has gone on meanwhile
+    if (path !== frame.now.path || draw === undefined) return;
+    opened.set(path, draw);
+    if (locked) locked = draw;
+    const show = (): void => {
+      draw({ puts, at: "here" });
+    };
+    if (isNew) going.anew(show);
+    else await going.again(show);
+  };
+}
 /** Somebody has signed out, here or elsewhere. */
 let isOut = false;
 frame.follow((around) => {

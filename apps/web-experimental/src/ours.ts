@@ -9,6 +9,23 @@
  * address: Next.js makes none out of a folder whose name begins with "_".
  */
 export const FILES = "/_ui";
+/**
+ * While one develops, there's nothing in that folder: scripts/dev.ts makes each file when a browser asks for it. It
+ * listens here, where only this computer reaches it, and the standard app's web server passes on what is below
+ * `FILES`. So all of it is at one address, whatever device asks. `port` is the web server's.
+ */
+export const madeAt = (port = ""): string =>
+  `http://127.0.0.1:${String(10_000 + Number(port === "" ? "3000" : port))}`;
+/**
+ * Only a page that scripts/dev.ts has made knows these (src/dev): where it waits for the next change, what it leaves to
+ * the page that loads after it, and the cookie that it brings along then. scripts/served.ts looks for all of them in a
+ * finished build.
+ */
+export const DEV = {
+  changes: "/_ui/changes",
+  kept: "quickdraw-goes-on",
+  again: "quickdraw-again",
+} as const;
 
 /** The pages that all stand in one frame, and the name of the HTML of each. `[chatId]` stands for any chat. */
 export const PAGES = {

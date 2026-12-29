@@ -6,9 +6,14 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { PHASE_PRODUCTION_SERVER } from "next/constants.js";
+import {
+  // ── quickdraw-experimental:start ──
+  PHASE_DEVELOPMENT_SERVER,
+  // ── quickdraw-experimental:end ──
+  PHASE_PRODUCTION_SERVER,
+} from "next/constants.js";
 // ── quickdraw-experimental:start ──
-import { CHOICE, DOCUMENTS, FILES, PAGES } from "@project/web-experimental/ours";
+import { CHOICE, DOCUMENTS, FILES, PAGES, madeAt } from "@project/web-experimental/ours";
 // ── quickdraw-experimental:end ──
 
 const appRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -133,6 +138,13 @@ const KEPT = [
   headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
 }));
 
+/**
+ * Where the other app's files come from. In `next dev` its scripts/dev.ts makes
+ * each of them when somebody asks, and this server passes them on. So they have
+ * the same addresses as in a finished build.
+ */
+let from = FILES;
+
 /** Whoever has chosen this app. Everybody else gets the other one. */
 const isChosen = { type: "cookie", key: CHOICE.name, value: CHOICE.value };
 /**
@@ -203,7 +215,7 @@ const nextConfig = {
   rewrites() {
     const pages = Object.entries({ ...PAGES, ...DOCUMENTS }).map(([address, file]) => ({
       source: sourceOf(address),
-      destination: `${FILES}/${file}.html`,
+      destination: `${from}/${file}.html`,
       // A page that only one app has is there for everybody
       ...(hasPage(address) && { missing: [isChosen] }),
     }));
@@ -215,9 +227,10 @@ const nextConfig = {
         ...pages.map((page) => ({
           ...page,
           has: [{ type: "header", key: "rsc" }],
-          destination: `${FILES}/elsewhere.txt`,
+          destination: `${from}/elsewhere.txt`,
         })),
         ...pages,
+        ...(from === FILES ? [] : [{ source: `${FILES}/:path+`, destination: `${from}/:path+` }]),
       ],
       afterFiles: [],
       // What no page has is our "Not Found" (src/app/%5Fui/nowhere). But for a file
@@ -227,7 +240,7 @@ const nextConfig = {
       fallback: [
         {
           source: "/:path([^./]+)*",
-          destination: `${FILES}/nowhere`,
+          destination: `${from}/nowhere`,
           missing: [isChosen],
         },
       ],
@@ -243,7 +256,8 @@ const nextConfig = {
         headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }],
       },
       // ── quickdraw-experimental:start ──
-      ...KEPT,
+      // In `next dev`, nothing may be older than the code
+      ...(from === FILES ? KEPT : []),
       ...Object.keys(PAGES).filter(hasPage).flatMap(keptAt),
       // ── quickdraw-experimental:end ──
       { source: "/:path*", headers: securityHeaders },
@@ -260,6 +274,9 @@ const nextConfig = {
  * @param {string} phase
  */
 export default function config(phase) {
+  // ── quickdraw-experimental:start ──
+  if (phase === PHASE_DEVELOPMENT_SERVER) from = madeAt(process.env.PORT) + FILES;
+  // ── quickdraw-experimental:end ──
   if (phase === PHASE_PRODUCTION_SERVER) {
     const keptPages = path.resolve(appRoot, nextConfig.distDir, "server/route-cache");
     rmSync(keptPages, { recursive: true, force: true });

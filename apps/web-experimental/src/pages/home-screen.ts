@@ -23,8 +23,8 @@ import {
 
 interface State {
   readonly around: Around;
-  /** The one whose code somebody reads. */
-  readonly open: { readonly feature: Feature; readonly lines: readonly Line[] } | undefined;
+  /** The one whose code somebody reads, by its id. */
+  readonly open: string | undefined;
 }
 /** Some that stand beside each other. */
 interface Some<T> {
@@ -129,8 +129,9 @@ function page({ around }: State, open: (feature: Feature) => void) {
   } as const;
 }
 function dialog({ open }: State, set: Setter<State>) {
-  if (open === undefined) return null;
-  const { sign, title, story, path, source } = open.feature;
+  const feature = FEATURES.find(({ id }) => id === open);
+  if (feature === undefined) return null;
+  const { sign, title, story, path, source, code } = feature;
   const close = (): void => {
     set(() => ({ open: undefined }));
   };
@@ -138,7 +139,7 @@ function dialog({ open }: State, set: Setter<State>) {
     "Its sign": sign,
     "Its title": title,
     "Its story": story,
-    Line: each(open.lines, LineOf),
+    Line: each(code(), LineOf),
     "Where it is": path,
     Close: close,
     "View source": { to: source, says: WORDS.viewSource },
@@ -153,7 +154,7 @@ function homeScreen(frame: Frame): Screen<State> {
     start: () => ({ around: frame.now, open: undefined }),
     follow: (set) => {
       open = (feature) => {
-        set(() => ({ open: { feature, lines: feature.code() } }));
+        set(() => ({ open: feature.id }));
       };
       return frame.follow((around) => {
         set(() => ({ around }));

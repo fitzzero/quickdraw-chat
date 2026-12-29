@@ -54,7 +54,8 @@ quickdraw-chat/
 # Run (from root)
 bun run dev           # API (4000) + web (3000) dev servers, env via load-env.sh
 # ── quickdraw-experimental:start ──
-#                       and the experimental web app, at localhost:3000/experimental
+#                       and the app that quickdraw-ui draws, at the same addresses. A change
+#                       in either one is on the open page by itself
 # ── quickdraw-experimental:end ──
 bun run reset:dev     # Clean slate: ff-only to origin/dev (RESET_BRANCH overrides), clear caches, reinstall, rebuild, migrate + seed
 bun run build         # Build all packages

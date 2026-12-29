@@ -10,7 +10,7 @@ import type { Around } from "./frame";
 import { onDesk, onPhone, onlySide, sorry } from "./frame-screen";
 import { Notifications, type Push } from "./notifications";
 
-/** The server's public key for notifications. scripts/build.ts writes it in here, and nothing when there's none. */
+/** The server's public key for notifications. scripts/parts.ts writes it in here, and nothing when there's none. */
 declare const PUSH_KEY: string;
 
 interface State {
@@ -19,8 +19,9 @@ interface State {
   readonly push: Push | undefined;
   /** A test notification is on its way. */
   readonly isTesting: boolean;
-  /** Whether to sign out everywhere: asked, or on its way. */
-  readonly leaving: "asked" | "going" | undefined;
+  /** Whether to sign out everywhere, and that it's on its way. */
+  readonly question: "sign out" | undefined;
+  readonly isGoing: boolean;
 }
 
 /** What the switch for notifications does, or why nobody can use it. */
@@ -91,13 +92,14 @@ function mine(now: State, does: Does, ask: () => void) {
   } as const;
 }
 
+/** Nothing asks anybody. */
+const CLOSED = { question: undefined, isGoing: false } as const;
 /** What one has to confirm, while it's open. */
-function questionOf({ leaving }: State, set: Setter<State>, go: () => void) {
-  if (leaving === undefined) return null;
+function questionOf({ question, isGoing }: State, set: Setter<State>, go: () => void) {
+  if (question === undefined) return null;
   const close = (): void => {
-    set(() => ({ leaving: undefined }));
+    set(() => CLOSED);
   };
-  const isGoing = leaving === "going";
   return {
     Cancel: isGoing ? null : close,
     "Do it": isGoing ? null : go,
@@ -107,11 +109,11 @@ function questionOf({ leaving }: State, set: Setter<State>, go: () => void) {
 
 function accountScreen({ connection, frame }: Stand): Screen<State> {
   async function leave(set: Setter<State>): Promise<void> {
-    set(() => ({ leaving: "going" }));
+    set(() => ({ isGoing: true }));
     try {
       await leaveEverywhere();
     } catch (error) {
-      set(() => ({ leaving: undefined }));
+      set(() => CLOSED);
       frame.say(`Not signed out: ${whyOf(error)}`);
     }
   }
@@ -138,7 +140,7 @@ function accountScreen({ connection, frame }: Stand): Screen<State> {
   };
   return {
     start: () => ({
-      ...{ around: frame.now, push: undefined, isTesting: false, leaving: undefined },
+      ...{ around: frame.now, push: undefined, isTesting: false, ...CLOSED },
     }),
     follow: (setNow) => {
       set = setNow;
@@ -155,7 +157,7 @@ function accountScreen({ connection, frame }: Stand): Screen<State> {
     show: (now) => {
       const { around } = now;
       const own = mine(now, does, () => {
-        set(() => ({ leaving: "asked" }));
+        set(() => ({ question: "sign out" }));
       });
       const Question = questionOf(now, set, () => {
         void leave(set);

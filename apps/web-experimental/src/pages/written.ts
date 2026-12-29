@@ -1,9 +1,9 @@
-// The HTML that each page has before any script, for the build (scripts/build.ts). It runs in Node, and
+// The HTML that each page has before any script, for the build (scripts/written.ts). It runs in Node, and
 // takes the same code and the same drawings as a browser does. So nobody keeps a second page.
 import { write } from "@fitzzero/quickdraw-ui/twin";
 import { SITE_NAME, SITE_TAGLINE_LONG, SITE_TITLE, siteUrl } from "../../../web/src/lib/site";
 import { connect } from "../app";
-import { type Chosen, EACH_CHOICE, USUAL_CHOICE, lettersIn, unnamed } from "../looks/choices";
+import { type Chosen, EACH_CHOICE, lettersIn, unnamed, usualIn } from "../looks/choices";
 import type { Light } from "../looks/light";
 import { OURS } from "./addresses";
 import { firstOf } from "./first";
@@ -47,6 +47,16 @@ interface Shown {
   /** Without a name, it's the usual look. */
   readonly looks: ReadonlyMap<string | undefined, Both<Rules>>;
 }
+/** What several choices wear in the same light is drawn only once, because that takes a while. */
+function once(draw: (look: Chosen, light: Light) => Picture): typeof draw {
+  const known = new Map<Chosen["wears"], Partial<Record<Light, Picture>>>();
+  return (choice, light) => {
+    const own = known.get(choice.wears) ?? {};
+    const picture = own[light] ?? draw(choice, light);
+    known.set(choice.wears, { ...own, [light]: picture });
+    return picture;
+  };
+}
 function shownWith(address: string, draw: (look: Chosen, light: Light) => Picture): Shown {
   const known = new Map<string, string>();
   const rulesOf = (choice: Chosen, light: Light): Rules => {
@@ -55,7 +65,7 @@ function shownWith(address: string, draw: (look: Chosen, light: Light) => Pictur
     return [...lettersIn(choice), ...rules];
   };
   const looks = new Map<string | undefined, Both<Rules>>([
-    [undefined, [rulesOf(USUAL_CHOICE.day, "day"), rulesOf(USUAL_CHOICE.night, "night")]],
+    [undefined, [rulesOf(usualIn("day"), "day"), rulesOf(usualIn("night"), "night")]],
   ]);
   const [[, body] = ["", ""]] = known;
   for (const choice of EACH_CHOICE) {
@@ -73,12 +83,13 @@ async function shownIn(address: string, window: (typeof WINDOWS)[number]): Promi
   const stand = { path: address, connection, frame: new Frame(connection), go: () => undefined };
   let shown: Shown | undefined;
   own?.open(stand)((screen) => {
-    shown = shownWith(address, ({ look, wears }, light) => {
+    const draw = once(({ look, wears }, light) => {
       // The most chats that can stand there. A script takes away those that aren't awaited
       const known = { path: address, isPhone, across, look, awaited: LATEST, chat };
       const { body, head } = write(firstOf(screen, known), wears(own.look, light));
       return { body, rules: rulesFor(body, head) };
     });
+    shown = shownWith(address, draw);
   });
   if (shown === undefined) throw new Error(`${address} shows nothing`);
   return shown;
@@ -116,7 +127,12 @@ function aboutOf(address: string): readonly string[] {
 
 const sheet = (rules: string, about = ""): string => `<style data-first${about}>${rules}</style>`;
 
-async function pageAt(address: string): Promise<Written> {
+/** The addresses of all pages. */
+export const EACH_PAGE: readonly string[] = Object.keys(OURS);
+
+export async function written(address: string): Promise<Written> {
+  // A page asks for its own address, and there's none in Node
+  Object.assign(globalThis, { location: new URL("http://localhost/") });
   const { file = "", title = "", isPrivate } = OURS[address] ?? {};
   const all = await Promise.all(WINDOWS.map((window) => shownIn(address, window)));
   // Most rules are about how large something is, and that's the same in all looks
@@ -168,9 +184,4 @@ async function pageAt(address: string): Promise<Written> {
   };
 }
 
-export function written(): Promise<readonly Written[]> {
-  // A page asks for its own address, and there's none in Node
-  Object.assign(globalThis, { location: new URL("http://localhost/") });
-  return Promise.all(Object.keys(OURS).map(pageAt));
-}
 export { INK_GROUNDS } from "../looks/choices";
