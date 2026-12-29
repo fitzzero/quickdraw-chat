@@ -76,6 +76,7 @@
     "**/.turbo/**",
     "**/coverage/**",
     "**/.next/**",
+    "**/.open-next/**",
     "**/next-env.d.ts",
     "**/storybook-static/**",
     "**/public/**"

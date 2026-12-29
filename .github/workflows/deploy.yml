@@ -1,16 +1,19 @@
 name: Deploy
 
 # ============================================================================
-# TEMPLATE: parameterized deploy of the API and the web app to GCP Cloud Run.
+# TEMPLATE: parameterized deploy of the API to GCP Cloud Run, and of the web app
+# there or to Cloudflare.
 #
 # Each merge into main starts it, and it deploys only what the project has
 # switched on, with two GitHub Actions variables that name the place:
 #   DEPLOY_API = cloud-run            - the API, and its database's migrations
 #   DEPLOY_WEB = cloud-run            - the web app, once the API is live
+#              = cloudflare           - the same, close to whoever opens it
 # Without one of them, that part is left out, and the run's summary says so.
 # scripts/deploy-places.sh knows the names, and which job runs when.
 #
-# Before you switch them on (DEPLOYMENT.md, "Option 1"):
+# Before you switch them on (DEPLOYMENT.md, "Option 1", and for Cloudflare
+# "The web app on Cloudflare" there):
 #   1. Rename SERVICE_NAME below and the Artifact Registry path to your app.
 #   2. Set CLIENT_URL, API_URL and ADMIN_EMAILS in apps/api/env.cloudrun.yaml.
 #   3. Create the GitHub Secrets listed here.
@@ -22,7 +25,7 @@ name: Deploy
 # both `main` and `dev`; `dev` is the integration branch and has no deploy
 # target.
 #
-# Required GitHub Secrets:
+# Required GitHub Secrets for Cloud Run:
 #   GCP_PROJECT_ID                    - Google Cloud project ID
 #   GCP_WORKLOAD_IDENTITY_PROVIDER    - Workload Identity provider resource name
 #                                       (projects/N/locations/global/workloadIdentityPools/...)
@@ -32,6 +35,11 @@ name: Deploy
 #                                       direct TCP URL (postgres://...?sslmode=require).
 #                                       Cloud SQL: proxy URL (postgresql://user:pass@127.0.0.1:5432/db)
 #                                       + re-enable the "Cloud SQL only" bits below.
+#
+# Required GitHub Secrets for Cloudflare:
+#   CLOUDFLARE_API_TOKEN              - may edit Workers Scripts, and the Workers
+#                                       Routes of the site's domain
+#   CLOUDFLARE_ACCOUNT_ID             - the account that has the domain
 #
 # Optional GitHub Actions variables, no secrets: browsers get them with the web app
 #   NEXT_PUBLIC_VAPID_PUBLIC_KEY      - Web Push (docs/pwa.md)
@@ -341,13 +349,72 @@ jobs:
             --cpu-boost
             --execution-environment=gen2
             --allow-unauthenticated
+
+  # The same web app as a Worker, with its files beside it (apps/web-cloudflare).
+  # After the API too, and for the same reason. It takes no address away from
+  # whatever has it: the site is there once its DNS record goes through
+  # Cloudflare, and until then this version has an address of its own.
+  deploy-web-cloudflare:
+    needs: [places, security-scan, db-migrate, deploy-api]
+    if: >-
+      ${{
+        !cancelled()
+        && needs.places.outputs.web == 'cloudflare'
+        && needs['security-scan'].result == 'success'
+        && (needs['db-migrate'].result == 'success' || needs['db-migrate'].result == 'skipped')
+        && (needs['deploy-api'].result == 'success' || needs.places.outputs.api == '')
+      }}
+    name: Deploy Web to Cloudflare
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.deploy.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: ".nvmrc"
+      - run: bun install --frozen-lockfile --ignore-scripts
+      # As in deploy-web: browsers load both with the app. It stops without them
+      - name: What the web app is built with
+        run: scripts/deploy-addresses.sh >>"$GITHUB_ENV"
+      # In words, and before anything is built
+      - name: Whether the token has all rights
+        run: bun run --cwd apps/web-cloudflare deploy "$NEXT_PUBLIC_SITE_URL" --rights
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - run: bun run build:cloudflare
+        env:
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ vars.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}
+          # ── quickdraw-game:start ──
+          NEXT_PUBLIC_DISCORD_CLIENT_ID: ${{ vars.NEXT_PUBLIC_DISCORD_CLIENT_ID }}
+          # ── quickdraw-game:end ──
+          # Nothing here connects to a database; the value only has to parse
+          DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+      - name: Deploy to Cloudflare
+        id: deploy
+        run: bun run --cwd apps/web-cloudflare deploy "$NEXT_PUBLIC_SITE_URL"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
   # ── quickdraw-experimental:start ──
   # Asks production itself: each page of both web apps, every script that they
   # load, and whether they call the right API. It only reads. A new version can
-  # take a moment to be at its address, so it tries for a minute.
+  # take a moment to be at its address, so it tries for a minute or two.
   look:
-    needs: deploy-web
-    if: ${{ !cancelled() && needs.deploy-web.result == 'success' }}
+    needs: [deploy-web, deploy-web-cloudflare]
+    if: >-
+      ${{
+        !cancelled()
+        && (needs['deploy-web'].result == 'success' || needs['deploy-web-cloudflare'].result == 'success')
+      }}
     name: Look at production
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -365,11 +432,29 @@ jobs:
         run: |
           scripts/deploy-addresses.sh >>addresses
           . ./addresses
-          until bun run --cwd apps/web-experimental served "$NEXT_PUBLIC_SITE_URL" "$NEXT_PUBLIC_API_URL"; do
-            if [ "$SECONDS" -ge 60 ]; then
-              echo "::error::$NEXT_PUBLIC_SITE_URL isn't as it should be. DEPLOYMENT.md says how to go back to the version before"
-              exit 1
+          # look_at <address> <for how many seconds>
+          look_at() {
+            local until=$((SECONDS + $2))
+            until bun run --cwd apps/web-experimental served "$1" "$NEXT_PUBLIC_API_URL"; do
+              if [ "$SECONDS" -ge "$until" ]; then
+                echo "::error::$1 isn't as it should be. DEPLOYMENT.md says how to go back to the version before"
+                exit 1
+              fi
+              sleep 10
+            done
+          }
+          if [ -n "$VERSION" ]; then
+            look_at "$VERSION" 120
+            # Cloudflare itself answers this, at each address that goes through it
+            if ! curl -fs -m 10 --retry 2 -o /dev/null "$NEXT_PUBLIC_SITE_URL/cdn-cgi/trace"; then
+              said="$NEXT_PUBLIC_SITE_URL doesn't lead to Cloudflare yet, so visitors still get what was there before. DEPLOYMENT.md says what to change (\"The web app on Cloudflare\")"
+              echo "::warning::$said"
+              echo "- **Web app:** $said" >>"$GITHUB_STEP_SUMMARY"
+              exit 0
             fi
-            sleep 10
-          done
+          fi
+          look_at "$NEXT_PUBLIC_SITE_URL" 60
+        env:
+          # Only on Cloudflare does each version have an address of its own
+          VERSION: ${{ needs['deploy-web-cloudflare'].outputs.version }}
   # ── quickdraw-experimental:end ──

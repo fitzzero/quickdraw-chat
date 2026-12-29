@@ -22,6 +22,10 @@
       ],
       "project": ["src/**/*.ts", "scripts/**/*.ts"]
     },
+    "apps/web-cloudflare": {
+      "entry": ["worker.ts", "open-next.config.ts", "scripts/{build,deploy}.ts"],
+      "project": ["*.ts", "scripts/**/*.ts"]
+    },
     "apps/bench-web": {
       "project": ["src/**/*.ts"]
     },
@@ -42,6 +46,8 @@
         "ends-with-its-run.ts",
         "playwright.config.ts",
         "global-setup.ts",
+        "cloudflare.config.ts",
+        "cloudflare-setup.ts",
         "reporter.ts",
         "tests/*.spec.ts"
       ],

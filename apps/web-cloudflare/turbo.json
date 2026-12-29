@@ -1,0 +1,13 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // OpenNext makes the Worker out of the web app's build. Never out of turbo's cache: it only takes seconds, and lies
+    // in the web app's folder, where turbo would look for it in vain
+    "build:cloudflare": { "dependsOn": ["@project/web#build"], "cache": false },
+    // This package has no src/, which the root's tasks look at, and needs no other's build
+    "lint": { "dependsOn": [], "inputs": ["$TURBO_EXTENDS$", "$TURBO_DEFAULT$"] },
+    "typecheck": { "dependsOn": [], "inputs": ["$TURBO_EXTENDS$", "$TURBO_DEFAULT$"] },
+    "test:unit": { "dependsOn": [], "inputs": ["$TURBO_EXTENDS$", "$TURBO_DEFAULT$"] }
+  }
+}

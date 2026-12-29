@@ -97,7 +97,7 @@ Both scope shapes are in here, end to end:
 <!-- ── quickdraw-game:end ── -->
 - **MCP server** — every service method served as an MCP tool over stdio (`.mcp.json` wired for Claude Code), with the same access checks as the web app.
 - **Tests that pin behavior** — the integration suites run on in-memory PGlite locally (no PostgreSQL, seconds) and real PostgreSQL in CI, with an access matrix per service, a committed snapshot of who may call each method and open each row and list, live-delta tests over real sockets, component tests against the real server, and committed query budgets for the hot paths.
-- **CI/CD included** — migration drift checks, lint/typecheck/build, sharded tests, the API reference checked against the contracts, and a parameterized deploy workflow (TruffleHog → migrate → API and web app on Cloud Run) that deploys only what you switch on.
+- **CI/CD included** — migration drift checks, lint/typecheck/build, sharded tests, the API reference checked against the contracts, and a parameterized deploy workflow (TruffleHog → migrate → the API on Cloud Run → the web app there, or on Cloudflare) that deploys only what you switch on.
 - **Guardrails for humans & agents** — oxlint on `@fitzzero/quickdraw-lint`'s template config (untracked writes, unbounded reads, raw sockets, removed APIs, ...), oxfmt, tsgo, turbo, bun; quickdraw's agent rules and skills linked into `.claude/` beside this app's own path-scoped rules.
 
 ## Quick Start
@@ -222,7 +222,7 @@ either way — the rename just fixes package/database/display names.
 
 **What's already configured:** strict linting (quickdraw-lint's template
 config plus a local custom-rule plugin), unit/integration test lanes, CI with
-migration drift checks, a parameterized deploy workflow (Cloud Run),
+migration drift checks, a parameterized deploy workflow (Cloud Run, Cloudflare),
 Dockerfiles, mock OAuth dev login, Claude Code rules + hooks, quickdraw's
 agent rules and skills (`@fitzzero/quickdraw-skills`) and the shared
 Conveyor workflow skills (`@rallycry/conveyor-skills`), both symlinked into
@@ -259,6 +259,7 @@ vs configured, plus a minimal shape illustration of the workflow.
 <!-- ── quickdraw-experimental:start ── -->
 │   ├── web-experimental/ # The web app that everybody gets, drawn by quickdraw-ui; web sends its files
 <!-- ── quickdraw-experimental:end ── -->
+│   ├── web-cloudflare/   # The web app as a Cloudflare Worker, made out of web's build
 │   └── web/              # Next.js frontend (MUI, dark-tokyo theme)
 <!-- ── quickdraw-storybook:start ── -->
 │       ├── .storybook/   # Component catalog config (bun run storybook, port 6106)
@@ -407,6 +408,7 @@ bun run test          # All tests (unit + integration)
 bun run test:unit     # Unit tests only (no database)
 bun run test:int      # Integration tests (PGlite locally, PostgreSQL when TEST_DATABASE_URL is set)
 bun run test:browser  # Every page in a real browser, on a desk and a phone
+bun run test:cloudflare # The web app as a Cloudflare Worker: the browser tests about what a server says
 bun run test:coverage # With coverage
 
 # API reference
@@ -539,7 +541,8 @@ placeholders in `.github/workflows/deploy.yml` + `apps/api/env.cloudrun.yaml`
 secrets it lists, and set the repository variables `DEPLOY_API` and
 `DEPLOY_WEB` to `cloud-run`. Until then, a merge into `main` deploys nothing.
 From then on each one does: TruffleHog scan → prisma migrate → the API → the
-web app, both on Cloud Run. Prefer self-hosting? The Dockerfiles +
+web app, both on Cloud Run. With `cloudflare` in `DEPLOY_WEB`, the web app goes
+[to Cloudflare](DEPLOYMENT.md#the-web-app-on-cloudflare) instead. Prefer self-hosting? The Dockerfiles +
 `docker-compose.yml` cover that path too, and `pm2.config.cjs` a server of your
 own that fetches `main`.
 

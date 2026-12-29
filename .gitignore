@@ -6,6 +6,9 @@ node_modules/
 dist/
 .next/
 .next-*/
+# The web app for Cloudflare (apps/web-cloudflare), and what its local server keeps
+.open-next/
+.wrangler/
 # ── quickdraw-experimental:start ──
 # The app that quickdraw-ui draws, which the web app's build puts there
 apps/web/public/_ui/
