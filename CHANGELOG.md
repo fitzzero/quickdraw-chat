@@ -1,5 +1,44 @@
 # Changelog
 
+## quickdraw-core 5.4.0, and a dozen workarounds less (2026-12-29)
+
+No migration. An app that was made before runs `bunx @fitzzero/quickdraw-codemod@latest upgrade .`, and its own
+workarounds go on working. Whatever it has of the ones below can go, one after another. Only an app that has the
+quickdraw-ui one takes over `apps/web-experimental`, `packages/shared/src/board-wire.ts` and
+`packages/shared/src/contracts` together.
+
+### Changed
+
+- **quickdraw-core does by itself what this template had to work around.** Whoever reads the code sees core's own
+  way now:
+
+  | What it's about                     | It was                                    | It is                               |
+  | ----------------------------------- | ----------------------------------------- | ----------------------------------- |
+  | a text as the answer of an MCP tool | `plainText()`                             | core sends the text                 |
+  | the demo sign-in behind a preview   | `stayingAtTheirHost`                      | core stays at the address           |
+  | a stream that is only for people    | a check of the principal's `kind`         | `kinds: ["user"]`                   |
+  | a method that waits on purpose      | `withoutWaits`, a filter for the log      | `slowMs` on the method              |
+  | "Try again" of one row              | `lib/reload.ts` loaded the page           | `refresh()` of the row              |
+  | a message on its way, or refused    | `outbox.ts`                               | `mutationOf`, and the list says it  |
+  | a new name, until the server has it | `renamed` beside the row                  | `mutationOf`                        |
+  | a hand at a board                   | `qd:ch` on the socket                     | `channelOf`                         |
+  | an event without React              | `events.on`, and a check of what has come | `onEvent`, with the contract's type |
+
+- **In the quickdraw-ui app, a message says "Checking…" when the line drops before the answer,** as in the
+  standard one, and then what has become of it. Until now it said "Not sent" at once, also when the server had it.
+- **A new name of one's own shows at once in the quickdraw-ui app,** and the old one again when somebody else has
+  that name.
+- **Each page of the quickdraw-ui app loads about 4 KB more** (packed). 3 KB of that come with quickdraw-core
+  itself.
+- **The game still speaks the protocol itself.** What core has for it takes a connection of its own, and the one
+  of a React page belongs to the page.
+
+### Fixed
+
+- **"Try again" leaves the rest of the page as it is,** in the standard app at a chat, at one's profile, at one's
+  account, and at somebody's rights in the admin. Until now the whole page loaded, and what one had typed was gone.
+- **The log warns again of an agent's `wait` that hangs.** The filter kept all of its warnings out.
+
 ## The template is called quickdraw-starter (2026-12-29)
 
 No migration, and an app that was made before doesn't have to change anything: GitHub leads the old address,
