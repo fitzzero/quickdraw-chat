@@ -341,3 +341,35 @@ jobs:
             --cpu-boost
             --execution-environment=gen2
             --allow-unauthenticated
+  # ── quickdraw-experimental:start ──
+  # Asks production itself: each page of both web apps, every script that they
+  # load, and whether they call the right API. It only reads. A new version can
+  # take a moment to be at its address, so it tries for a minute.
+  look:
+    needs: deploy-web
+    if: ${{ !cancelled() && needs.deploy-web.result == 'success' }}
+    name: Look at production
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: ".nvmrc"
+      # Asked for once more, and no output of deploy-web: GitHub drops an output
+      # that has a secret in it, as an address with the project's id does
+      - name: Load all pages
+        run: |
+          scripts/deploy-addresses.sh >>addresses
+          . ./addresses
+          until bun run --cwd apps/web-experimental served "$NEXT_PUBLIC_SITE_URL" "$NEXT_PUBLIC_API_URL"; do
+            if [ "$SECONDS" -ge 60 ]; then
+              echo "::error::$NEXT_PUBLIC_SITE_URL isn't as it should be. DEPLOYMENT.md says how to go back to the version before"
+              exit 1
+            fi
+            sleep 10
+          done
+  # ── quickdraw-experimental:end ──
