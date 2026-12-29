@@ -192,7 +192,7 @@ function holdTime(): (ms: number) => void {
     now += ms;
   };
 }
-const BIGGER = 'Ben tells you in "make this bigger", 1 = Hoard.Dragon: "make this bigger"';
+const BIGGER = '@"Ben" tells you in "make this bigger", 1 = Hoard.Dragon: "make this bigger"';
 
 /** Holds up every word that is to be stored, until somebody lets go. */
 async function holdWords(): Promise<() => Promise<void>> {
@@ -237,7 +237,7 @@ describe("what a person says", () => {
         BIGGER,
         "It's your turn.",
         "",
-        "Here: Ben",
+        'Here: @"Ben"',
         "",
         "As it is now:",
         "Hoard: screen, 390 x 844\n  Dragon: picture\n  Gold",
@@ -260,7 +260,7 @@ describe("what a person says", () => {
     expect(await claude.draws("set Dragon: 300 high")).toBe(`${BIGGER}\nDone:\n  Dragon: 300 high`);
     await bens.says("t", "and red");
     expect(await claude.draws("add Magic.Wand")).toMatch(
-      /^Ben tells you in "make this bigger", 1 = Hoard\.Dragon: "and red"\nDone:/u,
+      /^@"Ben" tells you in "make this bigger", 1 = Hoard\.Dragon: "and red"\nDone:/u,
     );
     expect(await claude.draws("add Magic.Hat")).toMatch(/^Done:/u);
   });
@@ -280,7 +280,7 @@ describe("what a person says", () => {
     await bens.says("t", "look at these", "Hoard.Dragon", "Magic.Book", "Hoard.Dragon");
     await bens.says("t", "[2] is too small", "Hoard.Gold");
     expect(await claude.reads()).toMatch(
-      /^Ben tells you in "look at these", 1 = Hoard\.Dragon, 2 = Magic\.Book: "look at these"\nBen tells you in "look at these", 2 = Magic\.Book, 3 = Hoard\.Gold: "\[2\] is too small"\n/u,
+      /^@"Ben" tells you in "look at these", 1 = Hoard\.Dragon, 2 = Magic\.Book: "look at these"\n@"Ben" tells you in "look at these", 2 = Magic\.Book, 3 = Hoard\.Gold: "\[2\] is too small"\n/u,
     );
   });
 
@@ -294,7 +294,7 @@ describe("what a person says", () => {
     await bens.sees("The gold", { count: 1 });
     // in quotes and on one line, so nobody can pretend to be the server
     expect(await claude.reads()).toContain(
-      `Ben tells you in "The gold": "${long}\\nor so"\nThe board "Hoard"\n`,
+      `@"Ben" tells you in "The gold": "${long}\\nor so"\nThe board "Hoard"\n`,
     );
     // not in the middle of a sign, and only the first line
     await bens.says("u", "🐉".repeat(61));
@@ -389,11 +389,11 @@ describe("whose matter a thread is", () => {
     await bens.sees("make this bigger", { with: { name: "Ben's agent" } });
 
     await bens.says("u", "these letters", "Magic.Spells");
-    expect(await first.answer).toContain('Ben tells you in "these letters", 1 = Magic.Spells:');
+    expect(await first.answer).toContain('@"Ben" tells you in "these letters", 1 = Magic.Spells:');
     await bens.sees("these letters", { with: { name: "Ada's agent" } });
     // the other one can read that, and who is on it
     expect(await pencil.reads()).toContain(
-      'Threads:\n  "these letters", Ada\'s agent is on it, 1 = Magic.Spells\n    Ben: "these letters"\n  "make this bigger", yours, 1 = Hoard.Dragon\n    Ben: "make this bigger"\n',
+      'Threads:\n  "these letters", begun by @"Ben", @"Ada\'s agent" is on it, 1 = Magic.Spells\n    @"Ben": "these letters"\n  "make this bigger", begun by @"Ben", yours, 1 = Hoard.Dragon\n    @"Ben": "make this bigger"\n',
     );
   });
 
@@ -433,7 +433,7 @@ describe("whose matter a thread is", () => {
     expect((await bens.sees("make this bigger", { count: 2 })).with).toBeUndefined();
     const claude = agentAt((await testPrisma.board.findFirstOrThrow()).id, ada);
     expect(await claude.reads()).toMatch(
-      /^Ben tells you in .+: "make this bigger"\nBen tells you in .+: "and red"\nThe board "Hoard"\n/u,
+      /^@"Ben" tells you in .+: "make this bigger"\n@"Ben" tells you in .+: "and red"\nThe board "Hoard"\n/u,
     );
     await bens.sees("make this bigger", { with: { name: "Ada's agent" } });
     await vi.waitFor(async () => {
@@ -466,9 +466,9 @@ describe("whose matter a thread is", () => {
     await word;
     const next = agents.read(ink, "Hoard", first.at);
     const all = `${first.says}\n${next.says}`.split("\n");
-    expect(all.filter((line) => line.startsWith("Ben tells you"))).toEqual([
+    expect(all.filter((line) => line.startsWith('@"Ben" tells you'))).toEqual([
       BIGGER,
-      'Ben tells you in "Hello": "and this?"',
+      '@"Ben" tells you in "Hello": "and this?"',
     ]);
   });
 
@@ -486,7 +486,7 @@ describe("whose matter a thread is", () => {
     expect(await wait.answer).not.toContain("make this bigger");
     await bens.says("t", "and red");
     expect(await pencil.reads()).toMatch(
-      /^Ben tells you in "make this bigger", 1 = Hoard\.Dragon: "and red"\n {2}Said there before: Ben: "make this bigger"\nThe board/u,
+      /^@"Ben" tells you in "make this bigger", 1 = Hoard\.Dragon: "and red"\n {2}Said there before: @"Ben": "make this bigger"\nThe board/u,
     );
     await bens.sees("make this bigger", { with: { name: "Ben's agent" } });
   });
@@ -527,7 +527,7 @@ describe("whose matter a thread is", () => {
     await bens.says("t", "and red");
     passes(SECOND);
     expect(await ink.waits().answer).toMatch(
-      /^Ben tells you in "make this bigger", 1 = Hoard\.Dragon: "and red"\n {2}Said there before: Ben: "make this bigger"\nIt's your turn/u,
+      /^@"Ben" tells you in "make this bigger", 1 = Hoard\.Dragon: "and red"\n {2}Said there before: @"Ben": "make this bigger"\nIt's your turn/u,
     );
   });
 
@@ -669,7 +669,7 @@ describe("what an agent says", () => {
     expect(await claude.says("[Book] has no name", "Names")).toContain('begins the thread "Names"');
     // what another agent says there asks for nothing
     await (await agentOf(ada, "other")).says("I know", "Names");
-    expect(await claude.reads()).toContain('Ada\'s agent says in "Names"');
+    expect(await claude.reads()).toContain('@"Ada\'s agent" says in "Names"');
     expect(await claude.says("A thought", "Later")).toContain('begins the thread "Later"');
   });
 
@@ -749,7 +749,7 @@ describe("what an agent says", () => {
     await agentOf(ada, "other");
     bens.page.close();
     await vi.waitFor(async () => {
-      expect((await boardService.read(visit)).says).toContain("Here: Ada's agent\n");
+      expect((await boardService.read(visit)).says).toContain('Here: @"Ada\'s agent"\n');
     });
     expect((await boardService.change(changes)).says).not.toContain(WAIT_AGAIN);
   });
@@ -780,7 +780,7 @@ describe("what an agent says", () => {
     // but whose thread it is hears of it with the next word of a person
     await bens.says((await bens.sees("Review")).id, "Who is right?");
     expect(await waits[1]?.answer).toMatch(
-      /^Ada's agent says in "Review", 1 = Hoard\.Dragon: "I don't think so"\nBen tells you in "Review", 1 = Hoard\.Dragon: "Who is right\?"\nIt's your turn/u,
+      /^@"Ada's agent" says in "Review", 1 = Hoard\.Dragon: "I don't think so"\n@"Ben" tells you in "Review", 1 = Hoard\.Dragon: "Who is right\?"\nIt's your turn/u,
     );
   });
 
@@ -801,10 +801,10 @@ describe("what an agent says", () => {
     await waitsAt(id);
     await bens.says(thread, "Green");
     expect(await wait.answer).toMatch(
-      /: "I like red"\nBen answers your question "Which color\?" in "Colors", 1 = Hoard\.Dragon: "Green"\nIt's your turn/u,
+      /: "I like red"\n@"Ben" answers your question "Which color\?" in "Colors", 1 = Hoard\.Dragon: "Green"\nIt's your turn/u,
     );
     await bens.says(thread, "Or blue");
-    expect(await claude.reads()).toMatch(/^Ben tells you in "Colors", .+: "Or blue"\n/u);
+    expect(await claude.reads()).toMatch(/^@"Ben" tells you in "Colors", .+: "Or blue"\n/u);
   });
 
   it("can be the answer that its person gave it in the chat", async () => {
@@ -812,7 +812,9 @@ describe("what an agent says", () => {
     await expect(claude.answers("Green")).rejects.toThrow("no open question");
     await claude.asks("Which color?", { box: "Dragon" });
     // it has said that itself, so nobody tells it
-    expect(await claude.answers("Green")).toBe('The answer of Ada stands in "Which color?" now.');
+    expect(await claude.answers("Green")).toBe(
+      'The answer of @"Ada" stands in "Which color?" now.',
+    );
     const { last } = await bens.sees("Which color?", { count: 2 });
     expect(last).toMatchObject({ says: "Green", by: { name: "Ada, in the chat" } });
     expect(last?.by.isAgent).toBeUndefined();
@@ -979,7 +981,7 @@ describe("the threads of a board", () => {
     back.forgets(claude.knows());
     const told = await back.reads();
     expect(told).toMatch(
-      /^Ben tells you in .+: "and red"\n {2}Said there before: Ben: "make this bigger" \/ You: "It is, see \[3\]"\nThe board/u,
+      /^@"Ben" tells you in .+: "and red"\n {2}Said there before: @"Ben": "make this bigger" \/ You: "It is, see \[3\]"\nThe board/u,
     );
     // this server doesn't know what has changed on the board, so it says nothing about it
     expect(told).not.toContain("Since you looked last");
@@ -1107,7 +1109,7 @@ describe("the threads of a board", () => {
     await bens.draws({ do: "rename", box: "Magic", name: "School" });
     // it looks as soon as somebody comes
     await pageAt(id, ada, "ada's");
-    expect(await wait.answer).toContain('Ben tells you in "The dragon"');
+    expect(await wait.answer).toContain('@"Ben" tells you in "The dragon"');
     const now = [dragon, { n: 2, on: "School.Book" }];
     await bens.sees("The dragon", { count: 2, last: { says: "and red" }, pins: now });
   });

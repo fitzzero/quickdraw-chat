@@ -131,7 +131,7 @@ describe("an agent's turn", () => {
     const claude = agent();
     // whoever comes hears at once what is there
     expect(await claude.asks()).toBe(
-      "It's your turn.\nThe board \"Shop\"\nHere: Ada\n\n(It's empty.)",
+      'It\'s your turn.\nThe board "Shop"\nHere: @"Ada"\n\n(It\'s empty.)',
     );
     const wait = claude.waits();
     await passes(10 * SECOND);
@@ -144,10 +144,10 @@ describe("an agent's turn", () => {
     expect(wait.says).toBe(
       [
         "It's your turn.",
-        "Ada: new Home: screen, 390 x 844",
-        "Ada: new Menu, in Home",
+        '@"Ada": new Home: screen, 390 x 844',
+        '@"Ada": new Menu, in Home',
         "",
-        "Here: Ada",
+        'Here: @"Ada"',
         "",
         "As it is now:",
         "Home: screen, 390 x 844",
@@ -176,7 +176,7 @@ describe("an agent's turn", () => {
     await passes(2.4 * SECOND);
     expect(wait.says).toBeUndefined();
     await passes(0.1 * SECOND);
-    expect(wait.says).toContain("Ada: new Foot, in Home");
+    expect(wait.says).toContain('@"Ada": new Foot, in Home');
   });
 
   it("comes although a hand was left in a box, or a page went with one", async () => {
@@ -189,7 +189,7 @@ describe("an agent's turn", () => {
       expect(wait.says).toBeUndefined();
       await passes(1.5 * SECOND);
     }
-    expect(wait.says).toContain("Ada: new Foot, in Home");
+    expect(wait.says).toContain('@"Ada": new Foot, in Home');
 
     const ben = person("Ben");
     wait = claude.waits();
@@ -199,7 +199,7 @@ describe("an agent's turn", () => {
     expect(wait.says).toBeUndefined();
     await ben.goes();
     await passes(2.5 * SECOND);
-    expect(wait.says).toContain("Ben: new Side, in Home");
+    expect(wait.says).toContain('@"Ben": new Side, in Home');
   });
 
   it("isn't put off by somebody who only looks around, nor by another agent", async () => {
@@ -211,7 +211,7 @@ describe("an agent's turn", () => {
       ada.hand({ does: "looks", at: [k, k] });
       agent("b").changes(`add Home.Box ${String(k)}`);
     }
-    expect(wait.says).toContain("Ada: new Menu, in Home");
+    expect(wait.says).toContain('@"Ada": new Menu, in Home');
   });
 
   it("doesn't come when only another agent has drawn, or something was moved on the board", async () => {
@@ -219,7 +219,7 @@ describe("an agent's turn", () => {
     const heading = { id: "h", says: "1 Start" };
     ada.draws([], [{ ...heading, at: [0, -50] }]);
     await passes(3 * SECOND);
-    expect(await claude.asks()).toContain('Ada: says: "1 Start"');
+    expect(await claude.asks()).toContain('@"Ada": says: "1 Start"');
     const wait = claude.waits();
     agent("b").changes("add Home.Menu");
     ada.moves("Home", [500, 40]);
@@ -229,7 +229,7 @@ describe("an agent's turn", () => {
     await passes(0.1 * SECOND);
     // it's told all the same, but two agents would never stop to answer each other
     expect(wait.says).toMatch(
-      /^Nobody has drawn yet\. .+\nSince you looked last:\n {2}Ada's agent: /u,
+      /^Nobody has drawn yet\. .+\nSince you looked last:\n {2}@"Ada's agent": /u,
     );
     expect(await claude.asks()).toBeUndefined();
   });
@@ -241,13 +241,13 @@ describe("what an agent hears", () => {
     ada.draws([inHome("Menu")]);
     // it hears that at the end of another answer. It needs it for its next lines, but may pass over it
     expect(claude.changes("add Home.Foot")).toBe(
-      "Done:\n  new Foot, in Home, after Box\nSince you looked last:\n  Ada: new Menu, in Home",
+      'Done:\n  new Foot, in Home, after Box\nSince you looked last:\n  @"Ada": new Menu, in Home',
     );
     ada.draws([{ do: "rename", box: "Home.Box", name: "Plant" }]);
     await passes(3 * SECOND);
     const says = await claude.asks();
     expect(says).toMatch(
-      /^It's your turn\.\nAda: new Menu, in Home\nAda: Box is now called Plant\n\n/u,
+      /^It's your turn\.\n@"Ada": new Menu, in Home\n@"Ada": Box is now called Plant\n\n/u,
     );
     // nothing is left, so it waits, and then hears only what is new
     const wait = claude.waits();
@@ -256,7 +256,7 @@ describe("what an agent hears", () => {
     ada.draws([{ do: "add", box: { name: "Shop", kind: "screen" } }]);
     await passes(2.5 * SECOND);
     expect(wait.says).toBe(
-      "It's your turn.\nAda: new Shop: screen\n\nHere: Ada\n\nAs it is now:\nShop: screen",
+      'It\'s your turn.\n@"Ada": new Shop: screen\n\nHere: @"Ada"\n\nAs it is now:\nShop: screen',
     );
   });
 
@@ -270,7 +270,7 @@ describe("what an agent hears", () => {
       return wait.says;
     };
     expect(await nothing()).toBe(
-      "Nobody has drawn yet. They may still be thinking, so wait again.\nHere: Ada",
+      'Nobody has drawn yet. They may still be thinking, so wait again.\nHere: @"Ada"',
     );
     expect(await nothing()).toContain("wait again");
     expect(await nothing()).toContain("you can stop");
@@ -294,18 +294,18 @@ describe("what an agent hears", () => {
         await passes(2 * SECOND);
       }
       if (names.length > 1) {
-        expect(wait.says).toBe("Still drawing: Ada. Wait again to hear all of it.");
+        expect(wait.says).toBe('Still drawing: @"Ada". Wait again to hear all of it.');
         continue;
       }
       await passes(SECOND);
-      expect(wait.says?.match(/^Ada: new /gmu)).toHaveLength(31);
+      expect(wait.says?.match(/^@"Ada": new /gmu)).toHaveLength(31);
     }
     // nor does the first box of somebody count as nothing
     const wait = claude.waits();
     await passes(45 * SECOND);
     ada.hand({ does: "draws" });
     await passes(5 * SECOND);
-    expect(wait.says).toContain("Still drawing: Ada");
+    expect(wait.says).toContain('Still drawing: @"Ada"');
   });
 
   it("is the whole board, when nobody knows any more what has happened since", async () => {
@@ -355,7 +355,7 @@ describe("a wait", () => {
     expect(does()).toBe("waits");
     ada.draws([inHome("Menu")]);
     await passes(2.5 * SECOND);
-    expect(wait.says).toMatch(/^It's your turn\.\nAda: new Menu, .+\n\n/u);
+    expect(wait.says).toMatch(/^It's your turn\.\n@"Ada": new Menu, .+\n\n/u);
     expect(does()).toBe("thinks");
   });
 

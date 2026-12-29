@@ -11,11 +11,13 @@ import {
   isoDateSchema,
   publicProfileSchema,
 } from "./helpers.js";
+import { oneLine } from "../names.js";
 
 const updateUserSchema = z.object({
   id: cuidSchema("user ID"),
   data: z.object({
-    name: z.string().min(1).max(50).optional(),
+    // on one line, since others read it in the middle of their own text
+    name: z.string().overwrite(oneLine).min(1).max(50).optional(),
     // shown to other users (chats, /scores): https only
     image: httpsUrlSchema.optional(),
   }),

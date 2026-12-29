@@ -7,6 +7,7 @@
 import { find, short, type Tree } from "@fitzzero/quickdraw-ui/bones";
 import type { Matter, Said } from "./matters.js";
 import { isIn, whereIs } from "./pins.js";
+import { quoted, whose } from "./whose.js";
 
 /** Whose ears these are. */
 export interface Ear {
@@ -32,9 +33,6 @@ const MOST_TOLD = 20;
 const LAST = 3;
 /** and of so many threads. */
 const MOST_THREADS = 20;
-
-/** In quotes and on one line, so it never passes for a line of this text. */
-const quoted = (text: string): string => JSON.stringify(text);
 
 /** Which pins somebody means, by their numbers in brackets. */
 const meantIn = (says: string): number[] =>
@@ -89,15 +87,15 @@ export function openQuestion({ words }: Matter, name: string, before = Infinity)
 function told({ matter, word }: News, { tree, name }: Ear): string {
   const { by, says, pins, when } = word;
   const where = ` in ${quoted(matter.title)}${pinsIn(tree, matter, [...pins, ...meantIn(says)])}`;
-  if (by.isAgent === true) return `${by.name} says${where}: ${quoted(says)}`;
+  if (by.isAgent === true) return `${whose(by.name)} says${where}: ${quoted(says)}`;
   const question = openQuestion(matter, name, when);
   const what =
     question === undefined ? "tells you" : `answers your question ${quoted(question.says)}`;
-  return `${by.name} ${what}${where}: ${quoted(says)}`;
+  return `${whose(by.name)} ${what}${where}: ${quoted(says)}`;
 }
 
 const spoken = (name: string, { by, page, says, asks }: Said): string =>
-  `${page === name ? "You" : by.name}${asks === true ? " asked" : ""}: ${quoted(says)}`;
+  `${page === name ? "You" : whose(by.name)}${asks === true ? " asked" : ""}: ${quoted(says)}`;
 
 /** What stands in front of an answer. An agent that has just got a thread also hears what was said there before. */
 export function toldTo(ear: Ear): string[] {
@@ -149,11 +147,12 @@ export function threadsIn({ tree, matters, name }: Ear): string[] {
   const rest = open.length - MOST_THREADS;
   return [
     ...open.slice(0, MOST_THREADS).flatMap((matter) => {
-      const { title, helper, words } = matter;
-      const others = helper === undefined ? "nobody is on it" : `${helper.who.name} is on it`;
-      const whose = helper?.page === name ? "yours" : others;
+      const { title, by, helper, words } = matter;
+      const others =
+        helper === undefined ? "nobody is on it" : `${whose(helper.who.name)} is on it`;
+      const taken = helper?.page === name ? "yours" : others;
       return [
-        `${quoted(title)}, ${whose}${pinsIn(tree, matter)}`,
+        `${quoted(title)}, begun by ${whose(by.name)}, ${taken}${pinsIn(tree, matter)}`,
         ...words.slice(-LAST).map((word) => `  ${spoken(name, word)}`),
       ];
     }),

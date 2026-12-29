@@ -19,6 +19,7 @@ import {
 } from "@fitzzero/quickdraw-ui/board";
 import { isThere } from "./pins.js";
 import { rowsOn } from "./rows.js";
+import { quoted, unmarked, whose } from "./whose.js";
 
 /** What an agent is told from. */
 export interface Scene {
@@ -45,9 +46,6 @@ const part = (heading: string, lines: readonly string[]): string[] =>
 const at = (tree: Tree, on: string | undefined): string =>
   on === undefined ? "" : ` at ${short(tree, on)}`;
 
-/** What somebody wrote, in quotes and on one line. So it never passes for a line of this text. */
-const quoted = (words: string): string => JSON.stringify(words);
-
 /** The remarks that a stroke brings, changes or takes away. One that it only moves says nothing new. */
 export function wordsIn({ stroke, besideBack }: Kept): readonly Note[] {
   const before = new Map(besideBack?.notes?.map(({ id, says }) => [id, says]));
@@ -61,7 +59,8 @@ function remarksIn(kept: Kept, { room }: Scene): string[] {
   return wordsIn(kept).map(({ id, says, on, by: author, asks }) => {
     if (says === null) return `takes away a remark: ${quoted(before.get(id) ?? "")}`;
     // With undo, somebody can bring back what somebody else has said
-    const back = author === undefined || author === by.name ? "" : `brings back that ${author} `;
+    const back =
+      author === undefined || author === by.name ? "" : `brings back that ${whose(author)} `;
     return `${back}${asks === true ? "asks" : "says"}${at(room.tree, on)}: ${quoted(says)}`;
   });
 }
@@ -74,12 +73,12 @@ function mostOf(did: readonly string[]): string[] {
 
 /** What a stroke has drawn, each thing in a sentence. Many steps can be one, such as a page that is gone. */
 export const drawnIn = ({ did, says }: Kept): readonly string[] =>
-  says ?? did.map((step) => step.says);
+  (says ?? did.map((step) => step.says)).map(unmarked);
 
 /** What somebody has done in one go, in a line. */
 function told(kept: Kept, scene: Scene): string {
   const all = [...mostOf(drawnIn(kept)), ...remarksIn(kept, scene)];
-  return `${kept.stroke.by.name}: ${all.join("; ")}`;
+  return `${whose(kept.stroke.by.name)}: ${all.join("; ")}`;
 }
 
 /** What the others have done since the agent was told last. */
@@ -93,9 +92,9 @@ function newsIn(scene: Scene): string[] {
 function hereIn({ room, others }: Scene): string[] {
   const names = new Set(others.map(({ by }) => by.name));
   return [
-    names.size === 0 ? "Nobody else is here." : `Here: ${[...names].join(", ")}`,
+    names.size === 0 ? "Nobody else is here." : `Here: ${[...names].map(whose).join(", ")}`,
     ...others.flatMap(({ by, box }) =>
-      box === undefined ? [] : [`${by.name} has selected ${short(room.tree, box)}`],
+      box === undefined ? [] : [`${whose(by.name)} has selected ${short(room.tree, box)}`],
     ),
   ];
 }
@@ -108,7 +107,7 @@ function remarksOn({ room }: Scene, rows: readonly BoardRow[]): string[] {
     .filter((note) => isSeen(tree, note))
     .filter((note) => note.at === undefined || !headings.includes(note.says))
     .map(({ by = "Somebody", on, says, asks }) => {
-      return `${by}${asks === true ? " asks" : ""}${at(tree, on)}: ${quoted(says)}`;
+      return `${whose(by)}${asks === true ? " asks" : ""}${at(tree, on)}: ${quoted(says)}`;
     });
 }
 
@@ -129,7 +128,8 @@ function textOf(tree: Tree, pages: ReadonlySet<string>): string {
   });
   const arrows = lines
     .slice(spots.length)
-    .filter((_, k) => [tree.arrows[k]?.from, tree.arrows[k]?.to].some((end = "") => isHere(end)));
+    .filter((_, k) => [tree.arrows[k]?.from, tree.arrows[k]?.to].some((end = "") => isHere(end)))
+    .map(unmarked);
   return [...boxes, ...(arrows.length > 0 ? ["", ...arrows] : [])].join("\n").trim();
 }
 
@@ -197,7 +197,7 @@ export function answerOf(scene: Scene, { did, wrong, left, misfits }: Came): str
 function backIn({ stroke, did, besideBack }: Kept, words: readonly Note[]): string[] {
   const before = new Map(besideBack?.notes?.map(({ id, says }) => [id, says ?? ""]));
   const all = [
-    ...did.map(({ says }) => says),
+    ...did.map(({ says }) => unmarked(says)),
     ...words.map(({ id, says }) =>
       says === null ? `${quoted(before.get(id) ?? "")} is gone` : `${quoted(says)} is back`,
     ),
@@ -215,7 +215,7 @@ export function takenBack(scene: Scene, mine: Kept | undefined, stays: readonly 
   }
   return [
     ...(did.length === 0 ? ["Nothing was taken back."] : part("Taken back:", did)),
-    ...part("Not taken back, because of what others have done since:", stays),
+    ...part("Not taken back, because of what others have done since:", stays.map(unmarked)),
     ...part("Since you looked last:", newsIn(scene)),
   ].join("\n");
 }
@@ -225,7 +225,7 @@ export function sayTo(scene: Scene, says: string): string {
   return [says, ...part("Since you looked last:", newsIn(scene))].join("\n");
 }
 
-/** What an agent hears first when it's its turn. */
+/** What an agent hears when it's its turn. */
 export const YOUR_TURN = "It's your turn.";
 
 /** It's the agent's turn: what the others have done, and the pages that have changed since, or that somebody means. */

@@ -13,6 +13,7 @@ import { type Agents, knownFrom, NOTHING_YET, type Visitor } from "./agents.js";
 import { type Db, notEntered, type OpenBoard } from "./open-board.js";
 import { addressOf, boards } from "./rooms.js";
 import { leaveBoard, shares } from "./shares.js";
+import { ABOUT_BOARDS, calledBy } from "./whose.js";
 
 /** The read/write kit, on a board's row. What is drawn on it goes by `enter` and `stroke`. */
 const rows = crud.handlers(boardContract, {
@@ -37,7 +38,8 @@ function refuse(why: string | undefined): void {
 
 /** Who somebody is to the others at a board. An agent is named after the person it works for. */
 function whoIs({ userId, kind }: AppPrincipal, person: string | null | undefined) {
-  const name = person ?? "Someone";
+  // Here as well, since a name from Google, Discord or GitHub never came through the contract
+  const name = calledBy(person);
   if (kind === "user") return { id: userId, name };
   return { id: userId, name: `${name}'s agent`, isAgent: true as const };
 }
@@ -58,11 +60,11 @@ async function comes(id: string, agent: string, { principal, access }: Call, db:
     db.user.findUnique({ where: { id: principal.userId }, select: { name: true } }),
     db.board.findUniqueOrThrow({ where: { id }, select: { title: true } }),
     access.can(boardContract, id, "Moderate"),
-    boards().load(id),
+    boards().load(id, principal.userId),
   ]);
   // With its person in its name, nobody can take the one of somebody else's
   const name = `${AGENT}${principal.userId}:${agent}`;
-  const person = user?.name ?? "Someone";
+  const person = calledBy(user?.name);
   const { key } = principal.claims ?? {};
   const visitor: Visitor = {
     name,
@@ -83,17 +85,21 @@ async function askAgain(id: string, level: "Read" | "Moderate", call: Call, db: 
   }
 }
 
+/** What an agent hears of a board. Above that stands what it's for. */
+const heard = <Told extends { readonly says: string }>(told: Told): Told =>
+  told.says === "" ? told : { ...told, says: `${ABOUT_BOARDS}\n${told.says}` };
+
 /** An agent draws or asks, once the server has time for its person again. */
-async function draws<Answer>(
+async function draws<Told extends { readonly says: string }>(
   { id, agent }: { readonly id: string; readonly agent: string },
   call: Call,
   db: Db,
-  draw: (agents: Agents, visitor: Visitor) => Answer,
-): Promise<Answer> {
+  draw: (agents: Agents, visitor: Visitor) => Told,
+): Promise<Told> {
   const { visitor } = await comes(id, agent, call, db);
   return boards().inTurn(
     call,
-    () => draw(boardAt(id).agents, visitor),
+    () => heard(draw(boardAt(id).agents, visitor)),
     () => askAgain(id, "Moderate", call, db),
   );
 }
@@ -133,7 +139,7 @@ export const boardService = qd.defineService(boardContract, {
           throw new QuickdrawError("VALIDATION", "Enter a board over a socket");
         }
         const [board, user] = await Promise.all([
-          boards().load(input.id),
+          boards().load(input.id, principal.userId),
           db.user.findUnique({ where: { id: principal.userId }, select: { name: true } }),
         ]);
         const canDraw = await ctx.access.can(boardContract, input.id, "Moderate");
@@ -169,7 +175,7 @@ export const boardService = qd.defineService(boardContract, {
       access: { entry: "Read" },
       handler: async ({ input: { id, agent, at, last, page }, ctx, db }) => {
         const { board, title, visitor } = await comes(id, agent, ctx, db);
-        return board.agents.read(visitor, title, knownFrom(at, last), page);
+        return heard(board.agents.read(visitor, title, knownFrom(at, last), page));
       },
     },
     change: {
@@ -189,7 +195,7 @@ export const boardService = qd.defineService(boardContract, {
       access: { entry: "Read" },
       handler: async ({ input: { id, agent, at, box }, ctx, db }) => {
         const { board, visitor } = await comes(id, agent, ctx, db);
-        return board.agents.point(visitor, box, at);
+        return heard(board.agents.point(visitor, box, at));
       },
     },
     // Whoever may only look can talk as well, and so can their agent
@@ -198,7 +204,7 @@ export const boardService = qd.defineService(boardContract, {
       access: { entry: "Read" },
       handler: async ({ input: { id, agent, at, ...speech }, ctx, db }) => {
         const { board, visitor } = await comes(id, agent, ctx, db);
-        return board.agents.say(visitor, speech, at);
+        return heard(await board.agents.say(visitor, speech, at));
       },
     },
     ask: {
@@ -206,7 +212,8 @@ export const boardService = qd.defineService(boardContract, {
       access: { entry: "Read" },
       handler: async ({ input: { id, agent, at, question, ...speech }, ctx, db }) => {
         const { board, visitor } = await comes(id, agent, ctx, db);
-        return board.agents.say(visitor, { ...speech, says: question, asks: true }, at);
+        const asked = { ...speech, says: question, asks: true } as const;
+        return heard(await board.agents.say(visitor, asked, at));
       },
     },
     answer: {
@@ -214,7 +221,7 @@ export const boardService = qd.defineService(boardContract, {
       access: { entry: "Read" },
       handler: async ({ input: { id, agent, at, answer }, ctx, db }) => {
         const { board, visitor } = await comes(id, agent, ctx, db);
-        return board.agents.answer(visitor, answer, at);
+        return heard(await board.agents.answer(visitor, answer, at));
       },
     },
     wait: {
@@ -224,12 +231,13 @@ export const boardService = qd.defineService(boardContract, {
       timeoutMs: 60_000,
       handler: async ({ input: { id, agent, at, last }, ctx, db }) => {
         const { board, title, visitor } = await comes(id, agent, ctx, db);
-        return board.agents.wait(visitor, {
+        const told = await board.agents.wait(visitor, {
           title,
           at: knownFrom(at, last),
           signal: ctx.signal,
           askAgain: () => askAgain(id, "Read", ctx, db),
         });
+        return heard(told);
       },
     },
     say: {
@@ -237,7 +245,7 @@ export const boardService = qd.defineService(boardContract, {
       access: { entry: "Read" },
       handler: async ({ input: { id, word }, ctx, db }) => {
         const [board, user] = await Promise.all([
-          boards().load(id),
+          boards().load(id, ctx.principal.userId),
           db.user.findUnique({ where: { id: ctx.principal.userId }, select: { name: true } }),
         ]);
         const { says, ...others } = word;
@@ -258,12 +266,14 @@ export const boardService = qd.defineService(boardContract, {
       access: custom(async ({ access, principal }, { id, thread }) => {
         if (await access.can(boardContract, id, "Moderate")) return true;
         if (!(await access.can(boardContract, id, "Read"))) return false;
-        return (await boards().load(id)).talk.beganBy(thread) === principal.userId;
+        return (
+          (await boards().load(id, principal.userId)).talk.beganBy(thread) === principal.userId
+        );
       }),
       // the form asks for their level on this board
       rowless: true,
-      handler: async ({ input: { id, thread, ...to } }) => {
-        await boards().load(id);
+      handler: async ({ input: { id, thread, ...to }, ctx }) => {
+        await boards().load(id, ctx.principal.userId);
         await boardAt(id).talk.change(thread, to);
         return {};
       },
@@ -327,7 +337,9 @@ export const boardService = qd.defineService(boardContract, {
     strokes: {
       // An open board answers in this tick, so no stroke arrives twice. One that has to be read
       // first may see strokes meanwhile, which the page then skips by their number
-      seed: async (id) => [(boards().at(id) ?? (await boards().load(id))).start()],
+      seed: async (id, { principal }) => [
+        (boards().at(id) ?? (await boards().load(id, principal?.userId))).start(),
+      ],
       // the server made them itself: checked in development and tests, not in production
       validate: "development",
     },
@@ -336,7 +348,8 @@ export const boardService = qd.defineService(boardContract, {
       validate: "development",
     },
     threads: {
-      seed: async (id) => (boards().at(id) ?? (await boards().load(id))).talk.threads(),
+      seed: async (id, { principal }) =>
+        (boards().at(id) ?? (await boards().load(id, principal?.userId))).talk.threads(),
       validate: "development",
     },
     knocks: {

@@ -15,7 +15,7 @@ import { titleOf } from "./title";
 /** What stands there instead of a board, and what one can do then. */
 const WORDS: Readonly<
   Record<
-    Exclude<Seen["is"], "there" | "not here" | "somebody else"> | AtDoor,
+    Exclude<Seen["is"], "there" | "waiting" | "not here" | "somebody else"> | AtDoor,
     readonly [says: string, button?: string, press?: () => void]
   >
 > = {
@@ -86,6 +86,10 @@ function tell(seen: Seen): void {
     say(seen.is);
     return;
   }
+  if (seen.is === "waiting") {
+    show(`${seen.why} This page tries again by itself.`);
+    return;
+  }
   leave();
   if (seen.is === "not here") {
     door = new Door(connection, id, { onOpen: come, show: say });
@@ -114,7 +118,10 @@ function leave(): void {
 }
 
 function say(what: keyof typeof WORDS): void {
-  const [says, button = "", press = null] = WORDS[what];
+  show(...WORDS[what]);
+}
+
+function show(says: string, button = "", press: (() => void) | null = null): void {
   [words.textContent, next.textContent] = [says, button];
   next.hidden = button === "";
   next.onclick = press;

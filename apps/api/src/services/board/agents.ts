@@ -32,6 +32,7 @@ import {
   threadsIn,
   toldTo,
 } from "./told.js";
+import { quoted, whose } from "./whose.js";
 import { lookAt, quietOf, sayTo, type Scene, turnOf, wordsIn, YOUR_TURN } from "./words.js";
 
 /** The board they're at. */
@@ -238,7 +239,7 @@ export class Agents {
     this.comes(visitor, at, { does: "thinks" });
     const by = { id: who.id, name: `${person}, in the chat` };
     const { title, words } = await talk.say({ thread: open.thread, by, says: [says] });
-    const said = `The answer of ${person} stands in ${JSON.stringify(title)} now.`;
+    const said = `The answer of ${whose(person)} stands in ${quoted(title)} now.`;
     return this.tell(visitor, at, (scene) => sayTo(scene, said), words.at(-1)?.id);
   }
 
@@ -290,7 +291,7 @@ export class Agents {
     const still = [
       ...this.board.hands().filter(({ page }) => busy.includes(page)),
       ...this.news(at, visitor.name).map(({ stroke }) => stroke),
-    ].flatMap(({ by }) => (isPerson(by) ? [by.name] : []));
+    ].flatMap(({ by }) => (isPerson(by) ? [whose(by.name)] : []));
     if (still.length > 0) {
       this.comes(visitor, at, undefined, { quiet, since });
       return {

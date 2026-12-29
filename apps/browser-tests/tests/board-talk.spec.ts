@@ -24,7 +24,7 @@ test("a word reaches the agent at once, with the box that it's about", async ({
   await page.keyboard.type("Make this green");
   await page.keyboard.press("Enter");
   expect(await wait).toMatch(
-    /^Demo User tells you in "Make this green", 1 = Home\.Plant: "Make this green"\nIt's your turn/u,
+    /^@"Demo User" tells you in "Make this green", 1 = Home\.Plant: "Make this green"\nIt's your turn/u,
   );
   // it has heard that, and has nothing drawn yet
   await expect(page.getByText("Demo Admin's agent is thinking")).toBeVisible();
@@ -52,7 +52,7 @@ test("a word answers an agent's question, and is there again after a deploy", as
   await page.keyboard.type("Once a week");
   await page.keyboard.press("Enter");
   expect(await wait).toContain(
-    'Demo User answers your question "Water it every day?" in "Water it every day?", 1 = Home.Plant: "Once a week"',
+    '@"Demo User" answers your question "Water it every day?" in "Water it every day?", 1 = Home.Plant: "Once a week"',
   );
   await api.stop();
   await api.start();

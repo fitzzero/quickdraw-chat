@@ -15,6 +15,8 @@ import { sessionOf } from "../session";
 /** What the page has to say right now. */
 export type Seen =
   | { readonly is: "connecting" | "signed out" | "failed" }
+  /** The server has no room for it yet, and says why. The page tries again by itself. */
+  | { readonly is: "waiting"; readonly why: string }
   /** Another person has signed in since. What is on this page was the first one's. */
   | { readonly is: "somebody else" }
   /** There's no such board, or this person may not see it, or not any more. */
@@ -45,6 +47,7 @@ export function openOne(
   const store = liveStoreOf(connection);
   let who: string | undefined;
   let isRefused = false;
+  let waits: string | undefined;
   /** Undefined until the whole board has come for the first time. A break after that is the board's to tell. */
   let canDraw: boolean | undefined;
   const update = (): void => {
@@ -53,6 +56,10 @@ export function openOne(
   const wire = new BoardWire(connection, {
     id,
     page: newId(),
+    onWaits: ({ message }) => {
+      waits = message;
+      update();
+    },
     onRefused: () => {
       const refuse = (): void => {
         isRefused = true;
@@ -77,6 +84,7 @@ export function openOne(
     const { data, isLoading, isRemoved } = row.current();
     if (isRemoved) return { is: "deleted" };
     if (isRefused) return { is: "not here" };
+    if (canDraw === undefined && waits !== undefined) return { is: "waiting", why: waits };
     if (canDraw === undefined || isLoading) return { is: "connecting" };
     const { userId } = session;
     const mine = data?.acl?.find((one) => one.userId === userId);

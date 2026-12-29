@@ -20,6 +20,7 @@ import { BOARD_PAGE } from "@fitzzero/quickdraw-ui/board";
 import { PAGE } from "@fitzzero/quickdraw-ui/bones";
 import { z } from "zod";
 import { AGENTS_PATH } from "./auth/board-keys.js";
+import { ABOUT_BOARDS, quoted } from "./services/board/whose.js";
 
 /** Where the boards are, and as whom. */
 export interface BoardAccess {
@@ -232,8 +233,10 @@ class Boards {
     const input = { limit: 30, sort: { field: "updatedAt", direction: "desc" } };
     const { items } = z.object({ items: z.array(rowSchema) }).parse(await this.call("list", input));
     if (items.length === 0) return this.tell("There are no boards yet. board_new makes one.");
-    const lines = items.map(({ id, title, updatedAt }) => `  ${id}: "${title}", ${updatedAt}`);
-    return this.tell(["The boards, the last one first:", ...lines].join("\n"));
+    const lines = items.map(
+      ({ id, title, updatedAt }) => `  ${id}: ${quoted(title)}, ${updatedAt}`,
+    );
+    return this.tell([ABOUT_BOARDS, "The boards, the last one first:", ...lines].join("\n"));
   }
 
   public async make(title: string): Promise<string> {
@@ -336,7 +339,7 @@ const newSchema = z.object({ title: z.string().min(1).max(200) });
 /** The tools of one session of an agent. */
 export function boardTools(access: BoardAccess): Tool[] {
   const boards = new Boards(access);
-  return [
+  const tools: Tool[] = [
     {
       name: "board_read",
       description:
@@ -409,4 +412,5 @@ export function boardTools(access: BoardAccess): Tool[] {
       handler: (call) => boards.make(newSchema.parse(call.arguments).title),
     },
   ];
+  return tools.map((tool) => ({ ...tool, description: `${tool.description} ${ABOUT_BOARDS}` }));
 }

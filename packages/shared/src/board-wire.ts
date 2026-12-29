@@ -37,6 +37,8 @@ interface Options {
   readonly page: string;
   /** The board isn't there for this person, or not any more. Nothing comes after that. */
   readonly onRefused: (why: QuickdrawError) => void;
+  /** The server has no room for the board right now. The page tries again by itself until it has. */
+  readonly onWaits?: (why: QuickdrawError) => void;
 }
 
 type Answer = Awaited<ReturnType<Wire["send"]>>;
@@ -261,6 +263,9 @@ export class BoardWire implements Wire {
   private fail(error: unknown): void {
     if (!isFinal(error)) {
       this.comeBack();
+      if (error instanceof QuickdrawError && error.code === "RATE_LIMITED") {
+        this.options.onWaits?.(error);
+      }
       return;
     }
     this.close();
