@@ -29,6 +29,25 @@ test("the bar and the tab say what it's called, also when somebody gives it anot
   await expect(inBar("Release day")).toBeHidden();
 });
 
+test("on paper, a chat has the whole width", async ({ demo, isMobile, open, viewport }) => {
+  const page = await open("user", `/chats/${demo.chatId}`);
+  await expect(page.getByText("Open two browsers with different demo users")).toBeVisible();
+  const [menuLink, members] = [
+    page.getByRole("link", { name: "Home", exact: true }),
+    page.getByText("Members", { exact: true }),
+  ];
+  await expect(menuLink).toBeVisible({ visible: !isMobile });
+  await expect(members).toBeVisible({ visible: !isMobile });
+  await page.emulateMedia({ media: "print" });
+  await expect(menuLink).toBeHidden();
+  await expect(members).toBeHidden();
+  const { x = 0, width = 0 } = (await main(page).boundingBox()) ?? {};
+  expect(x).toBeLessThan(30);
+  expect((viewport?.width ?? 0) - x - width).toBeLessThan(30);
+  // And it still says which chat that is
+  await expect(page.getByRole("banner").getByRole("heading", { name: "Welcome 👋" })).toBeVisible();
+});
+
 test("signed out, one reads that, signs in, and is in the chat", async ({ demo, open }) => {
   const path = `/chats/${demo.chatId}`;
   const page = await open(null, path);
