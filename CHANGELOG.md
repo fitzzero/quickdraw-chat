@@ -2,10 +2,13 @@
 
 ## The web app runs on Cloudflare, if you like (2026-12-29)
 
-No migration, and nothing changes for an app that deploys as before. To have the choice, take over
-`apps/web-cloudflare`, the jobs `deploy-web-cloudflare` and `look` of `deploy.yml`, `scripts/deploy-places.sh`,
-the job `cloudflare` of `ci.yml`, the three files named `cloudflare*` or `run.ts` in `apps/browser-tests`, and the
-scripts `build:cloudflare` and `test:cloudflare` of both `package.json`.
+No migration, and nothing changes for an app that deploys as before. To have the choice, take over:
+
+- `apps/web-cloudflare`, and `cloudflare.config.ts`, `cloudflare-setup.ts` and `run.ts` in `apps/browser-tests`;
+- the jobs `deploy-web-cloudflare` and `look` of `deploy.yml`, the job `cloudflare` of `ci.yml`, and
+  `scripts/deploy-places.sh`;
+- the scripts `build:cloudflare` and `test:cloudflare`, and the `terser` override, in `package.json`;
+- the lines about it in `.gitignore`, `.dockerignore`, `.oxlintrc.json` and `knip.json`.
 
 ### Added
 
