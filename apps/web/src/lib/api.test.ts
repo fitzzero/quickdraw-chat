@@ -6,11 +6,13 @@ import { previewApiUrl } from "./preview";
 
 const POD = "abc1def2ghi3jkl4mno5pqr6s";
 const LOCAL = "http://localhost:4000";
+/** The API's, which a fork may have changed (init-fork.sh). */
+const { port: PORT } = new URL(LOCAL);
 
 describe("previewApiUrl", () => {
   it("gives a preview's own name with the API's port", () => {
     expect(previewApiUrl(LOCAL, `3000-${POD}-preview.example.net`)).toBe(
-      `https://4000-${POD}-preview.example.net`,
+      `https://${PORT}-${POD}-preview.example.net`,
     );
     expect(previewApiUrl("http://localhost:4010", `3000-${POD}.preview.example.net`)).toBe(
       `https://4010-${POD}.preview.example.net`,
@@ -56,7 +58,7 @@ describe("API_URL", () => {
   it("is beside the preview in development", async () => {
     vi.stubEnv("NODE_ENV", "development");
     expect(await apiUrlAt(`3000-${POD}-preview.example.net`)).toBe(
-      `https://4000-${POD}-preview.example.net`,
+      `https://${PORT}-${POD}-preview.example.net`,
     );
   });
 
