@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { CodeBlock } from "./CodeBlock";
+import { CLONE_COMMANDS } from "./content";
 import { TerminalFrame } from "./TerminalFrame";
 
 const TS_SAMPLE = `// Live list: one hook, framework handles deltas + reconnect
@@ -10,10 +11,7 @@ const { items, loadMore } = useCollection<MessageDTO>(
   { compare: compareByCreatedAt },
 );`;
 
-const BASH_SAMPLE = `git clone https://github.com/fitzzero/quickdraw-chat my-app
-cd my-app && docker-compose up -d
-bun install && bun run db:migrate
-bun run dev`;
+const BASH_SAMPLE = CLONE_COMMANDS.join("\n");
 
 const YAML_SAMPLE = `jobs:
   build:

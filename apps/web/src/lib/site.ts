@@ -1,8 +1,4 @@
-/**
- * External links and shared copy for the template. Fork owners: point the
- * links at your own repo/site (init-fork.sh reminds you in its printed next
- * steps).
- */
+/** The site's links to elsewhere, and what it says of itself where people meet it. */
 export const GITHUB_URL = "https://github.com/fitzzero/quickdraw-chat";
 export const CORE_NPM_URL = "https://www.npmjs.com/package/@fitzzero/quickdraw-core";
 
@@ -13,10 +9,12 @@ export const SITE_TITLE = `${SITE_NAME} — Realtime Fullstack Starter`;
 
 /**
  * One-line pitch, shared by the site metadata, the OG image and the manifest.
+ * ── quickdraw-game:start ──
  *
  * Built from parts because the strip markers only DELETE: the game clause sits
- * between them, so `init-fork.sh --without-game` removes exactly that clause
- * and leaves a sentence that still reads (see scripts/strip-game.mjs).
+ * between them, so scripts/strip-game.mjs removes exactly that clause and
+ * leaves a sentence that still reads.
+ * ── quickdraw-game:end ──
  */
 export const SITE_TAGLINE = [
   "Realtime fullstack starter — typed Socket.IO services, ACL, auth",

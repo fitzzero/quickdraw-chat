@@ -13,8 +13,6 @@ import { agent, startTestApp, user, type ApiTestApp } from "../utils/app.js";
 import { beforeWaiting } from "../utils/board-agent.js";
 import { BoardPage } from "../utils/board-page.js";
 
-vi.setConfig({ testTimeout: 20_000 });
-
 let app: ApiTestApp;
 const pages: BoardPage[] = [];
 

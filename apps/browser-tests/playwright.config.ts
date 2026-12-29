@@ -22,7 +22,7 @@ export default defineConfig<ProjectOptions>({
   // computer several times as long as a quick one
   timeout: 90_000,
   expect: { timeout: 20_000 },
-  // No picture is kept: a test takes one, and compares another with it (first-here.spec.ts)
+  // No picture is kept: a test takes one, and compares another with it
   snapshotPathTemplate: "test-results/pictures/{projectName}/{testName}/{arg}{ext}",
   reporter: [["list"], ["./reporter.ts"]],
   use: { locale: "en-US", timezoneId: "UTC", trace: "retain-on-failure" },

@@ -30,7 +30,7 @@ closed) is the linked `quickdraw-access.md`.
   explicit 100 kB JSON body limit; `trust proxy` from `TRUST_PROXY`, else
   1 in production and behind an `https:` `API_URL`, else off (the rate
   limits count the address it gives; quickdraw's own examples default to
-  0, and this template's production, Cloud Run, has one proxy in front);
+  0, and Cloud Run, where `deploy.yml` deploys, has one proxy in front);
   `/qd` replies say `Cache-Control: no-store` and `nosniff`, so no cache
   keeps one user's data.
 - **Auth** (quickdraw's auth routes kit): an httpOnly, Secure, SameSite
@@ -242,9 +242,9 @@ report-only directives into the enforced `Content-Security-Policy` header
 The Discord Activity is the route most likely to report violations (the
 game client itself needs one directive beyond the page's policy:
 `worker-src 'self' blob:`, for a party host's Blob worker timer).
-`./scripts/init-fork.sh --without-game` already drops it and the Discord
-`frame-ancestors` entries, the game's only directives: they live in
-marker-wrapped arrays in `apps/web/next.config.mjs`.
+`scripts/strip-game.mjs` drops it and the Discord `frame-ancestors` entries,
+the game's only directives: they live in marker-wrapped arrays in
+`apps/web/next.config.mjs`.
 
 <!-- ── quickdraw-game:end ── -->
 

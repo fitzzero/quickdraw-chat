@@ -18,7 +18,7 @@ const updateUserSchema = z.object({
   data: z.object({
     // on one line, since others read it in the middle of their own text
     name: z.string().overwrite(oneLine).min(1).max(50).optional(),
-    // shown to other users (chats, /scores): https only
+    // shown to other users: https only
     image: httpsUrlSchema.optional(),
   }),
 });

@@ -4,8 +4,14 @@
 // list it; in vitest.int.config.ts it runs after the API's test setup,
 // before any test's hooks.
 import { installJsdomShims } from "@fitzzero/quickdraw-core/testing/client";
+import { configure } from "@testing-library/react";
 
 installJsdomShims();
+
+// Testing Library waits one second for something to appear. The first test of a file
+// also loads its page, and in vitest.int.config.ts a server and a database, and on a
+// busy machine that wasn't always enough.
+configure({ asyncUtilTimeout: 5_000 });
 
 // Node 25 and later have a localStorage and sessionStorage of their own,
 // undefined without --localstorage-file, and vitest's jsdom environment

@@ -76,12 +76,12 @@ describe("ErrorBoundary", () => {
         </AppRoot>,
       );
     };
-    goTo("/scores");
+    goTo("/chats");
     expect(screen.getByText("Something went wrong")).toBeTruthy();
 
     failing.now = false;
     // the same page drawn again is no way out, another one is
-    goTo("/scores");
+    goTo("/chats");
     expect(screen.getByText("Something went wrong")).toBeTruthy();
     goTo("/profile");
     expect(screen.getByText("The page")).toBeTruthy();

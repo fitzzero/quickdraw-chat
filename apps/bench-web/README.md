@@ -45,7 +45,7 @@ ground-truth record.
 ## `bench:play`: a deployed instance
 
 ```bash
-bun run bench:play -- --url https://quickdraw-dev.techtree.gg/game --seconds 60
+bun run bench:play -- --url https://dev.example.com/game --seconds 60
 ```
 
 `probe-live.ts` opens the page in a headed Chromium, signs in as a guest

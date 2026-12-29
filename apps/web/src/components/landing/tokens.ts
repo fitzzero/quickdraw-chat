@@ -66,7 +66,7 @@ const BASH_RULES: TokenRule[] = [
   { kind: "string", pattern: String.raw`"(?:[^"\\]|\\.)*"|'[^']*'` },
   {
     kind: "keyword",
-    pattern: String.raw`(?:^|\n)\s*(?:\.\/[\w./-]+|git|cd|bun|node|docker-compose)\b`,
+    pattern: String.raw`(?:^|\n)\s*(?:\.\/[\w./-]+|git|cd|bun|node|docker)\b`,
   },
   { kind: "type", pattern: String.raw`--[\w-]+|<[\w-]+>|\[[\w@ -]+\]` },
 ];

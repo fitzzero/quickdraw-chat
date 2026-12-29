@@ -18,8 +18,6 @@ import { BoardPage } from "../utils/board-page.js";
 import { Line } from "../utils/line.js";
 import { withoutTable } from "../utils/table-away.js";
 
-vi.setConfig({ testTimeout: 20_000 });
-
 const SECOND = 1_000;
 const QUIET = { quiet: 60 * SECOND };
 const HOARD: Change = {

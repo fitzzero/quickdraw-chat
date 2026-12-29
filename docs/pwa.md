@@ -1,6 +1,6 @@
 # PWA & Web Push
 
-The template ships as an installable PWA with optional Web Push
+The web app is an installable PWA with optional Web Push
 notifications. Everything works with push disabled; setting the VAPID keys
 turns the notification features on.
 
@@ -85,11 +85,10 @@ isUserOnline })`, which the server calls at start-up), which is how the
 
 ## Fork notes
 
-- Brand strings in `site.webmanifest` / `lib/site.ts` are rewritten by
-  `init-fork.sh` like the rest of the app.
+- The name that people see on a home screen and in a search is in
+  `site.webmanifest` and `lib/site.ts`.
 - Generate a **fresh** VAPID keypair per deployment — never reuse another
   deploy's keys.
   <!-- ── quickdraw-game:start ── -->
-- All PWA and push files survive `./scripts/init-fork.sh --without-game`
-  untouched.
+- `scripts/strip-game.mjs` leaves all PWA and push files as they are.
   <!-- ── quickdraw-game:end ── -->

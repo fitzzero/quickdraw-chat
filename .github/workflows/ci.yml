@@ -400,12 +400,16 @@ jobs:
       - name: Test bench
         if: matrix.shard == 2
         run: cd packages/bench && bun run test
-      # The game's code in the shared package (the sim, its loop, the packed
-      # snapshot codec)
+      # ── quickdraw-game:end ──
+
+      # The contracts as browsers get them, without their schemas
+      # ── quickdraw-game:start ──
+      # And the game's code in there (the sim, its loop, the packed snapshot
+      # codec)
+      # ── quickdraw-game:end ──
       - name: Test shared
         if: matrix.shard == 2
         run: cd packages/shared && bun run test
-      # ── quickdraw-game:end ──
 
   # The web apps in a real browser, page by page, as people use them
   # (apps/browser-tests): every worker has a server and a database of its own,

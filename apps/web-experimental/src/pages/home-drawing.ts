@@ -1,5 +1,4 @@
 import {
-  box,
   button,
   column,
   drawing,
@@ -44,14 +43,15 @@ export default drawing({
           Over: text("What you get").example,
           Promise: title("Everything wired, nothing hidden").example,
           Shelf: row.many({
-            Feature: button.column.many.rest({
-              Sign: text("⚡").example,
-              "Feature title": text("Typed realtime services").example,
-              Short: text("Methods, live rows and live lists over Socket.IO").example,
-              "View the code": text("View the code").example.at("bottom"),
+            // The last cards are as wide as all others: whatever is left of their row is in the same list
+            Place: column.many.rest({
+              Feature: button.column.rest.onlyIn("taken")({
+                Sign: text("⚡").example,
+                "Feature title": text("Typed realtime services").example,
+                Short: text("Methods, live rows and live lists over Socket.IO").example,
+                "View the code": text("View the code").example.at("bottom"),
+              }),
             }),
-            // So that the last cards aren't wider than all others
-            Gap: box.many.rest,
           }),
         }),
         "Quick start": column.wide(800).at("top middle")({
@@ -60,11 +60,13 @@ export default drawing({
           Terminal: row.scrolls({
             All: column({
               Command: row.many({ Prompt: text("$"), Types: text("bun run dev").example }),
+              // ── quickdraw-template:start ──
               Then: text("# then make it yours — one script renames everything:").example,
               Fork: row({
                 "Another prompt": text("$"),
                 "Fork command": text("./scripts/init-fork.sh my-app --scope @my").example,
               }),
+              // ── quickdraw-template:end ──
             }),
           }),
           Links: row.at("top middle")({

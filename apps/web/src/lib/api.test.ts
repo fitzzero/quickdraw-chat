@@ -6,7 +6,7 @@ import { previewApiUrl } from "./preview";
 
 const POD = "abc1def2ghi3jkl4mno5pqr6s";
 const LOCAL = "http://localhost:4000";
-/** The API's, which a fork may have changed (init-fork.sh). */
+/** The API's, which is another one in an app that was given its own. */
 const { port: PORT } = new URL(LOCAL);
 
 describe("previewApiUrl", () => {
@@ -19,9 +19,9 @@ describe("previewApiUrl", () => {
     );
   });
 
-  it("takes 4000 for an address without a port", () => {
+  it("takes the API's usual port for an address without one", () => {
     expect(previewApiUrl("https://api.example.com", `3000-${POD}-preview.example.net`)).toBe(
-      `https://4000-${POD}-preview.example.net`,
+      `https://${PORT}-${POD}-preview.example.net`,
     );
   });
 

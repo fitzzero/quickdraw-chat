@@ -31,6 +31,10 @@ error codes) and the testing helpers (`createTestApp`, `describeAccessMatrix`,
   `apps/api/src/__tests__/services/*.int.test.ts` (CI shards them by file,
   discovered at run time); the web's is `apps/web/src/__tests__/*.int.test.tsx`.
 - `bun run test` runs both. Always through `bun run`, never bare `bun test`.
+- A test has a minute, in the configs, and what a page has to show has 5 seconds
+  (`dom-setup.ts`). Both are only there to end what hangs: `bun run test` runs all
+  lanes at once, and then a test can take several times as long as by itself. On a
+  small computer, `bun run test --concurrency=1` runs one after the other.
 - **Browser** (`apps/browser-tests/tests/*.spec.ts`): every page in a real
   Chromium (`bun run test:browser`, below).
 
@@ -158,7 +162,7 @@ builds the web app into `.next-browser` first. Its Chromium comes with
 - **A test finds things by role, name and text,** because the same tests run
   against every web app; lint refuses the rest. When a name is there twice, look
   inside `main(page)`: a phone's closed drawer keeps its words in the page. No
-  brand names, which `init-fork.sh` changes.
+  brand names: another app has another one.
 - **It says which pages it needs** (`describePage`), and `apps.ts` says which
   pages each app has. The tests of a page that isn't in the list are left out as
   "not built".

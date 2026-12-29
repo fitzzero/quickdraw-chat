@@ -80,7 +80,7 @@ describe("scripts/load-env.sh", () => {
       PATH: `${bin}:${process.env.PATH ?? "/usr/bin:/bin"}`,
       CODESPACES: "true",
       CODESPACE_NAME: "fork-dev",
-      // ports of its own: init-fork.sh changes the script's default
+      // ports of its own, whatever the script's default is in this app
       BACKEND_PORT: "5001",
       FRONTEND_PORT: "5002",
     };
