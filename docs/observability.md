@@ -77,7 +77,7 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 bun run dev
 ```
 
 Use the app, wait 5 seconds, and open <http://localhost:16686>. The service is
-`quickdraw-chat-api`. A call is one line, and its queries are the
+`quickdraw-starter-api`. A call is one line, and its queries are the
 `prisma:client:db_query` lines inside it, each with its SQL.
 
 - **From a log line to its trace:** a call's line has `trace_id` and
