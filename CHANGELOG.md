@@ -1,5 +1,24 @@
 # Changelog
 
+## The browser tests are only red for a reason, and leave no server behind (2026-12-29)
+
+No migration. A fork takes over `apps/browser-tests`, the script `test:browser` in the root's
+`package.json`, the entries in `knip.json`, and the jobs `browser-shards` and `browser-tests` in `ci.yml`.
+
+### Changed
+
+- **CI runs them on two machines,** the desk on one and the phone on the other. The check is still called
+  `browser-tests`, and stands for both. A failed half keeps what it saw as `browser-tests-1` or `-2`.
+
+### Fixed
+
+- **A run that is killed ends all that it has started,** within a few seconds: the build, the workers with
+  their browsers, and the web server. Before, the server went on until somebody noticed.
+- **On a slow computer, a test no longer holds back or refuses files that the page before it still needs,**
+  and starting a worker's server and database has a time of its own.
+- **The pictures before and after a page's script are the same with any font.** Where a button began between
+  two pixels, its edge could be on either of them.
+
 ## The quickdraw-ui app is what one gets, and the standard app is one press away (2026-12-29)
 
 No migration. It's for an app that has both web apps. One that only has the standard one takes

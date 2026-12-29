@@ -35,21 +35,18 @@ export default defineConfig<ProjectOptions>({
     // stored as QD_WEB_PORT, for the workers
     wait: { stdout: /localhost:(?<qd_web_port>\d+)/ },
   },
-  projects: [
-    ...APPS.flatMap((app) =>
-      SCREENS.map(({ name, ...screen }) => ({
-        name: `${app.name} ${name}`,
-        use: { ...screen, app },
-      })),
-    ),
+  // First all of the desk, and then all of the phone: both have as many tests, so they're the
+  // halves for two machines in CI (`--shard`)
+  projects: SCREENS.flatMap(({ name, ...screen }) => [
+    ...APPS.map((app) => ({ name: `${app.name} ${name}`, use: { ...screen, app } })),
     // ── quickdraw-experimental:start ──
     // Its pages in their other look, where the same has to be true
-    ...SCREENS.map(({ name, ...screen }) => ({
+    {
       name: `${QUICKDRAW_UI.name} ${name}, glass`,
       testMatch:
         /(?:account|chats?|details|first|frame|landing|mine|pages|profile|sign-in)(?:-here)?\.spec\.ts$/u,
       use: { ...screen, app: QUICKDRAW_UI, look: "quickdraw" as const },
-    })),
+    },
     // ── quickdraw-experimental:end ──
-  ],
+  ]),
 });
