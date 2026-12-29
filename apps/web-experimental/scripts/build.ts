@@ -83,9 +83,19 @@ const untilItsWhole = (html: string): string =>
     .replace(/<script type="module"|<link rel="stylesheet"/g, `$& onerror="comeAgain()"`);
 
 /**
- * A page asks for its script and style as they are now: `app.js?v=<time>`. The
+ * Which build of the web server these files belong to. `bun run dev` has none, and neither has whoever
+ * runs this script before the first one.
+ */
+function serversBuild(): string {
+  const file = `../web/${setting("NEXT_DIST_DIR") ?? ".next"}/BUILD_ID`;
+  return !watching && existsSync(file) ? `${readFileSync(file, "utf8")}.` : "";
+}
+/**
+ * A page asks for its script and style as they are now: `app.js?v=<build>.<time>`. The
  * files keep their names, and a CDN may let a browser hold on to one for minutes
- * after a deploy, whatever its header says. What several scripts share is in
+ * after a deploy, whatever its header says. The web server lets a browser keep those of
+ * its own build for a year (its next.config.mjs), and the time makes another address of
+ * whatever is bundled once more for the same one. What several scripts share is in
  * `chunks`, where a file with something else in it has another name.
  */
 const pages: Plugin = {
@@ -95,7 +105,7 @@ const pages: Plugin = {
       const html = readFileSync(path, "utf8")
         // Nobody who gets the page reads what stands there about it
         .replace(/\n *<!--.*?-->/gsu, "")
-        .replace(/\.(?:css|js)(?=")/g, `$&?v=${Date.now()}`);
+        .replace(/\.(?:css|js)(?=")/g, `$&?v=${serversBuild()}${Date.now()}`);
       return { contents: untilItsWhole(html), loader: "copy" };
     });
   },

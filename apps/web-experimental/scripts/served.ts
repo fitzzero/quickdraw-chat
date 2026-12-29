@@ -5,7 +5,8 @@
 // that one has a page.
 //
 // CI asks the web image with it. The pages share files, and nothing would fail for want of
-// one of them before somebody opens a page.
+// one of them before somebody opens a page. And a browser keeps those files for a year, so
+// it must never get a wrong one.
 import { argv } from "node:process";
 import { gzipSync } from "node:zlib";
 import { CHOICE, DOCUMENTS, FILES, PAGES, isOurs } from "../src/ours.ts";
@@ -41,8 +42,15 @@ async function ask(address: string, type: string, init: RequestInit = {}): Promi
   }
   return response;
 }
-const load = async (address: string, type: string): Promise<string> =>
-  (await ask(address, type)).text();
+const cacheOf = ({ headers }: Response): string => headers.get("cache-control") ?? "";
+/** Loads a file that has its version in its address. A browser keeps it, and asks for it no more. */
+async function load(address: string, type: string): Promise<string> {
+  const answer = await ask(address, type);
+  if (cacheOf(answer) !== "public, max-age=31536000, immutable") {
+    throw new Error(`${address} has to be kept for a year, and it says "${cacheOf(answer)}"`);
+  }
+  return answer.text();
+}
 
 /** Loads a script and all that it imports, each of them once. */
 async function follow(address: string, scripts: Map<string, string>): Promise<void> {
@@ -55,10 +63,8 @@ async function follow(address: string, scripts: Map<string, string>): Promise<vo
 }
 
 /** Two apps are there. Whoever wants the one may not get the other one out of a cache. */
-function isNotKept(address: string, { headers }: Response): void {
-  const [cache = "", vary = ""] = [headers.get("cache-control"), headers.get("vary")].map(
-    (words) => words ?? "",
-  );
+function isNotKept(address: string, answer: Response): void {
+  const [cache, vary] = [cacheOf(answer), answer.headers.get("vary") ?? ""];
   const asksAgain = cache === "private, no-cache" && /\bcookie\b/iu.test(vary);
   if (!asksAgain && cache !== "private, no-store") {
     throw new Error(`${address} can come out of a cache: "${cache}", and Vary is "${vary}"`);
@@ -77,10 +83,24 @@ async function isStandard(
   return answer;
 }
 
-// A page in its place would be a script that doesn't run, and the browser would keep it
-const missing = `${web}${FILES}/chunks/none.js`;
-const { status } = await fetch(missing);
-if (status !== 404) throw new Error(`${missing} isn't there, and it answers ${status}`);
+// Whatever isn't there is a 404, and nobody keeps that: during a deploy, a new page can ask an old server.
+// A page in its place would be a script that doesn't run
+const home = await (await ask(`${web}/`, "html")).text();
+const [, version = "none"] = /pages\.js\?v=([\d.]+)/.exec(home) ?? [];
+for (const missing of ["chunks/none.js", `none.js?v=${version}`]) {
+  const address = `${web}${FILES}/${missing}`;
+  const answer = await fetch(address);
+  if (answer.status !== 404 || !cacheOf(answer).includes("no-store")) {
+    const says = `${answer.status}, "${cacheOf(answer)}"`;
+    throw new Error(`${address} isn't there, and it answers ${says}`);
+  }
+}
+// And that server has a file of the same name, which isn't the one that the page means
+const another = `${web}${FILES}/pages.js?v=1.1`;
+const kept = cacheOf(await ask(another, "javascript"));
+if (kept !== "public, max-age=0") {
+  throw new Error(`${another} is of another build, and a browser can keep it: "${kept}"`);
+}
 
 // For as long as the server compares an address with its patterns, nobody else gets an answer
 const long = `${web}${"/a".repeat(30)}.`;
@@ -114,7 +134,7 @@ for (const { path, script, file } of SERVED) {
     if (weight > 20)
       throw new Error(`${address} weighs ${weight.toFixed(1)} KB, and 20 is the most`);
     // For whoever has chosen the other look
-    await load(`${web}${FILES}/first/${file}.glass.0.css`, "css");
+    await load(`${web}${FILES}/first/${file}.glass.0.css?v=${version}`, "css");
     isNotKept(address, answer);
     const chosen = await isStandard(address, { cookie: `${CHOICE.name}=${CHOICE.value}` });
     isNotKept(address, chosen);

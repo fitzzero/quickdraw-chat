@@ -108,6 +108,30 @@ const sourceOf = (address) => address.replace(/\[(\w+)\]/g, ":$1([^./]+)");
  */
 const hasPage = (address) => existsSync(path.join(appRoot, "src/app", address, "page.tsx"));
 
+/**
+ * The number of this build. The other app's files have it in their addresses
+ * (its scripts/build.ts), and so this server knows which ones are its own.
+ */
+const BUILD = String(Date.now());
+/**
+ * What a browser keeps for a year without asking again, because it can never be
+ * anything else: a file whose name comes from what is in it, and one with this
+ * very build in its address. During a deploy, a new page can ask a server that
+ * still has the old files. That one would answer `pages.js?v=<new>` with its own
+ * `pages.js`, and a browser would have the wrong script for a year. What isn't
+ * there at all is a 404, and Next.js lets nobody keep that.
+ */
+const KEPT = [
+  { source: `${FILES}/chunks/:name([^/]+\\.js)` },
+  {
+    source: `${FILES}/:name(.+\\.(?:css|js))`,
+    has: [{ type: "query", key: "v", value: `${BUILD}\\.\\d+` }],
+  },
+].map((files) => ({
+  ...files,
+  headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+}));
+
 /** Whoever has chosen this app. Everybody else gets the other one. */
 const isChosen = { type: "cookie", key: CHOICE.name, value: CHOICE.value };
 /**
@@ -159,6 +183,7 @@ const nextConfig = {
   // not hold. `bun run typecheck` checks them with tsconfig.json.
   typescript: { tsconfigPath: "tsconfig.build.json" },
   // ── quickdraw-experimental:start ──
+  generateBuildId: () => BUILD,
   // Two apps have the same addresses. The one that quickdraw-ui draws
   // (apps/web-experimental) is plain files in public/_ui, and everybody gets
   // it who hasn't chosen this one. Its src/ours.ts says which addresses it has.
@@ -216,6 +241,7 @@ const nextConfig = {
         headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }],
       },
       // ── quickdraw-experimental:start ──
+      ...KEPT,
       ...Object.keys(PAGES).filter(hasPage).flatMap(keptAt),
       // ── quickdraw-experimental:end ──
       { source: "/:path*", headers: securityHeaders },

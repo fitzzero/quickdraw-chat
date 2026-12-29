@@ -13,6 +13,7 @@ paths:
   - "apps/browser-tests/tests/board.spec.ts"
   - "apps/browser-tests/tests/pages.spec.ts"
   - "apps/browser-tests/tests/looks.spec.ts"
+  - "apps/browser-tests/tests/files-here.spec.ts"
   - "apps/browser-tests/tests/first-here.spec.ts"
   - "apps/browser-tests/tests/lab.spec.ts"
   - "apps/browser-tests/tests/mine-here.spec.ts"
@@ -60,6 +61,13 @@ the time when it was an experiment.
   address that the API knows, and there one gets the app that one has chosen.
 - **What the browser keeps goes through `src/storage.ts`.** Some browsers keep nothing for
   some pages, and throw when they're only asked.
+- **What has its version in its address stays in the browser for a year** (`KEPT` in
+  `apps/web/next.config.mjs`), so a second visit asks for none of it: the scripts in `chunks`, whose
+  names come from what is in them, and each file with this build behind `?v=`. The server gives that
+  year to its own build alone. During a deploy, a new page can ask an old server for
+  `pages.js?v=<new>`, and that one has another file of this name. What isn't there is a 404, and nobody
+  keeps that. `scripts/served.ts` looks at all of it on the finished image, and `files-here.spec.ts` at
+  what a browser makes of it.
 - **A page that is opened during a deploy gets well by itself.** Without its scripts nothing
   on it would run. So it asks for itself every two seconds, stays as it is until the web server
   answers, asks for its files past the browser's cache, and then loads again

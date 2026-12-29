@@ -149,7 +149,7 @@ export async function writePages(made: Made): Promise<void> {
   const { out } = made;
   const read = (file: string): string => readFileSync(`${out}/${file}`, "utf8");
   const [usual, css] = [read("pages.html"), read("pages.css")];
-  const version = /pages\.js\?(v=\d+)/.exec(usual)?.[1] ?? "";
+  const version = /pages\.js\?(v=[\d.]+)/.exec(usual)?.[1] ?? "";
   mkdirSync(`${out}/first`, { recursive: true });
   for (const page of await writtenPages(made)) {
     const sources = ["src/pages/pages-page.ts", `src/pages/${page.file}-screen.ts`];
