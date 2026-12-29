@@ -100,7 +100,7 @@ preview have it at the same address, and hear of changes, too.
   change in `scripts/`.
 - **A script is called by what is in it** (`scripts/named.ts`), so the old code and the new one share whatever hasn't
   changed, such as the frame and the line to the server. Whoever takes a change back gets the first file again, as it
-  was left. So no code may change what a file exports.
+  was left. So no code may write into what a file exports.
 - **A finished build has nothing of this.** The build writes `WATCHING` into the code, and whoever uses `src/dev`
   asks for that first. `scripts/served.ts` looks for its names (`DEV` in `src/ours.ts`) in all that a server sends.
   And `develop-here.spec.ts` changes a copy of the app, never the repository.
