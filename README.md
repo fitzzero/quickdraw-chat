@@ -102,25 +102,31 @@ Both scope shapes are in here, end to end:
 
 ## Quick Start
 
+You need [Docker](https://docs.docker.com/get-started/get-docker/), [Bun](https://bun.sh)
+1.3 or newer and [Node.js](https://nodejs.org) 24 or newer. The web app runs at
+http://localhost:3000, the API at http://localhost:4000, and PostgreSQL at port 5432.
+
 ```bash
-# Start postgres (or point DATABASE_URL elsewhere via .env.local)
-docker compose up -d
+git clone https://github.com/fitzzero/quickdraw-chat && cd quickdraw-chat
 
-# Install dependencies
+# PostgreSQL. To use one of your own, put its address into .env.local instead:
+# DATABASE_URL=postgresql://user:password@localhost:5432/quickdraw_chat
+docker compose up -d --wait
+
 bun install
-
-# Generate Prisma client, apply migrations, seed demo users
-bun run db:generate
-bun run db:migrate
-bun run db:seed
-
-# Start development (env loads via scripts/load-env.sh — no .env setup needed)
-bun run dev
+bun run db:migrate  # makes the tables
+bun run db:seed     # three demo users, and a chat of theirs
+bun run dev         # the first time, it takes up to a minute
 ```
 
-Open http://localhost:3000 → **Continue as demo user** → pick a seeded account
-(admin@demo.local / moderator@demo.local / user@demo.local). No OAuth
-credentials required in development.
+1. Open http://localhost:3000, and press **Sign In**, then **Continue as demo user**.
+   Pick one of the three: admin@demo.local may do everything, also at
+   http://localhost:3000/admin. It needs no OAuth credentials.
+2. Open **Chats**, then **Welcome 👋**, and write something.
+3. In a private window, sign in as another one of the three. What one of them
+   writes, the other one sees at once.
+
+Ctrl+C stops the app. `docker compose down` stops the database, and keeps what's in it.
 
 ## Using as Template
 

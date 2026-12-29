@@ -213,18 +213,19 @@ await expectBudget(() => openMyChats(member), { name: "open myChats with 30 chat
   // ── quickdraw-template:start ──
   featFork: {
     path: "scripts/init-fork.sh",
-    lines: [4, 17],
+    lines: [4, 14],
     language: "bash",
-    code: `# One-shot template initializer. Run once after forking/cloning:
+    code: `# One-shot template initializer. Run once in a new app, right after cloning the
+# template or after GitHub's "Use this template":
 #
 #   ./scripts/init-fork.sh <app-name> [backend-port] [--scope @yourscope] [--without-game]
 #   ./scripts/init-fork.sh acme-books 4010
 #   ./scripts/init-fork.sh acme-books --without-game   # non-game fork
 #
 # Rewrites the app identity (database names, titles, deploy service name,
-# devcontainer, MCP server name), optionally the backend port and the
-# @project/* package scope, refreshes the lockfile, formats, then deletes
-# itself. --without-game removes the entire game foundation first.
+# devcontainer, MCP server name, its repository), optionally the backend port
+# and the @project/* package scope, leaves out what is only the template's own,
+# refreshes the lockfile, formats, then deletes itself.
 # Framework references (quickdraw-core, QuickdrawProvider, ...) are untouched.`,
   },
   // ── quickdraw-template:end ──

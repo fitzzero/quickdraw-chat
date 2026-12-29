@@ -65,6 +65,9 @@ the time when it was an experiment.
   answers, asks for its files past the browser's cache, and then loads again
   (`scripts/build.ts`). And a server that takes a connection and says nothing is asked again
   after eight seconds (`src/app.ts`).
+- **So does one that is opened before the first build of `bun run dev` is there.** Next.js is ready
+  a few seconds earlier. Until then, each page says "One moment…" and looks again
+  (`comeSoon` in `scripts/build.ts`).
 
 ## Two apps at the same addresses
 

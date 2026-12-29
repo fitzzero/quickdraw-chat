@@ -18,7 +18,7 @@ export const STACK_CHIPS = [
 /** From nothing to a running app. */
 export const CLONE_COMMANDS = [
   `git clone ${GITHUB_URL} my-app`,
-  "cd my-app && docker compose up -d",
+  "cd my-app && docker compose up -d --wait",
   "bun install && bun run db:migrate && bun run db:seed",
   "bun run dev",
 ];

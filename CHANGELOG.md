@@ -2,7 +2,8 @@
 
 ## A new app works at once, and CI tries it (2026-12-29)
 
-No migration. It's about new apps, so one that was made before needs none of it. If its
+No migration. Most of it is about new apps. One that was made before and has the quickdraw-ui app takes over
+`apps/web-experimental/scripts/build.ts` and `src/pages/home-*.ts`, for the last two points below. If its
 `.github/workflows/conveyor-prebake.yml` and `.devcontainer/conveyor/docker-compose.yml` name another
 repository than its own, it can delete both.
 
@@ -30,7 +31,12 @@ repository than its own, it can delete both.
   which is gone by then.
 - **The two files that Conveyor wrote for the template's repository stay out of a new app.** Conveyor
   writes them for the one that is connected to it.
-- **`docker compose` in the place of `docker-compose`,** which new installations of Docker don't have.
+- **The README's Quick Start says what one had to guess:** which tools it takes, where to press, and where
+  the chat is. Somebody who knew nothing of the app had followed the old one.
+- **`docker compose` in the place of `docker-compose`,** which new installations of Docker don't have. And
+  it waits until the database answers.
+- **Prisma no longer tells you to run `npm` for its next version** (`PRISMA_HIDE_UPDATE_MESSAGE` in
+  `.env.infra`). Upgrades come as pull requests.
 
 ### Fixed
 
@@ -39,6 +45,10 @@ repository than its own, it can delete both.
 - **The API's tests of two servers that draw on one board have a minute,** and no longer five seconds. On
   a machine that has more to do, that wasn't enough.
 - **CI also tests the shared package in an app without the game.**
+- **Right after `bun run dev` says "Ready", the page is there.** For a few seconds it was "Not Found", on
+  every start. Now it says "One moment…", and becomes the page by itself.
+- **On the home page, the last cards are as wide as all others,** also in a row that isn't full, as a new
+  app has one. They were narrower there, beside a wide gray box.
 
 ## The quickdraw-ui app is what one gets, and the standard app is one press away (2026-12-29)
 
