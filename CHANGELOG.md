@@ -34,8 +34,9 @@ name. `DEPLOYMENT.md` has the steps ("A deploy while people draw").
 - **quickdraw-ui says how large a board gets, and how long a stroke may take.** The app has no limits of its own
   for that any more. The 500,000 letters of a board count its remarks as well now, which had 2 million. One
   that has more already stays as it is, and only gets no larger.
-- **An open board takes about 2 MB of the server's memory,** and a full one 10 to 30. That was up to 10 MB, and
-  many times that for large pages.
+- **An open board takes about 2 MB of the server's memory,** and a full one 10 to 30 or more. That was up to
+  10 MB, and many times that for large pages. Neither the memory nor the length of a board's row has a limit
+  yet.
 - **The first stroke after a rest asks the database once more,** because another server can have drawn on the
   board meanwhile.
 - **Each page loads about 10 KB more** (packed), and a board 23 KB more.

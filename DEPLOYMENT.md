@@ -542,13 +542,15 @@ What to know before people who don't know each other draw on boards (`/board`):
 - **In production, no agent comes to a board.** Keys for them are only for development and test sites
   (`BOARD_KEYS`, above).
 - **Open boards live in the API's memory,** each with its last 400 strokes, until nobody has been there for
-  ten minutes. How many can be open has no limit. One like this app's own pages takes about 2 MB with all
-  of these strokes. A full one takes 10 to 30, and none more than about 50. So watch the API's
-  memory, and give it more if many people draw at once (`--memory` in `deploy.yml`).
+  ten minutes. One like this app's own pages takes about 2 MB with all of these strokes. A full one takes
+  10 to 30, and can take more. How much one takes has no limit yet, and how many are open has none. So
+  watch the API's memory, and give it more if many people draw at once (`--memory` in `deploy.yml`).
 - **One API instance** (`--max-instances=1`), because one server puts the strokes of a board in order.
   During a deploy there are two for a while, and [boards know that](#a-deploy-while-people-draw).
-- **The row of a full board has about a million letters,** and 5 million at most. Its threads come on top.
-  Nothing deletes an old board by itself.
+- **A board has 500,000 letters at most, and a page 2,000 boxes.** A page shows 10,000 boxes at most, with all
+  that its parts repeat, and a board 100,000. The row of a full board has about a million letters and can
+  have more, because its length has no limit yet. Its threads come on top. Nothing deletes an old board by
+  itself.
 - **Names are on one line,** also those from Google, Discord and GitHub. That says nothing about who
   somebody is: people choose their own.
 

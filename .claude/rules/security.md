@@ -98,12 +98,13 @@ closed) is the linked `quickdraw-access.md`.
     at a board, because a name from a provider doesn't come through the contract.
   - _Limits:_ quickdraw-ui says how large a board gets: 2,000 boxes on a page, and 500,000 letters
     on the board with all its remarks. A page shows 10,000 boxes with all that its parts repeat, and a
-    board 100,000. One stroke has 500 changes and may take a second. One that takes another one back
-    has up to 5,000 changes, and no clock stops it. A stroke that makes a full board smaller is always
-    taken. The contract says how long a message is: 100,000 letters, or 1 MB for an undo.
+    board 100,000. One stroke has 500 changes and may take a second, in rare cases a little more. One
+    that takes another one back has up to 5,000 changes, and no clock stops it. A stroke that makes a
+    full board smaller is always taken. The contract says how long a message is: 100,000 letters, or
+    1 MB for an undo.
     200 open threads, with 500 words each; five agents of one person at a board. Whoever keeps
-    the server busy waits ten times as long as their last stroke took. How many boards are open
-    has no limit.
+    the server busy waits ten times as long as their last stroke took. How many boards are open has no
+    limit. Nor has, for now, how much memory one takes and how long its row is.
 - **The door of a board** (`services/board/doors.ts`): anybody who is signed in can knock
   at any address, five times a minute. They never hear whether there's a board, whether
   somebody is there, or that somebody has said no. After a no, nobody hears them there for
