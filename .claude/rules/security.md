@@ -22,7 +22,8 @@ closed) is the linked `quickdraw-access.md`.
 
 - **HTTP**: helmet on the API; one allowlist of web origins for CORS, the
   sign-in's `returnTo`, cookie-authenticated sockets, HTTP calls and REST
-  routes (`requireSession`: the cookie from another site's page answers 403) (`CLIENT_URL` and `EXTRA_ALLOWED_ORIGINS`, plus localhost under
+  routes (`requireSession`: the cookie from another site's page answers 403) (`CLIENT_URL` and `EXTRA_ALLOWED_ORIGINS`, plus localhost and
+  the previews of its own Conveyor pod (`CONVEYOR_WORKSPACE_ID`) under
   `NODE_ENV` development or test only, in `auth/config.ts`; no GitHub
   Codespace but one those name, since anyone can open one: `load-env.sh`
   makes a Codespace's own web app `CLIENT_URL`); an

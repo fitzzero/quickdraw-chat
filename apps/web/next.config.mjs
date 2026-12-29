@@ -96,6 +96,9 @@ const nextConfig = {
   // `vercel build` (bun symlink layout) and standalone tracing needs it.
   outputFileTracingRoot: workspaceRoot,
   turbopack: { root: workspaceRoot },
+  // Next's dev server refuses pages from other hosts. In a Conveyor pod the page is also
+  // opened through a preview, at a host that only Conveyor knows
+  ...((process.env.CONVEYOR_WORKSPACE_ID ?? "") === "" ? {} : { allowedDevOrigins: ["**.*.*"] }),
   // Next's own upgrade reminders, which `next dev` also writes into AGENTS.md:
   // upgrades come as pull requests here (docs/upgrades.md)
   experimental: { agentUpgrade: false },
