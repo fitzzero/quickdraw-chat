@@ -843,14 +843,15 @@ The threads of a board: all of them at first, one item each, and then every one 
 
 Who is at the door of a board right now, for whoever may let them in: a person, not an agent. Each item has all of them, the first one first.
 
-| Option   | Value                                                        |
-| -------- | ------------------------------------------------------------ |
-| Item     | `{ people: { id: string; name: string; isAgent?: true }[] }` |
-| Scope    | one feed per `id`                                            |
-| Seed     | computed by the service when a socket subscribes             |
-| Volatile | no                                                           |
-| Access   | `{ entry: "Admin" }`                                         |
-| Checked  | always                                                       |
+| Option          | Value                                                        |
+| --------------- | ------------------------------------------------------------ |
+| Item            | `{ people: { id: string; name: string; isAgent?: true }[] }` |
+| Scope           | one feed per `id`                                            |
+| Seed            | computed by the service when a socket subscribes             |
+| Volatile        | no                                                           |
+| Access          | `{ entry: "Admin" }`                                         |
+| Principal kinds | `user`: every other kind is refused                          |
+| Checked         | always                                                       |
 
 ## Channels
 

@@ -219,7 +219,7 @@ export function trustProxyFromEnv():
 const LOCALHOST_ORIGIN = /^http:\/\/localhost:\d+$/;
 
 /** The id of the Conveyor pod this runs in, under NODE_ENV development or test, else `undefined`. */
-export function developmentPod(): string | undefined {
+function developmentPod(): string | undefined {
   const pod = process.env.CONVEYOR_WORKSPACE_ID;
   return isDevelopmentEnv() && pod !== undefined && /^[a-z0-9]{20,}$/.test(pod) ? pod : undefined;
 }
