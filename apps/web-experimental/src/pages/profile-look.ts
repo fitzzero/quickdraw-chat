@@ -1,5 +1,5 @@
 // The boxes of the page about oneself, beside the frame: how large they are, and what for.
-import { inTheMiddle, lookOf, only, pageTitle, wrongWords } from "../looks/look";
+import { inTheMiddle, lookOf, only, pageTitle, small, wrongWords } from "../looks/look";
 import Drawing from "./profile-drawing";
 
 const gray = { round: 8, job: "gray" } as const;
@@ -30,6 +30,7 @@ export const look = lookOf(Drawing, "My profile", {
   // ── quickdraw-game:start ──
   "My profile.Page.Main.Mine.Others.In the game": soft,
   // ── quickdraw-game:end ──
+  "My profile.Page.Main.Mine.Slow": { pad: [10, 0], words: small, job: "soft" },
   "My profile.Page.Main.Mine.Failed": { pad: [32, 0], gap: 12 },
   "My profile.Page.Main.Mine.Failed.Couldn't load your profile": inTheMiddle,
   "My profile.Page.Main.Mine.Failed.Why": soft,

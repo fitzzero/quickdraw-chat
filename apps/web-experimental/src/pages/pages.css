@@ -27,3 +27,10 @@ body {
     sans-serif;
   text-align: center;
 }
+
+/* On paper, the page has the whole width: neither the menu nor a chat's members stand beside it. */
+@media print {
+  #page :has(main) > :not(main, header, :has(main)) {
+    display: none !important;
+  }
+}

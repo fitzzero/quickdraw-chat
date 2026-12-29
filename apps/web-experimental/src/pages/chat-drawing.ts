@@ -99,6 +99,9 @@ export default drawing({
                   "Gray theirs": box.wide(300).high(84).at("top left"),
                   "Gray mine": box.wide(220).high(84).at("top right"),
                   "Gray theirs too": box.wide(260).high(106).at("top left"),
+                  Slow: text("Warming up the server… (demo budget ☕)")
+                    .at("top middle")
+                    .onlyIn("slow"),
                 }),
                 "No messages yet": text("No messages yet. Start the conversation!")
                   .at("top middle")

@@ -13,6 +13,11 @@ import { WINDOWS, mediaOf } from "./windows";
 
 export interface Written {
   readonly file: string;
+  /**
+   * The screens whose code has to be there before anything happens on the page, by the names of their files:
+   * its own, and on a private one also what stands there for whoever isn't signed in (`SIGNED_OUT`).
+   */
+  readonly screens: readonly string[];
   readonly title: string;
   /** What a search engine reads, and whoever gets a link to it. */
   readonly about: readonly string[];
@@ -142,6 +147,7 @@ async function pageAt(address: string): Promise<Written> {
   const shows = pages.map((page) => page.shows).join("");
   return {
     ...{ file, title, windows: runs.map(({ media }) => media) },
+    screens: isPrivate ? [file, "nowhere"] : [file],
     // Nobody finds a page in a search that's only for whoever is signed in
     about: isPrivate ? [] : aboutOf(address),
     head: [

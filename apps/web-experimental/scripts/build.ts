@@ -1,6 +1,7 @@
 // Makes the app that quickdraw-ui draws: plain files in a folder of the standard app's
 // `public`, whose web server sends them (src/ours.ts). `--watch` makes them again after
 // every change, for `bun run dev`.
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -13,6 +14,7 @@ import {
 import { relative, resolve } from "node:path";
 import { type BuildOptions, type Plugin, build, context } from "esbuild";
 import messages from "../../web/src/messages/en.json" with { type: "json" };
+import { LOOKS } from "../src/looks/names.ts";
 import { DOCUMENTS, FILES, PAGES } from "../src/ours.ts";
 import { STANDARD } from "./standard.ts";
 import { writePages } from "./written.ts";
@@ -59,8 +61,9 @@ function whichUi(): { readonly linked: boolean; readonly name: string } {
  * During a deploy the web server is away for a moment, and just before that it doesn't know the new
  * files yet. A page that comes then lacks a script, so nothing on it would ever run. It stays as it
  * is until the server answers, and then it loads again. A reload any sooner would put an error page
- * in its place, for good. The browser may have kept a wrong answer for a file, so the page first
- * asks for all of them again, past the browser's cache.
+ * in its place, for good. A 404 is an answer, too: the page can be the one for an address that no page has.
+ * The browser may have kept a wrong answer for a file, so the page first asks for all of them again, past
+ * the browser's cache.
  */
 const comeAgain = `<script>
       let isWaiting = false;
@@ -71,7 +74,7 @@ const comeAgain = `<script>
           const signal = AbortSignal.timeout(8000);
           const answer = await fetch(address, { cache: "reload", signal });
           await answer.blob();
-          return answer.ok;
+          return answer.ok || answer.status === 404;
         };
         let isBack = false;
         while (!isBack) {
@@ -91,9 +94,19 @@ const untilItsWhole = (html: string): string =>
     .replace(/<script type="module"|<link rel="stylesheet"/g, `$& onerror="comeAgain()"`);
 
 /**
- * A page asks for its script and style as they are now: `app.js?v=<time>`. The
+ * Which build of the web server these files belong to. `bun run dev` has none, and neither has whoever
+ * runs this script before the first one.
+ */
+function serversBuild(): string {
+  const file = `../web/${setting("NEXT_DIST_DIR") ?? ".next"}/BUILD_ID`;
+  return !watching && existsSync(file) ? `${readFileSync(file, "utf8")}.` : "";
+}
+/**
+ * A page asks for its script and style as they are now: `app.js?v=<build>.<time>`. The
  * files keep their names, and a CDN may let a browser hold on to one for minutes
- * after a deploy, whatever its header says. What several scripts share is in
+ * after a deploy, whatever its header says. The web server lets a browser keep those of
+ * its own build for a year (its next.config.mjs), and the time makes another address of
+ * whatever is bundled once more for the same one. What several scripts share is in
  * `chunks`, where a file with something else in it has another name.
  */
 const pages: Plugin = {
@@ -103,7 +116,7 @@ const pages: Plugin = {
       const html = readFileSync(path, "utf8")
         // Nobody who gets the page reads what stands there about it
         .replace(/\n *<!--.*?-->/gsu, "")
-        .replace(/\.(?:css|js)(?=")/g, `$&?v=${Date.now()}`);
+        .replace(/\.(?:css|js)(?=")/g, `$&?v=${serversBuild()}${Date.now()}`);
       return { contents: untilItsWhole(html), loader: "copy" };
     });
   },
@@ -146,6 +159,18 @@ if (!watching && whichUi().linked) {
     "A build takes the pinned quickdraw-ui, but it's linked here: `bun install` first.",
   );
 }
+/** The letters that looks bring along. A browser never asks again for what is in `chunks`, so their names have to be right. */
+function lettersOfLooks(): { readonly in: string; readonly out: string }[] {
+  const all = Object.values(LOOKS).flatMap(({ letters = {} }) => Object.values(letters));
+  return all.map((file) => {
+    const source = file.replace("chunks/", "src/looks/");
+    const is = createHash("sha256").update(readFileSync(source)).digest("hex").slice(0, 8);
+    if (!file.endsWith(`-${is}.woff2`)) {
+      throw new Error(`There are other letters in ${source}. Its name has to end with ${is}`);
+    }
+    return { in: source, out: file.replace(".woff2", "") };
+  });
+}
 /** What the build writes into the code. */
 const define = {
   API_URL: JSON.stringify(api),
@@ -174,9 +199,7 @@ const options: BuildOptions = {
     { in: "src/lab/lab-page.ts", out: "lab" },
     // For the standard app's router, which asks for a page that isn't its own (its next.config.mjs)
     { in: "elsewhere.txt", out: "elsewhere" },
-    // The letters that a look brings along (src/looks/names.ts)
-    { in: "src/looks/book-large.woff2", out: "book-large" },
-    { in: "src/looks/book-small.woff2", out: "book-small" },
+    ...lettersOfLooks(),
   ],
   loader: { ".txt": "copy", ".woff2": "copy" },
   outdir: out,

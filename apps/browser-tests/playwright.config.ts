@@ -47,7 +47,7 @@ export default defineConfig<ProjectOptions>({
     {
       name: `${QUICKDRAW_UI.name} ${name}, glass`,
       testMatch:
-        /(?:account|chats?|details|first|frame|landing|mine|pages|profile|sign-in)(?:-here)?\.spec\.ts$/u,
+        /(?:account|chats?|details|files|first|frame|landing|mine|pages|profile|sign-in)(?:-here)?\.spec\.ts$/u,
       use: { ...screen, app: QUICKDRAW_UI, look: "quickdraw" as const },
     },
     // ── quickdraw-experimental:end ──

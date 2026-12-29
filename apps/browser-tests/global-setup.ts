@@ -24,6 +24,9 @@ function writtenElsewhere(start: number): string[] {
  */
 export default async function globalSetup(): Promise<() => void> {
   const start = Date.now();
+  // Where this names a PostgreSQL for the API's own tests, `setup` would prepare that one, and each worker
+  // would make the database in memory by itself, all of them in the same file
+  delete process.env.TEST_DATABASE_URL;
   await setup();
   // Both checks come after the last test: Next prints its address, which the
   // tests wait for, before it reads next.config.mjs

@@ -7,7 +7,7 @@ import type { Code, Stand } from "./addresses";
 import { LiveChat, type Talk } from "./chat";
 import Drawing from "./chat-drawing";
 import { look } from "./chat-look";
-import { type Does, type Own, own } from "./chat-own";
+import { type Does, type Own, canSend, own } from "./chat-own";
 import { type Beside, BesideChat } from "./details-screen";
 import { hasRoom, onDesk, onPhone } from "./frame-screen";
 
@@ -54,23 +54,72 @@ function pageOf(
   return fill(Drawing, "One chat phone", phone);
 }
 
+/**
+ * What somebody writes in the field, until it goes. Enter is never forgotten: when nothing can go yet, it
+ * goes as soon as it can, only once, and only what stands in the field by then.
+ */
+class Writing {
+  /** Whoever comes back finds what they had begun to write. */
+  public kept = "";
+  /** Somebody has pressed Enter, and it couldn't go yet. */
+  private isMeant = false;
+
+  constructor(
+    private readonly set: Setter<State>,
+    private readonly post: (words: string) => void,
+  ) {}
+
+  public readonly type = (draft: string): void => {
+    this.set(() => ({ draft }));
+    // Whoever empties the field takes it back
+    if (draft.trim() === "") this.isMeant = false;
+  };
+
+  public readonly send = (): void => {
+    let words = "";
+    this.set((now) => {
+      const [draft, isReady] = [now.draft.trim(), canSend(now)];
+      this.isMeant = !isReady && draft !== "";
+      words = isReady ? draft : "";
+      return isReady ? { draft: "" } : {};
+    });
+    if (words !== "") this.post(words);
+  };
+
+  /** Something has come in, and what is meant to go may have waited for just that. */
+  public take(change: Partial<State>): void {
+    this.set(() => change);
+    if (this.isMeant) this.send();
+  }
+
+  /** Somebody goes elsewhere, and what is meant to go doesn't wait for them. */
+  public leave(): void {
+    if (!this.isMeant) return;
+    this.post(this.kept.trim());
+    [this.kept, this.isMeant] = ["", false];
+  }
+}
+
 function chatScreen({ path, connection, frame, go }: Stand): Screen<State> {
   const id = path.split("/").at(-1) ?? "";
-  // Whoever comes back finds what they had begun to write, and what became of what they have done
-  let kept = "";
+  // Whoever comes back finds what became of what they have done
   let live: LiveChat | undefined;
   let isHere = false;
   const beside = new BesideChat({ id, connection, go }, async (title) => {
     await live?.rename(title);
   });
   let set: Setter<State> = () => undefined;
-  const does: Does = {
-    type: (draft) => {
-      set(() => ({ draft }));
+  const writing = new Writing(
+    (change) => {
+      set(change);
     },
-    send: (words) => {
+    (words) => {
       live?.outbox.send(words);
     },
+  );
+  const does: Does = {
+    type: writing.type,
+    send: writing.send,
     retry: (gone) => {
       live?.outbox.retry(gone);
     },
@@ -92,7 +141,7 @@ function chatScreen({ path, connection, frame, go }: Stand): Screen<State> {
     live ??= new LiveChat(connection, { id, me });
     // Its first word changes the frame, and that leads back to `hear`
     live.start((talk) => {
-      set(() => ({ talk }));
+      writing.take({ talk });
       const name = nameOf(talk);
       if (frame.now.chat !== name) frame.set({ chat: name });
     });
@@ -102,6 +151,7 @@ function chatScreen({ path, connection, frame, go }: Stand): Screen<State> {
   }
   function leave(): void {
     isHere = false;
+    if (live) writing.leave();
     live?.rest();
     beside.rest();
     frame.set({ chat: undefined });
@@ -114,13 +164,13 @@ function chatScreen({ path, connection, frame, go }: Stand): Screen<State> {
   }
 
   return {
-    start: () => ({ around: frame.now, talk: {}, draft: kept, beside: beside.now }),
+    start: () => ({ around: frame.now, talk: {}, draft: writing.kept, beside: beside.now }),
     follow: (setNow) => {
       set = setNow;
       const hear = (around: State["around"]): void => {
         if (around.me !== undefined && !isHere) begin(around.me);
         // Beginning can have told the frame what the chat is called
-        set(() => ({ around: frame.now }));
+        writing.take({ around: frame.now });
       };
       // Also when the same page begins once more, and has just taken the name away
       frame.set({ chat: null });
@@ -132,7 +182,7 @@ function chatScreen({ path, connection, frame, go }: Stand): Screen<State> {
       };
     },
     show: (now) => {
-      kept = now.draft;
+      writing.kept = now.draft;
       return pageOf(now, own(now, does), beside, frame);
     },
   };

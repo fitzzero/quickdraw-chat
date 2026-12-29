@@ -31,13 +31,20 @@ export interface Shown {
 }
 
 /**
- * Whoever is quicker than this script can have pressed a button by now. The HTML remembers which one was
- * the last (scripts/written.ts). The page hears of it now. What somebody has typed, quickdraw-ui tells it.
+ * Whoever is quicker than this script can have pressed a button by now, or Enter in a field. The HTML
+ * remembers the last button and that field (scripts/written.ts), and the page hears of both now. What
+ * somebody has typed, quickdraw-ui tells it.
  */
 function catchUp(page: HTMLElement): void {
   const pressed = page.querySelector<HTMLElement>("[data-early]");
   pressed?.removeAttribute("data-early");
   pressed?.click();
+  const field = page.querySelector("[data-entered]");
+  field?.removeAttribute("data-entered");
+  // Those words come right after this, and Enter belongs behind them
+  queueMicrotask(() => {
+    field?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
 }
 
 /** The style sheets of the first picture only know what one sees there (written.ts). */

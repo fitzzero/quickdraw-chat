@@ -55,8 +55,9 @@ function mine(now: State, set: Setter<State>, save: () => void) {
   const { who } = around;
   const me = typeof who === "string" ? undefined : who;
   const isKnown = newName === undefined ? "seen" : "editing";
+  const isThere = around.isSlow ? (["there", "slow"] as const) : "there";
   return {
-    Mine: who === "too old" || me?.error !== undefined ? "failed" : "there",
+    Mine: who === "too old" || me?.error !== undefined ? "failed" : isThere,
     Beside: me === undefined ? "loading" : isKnown,
     Face: { src: me?.face, letter: me?.name ?? "" },
     "My name": nameIn(now),

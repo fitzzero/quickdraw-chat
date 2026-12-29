@@ -5,7 +5,7 @@
 
 import type { Page } from "playwright/test";
 import type { LookName } from "../web-experimental/src/looks/names.js";
-import { addressOf, expect, test } from "./fixtures.js";
+import { expect, test } from "./fixtures.js";
 import { barsOf, drawnBy, isTaken, places } from "./pages-steps.js";
 
 /** What this device keeps before a page is opened. Without a look, it's the usual one. */
@@ -57,18 +57,6 @@ export const seenOn = (page: Page): Promise<unknown> =>
   // oxlint-disable-next-line project/by-role-and-name -- what comes and goes within a few frames
   page.evaluate(() => Reflect.get(globalThis, "seen") as unknown);
 
-/** Opens a page whose server says nothing, so it only knows what it brings along. */
-export async function openSilent(page: Page, path: string): Promise<void> {
-  // However long this takes on a busy computer, nothing says so (`SLOW` in src/pages/frame.ts)
-  await page.addInitScript(() => {
-    const later = globalThis.setTimeout.bind(globalThis);
-    const soon = (what: () => void, wait = 0) => (wait === 2500 ? 0 : later(what, wait));
-    Object.assign(globalThis, { setTimeout: soon });
-  });
-  await page.routeWebSocket(/\/socket\.io\//u, () => undefined);
-  await page.route(/\/auth\/providers/u, () => undefined);
-  await page.goto(addressOf(path), { waitUntil: "commit" });
-}
 /** What waits for `held` goes on when somebody says so. */
 export function gate(): { readonly held: Promise<void>; readonly letGo: () => void } {
   const line = { letGo: (): void => undefined };

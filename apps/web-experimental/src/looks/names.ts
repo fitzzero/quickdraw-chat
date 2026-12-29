@@ -11,7 +11,10 @@ interface Named {
   readonly other?: LookName;
   /** The color around the page, and of the bar that a phone's browser has. For the bones, their ink says that. */
   readonly around?: string;
-  /** The letters that it brings along: how it calls them, and the file (scripts/build.ts puts it there). */
+  /**
+   * The letters that it brings along: how it calls them, and their file, which scripts/build.ts puts there. A browser
+   * keeps it for a year, so its name says what is in it.
+   */
   readonly letters?: Readonly<Record<string, string>>;
 }
 /** In the order in which one chooses. */
@@ -22,7 +25,10 @@ export const LOOKS: Readonly<Record<LookName, Named>> = {
   day: { name: "Day", side: "day", other: "quickdraw", around: "#e4e8f8" },
   book: {
     ...{ name: "Book", side: "day", around: "#efdfc0" },
-    letters: { "Book large": "book-large.woff2", "Book small": "book-small.woff2" },
+    letters: {
+      "Book large": "chunks/book-large-5bf7e26b.woff2",
+      "Book small": "chunks/book-small-d9f16d3d.woff2",
+    },
   },
 };
 export const isLook = (name: string | null): name is LookName =>

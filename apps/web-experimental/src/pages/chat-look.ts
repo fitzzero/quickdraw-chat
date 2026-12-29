@@ -87,6 +87,7 @@ export const look = lookOf(
     "One chat.Page.Body.Main.Messages.Talk.Loading.Gray theirs": gray,
     "One chat.Page.Body.Main.Messages.Talk.Loading.Gray mine": gray,
     "One chat.Page.Body.Main.Messages.Talk.Loading.Gray theirs too": gray,
+    "One chat.Page.Body.Main.Messages.Talk.Loading.Slow": { words: small, job: "soft" },
     "One chat.Page.Body.Main.Messages.Talk.No messages yet": { pad: [32, 0], job: "soft" },
     "One chat.Page.Body.Main.Write": { pad: [12, LIGHT], gap: 8 },
     "One chat.Page.Body.Main.Write.Send": { circle: 24, job: "first" },
