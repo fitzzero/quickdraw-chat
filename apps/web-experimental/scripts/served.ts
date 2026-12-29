@@ -117,7 +117,7 @@ for (const missing of ["chunks/none.js", `none.js?v=${version}`]) {
 // And that server has a file of the same name, which isn't the one that the page means
 const another = `${web}${FILES}/pages.js?v=1.1`;
 const kept = cacheOf(await ask(another, "javascript"));
-if (kept !== "public, max-age=0") {
+if (!/^public, max-age=0(?:, must-revalidate)?$/u.test(kept)) {
   throw new Error(`${another} is of another build, and a browser can keep it: "${kept}"`);
 }
 

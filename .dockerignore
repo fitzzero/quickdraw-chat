@@ -4,6 +4,8 @@
 **/.next
 # the browser tests' build of the web app (NEXT_DIST_DIR=.next-browser)
 **/.next-*
+**/.open-next
+**/.wrangler
 **/.turbo
 **/coverage
 packages/db/prisma/generated
