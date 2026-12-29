@@ -2,12 +2,11 @@
 // has its tests in the API (board.int.test.ts), at the end of the same wire.
 import { createQuickdrawConnection } from "@fitzzero/quickdraw-core/client/core";
 import type { Start, Stroke } from "@fitzzero/quickdraw-ui/board";
-import { testDb, testPrisma } from "@project/db/testing";
+import { testPrisma } from "@project/db/testing";
 import type { PageHand } from "@project/shared/board-wire";
 import { afterAll, beforeAll, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { createTestUser } from "../../../api/src/__tests__/factories/user-factory";
 import { type ApiTestApp, startTestApp, user } from "../../../api/src/__tests__/utils/app";
-import { createBoards } from "../../../api/src/services/board/rooms";
 import { type Seen, openOne } from "./board";
 
 let app: ApiTestApp;
@@ -86,27 +85,6 @@ it("says why there's no board", async () => {
   await says(open(stranger), { is: "there", title: "Shop", canDraw: false, canShare: false });
   expect(page.heard).toEqual([]);
 });
-
-it("says that the server has no room for it yet, and is there as soon as it has", async () => {
-  onTestFinished(() => {
-    createBoards(testDb);
-  });
-  // room for one board, and nobody holds a place who has gone
-  createBoards(testDb, { room: 300_000, spare: 0 });
-  const other = await testPrisma.board.create({ data: { title: "Mine", ownerId: ben, acl: [] } });
-  const first = open(ben, other.id);
-  await says(first, { is: "there", title: "Mine", canDraw: true, canShare: true });
-  const page = open(ada);
-  await vi.waitFor(() => {
-    const last = page.all.at(-1);
-    expect(last?.is === "waiting" && last.why).toMatch(/^So many boards are open right now/u);
-  });
-  first.connection.close();
-  // by itself, although it asks less and less often
-  await vi.waitFor(() => {
-    expect(page.all.at(-1)).toEqual({ is: "there", title: "Shop", canDraw: true, canShare: true });
-  }, 12_000);
-}, 20_000);
 
 it("is there once all of the board has come, and follows its title and one's level", async () => {
   const page = open(ben);

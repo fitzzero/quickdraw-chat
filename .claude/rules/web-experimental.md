@@ -334,11 +334,9 @@ server is `boardService`.
   From then on it takes no stroke, so everything that was answered is stored.
 - **A board can always be emptied.** When it's full, only the drawing and what stands beside it
   count, and a stroke that makes it smaller is still taken (`isFull`). What the last strokes have
-  moved goes out of the row first, the oldest before the others (`fitting` in `size.ts`).
-- **All open boards together have so much memory** (`size.ts` counts, `space.ts` decides). When a
-  board's last strokes take too much, it begins anew, as after a restart: an agent can't take them
-  back any more, and a page can. When there's no room for one more board, `enter` answers
-  `RATE_LIMITED`. The page says why, and tries again by itself (`onWaits` in `BoardWire`).
+  moved goes out of the row first, the oldest before the others (`fitting` in `database.ts`).
+- **A stroke that comes again is known among the last 400,** also after a restart, since a row has
+  their ids (`drawn` in `open-board.ts`).
 - **Two servers can have a board open, during a deploy.** Whoever finds the row
   written by the other one takes it, and does its own strokes again on it
   (`again.ts`). What can't be done again is in the log.

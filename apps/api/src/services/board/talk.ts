@@ -177,12 +177,6 @@ export class Talk {
     return this.moved.size === 0 && !this.isStoring;
   }
 
-  /** About how many bytes the threads take in the server's memory. */
-  public get weight(): number {
-    const words = [...this.matters.values()].flatMap((matter) => matter.words);
-    return words.reduce((sum, { says }) => sum + 500 + 2 * says.length, 1_000 * this.matters.size);
-  }
-
   /** All threads, for whoever comes. */
   public threads(): Thread[] {
     return this.all().map(threadOf);

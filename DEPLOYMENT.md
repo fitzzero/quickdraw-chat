@@ -402,11 +402,10 @@ What to know before people who don't know each other draw on boards (`/board`):
   know needs no other rights than its board tools.
 - **In production, no agent comes to a board.** Keys for them are only for development and test sites
   (`BOARD_KEYS`, above).
-- **Open boards live in the API's memory.** They get a third of what Node takes for itself, and those of
-  one person a quarter of that. If Node takes half of the 512 MB in the deploy workflow, that's about 85 MB:
-  enough for 200 boards as large as this app that somebody looks at, or for six with 400 strokes just
-  drawn on each. After that, whoever wants to open one more waits until another one closes. For more, give
-  the API more memory (`--memory` in `deploy.yml`), and nothing else has to be set.
+- **Open boards live in the API's memory,** each with its last 400 strokes, until nobody has been there for
+  ten minutes. How many can be open has no limit. One like this app's own pages takes less than a megabyte,
+  and up to 10 once 400 strokes were drawn on it. Large pages take many times that. So watch the API's
+  memory, and give it more if many people draw at once (`--memory` in `deploy.yml`).
 - **One API instance** (`--max-instances=1`), because one server puts the strokes of a board in order.
 - **A board's row has 2.5 million letters at most,** and its threads come on top. Nothing deletes an old
   board by itself.

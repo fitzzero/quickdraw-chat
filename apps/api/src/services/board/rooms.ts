@@ -12,19 +12,12 @@ import { allowedOriginsFromEnv } from "../../auth/config.js";
 import { type AppPrincipal, qd } from "../../quickdraw.js";
 import { Doors, type DoorTimes } from "./doors.js";
 import { wordsIn } from "./matters.js";
-import { type Db, notEntered, OpenBoard, type Times } from "./open-board.js";
-import { memoryForBoards, Space } from "./space.js";
-
-interface Options extends Times, DoorTimes {
-  /** How much memory there is for open boards, in bytes. */
-  readonly room: number;
-}
+import { type Db, OpenBoard, readBoard, type Times } from "./open-board.js";
 
 const TIMES: Times & DoorTimes = {
   rest: 1_000,
   latest: 5_000,
   open: 10 * 60_000,
-  spare: 10_000,
   visit: 60_000,
   hears: 5_000,
   quiet: 2_500,
@@ -48,7 +41,6 @@ class Boards {
   public readonly doors: Doors;
   private readonly open = new Map<string, OpenBoard>();
   private readonly opening = new Map<string, Promise<OpenBoard>>();
-  private readonly space: Space;
   /** Until when somebody waits. */
   private readonly waiting = new Map<string, number>();
   private readonly sweep: ReturnType<typeof setInterval>;
@@ -56,9 +48,8 @@ class Boards {
 
   constructor(
     private readonly db: Db,
-    private readonly times: Options,
+    private readonly times: Times & DoorTimes,
   ) {
-    this.space = new Space(times.room, this.open);
     this.doors = new Doors(times, (id, people) => {
       knocks.push(id, { people });
     });
@@ -76,20 +67,14 @@ class Boards {
     return this.isClosed ? undefined : this.open.get(id);
   }
 
-  /** The board that this page has entered. A page that hasn't, or not on this server, does so now. */
-  public entered(id: string): OpenBoard {
-    return this.at(id) ?? notEntered();
-  }
-
-  /** The board as its row is now, for a page that comes, and the person whose page it is. */
-  public async load(id: string, by?: string): Promise<OpenBoard> {
+  /** The board as its row is now, for a page that comes. */
+  public async load(id: string): Promise<OpenBoard> {
     const board = this.open.get(id);
     if (board !== undefined) {
-      board.touch();
       await board.look();
       return board;
     }
-    const opening = this.opening.get(id) ?? this.read(id, by);
+    const opening = this.opening.get(id) ?? this.read(id);
     this.opening.set(id, opening);
     try {
       return await opening;
@@ -98,13 +83,13 @@ class Boards {
     }
   }
 
-  private read(id: string, by: string | undefined): Promise<OpenBoard> {
-    const isTooMuch = (bytes: number): boolean => this.space.isTooMuch(bytes);
-    return this.space.give(by, async () => {
-      const board = await OpenBoard.read(id, this.db, this.times, { by, isTooMuch });
-      if (board === undefined) throw new QuickdrawError("NOT_FOUND", "This board is gone");
-      return board;
-    });
+  private async read(id: string): Promise<OpenBoard> {
+    const start = await readBoard(this.db, id);
+    if (start === undefined) throw new QuickdrawError("NOT_FOUND", "This board is gone");
+    const board = new OpenBoard(id, this.db, this.times, start);
+    await board.talk.load();
+    this.open.set(id, board);
+    return board;
   }
 
   /** The last words of a thread. Each word is stored before anybody hears it, so the board needn't be open. */
@@ -158,7 +143,10 @@ class Boards {
     this.isClosed = true;
     clearInterval(this.sweep);
     const open = [...this.open.values()];
-    for (const board of open) board.stop();
+    for (const board of open) {
+      board.agents.stop();
+      board.talk.stop();
+    }
     await Promise.all(open.map((board) => board.store()));
   }
 }
@@ -170,8 +158,8 @@ let current: Boards | undefined;
  * and the service uses those that were made last. So a server that starts again
  * in the same process, as in the tests, finds its boards in the database only.
  */
-export function createBoards(db: Db, options: Partial<Options> = {}): Boards {
-  current = new Boards(db, { ...TIMES, room: memoryForBoards(), ...options });
+export function createBoards(db: Db, times: Partial<Times & DoorTimes> = {}): Boards {
+  current = new Boards(db, { ...TIMES, ...times });
   return current;
 }
 

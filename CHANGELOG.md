@@ -3,8 +3,7 @@
 ## What people write on a board is only something to read, and a board can always be emptied (2026-12-29)
 
 No migration. A fork with boards takes over `apps/api/src/services/board`, `apps/api/src/board-tools.ts`,
-`packages/shared/src` (`names.ts`, `board-wire.ts`, `contracts/user.ts` and `contracts/board.ts`) and
-`apps/web-experimental/src/board`. One without them takes `names.ts` and `contracts/user.ts`.
+`packages/shared/src` (`names.ts`, `index.ts` and `contracts/user.ts`). One without them takes only the last three.
 `DEPLOYMENT.md` says what to know before boards are there for everybody.
 
 ### Changed
@@ -16,13 +15,10 @@ No migration. A fork with boards takes over `apps/api/src/services/board`, `apps
   board is about the drawing. Names have a mark that only the server writes: `@"Ada" tells you in "Menu"`.
   Whoever reads these answers with a program of their own has to know the new form.
 - **A full board can get smaller again.** Only the drawing and what stands beside it count, and a stroke that
-  takes something away is always drawn.
-
-### Added
-
-- **Open boards have a limit,** for each person and for the server, by the memory that they take. When it's
-  reached, a board that nobody needs right now is written down and closed. If all of them are in use, the
-  page says why it has to wait, and opens the board by itself as soon as there's room.
+  takes something away is always drawn. Only when very much was just renamed or moved, renaming and moving
+  wait for a while.
+- **A stroke that a page sends again after a restart is drawn once,** also when others have drawn up to 400
+  strokes meanwhile.
 
 ## The quickdraw-ui app is what one gets, and the standard app is one press away (2026-12-29)
 

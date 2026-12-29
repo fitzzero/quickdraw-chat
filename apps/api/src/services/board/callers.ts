@@ -6,7 +6,7 @@ import { AGENT, boardContract } from "@project/shared";
 import { isStillWelcome } from "../../auth/board-keys.js";
 import type { AppPrincipal } from "../../quickdraw.js";
 import type { Agents, Visitor } from "./agents.js";
-import type { Db, OpenBoard } from "./open-board.js";
+import { type Db, notEntered, type OpenBoard } from "./open-board.js";
 import { boards } from "./rooms.js";
 import { ABOUT_BOARDS, calledBy } from "./whose.js";
 
@@ -28,13 +28,16 @@ export function boardAt(id: string): OpenBoard {
   throw new QuickdrawError("CONFLICT", "The server stops. It may be back in a moment");
 }
 
+/** The board that a page has entered. A page that hasn't, or not on this server, does so now. */
+export const pageBoard = (id: string): OpenBoard => boards().at(id) ?? notEntered();
+
 /** An agent comes to a board: who it is there, and what the board is called. */
 export async function comes(id: string, agent: string, { principal, access }: Call, db: Db) {
   const [user, { title }, canDraw] = await Promise.all([
     db.user.findUnique({ where: { id: principal.userId }, select: { name: true } }),
     db.board.findUniqueOrThrow({ where: { id }, select: { title: true } }),
     access.can(boardContract, id, "Moderate"),
-    boards().load(id, principal.userId),
+    boards().load(id),
   ]);
   // With its person in its name, nobody can take the one of somebody else's
   const name = `${AGENT}${principal.userId}:${agent}`;

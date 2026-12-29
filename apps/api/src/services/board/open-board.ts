@@ -14,19 +14,27 @@
  *   board also looks at its row whenever a page comes, since the page may come
  *   from the other server.
  * - **A board can always be emptied.** Only the drawing and what stands beside it count
- *   when it's full, and then a stroke that makes it smaller is still taken. Its last
- *   strokes are let go before they take too much of the server's memory (`size.ts`).
+ *   when it's full, and then a stroke that makes it smaller is still taken.
  */
 
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { type Hand, Room, type Sent, type Start, type Who } from "@fitzzero/quickdraw-ui/board";
+import { boardContract, boardStartSchema } from "@project/shared";
+import { qd } from "../../quickdraw.js";
 import { createServiceLogger, errorMeta } from "../../utils/logger.js";
 import { again } from "./again.js";
 import { Agents } from "./agents.js";
-import { type Db, newQueue, readBoard, writeBoard } from "./database.js";
+import {
+  type Db,
+  fitting,
+  lettersIn,
+  lettersOf,
+  MOST_LETTERS,
+  MOST_MOVED,
+  movedIn,
+  newQueue,
+} from "./database.js";
 import { Listeners, type Patience } from "./listeners.js";
-import { fitting, lettersIn, lettersOf, MOST_LETTERS, weightOf, weightsSince } from "./size.js";
-import { hands, strokes } from "./streams.js";
 import { Talk } from "./talk.js";
 
 export type { Db };
@@ -39,8 +47,6 @@ export interface Times extends Patience {
   readonly latest: number;
   /** A board stays open for so long when nobody is there: whoever comes back can still undo. */
   readonly open: number;
-  /** Whoever has just gone may come back: for so long, nobody else gets the board's place. */
-  readonly spare: number;
   /** An agent is still seen at a board for so long after its last call. */
   readonly visit: number;
   /** It has so long to hear what somebody has told it, before another one that waits is told. */
@@ -61,20 +67,31 @@ interface Answer {
   readonly wrong: string[];
 }
 
-/** What the server has to say about its open boards. */
-export interface House {
-  /** Who has asked for this board. */
-  readonly by?: string | undefined;
-  /** Whether strokes that take so many bytes are too much for one board. */
-  readonly isTooMuch: (bytes: number) => boolean;
-}
-
-/** A stroke that comes again is known among so many. quickdraw-ui's room keeps as many. */
+/**
+ * So many strokes are known when they come again, also after a restart. quickdraw-ui's own
+ * `Start` has the ids of the last 48.
+ */
 const KNOWN = 400;
-
 const FULL = "This board is full. Take something away first, or begin a new one.";
+const MOVED =
+  "So much has just been moved or renamed on this board that it can't be done again yet. You can still draw, and take things away.";
 
 const logger = createServiceLogger("boardService");
+const strokes = qd.stream(boardContract, "strokes");
+const hands = qd.stream(boardContract, "hands");
+
+/** Reads a board from its row, or answers undefined when it's gone. */
+export async function readBoard(db: Db, id: string): Promise<Start | undefined> {
+  const row = await db.board.findUnique({
+    where: { id },
+    select: { n: true, drawing: true, beside: true },
+  });
+  if (row === null) return undefined;
+  const others: unknown = JSON.parse(row.beside);
+  return boardStartSchema.parse(
+    Object.assign({ beside: {} }, others, { n: row.n, text: row.drawing }),
+  );
+}
 
 /** What the hand of somebody shows who may only look: where they are, and nothing they do. */
 function onlyLooks({ at, box, does }: Hand): Hand {
@@ -111,35 +128,26 @@ export class OpenBoard {
   private written: Start | undefined;
   /** How many letters the drawing and what stands beside it have at most. */
   private letters: number;
-  /** How many bytes the board takes, */
-  private bytes: number;
-  /** and each of its last strokes. */
-  private strokeBytes: number[] = [];
-  /** The ids of the last strokes, up to the newest one. By that, one that comes again is known. */
+  /** The ids of the last strokes, up to the newest one. */
   private drawn: readonly string[];
   /** Since when a stroke waits to be stored. */
   private waiting: number | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** One thing after the other with the row, so an older drawing never comes last. */
   private readonly inOrder = newQueue();
-  /** When somebody did something here last. */
+  /** When somebody drew or went last. */
   private used = Date.now();
-  /** Who has asked for it, or has been here last. */
-  private last: string | undefined;
 
-  private constructor(
-    public readonly id: string,
+  constructor(
+    private readonly id: string,
     private readonly db: Db,
     private readonly times: Times,
     start: Start,
-    private readonly house: House,
   ) {
     this.room = new Room(start);
     this.kept = start.n;
-    this.last = house.by;
-    this.drawn = start.done ?? [];
     this.letters = lettersOf(start);
-    this.bytes = weightOf(this.room, this.letters);
+    this.drawn = start.done ?? [];
     this.listeners = new Listeners(times);
     this.talk = new Talk(id, db, {
       room: () => this.room,
@@ -164,23 +172,11 @@ export class OpenBoard {
     this.agents = new Agents(board, this.listeners, times.visit);
   }
 
-  /** Opens the board that is in this row, or answers undefined when it's gone. */
-  public static async read(
-    id: string,
-    db: Db,
-    times: Times,
-    house: House,
-  ): Promise<OpenBoard | undefined> {
-    const start = await readBoard(db, id);
-    if (start === undefined) return undefined;
-    const board = new OpenBoard(id, db, times, start, house);
-    await board.talk.load();
-    return board;
-  }
-
   /** The whole board. Writing it down costs as much as the board, so that's done once for each stroke. */
   public start(): Start {
-    if (this.written?.n !== this.room.n) this.written = fitting(this.room.start());
+    if (this.written?.n !== this.room.n) {
+      this.written = fitting({ ...this.room.start(), done: this.drawn });
+    }
     return this.written;
   }
 
@@ -206,7 +202,6 @@ export class OpenBoard {
   }
 
   private async goes(name: string | undefined): Promise<void> {
-    if (name !== undefined) this.last = this.pages.get(name)?.who.id ?? this.last;
     this.forget(name);
     this.used = Date.now();
     if (this.pages.size === 0) await this.store();
@@ -243,9 +238,6 @@ export class OpenBoard {
   }
 
   private show(name: string, page: Page, hand: Hand): void {
-    // Somebody who left with a field open has a hand that says the same again and again
-    const before = JSON.stringify(this.pages.get(name)?.hand);
-    if (page.who.isAgent === true || JSON.stringify(hand) !== before) this.touch();
     this.pages.set(name, { ...page, hand });
     this.room.hold(hand, page.who, name, Date.now());
     if (page.who.isAgent !== true) this.listeners.moves(name, hand);
@@ -263,16 +255,18 @@ export class OpenBoard {
 
   private take(sent: Sent, who: Who): Answer {
     if (this.isFull(sent, who)) return { wrong: [FULL] };
+    const moves = sent.changes.some((one) => one.do === "rename" || one.do === "move");
+    if (moves && movedIn(this.room) > MOST_MOVED) return { wrong: [MOVED] };
     const before = this.room.n;
     const { stroke, isTaken, wrong } = this.room.take(sent, who, Date.now());
     if (stroke !== undefined && stroke.n > before) {
       strokes.push(this.id, stroke);
+      this.letters += JSON.stringify(stroke).length;
+      this.drawn = [...this.drawn, stroke.id].slice(-KNOWN);
       this.talk.follow(before);
       this.used = Date.now();
       if (who.isAgent !== true) this.listeners.rests(stroke.page);
-      this.letters += JSON.stringify(stroke).length;
-      this.drawn = [...this.drawn, stroke.id].slice(-KNOWN);
-      this.soon(this.weighs(weightsSince(this.room, before)) ? 0 : undefined);
+      this.soon();
     }
     return {
       ...(stroke !== undefined && { n: stroke.n }),
@@ -290,99 +284,12 @@ export class OpenBoard {
     const adds = JSON.stringify(sent).length;
     if (this.letters + adds <= MOST_LETTERS) return false;
     this.letters = lettersIn(this.room);
-    if (this.letters + adds <= MOST_LETTERS) return false;
-    if (this.room.since(0).some(({ stroke }) => stroke.id === sent.id)) return false;
+    if (this.letters + adds <= MOST_LETTERS || this.drawn.includes(sent.id)) return false;
     const tried = new Room(this.room.start());
     const { stroke } = tried.take(sent, who, Date.now());
-    if (stroke === undefined || stroke.n <= this.room.n) return false;
+    if (stroke === undefined) return false;
     const then = lettersIn(tried);
     return then > MOST_LETTERS && then > this.letters;
-  }
-
-  /** Counts what the newest strokes take, and says whether all that the board has are too much. */
-  private weighs(newest: readonly number[]): boolean {
-    // The room lets go of its oldest strokes by itself, when there are many
-    this.strokeBytes = [...this.strokeBytes, ...newest].slice(-this.room.since(0).length);
-    return this.house.isTooMuch(this.pastWeight);
-  }
-
-  private get pastWeight(): number {
-    return this.strokeBytes.reduce((sum, one) => sum + one, 0);
-  }
-
-  /** How many bytes this board takes in the server's memory, with what is said here. */
-  public get weight(): number {
-    return this.bytes + this.pastWeight + this.talk.weight;
-  }
-
-  /**
-   * Lets go of the strokes that the room knows, once the row has all of them. The board is as it
-   * would be after a restart: an agent can't take them back any more, and one that has missed
-   * them reads the board again. A page has its own undo.
-   */
-  public async lighten(): Promise<void> {
-    await this.store();
-    this.beginAnew();
-  }
-
-  private beginAnew(): void {
-    if (this.room.n !== this.kept || this.strokeBytes.length === 0) return;
-    // A row has only the ids of the last few dozen strokes, and here nobody has to forget the others
-    this.room = new Room({ ...this.start(), done: this.drawn });
-    this.written = undefined;
-    this.strokeBytes = [];
-    for (const [name, { who, canDraw, hand }] of this.pages) {
-      if (canDraw) this.room.hold(hand, who, name, Date.now());
-    }
-    // The pages have to know that a new run has begun, as after a restart
-    strokes.push(this.id, this.start());
-    this.listeners.look();
-  }
-
-  /** Whether this person is here, or was here last. */
-  public isOf(userId: string): boolean {
-    if (this.pages.size === 0) return this.last === userId;
-    return [...this.pages.values()].some(({ who }) => who.id === userId);
-  }
-
-  /** Since when nobody has touched the board. */
-  public get untouched(): number {
-    return this.used;
-  }
-
-  /** Whether another board can have its place: nobody is here, or nobody has done anything for long. */
-  public get isSpare(): boolean {
-    const { spare, open } = this.times;
-    return Date.now() - this.used > (this.pages.size === 0 ? spare : open);
-  }
-
-  /** Somebody comes in a moment. */
-  public touch(): void {
-    this.used = Date.now();
-  }
-
-  /**
-   * Stores the board, and leaves it if that worked and nobody has come meanwhile. A page that is
-   * still open enters again with its next stroke.
-   */
-  public async close(): Promise<boolean> {
-    await this.store();
-    if (!this.isSpare || !this.isStored) return false;
-    for (const name of [...this.pages.keys()]) this.forget(name);
-    this.stop();
-    return true;
-  }
-
-  /** Nothing happens here any more by itself. */
-  public stop(): void {
-    clearTimeout(this.timer);
-    this.agents.stop();
-    this.talk.stop();
-  }
-
-  /** Whether the row has everything. */
-  private get isStored(): boolean {
-    return this.room.n === this.kept && this.talk.isStored;
   }
 
   /** Stores the board after a moment of rest, but doesn't wait for one forever. */
@@ -417,18 +324,24 @@ export class OpenBoard {
 
   private async write(): Promise<void> {
     this.waiting = undefined;
-    const start = this.start();
-    const { n } = start;
+    const { n, text: drawing, ...others } = this.start();
     if (n === this.kept) {
       await this.talk.store();
       return;
     }
-    this.letters = lettersOf(start);
-    this.bytes = weightOf(this.room, this.letters);
-    if (await writeBoard(this.db, this.id, this.kept, start)) {
+    const beside = JSON.stringify(others);
+    this.letters = lettersOf(this.start());
+    const { count } = await qd.run(
+      () =>
+        this.db.board.updateMany({
+          where: { id: this.id, n: this.kept },
+          data: { n, drawing, beside },
+        }),
+      { detached: true },
+    );
+    if (count > 0) {
       this.kept = n;
       await this.talk.store();
-      if (this.house.isTooMuch(this.pastWeight)) this.beginAnew();
       return;
     }
     await this.catchUp();
@@ -451,8 +364,8 @@ export class OpenBoard {
       logger.warn("A stroke got lost between two servers", { board: this.id, ...one });
     }
     this.room = room;
-    this.strokeBytes = weightsSince(room, 0);
-    this.drawn = room.start().done ?? [];
+    this.drawn = [...(start.done ?? []), ...room.since(start.n).map(({ stroke }) => stroke.id)];
+    this.letters = lettersIn(room);
     this.written = undefined;
     this.kept = start.n;
     strokes.push(this.id, this.start());
@@ -462,6 +375,7 @@ export class OpenBoard {
 
   /** Whether nobody has been here for a while, and the row has everything. */
   public isOver(): boolean {
-    return this.pages.size === 0 && this.isStored && Date.now() - this.used > this.times.open;
+    const isKept = this.room.n === this.kept && this.talk.isStored;
+    return this.pages.size === 0 && isKept && Date.now() - this.used > this.times.open;
   }
 }

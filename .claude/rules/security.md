@@ -95,15 +95,11 @@ closed) is the linked `quickdraw-access.md`.
     through the contract.
   - _Limits:_ 500 changes and 100,000 letters in one stroke; 2,000 boxes on a page and 500,000
     letters in a drawing (quickdraw-ui); 2 million letters for the drawing and what stands beside
-    it, and a stroke that makes a full board smaller is always taken (its row has room for another
-    500,000, for what the last strokes have moved); 200 open threads, with 500
-    words each; five agents of one person at a board. Whoever keeps the server busy waits ten
-    times as long as their last stroke took.
-  - _Open boards_ (`size.ts`, `space.ts`) have a third of the memory that Node lets the server
-    have, and those of one person a quarter of that. When there's none left, the board goes that
-    nobody has touched for longest and that nobody is at, or where nobody has done anything for
-    ten minutes. If there's none, the others let go of their last strokes, and then
-    whoever wants to open one more hears that they have to wait (`RATE_LIMITED`).
+    it. A stroke that takes something away from a full board is always taken. 200 open threads,
+    with 500 words each; five agents of one person at a board. When the last 400 strokes have
+    moved very much, renaming and moving wait, and nothing else does (`MOST_MOVED`). Whoever keeps
+    the server busy waits ten times as long as their last stroke took. How many boards are open
+    has no limit.
 - **The door of a board** (`services/board/doors.ts`): anybody who is signed in can knock
   at any address, five times a minute. They never hear whether there's a board, whether
   somebody is there, or that somebody has said no. After a no, nobody hears them there for

@@ -5,7 +5,7 @@ import { boardContract, boardOfRoom, boardRoom } from "@project/shared";
 import { listBoardKeys, newBoardKey, takeBoardKeyBack } from "../../auth/board-keys.js";
 import { qd } from "../../quickdraw.js";
 import { knownFrom, NOTHING_YET } from "./agents.js";
-import { askAgain, boardAt, comes, draws, heard, whoIs } from "./callers.js";
+import { askAgain, boardAt, comes, draws, heard, pageBoard, whoIs } from "./callers.js";
 import { addressOf, boards } from "./rooms.js";
 import { leaveBoard, shares } from "./shares.js";
 
@@ -65,7 +65,7 @@ export const boardService = qd.defineService(boardContract, {
           throw new QuickdrawError("VALIDATION", "Enter a board over a socket");
         }
         const [board, user] = await Promise.all([
-          boards().load(input.id, principal.userId),
+          boards().load(input.id),
           db.user.findUnique({ where: { id: principal.userId }, select: { name: true } }),
         ]);
         const canDraw = await ctx.access.can(boardContract, input.id, "Moderate");
@@ -82,7 +82,7 @@ export const boardService = qd.defineService(boardContract, {
         refuse(wrongSent(sent));
         return boards().inTurn(ctx, () => {
           // open, since the page has entered it
-          return boards().entered(id).draw(ctx.socketId, sent);
+          return pageBoard(id).draw(ctx.socketId, sent);
         });
       },
     },
@@ -170,7 +170,7 @@ export const boardService = qd.defineService(boardContract, {
       access: { entry: "Read" },
       handler: async ({ input: { id, word }, ctx, db }) => {
         const [board, user] = await Promise.all([
-          boards().load(id, ctx.principal.userId),
+          boards().load(id),
           db.user.findUnique({ where: { id: ctx.principal.userId }, select: { name: true } }),
         ]);
         const { says, ...others } = word;
@@ -191,14 +191,12 @@ export const boardService = qd.defineService(boardContract, {
       access: custom(async ({ access, principal }, { id, thread }) => {
         if (await access.can(boardContract, id, "Moderate")) return true;
         if (!(await access.can(boardContract, id, "Read"))) return false;
-        return (
-          (await boards().load(id, principal.userId)).talk.beganBy(thread) === principal.userId
-        );
+        return (await boards().load(id)).talk.beganBy(thread) === principal.userId;
       }),
       // the form asks for their level on this board
       rowless: true,
-      handler: async ({ input: { id, thread, ...to }, ctx }) => {
-        await boards().load(id, ctx.principal.userId);
+      handler: async ({ input: { id, thread, ...to } }) => {
+        await boards().load(id);
         await boardAt(id).talk.change(thread, to);
         return {};
       },
@@ -262,9 +260,7 @@ export const boardService = qd.defineService(boardContract, {
     strokes: {
       // An open board answers in this tick, so no stroke arrives twice. One that has to be read
       // first may see strokes meanwhile, which the page then skips by their number
-      seed: async (id, { principal }) => [
-        (boards().at(id) ?? (await boards().load(id, principal?.userId))).start(),
-      ],
+      seed: async (id) => [(boards().at(id) ?? (await boards().load(id))).start()],
       // the server made them itself: checked in development and tests, not in production
       validate: "development",
     },
@@ -273,8 +269,7 @@ export const boardService = qd.defineService(boardContract, {
       validate: "development",
     },
     threads: {
-      seed: async (id, { principal }) =>
-        (boards().at(id) ?? (await boards().load(id, principal?.userId))).talk.threads(),
+      seed: async (id) => (boards().at(id) ?? (await boards().load(id))).talk.threads(),
       validate: "development",
     },
     knocks: {
