@@ -150,7 +150,14 @@ describePage("/admin/[serviceName]", "a table of rows", () => {
     await expect(title).toHaveValue("Lobby");
   });
 
-  test("rights that didn't load come with Try again, and what I typed stays", async ({
+  test("a service that doesn't exist says so", async ({ open }) => {
+    const page = await open("admin", "/admin/nothingService");
+    await expect(page.getByText("Service not found")).toBeVisible();
+  });
+});
+
+describePage("/admin/[serviceName]", "somebody's rights", () => {
+  test("come with Try again when they didn't load, and what I typed stays", async ({
     api,
     open,
   }) => {
@@ -167,11 +174,6 @@ describePage("/admin/[serviceName]", "a table of rows", () => {
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByRole("switch", { name: "Chats" })).toBeVisible();
     await expect(name).toHaveValue("Robin");
-  });
-
-  test("a service that doesn't exist says so", async ({ open }) => {
-    const page = await open("admin", "/admin/nothingService");
-    await expect(page.getByText("Service not found")).toBeVisible();
   });
 });
 
