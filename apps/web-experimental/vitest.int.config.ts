@@ -12,6 +12,6 @@ export default defineConfig({
     setupFiles: ["../api/src/__tests__/setup.ts"],
     pool: "forks",
     // Only there to end what hangs (.claude/rules/testing-patterns.md)
-    testTimeout: 20_000,
+    testTimeout: 60_000,
   },
 });

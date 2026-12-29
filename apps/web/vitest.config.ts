@@ -12,7 +12,7 @@ export default defineConfig({
     exclude: ["**/node_modules/**", "**/.next/**", "src/**/*.int.test.ts", "src/**/*.int.test.tsx"],
     setupFiles: ["./src/__tests__/dom-setup.ts"],
     // Only there to end what hangs (.claude/rules/testing-patterns.md)
-    testTimeout: 20_000,
+    testTimeout: 60_000,
     coverage: {
       provider: "v8",
       reporter: ["text", "json", "html"],

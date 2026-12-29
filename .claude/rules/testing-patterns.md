@@ -31,9 +31,10 @@ error codes) and the testing helpers (`createTestApp`, `describeAccessMatrix`,
   `apps/api/src/__tests__/services/*.int.test.ts` (CI shards them by file,
   discovered at run time); the web's is `apps/web/src/__tests__/*.int.test.tsx`.
 - `bun run test` runs both. Always through `bun run`, never bare `bun test`.
-- A test has 20 seconds, in the configs, and what a page has to show has 5
+- A test has a minute, in the configs, and what a page has to show has 5 seconds
   (`dom-setup.ts`). Both are only there to end what hangs: `bun run test` runs all
-  lanes at once, and then a test can take several times as long as by itself.
+  lanes at once, and then a test can take several times as long as by itself. On a
+  small computer, `bun run test --concurrency=1` runs one after the other.
 - **Browser** (`apps/browser-tests/tests/*.spec.ts`): every page in a real
   Chromium (`bun run test:browser`, below).
 

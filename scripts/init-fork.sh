@@ -298,7 +298,9 @@ if [ -n "$WITHOUT_GAME" ] || [ -n "$WITHOUT_STORYBOOK" ] || [ -n "$STANDARD_ONLY
   bun run build >/dev/null
   bun run check
   bun run knip
-  bun run test
+  # One lane after the other. All at once is quicker, but on a small computer
+  # some test then takes too long, and a sound app would count as broken
+  bun run test --concurrency=1
 fi
 
 echo ""

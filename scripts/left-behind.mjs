@@ -10,7 +10,7 @@
  *   a script or a package of the workspace;
  * - markers of a part that is gone, or a block that nobody has closed;
  * - a link in a text that leads nowhere;
- * - an empty folder.
+ * - a folder that has lost all its files.
  *
  * scripts/try-fork.sh asks it. The folder's first commit is the template as it
  * was, so nothing here has to know a name. Exit code 1 if there is any of that.
@@ -156,9 +156,11 @@ for (const { file, text } of texts) {
 const ignored = new Set(
   linesOf(git("ls-files", "--others", "--ignored", "--exclude-standard", "--directory")),
 );
+// Not every empty one: with `CI` set, `next build` makes one of its own (`apps/web/cache`)
+const hadFiles = foldersOf(before);
 (function walk(folder) {
   const inside = readdirSync(join(APP, folder), { withFileTypes: true });
-  if (inside.length === 0) found.push(`${folder} is empty`);
+  if (inside.length === 0 && hadFiles.has(folder)) found.push(`${folder} is empty`);
   for (const one of inside) {
     const path = folder === "" ? one.name : `${folder}/${one.name}`;
     if (one.isDirectory() && path !== ".git" && !ignored.has(`${path}/`)) walk(path);

@@ -427,8 +427,9 @@ describe("nothing that was drawn gets lost", () => {
 
   it("nor when a page has no line, while a large page gets new names on a nearly full board", async () => {
     const { id, ada, ben } = await shop();
-    const notes = Array.from({ length: 190 }, (_, k) => ({ id: `n${String(k)}`, says: LONG }));
-    const boxes = Array.from({ length: 1_000 }, (_, k) => `  Box ${String(k)}`);
+    // Less room is left than all the new names have letters
+    const notes = Array.from({ length: 198 }, (_, k) => ({ id: `n${String(k)}`, says: LONG }));
+    const boxes = Array.from({ length: 100 }, (_, k) => `  Box ${String(k)}`);
     const drawing = ["Home 0: screen", ...boxes, ""].join("\n");
     const beside = JSON.stringify({ beside: { notes } });
     await testPrisma.board.update({ where: { id }, data: { beside, drawing, n: 1 } });

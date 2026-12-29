@@ -12,7 +12,7 @@ export default defineConfig({
     globalSetup: ["./src/__tests__/utils/global-setup.ts"],
     setupFiles: ["./src/__tests__/setup.ts"],
     // Only there to end what hangs (.claude/rules/testing-patterns.md)
-    testTimeout: 20_000,
+    testTimeout: 60_000,
     coverage: {
       provider: "v8",
       reporter: ["text", "json", "html"],

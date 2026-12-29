@@ -42,8 +42,8 @@ take over the time limits in its `vitest*.config.ts`. If its `.github/workflows/
 
 - **The unit tests pass in a new app before its first commit.** One of them looked for `init-fork.sh`.
 - **With a port of its own,** a pod's start script and a preview during development no longer name 4000.
-- **A test has 20 seconds, and no longer five,** in the unit tests as in the integration tests. `init-fork.sh`
-  runs all of them at once, on whatever computer somebody has, and then a new app could count as broken.
+- **A sound app no longer counts as broken on a small or busy computer.** `init-fork.sh` runs the tests of one
+  package after the other, and a test has a minute, no longer five seconds.
 - **CI also tests the shared package in an app without the game.**
 - **Right after `bun run dev` says "Ready", the page is there.** For a few seconds it was "Not Found", on
   every start. Now it says "One moment…", and becomes the page by itself.
