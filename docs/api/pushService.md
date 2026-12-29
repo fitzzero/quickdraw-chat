@@ -36,7 +36,7 @@ No other service: its declarations name none.
 
 ### `subscribePush`
 
-Registers this browser's push endpoint for the caller.
+Registers this browser's push endpoint for the caller. Only an https address of a browser's push service is taken.
 
 A mutation.
 

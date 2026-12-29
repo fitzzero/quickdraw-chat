@@ -1,6 +1,7 @@
 import type { PushNotificationPayload } from "@project/shared";
+import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { admin, owner } from "@fitzzero/quickdraw-core/server";
-import { pushContract } from "@project/shared";
+import { isPushServiceUrl, pushContract } from "@project/shared";
 import webpush from "web-push";
 import type { db as appDb } from "../../db.js";
 import { createServiceLogger, errorMeta } from "../../utils/logger.js";
@@ -12,6 +13,9 @@ const logger = createServiceLogger("pushService");
 
 /** How long push services may queue an undelivered notification. */
 const PUSH_TTL_SECONDS = 86400;
+
+/** How long one send may take in total, from the connection to the answer. */
+const PUSH_TIMEOUT_MS = 10_000;
 
 /** Body text cap — push payloads are size-limited (~4kb) and previews short. */
 const PUSH_BODY_MAX_CHARS = 140;
@@ -39,12 +43,23 @@ export interface PushServiceOptions {
   isUserOnline?: (userId: string) => Promise<boolean>;
 }
 
+/** A push service's refusal, with the status that says whether the endpoint is gone. */
+class PushRefusedError extends Error {
+  constructor(readonly statusCode: number) {
+    super(`The push service answered ${statusCode}`);
+    this.name = "PushRefusedError";
+  }
+}
+
 /**
  * Build the default web-push transport. Web push is a soft feature: without
  * VAPID keys the API boots normally and every send is a no-op, so forks that
  * don't want push never have to think about it.
+ *
+ * web-push signs and encrypts, and `fetch` sends: its signal ends the whole
+ * request at `timeoutMs`, where web-push's own `timeout` counts only silence.
  */
-function createWebPushTransport(): PushTransport | undefined {
+export function createWebPushTransport(timeoutMs = PUSH_TIMEOUT_MS): PushTransport | undefined {
   const publicKey = process.env.VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   const subject = process.env.VAPID_SUBJECT;
@@ -65,7 +80,21 @@ function createWebPushTransport(): PushTransport | undefined {
   }
   webpush.setVapidDetails(subject, publicKey, privateKey);
   return async (subscription, payload) => {
-    await webpush.sendNotification(subscription, payload, { TTL: PUSH_TTL_SECONDS });
+    const { endpoint, method, headers, body } = webpush.generateRequestDetails(
+      subscription,
+      payload,
+      { TTL: PUSH_TTL_SECONDS },
+    );
+    const response = await fetch(endpoint, {
+      method,
+      headers: Object.entries(headers).map(([name, value]) => [name, String(value)]),
+      body: new Uint8Array(body),
+      redirect: "error",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    // The status is the whole answer: let go of the connection
+    await response.body?.cancel();
+    if (!response.ok) throw new PushRefusedError(response.status);
   };
 }
 
@@ -92,10 +121,15 @@ export function configurePush(options: PushServiceOptions = {}): void {
   delivery.isUserOnline = options.isUserOnline ?? ((userId) => qd.presence.isOnline(userId));
 }
 
+/** The host of an endpoint, for the log: the rest of the URL is a secret of its browser. */
+function hostOf(endpoint: string): string {
+  return URL.canParse(endpoint) ? new URL(endpoint).host : "(not a URL)";
+}
+
 /**
  * Send a payload to every subscription of some users, read in one query.
- * Endpoints the push service reports gone (410/404) are deleted. Returns the
- * delivered count.
+ * Endpoints the push service reports gone (410/404) are deleted, and so are
+ * those of no known push service, without a send. Returns the delivered count.
  */
 async function sendToUsers(
   db: Db,
@@ -115,6 +149,15 @@ async function sendToUsers(
   const gone: string[] = [];
   const results = await Promise.allSettled(
     subscriptions.map(async (sub) => {
+      if (!isPushServiceUrl(sub.endpoint)) {
+        // Stored before its host was checked, or the host left the list
+        gone.push(sub.id);
+        logger.warn("Removing a push subscription of no known push service", {
+          userId: sub.userId,
+          host: hostOf(sub.endpoint),
+        });
+        throw new Error("Not a push service");
+      }
       try {
         await transport(
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
@@ -221,6 +264,15 @@ export const pushService = qd.defineService(pushContract, {
       access: "authenticated",
       handler: async ({ input, ctx, db }) => {
         const { userId } = ctx.principal;
+        if (!isPushServiceUrl(input.endpoint)) {
+          // Checked here and not in the schema, so that the log names the host:
+          // a browser whose push service is missing from the list shows up there
+          logger.warn("Push subscription refused: not a known push service", {
+            userId,
+            host: hostOf(input.endpoint),
+          });
+          throw new QuickdrawError("VALIDATION", "The endpoint is not a browser's push service");
+        }
         // The endpoint is the identity: a browser re-subscribing reuses its row,
         // and one that switched accounts moves it to the caller
         await db.pushSubscription.upsert({
