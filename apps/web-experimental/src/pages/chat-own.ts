@@ -122,6 +122,7 @@ export function own(now: Own, does: Does) {
   return {
     Main: closed ? "closed" : hasFailed ? "failed" : "open",
     Talk: besides(talk),
+    Loading: around.isSlow ? "slow" : null,
     "Load older messages": older === "there" ? does.older : null,
     Message: each(messages, Row, around.me),
     Coming: each(coming, Coming),

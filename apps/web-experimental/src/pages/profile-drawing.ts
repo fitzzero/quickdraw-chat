@@ -63,6 +63,8 @@ export default drawing({
                 "In the game": text("It's also in the game, and on the high-scores board."),
                 // ── quickdraw-game:end ──
               }),
+              // Below all of that, so nothing moves when it comes
+              Slow: text("Warming up the server… (demo budget ☕)").at("top middle").onlyIn("slow"),
             },
             failed: {
               Failed: column({

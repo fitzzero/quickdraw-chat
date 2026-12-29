@@ -9,19 +9,15 @@ import {
   holdCode,
   isOfWebServer,
   // ── quickdraw-game:end ──
+  isTaken,
   leave,
   mainTitles,
+  openSilent,
   pictureOf,
+  places,
+  tookLong,
 } from "../pages-steps.js";
-import {
-  // ── quickdraw-game:start ──
-  main,
-  // ── quickdraw-game:end ──
-  menu,
-  openMine,
-  tabTo,
-  topOf,
-} from "../steps.js";
+import { main, menu, openMine, tabTo, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has these");
 
@@ -307,6 +303,22 @@ test.describe("the frame, when the server isn't as it should be", () => {
     if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
     await expect(page.getByText(/^Warming up the server/u)).toBeVisible();
   });
+
+  for (const path of ["/chats", "/chats/cm0000000000000000000000", "/profile"]) {
+    test(`says so on ${path} itself, and nothing moves for that`, async ({ open }) => {
+      const page = await open("user", "/nowhere");
+      await leave(page);
+      await openSilent(page, path);
+      await isTaken(page);
+      const words = main(page).getByText(/^Warming up the server/u);
+      await expect(words).toBeHidden();
+      const before = await places(page);
+      await tookLong(page);
+      await expect(words).toBeInViewport({ ratio: 1 });
+      // All that was there is where it was. On a desk, the sidebar says it as well
+      expect(await places(page)).toEqual(expect.arrayContaining(before));
+    });
+  }
   // ── quickdraw-game:start ──
 
   test("says so below the high scores, where there's room for it", async ({ isMobile, open }) => {
