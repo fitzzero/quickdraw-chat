@@ -1,6 +1,9 @@
-// No page of either web app gets the contracts' schemas, or zod at all: `@project/shared` has a build for
-// browsers without them (packages/shared/tsup.config.ts). There are two exceptions: a page that hosts a
-// party, and Discord's own code in its Activity, which isn't opened here.
+// No page gets the contracts' schemas, or zod at all: `@project/shared` has a build for browsers without
+// them (packages/shared/tsup.config.ts).
+// ── quickdraw-game:start ──
+// There are two exceptions: a page that hosts a party, and Discord's own code in its Activity, which isn't
+// opened here.
+// ── quickdraw-game:end ──
 
 import type { Locator, Page } from "playwright/test";
 import type { App, AppPage } from "../apps.js";

@@ -15,8 +15,7 @@ producers; this doc covers the one that needs **no cloud account at all**:
 | **GitHub Actions**        | Nothing beyond the repo | GitHub-hosted or your own self-hosted runner |
 
 The live workflow's last steps say where the images land. With **Bake
-Locally** on, as this repo has it, the runner imports them into its own
-machine's cluster (`localhost/<owner>/<repo>/conveyor/*:current`), and the
+Locally** on, the runner imports them into its own machine's cluster (`localhost/<owner>/<repo>/conveyor/*:current`), and the
 claudespace pods there boot from them. The compose flavor of the generated
 devcontainer (`.devcontainer/conveyor/`) boots codespaces from GHCR instead
 (`ghcr.io/<owner>/<repo>/conveyor/*:current`). That stacks with GitHub's own
@@ -54,7 +53,7 @@ whenever bake configuration drifts):
 
 No registry credentials are needed: a bake that pushes to GHCR does so with
 the workflow's own `GITHUB_TOKEN` (`packages: write`), and a local bake pushes
-nothing (this repo's workflow asks only `contents: read`).
+nothing (its workflow asks only `contents: read`).
 
 ## Self-hosted runner in ~5 minutes
 

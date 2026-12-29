@@ -5,16 +5,22 @@
 <h1 align="center">Quickdraw</h1>
 
 <p align="center">
+<!-- ── quickdraw-template:start ── -->
   <strong>The realtime fullstack starter for <a href="https://github.com/fitzzero/quickdraw">@fitzzero/quickdraw-core</a></strong><br />
+<!-- ── quickdraw-template:end ── -->
   Typed realtime services, access policies on every row, and a full auth suite — already wired together.
 <!-- ── quickdraw-game:start ── -->
   Plus a multiplayer game foundation.
 <!-- ── quickdraw-game:end ── -->
 </p>
 
+<!-- ── quickdraw-template:start ── -->
+
 <p align="center">
   <a href="https://quickdraw.techtree.gg"><strong>▶ See it live → quickdraw.techtree.gg</strong></a>
 </p>
+
+<!-- ── quickdraw-template:end ── -->
 
 <p align="center">
   <a href="https://github.com/fitzzero/quickdraw-chat/actions/workflows/ci.yml"><img src="https://github.com/fitzzero/quickdraw-chat/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -23,6 +29,8 @@
 </p>
 
 ---
+
+<!-- ── quickdraw-template:start ── -->
 
 This repo is three things at once:
 
@@ -33,6 +41,8 @@ This repo is three things at once:
    The demo also ships a multiplayer snake game on that same API, drawn in the page.
    [Play it.](https://quickdraw.techtree.gg/game)
    <!-- ── quickdraw-game:end ── -->
+
+<!-- ── quickdraw-template:end ── -->
 
 ## Live lists in one declaration
 
@@ -62,7 +72,7 @@ collections: { byChat: { anchor: chatContract } },
 const { items, hasMore, loadMore } = qd.messageService.byChat.useCollection(chatId);
 ```
 
-The template shows both scope shapes end to end:
+Both scope shapes are in here, end to end:
 
 | Collection                | Scope                                                 | Shows off                                                                                                                                                                                                                             |
 | ------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -94,7 +104,7 @@ The template shows both scope shapes end to end:
 
 ```bash
 # Start postgres (or point DATABASE_URL elsewhere via .env.local)
-docker-compose up -d
+docker compose up -d
 
 # Install dependencies
 bun install
@@ -141,7 +151,7 @@ git push origin main && git push origin main:dev
 #    "Allow GitHub Actions to create and approve pull requests"
 
 # 5. Start developing
-docker-compose up -d
+docker compose up -d
 bun run db:generate && bun run db:migrate && bun run db:seed
 bun run dev
 ```
@@ -260,7 +270,7 @@ vs configured, plus a minimal shape illustration of the workflow.
 ├── docs/                 # API reference (generated), what is slow (observability.md), upgrades, PWA, Conveyor guides
 ├── .claude/              # Claude Code rules + hooks; quickdraw's rules and skills (linked)
 ├── .devcontainer/conveyor/ # Conveyor agent devcontainer (codespace-ready)
-└── .github/workflows/    # ci.yml, parameterized deploy.yml, conveyor-prebake.yml
+└── .github/workflows/    # ci.yml, parameterized deploy.yml, the daily audit and upgrades
 ```
 
 ## Services
@@ -323,7 +333,7 @@ there, at a board under "Agents", and puts its two lines into `.env.local`.
 
 ## Game Foundation
 
-The template ships a working multiplayer game: a TypeScript client drawn
+A working multiplayer game is in here: a TypeScript client drawn
 in the page (`apps/web/src/game/`, at `/game`: the shared netcode core
 under a PixiJS renderer) playing a slither-style snake in one global world,
 with real netcode (client-side prediction + reconciliation, snapshot-buffer
@@ -346,8 +356,8 @@ DB-driven tunables editable in the admin UI, and a Discord Activity entry at
   React drives the world the client renders, through the same typed API.
 - The browser tests (`bun run test:browser`) play it in two real pages: one
   world, through an API restart, then a party a Node client hosts.
-- **Not building a game?** `./scripts/init-fork.sh <name> --without-game`
-removes all of it (or run `node scripts/strip-game.mjs` standalone).
+- **Not building a game?** `node scripts/strip-game.mjs` removes all of it. After
+that, run `bun install`, `bun run docs:generate` and `bun run format`.
 <!-- ── quickdraw-game:end ── -->
 
 ## Development
@@ -499,8 +509,8 @@ integration test renders real pages against the same server
 
 See [DEPLOYMENT.md](DEPLOYMENT.md). The short version: fill in the
 placeholders in `.github/workflows/deploy.yml` + `apps/api/env.cloudrun.yaml`
-(`CLIENT_URL`, `API_URL` and `ADMIN_EMAILS` there are the template's own),
-create the GitHub/GCP secrets it lists, and run the Deploy workflow
+(`CLIENT_URL`, `API_URL` and `ADMIN_EMAILS` there), create the GitHub/GCP
+secrets it lists, and run the Deploy workflow
 (TruffleHog scan → prisma migrate → Cloud Run API → Vercel web). Prefer
 self-hosting? The Dockerfiles + `docker-compose.yml` cover that path too.
 

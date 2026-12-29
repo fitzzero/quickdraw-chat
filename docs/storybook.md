@@ -126,20 +126,19 @@ game carve-out.
 
 <!-- ── quickdraw-game:end ── -->
 
-## Stripping Storybook from a fork
+## Stripping Storybook from an app
 
 ```bash
-./scripts/init-fork.sh my-app --without-storybook
+node scripts/strip-storybook.mjs && bun install && bun run format
 ```
 
-`scripts/strip-storybook.mjs` removes the config, every story file,
-`src/stories/`, these docs, the scoped agent rule, the turbo tasks and
-scripts, and the CI step — then verifies no references remain and deletes
-itself. It can also run standalone: `node scripts/strip-storybook.mjs`.
+It removes the config, every story file, `src/stories/`, these docs, the
+scoped agent rule, the turbo tasks and scripts, and the CI step — then
+verifies no references remain and deletes itself.
 
 <!-- ── quickdraw-game:start ── -->
 
-It composes with the game carve-out: when both flags are passed, the game
-strips first so its wholesale folder deletions cover the game stories.
+It composes with the game carve-out: strip the game first, so that its
+wholesale folder deletions cover the game stories.
 
 <!-- ── quickdraw-game:end ── -->

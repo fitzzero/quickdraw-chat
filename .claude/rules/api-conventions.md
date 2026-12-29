@@ -114,7 +114,7 @@ webhooks. An app REST route:
 
 `apps/api/src/utils/`: `safeImageUrl` (https avatars only),
 `validateRequest` (a REST route's body), `errorHandler` and the logger. Add a helper with
-its first caller; git history keeps the template's unused ones (a
+its first caller; the template's git history keeps its unused ones (a
 pasted-token sanitizer, a timing-safe compare, slugs). Secrets a user
 pastes go through `encrypt` from `@fitzzero/quickdraw-core/server`.
 

@@ -59,9 +59,11 @@ export const look = lookOf(Drawing, "Home", {
     "Home.Page.Main.Quick start.Terminal.All.Command": { pad: 0 },
     "Home.Page.Main.Quick start.Terminal.All.Command.Prompt": { words: code },
     "Home.Page.Main.Quick start.Terminal.All.Command.Types": { words: code },
+    // ── quickdraw-template:start ──
     "Home.Page.Main.Quick start.Terminal.All.Then": { words: code },
     "Home.Page.Main.Quick start.Terminal.All.Fork.Another prompt": { words: code },
     "Home.Page.Main.Quick start.Terminal.All.Fork.Fork command": { words: code },
+    // ── quickdraw-template:end ──
     "Home.Page.Main.Quick start.Links": { pad: [16, 0], gap: 8 },
     "Home.Page.Main.Quick start.License": { words: small },
     "Home.One feature.Story": { pad: 24, gap: 16, round: 24 },
@@ -96,8 +98,10 @@ export const look = lookOf(Drawing, "Home", {
     "Home.Page.Main.Quick start.Over it": quiet,
     "Home.Page.Main.Quick start.Terminal": surface,
     "Home.Page.Main.Quick start.Terminal.All.Command.Prompt": quiet,
+    // ── quickdraw-template:start ──
     "Home.Page.Main.Quick start.Terminal.All.Then": quiet,
     "Home.Page.Main.Quick start.Terminal.All.Fork.Another prompt": quiet,
+    // ── quickdraw-template:end ──
     "Home.Page.Main.Quick start.License": quiet,
     "Home.One feature.Story": top,
     "Home.One feature.Story.Its story": quiet,
@@ -131,8 +135,10 @@ export const look = lookOf(Drawing, "Home", {
     "Home.Page.Main.Quick start.Over it": violet,
     "Home.Page.Main.Quick start.Terminal": dark,
     "Home.Page.Main.Quick start.Terminal.All.Command.Prompt": violet,
+    // ── quickdraw-template:start ──
     "Home.Page.Main.Quick start.Terminal.All.Then": soft,
     "Home.Page.Main.Quick start.Terminal.All.Fork.Another prompt": violet,
+    // ── quickdraw-template:end ──
     "Home.Page.Main.Quick start.License": soft,
     "Home.One feature.Story": top,
     "Home.One feature.Story.Its story": soft,

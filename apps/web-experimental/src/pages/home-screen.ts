@@ -12,7 +12,9 @@ import {
   COMMANDS,
   CORE_NPM_URL,
   FEATURES,
+  // ── quickdraw-template:start ──
   FORK,
+  // ── quickdraw-template:end ──
   type Feature,
   type Line,
   type Piece,
@@ -104,8 +106,10 @@ function page({ around }: State, open: (feature: Feature) => void) {
     "Over it": WORDS.quickStartOverline,
     "In four commands": WORDS.quickStartTitle,
     Command: each(COMMANDS, Command),
+    // ── quickdraw-template:start ──
     Then: WORDS.quickStartForkHint,
     "Fork command": FORK,
+    // ── quickdraw-template:end ──
     Source: { to: CODE, says: WORDS.footerGitHub },
     Core: { to: CORE_NPM_URL, says: WORDS.footerCore },
     License: WORDS.footerNote,

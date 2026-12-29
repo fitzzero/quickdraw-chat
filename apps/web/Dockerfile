@@ -1,4 +1,4 @@
-# The quickdraw-chat web image (Next.js standalone), on the same chassis as
+# The web app's image (Next.js standalone), on the same chassis as
 # apps/api/Dockerfile: turbo prune, bun to install and build, and a clean
 # node:24-alpine runtime as its built-in `node` user (uid 1000).
 

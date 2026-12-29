@@ -60,11 +60,13 @@ export default drawing({
           Terminal: row.scrolls({
             All: column({
               Command: row.many({ Prompt: text("$"), Types: text("bun run dev").example }),
+              // ── quickdraw-template:start ──
               Then: text("# then make it yours — one script renames everything:").example,
               Fork: row({
                 "Another prompt": text("$"),
                 "Fork command": text("./scripts/init-fork.sh my-app --scope @my").example,
               }),
+              // ── quickdraw-template:end ──
             }),
           }),
           Links: row.at("top middle")({

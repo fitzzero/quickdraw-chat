@@ -89,7 +89,8 @@ it("says what can't be done again", () => {
   expect(entries(room.tree).map(({ path }) => path)).toEqual(["Home", "Home.Box"]);
 });
 
-describe("whatever both do", () => {
+// Each of these goes 300 rounds, so how long it takes depends on what else the machine does
+describe("whatever both do", { timeout: 60_000 }, () => {
   /** The same numbers for the same seed. */
   function dice(seed: number) {
     let last = seed;

@@ -211,12 +211,15 @@ gcloud secrets add-iam-policy-binding JWT_SECRET \
 
 - `.github/workflows/deploy.yml`: `SERVICE_NAME`, region (+ `CLOUD_SQL_INSTANCE` if using Cloud SQL)
 - `apps/api/env.cloudrun.yaml`: `CLIENT_URL`, `API_URL` and `ADMIN_EMAILS`
-  (+ optional `EXTRA_ALLOWED_ORIGINS`, `COOKIE_DOMAIN`). The file ships the
+  (+ optional `EXTRA_ALLOWED_ORIGINS`, `COOKIE_DOMAIN`).
+  <!-- ── quickdraw-template:start ── -->
+  The file ships the
   template's own deploy (its domains and its admin); `init-fork.sh` swaps
   all three for `example.com` placeholders. A fork made without it (GitHub's
   "Use this template" alone) still names the template's own values: replace
   them before its first deploy, or its `ADMIN_EMAILS` gives the template's
   author Admin there and its sign-ins go nowhere it owns.
+  <!-- ── quickdraw-template:end ── -->
 
 ### 4. Vercel
 
@@ -306,7 +309,7 @@ services:
 ```bash
 # 1. Create .env.production with the variables above
 # 2. Build and start
-docker-compose up -d --build
+docker compose up -d --build
 # 3. Run migrations from a checkout (the API image holds no bun or Prisma CLI)
 DATABASE_URL=postgresql://... bun run db:migrate:deploy
 ```
@@ -321,11 +324,19 @@ Put a reverse proxy (Caddy/nginx) with TLS in front; WebSockets need
 A shared development deploy runs with `NODE_ENV=development`, so the
 demo-user sign-in can stay on (quickdraw serves it under `development` or
 `test` only), on public addresses behind whatever ends its TLS (a tunnel, a
-reverse proxy). The template's own is
+reverse proxy). `pm2.config.cjs` runs both apps there.
+
+<!-- ── quickdraw-template:start ── -->
+
+The template's own is
 `https://quickdraw-dev.techtree.gg` with its API at
 `https://quickdraw-io-dev.techtree.gg`, behind a Cloudflare tunnel. Its server
-looks for a new commit on `dev` every minute and releases it (`pm2.config.cjs`),
-so no workflow deploys it. Such a deploy needs:
+looks for a new commit on `dev` every minute and releases it, so no workflow
+deploys it.
+
+<!-- ── quickdraw-template:end ── -->
+
+Such a deploy needs:
 
 ```bash
 NODE_ENV=development                               # the API process only (pm2.config.cjs defaults it); keep it out of the env `next build` runs in

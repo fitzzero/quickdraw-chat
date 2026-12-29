@@ -62,7 +62,7 @@ describe("the login page", () => {
     expect(fetchProviders.mock.calls[0]?.[0]).toBe(PROVIDERS_URL);
   });
 
-  it("offers the demo user and not the guest (a guest signs in from the game) where it serves both", async () => {
+  it("offers the demo user and not the guest (who signs in where they come in) where it serves both", async () => {
     // the hosted dev instance: no Google or Discord credentials
     serving([
       { id: "mock", name: "Mock", kind: "mock" },

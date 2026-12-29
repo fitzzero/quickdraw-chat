@@ -16,7 +16,7 @@ const updateUserSchema = z.object({
   id: cuidSchema("user ID"),
   data: z.object({
     name: z.string().min(1).max(50).optional(),
-    // shown to other users (chats, /scores): https only
+    // shown to other users: https only
     image: httpsUrlSchema.optional(),
   }),
 });

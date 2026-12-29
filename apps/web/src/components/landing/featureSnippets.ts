@@ -210,6 +210,7 @@ await expectBudget(() => openMyChats(member), { name: "open myChats with 30 chat
       --allow-unauthenticated`,
   },
 
+  // ── quickdraw-template:start ──
   featFork: {
     path: "scripts/init-fork.sh",
     lines: [4, 17],
@@ -226,6 +227,7 @@ await expectBudget(() => openMyChats(member), { name: "open myChats with 30 chat
 # itself. --without-game removes the entire game foundation first.
 # Framework references (quickdraw-core, QuickdrawProvider, ...) are untouched.`,
   },
+  // ── quickdraw-template:end ──
 
   featGuardrails: {
     path: ".oxlintrc.json",

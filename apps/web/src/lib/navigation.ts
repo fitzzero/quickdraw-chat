@@ -20,7 +20,7 @@ export interface NavItem {
   children?: NavItem[];
   defaultExpanded?: boolean;
   requireAuth?: boolean;
-  /** If true, hidden from guest sessions (anonymous game players) */
+  /** If true, hidden from guest sessions (anonymous visitors) */
   hideForGuests?: boolean;
   /** If true, the page fills the content area edge-to-edge (no padding) */
   fullBleed?: boolean;
@@ -214,7 +214,7 @@ export function routeRequiresAuth(pathname: string): boolean {
 }
 
 /**
- * Check if a route renders full-bleed (no content padding — e.g. the game).
+ * Check if a route renders full-bleed (no content padding — e.g. the home page).
  */
 export function routeIsFullBleed(pathname: string): boolean {
   const navItem = findNavItemByHref(siteNavigation, pathname);

@@ -158,7 +158,7 @@ builds the web app into `.next-browser` first. Its Chromium comes with
 - **A test finds things by role, name and text,** because the same tests run
   against every web app; lint refuses the rest. When a name is there twice, look
   inside `main(page)`: a phone's closed drawer keeps its words in the page. No
-  brand names, which `init-fork.sh` changes.
+  brand names: another app has another one.
 - **It says which pages it needs** (`describePage`), and `apps.ts` says which
   pages each app has. The tests of a page that isn't in the list are left out as
   "not built".
