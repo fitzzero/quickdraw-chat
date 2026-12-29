@@ -1,11 +1,12 @@
 // Makes the app that quickdraw-ui draws: plain files in a folder of the standard app's
 // `public`, whose web server sends them (src/ours.ts). `--watch` makes them again after
 // every change, for `bun run dev`.
-import { existsSync, globSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { existsSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { relative, resolve } from "node:path";
 import { type BuildOptions, type Plugin, build, context } from "esbuild";
 import messages from "../../web/src/messages/en.json" with { type: "json" };
 import { FILES } from "../src/ours.ts";
+import { STANDARD } from "./standard.ts";
 import { writePages } from "./written.ts";
 
 const watching = process.argv.includes("--watch");
@@ -22,10 +23,6 @@ const standard = setting("CLIENT_URL") ?? "http://localhost:3000";
 const api = setting("NEXT_PUBLIC_API_URL") ?? "http://localhost:4000";
 const pushKey = setting("NEXT_PUBLIC_VAPID_PUBLIC_KEY") ?? "";
 const folder = setting("QUICKDRAW_UI");
-/** The addresses of the standard app's pages, such as `/chats/[chatId]`. */
-const addresses = globSync("**/page.tsx", { cwd: "../web/src/app" }).map((file) =>
-  `/${dirname(file)}`.replace(/^\/\.$/, "/"),
-);
 
 /**
  * `bun install` puts the pinned commit of quickdraw-ui into node_modules.
@@ -148,7 +145,7 @@ const define = {
   WATCHING: String(watching),
   // The HTML of a page says it as well
   BUILT: JSON.stringify(Date.now().toString(36)),
-  ADDRESSES: JSON.stringify(addresses),
+  ADDRESSES: JSON.stringify(STANDARD),
   // Only the home page needs these. What pages import ends up in a file that all of them load
   LANDING: JSON.stringify(JSON.stringify(messages.Landing)),
 };

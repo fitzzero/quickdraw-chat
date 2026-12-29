@@ -3,14 +3,11 @@
 // apps/web-experimental/src/ours.ts.
 
 import type { Locator, Page } from "playwright/test";
-import { QUICKDRAW_UI, STANDARD, webUrl } from "../apps.js";
+import { STANDARD, webUrl } from "../apps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 import { main, menu, userMenu } from "../steps.js";
 
-test.skip(
-  ({ app }) => app !== QUICKDRAW_UI,
-  "each of these begins where nobody has chosen anything",
-);
+test.skip(({ app }) => app.name !== "quickdraw-ui", "each begins where nobody has chosen anything");
 
 /** In its bar, each app offers the other one. So this also says which one is there. */
 const toStandard = (page: Page): Locator => page.getByRole("button", { name: "Standard app" });
@@ -66,26 +63,34 @@ test("one press changes the app at the same address, and one more changes it bac
   open,
 }) => {
   const page = await open("user", "/nowhere");
-  const paths = ["/", "/chats?from=mail", `/chats/${demo.chatId}`, "/account", "/nowhere/at-all"];
-  for (const path of paths) {
+  for (const path of ["/", "/chats?from=mail", `/chats/${demo.chatId}`, "/account"]) {
     await page.goto(addressOf(path));
     await toStandard(page).click();
     await expect(toOurs(page), path).toBeVisible();
     await expect(page).toHaveURL(addressOf(path));
-    // The device remembers it
     await page.reload();
     await expect(toOurs(page), path).toBeVisible();
     await expect(toStandard(page)).toBeHidden();
-    if (path === "/nowhere/at-all") break;
     await changeToOurs(page);
     await expect(page).toHaveURL(addressOf(path));
     await page.reload();
     await expect(toStandard(page), path).toBeVisible();
   }
-  // Whoever comes the next day still has it
-  const later = await page.context().newPage();
-  await later.goto(addressOf("/"));
-  await expect(toOurs(later)).toBeVisible();
+});
+
+test("the browser remembers the standard app, also when it was closed", async ({ open }) => {
+  const page = await open(null, "/nowhere/at-all");
+  await toStandard(page).click();
+  await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
+  await expect(toOurs(page)).toBeVisible();
+  await expect(page).toHaveURL(addressOf("/nowhere/at-all"));
+  const another = await page.context().newPage();
+  await another.goto(addressOf("/"));
+  await expect(toOurs(another)).toBeVisible();
+  const cookies = await page.context().cookies();
+  const inAMonth = Date.now() / 1000 + 30 * 24 * 60 * 60;
+  const lasting = cookies.filter(({ expires }) => expires > inAMonth);
+  expect(lasting.map(({ name, value }) => ({ name, value }))).toEqual([STANDARD.cookie]);
 });
 
 test("from a page that only one app has, the other one begins at its home page", async ({
@@ -129,7 +134,7 @@ test("our app loads a page that only the standard one has, and its links lead ba
   const loads = loadsOf(page);
   await userMenu(page, "Demo Admin", "Admin");
   await expect(page.getByRole("heading", { name: "Admin Dashboard" })).toBeVisible();
-  // Next's own router asks for the page of a link by script, and gets our HTML
+  // Next's own router asks for the page of a link by script, and this one isn't its own
   await menu(page, "Back to App");
   await expect(toStandard(page)).toBeVisible();
   await expect(page).toHaveURL(addressOf("/"));

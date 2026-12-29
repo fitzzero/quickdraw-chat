@@ -1,13 +1,15 @@
 // Loads this app's pages from a server that runs, as a browser does, with every script
 // that they import: `bun run served http://localhost:3000 http://localhost:4000`. The
-// second address is the API's that the pages have to call. And whoever has chosen the
-// standard app has to get that one, at the same addresses.
+// second address is the API's that the pages have to call. And the standard app has to
+// come at the same addresses for whoever has chosen that one, and for everybody where only
+// that one has a page.
 //
 // CI asks the web image with it. The pages share files, and nothing would fail for want of
 // one of them before somebody opens a page.
 import { argv } from "node:process";
 import { gzipSync } from "node:zlib";
-import { CHOICE, DOCUMENTS, FILES, PAGES } from "../src/ours.ts";
+import { CHOICE, DOCUMENTS, FILES, PAGES, isOurs } from "../src/ours.ts";
+import { STANDARD } from "./standard.ts";
 
 const [web = "http://localhost:3000", api = "http://localhost:4000"] = argv.slice(2);
 
@@ -63,6 +65,18 @@ function isNotKept(address: string, { headers }: Response): void {
   }
 }
 
+/** The standard app is there, with a cookie or without. */
+async function isStandard(
+  address: string,
+  headers: Record<string, string> = {},
+): Promise<Response> {
+  const answer = await ask(address, "html", { headers });
+  if ((await answer.text()).includes(`${FILES}/`)) {
+    throw new Error(`${address} has to be the standard app's, and it's ours`);
+  }
+  return answer;
+}
+
 // A page in its place would be a script that doesn't run, and the browser would keep it
 const missing = `${web}${FILES}/chunks/none.js`;
 const { status } = await fetch(missing);
@@ -102,12 +116,8 @@ for (const { path, script, file } of SERVED) {
     // For whoever has chosen the other look
     await load(`${web}${FILES}/first/${file}.glass.0.css`, "css");
     isNotKept(address, answer);
-    const headers = { cookie: `${CHOICE.name}=${CHOICE.value}` };
-    const standard = await ask(address, "html", { headers });
-    isNotKept(address, standard);
-    if ((await standard.text()).includes(`${FILES}/`)) {
-      throw new Error(`${address} is ours, also for whoever has chosen the standard app`);
-    }
+    const chosen = await isStandard(address, { cookie: `${CHOICE.name}=${CHOICE.value}` });
+    isNotKept(address, chosen);
     // The standard app's router gets no page that it can't use
     await ask(address, "text/plain", { headers: { rsc: "1" } });
   }
@@ -116,3 +126,7 @@ for (const { path, script, file } of SERVED) {
   }
   console.log(`${address}: ${scripts.size} scripts, for the API at ${api}`);
 }
+
+const others = STANDARD.map(pathOf).filter((path) => !isOurs(path));
+await Promise.all(others.map((path) => isStandard(web + path)));
+console.log(`Only the standard app's: ${others.join(", ")}`);
