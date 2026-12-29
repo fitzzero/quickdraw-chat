@@ -1,7 +1,7 @@
-// `bun run dev` for the app that quickdraw-ui draws. It makes each file when a browser asks for it, and after a change
-// only what is another one (bundles.ts, packages.ts). The standard app's web server passes all of that on (src/ours.ts), so there's
-// one address for both apps, on this computer, in the same network and through a preview. And every open page hears of
-// a change as soon as it's there, and goes on with it (src/dev/changes.ts).
+// `bun run dev` for the app that quickdraw-ui draws. It makes each file when a browser asks for it, and after a
+// change only what is another one (bundles.ts, packages.ts). The standard app's web server passes all of that on
+// (src/ours.ts). So there's one address for both apps, on this computer, in the same network and through a preview.
+// And every open page hears of a change as soon as it's there, and goes on with it (src/dev/changes.ts).
 import { type FSWatcher, readFileSync, readdirSync, statSync, watch } from "node:fs";
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import { dirname } from "node:path";
@@ -15,7 +15,9 @@ import { COPIED, EACH_DOCUMENT, setting, whichUi } from "./parts.ts";
 
 const isFailure = (error: unknown): error is BuildFailure =>
   error instanceof Error && "errors" in error && Array.isArray(error.errors);
-/** Why it doesn't work, in one line. `where` is the best guess, when the error doesn't say the file and the line. */
+/**
+ * Why it doesn't work, in one line. `where` is the best guess, when the error doesn't say the file and the line.
+ */
 function lineFor(error: unknown, where: string): string {
   const [first] = isFailure(error) ? error.errors : [];
   const { file, line } = first?.location ?? {};
@@ -159,9 +161,9 @@ async function opened(name: string): Promise<ReturnType<typeof documentFor>> {
   return found;
 }
 /**
- * `isAgain`: the page loads for new code, and begins with what was there before. So it gets no first picture. That takes
- * the longest, and quickdraw-ui wouldn't put anything back in its place there: a browser says of a page that a script
- * loads that somebody has touched it, and whoever has done that stays where they are.
+ * `isAgain`: the page loads for new code, and begins with what was there before. So it gets no first picture. That
+ * takes the longest, and quickdraw-ui wouldn't put anything back in its place there: a browser says of a page that
+ * a script loads that somebody has touched it, and whoever has done that stays where they are.
  */
 async function htmlOf(name: string, isAgain: boolean): Promise<string | undefined> {
   const { live, page } = await opened(name);
@@ -170,7 +172,8 @@ async function htmlOf(name: string, isAgain: boolean): Promise<string | undefine
     const html = isAgain ? withoutWords(await live.last.html()) : await live.last.html(page);
     return await hearing(html, live.made());
   } catch (error) {
-    // Its first picture runs the page's own code. Nothing of that is there now, so whatever changes next, it loads anew
+    // Its first picture runs the page's own code. Nothing of that is there now, so whatever changes next, it loads
+    // anew
     console.error(error);
     return hearing(NOTHING, { ...live.made(), root: "", mistake: lineFor(error, name) });
   }
@@ -225,7 +228,10 @@ async function answer(request: IncomingMessage, response: ServerResponse): Promi
 
 // ── Changes ─────────────────────────────────────────────────────────────
 
-/** All folders of the app's own code, also when there's a mistake from the start, and nothing says yet what it needs. */
+/**
+ * All folders of the app's own code, also when there's a mistake from the start, and nothing says yet what it
+ * needs.
+ */
 const ownFolders = (): string[] => {
   const all = readdirSync("src", { recursive: true, withFileTypes: true });
   const inside = all
@@ -249,7 +255,8 @@ function watchAll(inputs: Build["inputs"] = { own: [], packages: [] }): void {
       if (numberOf(one) === number) hasChanged(one, file ?? "");
       else forget();
     });
-    // The build of a package makes its folder anew, and it's gone for a moment. In another branch, it may never come back
+    // The build of a package makes its folder anew, and it's gone for a moment. In another branch, it may never
+    // come back
     const forget = (): void => {
       watcher.close();
       watched.delete(one);
@@ -284,7 +291,9 @@ async function bring(file: string): Promise<void> {
     if (mistake === undefined) console.log(`${file}: on the page after ${took}`);
   }
 }
-/** Some editors write a file in several steps, and git writes many. So it waits until nothing has come for a moment. */
+/**
+ * Some editors write a file in several steps, and git writes many. So it waits until nothing has come for a moment.
+ */
 const MOMENT = 5;
 let timer: NodeJS.Timeout | undefined;
 function soon(file: string): void {
@@ -307,7 +316,8 @@ const { hostname, port } = new URL(madeAt(process.env.PORT));
 createServer((request, response) => {
   answer(request, response).catch((error: unknown) => {
     console.error(error);
-    response.writeHead(500).end(String(error));
+    if (!response.headersSent) response.writeHead(500);
+    response.end(String(error));
   });
 }).listen(Number(port), hostname);
 await begun;

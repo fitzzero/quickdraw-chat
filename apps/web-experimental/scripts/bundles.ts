@@ -1,6 +1,6 @@
-// What `bun run dev` makes of the app's own code (dev.ts): each document by itself, and only when somebody has it open.
-// It all stays in memory. A change takes some 50 ms, because esbuild knows what it has read before, and because the
-// packages are apart (packages.ts).
+// What `bun run dev` makes of the app's own code (dev.ts): each document by itself, and only when somebody has it
+// open. It all stays in memory. A change takes some 50 ms, because esbuild knows what it has read before, and
+// because the packages are apart (packages.ts).
 import { context } from "esbuild";
 import type { Written } from "../src/pages/written.ts";
 import { withLook } from "./looks.ts";

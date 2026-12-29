@@ -1,5 +1,6 @@
-// quickdraw-ui, quickdraw-core and the contracts, for `bun run dev` (dev.ts). They are most of the code, and hardly ever
-// change. So they're bundled apart from the app's own (bundles.ts), and only once more when something in there is new.
+// quickdraw-ui, quickdraw-core and the contracts, for `bun run dev` (dev.ts). They are most of the code, and hardly
+// ever change. So they're bundled apart from the app's own (bundles.ts), and only once more when something in there
+// is new.
 import { existsSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { type BuildContext, type Metafile, type Plugin, context } from "esbuild";
@@ -9,8 +10,8 @@ import { OPTIONS, checkReact, oneLanguage, root, setting, ui } from "./parts.ts"
 
 const folder = setting("QUICKDRAW_UI");
 /**
- * `bun install` puts the pinned commit of quickdraw-ui into node_modules. This links the folder in QUICKDRAW_UI there
- * instead, before every build, since any later install puts the commit back.
+ * `bun install` puts the pinned commit of quickdraw-ui into node_modules. This links the folder in QUICKDRAW_UI
+ * there instead, before every build, since any later install puts the commit back.
  */
 export function linkFolder(): void {
   if (folder === undefined) return;

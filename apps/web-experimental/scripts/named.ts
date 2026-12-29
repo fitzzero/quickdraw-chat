@@ -1,5 +1,5 @@
-// While one develops, the name of a script says what is in it, and in all that it imports. So whatever hasn't changed
-// keeps its name, and a page that runs can take in new code beside the old one: both import the same files.
+// While one develops, the name of a script says what is in it, and in all that it imports. So whatever hasn't
+// changed keeps its name, and a page that runs can take in new code beside the old one: both import the same files.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, relative } from "node:path";
@@ -23,7 +23,10 @@ export interface Named {
 /** It only says what something looks like. A page that runs can take such a file in the place of another one. */
 const isDrawn = (file: string): boolean => /-(?:drawing|look)\.ts$|^src\/looks\//u.test(file);
 
-/** Names all files of a build, which has to have put them into one folder. `says` is what it has written into the code. */
+/**
+ * Names all files of a build, which has to have put them into one folder. `says` is what it has written into the
+ * code.
+ */
 export function named(
   { outputFiles, metafile }: BuildResult<{ metafile: true; write: false }>,
   says: string,

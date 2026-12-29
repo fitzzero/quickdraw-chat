@@ -101,6 +101,8 @@ the same network and a preview have it at the same address, and hear of changes,
 - **A mistake is one line at the top of the page,** with the file and the line, and the page stays as it was. When
   the code only fails as it runs, there's just the file, and the browser's console says more. The next change that
   goes well takes the line away.
+- **A new page needs `bun run dev` anew,** because the web server reads `src/ours.ts` only when it starts. So does a
+  change in `scripts/`. And a tab that nobody looks at hears nothing, until somebody comes back to it.
 - **Nothing says what a script is but its name, which comes from what is in it** (`scripts/named.ts`). So the old
   code and the new one share all that hasn't changed, such as the frame and the line to the server. A browser never
   runs a file of the same name twice. Whoever takes a change back gets the first one again, as it was left: so no

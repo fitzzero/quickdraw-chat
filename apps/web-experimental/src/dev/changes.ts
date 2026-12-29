@@ -1,5 +1,6 @@
-// While one develops, scripts/dev.ts puts this into the HTML of every page. It hears of each change in the code, and brings
-// it to the page. It knows no page, so it also does that when the page's own code has a mistake and doesn't run.
+// While one develops, scripts/dev.ts puts this into the HTML of every page. It hears of each change in the code,
+// and brings it to the page. It knows no page, so it also does that when the page's own code has a mistake and
+// doesn't run.
 import { DEV } from "../ours";
 
 /** Code that a page only loads when somebody needs it, such as a page or a look. */
@@ -23,7 +24,9 @@ export interface Made {
   readonly mistake?: string;
 }
 
-/** The files that a page has loaded late and that are others now: all of their code, or only what they look like. */
+/**
+ * The files that a page has loaded late and that are others now: all of their code, or only what they look like.
+ */
 export type Change = ReadonlyMap<string, "code" | "looks">;
 /** What a page can do itself. Without that, it loads anew. */
 export interface Dev {
@@ -41,10 +44,6 @@ function read(text: string): Made {
   if (!isMade(one)) throw new Error("scripts/dev.ts says something else");
   return one;
 }
-/** The page that loads now is one for new code. */
-const bring = (seconds: number): void => {
-  document.cookie = `${DEV.again}=1; path=/; max-age=${String(seconds)}`;
-};
 
 let made = read(document.querySelector("#made")?.textContent ?? "");
 /** The page began with this one. */
@@ -84,7 +83,8 @@ async function take(now: Made): Promise<void> {
   );
   if (now.root !== root || dev.goOn === undefined) {
     dev.leave?.();
-    bring(5);
+    // Each of the open pages asks for its HTML before this ends
+    document.cookie = `${DEV.again}=1; path=/; max-age=2`;
     location.reload();
     return;
   }
@@ -101,18 +101,21 @@ const pause = (): Promise<void> =>
   new Promise((go) => {
     setTimeout(go, PAUSE);
   });
-const turn = (then: () => void): void => {
-  document.addEventListener("visibilitychange", then, { once: true });
-};
+/** Ends when somebody goes to another tab, or comes back to this one. */
+let turn = new AbortController();
+document.addEventListener("visibilitychange", () => {
+  turn.abort();
+  turn = new AbortController();
+});
+const nextTurn = (): Promise<Event> =>
+  new Promise((go) => {
+    turn.signal.addEventListener("abort", go);
+  });
 /** Waits for the next change. Nothing, when the server is away or nobody looks at the page any more. */
 async function next(): Promise<Made | undefined> {
-  const hidden = new AbortController();
-  turn(() => {
-    hidden.abort();
-  });
   const address = `${DEV.changes}?document=${made.document}&after=${made.id}`;
   try {
-    return read(await (await fetch(address, { signal: hidden.signal })).text());
+    return read(await (await fetch(address, { signal: turn.signal })).text());
   } catch {
     return undefined;
   }
@@ -120,7 +123,7 @@ async function next(): Promise<Made | undefined> {
 async function hear(): Promise<void> {
   for (;;) {
     // A browser has only six lines to a server, for all of its tabs together. So whoever isn't seen has none
-    if (document.hidden) await new Promise<void>(turn);
+    if (document.hidden) await nextTurn();
     const now = await next();
     if (now === undefined && !document.hidden) await pause();
     // oxlint-disable-next-line no-console -- where a developer looks for the rest
@@ -128,8 +131,6 @@ async function hear(): Promise<void> {
   }
 }
 
-// Whoever loads it by hand sees what everybody sees who comes there
-bring(0);
 Object.assign(globalThis, { dev, late });
 /** quickdraw-ui hasn't begun yet, so with this mistake there may be nothing else to see. */
 const whenWrong = (error: unknown): void => {

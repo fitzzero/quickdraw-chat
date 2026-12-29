@@ -1,6 +1,6 @@
-// How a page goes on when its code changes while somebody is on it (changes.ts). What one has typed there, and which
-// dialog is open, stands in the state of its screen, so the new code begins with that. Only `bun run dev` needs this:
-// whoever uses it asks for WATCHING first, and then a finished build has nothing of it.
+// How a page goes on when its code changes while somebody is on it (changes.ts). What one has typed there, and
+// which dialog is open, stands in the state of its screen, so the new code begins with that. Only `bun run dev`
+// needs this: whoever uses it asks for WATCHING first, and then a finished build has nothing of it.
 import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
 import type { Place } from "@fitzzero/quickdraw-ui/web";
 import type { PageLook } from "../looks/look";
@@ -79,9 +79,9 @@ export class GoingOn {
   constructor(private readonly frame?: Frame) {}
 
   /**
-   * What this page looks like, for as long as its code is the same. `refresh` changes it. It's one of our own, because a
-   * browser never runs the same file twice: whoever takes a change back gets the first one again, and that has to be as
-   * it was.
+   * What this page looks like, for as long as its code is the same. `fresh` changes it. It's one of our own,
+   * because a browser never runs the same file twice: whoever takes a change back gets the first one again, and
+   * that has to be as it was.
    */
   public look(load: Page["load"], from: PageLook): PageLook {
     const known = this.looks.get(load);
@@ -90,18 +90,27 @@ export class GoingOn {
     this.looks.set(load, { from, now });
     return now;
   }
-  private async refresh(): Promise<void> {
-    for (const [load, one] of this.looks) {
-      const { look } = await load();
-      one.from = look;
-      // Also when it's the same drawing in another look: quickdraw-ui lets that glide, unless it's a new one
-      Object.assign(one.now, { ...look, drawing: { ...look.drawing } });
-    }
+  /**
+   * Loads what all pages look like now that somebody has opened. What comes back puts that there, everywhere at
+   * once. So nobody finds an old one who goes there later.
+   */
+  public async fresh(): Promise<() => void> {
+    const all = [...this.looks].map(async ([load, one]) => [one, await load()] as const);
+    const loaded = await Promise.all(all);
+    return () => {
+      for (const [one, { look }] of loaded) {
+        one.from = look;
+        // Also when it's the same drawing in another look: quickdraw-ui lets that glide, unless it's a new one
+        Object.assign(one.now, { ...look, drawing: { ...look.drawing } });
+      }
+    };
   }
 
-  /** Only drawings and looks are others. `show` shows the same screen once more, and it goes on as if nothing had been. */
-  public async again(show: () => void): Promise<void> {
-    await this.refresh();
+  /**
+   * Only drawings and looks are others. `show` shows the same screen once more, and it goes on as if nothing had
+   * been.
+   */
+  public again(show: () => void): void {
     this.isSame = true;
     try {
       show();
@@ -110,8 +119,8 @@ export class GoingOn {
     }
   }
   /**
-   * `show` begins a screen of new code. It gets all of the state but for what is on its way right now, such as `isSaving`:
-   * the old code has asked for that, and nobody hears of the answer any more.
+   * `show` begins a screen of new code. It gets all of the state but for what is on its way right now, such as
+   * `isSaving`: the old code has asked for that, and nobody hears of the answer any more.
    */
   public anew(show: () => void): void {
     this.kept = { state: onlyIn(this.now, (value) => typeof value !== "boolean") };
@@ -125,9 +134,9 @@ export class GoingOn {
     }
   }
   /**
-   * The whole page loads anew. Then live data comes anew as well. But what somebody has typed or opened is a word in the
-   * state: that of a field, or which one is open. An object with other parts than at the beginning is an answer from the
-   * server, and its words say nothing without the rest.
+   * The whole page loads anew. Then live data comes anew as well. But what somebody has typed or opened is a word
+   * in the state: that of a field, or which one is open. An object with other parts than at the beginning is an
+   * answer from the server, and its words say nothing without the rest.
    */
   public store(place?: Place): void {
     const { open = null, isFolded = false } = this.frame?.now ?? {};

@@ -26,7 +26,9 @@ export function whichUi(): { readonly linked: boolean; readonly name: string } {
   return { linked: false, name: `the pinned commit ${commit}` };
 }
 
-/** What the home page says. Only that one needs it, and what pages import ends up in a file that all of them load. */
+/**
+ * What the home page says. Only that one needs it, and what pages import ends up in a file that all of them load.
+ */
 function landing(): string {
   const words: unknown = JSON.parse(readFileSync("../web/src/messages/en.json", "utf8"));
   const isIt = typeof words === "object" && words !== null && "Landing" in words;
@@ -81,7 +83,10 @@ export const COPIED: ReadonlyMap<string, string> = new Map([
   ["elsewhere.txt", "elsewhere.txt"],
   ...lettersOfLooks(),
 ]);
-/** The letters that looks bring along. A browser keeps what is in `chunks` for a year, so their names have to be right. */
+/**
+ * The letters that looks bring along. A browser keeps what is in `chunks` for a year, so their names have to be
+ * right.
+ */
 function lettersOfLooks(): (readonly [to: string, from: string])[] {
   const all = Object.values(LOOKS).flatMap(({ letters = {} }) => Object.values(letters));
   return all.map((file) => {

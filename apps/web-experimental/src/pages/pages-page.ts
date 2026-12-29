@@ -128,24 +128,28 @@ if (WATCHING && going) {
   dev.goOn = async (change) => {
     if ([...change.keys()].some((file) => file.startsWith("src/looks/"))) worn = wornNow();
     const { path } = frame.now;
-    for (const one of opened.keys()) {
-      if (one !== path && change.get(fileOf(one)) === "code") opened.delete(one);
-    }
+    const isOther = (at: string): boolean => change.get(fileOf(at)) === "code";
+    for (const one of opened.keys()) if (one !== path && isOther(one)) opened.delete(one);
     // In the place of a private page, somebody can see that one has to sign in
-    const isNew = [fileOf(path), fileOf("")].some((file) => change.get(file) === "code");
-    const [draw, puts] = await Promise.all([
+    const isNew = isOther(path) || isOther("");
+    const [draw, puts, freshen] = await Promise.all([
       isNew ? open(path, pageAt(path)) : opened.get(path),
       worn.puts(),
+      going.fresh(),
     ]);
-    // Somebody has gone on meanwhile
-    if (path !== frame.now.path || draw === undefined) return;
-    opened.set(path, draw);
-    if (locked) locked = draw;
-    const show = (): void => {
-      draw({ puts, at: "here" });
-    };
-    if (isNew) going.anew(show);
-    else await going.again(show);
+    freshen();
+    if (path !== frame.now.path) {
+      // Somebody has gone on meanwhile, and that page needs the same
+      await dev.goOn?.(change);
+    } else if (draw !== undefined) {
+      opened.set(path, draw);
+      if (locked) locked = draw;
+      const show = (): void => {
+        draw({ puts, at: "here" });
+      };
+      if (isNew) going.anew(show);
+      else going.again(show);
+    }
   };
 }
 /** Somebody has signed out, here or elsewhere. */
