@@ -561,12 +561,12 @@ What to know before people who don't know each other draw on boards (`/board`):
 All open boards together have a third of the memory in which Node keeps its data, and that's about half of what
 the API has:
 
-| The API has | Open boards have | Boards like this app's own pages, with 400 strokes each | Boards with little on them |
-| ----------- | ---------------- | ------------------------------------------------------- | -------------------------- |
-| 512 MB      | 90 MB            | 60                                                      | 90                         |
-| 1 GB        | 180 MB           | 120                                                     | 180                        |
-| 2 GB        | 360 MB           | 240                                                     | 360                        |
-| 4 GB        | 730 MB           | 480                                                     | 730                        |
+| The API has | Open boards have | Boards like this app's own pages, with 400 strokes each | Small boards, with 400 boxes at most |
+| ----------- | ---------------- | ------------------------------------------------------- | ------------------------------------ |
+| 512 MB      | 90 MB            | 60                                                      | 350                                  |
+| 1 GB        | 180 MB           | 120                                                     | 700                                  |
+| 2 GB        | 360 MB           | 240                                                     | 1,400                                |
+| 4 GB        | 730 MB           | 480                                                     | 2,800                                |
 
 The first two rows are measured (December 2026), and the others follow from them. Only open boards count,
 however many are stored. A board stays open while somebody is at it, and for ten minutes after that. When
@@ -576,7 +576,8 @@ others need the room sooner, those close first that nobody is at.
   `512Mi`. From 4 GB up to 15, Node takes no more by itself. There it needs
   `NODE_OPTIONS=--max-old-space-size=<MB>`, with about half of what the API has.
 - **When all of it is in use, nothing gets lost.** Whoever wants to open one more board waits. The page says so,
-  and opens it by itself once there's room. Whoever is at a board already draws on.
+  and opens it by itself once there's room. Whoever is at a board already draws on, until the open boards have
+  grown to a quarter more than that. Then all wait whose board isn't small.
 - **One person never gets all of it.** Whoever has more than a quarter waits as soon as only a quarter is left:
   for one more board, and also with what they draw. That stays on their page, and goes out by itself. Nobody
   else notices anything.

@@ -1,18 +1,19 @@
 /**
  * A server on which all open boards have little memory together, so that all of it is soon in use. And
- * people with pages at them, each on a line of its own that a test can cut.
+ * people with pages at them, each on a line of its own that a test can cut. What a board takes is counted in
+ * small boards here: each takes one of these at least (`LEAST`).
  */
 
 import { type Change, writeText } from "@fitzzero/quickdraw-ui/bones";
 import { testPrisma } from "@project/db/testing";
 import { expect, vi } from "vitest";
 import { boards } from "../../services/board/rooms.js";
+import { LEAST } from "../../services/board/weight.js";
 import { createTestUser } from "../factories/user-factory.js";
 import { type ApiTestApp, startTestApp, type StartOptions, user } from "./app.js";
 import { BoardPage } from "./board-page.js";
 import { Line } from "./line.js";
 
-const MB = 1_000_000;
 const PATIENCE = 8_000;
 
 export const HOME: Change = {
@@ -20,7 +21,7 @@ export const HOME: Change = {
   box: { name: "Home", kind: "screen", wide: 390, high: 844 },
 };
 export const inHome = (name: string): Change => ({ do: "add", into: "Home", box: { name } });
-/** A page with so many boxes. Each of them takes about half a kilobyte. */
+/** A page with so many boxes. 500 of them take as much as a small board. */
 export const pageOf = (name: string, many: number): Change => ({
   do: "add",
   box: {
@@ -76,9 +77,11 @@ export const agreed = (...pages: Opened[]): Promise<void> =>
     expect(new Set(pages.map(textOf)).size).toBe(1);
   }, PATIENCE);
 
-/** What an open board takes, in megabytes, by whose that is. */
+/** What an open board takes, by whose that is. */
 export const sharesOf = (id: string): Record<string, number> =>
-  Object.fromEntries([...(boards().at(id)?.shares ?? [])].map(([who, bytes]) => [who, bytes / MB]));
+  Object.fromEntries(
+    [...(boards().at(id)?.shares ?? [])].map(([who, bytes]) => [who, bytes / LEAST]),
+  );
 export const weightOf = (id: string): number =>
   Object.values(sharesOf(id)).reduce((sum, bytes) => sum + bytes, 0);
 
@@ -87,10 +90,10 @@ export class SmallServer {
   private readonly closing: (() => void)[] = [];
   private count = 0;
 
-  /** All open boards may take so many megabytes together. Each of them takes one at least, and half of all at most. */
-  public async start(memory: number, more: StartOptions["boards"] = {}): Promise<ApiTestApp> {
+  /** So many small boards have room at a time. A large one gets half of that at most. */
+  public async start(small: number, more: StartOptions["boards"] = {}): Promise<ApiTestApp> {
     this.app = await startTestApp({
-      boards: { memory: memory * MB, comes: 0, again: 0, ...more },
+      boards: { memory: small * LEAST, comes: 0, again: 0, ...more },
     });
     return this.app;
   }

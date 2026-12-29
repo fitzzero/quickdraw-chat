@@ -22,9 +22,9 @@ import {
 const server = new SmallServer();
 afterEach(() => server.end());
 
-/** Ada's own board, on a server that gives a single one 2 MB, or half of another number. */
-async function adas(memory = 4) {
-  const app = await server.start(memory);
+/** Ada's own board, on a server that gives a single one as much as two small ones take, or half of another number. */
+async function adas(small = 4) {
+  const app = await server.start(small);
   const [ada = ""] = await people("Ada");
   const { id, ...one } = await server.own(ada);
   const draws = async (...changes: Change[]): Promise<void> => {
@@ -40,7 +40,7 @@ describe("a board that is nearly full", () => {
     const { ada, id, one, draws } = await adas();
     const { said } = one.page;
     let k = 0;
-    while (said.length === 0) await draws(pageOf(`Page ${String((k += 1))}`, 300));
+    while (said.length === 0) await draws(pageOf(`Page ${String((k += 1))}`, 75));
     expect(said).toEqual([expect.stringMatching(/^That's too much for this board right now/u)]);
     // What was refused is gone from the page as well, and all else is there
     expect(k).toBeGreaterThan(3);
@@ -63,7 +63,7 @@ describe("a board that is nearly full", () => {
     await draws(HOME);
     let most = 0;
     for (let k = 0; k < 30; k += 1) {
-      await draws(pageOf("Try", 300));
+      await draws(pageOf("Try", 75));
       if (!textOf(one).includes("Try")) break;
       await draws({ do: "remove", box: "Try" });
       most = Math.max(most, weightOf(id));

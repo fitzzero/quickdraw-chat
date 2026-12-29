@@ -65,7 +65,7 @@ it("says so beside the board when a stroke has to wait, and no more once it's dr
   const draws = (name: string, many: number) =>
     wire.send({ id: name, page: wire.page, at: n, changes: [pageOf(name, many)] });
   // until more than a quarter of the memory is hers, and only another one is left
-  while (weightOf(id) <= 1.01) n = (await draws(`Page ${String(n)}`, 300)).n ?? 0;
+  while (weightOf(id) <= 1.01) n = (await draws(`Page ${String(n)}`, 75)).n ?? 0;
   expect(page.all.at(-1)).toEqual(THERE);
   const last = draws("Last", 1);
   await says(page, { ...THERE, isWaiting: true });

@@ -8,8 +8,11 @@ import type { Kept } from "@fitzzero/quickdraw-ui/board";
 import type { Db } from "./database.js";
 import { RECENT, weightOf } from "./matters.js";
 
-/** Every open board counts for so much at least. So whoever is at a small one can always draw there. */
-export const LEAST = 1_000_000;
+/**
+ * Every open board counts for so much at least. So whoever is at a small one can always draw there. With 400
+ * boxes and somebody at it, one takes a little less than that.
+ */
+export const LEAST = 250_000;
 
 /** What each of these takes that is in a board's row: a line of the drawing, a letter of it, and one beside it. */
 const [A_LINE, A_LETTER, BESIDE] = [450, 2.4, 12];

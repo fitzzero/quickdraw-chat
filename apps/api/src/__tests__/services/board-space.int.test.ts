@@ -4,11 +4,12 @@
 
 import { expectBudget } from "@fitzzero/quickdraw-core/testing";
 import { Room, type Start } from "@fitzzero/quickdraw-ui/board";
-import { testDb, testPrisma } from "@project/db/testing";
+import { testDb } from "@project/db/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { boards } from "../../services/board/rooms.js";
-import { weightOfRow } from "../../services/board/weight.js";
+import { LEAST, weightOfRow } from "../../services/board/weight.js";
 import { agent, type ApiConnection, user } from "../utils/app.js";
+import { addThreads } from "../utils/board-threads.js";
 import { writeRow } from "../utils/other-server.js";
 import {
   agreed,
@@ -50,23 +51,6 @@ function withRemarks(many: number): Start {
   }
   return room.start();
 }
-/** So many threads, with as many words as an open board knows of each. */
-async function addThreads(boardId: string, userId: string, many: number): Promise<void> {
-  const by = { userId, name: "Ada", isAgent: false };
-  for (let k = 0; k < many; k += 1) {
-    const threadId = `${boardId} ${String(k)}`;
-    const thread = { id: threadId, boardId, title: "Is that all?", ...by };
-    await testPrisma.boardThread.create({ data: thread });
-    await testPrisma.boardWord.createMany({
-      data: Array.from({ length: 25 }, (_, word) => ({
-        ...{ id: `${threadId} ${String(word)}`, threadId, ...by, pins: [] },
-        says: "a".repeat(500),
-        createdAt: new Date(1_000 * word),
-      })),
-    });
-  }
-}
-
 describe("when all of the memory for open boards is in use", () => {
   it("one more opens for whoever has less than a quarter, and later for the others", async () => {
     await server.start(4);
@@ -158,10 +142,10 @@ describe("when all of the memory for open boards is in use", () => {
     const [ada = ""] = await people("Ada");
     const id = await boardOf(ada);
     await fill(id, ada);
-    const before = ((await weightOfRow(testDb, id)) ?? 0) / 1_000_000;
+    const before = ((await weightOfRow(testDb, id)) ?? 0) / LEAST;
     await server.comes(id, ada);
-    // more than the 1 MB for which any board counts
-    expect(weightOf(id)).toBeGreaterThan(1.05);
+    // more than what any board counts for
+    expect(weightOf(id)).toBeGreaterThan(1.5);
     expect(before / weightOf(id)).toBeGreaterThan(0.95);
     expect(before / weightOf(id)).toBeLessThan(atMost);
   });

@@ -69,8 +69,6 @@ interface Rows {
   // ── quickdraw-experimental:start ──
   /** An empty board of the admin's, shared with these people; the id. The demo has none. */
   board(title: string, others: Partial<Record<Person, AccessLevel>>): Promise<string>;
-  /** So many long talks of the admin's beside the drawing of a board. As long as it's open, the server has them in its memory. */
-  threads(boardId: string, many: number): Promise<void>;
   // ── quickdraw-experimental:end ──
   // ── quickdraw-game:start ──
   /** Somebody who has only come to play, by name; the id. */
@@ -209,22 +207,6 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
         const data = { title, ownerId: demo.adminId, acl };
         const { id } = await testPrisma.board.create({ data });
         return id;
-      },
-      threads: async (boardId, many) => {
-        const by = { userId: demo.adminId, name: "Admin", isAgent: false };
-        const ids = Array.from({ length: many }, (_, k) => `${boardId} ${String(k)}`);
-        await testPrisma.boardThread.createMany({
-          data: ids.map((id) => ({ id, boardId, title: "Is that all?", ...by })),
-        });
-        await testPrisma.boardWord.createMany({
-          data: ids.flatMap((threadId) =>
-            Array.from({ length: 20 }, (_, k) => ({
-              ...{ id: `${threadId} ${String(k)}`, threadId, ...by, pins: [] },
-              says: "There is more to say. ".repeat(40),
-              createdAt: new Date(1_000 * k),
-            })),
-          ),
-        });
       },
       // ── quickdraw-experimental:end ──
       // ── quickdraw-game:start ──

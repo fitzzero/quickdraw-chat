@@ -39,7 +39,7 @@ async function full() {
   const others = [await server.own(cleo), await server.own(dan)] as const;
   const adas = await server.comes(id, ada);
   for (let k = 1; weightOf(id) <= 1.01; k += 1) {
-    adas.page.draw([pageOf(`Page ${String(k)}`, 300)]);
+    adas.page.draw([pageOf(`Page ${String(k)}`, 75)]);
     await isThere(adas);
   }
   return { app, id, ada, ben, adas, others };
@@ -131,7 +131,7 @@ describe("whoever has more than a quarter", () => {
     let most = 0;
     for (let k = 0; k < 8; k += 1) {
       for (const { page } of hers) {
-        if (!page.isWaiting) page.draw([pageOf(`Page ${String(k)}`, 500)]);
+        if (!page.isWaiting) page.draw([pageOf(`Page ${String(k)}`, 125)]);
       }
       await vi.waitFor(() => {
         expect(hers.every(({ page }) => page.isDone || page.isWaiting)).toBe(true);
@@ -143,7 +143,7 @@ describe("whoever has more than a quarter", () => {
     expect(most).toBeGreaterThan(4.2);
     expect(most).toBeLessThan(5);
     const bens = await server.own(ben);
-    bens.page.draw([HOME, inHome("Bens"), pageOf("Large", 500)]);
+    bens.page.draw([HOME, inHome("Bens"), pageOf("Large", 125)]);
     await isThere(bens);
     expect([bens.page.isWaiting, bens.page.said]).toEqual([false, []]);
   });

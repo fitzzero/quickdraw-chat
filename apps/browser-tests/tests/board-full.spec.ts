@@ -16,7 +16,7 @@ test("a page waits for room for its board, until somebody else has closed one", 
   open,
   rows,
 }) => {
-  await api.giveBoards(1);
+  await api.giveRoomFor(1);
   const [shop, plants] = [
     await rows.board("Shop", {}),
     await rows.board("Plants", { user: "Moderate" }),
@@ -43,13 +43,14 @@ test("a page waits for room for its board, until somebody else has closed one", 
 
 test("what somebody draws while there's no room stays on the page, and goes out by itself", async ({
   api,
+  demo,
   hasTouch,
   open,
   rows,
 }) => {
-  await api.giveBoards(4);
+  await api.giveRoomFor(4);
   const board = await rows.board("Shop", { user: "Moderate" });
-  await rows.threads(board, 30);
+  await api.talked(board, demo.adminId, 9);
   const page = await open("admin", `/board/${board}`);
   await isThere(page, "Shop");
   // Then only a quarter is left, and that's for whoever has less

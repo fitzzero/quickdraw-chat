@@ -437,8 +437,8 @@ server is `boardService`.
   `size.ts` counts here: how long the row gets, and how much memory the open board takes. Both are asked
   before a stroke is done, so it says what a stroke adds at most (`growthOf`). When a later quickdraw-ui has
   something new that a stroke can bring, look there first.
-- **All open boards have a third of the server's heap together** (`space.ts`), and each counts for 1 MB at
-  least. When it's in use, those close that nobody is at, the one first that has rested longest
+- **All open boards have a third of the server's heap together** (`space.ts`), and each counts for a quarter
+  of a megabyte at least, so whoever is at a small one can always draw there. When it's in use, those close that nobody is at, the one first that has rested longest
   (`open-boards.ts`). After that, whoever wants one more waits. Somebody with more than a quarter waits
   sooner, once only a quarter is left, also with their strokes. `DEPLOYMENT.md` says how many boards that is.
 - **Nothing that somebody has drawn may depend on that.** Three rules, and `board-space`, `board-full` and
