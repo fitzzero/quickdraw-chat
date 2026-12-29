@@ -70,6 +70,18 @@ test.describe("from page to page", () => {
     }
   });
 
+  test("what a phone shares is the page that's there, and not the one that was loaded", async ({
+    open,
+  }) => {
+    const page = await open("user", "/?from=mail");
+    // oxlint-disable-next-line project/by-role-and-name -- only the browser reads it
+    const shared = page.locator('link[rel="canonical"]');
+    await expect(shared).toHaveAttribute("href", "/");
+    await menu(page, "Chats");
+    await expect(yourChats(page)).toBeVisible();
+    await expect(shared).toHaveAttribute("href", "/chats");
+  });
+
   test("Ctrl and the middle button open another tab, as everywhere", async ({ isMobile, open }) => {
     test.skip(isMobile, "a phone has neither");
     const page = await open("user", "/nowhere");

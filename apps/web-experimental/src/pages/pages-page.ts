@@ -87,6 +87,8 @@ const router = new Router<Place>({
     return {
       show: (at) => {
         name = next.title;
+        // A phone shares this address, and the HTML has the one of the page that was loaded
+        document.querySelector("link[rel=canonical]")?.setAttribute("href", path);
         frame.set({ path, open: null, chat: next.chat });
         locked = next.isPrivate && draw;
         draw({ puts, at });
