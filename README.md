@@ -121,7 +121,7 @@ bun run dev         # the first time, it takes up to a minute
 
 1. Open http://localhost:3000, and press **Sign In**, then **Continue as demo user**.
    Pick one of the three: admin@demo.local may do everything, also at
-   http://localhost:3000/admin. It needs no OAuth credentials.
+   http://localhost:3000/admin. No OAuth credentials are needed for that.
 2. Open **Chats**, then **Welcome 👋**, and write something.
 3. In a private window, sign in as another one of the three. What one of them
    writes, the other one sees at once.
