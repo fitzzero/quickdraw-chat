@@ -28,7 +28,6 @@ export interface Light extends Pick<Dress, "name" | "behind" | "paper"> {
   readonly glow: number;
   readonly shadow: number;
   /** The panes: what lies lowest comes first. */
-  readonly main: Two;
   readonly side: Two;
   readonly bar: Two;
   readonly surface: Two;
@@ -161,7 +160,8 @@ function jobsIn(light: Light, pieces: Pieces): Dress["jobs"] {
   const pane: BoxLook = { line: 1, shadow: below(10, 28, 0.45) };
   const sign: BoxLook = { line: 1, ...light.sign };
   return {
-    main: { line: 1, fill: run(light.main), edge: faint },
+    // Nothing but its edge. As large as the screen, a pane costs the graphics card a sixth of the whole picture
+    main: { line: 1, fill: NONE, edge: faint },
     bar: { ...pane, fill: run(light.bar), edge: light.beam },
     side: { ...pane, fill: run(light.side), edge: rim },
     ...{ top, card: top, surface, danger: { ...surface, edge: danger } },

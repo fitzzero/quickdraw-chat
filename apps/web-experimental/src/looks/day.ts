@@ -23,7 +23,6 @@ export const day = putsOn(
     lit: { from: 0x2f9fe6ff, via: 0x5c74f2ff, to: 0x7a45ffff, goes: "down right" },
     beam: { from: 0x8a5cff40, via: 0x3aa6eed0, to: 0x8a5cff40, goes: "right" },
     ...{ blue: BLUE, violet: VIOLET, glow: 0.55, shadow: 0.5 },
-    main: [0xffffff80, 0xffffff40],
     side: [0xffffffff, 0xf2f5ffff],
     bar: [0xffffffff, 0xf4f6ffff],
     surface: [0xffffffff, 0xf4f6ffff],

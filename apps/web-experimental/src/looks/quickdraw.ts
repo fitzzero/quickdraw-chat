@@ -24,7 +24,6 @@ export const quickdraw = putsOn(
     lit: { from: 0xa5e3ffff, via: 0x9db2ffff, to: 0xa67cffff, goes: "down right" },
     beam: { from: 0x7c4dff40, via: 0x9fdcffd0, to: 0x7c4dff40, goes: "right" },
     ...{ blue: BLUE, violet: VIOLET, glow: 1, shadow: 1 },
-    main: [0x20244466, 0x12142566],
     side: [0x24284aff, 0x14162aff],
     bar: [0x262a4cff, 0x1a1d35ff],
     surface: [0x2a2e52e6, 0x1c1f39e6],
