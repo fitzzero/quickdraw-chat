@@ -126,7 +126,7 @@ describePage("/chats/[chatId]", "when something fails", () => {
     await expect(page.getByText(SEEDED)).toBeVisible();
     await rows.messages(demo.chatId, "admin", ["Written meanwhile"]);
     await api.start();
-    await expect(page.getByText("Written meanwhile")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Written meanwhile")).toBeVisible();
     await expect(field).toBeEnabled();
     await expect(page.getByText("Reconnecting…")).toBeHidden();
   });

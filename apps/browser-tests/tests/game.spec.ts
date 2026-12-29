@@ -38,7 +38,7 @@ describePage("/game", "playing", () => {
     ).toBeVisible();
     await name.fill("Max");
     await page.getByRole("button", { name: "Play as guest" }).click();
-    await expect(name).toBeHidden({ timeout: 15_000 });
+    await expect(name).toBeHidden();
   });
 });
 
@@ -48,9 +48,7 @@ describePage(["/game", "/auth/login"], "signing in from the game", () => {
     await page.getByRole("button", { name: "Log in" }).click();
     await page.getByRole("button", { name: "Continue as demo user" }).click();
     await page.getByRole("link", { name: "Demo User" }).click();
-    await expect(page.getByRole("button", { name: "Host a party" })).toBeVisible({
-      timeout: 15_000,
-    });
+    await expect(page.getByRole("button", { name: "Host a party" })).toBeVisible();
   });
 });
 

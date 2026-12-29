@@ -9,6 +9,7 @@ import {
   holdCode,
   isOfWebServer,
   // ── quickdraw-game:end ──
+  leave,
   mainTitles,
   pictureOf,
 } from "../pages-steps.js";
@@ -287,6 +288,7 @@ test.describe("the frame, when the server isn't as it should be", () => {
     open,
   }) => {
     const page = await open("user", "/nowhere");
+    await leave(page);
     const server = { isNewer: true };
     // What a server says to a page from before an update, in the words of Socket.IO
     const data = { code: "PROTOCOL_MISMATCH", expected: 99, received: 1 };
@@ -304,7 +306,7 @@ test.describe("the frame, when the server isn't as it should be", () => {
       socket.send(`0${JSON.stringify(session)}`);
     });
     const loads = countLoads(page);
-    await page.reload();
+    await page.goto(addressOf("/nowhere"));
     await expect.poll(() => loads.times).toBe(2);
     if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
     await expect(page.getByText("There's a new version of this page.")).toBeVisible();

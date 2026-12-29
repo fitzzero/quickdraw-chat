@@ -413,10 +413,16 @@ jobs:
 
   # The web apps in a real browser, page by page, as people use them
   # (apps/browser-tests): every worker has a server and a database of its own,
-  # in memory. No database service.
-  browser-tests:
+  # in memory. No database service. Each machine takes a part of all tests, and
+  # more machines are more numbers in `shard`.
+  browser-shards:
+    name: browser-tests (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env:
       DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
     steps:
@@ -453,13 +459,25 @@ jobs:
       # another playwright from npm, and the browser of another revision
       - run: bun run --cwd apps/browser-tests playwright:install -- --with-deps
 
-      - run: bun run test:browser
+      - run: bun run test:browser -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       # each failed test: the page as text, and a trace to step through
       - name: Keep what a failed test saw
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: browser-tests
+          name: browser-tests-${{ matrix.shard }}
           path: apps/browser-tests/test-results
           retention-days: 7
+
+  # One check for all of them, whose name stays the same however many machines
+  # there are. Without `always()` it would be skipped after a failure, which
+  # counts as passed.
+  browser-tests:
+    needs: browser-shards
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: needs.browser-shards.result != 'success'
+        run: exit 1

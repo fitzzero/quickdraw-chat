@@ -50,6 +50,32 @@ repository than its own, it can delete both.
 - **On the home page, the last cards are as wide as all others,** also in a row that isn't full, as a new
   app has one. They were narrower there, beside a wide gray box.
 
+## The browser tests are only red for a reason, and leave no server behind (2026-12-29)
+
+No migration. A fork takes over `apps/browser-tests`, the script `test:browser` in the root's
+`package.json`, the entries in `knip.json`, and the jobs `browser-shards` and `browser-tests` in `ci.yml`.
+With the game, also `useHasScript.ts` and `PreGameDialog.tsx` in `apps/web/src/components/game`.
+
+### Changed
+
+- **A check waits up to 20 seconds and a test has 90,** instead of 5 and 30. Both are only there to end what
+  hangs, and a green run is as quick as before.
+- **CI runs them on two machines,** the desk on one and the phone on the other. The check is still called
+  `browser-tests`, and stands for both. A failed half keeps what it saw as `browser-tests-1` or `-2`.
+
+### Fixed
+
+- **A run that is killed ends all that it has started,** within a few seconds: the build, the workers with
+  their browsers, and the web server. Before, the server went on until somebody noticed.
+- **On a slow computer, a test no longer holds back or refuses files that the page before it still needs,**
+  and starting a worker's server and database has a time of its own.
+- **At the game, "Log in" and the name can only be used once the page's script is there.** Before, on a slow
+  phone, a press or a name went nowhere, and nothing said so.
+- **What a test tries again has more patience each time,** and a player in the game's tests who has died
+  comes back, also on a slow page.
+- **The pictures before and after a page's script are the same with any font.** Where a button began between
+  two pixels, its edge could be on either of them.
+
 ## The quickdraw-ui app is what one gets, and the standard app is one press away (2026-12-29)
 
 No migration. It's for an app that has both web apps. One that only has the standard one takes

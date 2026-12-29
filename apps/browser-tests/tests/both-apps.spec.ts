@@ -5,7 +5,7 @@
 import type { Locator, Page } from "playwright/test";
 import { STANDARD, webUrl } from "../apps.js";
 import { addressOf, expect, test } from "../fixtures.js";
-import { main, menu, userMenu } from "../steps.js";
+import { again, main, menu, userMenu } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "each begins where nobody has chosen anything");
 
@@ -14,20 +14,21 @@ const toStandard = (page: Page): Locator => page.getByRole("button", { name: "St
 const toOurs = (page: Page): Locator => page.getByRole("button", { name: "quickdraw-ui app" });
 /** Changes over from the standard app. Its button is there before the script that answers it. */
 async function changeToOurs(page: Page): Promise<void> {
-  await expect(async () => {
-    if (await toOurs(page).isVisible()) await toOurs(page).click({ timeout: 500 });
-    await expect(toStandard(page)).toBeVisible({ timeout: 2_000 });
-  }).toPass();
+  await again(async (patience) => {
+    if (await toOurs(page).isVisible()) await toOurs(page).click({ timeout: patience });
+    await expect(toStandard(page)).toBeVisible({ timeout: 4 * patience });
+  });
 }
 /** The standard app knows who is here, so its script runs. On a phone, that stands in the menu. */
 async function runsFor(page: Page, name: string): Promise<void> {
   const me = page.getByRole("button", { name });
   const opens = page.getByRole("button", { name: "Open menu" });
   const isPhone = await opens.isVisible();
-  await expect(async () => {
-    if (await opens.isVisible()) await opens.click({ timeout: 500 });
-    await expect(me).toBeVisible({ timeout: 1_000 });
-  }).toPass();
+  await again(async (patience) => {
+    if (await me.isVisible()) return;
+    if (await opens.isVisible()) await opens.click({ timeout: patience });
+    await expect(me).toBeVisible({ timeout: 2 * patience });
+  });
   if (!isPhone) return;
   await page.keyboard.press("Escape");
   await expect(me).toBeHidden();
@@ -291,9 +292,7 @@ test("from the game one signs in on our page, and is in the game again", async (
   await page.getByRole("button", { name: "Continue as demo user" }).click();
   await page.getByRole("link", { name: "Demo User" }).click();
   await expect(page).toHaveURL(addressOf("/game"));
-  await expect(page.getByRole("button", { name: "Host a party" })).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(page.getByRole("button", { name: "Host a party" })).toBeVisible();
   await expect(toOurs(page)).toBeVisible();
 });
 // ── quickdraw-game:end ──
