@@ -170,7 +170,7 @@ export function lookOf<D extends Drawing>(
   return { drawing, name, boxes, main: main ?? usual };
 }
 
-/** The letters of each page. In all looks they're the same ones, because words in others have another width. */
+/** The letters of each page, in all looks. In others, words would have another width. So only a title can have its own. */
 export const LETTERS: Letters = {
   font: 'Inter, "SF Pro Display", "Segoe UI Variable Display", system-ui, sans-serif',
   ...{ size: 15, weight: 400, line: 22 },
