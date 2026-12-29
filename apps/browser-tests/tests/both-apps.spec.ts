@@ -325,3 +325,14 @@ test("a link to the home page looks the same elsewhere, whichever app answers", 
   const picture = await fetch(webUrl() + (ours.get("og:image") ?? ""));
   expect(picture.headers.get("content-type")).toBe("image/png");
 });
+
+test("a search finds what is there for everybody, and passes by the rest", async () => {
+  // What the server sends, before any script
+  const robotsAt = async (path: string): Promise<string | undefined> => {
+    const html = await (await fetch(addressOf(path))).text();
+    return /<meta name="robots" content="(?<says>[^"]*)"/u.exec(html)?.groups?.says;
+  };
+  expect(await robotsAt("/account")).toBe("noindex");
+  expect(await robotsAt("/nowhere")).toBe("noindex");
+  expect(await robotsAt("/")).toBeUndefined();
+});

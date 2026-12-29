@@ -164,7 +164,7 @@ async function pageAt(address: string): Promise<Written> {
     ...{ file, title, windows: runs.map(({ media }) => media) },
     screens: isPrivate ? [file, "nowhere"] : [file],
     // Nobody finds a page in a search that's only for whoever is signed in
-    about: isPrivate ? [] : aboutOf(address),
+    about: isPrivate ? ['<meta name="robots" content="noindex" />'] : aboutOf(address),
     head: `<style id="windows">[data-for]{display:none}${shows}</style>\n${heads[0]?.html ?? ""}`,
     body: pages[0]?.html ?? "",
     // The pages are much alike, so they weigh less right behind each other
