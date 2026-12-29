@@ -237,7 +237,9 @@ export class OpenBoard {
   }
 
   private show(name: string, page: Page, hand: Hand): void {
-    this.used = Date.now();
+    // Somebody who left with a field open has a hand that says the same again and again
+    const before = JSON.stringify(this.pages.get(name)?.hand);
+    if (page.who.isAgent === true || JSON.stringify(hand) !== before) this.touch();
     this.pages.set(name, { ...page, hand });
     this.room.hold(hand, page.who, name, Date.now());
     if (page.who.isAgent !== true) this.listeners.moves(name, hand);

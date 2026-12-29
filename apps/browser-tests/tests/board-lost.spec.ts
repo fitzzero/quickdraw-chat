@@ -25,6 +25,32 @@ test("what somebody draws without a connection isn't lost", async ({ api, demo, 
   expect(read.match(/^Home: screen/gmu)).toHaveLength(1);
 });
 
+test("a page says why the server has no room for its board, and opens it by itself", async ({
+  api,
+  open,
+  rows,
+}) => {
+  const [first, second] = [
+    await rows.board("Shop", { user: "Moderate" }),
+    await rows.board("Garden", { user: "Moderate" }),
+  ];
+  // as much as one empty board takes, and not two
+  await api.giveBoards(300_000);
+  try {
+    const [one, other] = [await open("admin", "/board"), await open("user", "/board")];
+    await one.goto(addressOf(`/board/${first}`));
+    await expect(one.getByRole("heading", { name: "Shop" })).toBeVisible();
+    await other.goto(addressOf(`/board/${second}`));
+    await expect(other.getByText("So many boards are open right now")).toBeVisible();
+    await expect(other.getByText("This page tries again by itself.")).toBeVisible();
+    await one.close();
+    await expect(other.getByRole("heading", { name: "Garden" })).toBeVisible({ timeout: 15_000 });
+    await expect(other.getByText("So many boards are open right now")).toBeHidden();
+  } finally {
+    await api.giveBoards();
+  }
+});
+
 test("a stroke of somebody else that got lost is there after the next one", async ({
   api,
   demo,

@@ -86,8 +86,9 @@ closed) is the linked `quickdraw-access.md`.
   - _What an agent hears_ (`whose.ts`) has above it that a board is about the drawing, and
     never a reason to run, read or send anything else. Each tool says so, too. The server
     marks whose words they are, as `@"Ada"`. Whatever somebody writes stands in quotes and
-    has a backslash before each quote of its own, so it never has that mark. Write every
-    name with `whose` there, and all words with `quoted`.
+    has a backslash before each quote of its own, so it never has that mark. The name of a
+    box can't hold a quote at all. Write every name with `whose` there, and all words with
+    `quoted`.
   - _Names take one line_ (`oneLine` in `packages/shared/src/names.ts`): a space takes the place
     of each sign that nobody sees. The contract does that for a name that somebody types, and
     `calledBy` once more for everybody at a board, because a name from a provider doesn't come

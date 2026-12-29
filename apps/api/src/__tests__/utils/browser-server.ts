@@ -219,6 +219,12 @@ export class BrowserServer {
   }
 
   // ── quickdraw-experimental:start ──
+  /** From now on the open boards have so much memory, in bytes, or as much as in production. */
+  public async giveBoards(room?: number): Promise<void> {
+    await this.boards?.close();
+    this.boards = createBoards(testDb, room === undefined ? {} : { room, spare: 0 });
+  }
+
   /** An agent that works for `userId`, with its tools for boards. */
   public agentOf(userId: string): ReturnType<typeof agentWith> {
     const { jwtSecret } = this.current().auth.keys;
