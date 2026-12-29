@@ -1,5 +1,40 @@
 # Changelog
 
+## The quickdraw-ui app is what one gets, and the standard app is one press away (2026-12-29)
+
+No migration. It's for an app that has both web apps. One that only has the standard one takes
+`apps/web/src/lib/site.ts` with its `layout.tsx` and `opengraph-image.tsx`, and nothing else changes there.
+
+### Changed
+
+- **`/`, `/chats`, `/account` and all the others are the app that quickdraw-ui draws.** "Standard app" in
+  its bar changes to the one with Next.js and Material UI, at the same address, and "quickdraw-ui app"
+  changes back. The browser remembers it with a cookie. So a link that somebody sends works in both.
+- **A page that only one app has is there for everybody:** the game, the admin's pages and `/discord` in
+  the standard app, the boards at `/board` and the library at `/lab` in ours.
+- **A new app has both web apps.** `init-fork.sh --standard-only` takes ours out, which happened without
+  any option before. `--with-experimental` still works, and says that it's no longer needed.
+- **One file says which addresses are ours** (`apps/web-experimental/src/ours.ts`). The web server's
+  settings, the code, the check of the web image and the browser tests read it. So a new page is one line
+  there, and then the compiler asks for the rest.
+- **Our files are in `public/_ui`.** The first build takes `public/experimental` away.
+- **On a phone, "GitHub" is in the menu.** The bar has the switch in its place, as a ⇄ in both apps:
+  beside a title, a small one has no room for the words.
+- **The site's name, its title and its tagline are in `lib/site.ts`,** and both apps read them there.
+
+### Added
+
+- **A cache never gives anybody the other app,** also not the browser's own after Back. Two answers at one
+  address need that: Next.js would let everything on the way keep its pages for a year, for everybody. If
+  you have a CDN that keeps pages, it has to go by what the web server says.
+- **The home page says to a search and below a link what the standard one says,** and one can put our app on
+  a home screen.
+
+### Moved
+
+- **`/experimental` and all below it leads to the same page without it,** with its question. So links to
+  boards that were sent around still open them.
+
 ## A push has a time limit, and goes to the browsers' push services (2026-12-29)
 
 No migration. It matters only where the VAPID keys are set. A fork takes over

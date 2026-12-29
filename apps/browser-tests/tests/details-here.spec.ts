@@ -1,11 +1,11 @@
-// What stands beside a chat, as the experimental app has it. What both apps do there is in
+// What stands beside a chat, as the quickdraw-ui app has it. What both apps do there is in
 // chat.spec.ts, and this is the rest.
 
 import type { Locator, Page } from "playwright/test";
 import { expect, test } from "../fixtures.js";
 import { details, main, menu } from "../steps.js";
 
-test.skip(({ app }) => app.name !== "experimental", "only the experimental app does all of this");
+test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does all of this");
 
 const button = (page: Page, name: string): Locator => page.getByRole("button", { name });
 const inBar = (page: Page, name: string): Locator =>

@@ -1,13 +1,12 @@
-// One chat as the experimental app has it. What both apps do there is in chat.spec.ts, and this is
+// One chat as the quickdraw-ui app has it. What both apps do there is in chat.spec.ts, and this is
 // the rest.
 
 import type { Locator } from "playwright/test";
-import { STANDARD } from "../apps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 import { holdAnswers } from "../pages-steps.js";
 import { main, menu, say, staysPut, topOf } from "../steps.js";
 
-test.skip(({ app }) => app.name !== "experimental", "only the experimental app does all of this");
+test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does all of this");
 
 const SEEDED = "Sign in as any of us through the mock OAuth picker on the login page.";
 
@@ -30,14 +29,14 @@ test("the bar and the tab say what it's called, also when somebody gives it anot
   await expect(inBar("Release day")).toBeHidden();
 });
 
-test("signed out, one reads that, signs in, and is in the chat", async ({ app, demo, open }) => {
+test("signed out, one reads that, signs in, and is in the chat", async ({ demo, open }) => {
   const path = `/chats/${demo.chatId}`;
   const page = await open(null, path);
   await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
   await main(page).getByRole("link", { name: "Sign In" }).click();
   await page.getByRole("button", { name: "Continue as demo user" }).click();
   await page.getByRole("link", { name: "Demo User" }).click();
-  await expect(page).toHaveURL(addressOf(app, path));
+  await expect(page).toHaveURL(addressOf(path));
   await expect(page.getByText(SEEDED)).toBeVisible();
 });
 
@@ -45,7 +44,7 @@ test("a session that ends elsewhere takes the chat along, and its name", async (
   const page = await open("user", `/chats/${demo.chatId}`);
   await expect(page.getByText(SEEDED)).toBeVisible();
   const account = await open("user", "/nowhere");
-  await account.goto(addressOf(STANDARD, "/account"));
+  await account.goto(addressOf("/account"));
   await account.getByRole("button", { name: "Sign Out All Devices" }).click();
   await account.getByRole("dialog").getByRole("button", { name: "Sign Out All Devices" }).click();
   await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
@@ -54,14 +53,13 @@ test("a session that ends elsewhere takes the chat along, and its name", async (
 });
 
 test("what I send is there at once, and nothing moves when the server has it", async ({
-  app,
   open,
   rows,
 }) => {
   const id = await rows.chat("Weekend", { user: "Read" });
   const page = await open("user", "/nowhere");
   const { letGo } = await holdAnswers(page, "postMessage");
-  await page.goto(addressOf(app, `/chats/${id}`));
+  await page.goto(addressOf(`/chats/${id}`));
   const field = page.getByRole("textbox", { name: "Message" });
   await field.fill("I'll bring the lamps");
   await field.press("Enter");
@@ -139,7 +137,6 @@ test("the field gets higher line by line, up to five, and moves nobody who reads
 });
 
 test("whoever loads older messages goes on reading, however long the server takes", async ({
-  app,
   open,
   rows,
 }) => {
@@ -149,7 +146,7 @@ test("whoever loads older messages goes on reading, however long the server take
   await rows.messages(id, "moderator", lines);
   const page = await open("user", "/nowhere");
   const { letGo } = await holdAnswers(page, '"cursor"');
-  await page.goto(addressOf(app, `/chats/${id}`));
+  await page.goto(addressOf(`/chats/${id}`));
   const line = (number: number): Locator =>
     page.getByText(`Line ${String(number)}`, { exact: true });
   const older = page.getByRole("button", { name: "Load older messages" });

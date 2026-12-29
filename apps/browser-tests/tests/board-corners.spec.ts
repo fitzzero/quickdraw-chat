@@ -13,7 +13,7 @@ import {
 } from "../board-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 
-test.skip(({ app }) => app.name !== "experimental", "only the experimental app has boards");
+test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has boards");
 
 test("the title and Share stand in the corners, beside whoever is there", async ({
   api,
@@ -193,7 +193,6 @@ test("whoever may only look has a title that isn't there to press", async ({ ope
 });
 
 test("the ink that somebody chooses at a board stays on their device, and the list has it too", async ({
-  app,
   open,
   rows,
 }) => {
@@ -201,14 +200,14 @@ test("the ink that somebody chooses at a board stays on their device, and the li
   const page = await open("admin", "/board");
   /** A spot at the edge of the list, where nothing but the ground is. */
   const ground = async (): Promise<string> => {
-    await page.goto(addressOf(app, "/board"));
+    await page.goto(addressOf("/board"));
     await expect(page.getByRole("link", { name: "Shop" })).toBeVisible();
     const spot = await page.screenshot({ clip: { x: 1, y: 400, width: 3, height: 3 } });
     return spot.toString("base64");
   };
   /** In the menu of the board, which opens with the ink that was chosen last. */
   const chooses = async (name: string, before: string): Promise<void> => {
-    await page.goto(addressOf(app, board));
+    await page.goto(addressOf(board));
     await page.getByRole("button", { name: "Menu" }).click();
     const inks = page.getByRole("group", { name: "Ink" });
     await expect(inks.getByRole("button", { name: before, pressed: true })).toBeVisible();

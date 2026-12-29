@@ -1,10 +1,11 @@
-// All pages of the app that quickdraw-ui draws, at /experimental and below. There's one line to the
-// server for all of them. The code of each comes when somebody goes there.
+// All pages of the app that stand in one frame. There's one line to the server for all of them. The code
+// of each comes when somebody goes there.
 import type { Place } from "@fitzzero/quickdraw-ui/web";
-import { HERE, connect, find, here } from "../app";
+import { connect, find } from "../app";
 import { Router } from "../go";
 import { Worn } from "../looks/worn";
-import { type Page, SIGNED_OUT, pageAt } from "./addresses";
+import { isStandardChosen } from "../ours";
+import { type Page, SIGNED_OUT, isDrawn, pageAt } from "./addresses";
 import { frameOn } from "./awaited";
 import { type Coming, Stage } from "./stage";
 import { WINDOWS } from "./windows";
@@ -30,14 +31,9 @@ measure();
 const stage = new Stage(find("#page", HTMLElement), frame);
 const worn = new Worn(frame);
 
-/** The address as the standard app has it. */
+/** Without a slash at its end. */
 const pathOf = ({ pathname }: URL): string =>
-  pathname
-    .slice(HERE.length)
-    .replace(/^\/+/, "/")
-    .replace(/(?<=.)\/$/, "") || "/";
-/** These have an HTML of their own, and what has a dot in its name is a file. */
-const isElsewhere = (path: string): boolean => /^\/(?:board|lab)(?:\/|$)|\./.test(path);
+  pathname.replace(/^\/+/, "/").replace(/(?<=.)\/$/, "") || "/";
 /**
  * One of its files hasn't come: all browsers say something about an import then. Whatever else goes
  * wrong is a mistake in the page, and loading it again doesn't help.
@@ -75,11 +71,10 @@ let locked: Draws | undefined;
 let name = "";
 
 const router = new Router<Place>({
-  isOurs: (address) =>
-    `${address.pathname}/`.startsWith(`${HERE}/`) && !isElsewhere(pathOf(address)),
+  isOurs: (address) => isDrawn(pathOf(address), ADDRESSES),
   load: async (address) => {
     const path = pathOf(address);
-    const next = pageAt(path, ADDRESSES);
+    const next = pageAt(path);
     const come = async () => {
       const draw = await (opened.get(path) ?? open(path, next));
       // Only now, because somebody can choose another look while the page is on its way
@@ -92,6 +87,8 @@ const router = new Router<Place>({
     return {
       show: (at) => {
         name = next.title;
+        // A phone shares this address, and the HTML has the one of the page that was loaded
+        document.querySelector("link[rel=canonical]")?.setAttribute("href", path);
         frame.set({ path, open: null, chat: next.chat });
         locked = next.isPrivate && draw;
         draw({ puts, at });
@@ -107,7 +104,7 @@ const router = new Router<Place>({
   },
 });
 function go(path: string): void {
-  router.go(new URL(here(path), location.href));
+  router.go(new URL(path, location.origin));
 }
 router.start();
 /** Somebody has signed out, here or elsewhere. */
@@ -127,6 +124,10 @@ frame.follow((around) => {
   worn.change(around, wear).catch(() => {
     router.anew();
   });
+});
+// The browser can bring a page back just as it was, and somebody may have chosen the standard app since
+window.addEventListener("pageshow", ({ persisted }) => {
+  if (persisted && isStandardChosen()) location.reload();
 });
 // Whatever is there belongs to whoever was signed in, so somebody else begins anew
 let known: string | null | undefined;

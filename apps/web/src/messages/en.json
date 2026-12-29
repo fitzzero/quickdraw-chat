@@ -24,7 +24,7 @@
     "details": "Details",
     "openMenu": "Open menu",
     "viewOnGitHub": "View source on GitHub",
-    "openExperimental": "Open in the experimental app"
+    "otherApp": "quickdraw-ui app"
   },
   "Errors": {
     "unauthenticated": "Sign in to do that.",

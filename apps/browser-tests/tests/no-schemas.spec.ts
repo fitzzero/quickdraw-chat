@@ -38,7 +38,7 @@ async function visit(page: Page, app: App, stops: readonly Stop[]): Promise<void
   const { all, withSchemas } = await readScripts(page);
   for (const [name, path, seen] of stops) {
     if (!hasPage(app, name)) continue;
-    await page.goto(addressOf(app, path));
+    await page.goto(addressOf(path));
     await expect(seen(page)).toBeVisible();
   }
   // Some come after what one sees, and they're read as well
@@ -94,7 +94,7 @@ test("nor does somebody who is, on any page", async ({
     await expect(page.getByRole("button", { name: "Grant All" })).toBeVisible();
   }
   // ── quickdraw-experimental:start ──
-  if (app.path === "/experimental") {
+  if (app.name === "quickdraw-ui") {
     const board = await rows.board("Sketch", { user: "Read" });
     await visit(page, app, [
       ["/", "/board", (at) => at.getByRole("button", { name: "New" })],
@@ -112,7 +112,7 @@ test("the game's schemas come once somebody hosts a party, because then their pa
   test.skip(!hasPage(app, "/game"), "only the standard app has the game");
   const page = await open("user", "/nowhere");
   const { all, withSchemas } = await readScripts(page);
-  await page.goto(addressOf(app, "/game"));
+  await page.goto(addressOf("/game"));
   const host = page.getByRole("button", { name: "Host a party" });
   await expect(host).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("button", { name: "Start" })).toBeEnabled({ timeout: 15_000 });

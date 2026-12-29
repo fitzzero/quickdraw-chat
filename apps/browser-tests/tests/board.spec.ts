@@ -1,5 +1,4 @@
 import type { Page } from "playwright/test";
-import { STANDARD } from "../apps.js";
 import {
   drawFromTo,
   drawPage,
@@ -12,23 +11,23 @@ import {
 } from "../board-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 
-test.skip(({ app }) => app.name !== "experimental", "only the experimental app has boards");
+test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has boards");
 
 /** What stands there instead of a board that nobody has shared with this person. */
 const CLOSED = "This board isn't shared with you, or there's none here.";
 
 test.describe("the list of boards", () => {
-  test("signed out: it leads to the sign-in and back", async ({ app, open }) => {
+  test("signed out: it leads to the sign-in and back", async ({ open }) => {
     const page = await open(null, "/board");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page).toHaveURL(addressOf(app, "/auth/login"));
+    await expect(page).toHaveURL(addressOf("/auth/login"));
     await page.getByRole("button", { name: "Continue as demo user" }).click();
     await page.getByRole("link", { name: "Demo Moderator" }).click();
     await expect(page.getByText("No boards yet. Make one, and draw.")).toBeVisible();
-    await expect(page).toHaveURL(addressOf(app, "/board"));
+    await expect(page).toHaveURL(addressOf("/board"));
   });
 
-  test("New makes one, or says that it couldn't, and leads there", async ({ api, app, open }) => {
+  test("New makes one, or says that it couldn't, and leads there", async ({ api, open }) => {
     const page = await open("user", "/board");
     await page.getByRole("button", { name: "New" }).click();
     const form = page.getByRole("dialog", { name: "New board" });
@@ -38,7 +37,7 @@ test.describe("the list of boards", () => {
     await page.keyboard.press("Enter");
     await expect(form.getByText("It wasn't made. Try again.")).toBeVisible();
     await form.getByRole("button", { name: "Create" }).click();
-    await expect(page).not.toHaveURL(addressOf(app, "/board"));
+    await expect(page).not.toHaveURL(addressOf("/board"));
     await page.goBack();
     await expect(page.getByRole("link", { name: "Plants, Just now" })).toBeVisible();
   });
@@ -264,7 +263,6 @@ test.describe("who may see a board", () => {
 
   test("whoever isn't invited, or not any more, sees that and no board", async ({
     api,
-    app,
     demo,
     open,
     rows,
@@ -279,7 +277,7 @@ test.describe("who may see a board", () => {
     await page.reload();
     await expect(words).toBeVisible();
     await page.getByRole("link", { name: "Boards" }).click();
-    await expect(page).toHaveURL(addressOf(app, "/board"));
+    await expect(page).toHaveURL(addressOf("/board"));
   });
 
   test("signed out: it leads to the sign-in, and back to the same board", async ({
@@ -308,7 +306,7 @@ test("nothing of a board stays on a page whose session has ended", async ({ open
 
   await asleep.context().setOffline(true);
   const account = await open("user", "/board");
-  await account.goto(addressOf(STANDARD, "/account"));
+  await account.goto(addressOf("/account"));
   await account.getByRole("button", { name: "Sign Out All Devices" }).click();
   await account.getByRole("dialog").getByRole("button", { name: "Sign Out All Devices" }).click();
   /** Not even hidden: some tools read that, too. */
@@ -325,7 +323,6 @@ test("nothing of a board stays on a page whose session has ended", async ({ open
 });
 
 test("somebody is let in by name, and their page opens and closes by itself", async ({
-  app,
   open,
   rows,
 }) => {
@@ -361,7 +358,7 @@ test("somebody is let in by name, and their page opens and closes by itself", as
   await expect(panel.getByRole("button", { name: "Copied" })).toBeVisible();
   await name.click();
   await host.keyboard.press("ControlOrMeta+V");
-  await expect(name).toHaveValue(addressOf(app, address));
+  await expect(name).toHaveValue(addressOf(address));
   await panel.getByRole("button", { name: "Close" }).click();
   await expect(opens).toBeFocused();
   await hasInTheMiddle(host, "Home");

@@ -634,7 +634,7 @@ describe("an agent at a board", () => {
     expect(made).toMatch(/One line is one box\.[^]+line up "1 Start": /u);
     const address = /http:\S+/u.exec(made)?.[0] ?? "";
     const { id } = await testPrisma.board.findFirstOrThrow({ where: { title: "Plants" } });
-    expect(address).toBe(`${TEST_WEB_ORIGIN}/experimental/board/${id}`);
+    expect(address).toBe(`${TEST_WEB_ORIGIN}/board/${id}`);
 
     const page = await pageAt(id, ada, "ada's");
     const lines = `${HOME}\nadd Home.Plant: row, many\nadd Home.Plant.Name: title "Monstera"`;

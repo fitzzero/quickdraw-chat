@@ -87,6 +87,6 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   The game adds `GameWorld`, `GameScore` and `Definition`.
   <!-- ── quickdraw-game:end ── -->
   <!-- ── quickdraw-experimental:start ── -->
-  The experimental app adds `Board`, `BoardThread`, `BoardWord`, `BoardPin` and
+  The quickdraw-ui app adds `Board`, `BoardThread`, `BoardWord`, `BoardPin` and
   `BoardKey`.
   <!-- ── quickdraw-experimental:end ── -->

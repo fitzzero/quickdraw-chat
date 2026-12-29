@@ -24,7 +24,7 @@ describePage("/account", "my account", () => {
     open,
   }) => {
     // ── quickdraw-experimental:start ──
-    test.skip(app.name === "experimental" && look === "bones", "it has a day, too (mine-here)");
+    test.skip(app.name === "quickdraw-ui" && look === "bones", "it has a day, too (mine-here)");
     // ── quickdraw-experimental:end ──
     const page = await open("user", "/account");
     const dark = page.getByRole("switch", { name: "Dark Mode" });

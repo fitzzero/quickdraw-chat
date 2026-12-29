@@ -22,8 +22,10 @@ turns the notification features on.
 
 <!-- ── quickdraw-experimental:start ── -->
 
-The experimental app's account page switches push with the same `lib/push.ts`, and needs
-nothing else.
+The quickdraw-ui app names the same manifest on its pages (`apps/web-experimental/pages.html`),
+and its account page switches push with the same `lib/push.ts`. A notification opens a plain
+address, and an app on a home screen begins at `/`. Both apps are there, so one gets the one
+that is chosen in this browser.
 
 <!-- ── quickdraw-experimental:end ── -->
 
@@ -83,7 +85,7 @@ isUserOnline })`, which the server calls at start-up), which is how the
 
 ## Fork notes
 
-- Brand strings in `site.webmanifest` / `layout.tsx` are rewritten by
+- Brand strings in `site.webmanifest` / `lib/site.ts` are rewritten by
   `init-fork.sh` like the rest of the app.
 - Generate a **fresh** VAPID keypair per deployment — never reuse another
   deploy's keys.

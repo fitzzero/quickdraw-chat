@@ -12,7 +12,7 @@ import {
 } from "../pages-steps.js";
 import { main, menu } from "../steps.js";
 
-test.skip(({ app }) => app.name !== "experimental", "only the experimental app has two");
+test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has two");
 
 /** One side of the switch. On a phone, that's in the menu. */
 async function lookOf(page: Page, name: "Bones" | "Quickdraw"): Promise<Locator> {
@@ -49,21 +49,19 @@ async function nothingMoves(
   expect(await places(page)).toEqual(before);
 }
 
-test("nothing moves when somebody takes another look", async ({ app, demo, open }) => {
-  const page = await open("user", "/admin");
-  await nothingMoves(page, "This page isn't here yet.");
-  await page.goto(addressOf(app, "/profile"));
+test("nothing moves when somebody takes another look", async ({ demo, open }) => {
+  const page = await open("user", "/profile");
   await nothingMoves(page, "Profile");
-  await page.goto(addressOf(app, "/account"));
+  await page.goto(addressOf("/account"));
   // All that a page says about its look
   await nothingMoves(page, "Account Settings", (line) =>
     line.replace("As on your device, until you switch it", "“Quickdraw” is always dark"),
   );
-  await page.goto(addressOf(app, "/chats"));
+  await page.goto(addressOf("/chats"));
   await nothingMoves(page, "Your Chats");
-  await page.goto(addressOf(app, `/chats/${demo.chatId}`));
+  await page.goto(addressOf(`/chats/${demo.chatId}`));
   await nothingMoves(page, "Welcome 👋");
-  await page.goto(addressOf(app, "/nowhere"));
+  await page.goto(addressOf("/nowhere"));
   await nothingMoves(page, "Not Found");
 });
 
@@ -106,7 +104,7 @@ test.describe("somebody who changes the look while a page is on its way", () => 
     await choose(page, "Quickdraw");
     await code.isAsked();
     code.letPass();
-    const comes = page.waitForResponse(/\/experimental\/chunks\//u);
+    const comes = page.waitForResponse(/\/_ui\/chunks\//u);
     await menu(page, "High Scores");
     await comes;
     await choose(page, "Bones");
@@ -116,14 +114,11 @@ test.describe("somebody who changes the look while a page is on its way", () => 
 });
 // ── quickdraw-game:end ──
 
-test("the look stays on the device, for each page and after loading again", async ({
-  app,
-  open,
-}) => {
+test("the look stays on the device, for each page and after loading again", async ({ open }) => {
   const page = await open("user", "/nowhere");
   await choose(page, "Quickdraw");
   await menu(page, "Chats");
-  await expect(page).toHaveURL(addressOf(app, "/chats"));
+  await expect(page).toHaveURL(addressOf("/chats"));
   await page.reload();
   await expect(page.getByRole("heading", { name: "Your Chats" })).toBeVisible();
   await lookOf(page, "Quickdraw");

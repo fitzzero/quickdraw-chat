@@ -10,8 +10,7 @@
     },
     "apps/web": {
       "entry": ["public/sw.js"],
-      "project": ["src/**/*.{ts,tsx,mdx}", ".storybook/**/*.{ts,tsx}"],
-      "ignoreDependencies": ["@project/web-experimental"]
+      "project": ["src/**/*.{ts,tsx,mdx}", ".storybook/**/*.{ts,tsx}"]
     },
     "apps/web-experimental": {
       "entry": [

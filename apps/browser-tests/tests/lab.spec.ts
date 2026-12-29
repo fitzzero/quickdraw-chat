@@ -1,9 +1,9 @@
-// The library of the experimental app: every part and every page of it, in all its looks.
+// The library of the quickdraw-ui app: every part and every page of it, in all its looks.
 
 import type { Locator, Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
 
-test.skip(({ app }) => app.name !== "experimental", "only the experimental app has the lab");
+test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has the lab");
 
 const titleOf = (page: Page, name: string): Locator =>
   page.getByRole("heading", { name, exact: true, level: 1 });
@@ -19,7 +19,6 @@ async function reach(page: Page, inside: Locator, button: string): Promise<void>
 }
 
 test("the lab has all looks of each part and page, and one of them alone works", async ({
-  app,
   open,
 }) => {
   const page = await open(null, "/lab");
@@ -54,13 +53,5 @@ test("the lab has all looks of each part and page, and one of them alone works",
   const home = page.getByRole("link", { name: "Back to the app" });
   await reach(page, home, "All parts and pages");
   await home.click();
-  await expect(page).toHaveURL(addressOf(app, "/"));
-});
-
-test("an old address of the lab leads there", async ({ app, open }) => {
-  const page = await open(null, "/lab/garden");
-  await expect(titleOf(page, "Sidebar")).toBeVisible();
-  await page.goto(addressOf(app, "/lab/index.html"));
-  await expect(titleOf(page, "Sidebar")).toBeVisible();
-  expect(new URL(page.url()).pathname).toBe(new URL(addressOf(app, "/lab")).pathname);
+  await expect(page).toHaveURL(addressOf("/"));
 });

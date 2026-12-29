@@ -3,7 +3,7 @@ set -euo pipefail
 
 # One-shot template initializer. Run once after forking/cloning quickdraw-chat:
 #
-#   ./scripts/init-fork.sh <app-name> [backend-port] [--scope @yourscope] [--without-game] [--without-storybook] [--with-experimental]
+#   ./scripts/init-fork.sh <app-name> [backend-port] [--scope @yourscope] [--without-game] [--without-storybook] [--standard-only]
 #   ./scripts/init-fork.sh acme-books 4010
 #   ./scripts/init-fork.sh acme-books --without-game   # non-game fork
 #
@@ -13,10 +13,11 @@ set -euo pipefail
 # itself. --without-game removes the entire game foundation first (the game client,
 # GameService, DefinitionService, Discord Activity — see scripts/strip-game.mjs).
 # --without-storybook removes the component catalog (see
-# scripts/strip-storybook.mjs). The experimental web app (apps/web-experimental,
-# drawn by quickdraw-ui) and its boards go too, unless --with-experimental keeps
-# them: see scripts/strip-experimental.mjs. Framework references (quickdraw-core,
-# QuickdrawProvider, ...) are untouched.
+# scripts/strip-storybook.mjs). A new app has two web apps at the same addresses:
+# the one that quickdraw-ui draws (apps/web-experimental), which everybody gets,
+# and the standard one, one press away. --standard-only removes the first one, and
+# its boards: see scripts/strip-experimental.mjs. Framework references
+# (quickdraw-core, QuickdrawProvider, ...) are untouched.
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -41,7 +42,7 @@ PORT=""
 SCOPE=""
 WITHOUT_GAME=""
 WITHOUT_STORYBOOK=""
-WITH_EXPERIMENTAL=""
+STANDARD_ONLY=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --scope)
@@ -56,8 +57,12 @@ while [ $# -gt 0 ]; do
       WITHOUT_STORYBOOK="1"
       shift
       ;;
+    --standard-only)
+      STANDARD_ONLY="1"
+      shift
+      ;;
     --with-experimental)
-      WITH_EXPERIMENTAL="1"
+      echo "note: --with-experimental is no longer needed. A new app has both web apps."
       shift
       ;;
     *)
@@ -87,10 +92,10 @@ echo "Database:     $DB_NAME (+ ${DB_NAME}_test, ${DB_NAME}_shadow)"
 [ -n "$SCOPE" ] && echo "Pkg scope:    @project -> @$SCOPE"
 [ -n "$WITHOUT_GAME" ] && echo "Game:         removing (the game client, GameService, definitions, Discord Activity)"
 [ -n "$WITHOUT_STORYBOOK" ] && echo "Storybook:    removing (config, stories, docs, CI step)"
-if [ -n "$WITH_EXPERIMENTAL" ]; then
-  echo "Web apps:     the standard one, and the experimental one at /experimental"
+if [ -n "$STANDARD_ONLY" ]; then
+  echo "Web apps:     the standard one (removing the one that quickdraw-ui draws, and its boards)"
 else
-  echo "Web apps:     the standard one (--with-experimental keeps the other one too)"
+  echo "Web apps:     the one that quickdraw-ui draws, and the standard one, one press away"
 fi
 echo ""
 
@@ -102,7 +107,7 @@ fi
 if [ -n "$WITHOUT_STORYBOOK" ]; then
   node scripts/strip-storybook.mjs
 fi
-if [ -z "$WITH_EXPERIMENTAL" ]; then
+if [ -n "$STANDARD_ONLY" ]; then
   node scripts/strip-experimental.mjs
 fi
 
@@ -130,7 +135,7 @@ echo "$FILES" | xargs "${SED_I[@]}" \
 # (QuickdrawProvider, useQuickdraw, renderWithQuickdraw, quickdraw-core)
 # never match. The middle pattern runs twice, since one match takes the
 # character the next would start with ("Quickdraw/Quickdraw").
-BRAND_FILES="apps/web/src/messages/en.json apps/web/src/app/layout.tsx apps/web/src/app/opengraph-image.tsx apps/web/public/site.webmanifest apps/web-experimental/pages.html README.md"
+BRAND_FILES="apps/web/src/messages/en.json apps/web/src/lib/site.ts apps/web/public/site.webmanifest README.md"
 for f in $BRAND_FILES; do
   [ -f "$f" ] || continue
   "${SED_I[@]}" \
@@ -202,7 +207,7 @@ fi
 # ── 5. Refresh lockfile + formatting ─────────────────────────────────
 echo "Installing dependencies (refreshes lockfile)..."
 bun install >/dev/null
-if [ -n "$WITHOUT_GAME" ] || [ -z "$WITH_EXPERIMENTAL" ]; then
+if [ -n "$WITHOUT_GAME" ] || [ -n "$STANDARD_ONLY" ]; then
   # The API reference indexes every service: generate it for the ones left
   echo "Regenerating the API reference (docs/api)..."
   bun run docs:generate >/dev/null
@@ -211,7 +216,7 @@ echo "Formatting..."
 bun run format >/dev/null 2>&1 || true
 
 # ── 6. Carve-out sanity: a broken seam must fail HERE, loudly ────────
-if [ -n "$WITHOUT_GAME" ] || [ -n "$WITHOUT_STORYBOOK" ] || [ -z "$WITH_EXPERIMENTAL" ]; then
+if [ -n "$WITHOUT_GAME" ] || [ -n "$WITHOUT_STORYBOOK" ] || [ -n "$STANDARD_ONLY" ]; then
   echo "Verifying the carve-out (db:generate + build + check + knip + test)..."
   bun run db:generate >/dev/null
   bun run build >/dev/null

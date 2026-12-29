@@ -1,14 +1,13 @@
-// The pages that the experimental app draws in one frame. One goes from one to the next without
+// The pages that the quickdraw-ui app draws in one frame. One goes from one to the next without
 // loading anything, so whatever a browser would do by itself has to be right here, too.
 
 import type { Locator, Page } from "playwright/test";
-// ── quickdraw-game:start ──
 import { standInARow } from "../board-steps.js";
-// ── quickdraw-game:end ──
 import { addressOf, expect, test } from "../fixtures.js";
 import {
   // ── quickdraw-game:start ──
   holdCode,
+  isOfWebServer,
   // ── quickdraw-game:end ──
   mainTitles,
   pictureOf,
@@ -23,7 +22,7 @@ import {
   topOf,
 } from "../steps.js";
 
-test.skip(({ app }) => app.name !== "experimental", "only the experimental app has these");
+test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has these");
 
 /** The page to which "Chats" in the menu leads, by its title. */
 const yourChats = (page: Page): Locator => page.getByRole("heading", { name: "Your Chats" });
@@ -40,22 +39,22 @@ const homePage = (page: Page): Locator =>
   page.getByRole("heading", { name: "Everything wired, nothing hidden" });
 
 test.describe("from page to page", () => {
-  test("without loading, there and back, with the title in the tab", async ({ app, open }) => {
+  test("without loading, there and back, with the title in the tab", async ({ open }) => {
     const page = await open("user", "/nowhere");
     await expect(page).toHaveTitle("Not Found");
     const loads = countLoads(page);
     await menu(page, "Chats");
     await expect(yourChats(page)).toBeVisible();
-    await expect(page).toHaveURL(addressOf(app, "/chats"));
+    await expect(page).toHaveURL(addressOf("/chats"));
     await page.goBack();
     await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
     await expect(page).toHaveTitle("Not Found");
     await page.goForward();
     await expect(yourChats(page)).toBeVisible();
-    await expect(page).toHaveURL(addressOf(app, "/chats"));
+    await expect(page).toHaveURL(addressOf("/chats"));
     await menu(page, "Home");
     await expect(homePage(page)).toBeVisible();
-    await expect(page).toHaveURL(addressOf(app, "/"));
+    await expect(page).toHaveURL(addressOf("/"));
     expect(loads.times).toBe(0);
     // The boards and the lab are documents of their own
     for (const [name, there] of [
@@ -67,6 +66,18 @@ test.describe("from page to page", () => {
       await page.goBack();
       await expect(homePage(page)).toBeVisible();
     }
+  });
+
+  test("what a phone shares is the page that's there, and not the one that was loaded", async ({
+    open,
+  }) => {
+    const page = await open("user", "/?from=mail");
+    // oxlint-disable-next-line project/by-role-and-name -- only the browser reads it
+    const shared = page.locator('link[rel="canonical"]');
+    await expect(shared).toHaveAttribute("href", "/");
+    await menu(page, "Chats");
+    await expect(yourChats(page)).toBeVisible();
+    await expect(shared).toHaveAttribute("href", "/chats");
   });
 
   test("Ctrl and the middle button open another tab, as everywhere", async ({ isMobile, open }) => {
@@ -106,19 +117,9 @@ test.describe("from page to page", () => {
     await expect(chats).toBeFocused();
     expect(await topOf(home)).toBe(scrolled);
   });
-
-  test("a page that isn't here yet leads to the standard app", async ({ open }) => {
-    const page = await open("user", "/admin");
-    await page.getByRole("link", { name: "Open it in the standard app" }).click();
-    await expect(page.getByRole("heading", { name: "Access Denied" })).toBeVisible();
-  });
 });
 
-test("each page has exactly one main title, for whoever listens to it", async ({
-  app,
-  demo,
-  open,
-}) => {
+test("each page has exactly one main title, for whoever listens to it", async ({ demo, open }) => {
   const mine = await open("user", "/nowhere");
   const isCalled = (page: Page, name: unknown): Promise<void> =>
     expect.poll(() => mainTitles(page)).toEqual([name]);
@@ -131,11 +132,10 @@ test("each page has exactly one main title, for whoever listens to it", async ({
     // ── quickdraw-game:start ──
     ["/scores", "High Scores"],
     // ── quickdraw-game:end ──
-    ["/admin", "This page isn't here yet."],
     ["/board", "Boards"],
     ["/nowhere", "Not Found"],
   ] as const) {
-    await mine.goto(addressOf(app, path));
+    await mine.goto(addressOf(path));
     await isCalled(mine, name);
   }
   // And the page that runs hands it on
@@ -143,25 +143,60 @@ test("each page has exactly one main title, for whoever listens to it", async ({
   await isCalled(mine, "Your Chats");
   const nobodys = await open(null, "/chats");
   await isCalled(nobodys, "Sign In Required");
-  await nobodys.goto(addressOf(app, "/auth/login"));
+  await nobodys.goto(addressOf("/auth/login"));
   await isCalled(nobodys, "Welcome");
 });
 
+test("on a small phone, nothing in the bar lies over anything else, however wide its letters are", async ({
+  isMobile,
+  open,
+  rows,
+}) => {
+  test.skip(!isMobile, "on a desk there's more room");
+  const name = "Weekend trip to the mountains with everybody";
+  const chat = await rows.chat(name, { user: "Read" });
+  const page = await open("user", "/nowhere");
+  // Wider than on any phone, whichever font this computer has. Each element needs it, because a
+  // button takes over nothing of that from the page
+  await page.addInitScript(() => {
+    const wider = new CSSStyleSheet();
+    wider.replaceSync("* { letter-spacing: 1px !important }");
+    document.adoptedStyleSheets = [wider];
+  });
+  const button = (says: string): Locator => page.getByRole("button", { name: says, exact: true });
+  const [standard, named] = [
+    button("Standard app"),
+    page.getByRole("banner").getByRole("heading", { name }),
+  ];
+  for (const [path, title, ...others] of [
+    ["/account", button("Account"), standard],
+    // ── quickdraw-game:start ──
+    // No other page has such a long name
+    ["/scores", button("High Scores"), standard],
+    // ── quickdraw-game:end ──
+    [`/chats/${chat}`, named, standard, button("Details")],
+  ] as const) {
+    await page.goto(addressOf(path));
+    await expect(title).toHaveCSS("letter-spacing", "1px");
+    for (const width of [360, 320]) {
+      await page.setViewportSize({ width, height: 640 });
+      await standInARow(page, button("Open menu"), title, ...others);
+    }
+  }
+});
+
 test.describe("the frame", () => {
-  test("leads back to the page after signing in, and has the latest chats", async ({
-    app,
-    open,
-  }) => {
+  test("leads back to the page after signing in, and has the latest chats", async ({ open }) => {
     const page = await open(null, "/nowhere/at-all");
     await menu(page, "Sign In");
     await page.getByRole("button", { name: "Continue as demo user" }).click();
     await page.getByRole("link", { name: "Demo Moderator" }).click();
-    await expect(page).toHaveURL(addressOf(app, "/nowhere/at-all"));
+    await expect(page).toHaveURL(addressOf("/nowhere/at-all"));
     await menu(page, "Welcome 👋");
     await expect(page).toHaveTitle("Welcome 👋");
   });
 
-  test("signs out, or says why not", async ({ app, open }) => {
+  test("signs out, or says why not", async ({ open }) => {
     const page = await open("user", "/nowhere");
     const server = { isBusy: true };
     await page.route(/\/auth\/logout$/u, (route) => {
@@ -174,9 +209,9 @@ test.describe("the frame", () => {
     server.isBusy = false;
     await openMine(page, "Demo User");
     await page.getByRole("button", { name: "Sign Out" }).click();
-    await expect(page).toHaveURL(addressOf(app, "/"));
+    await expect(page).toHaveURL(addressOf("/"));
     await menu(page, "Sign In");
-    await expect(page).toHaveURL(addressOf(app, "/auth/login"));
+    await expect(page).toHaveURL(addressOf("/auth/login"));
   });
 
   test("the other pages open below the name of this one, and Escape closes them", async ({
@@ -263,29 +298,31 @@ test.describe("the frame, when the server isn't as it should be", () => {
     expect(loads.times).toBe(3);
   });
 
-  test("says when a server takes long to wake up", async ({ app, isMobile, open }) => {
+  test("says when a server takes long to wake up", async ({ isMobile, open }) => {
     const page = await open(null, "/");
     await page.routeWebSocket(/\/socket\.io\//u, () => undefined);
-    await page.goto(addressOf(app, "/nowhere"));
+    await page.goto(addressOf("/nowhere"));
     if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
     await expect(page.getByText(/^Warming up the server/u)).toBeVisible();
   });
   // ── quickdraw-game:start ──
 
-  test("says so below the high scores, where there's room for it", async ({ app, open }) => {
+  test("says so below the high scores, where there's room for it", async ({ isMobile, open }) => {
     const page = await open(null, "/");
     await page.routeWebSocket(/\/socket\.io\//u, () => undefined);
-    await page.goto(addressOf(app, "/scores"));
+    await page.goto(addressOf("/scores"));
     const title = main(page).getByRole("heading", { name: "High Scores" });
     const inOneLine = (await title.boundingBox())?.height;
     await expect(main(page).getByText(/^Warming up the server/u)).toBeVisible();
     expect((await title.boundingBox())?.height).toBe(inOneLine);
-    // The longest title in the bar has room there, too
+    // The longest title in the bar has room there, too, also on a small phone
+    if (isMobile) await page.setViewportSize({ width: 360, height: 640 });
     await standInARow(
       page,
       page.getByRole("button", { name: "High Scores" }),
-      page.getByRole("link", { name: "Open in the standard app" }),
-      page.getByRole("link", { name: "GitHub" }),
+      page.getByRole("button", { name: "Standard app" }),
+      // On a phone, that's in the menu
+      ...(isMobile ? [] : [page.getByRole("link", { name: "GitHub" })]),
     );
   });
   // ── quickdraw-game:end ──
@@ -301,12 +338,12 @@ test.describe("what the browser has kept", () => {
     ["is nothing at all", NOTHING],
     ["are no words of ours", 'sessionStorage.setItem("quickdraw-places", "no place");'],
   ] as const) {
-    test(`${what}, and the pages are there`, async ({ app, open }) => {
+    test(`${what}, and the pages are there`, async ({ open }) => {
       const page = await open("user", "/nowhere");
       await page.addInitScript({ content });
       await page.reload();
       await menu(page, "Chats");
-      await expect(page).toHaveURL(addressOf(app, "/chats"));
+      await expect(page).toHaveURL(addressOf("/chats"));
       await expect(yourChats(page)).toBeVisible();
       await page.goBack();
       await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
@@ -362,12 +399,7 @@ test.describe("High Scores", () => {
     await expect(page.getByText("No scores yet — go play!")).toBeVisible();
   });
 
-  test("is where one left it, through ten pages and back", async ({
-    app,
-    open,
-    rows,
-    viewport,
-  }) => {
+  test("is where one left it, through ten pages and back", async ({ open, rows, viewport }) => {
     await rows.scores({}, 25);
     const page = await open("user", "/scores");
     const runner = page.getByRole("listitem").getByText("Runner 15", { exact: true });
@@ -377,19 +409,19 @@ test.describe("High Scores", () => {
     await expect.poll(() => topOf(runner)).toBe(atFirst - 300);
 
     const way = [
-      ...["Chats", "Game", "High Scores", "Chats", "High Scores"],
-      ...["Game", "Chats", "High Scores", "Game", "Chats"],
+      ...(["Chats", "Home", "High Scores", "Chats", "High Scores"] as const),
+      ...(["Home", "Chats", "High Scores", "Home", "Chats"] as const),
     ];
-    const pathOf = (name = "High Scores"): string =>
-      name === "High Scores" ? "/scores" : `/${name.toLowerCase()}`;
+    const paths = { Home: "/", Chats: "/chats", "High Scores": "/scores" };
+    const pathOf = (name: keyof typeof paths = "High Scores"): string => paths[name];
     for (const name of way) {
       await menu(page, name);
-      await expect(page).toHaveURL(addressOf(app, pathOf(name)));
+      await expect(page).toHaveURL(addressOf(pathOf(name)));
       if (name === "High Scores") await expect.poll(() => topOf(runner)).toBe(atFirst);
     }
     for (let number = way.length - 1; number >= 0; number -= 1) {
       await page.goBack();
-      await expect(page).toHaveURL(addressOf(app, pathOf(way[number - 1])));
+      await expect(page).toHaveURL(addressOf(pathOf(way[number - 1])));
       if (way[number - 1] === "High Scores") await expect.poll(() => topOf(runner)).toBe(atFirst);
     }
     await expect.poll(() => topOf(runner)).toBe(atFirst - 300);
@@ -413,31 +445,34 @@ async function filesOf(page: Page): Promise<ReadonlySet<string>> {
 }
 
 test.describe("a page whose code is still on its way", () => {
-  test("the last press counts, however long this page takes to come", async ({ app, open }) => {
+  test("the last press counts, however long this page takes to come", async ({ open }) => {
     const page = await open("user", "/nowhere");
+    await menu(page, "Home");
+    await expect(homePage(page)).toBeVisible();
+    await page.goBack();
     await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
     const code = await holdCode(page);
     await menu(page, "High Scores");
     await code.isAsked();
-    // Its code is there already, because it's that of this page
-    await menu(page, "Game");
-    await expect(page).toHaveURL(addressOf(app, "/game"));
+    // Its code is there already
+    await menu(page, "Home");
+    await expect(page).toHaveURL(addressOf("/"));
     code.letGo();
     await menu(page, "Chats");
     await expect(yourChats(page)).toBeVisible();
     await page.goBack();
     // High Scores has come by now, and nobody has been there
-    await expect(page).toHaveURL(addressOf(app, "/game"));
+    await expect(page).toHaveURL(addressOf("/"));
     await page.goBack();
     await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
   });
 
-  test("after a deploy it has other files, so it's loaded for real", async ({ app, open }) => {
+  test("after a deploy it has other files, so it's loaded for real", async ({ open }) => {
     const page = await open("user", "/nowhere");
     await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
     const loads = countLoads(page);
     const old = { isGone: true };
-    await page.route(/\/experimental\/chunks\//u, (route) =>
+    await page.route(/\/_ui\/chunks\//u, (route) =>
       old.isGone ? route.fulfill({ status: 404, body: "Not Found" }) : route.continue(),
     );
     page.once("framenavigated", () => {
@@ -445,20 +480,20 @@ test.describe("a page whose code is still on its way", () => {
     });
     await menu(page, "High Scores");
     await expect(page.getByText("No scores yet — go play!")).toBeVisible();
-    await expect(page).toHaveURL(addressOf(app, "/scores"));
+    await expect(page).toHaveURL(addressOf("/scores"));
     expect(loads.times).toBe(1);
   });
 
-  test("opened during a deploy, it gets well by itself", async ({ app, open }) => {
+  test("opened during a deploy, it gets well by itself", async ({ open }) => {
     const page = await open("user", "/nowhere");
     const shared = await filesOf(page);
     const server = { isWhole: false };
-    await page.route(/\/experimental\/chunks\//u, (route) =>
+    await page.route(/\/_ui\/chunks\//u, (route) =>
       server.isWhole || shared.has(route.request().url())
         ? route.continue()
         : route.fulfill({ status: 502, body: "Bad gateway" }),
     );
-    await page.goto(addressOf(app, "/scores"));
+    await page.goto(addressOf("/scores"));
     // It's there already, and has no script yet
     await expect(page.getByRole("heading", { name: "High Scores" })).toBeVisible();
     await expect(page.getByText("No scores yet — go play!")).toBeHidden();
@@ -466,11 +501,11 @@ test.describe("a page whose code is still on its way", () => {
     await expect(page.getByText("No scores yet — go play!")).toBeVisible();
   });
 
-  test("while the web server is away, the page before it stays", async ({ app, open }) => {
+  test("while the web server is away, the page before it stays", async ({ open }) => {
     const page = await open("user", "/nowhere");
     await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
     const server = { isAway: true };
-    await page.route(/\/experimental/u, (route) =>
+    await page.route(isOfWebServer, (route) =>
       server.isAway ? route.abort("connectionrefused") : route.continue(),
     );
     await menu(page, "High Scores");
@@ -478,18 +513,17 @@ test.describe("a page whose code is still on its way", () => {
     await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
     server.isAway = false;
     await expect(page.getByText("No scores yet — go play!")).toBeVisible();
-    await expect(page).toHaveURL(addressOf(app, "/scores"));
+    await expect(page).toHaveURL(addressOf("/scores"));
   });
 });
 
 test("a page with a mistake in its code says so, and isn't loaded again and again", async ({
-  app,
   open,
 }) => {
   const mistake = "Somebody has made a mistake";
   const page = await open("user", "/nowhere", mistake);
   const shared = await filesOf(page);
-  await page.route(/\/experimental\/chunks\//u, (route) => {
+  await page.route(/\/_ui\/chunks\//u, (route) => {
     const body = `throw new Error(${JSON.stringify(mistake)})`;
     return shared.has(route.request().url())
       ? route.continue()
@@ -498,7 +532,7 @@ test("a page with a mistake in its code says so, and isn't loaded again and agai
   const loads = countLoads(page);
   await menu(page, "High Scores");
   await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
-  await page.goto(addressOf(app, "/scores"));
+  await page.goto(addressOf("/scores"));
   await expect(page.getByText("This page didn't start.")).toBeVisible();
   // A page that lacks a file comes again every two seconds
   const from = Date.now();

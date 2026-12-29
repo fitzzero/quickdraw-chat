@@ -1,11 +1,11 @@
-// One signs in on a page of the experimental app's own. What both apps do there is in
+// One signs in on a page of the quickdraw-ui app's own. What both apps do there is in
 // sign-in.spec.ts, and this is the rest.
 
 import type { Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
 import { menu, openMine } from "../steps.js";
 
-test.skip(({ app }) => app.name !== "experimental", "only the experimental app does all of this");
+test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does all of this");
 
 /** The server has these ways to sign in, whatever it really has. */
 async function offer(page: Page, ...names: readonly string[]): Promise<void> {
@@ -18,29 +18,26 @@ async function offer(page: Page, ...names: readonly string[]): Promise<void> {
   await page.reload();
 }
 
-test("without a page to go back to, it leads to the home page of this app", async ({
-  app,
-  open,
-}) => {
+test("without a page to go back to, it leads to the home page of this app", async ({ open }) => {
   const page = await open(null, "/auth/login");
   await expect(page).toHaveTitle("Sign In");
   await page.getByRole("button", { name: "Continue as demo user" }).click();
   await page.getByRole("link", { name: "Demo User" }).click();
-  await expect(page).toHaveURL(addressOf(app, "/"));
+  await expect(page).toHaveURL(addressOf("/"));
   await openMine(page, "Demo User");
 });
 
-test("whoever is signed in already goes on to where they wanted to", async ({ app, open }) => {
+test("whoever is signed in already goes on to where they wanted to", async ({ open }) => {
   const page = await open("user", "/nowhere");
   await page.addInitScript({
-    content: `sessionStorage.setItem("returnTo", "/experimental/nowhere/at-all")`,
+    content: `sessionStorage.setItem("returnTo", "/nowhere/at-all")`,
   });
-  await page.goto(addressOf(app, "/auth/login"));
-  await expect(page).toHaveURL(addressOf(app, "/nowhere/at-all"));
+  await page.goto(addressOf("/auth/login"));
+  await expect(page).toHaveURL(addressOf("/nowhere/at-all"));
   // Another site isn't where somebody wanted to go
   await page.addInitScript({ content: `sessionStorage.setItem("returnTo", "//example.com")` });
-  await page.goto(addressOf(app, "/auth/login"));
-  await expect(page).toHaveURL(addressOf(app, "/"));
+  await page.goto(addressOf("/auth/login"));
+  await expect(page).toHaveURL(addressOf("/"));
 });
 
 // ── quickdraw-game:start ──
@@ -50,7 +47,7 @@ test("a guest of the game can still sign in", async ({ open, rows }) => {
 });
 // ── quickdraw-game:end ──
 
-test("each way in leads to the server, with this site as the way back", async ({ app, open }) => {
+test("each way in leads to the server, with this site as the way back", async ({ open }) => {
   const page = await open(null, "/auth/login?error=failed");
   await offer(page, "Google", "GitHub");
   await expect(page.getByText("Authentication failed. Please try again.")).toBeVisible();
@@ -58,17 +55,16 @@ test("each way in leads to the server, with this site as the way back", async ({
   await page.route(/\/auth\/github\/start/u, (route) => route.fulfill({ body: "GitHub" }));
   await page.getByRole("button", { name: "Continue with GitHub" }).click();
   await expect(page.getByText("GitHub")).toBeVisible();
-  const { origin } = new URL(addressOf(app, "/"));
+  const { origin } = new URL(addressOf("/"));
   expect(new URL(page.url()).searchParams.get("returnTo")).toBe(origin);
 });
 
 test("whoever calls it off at the provider is on this app's page again, and signs in from there", async ({
-  app,
   open,
 }) => {
   const page = await open(null, "/nowhere");
   await menu(page, "Sign In");
-  await expect(page).toHaveURL(addressOf(app, "/auth/login"));
+  await expect(page).toHaveURL(addressOf("/auth/login"));
   await page.getByRole("button", { name: "Continue as demo user" }).click();
   await expect(page.getByRole("link", { name: "Demo User" })).toBeVisible();
   // What a provider does when somebody presses "Cancel" there. The demo's has no such button
@@ -79,11 +75,11 @@ test("whoever calls it off at the provider is on this app's page again, and sign
     state: asked.get("state") ?? "",
   }).toString();
   await page.goto(answer.href);
-  await expect(page).toHaveURL(addressOf(app, "/auth/login?error=denied"));
+  await expect(page).toHaveURL(addressOf("/auth/login?error=denied"));
   await expect(page.getByText("Authentication was cancelled")).toBeVisible();
   await page.getByRole("button", { name: "Continue as demo user" }).click();
   await page.getByRole("link", { name: "Demo User" }).click();
-  await expect(page).toHaveURL(addressOf(app, "/nowhere"));
+  await expect(page).toHaveURL(addressOf("/nowhere"));
 });
 
 test("a server without any way in says so", async ({ open }) => {
