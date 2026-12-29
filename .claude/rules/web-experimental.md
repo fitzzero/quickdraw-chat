@@ -242,7 +242,9 @@ preview have it at the same address, and hear of changes, too.
   (`pending`), which ones have lost their answer with the line (`checking`), so that core asks the server
   about them, and which ones were `refused`, each with its `retry()` and `dismiss()`. A "no" that is an
   answer and no error, such as a name that somebody else has, counts as a yes there: then the row is asked
-  for once more (`me.ts`).
+  for once more (`me.ts`). And when the server refuses the list just as the line comes back, it's asked
+  again after three seconds (`hear` in `chat.ts`). Core would wait for about five minutes, and until then
+  nobody would know what has become of a message.
 - **A late answer changes nothing on the page after that.** What somebody has done outlives the page
   where they did it: core keeps a message that is refused meanwhile for whoever comes back, and
   `details-screen.ts` what became of an invitation. And what says its

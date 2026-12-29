@@ -1,7 +1,8 @@
 // What one sends in a chat, against the real server: it's there at once, and nothing of it gets lost.
 import { expect, it, vi } from "vitest";
 import { testPrisma } from "@project/db/testing";
-import { NO, between, calls, refuse, says, together } from "./chat-fixture";
+import { user } from "../../../api/src/__tests__/utils/app";
+import { NO, app, before, between, calls, refuse, says, together } from "./chat-fixture";
 
 it("says it of what I send already while it's on its way", async () => {
   const { id, connection, page } = await together();
@@ -120,6 +121,34 @@ it.each(["has", "has never heard of"] as const)(
     expect(await testPrisma.message.findMany({ where: { chatId: id } })).toHaveLength(1);
   },
 );
+
+it("has the news again soon when the server refuses the list just as the line is back", async () => {
+  const { ben, id, connection, page } = await together();
+  await before(id, ben, 1);
+  const server = { isBusy: false, hasLost: false };
+  between((asked) => {
+    const isList = asked.event === "qd:col:sub";
+    if (server.isBusy && isList) {
+      server.isBusy = false;
+      asked.answer(NO("INTERNAL"));
+    } else if (server.hasLost || !calls(asked, "postMessage")) asked.pass();
+    else {
+      asked.pass(() => {
+        [server.hasLost, server.isBusy] = [true, true];
+        connection.socket.io.engine.close();
+      });
+    }
+  });
+  connection.open();
+  await says(page, "Ben: Line 1");
+  page.chat.send("I do");
+  // The line rests for a moment, and then the list does
+  await vi.waitFor(() => says(page, "Ben: Line 1", "Ada: I do"), { timeout: 15_000 });
+  expect(server).toEqual({ isBusy: false, hasLost: true });
+  expect(page.now()).toMatchObject({ coming: [], refused: [] });
+  await app.as(user(ben)).messageService.postMessage({ chatId: id, content: "Good" });
+  await says(page, "Ben: Line 1", "Ada: I do", "Ben: Good");
+});
 
 it.each(["after", "before"] as const)(
   "doesn't say that a message wasn't sent when it gets there %s the server has given up on it",

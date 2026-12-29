@@ -38,6 +38,8 @@ quickdraw-ui one takes over `apps/web-experimental`, `packages/shared/src/board-
 - **"Try again" leaves the rest of the page as it is,** in the standard app at a chat, at one's profile, at one's
   account, and at somebody's rights in the admin. Until now the whole page loaded, and what one had typed was gone.
 - **The log warns again of an agent's `wait` that hangs.** The filter kept all of its warnings out.
+- **A chat in the quickdraw-ui app hears the news again after three seconds** when the server refuses its messages
+  just as the line comes back, for example in the middle of a restart. That took about five minutes.
 
 ## The template is called quickdraw-starter (2026-12-29)
 
