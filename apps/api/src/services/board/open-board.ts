@@ -1,7 +1,7 @@
 /**
  * One board while it's open. quickdraw-ui's `Room` knows the drawing, the
- * order of its strokes, who has which box in hand, and how large all of it can
- * get. This adds what it can't know: the database, and which pages are there.
+ * order of its strokes and who has which box in hand, and `drawing.ts` how large
+ * all of it can get. This adds the database, and which pages are there.
  *
  * - **Memory leads and the row follows.** A board is written after a second of
  *   rest, every five seconds while somebody draws, when the last page goes and
@@ -20,6 +20,8 @@
  * - **After a rest, it looks at the row before it draws.** Otherwise it would take strokes
  *   for up to five seconds, and only find out as it stores them that a newer server has
  *   the board. Then all of these would be lost.
+ * - **It only makes room for others once nobody is there.** A page whose line has broken still
+ *   is, for as long as a board stays open without anybody. A page that closes says so.
  */
 
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
@@ -28,7 +30,7 @@ import {
   type Hand,
   isNewer,
   type Newer,
-  Room,
+  type Room,
   type Sent,
   type Start,
   type Who,
@@ -36,19 +38,9 @@ import {
 import { boardContract } from "@project/shared";
 import { qd } from "../../quickdraw.js";
 import { createServiceLogger, errorMeta } from "../../utils/logger.js";
-import { again } from "./again.js";
 import { Agents } from "./agents.js";
-import {
-  andThen,
-  type Db,
-  doneSaid,
-  drawnIn,
-  NEWER,
-  newQueue,
-  readBoard,
-  type Row,
-  waitForNewer,
-} from "./database.js";
+import { type Db, NEWER, newQueue, readBoard, type Row, waitForNewer } from "./database.js";
+import type { Drawing } from "./drawing.js";
 import { Listeners, type Patience } from "./listeners.js";
 import { Talk } from "./talk.js";
 
@@ -62,6 +54,8 @@ export interface Times extends Patience {
   readonly latest: number;
   /** A board stays open for so long when nobody is there: whoever comes back can still undo. */
   readonly open: number;
+  /** Whoever a board was opened for has so long to come in, before it can make room for others. */
+  readonly comes: number;
   /** An agent is still seen at a board for so long after its last call. */
   readonly visit: number;
   /** It has so long to hear what somebody has told it, before another one that waits is told. */
@@ -107,17 +101,14 @@ export class OpenBoard {
   /** What people and agents say to each other here, beside the drawing. */
   public readonly talk: Talk;
   private readonly listeners: Listeners;
-  private room: Room;
   /** By the name that a page gives itself: its strokes, its hand and its undo go by it. */
   private readonly pages = new Map<string, Page & { readonly hand: Hand }>();
+  /** The pages that were here until their line broke, and when it did. They can come back. */
+  private readonly away = new Map<string, number>();
   /** The people who may draw here, as far as the server knows right now. */
   private drawers = new Set<string>();
   /** What the row has. */
   private row: Row;
-  /** The board as it was written down last, for the row or for a page that came. */
-  private written: Start | undefined;
-  /** The last strokes, up to the newest one. */
-  private drawn: ReturnType<typeof drawnIn>;
   /** Since when a stroke waits to be stored. */
   private waiting: number | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -126,25 +117,28 @@ export class OpenBoard {
   /** It looks at the row right now, and whoever draws waits for that. */
   private looking: Promise<void> | undefined;
   /** When somebody drew or went last. */
-  private used = Date.now();
+  public used = Date.now();
+  /** When somebody was about to come last. */
+  private awaited = Date.now();
 
   constructor(
     private readonly id: string,
     private readonly db: Db,
     private readonly times: Times,
-    start: Start,
+    private readonly drawing: Drawing,
+    /** Who was here last, by their id. At first, that's whoever has opened the board. */
+    private last: string,
   ) {
-    // It takes nothing of a board that it can't read, not even what it would know
-    const known = isNewer(start) ? undefined : start;
-    this.room = new Room(known, Date.now);
     this.row = { n: this.room.n, tree: this.room.tree };
-    this.drawn = known === undefined ? [] : drawnIn(known);
     this.listeners = new Listeners(times);
     this.talk = new Talk(id, db, {
       room: () => this.room,
       row: () => this.row,
       agents: () => this.agents.here(),
       patience: times.hears,
+      refuseMore: (by) => {
+        drawing.refuseWord(by);
+      },
       heard: () => {
         this.used = Date.now();
         this.listeners.look();
@@ -162,21 +156,28 @@ export class OpenBoard {
       talk: () => this.talk,
     };
     this.agents = new Agents(board, this.listeners, times.visit);
+    drawing.threads = () => this.talk.weight;
     const { wrong } = this.room;
     if (wrong.length > 0) {
       const about = { board: id, lines: wrong.length, first: wrong.slice(0, 5) };
       logger.warn("Something on a board can't be read. It stays in the row as it was", about);
     }
-    if (known === undefined) this.letGo();
+    if (!drawing.isKnown) this.letGo();
   }
 
-  /** The whole board. Writing it down costs as much as the board, so that's done once for each stroke. */
+  private get room(): Room {
+    return this.drawing.room;
+  }
+
+  /** The whole board. */
   public start(): Start {
-    const { n } = this.room;
-    if (this.written?.n !== n) {
-      this.written = { ...this.room.start(), ...doneSaid(this.drawn, n) };
-    }
-    return this.written;
+    return this.drawing.down().start;
+  }
+
+  /** What it takes in memory, and whose that is. A board belongs to whoever of those who are here has come first. */
+  public get shares(): ReturnType<Drawing["sharesFor"]> {
+    const [first] = this.pages.values();
+    return this.drawing.sharesFor(first?.who.id ?? this.last);
   }
 
   /** Refuses whatever somebody would do here once a newer server has the board. */
@@ -202,13 +203,25 @@ export class OpenBoard {
     }
     // One page for each connection, so nobody can fill the board with hands
     if (there?.socketId !== page.socketId) this.forget(this.pageOf(page.socketId));
+    this.away.delete(name);
     this.levels(page.who.id, page.canDraw);
     this.show(name, page, { does: "looks" });
   }
 
-  /** A connection ends, or loses its rights. The board is stored when nobody is left. */
-  public async leave(socketId: string): Promise<void> {
-    await this.goes(this.pageOf(socketId));
+  /**
+   * A connection ends, or loses its rights. The board is stored when nobody is left. A page whose line
+   * has only broken (`isBroken`) can come back.
+   */
+  public async leave(socketId: string, isBroken: boolean): Promise<void> {
+    const name = this.pageOf(socketId);
+    for (const [page, since] of this.away) if (this.isLongAgo(since)) this.away.delete(page);
+    if (name !== undefined && isBroken) this.away.set(name, Date.now());
+    await this.goes(name);
+  }
+
+  /** Whether nobody comes back any more who has gone then. */
+  private isLongAgo(time: number): boolean {
+    return Date.now() - time > this.times.open;
   }
 
   private async goes(name: string | undefined): Promise<void> {
@@ -225,6 +238,7 @@ export class OpenBoard {
   private forget(name = ""): void {
     const page = this.pages.get(name);
     if (page === undefined) return;
+    this.last = page.who.id;
     this.pages.delete(name);
     this.room.leave(name);
     this.listeners.moves(name, {});
@@ -252,11 +266,15 @@ export class OpenBoard {
     this.drawers = new Set([...drawers, ...here.map(({ who }) => who.id)]);
   }
 
-  /** What a page's hand does. Whoever may only look is seen where they point, and holds nothing. */
+  /**
+   * What a page's hand does. Whoever may only look is seen where they point, and holds nothing. One with
+   * nothing in it says that the page closes, so it doesn't come back.
+   */
   public hand(socketId: string, name: string, hand: Hand): void {
     const page = this.pages.get(name);
     if (page?.socketId !== socketId) return;
-    this.show(name, page, page.canDraw ? hand : onlyLooks(hand));
+    if (Object.keys(hand).length === 0) void this.goes(name);
+    else this.show(name, page, page.canDraw ? hand : onlyLooks(hand));
   }
 
   /** The others see of a hand what this version knows of it, and nothing of what is none. */
@@ -277,13 +295,17 @@ export class OpenBoard {
     return this.take(sent, page.who);
   }
 
+  /** What is wrong with a stroke that takes another one back, if this board doesn't know that one. */
+  public wrongBack(sent: Sent): string | undefined {
+    return this.drawing.wrongBack(sent);
+  }
+
   private take(sent: Sent, who: Who): Answer {
     this.hasToBeOurs();
     const { n } = this.room;
-    const { stroke, ...answer } = this.room.take(sent, who);
+    const { stroke, ...answer } = this.drawing.take(sent, who);
     if (stroke !== undefined && stroke.n > n) {
       strokes.push(this.id, stroke);
-      this.drawn = andThen(this.drawn, [stroke]);
       this.talk.follow(n);
       this.used = Date.now();
       if (who.isAgent !== true) this.listeners.rests(stroke.page);
@@ -313,8 +335,9 @@ export class OpenBoard {
     });
   }
 
-  /** Takes over what another server has written meanwhile, if there is one. */
+  /** Takes over what another server has written meanwhile, if there is one. Somebody is about to come. */
   public async look(): Promise<void> {
+    this.awaited = Date.now();
     await this.inOrder(() => this.compare());
     if (!this.isLetGo) await this.talk.look();
     // A page can draw a box and say something about it in the same moment. Then the box comes first
@@ -345,13 +368,13 @@ export class OpenBoard {
   private async write(): Promise<void> {
     this.waiting = undefined;
     if (this.isLetGo) return;
-    const { n, text: drawing, ...others } = this.start();
+    const { start, beside } = this.drawing.down();
+    const { n, text: drawing } = start;
     const { tree } = this.room;
     if (n === this.row.n) {
       await this.talk.store();
       return;
     }
-    const beside = JSON.stringify(others);
     const { count } = await qd.run(
       () =>
         this.db.board.updateMany({
@@ -384,14 +407,11 @@ export class OpenBoard {
       return;
     }
     logger.warn("Another server has this board open too", { board: this.id });
-    const { room, row, lost } = again(this.room, this.row, start);
+    const { row, lost } = this.drawing.again(this.row, start);
     for (const one of lost) {
       logger.warn("A stroke got lost between two servers", { board: this.id, ...one });
     }
-    [this.room, this.row] = [room, row];
-    const mine = room.since(start.n).map(({ stroke }) => stroke);
-    this.drawn = andThen(drawnIn(start), mine);
-    this.written = undefined;
+    this.row = row;
     strokes.push(this.id, this.start());
     await this.talk.load();
     this.listeners.look();
@@ -414,10 +434,32 @@ export class OpenBoard {
     this.agents.letGo();
   }
 
+  /** Whether nothing of the board is only here. */
+  private get isKept(): boolean {
+    return this.isLetGo || (this.room.n === this.row.n && this.talk.isStored);
+  }
+
   /** Whether nobody has been here for a while, and nothing of the board is only here. */
   public isOver(): boolean {
-    const isKept = this.room.n === this.row.n && this.talk.isStored;
-    const isResting = this.pages.size === 0 && Date.now() - this.used > this.times.open;
-    return isResting && (isKept || this.isLetGo);
+    return this.pages.size === 0 && this.isLongAgo(this.used) && this.isKept;
+  }
+
+  /** Whether nobody is here: no page, none whose line has just broken, and nobody who is about to come. */
+  public isFree(): boolean {
+    const isAnybodyAway = [...this.away.values()].some((since) => !this.isLongAgo(since));
+    const isAwaited = Date.now() - this.awaited < this.times.comes;
+    return this.pages.size === 0 && !isAnybodyAway && !isAwaited;
+  }
+
+  /** Whether the board can go right now to make room for others, and nothing gets lost. */
+  public canGo(): boolean {
+    return this.isFree() && this.isKept;
+  }
+
+  /** The board closes, or the server stops. Nothing happens here by itself any more. */
+  public stop(): void {
+    clearTimeout(this.timer);
+    this.agents.stop();
+    this.talk.stop();
   }
 }

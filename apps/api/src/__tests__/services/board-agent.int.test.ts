@@ -226,6 +226,7 @@ describe.each([
   it("ends in the middle of a call, too", async () => {
     const { id, ada } = await shop();
     const key = await keyOf(ada);
+    expect((await atBoards("read", key, { id, agent: "a" })).status).toBe(200);
     await takeATurn({ userId: ada, kind: "board-agent", serviceAccess: {} });
     const turns = vi.spyOn(boards, "inTurn");
     const late = atBoards("change", key, { id, agent: "a", lines: HOME });
@@ -236,6 +237,20 @@ describe.each([
     await testPrisma.session.deleteMany({ where: { provider: "board-key" } });
     expect((await late).status).toBe(401);
     expect(textOf(await pageAt(id, ada, "ada's"))).toBe("");
+  });
+
+  it("ends while the board waits to be opened", async () => {
+    const { id, ada } = await shop();
+    const key = await keyOf(ada);
+    await takeATurn({ userId: ada, kind: "board-agent", serviceAccess: {} });
+    const opens = vi.spyOn(boards, "load");
+    const late = atBoards("read", key, { id, agent: "a" });
+    await vi.waitFor(() => {
+      expect(opens).toHaveBeenCalled();
+    });
+    await testPrisma.session.deleteMany({ where: { provider: "board-key" } });
+    expect((await late).status).toBe(401);
+    expect(boards.at(id)).toBeUndefined();
   });
 
   it("gives an agent the rights of its person, and never more", async () => {

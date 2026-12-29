@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenBoard } from "../../services/board/open-board.js";
 import { boards } from "../../services/board/rooms.js";
 import { createTestUser } from "../factories/user-factory.js";
-import { startTestApp, type ApiTestApp } from "../utils/app.js";
+import { startTestApp, user, type ApiTestApp } from "../utils/app.js";
 import { beforeWaiting } from "../utils/board-agent.js";
 import { otherServer } from "../utils/other-server.js";
 
@@ -26,7 +26,7 @@ beforeEach(async () => {
   const { id: ownerId } = await createTestUser();
   const { id } = await testPrisma.board.create({ data: { title: "Shop", ownerId, acl: [] } });
   boardId = id;
-  board = await boards().load(id);
+  board = await boards().load(id, { principal: user(ownerId) }, () => Promise.resolve());
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
 });
 afterEach(async () => {
@@ -69,7 +69,7 @@ function person(name: string) {
         beside: { places: { [home]: place } },
       });
     },
-    goes: (): Promise<void> => board.leave(page),
+    goes: (): Promise<void> => board.leave(page, true),
   };
 }
 

@@ -45,6 +45,18 @@ export function boardOfRoom(room: string): string | undefined {
   return room.startsWith(ROOM) ? room.slice(ROOM.length) : undefined;
 }
 
+/**
+ * Stands in the error (CONFLICT) of whoever has to wait, because the open boards have all the memory that
+ * the server gives them. Nothing is lost then, and the same call goes through once others have closed one.
+ */
+export const NO_ROOM = { hasNoRoom: true } as const;
+
+/** Whether an error only says that somebody has to wait for room. */
+export function isNoRoom(error: unknown): boolean {
+  const { data } = error instanceof Error && "data" in error ? error : { data: undefined };
+  return typeof data === "object" && data !== null && "hasNoRoom" in data;
+}
+
 const titleSchema = z.string().min(1).max(200);
 
 /**
