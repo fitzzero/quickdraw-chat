@@ -91,7 +91,7 @@ for (const [path, how, refuse, there] of [
       return isFirst || server.isBack ? route.continue() : refuse(route);
     });
     await page.goto(address);
-    await expect.poll(() => server.wasAsked.length, { timeout: 10_000 }).toBeGreaterThan(2);
+    await expect.poll(() => server.wasAsked.length).toBeGreaterThan(2);
     await expect(page.getByText("Connecting…")).toBeVisible();
     // The page lacks its style and its script, and asks only once each time
     const [, first = 0, second = 0] = server.wasAsked;
@@ -137,6 +137,8 @@ test("a server that takes a connection and says nothing is asked again soon", as
     if (tries.length > 1) socket.connectToServer();
   });
   await page.goto(addressOf("/board"));
-  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible({ timeout: 13_000 });
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
   expect(tries).toHaveLength(2);
+  const [first = 0, second = 0] = tries;
+  expect(second - first).toBeLessThan(13_000);
 });

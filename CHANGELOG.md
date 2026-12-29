@@ -7,6 +7,8 @@ No migration. A fork takes over `apps/browser-tests`, the script `test:browser` 
 
 ### Changed
 
+- **A check waits up to 20 seconds and a test has 90,** instead of 5 and 30. Both are only there to end what
+  hangs, and a green run is as quick as before.
 - **CI runs them on two machines,** the desk on one and the phone on the other. The check is still called
   `browser-tests`, and stands for both. A failed half keeps what it saw as `browser-tests-1` or `-2`.
 

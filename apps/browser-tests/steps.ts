@@ -22,7 +22,7 @@ async function openDrawer(page: Page, button: string, inside: Locator): Promise<
     // a desk has no such button: what is missing there is `inside`, and the test says so
     if (await opener.isVisible()) await opener.click({ timeout: 500 });
     await expect(inside).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: 15_000 });
+  }).toPass({ timeout: 30_000 });
 }
 
 /** Follows a link of the menu. */
@@ -74,7 +74,7 @@ export async function tabTo(page: Page, target: Locator): Promise<void> {
   await expect(async () => {
     await page.keyboard.press("Tab");
     await expect(target).toBeFocused({ timeout: 50 });
-  }).toPass({ intervals: [0], timeout: 10_000 });
+  }).toPass({ intervals: [0], timeout: 20_000 });
 }
 
 /** How far down the screen it stands, in pixels. */

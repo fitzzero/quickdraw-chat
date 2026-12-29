@@ -139,8 +139,8 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
       await use(api);
       await api.close();
     },
-    // Its own time, or the first test would have what's left of its 30 seconds: on a busy
-    // computer, it can take longer than that to load the server and make the database
+    // Its own time, or the first test would have less of it: a busy computer takes half a
+    // minute to load the server and make the database
     { scope: "worker", timeout: 180_000 },
   ],
 

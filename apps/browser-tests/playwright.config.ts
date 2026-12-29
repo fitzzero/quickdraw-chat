@@ -18,7 +18,10 @@ export default defineConfig<ProjectOptions>({
   globalSetup: "./global-setup.ts",
   fullyParallel: true,
   forbidOnly: process.env.CI !== undefined,
-  timeout: 30_000,
+  // Only there to end what hangs. A test waits for what the page shows, and that takes a busy
+  // computer several times as long as a quick one
+  timeout: 90_000,
+  expect: { timeout: 20_000 },
   // No picture is kept: a test takes one, and compares another with it (first-here.spec.ts)
   snapshotPathTemplate: "test-results/pictures/{projectName}/{testName}/{arg}{ext}",
   reporter: [["list"], ["./reporter.ts"]],

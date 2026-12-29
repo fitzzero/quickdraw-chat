@@ -291,9 +291,7 @@ test("from the game one signs in on our page, and is in the game again", async (
   await page.getByRole("button", { name: "Continue as demo user" }).click();
   await page.getByRole("link", { name: "Demo User" }).click();
   await expect(page).toHaveURL(addressOf("/game"));
-  await expect(page.getByRole("button", { name: "Host a party" })).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(page.getByRole("button", { name: "Host a party" })).toBeVisible();
   await expect(toOurs(page)).toBeVisible();
 });
 // ── quickdraw-game:end ──

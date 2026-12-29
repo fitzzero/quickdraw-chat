@@ -114,8 +114,8 @@ test("the game's schemas come once somebody hosts a party, because then their pa
   const { all, withSchemas } = await readScripts(page);
   await page.goto(addressOf("/game"));
   const host = page.getByRole("button", { name: "Host a party" });
-  await expect(host).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole("button", { name: "Start" })).toBeEnabled({ timeout: 15_000 });
+  await expect(host).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start" })).toBeEnabled();
   expect(all.size, "scripts that were read").toBeGreaterThan(5);
   expect([...withSchemas]).toEqual([]);
   await host.click();
