@@ -1,5 +1,10 @@
 import { defineConfig } from "playwright/test";
-import { APPS } from "./apps.js";
+import {
+  APPS,
+  // ── quickdraw-experimental:start ──
+  QUICKDRAW_UI,
+  // ── quickdraw-experimental:end ──
+} from "./apps.js";
 import type { ProjectOptions } from "./fixtures.js";
 
 const SCREENS = [
@@ -31,20 +36,17 @@ export default defineConfig<ProjectOptions>({
     ...APPS.flatMap((app) =>
       SCREENS.map(({ name, ...screen }) => ({
         name: `${app.name} ${name}`,
-        testIgnore: app.pages === "all" ? "not-built.spec.ts" : [],
         use: { ...screen, app },
       })),
     ),
     // ── quickdraw-experimental:start ──
     // Its pages in their other look, where the same has to be true
-    ...APPS.filter(({ path }) => path === "/experimental").flatMap((app) =>
-      SCREENS.map(({ name, ...screen }) => ({
-        name: `${app.name} ${name}, glass`,
-        testMatch:
-          /(?:account|chats?|details|first|frame|landing|mine|not-built|pages|profile|sign-in)(?:-here)?\.spec\.ts$/u,
-        use: { ...screen, app, look: "quickdraw" as const },
-      })),
-    ),
+    ...SCREENS.map(({ name, ...screen }) => ({
+      name: `${QUICKDRAW_UI.name} ${name}, glass`,
+      testMatch:
+        /(?:account|chats?|details|first|frame|landing|mine|pages|profile|sign-in)(?:-here)?\.spec\.ts$/u,
+      use: { ...screen, app: QUICKDRAW_UI, look: "quickdraw" as const },
+    })),
     // ── quickdraw-experimental:end ──
   ],
 });

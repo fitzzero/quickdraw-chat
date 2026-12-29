@@ -48,7 +48,10 @@ export class Router<Place> {
       this.press(event);
     });
     window.addEventListener("popstate", () => {
-      void this.arrive(new URL(location.href), false);
+      const address = new URL(location.href);
+      // The standard app has made this entry, before somebody changed over to this one
+      if (this.way.isOurs(address)) void this.arrive(address, false);
+      else location.reload();
     });
     window.addEventListener("pagehide", () => {
       this.leave();

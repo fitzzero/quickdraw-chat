@@ -85,17 +85,16 @@ describePage(["/chats", "/chats/[chatId]"], "without a mouse", () => {
 });
 
 describePage("/nowhere", "an address that no page has", () => {
-  test("says so, and leads home", async ({ app, open }) => {
+  test("says so, and leads home", async ({ open }) => {
     const page = await open(null, "/nowhere/at-all");
     await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
     await page.getByRole("link", { name: "Go Home" }).click();
-    await expect(page).toHaveURL(addressOf(app, "/"));
+    await expect(page).toHaveURL(addressOf("/"));
   });
 });
 
 describePage(["/", "/chats"], "the first picture", () => {
   test("before any script: the menu on a desk, its button on a phone", async ({
-    app,
     browser,
     isMobile,
     viewport,
@@ -103,7 +102,7 @@ describePage(["/", "/chats"], "the first picture", () => {
     const window = await browser.newContext({ viewport, isMobile, javaScriptEnabled: false });
     const page = await window.newPage();
     for (const path of ["/", "/chats"]) {
-      await page.goto(addressOf(app, path));
+      await page.goto(addressOf(path));
       await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible({
         visible: isMobile,
       });

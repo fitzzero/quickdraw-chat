@@ -1,6 +1,7 @@
 // The HTML that each page has before any script, for the build (scripts/build.ts). It runs in Node, and
 // takes the same code and the same drawings as a browser does. So nobody keeps a second page.
 import { write } from "@fitzzero/quickdraw-ui/twin";
+import { SITE_NAME, SITE_TAGLINE_LONG, SITE_TITLE, siteUrl } from "../../../web/src/lib/site";
 import { connect } from "../app";
 import { EVERY_LOOK } from "../looks/every";
 import { OURS } from "./addresses";
@@ -11,6 +12,8 @@ import { WINDOWS, mediaOf } from "./windows";
 export interface Written {
   readonly file: string;
   readonly title: string;
+  /** What a search engine reads, and whoever gets a link to it. */
+  readonly about: readonly string[];
   /** The page for a phone, and its style sheets in the usual look and ink. */
   readonly head: string;
   readonly body: string;
@@ -116,8 +119,27 @@ function sheetIn(windows: string, sheet: Sheet): string {
   return `<style ${sheet.about} ${about}>${sheet.rules}</style>`;
 }
 
+/** The same as in the standard app (its app/layout.tsx). */
+function aboutOf(address: string): readonly string[] {
+  const says = (words: string): string =>
+    `content="${words.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}" />`;
+  const link = {
+    ...{ title: SITE_NAME, description: SITE_TAGLINE_LONG, site_name: SITE_NAME, type: "website" },
+    // Somebody else's server asks for it
+    image: new URL("/opengraph-image", siteUrl()).href,
+    "image:alt": SITE_TITLE,
+  };
+  return [
+    `<meta name="description" ${says(SITE_TAGLINE_LONG)}`,
+    ...Object.entries(link).map(([name, words]) => `<meta property="og:${name}" ${says(words)}`),
+    `<meta name="twitter:card" ${says("summary_large_image")}`,
+    // What somebody adds to a link, such as where it's from, makes no other page
+    `<link rel="canonical" href="${address}" />`,
+  ];
+}
+
 async function pageAt(address: string): Promise<Written> {
-  const { file = "", title = "" } = OURS[address] ?? {};
+  const { file = "", title = "", isPrivate } = OURS[address] ?? {};
   const all = await Promise.all(WINDOWS.map((window) => shownIn(address, window)));
   const runs = runsOf(all.map(({ heads }) => heads.join("\n")));
   /** Its sheets in this look, in each of the windows. */
@@ -135,6 +157,8 @@ async function pageAt(address: string): Promise<Written> {
   const shows = pages.map((page) => page.shows).join("");
   return {
     ...{ file, title, windows: runs.map(({ media }) => media) },
+    // Nobody finds a page in a search that's only for whoever is signed in
+    about: isPrivate ? [] : aboutOf(address),
     head: `<style id="windows">[data-for]{display:none}${shows}</style>\n${heads[0]?.html ?? ""}`,
     body: pages[0]?.html ?? "",
     // The pages are much alike, so they weigh less right behind each other

@@ -10,7 +10,9 @@
     <!-- The bar of a phone's browser, in the color of the page (src/looks/kept.ts) -->
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcfbf8" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121316" />
-    <title>Quickdraw, experimental</title>
+    <!-- As it is, this comes for an address that no page has. The build makes all pages of it (scripts/written.ts) -->
+    <title>Not Found</title>
+    <meta name="robots" content="noindex" />
     <!-- The look, the ink and the light that somebody has chosen (src/looks, src/ink.ts), before anything is there to see -->
     <script>
       try {
@@ -22,8 +24,10 @@
       } catch {}
     </script>
     <link rel="icon" href="/favicon.svg" />
-    <link rel="stylesheet" href="/experimental/pages.css" />
-    <script type="module" src="/experimental/pages.js"></script>
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="stylesheet" href="/_ui/pages.css" />
+    <script type="module" src="/_ui/pages.js"></script>
   </head>
   <body>
     <!-- Until the script has come, which draws the page -->

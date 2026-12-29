@@ -2,7 +2,7 @@
 // for a phone, and adds what is its own.
 import { type Fill, each } from "@fitzzero/quickdraw-ui/draw";
 import { signOut } from "@fitzzero/quickdraw-core/client/core";
-import { API, HERE, SIGN_IN_AT, here, reload } from "../app";
+import { API, HOME, SIGN_IN_AT, reload, toStandard } from "../app";
 import { LOOKS, type LookName } from "../looks/kept";
 import { APP, CODE, LOGO, whyOf } from "../standard";
 import { type Around, type Chat, type Frame, LATEST } from "./frame";
@@ -29,16 +29,16 @@ const ABOUT_ME: readonly Entry[] = [
   { id: "/account", name: "Account" },
 ];
 /** A link to a page, and whether somebody is on it. */
-export const leads = (path: string, { path: at }: Around) => ({ to: here(path), on: at === path });
+export const leads = (path: string, { path: at }: Around) => ({ to: path, on: at === path });
 
 const ChatLink = ({ id, title }: Chat, around: string): Part<"Chat"> => ({
-  to: here(`/chats/${id}`),
+  to: `/chats/${id}`,
   says: title,
   on: around === `/chats/${id}`,
 });
 const Gray = (_: number): Part<"Gray chat"> => ({});
 const Other = ({ id, name }: Entry, at: string): Part<"Other page"> => ({
-  to: here(id),
+  to: id,
   says: name,
   on: id === at,
 });
@@ -75,7 +75,10 @@ function latest(around: Around, frame: Frame) {
   const isWithChats = isAwaited || (typeof who !== "string" && !who.isGuest);
   const places = Array.from({ length: awaited ?? LATEST }, (_, k) => k + 1);
   return {
-    Menu: isWithChats ? ("with chats" as const) : null,
+    Menu: [
+      ...(isWithChats ? ["with chats" as const] : []),
+      ...(isNarrow(around) ? ["with the code" as const] : []),
+    ],
     "All chats": leads("/chats", around),
     Fold: {
       says: isFolded ? "Show the latest chats" : "Hide the latest chats",
@@ -109,7 +112,7 @@ function user(around: Around, frame: Frame) {
     Name: name,
     Email: email,
     // It leads back to this page (go.ts)
-    "Sign In": here(SIGN_IN_AT),
+    "Sign In": SIGN_IN_AT,
     "Load again": reload,
   } as const;
 }
@@ -119,11 +122,13 @@ export const hasRoom = ({ isPhone, across }: Around): boolean => !isPhone && acr
 /** Whoever isn't signed in is in no chat, wherever they are. */
 const chatIn = ({ who, chat }: Around): Around["chat"] => (who === "nobody" ? undefined : chat);
 /** The name of a chat needs the room more than some of what else is in the bar. */
-const barIs = (around: Around) =>
+const barIs = (around: Around): "with room" | "with details" =>
   chatIn(around) === undefined || hasRoom(around) ? "with room" : "with details";
+/** Then some of what is in the bar of a desk stands in the sidebar. */
+const isNarrow = (around: Around): boolean => around.isPhone || barIs(around) === "with details";
 
 const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
-  is: around.isPhone || barIs(around) === "with details" ? "with the looks" : null,
+  is: isNarrow(around) ? "with the looks" : null,
   Logo: LOGO,
   App: APP,
   Looks: { Look: looks(around, frame) },
@@ -134,12 +139,17 @@ const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
   Scores: leads("/scores", around),
   // ── quickdraw-game:end ──
   // These aren't pages in the frame, so they come as documents of their own
-  Boards: here("/board"),
-  Lab: here("/lab"),
+  Boards: "/board",
+  Lab: "/lab",
+  Code: CODE,
   ...user(around, frame),
 });
 
-function bar(around: Around, frame: Frame): Omit<Part<"Frame.Page.Header">, "Look"> {
+/** What the bar has on a desk and on a phone. */
+function bar(
+  around: Around,
+  frame: Frame,
+): Omit<Part<"Frame.Page.Header">, "is" | "Look" | "Code"> {
   const { path, isPhone } = around;
   const chat = chatIn(around);
   const at = [...MENU, ...ABOUT_ME].find(
@@ -148,7 +158,6 @@ function bar(around: Around, frame: Frame): Omit<Part<"Frame.Page.Header">, "Loo
   // A phone has room for one of both, and its menu leads to the pages, too
   const page = isPhone && chat !== undefined ? undefined : at;
   return {
-    is: barIs(around),
     Where: [
       ...(page === undefined ? [] : ["on a page" as const]),
       ...(chat === null ? ["in some chat" as const] : []),
@@ -157,8 +166,13 @@ function bar(around: Around, frame: Frame): Omit<Part<"Frame.Page.Header">, "Loo
     Here: page && { says: page.name, onPress: opening(frame, "pages") },
     Title: page?.name,
     "This chat": chat ?? undefined,
-    Standard: { to: path, says: "Open in the standard app" },
-    Code: CODE,
+    Standard: {
+      is: barIs(around) === "with room" ? "in words" : "as a sign",
+      says: "Standard app",
+      onPress: () => {
+        toStandard();
+      },
+    },
     Details: { says: "Details", onPress: opening(frame, "details") },
   };
 }
@@ -168,7 +182,7 @@ async function leave(frame: Frame): Promise<void> {
   frame.open(null);
   try {
     await signOut({ apiUrl: API });
-    location.assign(HERE);
+    location.assign(HOME);
   } catch (error) {
     // The session may still be there
     frame.say(`Not signed out: ${whyOf(error)}`);
@@ -204,12 +218,13 @@ function over(around: Around, frame: Frame) {
 
 export const onDesk = (around: Around, frame: Frame) => ({
   Sidebar: sidebar(around, frame),
-  Header: { ...bar(around, frame), Look: looks(around, frame) },
+  Header: { ...bar(around, frame), is: barIs(around), Look: looks(around, frame), Code: CODE },
   ...over(around, frame),
 });
 export const onPhone = (around: Around, frame: Frame) => ({
   Header: {
     ...bar(around, frame),
+    is: barIs(around) === "with details" ? ("with details" as const) : null,
     Open: { says: "Open menu", onPress: opening(frame, "menu") },
     Logo: LOGO,
   },

@@ -1,9 +1,6 @@
 // What the home page shows, and the dialog with the code of one thing that the starter has.
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
 import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
-// ── quickdraw-game:start ──
-import { here } from "../app";
-// ── quickdraw-game:end ──
 import { CODE, LOGO } from "../standard";
 import type { Code } from "./addresses";
 import type { Around, Frame } from "./frame";
@@ -97,7 +94,7 @@ function page({ around }: State, open: (feature: Feature) => void) {
     Tagline: WORDS.tagline,
     Subtitle: WORDS.subtitle,
     // ── quickdraw-game:start ──
-    "Play the demo": { to: here("/game"), says: WORDS.ctaPlay },
+    "Play the demo": { to: "/game", says: WORDS.ctaPlay },
     // ── quickdraw-game:end ──
     "View on GitHub": { to: CODE, says: WORDS.ctaGitHub },
     Parts: each(inRows(BUILT_WITH, across === 1 ? 3 : BUILT_WITH.length), Parts),

@@ -1,7 +1,6 @@
 // What the list of somebody's chats shows for each state, and the dialog in which one makes a new one.
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
 import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
-import { here } from "../app";
 import { whyOf } from "../standard";
 import type { Code, Stand } from "./addresses";
 import { type Chat, type Chats, LONGEST, makeChat, watchChats } from "./chats";
@@ -30,7 +29,7 @@ const YourChat = (chat: Chat): Fill<typeof Drawing, "Your chat"> => {
   const { id, title } = chat;
   const about = aboutOf(chat);
   return {
-    to: here(`/chats/${id}`),
+    to: `/chats/${id}`,
     says: `${title}, ${about}`,
     "Chat title": title,
     About: about,

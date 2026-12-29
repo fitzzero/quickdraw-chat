@@ -104,6 +104,7 @@ const frame: { readonly [address in Address<typeof Frame>]?: BoxLook } = {
   "Frame.Sidebar.User.Load again": flat,
   "Frame.Page.Header": bar,
   "Frame.Page.Header.Where.Here": quiet,
+  "Frame.Page.Header.Standard": quiet,
   "Frame.Page.Header.Details": quiet,
   "Frame.Page.Header.Looks": { line: 1, fill: 0x0c0d17b3, edge: faint },
   "Frame.Page.Header.Looks.Look": {
@@ -121,6 +122,7 @@ const frame: { readonly [address in Address<typeof Frame>]?: BoxLook } = {
   "Frame phone.Header.Open": quiet,
   "Frame phone.Header.Logo": logo,
   "Frame phone.Header.Where.Here": quiet,
+  "Frame phone.Header.Standard": quiet,
   "Frame phone.Header.Details": quiet,
   "Frame phone.Header.Where.Here.Title": { ink: 0xf3f5ffff },
   "Frame.User menu": top,

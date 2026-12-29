@@ -8,17 +8,11 @@ import { useTranslations } from "next-intl";
 import { authProviders } from "@fitzzero/quickdraw-core/client";
 import { SignInOptions } from "../../../components/auth";
 import { AUTH_ROUTES, SIGN_IN_PROVIDERS_KEY } from "../../../lib/auth";
-// ── quickdraw-experimental:start ──
-import { useExperimentalSignIn } from "../../../lib/experimental-sign-in";
-// ── quickdraw-experimental:end ──
 
 function LoginContent(): React.ReactElement {
   const t = useTranslations("LoginPage");
   const searchParams = useSearchParams();
   const error = searchParams.get("error");
-  // ── quickdraw-experimental:start ──
-  useExperimentalSignIn(error);
-  // ── quickdraw-experimental:end ──
 
   // The sign-ins the API serves (the auth routes kit's GET /auth/providers):
   // a button for each of those and no other, since a provider the API has

@@ -34,7 +34,7 @@ const knocks = qd.stream(boardContract, "knocks");
 
 /** Where people see a board, for an agent to tell its person. The first allowed origin is the web app's. */
 export const addressOf = (id: string): string =>
-  `${String(allowedOriginsFromEnv()[0])}/experimental/board/${id}`;
+  `${String(allowedOriginsFromEnv()[0])}/board/${id}`;
 
 class Boards {
   /** Who would like to come in. */

@@ -1,7 +1,7 @@
-// The page with the list of somebody's boards, at /experimental/board.
+// The page with the list of somebody's boards, at /board.
 import { watch } from "@fitzzero/quickdraw-ui/checks";
 import { play } from "@fitzzero/quickdraw-ui/web";
-import { HERE, connect, find, reload, signIn } from "../app";
+import { connect, find, reload, signIn } from "../app";
 import { dye, keptInk } from "../ink";
 import { inOneLight, keptLight } from "../looks/light";
 import { Boards } from "./boards";
@@ -15,9 +15,8 @@ const connection = connect();
 const boards = new Boards(connection);
 const page = boardsScreen({
   boards,
-  here: HERE,
   open: (id) => {
-    location.assign(`${HERE}/board/${id}`);
+    location.assign(`/board/${id}`);
   },
   signIn,
   reload,

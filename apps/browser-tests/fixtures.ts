@@ -48,7 +48,7 @@ type Demo = Awaited<ReturnType<BrowserServer["reset"]>>;
 
 export interface ProjectOptions {
   // ── quickdraw-experimental:start ──
-  /** The look that the experimental app's pages wear from the beginning. */
+  /** The look that the quickdraw-ui app's pages wear from the beginning. */
   look: "bones" | "quickdraw";
   // ── quickdraw-experimental:end ──
   /** The app under test (playwright.config.ts). */
@@ -107,9 +107,11 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
   // ── quickdraw-experimental:start ──
   look: ["bones", { option: true }],
   // Playwright's own: what the browser has kept of an earlier visit
-  storageState: async ({ look }, use) => {
+  storageState: async ({ app: { cookie }, look }, use) => {
     const localStorage = [{ name: "quickdraw-look", value: look }];
-    await use({ cookies: [], origins: [{ origin: webUrl(), localStorage }] });
+    const forEver = { expires: -1, httpOnly: false, secure: false, sameSite: "Lax" as const };
+    const cookies = cookie ? [{ ...cookie, domain: "localhost", path: "/", ...forEver }] : [];
+    await use({ cookies, origins: [{ origin: webUrl(), localStorage }] });
   },
   context: async ({ context }, use) => {
     await context.addInitScript(countOnlyHands);
@@ -237,7 +239,7 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
   },
 
   open: async (
-    { api, app, browser, demo, viewport, isMobile, hasTouch, locale, timezoneId, storageState },
+    { api, browser, demo, viewport, isMobile, hasTouch, locale, timezoneId, storageState },
     use,
   ) => {
     const windows: BrowserContext[] = [];
@@ -274,7 +276,7 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
         const text = message.text();
         if (message.type() === "error" && !NETWORK_LOG.test(text)) hears(text);
       });
-      await page.goto(addressOf(app, path));
+      await page.goto(addressOf(path));
       return page;
     });
     for (const window of windows) {
@@ -287,9 +289,9 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
   },
 });
 
-/** Where `app` has the page that the standard app has at `path`. */
-export function addressOf(app: App, path: string): string {
-  return `${webUrl()}${app.path}${path === "/" && app.path !== "" ? "" : path}`;
+/** Where that page is. Every app has it at the same address. */
+export function addressOf(path: string): string {
+  return webUrl() + path;
 }
 
 /** Why a test is left out: the page it needs isn't in the app's list (reporter.ts counts them). */

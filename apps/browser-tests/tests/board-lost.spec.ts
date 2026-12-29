@@ -6,8 +6,9 @@ import type { Route } from "playwright/test";
 import { webUrl } from "../apps.js";
 import { drawPage, hasInTheMiddle } from "../board-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
+import { isOfWebServer } from "../pages-steps.js";
 
-test.skip(({ app }) => app.name !== "experimental", "only the experimental app has boards");
+test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has boards");
 
 test("what somebody draws without a connection isn't lost", async ({ api, demo, open, rows }) => {
   const board = await rows.board("Shop", { user: "Moderate" });
@@ -26,7 +27,6 @@ test("what somebody draws without a connection isn't lost", async ({ api, demo, 
 
 test("a stroke of somebody else that got lost is there after the next one", async ({
   api,
-  app,
   demo,
   open,
   rows,
@@ -42,7 +42,7 @@ test("a stroke of somebody else that got lost is there after the next one", asyn
       else socket.send(message);
     });
   });
-  await page.goto(addressOf(app, `/board/${board}`));
+  await page.goto(addressOf(`/board/${board}`));
   await expect(page.getByRole("heading", { name: "Shop" })).toBeVisible();
   const agent = api.agentOf(demo.adminId);
   const draws = (lines: string) => agent("board_change", { board, lines });
@@ -59,16 +59,13 @@ test("a stroke of somebody else that got lost is there after the next one", asyn
 const badGateway = (route: Route): Promise<void> =>
   route.fulfill({ status: 502, body: "Bad gateway" });
 
-test("a page that lacks only what its scripts share loads again by itself", async ({
-  app,
-  open,
-}) => {
+test("a page that lacks only what its scripts share loads again by itself", async ({ open }) => {
   const page = await open(null, "/");
   const server = { isWhole: false };
-  await page.route(/\/experimental\/chunks\//u, (route) =>
+  await page.route(/\/_ui\/chunks\//u, (route) =>
     server.isWhole ? route.continue() : badGateway(route),
   );
-  await page.goto(addressOf(app, "/board"));
+  await page.goto(addressOf("/board"));
   await expect(page.getByText("Connecting…")).toBeVisible();
   server.isWhole = true;
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
@@ -79,12 +76,12 @@ for (const [path, how, refuse, there] of [
   ["/nowhere", "answers with 502", badGateway, { name: "Go Home" }],
   ["/board/any", "can't be reached", gone, { name: "Sign in" }],
 ] as const) {
-  test(`while the web server ${how}, a page keeps what it has`, async ({ app, open }) => {
+  test(`while the web server ${how}, a page keeps what it has`, async ({ open }) => {
     const page = await open(null, "/");
-    const address = addressOf(app, path);
+    const address = addressOf(path);
     /** The server goes away once the page has come from it. */
     const server = { isBack: false, wasAsked: [] as number[] };
-    await page.route(/\/experimental/u, (route) => {
+    await page.route(isOfWebServer, (route) => {
       const isPage = route.request().url() === address;
       if (isPage) server.wasAsked.push(Date.now());
       const isFirst = isPage && server.wasAsked.length === 1;
@@ -101,7 +98,7 @@ for (const [path, how, refuse, there] of [
   });
 }
 
-test("a file that the browser remembers as missing is asked for again", async ({ app, open }) => {
+test("a file that the browser remembers as missing is asked for again", async ({ open }) => {
   // A server in front of the web app's, because `page.route` would switch off the browser's cache
   const files = { areKnown: false };
   const front = createServer((request, response) => {
@@ -120,7 +117,7 @@ test("a file that the browser remembers as missing is asked for again", async ({
   const at = front.address();
   const port = at === null || typeof at === "string" ? 0 : at.port;
   const page = await open(null, "/");
-  await page.goto(`http://localhost:${port}${app.path}/board`);
+  await page.goto(`http://localhost:${port}/board`);
   await expect(page.getByText("Connecting…")).toBeVisible();
   files.areKnown = true;
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
@@ -128,17 +125,14 @@ test("a file that the browser remembers as missing is asked for again", async ({
   front.close();
 });
 
-test("a server that takes a connection and says nothing is asked again soon", async ({
-  app,
-  open,
-}) => {
+test("a server that takes a connection and says nothing is asked again soon", async ({ open }) => {
   const page = await open(null, "/");
   const tries: number[] = [];
   await page.routeWebSocket(/\/socket\.io\//u, (socket) => {
     tries.push(Date.now());
     if (tries.length > 1) socket.connectToServer();
   });
-  await page.goto(addressOf(app, "/board"));
+  await page.goto(addressOf("/board"));
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible({ timeout: 13_000 });
   expect(tries).toHaveLength(2);
 });

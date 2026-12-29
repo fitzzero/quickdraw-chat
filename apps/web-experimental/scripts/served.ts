@@ -1,42 +1,46 @@
 // Loads this app's pages from a server that runs, as a browser does, with every script
 // that they import: `bun run served http://localhost:3000 http://localhost:4000`. The
-// second address is the API's that the pages have to call.
+// second address is the API's that the pages have to call. And whoever has chosen the
+// standard app has to get that one, at the same addresses.
 //
 // CI asks the web image with it. The pages share files, and nothing would fail for want of
 // one of them before somebody opens a page.
 import { argv } from "node:process";
 import { gzipSync } from "node:zlib";
+import { CHOICE, DOCUMENTS, FILES, PAGES } from "../src/ours.ts";
 
 const [web = "http://localhost:3000", api = "http://localhost:4000"] = argv.slice(2);
 
-/**
- * Each page's address, the script that it has to bring along, and what the build has written there for
- * it (written.ts).
- */
-const PAGES: Readonly<Record<string, readonly [script: string, file?: string]>> = {
-  "": ["pages.js", "home"],
-  "/chats": ["pages.js", "chats"],
-  "/chats/any": ["pages.js", "chat"],
-  "/auth/login": ["pages.js", "signin"],
-  "/account": ["pages.js", "account"],
-  "/profile": ["pages.js", "profile"],
-  // ── quickdraw-game:start ──
-  "/scores": ["pages.js", "scores"],
-  // ── quickdraw-game:end ──
-  "/anywhere": ["pages.js"],
-  "/board": ["boards.js"],
-  "/board/any": ["board.js"],
-  "/lab": ["lab.js"],
-};
+interface Served {
+  readonly path: string;
+  /** The script that it has to bring along. */
+  readonly script: string;
+  /** What the build has written there for it (written.ts). */
+  readonly file?: string;
+}
+/** An address for this page: a chat that nobody has is there, too, before its script. */
+const pathOf = (address: string): string => address.replaceAll(/\[\w+\]/gu, "any");
+const SERVED: readonly Served[] = [
+  ...Object.entries(PAGES).map(([address, file]) => ({
+    ...{ path: pathOf(address), script: "pages.js", file },
+  })),
+  { path: "/anywhere", script: "pages.js" },
+  ...Object.entries(DOCUMENTS).map(([address, file]) => ({
+    ...{ path: pathOf(address), script: `${file}.js` },
+  })),
+];
 
-async function load(address: string, type: string): Promise<string> {
-  const response = await fetch(address);
+/** What a server answers, which has to be of this type. */
+async function ask(address: string, type: string, init: RequestInit = {}): Promise<Response> {
+  const response = await fetch(address, init);
   const served = response.headers.get("content-type") ?? "no type";
   if (!response.ok || !served.includes(type)) {
     throw new Error(`${address}: ${type} is missing. It answers ${response.status}, ${served}`);
   }
-  return response.text();
+  return response;
 }
+const load = async (address: string, type: string): Promise<string> =>
+  (await ask(address, type)).text();
 
 /** Loads a script and all that it imports, each of them once. */
 async function follow(address: string, scripts: Map<string, string>): Promise<void> {
@@ -48,31 +52,43 @@ async function follow(address: string, scripts: Map<string, string>): Promise<vo
   await Promise.all(imports.map(([, file = ""]) => follow(new URL(file, address).href, scripts)));
 }
 
+/** Two apps are there. Whoever wants the one may not get the other one out of a cache. */
+function isNotKept(address: string, { headers }: Response): void {
+  const [cache = "", vary = ""] = [headers.get("cache-control"), headers.get("vary")].map(
+    (words) => words ?? "",
+  );
+  const asksAgain = cache === "private, no-cache" && /\bcookie\b/iu.test(vary);
+  if (!asksAgain && cache !== "private, no-store") {
+    throw new Error(`${address} can come out of a cache: "${cache}", and Vary is "${vary}"`);
+  }
+}
+
 // A page in its place would be a script that doesn't run, and the browser would keep it
-const missing = `${web}/experimental/chunks/none.js`;
+const missing = `${web}${FILES}/chunks/none.js`;
 const { status } = await fetch(missing);
 if (status !== 404) throw new Error(`${missing} isn't there, and it answers ${status}`);
 
 // For as long as the server compares an address with its patterns, nobody else gets an answer
-const long = `${web}/experimental${"/a".repeat(30)}.`;
+const long = `${web}${"/a".repeat(30)}.`;
 await fetch(long, { signal: AbortSignal.timeout(1000) }).catch(() => {
   throw new Error(`${long} isn't answered within a second`);
 });
 
-for (const [page, [script, file]] of Object.entries(PAGES)) {
-  const address = `${web}/experimental${page}`;
-  const html = await load(address, "html");
-  const named = [...html.matchAll(/(?:src|href)="(\/experimental\/[^"]+\.(js|css)\?[^"]+)"/g)];
+for (const { path, script, file } of SERVED) {
+  const address = web + path;
+  const answer = await ask(address, "html");
+  const html = await answer.text();
+  const named = [...html.matchAll(/(?:src|href)="(\/_ui\/[^"]+\.(js|css)\?[^"]+)"/g)];
   const scripts = new Map<string, string>();
-  for (const [, path = ""] of html.matchAll(/rel="modulepreload" href="([^"]+)"/g)) {
-    await follow(new URL(path, web).href, scripts);
+  for (const [, one = ""] of html.matchAll(/rel="modulepreload" href="([^"]+)"/g)) {
+    await follow(new URL(one, web).href, scripts);
   }
-  for (const [, path = "", kind = ""] of named) {
-    const asset = new URL(path, web).href;
+  for (const [, one = "", kind = ""] of named) {
+    const asset = new URL(one, web).href;
     if (kind === "js") await follow(asset, scripts);
     else await load(asset, kind);
   }
-  if (!named.some(([, path]) => path?.startsWith(`/experimental/${script}?`))) {
+  if (!named.some(([, one]) => one?.startsWith(`${FILES}/${script}?`))) {
     throw new Error(`${address} doesn't name ${script}`);
   }
   if (file !== undefined) {
@@ -84,7 +100,16 @@ for (const [page, [script, file]] of Object.entries(PAGES)) {
     if (weight > 20)
       throw new Error(`${address} weighs ${weight.toFixed(1)} KB, and 20 is the most`);
     // For whoever has chosen the other look
-    await load(`${web}/experimental/first/${file}.glass.0.css`, "css");
+    await load(`${web}${FILES}/first/${file}.glass.0.css`, "css");
+    isNotKept(address, answer);
+    const headers = { cookie: `${CHOICE.name}=${CHOICE.value}` };
+    const standard = await ask(address, "html", { headers });
+    isNotKept(address, standard);
+    if ((await standard.text()).includes(`${FILES}/`)) {
+      throw new Error(`${address} is ours, also for whoever has chosen the standard app`);
+    }
+    // The standard app's router gets no page that it can't use
+    await ask(address, "text/plain", { headers: { rsc: "1" } });
   }
   if (![...scripts.values()].some((text) => text.includes(api))) {
     throw new Error(`${address} was made for another API than ${api}`);

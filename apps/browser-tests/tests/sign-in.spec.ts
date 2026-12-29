@@ -2,7 +2,7 @@ import { addressOf, describePage, expect, test } from "../fixtures.js";
 import { main, menu, userMenu } from "../steps.js";
 
 describePage(["/auth/login", "/chats"], "signing in and out", () => {
-  test("in as a demo user, from a page that asks for it, and out again", async ({ app, open }) => {
+  test("in as a demo user, from a page that asks for it, and out again", async ({ open }) => {
     const page = await open(null, "/chats");
     await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
     await main(page).getByRole("link", { name: "Sign In" }).click();
@@ -12,8 +12,8 @@ describePage(["/auth/login", "/chats"], "signing in and out", () => {
     await expect(page.getByRole("heading", { name: "Your Chats" })).toBeVisible();
 
     await userMenu(page, "Demo Moderator", "Sign Out");
-    await expect(page).toHaveURL(addressOf(app, "/"));
-    await page.goto(addressOf(app, "/chats"));
+    await expect(page).toHaveURL(addressOf("/"));
+    await page.goto(addressOf("/chats"));
     await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
   });
 });

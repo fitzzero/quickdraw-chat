@@ -1,7 +1,15 @@
-import { rmSync } from "node:fs";
+import {
+  // ── quickdraw-experimental:start ──
+  existsSync,
+  // ── quickdraw-experimental:end ──
+  rmSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PHASE_PRODUCTION_SERVER } from "next/constants.js";
+// ── quickdraw-experimental:start ──
+import { CHOICE, DOCUMENTS, FILES, PAGES } from "@project/web-experimental/ours";
+// ── quickdraw-experimental:end ──
 
 const appRoot = path.dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = path.join(appRoot, "../..");
@@ -85,6 +93,49 @@ const securityHeaders = [
   { key: "Content-Security-Policy-Report-Only", value: cspReportOnly },
 ];
 
+// ── quickdraw-experimental:start ──
+/**
+ * An address such as `/chats/[chatId]`, as Next.js wants it in here. What has
+ * a dot in its name is a file.
+ *
+ * @param {string} address
+ */
+const sourceOf = (address) => address.replace(/\[(\w+)\]/g, ":$1([^./]+)");
+/**
+ * Whether this app has that page, too.
+ *
+ * @param {string} address
+ */
+const hasPage = (address) => existsSync(path.join(appRoot, "src/app", address, "page.tsx"));
+
+/** Whoever has chosen this app. Everybody else gets the other one. */
+const isChosen = { type: "cookie", key: CHOICE.name, value: CHOICE.value };
+/**
+ * Two apps are at this address, so nobody may get one of them out of a cache
+ * who wants the other one. Next.js would let everything on the way to a browser
+ * keep this app's page for a year. And a browser that shows a page again after
+ * Back only asks first when it has to: with the other app, once the cookies are
+ * different, and with this one always, because Next.js writes its own `Vary`.
+ *
+ * @param {string} address
+ */
+const keptAt = (address) => [
+  {
+    source: sourceOf(address),
+    missing: [isChosen],
+    headers: [
+      { key: "Cache-Control", value: "private, no-cache" },
+      { key: "Vary", value: "Cookie" },
+    ],
+  },
+  {
+    source: sourceOf(address),
+    has: [isChosen],
+    headers: [{ key: "Cache-Control", value: "private, no-store" }],
+  },
+];
+// ── quickdraw-experimental:end ──
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // The browser tests' build goes beside a developer's own .next, which a
@@ -105,37 +156,52 @@ const nextConfig = {
   // not hold. `bun run typecheck` checks them with tsconfig.json.
   typescript: { tsconfigPath: "tsconfig.build.json" },
   // ── quickdraw-experimental:start ──
-  // The experimental app (apps/web-experimental) is static files in
-  // public/experimental. A file there comes before the rewrite, and one that
-  // isn't there is a 404: a page in the place of a script stays in the
-  // browser's cache.
+  // Two apps have the same addresses. The one that quickdraw-ui draws
+  // (apps/web-experimental) is plain files in public/_ui, and everybody gets
+  // it who hasn't chosen this one. Its src/ours.ts says which addresses it has.
   redirects() {
-    // Pages of quickdraw-ui were below the lab, before this app had a library of its own there
-    const lab = "/experimental/lab";
-    return Promise.resolve([{ source: `${lab}/:page+`, destination: lab, permanent: false }]);
+    // It was below /experimental, until it got the plain addresses
+    const before = "/experimental";
+    return Promise.resolve(
+      [
+        { source: before, destination: "/" },
+        // Pages of quickdraw-ui were below the lab, before the app had a library of its own there
+        { source: `${before}/lab/:page+`, destination: "/lab" },
+        { source: `${before}/:path+`, destination: "/:path+" },
+      ].map((way) => ({ ...way, permanent: false })),
+    );
   },
   rewrites() {
-    const page = (address, file) => ({
-      source: `/experimental${address}`,
-      destination: `/experimental/${file}.html`,
+    const pages = Object.entries({ ...PAGES, ...DOCUMENTS }).map(([address, file]) => ({
+      source: sourceOf(address),
+      destination: `${FILES}/${file}.html`,
+      // A page that only one app has is there for everybody
+      ...(hasPage(address) && { missing: [isChosen] }),
+    }));
+    return Promise.resolve({
+      beforeFiles: [
+        // On a page that only this app has, Next.js fetches the pages of its links
+        // by script, most of them before anybody presses one. Whatever isn't its own
+        // makes it load the page for real, so one line does, and not all of the HTML
+        ...pages.map((page) => ({
+          ...page,
+          has: [{ type: "header", key: "rsc" }],
+          destination: `${FILES}/elsewhere.txt`,
+        })),
+        ...pages,
+      ],
+      afterFiles: [],
+      // What no page has is "Not Found". But a file that isn't there is a 404: a
+      // page in the place of a script stays in the browser's cache. And without
+      // "/" in the pattern, or one long address would hold the server for minutes
+      fallback: [
+        {
+          source: "/:path([^./]+)*",
+          destination: `${FILES}/pages.html`,
+          missing: [isChosen],
+        },
+      ],
     });
-    return Promise.resolve([
-      page("/board", "boards"),
-      page("/board/:id", "board"),
-      page("/lab", "lab"),
-      // Each of the app's own pages has an HTML of its own (`file` in its src/pages/addresses.ts)
-      page("", "home"),
-      page("/chats", "chats"),
-      page("/chats/:id([^./]+)", "chat"),
-      page("/auth/login", "signin"),
-      page("/account", "account"),
-      page("/profile", "profile"),
-      // ── quickdraw-game:start ──
-      page("/scores", "scores"),
-      // ── quickdraw-game:end ──
-      // Without "/" in there, or one long address would hold the server for minutes
-      page("/:path([^./]+)*", "pages"),
-    ]);
   },
   // ── quickdraw-experimental:end ──
   headers() {
@@ -146,6 +212,9 @@ const nextConfig = {
         source: "/sw.js",
         headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }],
       },
+      // ── quickdraw-experimental:start ──
+      ...Object.keys(PAGES).filter(hasPage).flatMap(keptAt),
+      // ── quickdraw-experimental:end ──
       { source: "/:path*", headers: securityHeaders },
     ]);
   },

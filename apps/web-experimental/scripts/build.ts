@@ -1,15 +1,16 @@
-// Makes the experimental app: plain files in the standard app's public folder,
-// which serves them at /experimental. `--watch` makes them again after every
-// change, for `bun run dev`.
+// Makes the app that quickdraw-ui draws: plain files in a folder of the standard app's
+// `public`, whose web server sends them (src/ours.ts). `--watch` makes them again after
+// every change, for `bun run dev`.
 import { existsSync, globSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { type BuildOptions, type Plugin, build, context } from "esbuild";
 import messages from "../../web/src/messages/en.json" with { type: "json" };
+import { FILES } from "../src/ours.ts";
 import { writePages } from "./written.ts";
 
 const watching = process.argv.includes("--watch");
 const root = resolve("../..");
-const out = "../web/public/experimental";
+const out = `../web/public${FILES}`;
 const ui = "node_modules/@fitzzero/quickdraw-ui";
 
 /** A setting from the environment. An empty one (a Docker build argument left out) counts as none. */
@@ -94,7 +95,10 @@ const pages: Plugin = {
   name: "pages",
   setup(bundle) {
     bundle.onLoad({ filter: /\.html$/ }, ({ path }) => {
-      const html = readFileSync(path, "utf8").replace(/\.(?:css|js)(?=")/g, `$&?v=${Date.now()}`);
+      const html = readFileSync(path, "utf8")
+        // Nobody who gets the page reads what stands there about it
+        .replace(/\n *<!--.*?-->/gsu, "")
+        .replace(/\.(?:css|js)(?=")/g, `$&?v=${Date.now()}`);
       return { contents: untilItsWhole(html), loader: "copy" };
     });
   },
@@ -123,8 +127,8 @@ const check: Plugin = {
       }
       await writePages({ out, define, metafile });
       const where = watching
-        ? `Standard app: ${standard}  Experimental app: ${standard}/experimental`
-        : `Experimental app: made for the API at ${api}`;
+        ? `The quickdraw-ui app, and one press from there the standard one: ${standard}`
+        : `The quickdraw-ui app: made for the API at ${api}`;
       console.log(`${where}  quickdraw-ui: ${whichUi().name}`);
       return {};
     });
@@ -163,7 +167,10 @@ const options: BuildOptions = {
     { in: "lab.html", out: "lab" },
     { in: "src/lab/lab.css", out: "lab" },
     { in: "src/lab/lab-page.ts", out: "lab" },
+    // For the standard app's router, which asks for a page that isn't its own (its next.config.mjs)
+    { in: "elsewhere.txt", out: "elsewhere" },
   ],
+  loader: { ".txt": "copy" },
   outdir: out,
   bundle: true,
   splitting: true,
@@ -179,6 +186,8 @@ const options: BuildOptions = {
 };
 
 rmSync(out, { recursive: true, force: true });
+// Whoever has built this before has its files there, too, and nothing asks for them any more
+rmSync("../web/public/experimental", { recursive: true, force: true });
 if (watching) {
   await (await context(options)).watch();
 } else {
