@@ -13,7 +13,7 @@ export type { BoxLook, Halo, Run } from "@fitzzero/quickdraw-ui/flesh";
 export type { Color } from "@fitzzero/quickdraw-ui/skin";
 
 /** What a box is there for. */
-export interface Jobs<L> {
+interface Jobs<L> {
   /** The page itself, below its bar. */
   readonly main: L;
   /** The bar at the top of a page. */
@@ -307,7 +307,7 @@ function merged(...all: readonly Named<Box>[]): Readonly<Record<string, Box>> {
 const boxesOf = (page: PageLook) => merged(aroundOf(page), page.boxes);
 
 /** So round is a corner of a look at most, and an end that is a half circle by itself. */
-export interface Corners {
+interface Corners {
   readonly round: number;
   readonly pill: number;
 }
