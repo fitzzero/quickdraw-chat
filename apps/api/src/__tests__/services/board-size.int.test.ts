@@ -5,6 +5,7 @@ import type { Change } from "@fitzzero/quickdraw-ui/bones";
 import type { Sent } from "@fitzzero/quickdraw-ui/board";
 import { afterEach, describe, expect, it } from "vitest";
 import { user } from "../utils/app.js";
+import { takeATurn } from "../utils/board-turn.js";
 import {
   agreed,
   HOME,
@@ -21,9 +22,9 @@ import {
 const server = new SmallServer();
 afterEach(() => server.end());
 
-/** Ada's own board, on a server that gives a single one 2 MB. */
-async function adas() {
-  const app = await server.start(4);
+/** Ada's own board, on a server that gives a single one 2 MB, or half of another number. */
+async function adas(memory = 4) {
+  const app = await server.start(memory);
   const [ada = ""] = await people("Ada");
   const { id, ...one } = await server.own(ada);
   const draws = async (...changes: Change[]): Promise<void> => {
@@ -124,5 +125,30 @@ describe("a stroke that was refused", () => {
     expect(again.wrong.length).toBeGreaterThan(5);
     expect(again.wrong).toEqual(first.wrong.slice(0, again.wrong.length));
     expect(again.wrong.join("").length).toBeLessThanOrEqual(1_000);
+  });
+});
+
+describe("strokes that wait for their turn", () => {
+  it("are only so many letters of one person's, and a page keeps what is over that", async () => {
+    const { app, ada, id, draws } = await adas(40);
+    const names = Array.from({ length: 9 }, (_, k) => `Long ${String(k)}`);
+    await draws(HOME, ...names.map(inHome));
+    const { call } = await app.connect(user(ada));
+    await call.boardService.enter({ id, page: "p" });
+    const stroke = async (k: number): Promise<string> => {
+      const facts = { kind: "text", words: k.toString(36).repeat(10_000) } as const;
+      const changes = names.map((name): Change => ({ do: "set", box: `Home.${name}`, facts }));
+      const sent: Sent = { id: String(k), page: "p", at: 1, changes };
+      const answer = await call.boardService.stroke({ id, sent }).catch(String);
+      if (typeof answer === "string") return answer;
+      return answer.n === undefined ? answer.wrong.join(" ") : "drawn";
+    };
+    await takeATurn(user(ada));
+    const answers = await Promise.all(Array.from({ length: 13 }, (_, k) => stroke(k)));
+    expect(answers.filter((one) => one === "drawn")).toHaveLength(11);
+    const over = answers.filter((one) => /Too much of yours waits already/u.test(one));
+    expect(over).toHaveLength(2);
+    // Nothing waits any more, so it goes through now
+    expect(await stroke(20)).toBe("drawn");
   });
 });

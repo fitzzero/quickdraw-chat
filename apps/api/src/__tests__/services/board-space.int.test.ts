@@ -3,10 +3,11 @@
 // work for the others. What somebody draws who has a lot already is in `board-full.int.test.ts`.
 
 import { expectBudget } from "@fitzzero/quickdraw-core/testing";
-import { Room, type Sent } from "@fitzzero/quickdraw-ui/board";
-import { testDb } from "@project/db/testing";
+import { Room, type Start } from "@fitzzero/quickdraw-ui/board";
+import { testDb, testPrisma } from "@project/db/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { boards } from "../../services/board/rooms.js";
+import { weightOfRow } from "../../services/board/weight.js";
 import { agent, type ApiConnection, user } from "../utils/app.js";
 import { writeRow } from "../utils/other-server.js";
 import {
@@ -29,6 +30,42 @@ const server = new SmallServer();
 afterEach(() => server.end());
 
 const isOpen = (id: string): boolean => boards().at(id) !== undefined;
+
+const ADA = { id: "ada", name: "Ada" };
+/** A board with so many pages of 1,500 boxes each. */
+function large(pages: number): Room {
+  const room = new Room(undefined, Date.now);
+  for (let k = 0; k < pages; k += 1) {
+    const changes = [pageOf(`Page ${String(k)}`, 1_500)];
+    room.take({ id: String(k), page: "ada", at: k, changes }, ADA);
+  }
+  return room;
+}
+/** One with so many long remarks. */
+function withRemarks(many: number): Start {
+  const room = new Room(undefined, Date.now);
+  for (let k = 0; k < many; k += 1) {
+    const beside = { notes: [{ id: String(k), says: "a".repeat(10_000) }] };
+    room.take({ id: String(k), page: "ada", at: k, changes: [], beside }, ADA);
+  }
+  return room.start();
+}
+/** So many threads, with as many words as an open board knows of each. */
+async function addThreads(boardId: string, userId: string, many: number): Promise<void> {
+  const by = { userId, name: "Ada", isAgent: false };
+  for (let k = 0; k < many; k += 1) {
+    const threadId = `${boardId} ${String(k)}`;
+    const thread = { id: threadId, boardId, title: "Is that all?", ...by };
+    await testPrisma.boardThread.create({ data: thread });
+    await testPrisma.boardWord.createMany({
+      data: Array.from({ length: 25 }, (_, word) => ({
+        ...{ id: `${threadId} ${String(word)}`, threadId, ...by, pins: [] },
+        says: "a".repeat(500),
+        createdAt: new Date(1_000 * word),
+      })),
+    });
+  }
+}
 
 describe("when all of the memory for open boards is in use", () => {
   it("one more opens for whoever has less than a quarter, and later for the others", async () => {
@@ -96,17 +133,44 @@ describe("when all of the memory for open boards is in use", () => {
     expect(await drawingOf(id)).toContain("Home");
   });
 
+  it("others go in between when somebody opens many at once", async () => {
+    await server.start(40);
+    const [eve = "", ben = ""] = await people("Eve", "Ben");
+    const wants = [eve, eve, eve, ben];
+    const ids = await Promise.all(wants.map((one) => boardOf(one)));
+    const order: string[] = [];
+    await Promise.all(
+      ids.map((id, k) => {
+        const who = wants[k] ?? "";
+        const opens = (): Promise<void> => Promise.resolve(void order.push(who));
+        return boards().load(id, { principal: user(who) }, opens);
+      }),
+    );
+    expect(order).toEqual([eve, ben, eve, eve]);
+  });
+
+  it.each<[what: string, fill: (id: string, by: string) => Promise<void>, atMost: number]>([
+    ["boxes", (id) => writeRow(id, large(3).start()), 1.6],
+    ["remarks", (id) => writeRow(id, withRemarks(40)), 5],
+    ["threads", (id, by) => addThreads(id, by, 60), 1.6],
+  ])("what one with many %s takes is known before it's read", async (_what, fill, atMost) => {
+    await server.start(40);
+    const [ada = ""] = await people("Ada");
+    const id = await boardOf(ada);
+    await fill(id, ada);
+    const before = ((await weightOfRow(testDb, id)) ?? 0) / 1_000_000;
+    await server.comes(id, ada);
+    // more than the 1 MB for which any board counts
+    expect(weightOf(id)).toBeGreaterThan(1.05);
+    expect(before / weightOf(id)).toBeGreaterThan(0.95);
+    expect(before / weightOf(id)).toBeLessThan(atMost);
+  });
+
   it("a board always opens where there's none, however large it is", async () => {
     await server.start(1);
     const [ada = ""] = await people("Ada");
     const id = await boardOf(ada);
-    const room = new Room(undefined, Date.now);
-    const sent = (k: number): Sent => ({
-      ...{ id: `ada ${String(k)}`, page: "ada", at: k },
-      changes: [pageOf(`Page ${String(k)}`, 1_500)],
-    });
-    for (let k = 0; k < 3; k += 1) room.take(sent(k), { id: ada, name: "Ada" });
-    await writeRow(id, room.start());
+    await writeRow(id, large(3).start());
     const { page, line } = await server.comes(id, ada);
     expect(weightOf(id)).toBeGreaterThan(1.5);
     // It can only get smaller on such a server
