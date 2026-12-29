@@ -19,8 +19,8 @@ import GroupsIcon from "@mui/icons-material/Groups";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { HighScoreEntry } from "@project/shared";
-import { useHasScript } from "../../hooks";
 import { isComposing } from "../../lib/keys";
+import { useHasScript } from "./useHasScript";
 
 export interface PreGameDialogProps {
   /** "start" before the first spawn, "dead" after a death. */

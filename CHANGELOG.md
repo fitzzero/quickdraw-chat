@@ -4,7 +4,7 @@
 
 No migration. A fork takes over `apps/browser-tests`, the script `test:browser` in the root's
 `package.json`, the entries in `knip.json`, and the jobs `browser-shards` and `browser-tests` in `ci.yml`.
-With the game, also `apps/web/src/hooks/useHasScript.ts` and `PreGameDialog.tsx`.
+With the game, also `useHasScript.ts` and `PreGameDialog.tsx` in `apps/web/src/components/game`.
 
 ### Changed
 
