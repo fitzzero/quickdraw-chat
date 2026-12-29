@@ -1,12 +1,13 @@
 // What the page of one board says, against the real server. What is drawn there
 // has its tests in the API (board.int.test.ts), at the end of the same wire.
 import { createQuickdrawConnection } from "@fitzzero/quickdraw-core/client/core";
-import type { Start, Stroke } from "@fitzzero/quickdraw-ui/board";
+import type { Newer, Start, Stroke } from "@fitzzero/quickdraw-ui/board";
 import { testPrisma } from "@project/db/testing";
 import type { PageHand } from "@project/shared/board-wire";
 import { afterAll, beforeAll, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { createTestUser } from "../../../api/src/__tests__/factories/user-factory";
 import { type ApiTestApp, startTestApp, user } from "../../../api/src/__tests__/utils/app";
+import { otherServer } from "../../../api/src/__tests__/utils/other-server";
 import { type Seen, openOne } from "./board";
 
 let app: ApiTestApp;
@@ -37,7 +38,7 @@ function open(userId: string | null, board = id) {
   const one = openOne(connection, board, (seen) => {
     all.push(seen);
   });
-  const heard: (Start | Stroke)[] = [];
+  const heard: (Start | Stroke | Newer)[] = [];
   one.wire.follow((item) => {
     heard.push(item);
   });
@@ -154,6 +155,35 @@ it("stays there while the line is gone, and knows whether something is only on t
   expect(await draws(page, "Cart")).toMatchObject({ n: 2 });
   expect(page.wire.hasUnsent).toBe(false);
   expect(page.all.slice(before).filter((seen) => seen.is !== "there")).toEqual([]);
+});
+
+it("says that a newer server has the board, and keeps for that one what it can't send", async () => {
+  const page = open(ada);
+  const there: Seen = { is: "there", title: "Shop", canDraw: true, canShare: true };
+  await says(page, there);
+  const newer = await otherServer(id, { isNewer: true });
+  await newer.draw({ do: "add", box: { name: "Theirs", kind: "screen" } });
+  // Somebody comes, and with that this server sees it
+  const late = open(ben);
+  await says(late, { ...there, canDraw: false, canShare: false });
+  const isNewer = { isNewer: true };
+  await vi.waitFor(() => {
+    expect([page, late].map(({ heard }) => heard.at(-1))).toEqual([isNewer, isNewer]);
+  });
+  expect(late.heard).toHaveLength(1);
+  // The line isn't broken, or they would read that there's no connection
+  const isUp = [false, true];
+  expect([page.lines, late.lines]).toEqual([isUp, isUp]);
+
+  await expect(draws(page, "Home")).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(page.wire.hasUnsent).toBe(true);
+  // It comes back by itself, and hears the same again
+  await vi.waitFor(() => {
+    expect(page.lines).toEqual([...isUp, ...isUp]);
+  });
+  expect(page.heard).toEqual([expect.objectContaining({ n: 0 }), isNewer, isNewer]);
+  expect(page.all.at(-1)).toEqual(there);
+  expect(page.wire.hasUnsent).toBe(true);
 });
 
 it("keeps nothing for a board that it can't come back to", async () => {

@@ -251,5 +251,6 @@ describe("the access snapshot", () => {
       },
     });
     expect(report.inconclusive).toEqual([]);
-  }, 60_000);
+    // Every call as everybody takes half a minute by itself, and more beside all the other suites
+  }, 180_000);
 });

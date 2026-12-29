@@ -2,7 +2,7 @@
 // which dialog is open, stands in the state of its screen, so the new code begins with that. Only `bun run dev`
 // needs this: whoever uses it asks for WATCHING first, and then a finished build has nothing of it.
 import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
-import type { Place } from "@fitzzero/quickdraw-ui/web";
+import type { PagePlace } from "@fitzzero/quickdraw-ui/web";
 import type { PageLook } from "../looks/look";
 import { DEV } from "../ours";
 import type { Page } from "../pages/addresses";
@@ -49,7 +49,7 @@ interface Kept {
   /** From here on, only when the page has loaded anew. */
   readonly path?: string;
   readonly around?: Partial<Around>;
-  readonly place?: Place | undefined;
+  readonly place?: PagePlace | undefined;
 }
 const isKept = (one: unknown): one is Kept => isPlain(one) && isPlain(one.state);
 /** From the page that was here before this one loaded, if that was for new code. */
@@ -138,7 +138,7 @@ export class GoingOn {
    * in the state: that of a field, or which one is open. An object with other parts than at the beginning is an
    * answer from the server, and its words say nothing without the rest.
    */
-  public store(place?: Place): void {
+  public store(place?: PagePlace): void {
     const { open = null, isFolded = false } = this.frame?.now ?? {};
     const begins = valuesOf(this.begins());
     const state = onlyIn(

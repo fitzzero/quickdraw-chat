@@ -1,61 +1,39 @@
-/** What everything that writes a board to the database has in common, and how much one row can have. */
+/**
+ * A board in the database: what its row says, and what everything has in common that writes there.
+ */
 
-import { writeText } from "@fitzzero/quickdraw-ui/bones";
-import type { Kept, Room, Start } from "@fitzzero/quickdraw-ui/board";
+import { QuickdrawError } from "@fitzzero/quickdraw-core";
+import type { Tree } from "@fitzzero/quickdraw-ui/bones";
+import type { Newer, Start, Stroke } from "@fitzzero/quickdraw-ui/board";
+import { boardStartSchema } from "@project/shared";
 import type { db } from "../../db.js";
 
 export type Db = typeof db;
 
-/**
- * The most letters that a drawing and what stands beside it have together.
- * quickdraw-ui says how big a drawing can get, so this is for the rest, such as
- * remarks. The whole starter in boxes has 25,000.
- */
-export const MOST_LETTERS = 2_000_000;
-/**
- * What the last strokes have moved has room for so many letters, also on a full board. Without
- * that, a page that is one stroke behind couldn't take anything away there after a restart.
- */
-const FOR_MOVES = 500_000;
-
-/** What a drawing has, and what stands beside it: its places and its remarks. */
-export const lettersOf = ({ text, beside }: Pick<Start, "text" | "beside">): number =>
-  text.length + JSON.stringify(beside).length;
-export const lettersIn = (room: Room): number =>
-  lettersOf({ text: writeText(room.tree), beside: room.beside() });
-
-/** A board keeps its last 400 strokes, and what they have moved can have so many letters. */
-export const MOST_MOVED = 10_000_000;
-/** How many letters one stroke has moved: of each box, where it was and where it is. */
-const letters = new WeakMap<Kept["moved"], number>();
-function lettersMoved({ moved }: Kept): number {
-  const known = letters.get(moved);
-  if (known !== undefined) return known;
-  const sum = [...moved].reduce((all, [from, to]) => all + from.length + to.length, 0);
-  letters.set(moved, sum);
-  return sum;
-}
-/** The same for all the strokes that a board keeps. */
-export const movedIn = (room: Room): number =>
-  room.since(0).reduce((sum, kept) => sum + lettersMoved(kept), 0);
-
-/**
- * A board as its row has it, and as a page gets it. Besides the board itself, it says what the last
- * strokes have moved, for whoever has missed them. That's never more than there's room for:
- * the oldest goes first.
- */
-export function fitting(start: Start, most = MOST_LETTERS, forMoves = FOR_MOVES): Start {
-  const { moved = [], since = 0 } = start;
-  let left = Math.max(forMoves, most - lettersOf(start));
-  const newest = [...moved].reverse();
-  const none = newest.findIndex((one) => {
-    left -= JSON.stringify(one).length;
-    return left < 0;
+/** Reads a board from its row, or answers undefined when it's gone. */
+export async function readBoard(db: Db, id: string): Promise<Start | undefined> {
+  const row = await db.board.findUnique({
+    where: { id },
+    select: { n: true, drawing: true, beside: true },
   });
-  const gone = newest[none];
-  if (gone === undefined) return start;
-  return { ...start, moved: newest.slice(0, none).reverse(), since: Math.max(since, gone.n) };
+  if (row === null) return undefined;
+  const others: unknown = JSON.parse(row.beside);
+  return boardStartSchema.parse(
+    Object.assign({ beside: {} }, others, { n: row.n, text: row.drawing }),
+  );
 }
+
+/**
+ * What the row of an open board has, as far as this server knows: up to which stroke, and the drawing
+ * after that one. A `Room` lets go of old drawings, and this one is needed as long as a stroke isn't
+ * stored.
+ */
+export interface Row {
+  readonly n: number;
+  readonly tree: Tree;
+}
+
+// --- one after the other
 
 /** Does one thing after the other, whatever has become of the one before. So nothing older comes last. */
 export function newQueue(): <Answer>(work: () => Promise<Answer>) => Promise<Answer> {
@@ -73,4 +51,54 @@ async function after<Answer>(
 ): Promise<Answer> {
   await Promise.allSettled([before]);
   return work();
+}
+
+// --- a row that a newer server has written, as during a deploy
+
+/**
+ * What a page hears then in the place of the board, because this version can't read all of it. It
+ * keeps what it hasn't sent until the newer server comes.
+ */
+export const NEWER: Newer = { isNewer: true };
+
+/** What an agent reads then. It has no connection that stays, so its next call finds the newer server. */
+export const NEWER_STARTS =
+  "A newer version of the app is just starting, and this board waits for it. Call again in a minute.";
+
+/** Refuses a stroke or a word. That's an error and no answer, so whoever has sent it keeps it. */
+export function waitForNewer(): never {
+  throw new QuickdrawError("CONFLICT", NEWER_STARTS);
+}
+
+// --- the last strokes by their ids, so that one which comes again is drawn only once
+
+/**
+ * So many are known, also after a restart. quickdraw-ui's own `Start` has 48 of them. But a page can
+ * have had no line for longer than the others need for that.
+ */
+const KNOWN = 400;
+
+/** An id only counts together with its page. What an older version has stored doesn't say that one. */
+type Drawn = Pick<Stroke, "id"> & { readonly page?: string | undefined };
+
+/** The last strokes of a stored board, up to its newest one. */
+export function drawnIn({ n, done = [], from = {} }: Start): readonly Drawn[] {
+  const first = n - done.length + 1;
+  return done.map((id, k) => ({ id, page: from[first + k] }));
+}
+
+/** The same with these as well. */
+export const andThen = (drawn: readonly Drawn[], strokes: readonly Stroke[]): readonly Drawn[] =>
+  [...drawn, ...strokes.map(({ id, page }) => ({ id, page }))].slice(-KNOWN);
+
+/** The page that an id says by itself: a page calls its strokes `page:run:count`. */
+const pageIn = (id: string): string => id.split(":").slice(0, -2).join(":");
+
+/** The same as a board says it whose newest stroke is `n`. */
+export function doneSaid(drawn: readonly Drawn[], n: number): Pick<Start, "done" | "from"> {
+  const first = n - drawn.length + 1;
+  const pages = drawn.flatMap(({ id, page }, k) =>
+    page === undefined || page === pageIn(id) ? [] : [[first + k, page] as const],
+  );
+  return { done: drawn.map(({ id }) => id), from: Object.fromEntries(pages) };
 }

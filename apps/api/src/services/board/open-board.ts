@@ -1,7 +1,7 @@
 /**
  * One board while it's open. quickdraw-ui's `Room` knows the drawing, the
- * order of its strokes and who has which box in hand. This adds what it can't
- * know: the database, the clock, and which pages are there.
+ * order of its strokes, who has which box in hand, and how large all of it can
+ * get. This adds what it can't know: the database, and which pages are there.
  *
  * - **Memory leads and the row follows.** A board is written after a second of
  *   rest, every five seconds while somebody draws, when the last page goes and
@@ -13,26 +13,41 @@
  *   counts, and the strokes that only this server has are done again on it. A
  *   board also looks at its row whenever a page comes, since the page may come
  *   from the other server.
- * - **A full board can get smaller again.** Only the drawing and what stands beside it
- *   count, and a stroke that makes that smaller is still taken.
+ * - **What a newer server has written, this one leaves alone.** It can't read all of
+ *   that, and would store the board without it. So it lets go of the board: it never
+ *   writes the row again, and draws nothing there any more. Its pages stay. They keep
+ *   what they haven't sent, and the newer server gives them all of the board.
+ * - **After a rest, it looks at the row before it draws.** Otherwise it would take strokes
+ *   for up to five seconds, and only find out as it stores them that a newer server has
+ *   the board. Then all of these would be lost.
  */
 
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import { type Hand, Room, type Sent, type Start, type Who } from "@fitzzero/quickdraw-ui/board";
-import { boardContract, boardStartSchema } from "@project/shared";
+import {
+  type Answer,
+  type Hand,
+  isNewer,
+  type Newer,
+  Room,
+  type Sent,
+  type Start,
+  type Who,
+} from "@fitzzero/quickdraw-ui/board";
+import { boardContract } from "@project/shared";
 import { qd } from "../../quickdraw.js";
 import { createServiceLogger, errorMeta } from "../../utils/logger.js";
 import { again } from "./again.js";
 import { Agents } from "./agents.js";
 import {
+  andThen,
   type Db,
-  fitting,
-  lettersIn,
-  lettersOf,
-  MOST_LETTERS,
-  MOST_MOVED,
-  movedIn,
+  doneSaid,
+  drawnIn,
+  NEWER,
   newQueue,
+  readBoard,
+  type Row,
+  waitForNewer,
 } from "./database.js";
 import { Listeners, type Patience } from "./listeners.js";
 import { Talk } from "./talk.js";
@@ -60,40 +75,9 @@ interface Page {
   readonly canDraw: boolean;
 }
 
-/** What a stroke came to. */
-interface Answer {
-  readonly n?: number;
-  readonly isTaken?: true;
-  readonly wrong: string[];
-}
-
-/**
- * So many strokes are known when they come again, also after a restart. quickdraw-ui's own
- * `Start` has the ids of the last 48.
- */
-const KNOWN = 400;
-/** On a board with so many letters, a stroke that moves something is tried first. */
-const LARGE = 100_000;
-const FULL = "This board is full. Take something away first, or begin a new one.";
-const MOVED =
-  "So much has just been moved or renamed on this board that it can't be done again yet. You can still draw, and take things away.";
-
 const logger = createServiceLogger("boardService");
 const strokes = qd.stream(boardContract, "strokes");
 const hands = qd.stream(boardContract, "hands");
-
-/** Reads a board from its row, or answers undefined when it's gone. */
-export async function readBoard(db: Db, id: string): Promise<Start | undefined> {
-  const row = await db.board.findUnique({
-    where: { id },
-    select: { n: true, drawing: true, beside: true },
-  });
-  if (row === null) return undefined;
-  const others: unknown = JSON.parse(row.beside);
-  return boardStartSchema.parse(
-    Object.assign({ beside: {} }, others, { n: row.n, text: row.drawing }),
-  );
-}
 
 /** What the hand of somebody shows who may only look: where they are, and nothing they do. */
 function onlyLooks({ at, box, does }: Hand): Hand {
@@ -117,6 +101,8 @@ export function notEntered(): never {
 }
 
 export class OpenBoard {
+  /** A newer server has the board. Then nothing is drawn or said here, until that one comes. */
+  public isLetGo = false;
   public readonly agents: Agents;
   /** What people and agents say to each other here, beside the drawing. */
   public readonly talk: Talk;
@@ -126,19 +112,19 @@ export class OpenBoard {
   private readonly pages = new Map<string, Page & { readonly hand: Hand }>();
   /** The people who may draw here, as far as the server knows right now. */
   private drawers = new Set<string>();
-  /** The last stroke that the row has. */
-  private kept: number;
+  /** What the row has. */
+  private row: Row;
   /** The board as it was written down last, for the row or for a page that came. */
   private written: Start | undefined;
-  /** How many letters the drawing and what stands beside it have at most. */
-  private letters: number;
-  /** The ids of the last strokes, up to the newest one. */
-  private drawn: readonly string[];
+  /** The last strokes, up to the newest one. */
+  private drawn: ReturnType<typeof drawnIn>;
   /** Since when a stroke waits to be stored. */
   private waiting: number | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** One thing after the other with the row, so an older drawing never comes last. */
   private readonly inOrder = newQueue();
+  /** It looks at the row right now, and whoever draws waits for that. */
+  private looking: Promise<void> | undefined;
   /** When somebody drew or went last. */
   private used = Date.now();
 
@@ -148,14 +134,15 @@ export class OpenBoard {
     private readonly times: Times,
     start: Start,
   ) {
-    this.room = new Room(start);
-    this.kept = start.n;
-    this.letters = lettersOf(start);
-    this.drawn = start.done ?? [];
+    // It takes nothing of a board that it can't read, not even what it would know
+    const known = isNewer(start) ? undefined : start;
+    this.room = new Room(known, Date.now);
+    this.row = { n: this.room.n, tree: this.room.tree };
+    this.drawn = known === undefined ? [] : drawnIn(known);
     this.listeners = new Listeners(times);
     this.talk = new Talk(id, db, {
       room: () => this.room,
-      kept: () => this.kept,
+      row: () => this.row,
       agents: () => this.agents.here(),
       patience: times.hears,
       heard: () => {
@@ -175,14 +162,31 @@ export class OpenBoard {
       talk: () => this.talk,
     };
     this.agents = new Agents(board, this.listeners, times.visit);
+    const { wrong } = this.room;
+    if (wrong.length > 0) {
+      const about = { board: id, lines: wrong.length, first: wrong.slice(0, 5) };
+      logger.warn("Something on a board can't be read. It stays in the row as it was", about);
+    }
+    if (known === undefined) this.letGo();
   }
 
   /** The whole board. Writing it down costs as much as the board, so that's done once for each stroke. */
   public start(): Start {
-    if (this.written?.n !== this.room.n) {
-      this.written = fitting({ ...this.room.start(), done: this.drawn });
+    const { n } = this.room;
+    if (this.written?.n !== n) {
+      this.written = { ...this.room.start(), ...doneSaid(this.drawn, n) };
     }
     return this.written;
+  }
+
+  /** Refuses whatever somebody would do here once a newer server has the board. */
+  public hasToBeOurs(): void {
+    if (this.isLetGo) waitForNewer();
+  }
+
+  /** What a page hears first: the whole board, or that a newer server has it. */
+  public first(): Start | Newer {
+    return this.isLetGo ? NEWER : this.start();
   }
 
   /** Everybody's hand, as it was heard of last. */
@@ -255,9 +259,11 @@ export class OpenBoard {
     this.show(name, page, page.canDraw ? hand : onlyLooks(hand));
   }
 
-  private show(name: string, page: Page, hand: Hand): void {
+  /** The others see of a hand what this version knows of it, and nothing of what is none. */
+  private show(name: string, page: Page, sent: Hand): void {
+    const hand = this.room.hold(sent, page.who, name);
+    if (hand === undefined) return;
     this.pages.set(name, { ...page, hand });
-    this.room.hold(hand, page.who, name, Date.now());
     if (page.who.isAgent !== true) this.listeners.moves(name, hand);
     hands.push(this.id, { ...hand, by: page.who, page: name });
   }
@@ -272,47 +278,18 @@ export class OpenBoard {
   }
 
   private take(sent: Sent, who: Who): Answer {
-    const moves = sent.changes.some((one) => one.do === "rename" || one.do === "move");
-    if (this.isFull(sent, who, moves)) return { wrong: [FULL] };
-    if (moves && movedIn(this.room) > MOST_MOVED) return { wrong: [MOVED] };
-    const before = this.room.n;
-    const { stroke, isTaken, wrong } = this.room.take(sent, who, Date.now());
-    if (stroke !== undefined && stroke.n > before) {
+    this.hasToBeOurs();
+    const { n } = this.room;
+    const { stroke, ...answer } = this.room.take(sent, who);
+    if (stroke !== undefined && stroke.n > n) {
       strokes.push(this.id, stroke);
-      this.letters += JSON.stringify(stroke).length;
-      this.drawn = [...this.drawn, stroke.id].slice(-KNOWN);
-      this.talk.follow(before);
+      this.drawn = andThen(this.drawn, [stroke]);
+      this.talk.follow(n);
       this.used = Date.now();
       if (who.isAgent !== true) this.listeners.rests(stroke.page);
       this.soon();
     }
-    return {
-      ...(stroke !== undefined && { n: stroke.n }),
-      ...(isTaken === true && { isTaken }),
-      wrong: [...wrong],
-    };
-  }
-
-  /**
-   * Whether there's no room for a stroke. One that makes a full board smaller always has it, and so
-   * has one that comes a second time. What a stroke makes of the board is known once it's drawn, so
-   * that's tried first, on another one. That takes a while, but only on a board that is nearly full,
-   * or on a large one when something gets another address: many remarks and arrows can have that in them.
-   */
-  private isFull(sent: Sent, who: Who, moves: boolean): boolean {
-    const adds = JSON.stringify(sent).length;
-    const isLarge = moves && this.letters > LARGE;
-    if (!isLarge && this.letters + adds <= MOST_LETTERS) return false;
-    this.letters = lettersIn(this.room);
-    if (!isLarge && this.letters + adds <= MOST_LETTERS) return false;
-    if (this.drawn.includes(sent.id)) return false;
-    const tried = new Room(this.room.start());
-    const { stroke } = tried.take(sent, who, Date.now());
-    if (stroke === undefined) return false;
-    const then = lettersIn(tried);
-    if (then > MOST_LETTERS && then > this.letters) return true;
-    this.letters = then;
-    return false;
+    return { n: stroke?.n, ...answer };
   }
 
   /** Stores the board after a moment of rest, but doesn't wait for one forever. */
@@ -338,32 +315,53 @@ export class OpenBoard {
 
   /** Takes over what another server has written meanwhile, if there is one. */
   public async look(): Promise<void> {
-    await this.inOrder(async () => {
-      const row = await this.db.board.findUnique({ where: { id: this.id }, select: { n: true } });
-      if (row !== null && row.n !== this.kept) await this.catchUp();
-    });
-    await this.talk.look();
+    await this.inOrder(() => this.compare());
+    if (!this.isLetGo) await this.talk.look();
+    // A page can draw a box and say something about it in the same moment. Then the box comes first
+    await Promise.allSettled([this.looking]);
+  }
+
+  /**
+   * Comes before every stroke. Once all is stored, nobody looks at the row any more, and another
+   * server can have written it long ago. As long as something isn't stored, this one has looked less
+   * than five seconds ago, so it doesn't ask again. All who draw in the same moment wait for the same
+   * answer, and so they keep their order.
+   */
+  public async lookAfterRest(): Promise<void> {
+    if (this.room.n === this.row.n) {
+      this.looking ??= this.inOrder(() => this.compare()).finally(() => {
+        this.looking = undefined;
+      });
+    }
+    await this.looking;
+  }
+
+  private async compare(): Promise<void> {
+    if (this.isLetGo) return;
+    const row = await this.db.board.findUnique({ where: { id: this.id }, select: { n: true } });
+    if (row !== null && row.n !== this.row.n) await this.catchUp();
   }
 
   private async write(): Promise<void> {
     this.waiting = undefined;
+    if (this.isLetGo) return;
     const { n, text: drawing, ...others } = this.start();
-    if (n === this.kept) {
+    const { tree } = this.room;
+    if (n === this.row.n) {
       await this.talk.store();
       return;
     }
     const beside = JSON.stringify(others);
-    this.letters = lettersOf(this.start());
     const { count } = await qd.run(
       () =>
         this.db.board.updateMany({
-          where: { id: this.id, n: this.kept },
+          where: { id: this.id, n: this.row.n },
           data: { n, drawing, beside },
         }),
       { detached: true },
     );
     if (count > 0) {
-      this.kept = n;
+      this.row = { n, tree };
       await this.talk.store();
       return;
     }
@@ -378,27 +376,48 @@ export class OpenBoard {
   private async catchUp(): Promise<void> {
     const start = await readBoard(this.db, this.id);
     if (start === undefined) {
-      this.kept = this.room.n;
+      this.row = { n: this.room.n, tree: this.room.tree };
+      return;
+    }
+    if (isNewer(start)) {
+      this.letGo();
       return;
     }
     logger.warn("Another server has this board open too", { board: this.id });
-    const { room, lost } = again(this.room, this.kept, start);
+    const { room, row, lost } = again(this.room, this.row, start);
     for (const one of lost) {
       logger.warn("A stroke got lost between two servers", { board: this.id, ...one });
     }
-    this.room = room;
-    this.drawn = [...(start.done ?? []), ...room.since(start.n).map(({ stroke }) => stroke.id)];
-    this.letters = lettersIn(room);
+    [this.room, this.row] = [room, row];
+    const mine = room.since(start.n).map(({ stroke }) => stroke);
+    this.drawn = andThen(drawnIn(start), mine);
     this.written = undefined;
-    this.kept = start.n;
     strokes.push(this.id, this.start());
     await this.talk.load();
     this.listeners.look();
   }
 
-  /** Whether nobody has been here for a while, and the row has everything. */
+  /**
+   * A newer server has written the board. From now on, this one draws nothing on it and never writes
+   * it again. The strokes that it hasn't stored yet are lost, since only its log knows them now.
+   */
+  private letGo(): void {
+    this.isLetGo = true;
+    clearTimeout(this.timer);
+    const lost = this.room.since(this.row.n).map(({ stroke }) => stroke.id);
+    logger.warn("A newer server has this board, so this one leaves it alone", {
+      board: this.id,
+      lost,
+    });
+    strokes.push(this.id, NEWER);
+    this.talk.letGo();
+    this.agents.letGo();
+  }
+
+  /** Whether nobody has been here for a while, and nothing of the board is only here. */
   public isOver(): boolean {
-    const isKept = this.room.n === this.kept && this.talk.isStored;
-    return this.pages.size === 0 && isKept && Date.now() - this.used > this.times.open;
+    const isKept = this.room.n === this.row.n && this.talk.isStored;
+    const isResting = this.pages.size === 0 && Date.now() - this.used > this.times.open;
+    return isResting && (isKept || this.isLetGo);
   }
 }

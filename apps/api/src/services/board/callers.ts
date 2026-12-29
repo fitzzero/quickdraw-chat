@@ -22,11 +22,14 @@ export function whoIs({ userId, kind }: AppPrincipal, person: string | null | un
 /** A call of an agent. */
 type Call = Pick<BaseContext, "access" | "signal"> & { readonly principal: AppPrincipal };
 
-/** An open board. A server that stops has none any more. */
+/** An open board, as long as it's this server's. One that stops has none any more. */
 export function boardAt(id: string): OpenBoard {
   const board = boards().at(id);
-  if (board !== undefined) return board;
-  throw new QuickdrawError("CONFLICT", "The server stops. It may be back in a moment");
+  if (board === undefined) {
+    throw new QuickdrawError("CONFLICT", "The server stops. It may be back in a moment");
+  }
+  board.hasToBeOurs();
+  return board;
 }
 
 /** The board that a page has entered. A page that hasn't, or not on this server, does so now. */
@@ -95,6 +98,9 @@ export async function draws<Told extends { readonly says: string }>(
   return boards().inTurn(
     call,
     () => heard(draw(boardAt(id).agents, visitor)),
-    () => askAgain(id, "Moderate", call, db),
+    async () => {
+      await askAgain(id, "Moderate", call, db);
+      await boardAt(id).lookAfterRest();
+    },
   );
 }

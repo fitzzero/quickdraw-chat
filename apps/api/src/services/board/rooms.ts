@@ -10,9 +10,10 @@ import type { Word } from "@fitzzero/quickdraw-ui/board";
 import { boardContract, KNOCK_LASTS } from "@project/shared";
 import { allowedOriginsFromEnv } from "../../auth/config.js";
 import { type AppPrincipal, qd } from "../../quickdraw.js";
+import { type Db, readBoard } from "./database.js";
 import { Doors, type DoorTimes } from "./doors.js";
 import { wordsIn } from "./matters.js";
-import { type Db, OpenBoard, readBoard, type Times } from "./open-board.js";
+import { OpenBoard, type Times } from "./open-board.js";
 
 const TIMES: Times & DoorTimes = {
   rest: 1_000,
@@ -87,7 +88,8 @@ class Boards {
     const start = await readBoard(this.db, id);
     if (start === undefined) throw new QuickdrawError("NOT_FOUND", "This board is gone");
     const board = new OpenBoard(id, this.db, this.times, start);
-    await board.talk.load();
+    // Without the boxes of a board that it can't read, each pin would seem to have lost its own
+    if (!board.isLetGo) await board.talk.load();
     this.open.set(id, board);
     return board;
   }
@@ -105,7 +107,8 @@ class Boards {
    * under a new page name, and an agent has a turn of its own.
    *
    * After each wait it calls `askAgain`, which throws when somebody may not draw
-   * any more. That takes a while, so the turn may be somebody else's by then.
+   * any more, and looks whether another server has drawn meanwhile. That takes a
+   * while, so the turn may be somebody else's by then.
    * `draw` is never async: with a pause in it, all who wait would get through.
    */
   public async inTurn<Answer>(

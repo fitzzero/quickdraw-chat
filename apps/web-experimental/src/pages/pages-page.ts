@@ -1,6 +1,6 @@
 // All pages of the app that stand in one frame. There's one line to the server for all of them. The code
 // of each comes when somebody goes there.
-import type { Place } from "@fitzzero/quickdraw-ui/web";
+import type { PagePlace } from "@fitzzero/quickdraw-ui/web";
 import { connect, find } from "../app";
 import { type Dev, GoingOn } from "../dev/going-on";
 import { Router } from "../go";
@@ -82,7 +82,7 @@ let locked: Draws | undefined;
 /** What the page is called that is there. */
 let name = "";
 
-const router = new Router<Place>({
+const router = new Router<PagePlace>({
   isOurs: (address) => isDrawn(pathOf(address), ADDRESSES),
   load: async (address) => {
     const path = pathOf(address);

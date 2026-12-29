@@ -5,14 +5,27 @@
 // the service (`jsonAcl("acl", { owner: "ownerId" })`).
 
 import { admin, crud, defineContract, mutation, query, sharing } from "@fitzzero/quickdraw-core";
-import type { Hand, Sent, Start, Stroke, Thread, Who, Word } from "@fitzzero/quickdraw-ui/board";
+import type {
+  Answer,
+  Hand,
+  Newer,
+  Sent,
+  Start,
+  Stroke,
+  Thread,
+  Who,
+  Word,
+} from "@fitzzero/quickdraw-ui/board";
 import { z } from "zod";
 import { aceSchema, isoDateSchema } from "./helpers.js";
 
-/** The most changes in one stroke. */
-const MOST_CHANGES = 500;
 /** The most letters in one stroke, as JSON. */
 const LONGEST_STROKE = 100_000;
+/**
+ * One that takes another one back can have more: so many bytes. All that is gone comes back with it, such
+ * as a page with 2,000 boxes. But a connection breaks off at a message of 1 MB.
+ */
+const LARGEST_UNDO = 990_000;
 /** The same for a hand, which is sent up to 20 times a second. */
 const LONGEST_HAND = 10_000;
 /** The most letters that a person says in one go, and an agent, which should rather draw. */
@@ -146,20 +159,45 @@ export const threadNewsSchema = z.union([
 /** In which thread an agent says something, by its title. */
 const inThread = { in: threadTitleSchema.optional() };
 
-/** What a hand does in one go, on its way to the server. */
+/**
+ * Why a stroke is too long, if it is. A page asks that itself before it sends one: with a message that
+ * is too large its connection would break off, and once it's back, it would send the same one again.
+ */
+export function tooLong(sent: Sent): string | undefined {
+  const text = JSON.stringify(sent);
+  if (sent.undoes === undefined) {
+    return text.length > LONGEST_STROKE
+      ? "That's too much in one go: a stroke has at most 100,000 letters"
+      : undefined;
+  }
+  return new TextEncoder().encode(text).length > LARGEST_UNDO
+    ? "Taking that back needs more than 1 MB, and that's too much in one go"
+    : undefined;
+}
+
+/** What a hand does in one go, on its way to the server. How many changes that can be, `wrongSent` says. */
 const sentSchema: z.ZodType<Sent, Sent> = z
   .looseObject({
     id: z.string(),
     page: pageSchema,
     at: z.number(),
-    changes: z.array(z.any()).max(MOST_CHANGES),
+    changes: z.array(z.any()),
     beside: z.any().optional(),
     undoes: z.string().optional(),
     whole: z.literal(true).optional(),
   })
-  .refine((sent) => JSON.stringify(sent).length <= LONGEST_STROKE, {
-    error: `A stroke has at most ${LONGEST_STROKE} letters: send it in parts`,
+  .superRefine((sent, context) => {
+    const message = tooLong(sent);
+    if (message !== undefined) context.addIssue({ code: "custom", message });
   });
+
+/** What became of it. A page needs all of that, also what only a later quickdraw-ui says. */
+const answerSchema: z.ZodType<Answer, Answer> = z.looseObject({
+  n: z.number().int().optional(),
+  isTaken: z.literal(true).optional(),
+  isGone: z.literal(true).optional(),
+  wrong: z.array(z.string()),
+});
 
 /** The same for everybody, in the server's order and as it was done. */
 const strokeSchema: z.ZodType<Stroke, Stroke> = z.looseObject({
@@ -178,6 +216,9 @@ export const boardStartSchema: z.ZodType<Start, Start> = z.looseObject({
   text: z.string(),
   beside: z.any(),
 });
+
+/** Comes in the place of the board, when a newer server has written that. */
+const newerSchema = z.object({ isNewer: z.literal(true) }) satisfies z.ZodType<Newer>;
 
 /** What a hand is doing right now. */
 const handSchema: z.ZodType<Hand, Hand> = z
@@ -234,13 +275,9 @@ export const boardContract = defineContract("boardService", {
     }),
     stroke: mutation({
       input: z.object({ id: z.string().min(1), sent: sentSchema }),
-      output: z.object({
-        n: z.number().int().optional(),
-        isTaken: z.literal(true).optional(),
-        wrong: z.array(z.string()),
-      }),
+      output: answerSchema,
       describe:
-        "Draws a stroke, for a page that has entered the board on this socket (CONFLICT for any other). Answers the stroke's number in the board's order and what couldn't be done. Without a number, nothing was done. A stroke that is sent again with the same id is answered again, and drawn only once.",
+        "Draws a stroke, for a page that has entered the board on this socket (CONFLICT for any other). Answers the stroke's number in the board's order and what couldn't be done (`wrong`, in words). Without a number, nothing was done. `isTaken` says that a name in it was taken, and `isGone` that a box isn't there any more. A stroke that is sent again with the same id is answered again, and drawn only once. While a newer server has the board, it's refused (CONFLICT), and the page keeps it for that one.",
     }),
     make: mutation({
       input: z.object({ title: titleSchema }),
@@ -406,8 +443,8 @@ export const boardContract = defineContract("boardService", {
   streams: {
     strokes: {
       describe:
-        "The whole board, then every stroke on it, one number (`n`) after the other. The whole board, an item with a `text`, can also come again in the middle: then it begins anew from there. A stroke can arrive twice, so skip a number that is known already.",
-      item: z.union([boardStartSchema, strokeSchema]),
+        "The whole board, then every stroke on it, one number (`n`) after the other. The whole board, an item with a `text`, can also come again in the middle: then it begins anew from there. A stroke can arrive twice, so skip a number that is known already. During a deploy, `isNewer` can come in the place of all that: a newer server has written the board, and this one can't read it. Then it draws nothing there any more, and the newer one tells the whole board.",
+      item: z.union([boardStartSchema, strokeSchema, newerSchema]),
       scope: "id",
       access: { entry: "Read" },
     },

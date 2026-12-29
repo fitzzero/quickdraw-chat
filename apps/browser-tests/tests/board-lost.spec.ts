@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import type { Route } from "playwright/test";
 import { webUrl } from "../apps.js";
-import { drawPage, hasInTheMiddle } from "../board-steps.js";
+import { drawFromTo, drawPage, hasInTheMiddle, pageTool, selected } from "../board-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 import { isOfWebServer, leave } from "../pages-steps.js";
 
@@ -55,6 +55,52 @@ test("a stroke of somebody else that got lost is there after the next one", asyn
   await draws("add Home.Foot: 40 high");
   await hasInTheMiddle(page, "List");
   await expect(page.getByText("No connection")).toHaveCount(0);
+});
+
+test("while a newer server has drawn a board, its pages say so, and keep what they haven't sent", async ({
+  api,
+  demo,
+  hasTouch,
+  open,
+  rows,
+}) => {
+  const board = await rows.board("Shop", { user: "Moderate", moderator: "Read" });
+  const page = await open("admin", `/board/${board}`);
+  const hand = hasTouch ? "finger" : "mouse";
+  await drawFromTo(page, "Page", { hand, from: [0.3, 0.25], to: [0.6, 0.65] });
+  await page.keyboard.type("Home");
+  await page.keyboard.press("Enter");
+  const other = await open("user", `/board/${board}`);
+  await hasInTheMiddle(other, "Home");
+  await page.keyboard.press("Escape");
+  await page.context().setOffline(true);
+  await drawFromTo(page, "Box", { hand, from: [0.35, 0.4], to: [0.65, 0.6] });
+  await expect(selected(page, "Box")).toBeVisible();
+
+  const { takesOver } = await api.newerDraws(board, { do: "rename", box: "Home", name: "Start" });
+  const isNewer = "A newer version has drawn this board.";
+  const waits = `${isNewer} Leave this page open until it has sent what you have drawn.`;
+  // The older server sees that before it takes the next stroke
+  await drawFromTo(other, "Box", { hand, from: [0.42, 0.42], to: [0.58, 0.55] });
+  await expect(other.getByText(waits)).toBeVisible();
+  const late = await open("moderator", `/board/${board}`);
+  await expect(late.getByText(`${isNewer} Load this page again.`)).toBeVisible();
+  await expect(other.getByRole("heading", { name: "Shop" })).toBeVisible();
+  await expect(pageTool(other)).toHaveCount(0);
+  await page.context().setOffline(false);
+  await expect(page.getByText(waits)).toBeVisible();
+
+  await takesOver();
+  for (const one of [page, other, late]) await expect(one.getByText(isNewer)).toBeHidden();
+  for (const one of [page, other]) await expect(pageTool(one)).toBeVisible();
+  // Both boxes have waited, and stand in the page under its new name. One of them is "Box 2" now
+  for (const one of [page, other]) {
+    await expect(selected(one, "Box").or(selected(one, "Box 2"))).toBeVisible();
+  }
+  const agent = api.agentOf(demo.adminId);
+  await expect
+    .poll(() => agent("board_read", { board }))
+    .toMatch(/^Start: screen.*(?:\n {2}Box(?: 2)?: .*){2}$/mu);
 });
 
 const badGateway = (route: Route): Promise<void> =>

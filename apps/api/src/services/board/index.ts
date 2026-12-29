@@ -1,6 +1,6 @@
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { admin, crud, custom, jsonAcl } from "@fitzzero/quickdraw-core/server";
-import { wrongHand, wrongSent } from "@fitzzero/quickdraw-ui/board";
+import { wrongSent } from "@fitzzero/quickdraw-ui/board";
 import { boardContract, boardOfRoom, boardRoom } from "@project/shared";
 import { listBoardKeys, newBoardKey, takeBoardKeyBack } from "../../auth/board-keys.js";
 import { qd } from "../../quickdraw.js";
@@ -78,12 +78,12 @@ export const boardService = qd.defineService(boardContract, {
     },
     stroke: {
       access: { entry: "Moderate" },
-      handler: ({ input: { id, sent }, ctx }) => {
+      handler: async ({ input: { id, sent }, ctx }) => {
         refuse(wrongSent(sent));
-        return boards().inTurn(ctx, () => {
-          // open, since the page has entered it
-          return pageBoard(id).draw(ctx.socketId, sent);
-        });
+        // open, since the page has entered it
+        const look = (): Promise<void> => pageBoard(id).lookAfterRest();
+        await look();
+        return boards().inTurn(ctx, () => pageBoard(id).draw(ctx.socketId, sent), look);
       },
     },
     make: {
@@ -191,7 +191,8 @@ export const boardService = qd.defineService(boardContract, {
       access: custom(async ({ access, principal }, { id, thread }) => {
         if (await access.can(boardContract, id, "Moderate")) return true;
         if (!(await access.can(boardContract, id, "Read"))) return false;
-        return (await boards().load(id)).talk.beganBy(thread) === principal.userId;
+        await boards().load(id);
+        return boardAt(id).talk.beganBy(thread) === principal.userId;
       }),
       // the form asks for their level on this board
       rowless: true,
@@ -260,7 +261,7 @@ export const boardService = qd.defineService(boardContract, {
     strokes: {
       // An open board answers in this tick, so no stroke arrives twice. One that has to be read
       // first may see strokes meanwhile, which the page then skips by their number
-      seed: async (id) => [(boards().at(id) ?? (await boards().load(id))).start()],
+      seed: async (id) => [(boards().at(id) ?? (await boards().load(id))).first()],
       // the server made them itself: checked in development and tests, not in production
       validate: "development",
     },
@@ -284,7 +285,6 @@ export const boardService = qd.defineService(boardContract, {
   },
   channels: {
     hand: ({ id, page, hand }, ctx) => {
-      refuse(wrongHand(hand));
       boards().at(id)?.hand(ctx.socketId, page, hand);
     },
   },

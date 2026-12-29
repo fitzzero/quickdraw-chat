@@ -11,7 +11,7 @@ const TEXT = "Hoard: screen\n  Head: row\n    Dragon: picture\n  Book\n\nMagic: 
 
 /** A room with a pin at the dragon, that somebody draws in. */
 function hoard(on = "Hoard.Head.Dragon") {
-  const room = new Room({ n: 1, text: TEXT, beside: {} });
+  const room = new Room({ n: 1, text: TEXT, beside: {} }, Date.now);
   let pin: Spot = { on };
   let k = 0;
   const draws = (changes: readonly Change[], undoes?: string): string => {

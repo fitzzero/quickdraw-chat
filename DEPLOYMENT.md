@@ -343,6 +343,11 @@ gcloud run services update-traffic <APP>-web --region=us-central1 \
   page with an old API is what a deploy avoids, too.
 - **The database stays as it is.** No migration is undone, so the API before has to
   get along with the new tables.
+  <!-- ── quickdraw-experimental:start ── -->
+- **A board that the newer version has drawn** can have something on it that the one before
+  can't read. That one leaves it alone, and nobody draws there until a newer version is back.
+  But one with quickdraw-ui 2026.12.2 or older [damages it](#a-deploy-while-people-draw).
+  <!-- ── quickdraw-experimental:end ── -->
 - **From then on, no deploy goes live by itself.** The next one only makes a new
   version, and visitors stay on this one. Once that is right again:
 
@@ -537,16 +542,60 @@ What to know before people who don't know each other draw on boards (`/board`):
 - **In production, no agent comes to a board.** Keys for them are only for development and test sites
   (`BOARD_KEYS`, above).
 - **Open boards live in the API's memory,** each with its last 400 strokes, until nobody has been there for
-  ten minutes. How many can be open has no limit. One like this app's own pages takes less than a megabyte,
-  and up to 10 once 400 strokes were drawn on it. Large pages take many times that. So watch the API's
-  memory, and give it more if many people draw at once (`--memory` in `deploy.yml`).
+  ten minutes. One like this app's own pages takes about 2 MB with all of these strokes. A full one takes
+  10 to 30, and can take more. How much one takes has no limit yet, and how many are open has none. So
+  watch the API's memory, and give it more if many people draw at once (`--memory` in `deploy.yml`).
 - **One API instance** (`--max-instances=1`), because one server puts the strokes of a board in order.
-- **A board's row has 2.5 million letters at most,** and its threads come on top. Nothing deletes an old
-  board by itself.
+  During a deploy there are two for a while, and [boards know that](#a-deploy-while-people-draw).
+- **A board has 500,000 letters at most, and a page 2,000 boxes.** A page shows 10,000 boxes at most, with all
+  that its parts repeat, and a board 100,000. The row of a full board has about a million letters and can
+  have more, because its length has no limit yet. Its threads come on top. Nothing deletes an old board by
+  itself.
 - **Names are on one line,** also those from Google, Discord and GitHub. That says nothing about who
   somebody is: people choose their own.
 
 `.claude/rules/security.md` has who may do what, and all the limits.
+
+### A deploy while people draw
+
+Nobody has to do anything for it. On Cloud Run, the older server goes on beside the new one as long as
+somebody has a page open that is connected to it, up to an hour (`--timeout=3600`), because an
+[open WebSocket is a request that still runs](https://docs.cloud.google.com/run/docs/triggering/websockets).
+Whoever opens or loads a page comes to the new one.
+
+- **As long as both know the same words,** each of them takes over what the other one has written, and
+  nobody notices anything.
+- **When the new one has drawn something that the older one can't read,** the older one leaves that board
+  alone from then on. Whoever is still connected to it reads "A newer version has drawn this board. Load this
+  page again.", and with that they come to the new server. If something that they have drawn didn't get
+  through, they read to leave the page open instead: it goes to the new server as soon as their connection to
+  the older one has ended. An agent is told to call again in a minute.
+- **A page can be older than its server, too,** because the web app deploys after the API. What was drawn there
+  still arrives. Then the page says the same, also when it was loaded again, until the new web app is there.
+- **Up to five seconds of drawing can get lost, but only when both draw on the same board in that time.**
+  That's what the older server has taken and not stored yet. Its log says which strokes these were ("A newer
+  server has this board"). A page that has shown one of them then also drops all that still waits there, and
+  says that the board went back to an earlier state.
+
+**Once, everybody has to go before the new one comes:** when boards are on your server already, and it still
+has quickdraw-ui 2026.12.2 or older. Those versions don't look whether a board is newer than they are. They
+take out every box that has an arrow or curly quotes in its name, with all that is in it, and store the board
+without it. The first version of this app that is safe has 0.3.0 (2026.12.3) or a later one. So:
+
+1. **Copy the table `boards`,** or the whole database.
+2. **Stop every older server.** On Cloud Run, that's
+   `gcloud run services update <APP>-api --region=us-central1 --scaling=0`. Nobody new gets in then, but
+   whoever is connected can go on for up to an hour. So wait until no instance runs any more.
+3. **Deploy the new version,** and start the service again: the same command with `--scaling=auto`. If the
+   deploy doesn't go through while the service is stopped, start it right before.
+4. **Don't go back to an older version** once somebody has drawn on a board with the new one. If you have to,
+   take the copy of the boards with you.
+
+Whoever still has a board open from before loads it again. Until then, their page doesn't show a box with such
+a name. The board itself has it all the same.
+
+With Docker Compose or pm2 (options 2 and 3), one server ends before the next one starts. So there's nothing to
+stop, and only the first and the last step are left.
 
 <!-- ── quickdraw-experimental:end ── -->
 

@@ -10,10 +10,10 @@ import {
   type BoardRow,
   type Kept,
   type Lies,
-  now,
   type Room,
   rowsOf,
 } from "@fitzzero/quickdraw-ui/board";
+import { now } from "@fitzzero/quickdraw-ui/unstable";
 import { sizeOf } from "./fits.js";
 
 /** The rows of a board from above to below. A single one says nothing that the drawing doesn't say. */

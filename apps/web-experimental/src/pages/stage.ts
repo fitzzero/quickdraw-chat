@@ -3,7 +3,7 @@
 import { watch } from "@fitzzero/quickdraw-ui/checks";
 import type { Filled } from "@fitzzero/quickdraw-ui/draw";
 import type { Screen } from "@fitzzero/quickdraw-ui/engine";
-import { type Place, type Playing, play } from "@fitzzero/quickdraw-ui/web";
+import { type PagePlace, type Playing, play } from "@fitzzero/quickdraw-ui/web";
 import type { PageLook, Puts } from "../looks/look";
 import { type Framed, ownAt } from "./addresses";
 import { firstOf } from "./first";
@@ -23,7 +23,7 @@ const checks = WATCHING
 export interface Coming {
   readonly puts: Puts;
   /** "here": while one develops, the page that is there gets new code, and stays as it is (../dev/going-on.ts). */
-  readonly at: Place | "here" | undefined;
+  readonly at: PagePlace | "here" | undefined;
 }
 /** Which page it is. Without a path, it's one that stands in the place of another one. */
 export interface Shown {
@@ -100,7 +100,7 @@ export class Stage {
     if (this.page) this.playing?.wear(puts(this.page));
   }
 
-  public place(): Place | undefined {
+  public place(): PagePlace | undefined {
     return this.playing?.place();
   }
 

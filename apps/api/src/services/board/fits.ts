@@ -6,17 +6,17 @@
  */
 
 import { find, short, type Tree } from "@fitzzero/quickdraw-ui/bones";
+import type { Size } from "@fitzzero/quickdraw-ui/board";
+import { bones } from "@fitzzero/quickdraw-ui/skin";
 import {
   type Laid,
   layPage,
   newRuler,
   pathOf,
   rectOf,
-  type Size,
   type States,
   type Widths,
-} from "@fitzzero/quickdraw-ui/board";
-import { bones } from "@fitzzero/quickdraw-ui/skin";
+} from "@fitzzero/quickdraw-ui/unstable";
 import { createServiceLogger, errorMeta } from "../../utils/logger.js";
 
 const logger = createServiceLogger("boardService");

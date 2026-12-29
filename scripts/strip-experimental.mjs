@@ -88,6 +88,7 @@ for (const path of [
   "apps/api/src/__tests__/utils/table-away.ts",
   "apps/api/src/__tests__/utils/board-turn.ts",
   "apps/api/src/__tests__/utils/line.ts",
+  "apps/api/src/__tests__/utils/other-server.ts",
   "docs/api/boardService.md",
   // safe: a fork starts on a fresh database
   ...globSync("packages/db/prisma/migrations/*_board{s,_keys,_talk}"),

@@ -159,7 +159,7 @@ Output: `{ me: { id: string; name: string; isAgent?: true }; canDraw: boolean }`
 
 ### `stroke`
 
-Draws a stroke, for a page that has entered the board on this socket (CONFLICT for any other). Answers the stroke's number in the board's order and what couldn't be done. Without a number, nothing was done. A stroke that is sent again with the same id is answered again, and drawn only once.
+Draws a stroke, for a page that has entered the board on this socket (CONFLICT for any other). Answers the stroke's number in the board's order and what couldn't be done (`wrong`, in words). Without a number, nothing was done. `isTaken` says that a name in it was taken, and `isGone` that a box isn't there any more. A stroke that is sent again with the same id is answered again, and drawn only once. While a newer server has the board, it's refused (CONFLICT), and the page keeps it for that one.
 
 A mutation.
 
@@ -175,7 +175,7 @@ Input:
 | `id`   | `string`                                                                                                                                | at least 1 character |
 | `sent` | `{ id: string; page: string; at: number; changes: unknown[]; beside?: unknown; undoes?: string; whole?: true; [key: string]: unknown }` |                      |
 
-Output: `{ n?: integer; isTaken?: true; wrong: string[] }`.
+Output: `{ n?: integer; isTaken?: true; isGone?: true; wrong: string[]; [key: string]: unknown }`.
 
 ### `make`
 
@@ -802,16 +802,16 @@ Feeds of items the server appends; a subscriber starts from the stream's seed.
 
 ### `strokes`
 
-The whole board, then every stroke on it, one number (`n`) after the other. The whole board, an item with a `text`, can also come again in the middle: then it begins anew from there. A stroke can arrive twice, so skip a number that is known already.
+The whole board, then every stroke on it, one number (`n`) after the other. The whole board, an item with a `text`, can also come again in the middle: then it begins anew from there. A stroke can arrive twice, so skip a number that is known already. During a deploy, `isNewer` can come in the place of all that: a newer server has written the board, and this one can't read it. Then it draws nothing there any more, and the newer one tells the whole board.
 
-| Option   | Value                                                                                                                                                                                                                                                |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Item     | `{ n: integer; text: string; beside: unknown; [key: string]: unknown } \| { n: integer; id: string; page: string; by: { id: string; name: string; isAgent?: true }; changes: unknown[]; beside?: unknown; undoes?: string; [key: string]: unknown }` |
-| Scope    | one feed per `id`                                                                                                                                                                                                                                    |
-| Seed     | computed by the service when a socket subscribes                                                                                                                                                                                                     |
-| Volatile | no                                                                                                                                                                                                                                                   |
-| Access   | `{ entry: "Read" }`                                                                                                                                                                                                                                  |
-| Checked  | in development only (`validate: "development"`)                                                                                                                                                                                                      |
+| Option   | Value                                                                                                                                                                                                                                                                     |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Item     | `{ n: integer; text: string; beside: unknown; [key: string]: unknown } \| { n: integer; id: string; page: string; by: { id: string; name: string; isAgent?: true }; changes: unknown[]; beside?: unknown; undoes?: string; [key: string]: unknown } \| { isNewer: true }` |
+| Scope    | one feed per `id`                                                                                                                                                                                                                                                         |
+| Seed     | computed by the service when a socket subscribes                                                                                                                                                                                                                          |
+| Volatile | no                                                                                                                                                                                                                                                                        |
+| Access   | `{ entry: "Read" }`                                                                                                                                                                                                                                                       |
+| Checked  | in development only (`validate: "development"`)                                                                                                                                                                                                                           |
 
 ### `hands`
 

@@ -40,9 +40,11 @@ import {
 const QUIET_WORLD: GameRuntimeOptions = { simSeed: 42, tunables: { npcCount: 0 } };
 // ── quickdraw-game:end ──
 // ── quickdraw-experimental:start ──
+import type { Change } from "@fitzzero/quickdraw-ui/bones";
 import { boardKeyFor, createAgentsRouter } from "../../auth/board-keys.js";
 import { createBoards } from "../../services/board/rooms.js";
 import { agentWith } from "./board-agent.js";
+import { newerTakesOver, otherServer } from "./other-server.js";
 // ── quickdraw-experimental:end ──
 
 type CorsOrigin = (
@@ -226,6 +228,26 @@ export class BrowserServer {
       api: () => `http://127.0.0.1:${String(this.port)}`,
       key: () => boardKeyFor(userId, testPrisma, jwtSecret),
     });
+  }
+
+  /**
+   * The middle of a deploy: a newer server runs beside this one, and has drawn on a board. This one
+   * can't read all of that. Once `takesOver` is done, only the newer one is left.
+   */
+  public async newerDraws(
+    board: string,
+    ...changes: Change[]
+  ): Promise<{ readonly takesOver: () => Promise<void> }> {
+    await this.boards?.at(board)?.store();
+    const newer = await otherServer(board, { isNewer: true });
+    await newer.draw(...changes);
+    return {
+      takesOver: async () => {
+        await this.stop();
+        await newerTakesOver(board);
+        await this.start();
+      },
+    };
   }
   // ── quickdraw-experimental:end ──
 

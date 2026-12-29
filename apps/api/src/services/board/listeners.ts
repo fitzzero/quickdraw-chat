@@ -23,9 +23,9 @@ export interface Patience {
 /**
  * Why somebody doesn't wait any more: it's their turn, or their time is over. Or
  * they have gone, had to go, made room for somebody else, wait in another call by
- * now, or the server stops.
+ * now, a newer server has the board, or this one stops.
  */
-export type End = "turn" | "late" | "gone" | "sent away" | "no room" | "again" | "stops";
+export type End = "turn" | "late" | "gone" | "sent away" | "no room" | "again" | "newer" | "stops";
 
 /** What somebody waits for. */
 export interface News {
