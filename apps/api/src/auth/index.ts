@@ -116,7 +116,9 @@ function providersFor(prisma: PrismaClient): (AuthProvider | undefined)[] {
 /**
  * In a Conveyor pod, in development: the routes with their redirects to the
  * API itself sent as a path, so the browser stays at the address it came by,
- * localhost or a preview. The mock's picker and its callback are such.
+ * localhost or a preview. The mock's picker and its callback are such. A path
+ * that a browser would read as another site ("//evil.example.com") isn't sent
+ * as one: that redirect stays whole.
  *
  * quickdraw-5.0 finding: the kit has one `publicUrl` for every request, and a
  * pod's API answers at two addresses, one of which it can't know.
@@ -124,14 +126,18 @@ function providersFor(prisma: PrismaClient): (AuthProvider | undefined)[] {
 function stayingAtTheirHost(routes: AuthRoutes, publicUrl: string): AuthRoutes {
   if (developmentPod() === undefined) return routes;
   const own = `${new URL(publicUrl).origin}/`;
+  const atTheirHost = (location: string): string => {
+    if (!location.startsWith(own)) return location;
+    const path = location.slice(own.length - 1);
+    // a browser reads a backslash as "/"
+    return /^\/[/\\]/u.test(path) ? location : path;
+  };
   const handler = (...[req, res, next]: Parameters<AuthRoutes>): void => {
     const setHeader = res.setHeader.bind(res);
     res.setHeader = (name: string, value: string | string[]) =>
       setHeader(
         name,
-        name.toLowerCase() === "location" && typeof value === "string" && value.startsWith(own)
-          ? value.slice(own.length - 1)
-          : value,
+        name.toLowerCase() === "location" && typeof value === "string" ? atTheirHost(value) : value,
       );
     routes(req, res, next);
   };

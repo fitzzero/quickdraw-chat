@@ -68,6 +68,9 @@ coverage/
 # Code graph (rebuilt per-machine, e.g. by the claudespace boot script)
 graphify-out/
 
+# What Conveyor writes into a pod (also keeps it out of oxfmt's check)
+/.conveyor/
+
 # Claude Code's per-person settings (also keeps them out of oxfmt's check)
 .claude/settings.local.json
 

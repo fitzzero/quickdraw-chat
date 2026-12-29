@@ -111,6 +111,8 @@ git clone https://github.com/fitzzero/quickdraw-chat quickdraw-chat && cd quickd
 
 # PostgreSQL. To use one of your own, put its address into .env.local instead:
 # DATABASE_URL=postgresql://user:password@localhost:5432/quickdraw_chat
+# And make the database there in which Prisma tries each migration first:
+# psql postgresql://user:password@localhost:5432/postgres -c "CREATE DATABASE quickdraw_chat_shadow"
 docker compose up -d --wait
 
 bun install
