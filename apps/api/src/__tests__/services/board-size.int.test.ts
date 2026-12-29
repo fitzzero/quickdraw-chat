@@ -1,0 +1,128 @@
+// How large one board can get, over real sockets. What counts: whoever hears no hears why, and a board that is
+// full stays one on which people draw, take something away and undo.
+
+import type { Change } from "@fitzzero/quickdraw-ui/bones";
+import type { Sent } from "@fitzzero/quickdraw-ui/board";
+import { afterEach, describe, expect, it } from "vitest";
+import { user } from "../utils/app.js";
+import {
+  agreed,
+  HOME,
+  inHome,
+  isThere,
+  type Opened,
+  pageOf,
+  people,
+  SmallServer,
+  textOf,
+  weightOf,
+} from "../utils/small-server.js";
+
+const server = new SmallServer();
+afterEach(() => server.end());
+
+/** Ada's own board, on a server that gives a single one 2 MB. */
+async function adas() {
+  const app = await server.start(4);
+  const [ada = ""] = await people("Ada");
+  const { id, ...one } = await server.own(ada);
+  const draws = async (...changes: Change[]): Promise<void> => {
+    one.page.draw(changes);
+    await isThere(one);
+  };
+  return { app, ada, id, one, draws };
+}
+const pagesOf = (one: Opened): number => [...textOf(one).matchAll(/^Page \d+: screen$/gmu)].length;
+
+describe("a board that is nearly full", () => {
+  it("takes small strokes and no large ones, and whatever makes it smaller", async () => {
+    const { ada, id, one, draws } = await adas();
+    const { said } = one.page;
+    let k = 0;
+    while (said.length === 0) await draws(pageOf(`Page ${String((k += 1))}`, 300));
+    expect(said).toEqual([expect.stringMatching(/^That's too much for this board right now/u)]);
+    // What was refused is gone from the page as well, and all else is there
+    expect(k).toBeGreaterThan(3);
+    expect(pagesOf(one)).toBe(k - 1);
+    expect(weightOf(id)).toBeLessThan(2);
+
+    for (let j = 0; j < 20; j += 1) await draws(j === 0 ? HOME : inHome(`Small ${String(j)}`));
+    await draws({ do: "remove", box: "Page 1" });
+    expect(pagesOf(one)).toBe(k - 2);
+    one.page.undo();
+    await isThere(one);
+    expect(pagesOf(one)).toBe(k - 1);
+    expect(said).toHaveLength(1);
+    // and whoever comes now has the same
+    await agreed(one, await server.comes(id, ada));
+  });
+
+  it("never gets any larger than that, however long somebody draws on it", async () => {
+    const { id, one, draws } = await adas();
+    await draws(HOME);
+    let most = 0;
+    for (let k = 0; k < 30; k += 1) {
+      await draws(pageOf("Try", 300));
+      if (!textOf(one).includes("Try")) break;
+      await draws({ do: "remove", box: "Try" });
+      most = Math.max(most, weightOf(id));
+    }
+    // What is taken away can come back, so the board keeps it for a while, and has less room for more
+    expect(one.page.said).toEqual([expect.stringMatching(/too much for this board/u)]);
+    expect(most).toBeGreaterThan(1.2);
+    expect(most).toBeLessThan(2);
+    one.page.undo();
+    await isThere(one);
+    expect(textOf(one)).toContain("Try: screen");
+    await draws(inHome("Small"));
+    expect(textOf(one)).toContain("Small");
+  });
+});
+
+describe("a stroke that takes another one back", () => {
+  it("can only be as large as any other when this board doesn't know that one", async () => {
+    const { app, ada, id, draws } = await adas();
+    await draws(HOME);
+    const { call } = await app.connect(user(ada));
+    await call.boardService.enter({ id, page: "p" });
+    let k = 0;
+    const stroke = (sent: Partial<Sent>) => {
+      k += 1;
+      const all: Sent = { id: String(k), page: "p", at: 1, changes: [], ...sent };
+      return call.boardService.stroke({ id, sent: all });
+    };
+    const many = Array.from({ length: 501 }, (_, j) => inHome(`Box ${String(j)}`));
+    const long = [{ id: "n", says: "a".repeat(10_000) }];
+    const notes = Array.from({ length: 11 }, (_, j) => ({ ...long[0], id: `n${String(j)}` }));
+    const isWrong = { code: "VALIDATION" };
+    await expect(stroke({ changes: many })).rejects.toMatchObject(isWrong);
+    for (const undoes of ["nothing", "p"]) {
+      await expect(stroke({ undoes, changes: many })).rejects.toMatchObject(isWrong);
+      await expect(stroke({ undoes, beside: { notes } })).rejects.toMatchObject(isWrong);
+    }
+    // A small one is drawn, since the other one may only have been forgotten
+    expect(await stroke({ undoes: "nothing", changes: [inHome("Back")] })).toMatchObject({ n: 2 });
+  });
+});
+
+describe("a stroke that was refused", () => {
+  it("hears that again when it comes a second time, and the board remembers little of it", async () => {
+    const { app, ada, id, draws } = await adas();
+    await draws(HOME);
+    const { call } = await app.connect(user(ada));
+    await call.boardService.enter({ id, page: "p" });
+    const names = Array.from({ length: 200 }, (_, k) => `Box ${String(k)}`);
+    const changes = names.map((name): Change => ({ do: "remove", box: `Home.${name}` }));
+    const sent: Sent = { id: "s", page: "p", at: 1, changes };
+    const first = await call.boardService.stroke({ id, sent });
+    expect(first.n).toBeUndefined();
+    expect(first.wrong).toHaveLength(names.length);
+    // Now it could be done, but its page has thrown it away
+    await draws(...names.map(inHome));
+    const again = await call.boardService.stroke({ id, sent });
+    expect(again.n).toBeUndefined();
+    expect(again.wrong.length).toBeGreaterThan(5);
+    expect(again.wrong).toEqual(first.wrong.slice(0, again.wrong.length));
+    expect(again.wrong.join("").length).toBeLessThanOrEqual(1_000);
+  });
+});

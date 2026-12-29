@@ -1,0 +1,175 @@
+// Whoever has more than their part of the memory for open boards, over real sockets, on servers with little of it.
+// What they draw then stays on their page and arrives later, and all others draw on. How boards open and close is in
+// `board-space.int.test.ts`.
+
+import { testPrisma } from "@project/db/testing";
+import { isNoRoom } from "@project/shared";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { agent, user } from "../utils/app.js";
+import { otherServer } from "../utils/other-server.js";
+import {
+  agreed,
+  boardOf,
+  drawingOf,
+  HOME,
+  inHome,
+  isThere,
+  type Opened,
+  pageOf,
+  pause,
+  people,
+  sharesOf,
+  SmallServer,
+  textOf,
+  waits,
+  weightOf,
+} from "../utils/small-server.js";
+
+/** It says why, and what helps. */
+const NO_MORE = /no room for more on this board right now.*try again in a minute/u;
+
+const server = new SmallServer();
+afterEach(() => server.end());
+
+/** Two others have a small board each, and Ada draws on hers until there's only a quarter left. */
+async function full() {
+  const app = await server.start(4);
+  const [ada = "", ben = "", cleo = "", dan = ""] = await people("Ada", "Ben", "Cleo", "Dan");
+  const id = await boardOf(ada, { [ben]: "Moderate" });
+  const others = [await server.own(cleo), await server.own(dan)] as const;
+  const adas = await server.comes(id, ada);
+  for (let k = 1; weightOf(id) <= 1.01; k += 1) {
+    adas.page.draw([pageOf(`Page ${String(k)}`, 300)]);
+    await isThere(adas);
+  }
+  return { app, id, ada, ben, adas, others };
+}
+
+describe("whoever has more than a quarter", () => {
+  it("keeps on their page what they draw then, and it arrives once there's room", async () => {
+    const { id, adas, others } = await full();
+    adas.page.draw([HOME]);
+    await waits(adas);
+    const { comes: often } = adas.page;
+    for (const name of ["First", "Second"]) adas.page.draw([inHome(name)]);
+    await pause(400);
+    expect(adas.page.wire.hasUnsent).toBe(true);
+    expect(await drawingOf(id)).not.toContain("Home");
+    // Everybody else draws on
+    for (const one of others) one.page.draw([HOME, inHome("Theirs")]);
+    await Promise.all(others.map(isThere));
+
+    others[1].page.close();
+    await isThere(adas);
+    expect(adas.page.isWaiting).toBe(false);
+    expect(textOf(adas)).toMatch(/Home: screen.*\n {2}First\n {2}Second/u);
+    expect(adas.page.said).toEqual([]);
+    // It has stayed at the board all the time, so nothing had to come anew
+    expect(adas.page.comes).toBe(often);
+  });
+
+  it("can still take something away, and that makes room", async () => {
+    const { adas } = await full();
+    // A stroke that waits stands in the way of the next one. So this is another page of hers
+    adas.page.draw([{ do: "remove", box: "Page 1" }]);
+    await isThere(adas);
+    expect(adas.page.isWaiting).toBe(false);
+    expect(textOf(adas)).not.toContain("Page 1:");
+  });
+
+  it("isn't somebody else at the same board", async () => {
+    const { id, adas, ben } = await full();
+    adas.page.draw([HOME]);
+    await waits(adas);
+    const bens = await server.comes(id, ben);
+    for (const name of ["Bens", "Next"]) {
+      bens.page.draw([{ do: "add", box: { name, kind: "screen" } }]);
+      await isThere(bens);
+    }
+    await vi.waitFor(() => {
+      expect(textOf(adas)).toContain("Next");
+    });
+    expect([adas.page.isWaiting, bens.page.isWaiting]).toEqual([true, false]);
+    // each stroke counts for whoever has drawn it
+    expect(sharesOf(id)[ben]).toBeGreaterThan(0);
+    expect(sharesOf(id)[ben]).toBeLessThan(0.1);
+  });
+
+  it("keeps it also when the server starts again meanwhile, or another one has drawn", async () => {
+    const { id, ada, adas } = await full();
+    adas.page.draw([HOME]);
+    await waits(adas);
+    adas.page.draw([inHome("Hers")]);
+    const there = await otherServer(id);
+    await there.draw({ do: "add", box: { name: "There", kind: "screen" } });
+    await vi.waitFor(() => {
+      expect(textOf(adas)).toContain("There");
+    }, 8_000);
+    server.loses(adas);
+    await server.stop();
+    // The next one has room for four boards, and others are quicker
+    await server.start(4);
+    const quicker: Opened[] = [];
+    for (const one of await people("Eve", "Fay", "Gus", "Hal")) quicker.push(await server.own(one));
+    server.finds(adas);
+    await waits(adas);
+    for (const { page } of quicker.slice(1)) page.close();
+    await isThere(adas);
+    expect(adas.page.said).toEqual([]);
+    const again = await server.comes(id, ada);
+    await agreed(adas, again);
+    for (const name of ["Page 1", "Page 2", "Hers", "There"]) {
+      expect(textOf(again)).toContain(name);
+    }
+  });
+
+  it("never gets what is left for the others, with however many boards", async () => {
+    await server.start(6);
+    const [eve = "", ben = ""] = await people("Eve", "Ben");
+    const hers = [await server.own(eve), await server.own(eve), await server.own(eve)];
+    const all = (): number => hers.reduce((sum, { id }) => sum + weightOf(id), 0);
+    let most = 0;
+    for (let k = 0; k < 8; k += 1) {
+      for (const { page } of hers) {
+        if (!page.isWaiting) page.draw([pageOf(`Page ${String(k)}`, 500)]);
+      }
+      await vi.waitFor(() => {
+        expect(hers.every(({ page }) => page.isDone || page.isWaiting)).toBe(true);
+      }, 8_000);
+      most = Math.max(most, all());
+    }
+    expect(hers.some(({ page }) => page.isWaiting)).toBe(true);
+    // It's asked before each stroke, so the last one can take a little more
+    expect(most).toBeGreaterThan(4.2);
+    expect(most).toBeLessThan(5);
+    const bens = await server.own(ben);
+    bens.page.draw([HOME, inHome("Bens"), pageOf("Large", 500)]);
+    await isThere(bens);
+    expect([bens.page.isWaiting, bens.page.said]).toEqual([false, []]);
+  });
+
+  it("hears it with a word as well, and can send the same one again later", async () => {
+    const { app, id, ada, others } = await full();
+    const { call } = await app.connect(user(ada));
+    const word = { id: "w", thread: "t", says: "Is that all?" };
+    const no = await call.boardService.say({ id, word }).catch((error: unknown) => error);
+    expect([isNoRoom(no), String(no)]).toEqual([true, expect.stringMatching(NO_MORE)]);
+    expect(await testPrisma.boardWord.count()).toBe(0);
+    others[1].page.close();
+    await vi.waitFor(() => call.boardService.say({ id, word }), 8_000);
+    await call.boardService.say({ id, word });
+    expect(await testPrisma.boardWord.count()).toBe(1);
+  });
+
+  it("hears it as an agent, whose lines are drawn with the next call", async () => {
+    const { app, id, ada, others } = await full();
+    const { boardService } = app.as(agent(ada));
+    const { at } = await boardService.read({ id, agent: "a" });
+    const draws = () => boardService.change({ id, agent: "a", at, lines: "add Home: screen" });
+    const no = await draws().catch((error: unknown) => error);
+    expect([isNoRoom(no), String(no)]).toEqual([true, expect.stringMatching(NO_MORE)]);
+    others[1].page.close();
+    const { says } = await vi.waitFor(draws, 8_000);
+    expect(says).toContain("new Home");
+  });
+});

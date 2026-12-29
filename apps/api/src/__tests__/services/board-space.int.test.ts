@@ -1,0 +1,291 @@
+// How much of the server all open boards can have together. Over real sockets, on servers with little memory, so
+// that all of it is soon in use. What counts: nothing that was drawn gets lost by it, and whoever waits makes no
+// work for the others. What somebody draws who has a lot already is in `board-full.int.test.ts`.
+
+import { expectBudget } from "@fitzzero/quickdraw-core/testing";
+import { Room, type Sent } from "@fitzzero/quickdraw-ui/board";
+import { testDb } from "@project/db/testing";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { boards } from "../../services/board/rooms.js";
+import { agent, type ApiConnection, user } from "../utils/app.js";
+import { writeRow } from "../utils/other-server.js";
+import {
+  agreed,
+  boardOf,
+  drawingOf,
+  HOME,
+  inHome,
+  isThere,
+  pageOf,
+  pause,
+  people,
+  SmallServer,
+  textOf,
+  waits,
+  weightOf,
+} from "../utils/small-server.js";
+
+const server = new SmallServer();
+afterEach(() => server.end());
+
+const isOpen = (id: string): boolean => boards().at(id) !== undefined;
+
+describe("when all of the memory for open boards is in use", () => {
+  it("one more opens for whoever has less than a quarter, and later for the others", async () => {
+    await server.start(4);
+    const [ada = "", ben = "", cleo = ""] = await people("Ada", "Ben", "Cleo");
+    const hers = [await server.own(ada), await server.own(ada), await server.own(ada)] as const;
+    const fourth = await server.open(await boardOf(ada), ada);
+    await waits(fourth);
+    const bens = await server.own(ben);
+    bens.page.draw([HOME]);
+    await isThere(bens);
+    const cleos = await server.open(await boardOf(cleo), cleo);
+    await waits(cleos);
+    // Whoever is there already notices nothing, and one more page can come to them
+    hers[0].page.draw([HOME]);
+    await agreed(await server.comes(hers[0].id, ada), hers[0]);
+
+    // She closes two, and then there's room for both who wait
+    for (const { page } of hers.slice(1)) page.close();
+    await Promise.all([isThere(cleos), isThere(fourth)]);
+    expect([cleos, fourth].map(({ page }) => page.isWaiting)).toEqual([false, false]);
+    expect(hers.map(({ id }) => isOpen(id))).toEqual([true, false, false]);
+  });
+
+  it("the one goes first that nobody has been at for longest, with all that was drawn", async () => {
+    await server.start(3);
+    const [ada = "", ben = "", cleo = "", dan = "", eve = ""] = await people(
+      ...["Ada", "Ben", "Cleo", "Dan", "Eve"],
+    );
+    const all = [await server.own(ada), await server.own(ben), await server.own(cleo)] as const;
+    for (const one of all) one.page.draw([HOME, inHome("Last")]);
+    await Promise.all(all.map(isThere));
+    for (const k of [1, 0, 2] as const) {
+      all[k].page.close();
+      await pause(30);
+    }
+    const areOpen = (): boolean[] => all.map(({ id }) => isOpen(id));
+    expect(areOpen()).toEqual([true, true, true]);
+    await server.own(dan);
+    expect(areOpen()).toEqual([true, false, true]);
+    await server.own(eve);
+    expect(areOpen()).toEqual([false, false, true]);
+    // and it's all there when somebody opens one of them again
+    expect(await drawingOf(all[1].id)).toContain("Last");
+    expect(textOf(await server.comes(all[0].id, ada))).toContain("Last");
+  });
+
+  it("none goes that can't be stored, so nothing on it gets lost", async () => {
+    await server.start(1);
+    const [ada = "", ben = ""] = await people("Ada", "Ben");
+    const { id, ...adas } = await server.own(ada);
+    adas.page.draw([HOME]);
+    await isThere(adas);
+    const store = vi.spyOn(testDb.board, "updateMany").mockRejectedValue(new Error("It's away"));
+    adas.page.close();
+    const bens = await server.open(await boardOf(ben), ben);
+    await waits(bens);
+    await vi.waitFor(() => {
+      expect(store.mock.calls.length).toBeGreaterThan(3);
+    });
+    expect([isOpen(id), await drawingOf(id)]).toEqual([true, ""]);
+    store.mockRestore();
+    await isThere(bens);
+    expect(isOpen(id)).toBe(false);
+    expect(await drawingOf(id)).toContain("Home");
+  });
+
+  it("a board always opens where there's none, however large it is", async () => {
+    await server.start(1);
+    const [ada = ""] = await people("Ada");
+    const id = await boardOf(ada);
+    const room = new Room(undefined, Date.now);
+    const sent = (k: number): Sent => ({
+      ...{ id: `ada ${String(k)}`, page: "ada", at: k },
+      changes: [pageOf(`Page ${String(k)}`, 1_500)],
+    });
+    for (let k = 0; k < 3; k += 1) room.take(sent(k), { id: ada, name: "Ada" });
+    await writeRow(id, room.start());
+    const { page, line } = await server.comes(id, ada);
+    expect(weightOf(id)).toBeGreaterThan(1.5);
+    // It can only get smaller on such a server
+    page.draw([pageOf("More", 1_500)]);
+    await isThere({ page, line });
+    expect(page.said).toEqual([expect.stringMatching(/too much for this board/u)]);
+    page.draw([{ do: "remove", box: "Page 1" }]);
+    await isThere({ page, line });
+    expect(page.said).toHaveLength(1);
+    expect(textOf({ page, line })).not.toContain("Page 1:");
+  });
+});
+
+describe("a board with somebody at it", () => {
+  it("never closes: not for a line that breaks, and it doesn't begin anew", async () => {
+    await server.start(1, { open: 60_000 });
+    const [ada = "", ben = "", cleo = ""] = await people("Ada", "Ben", "Cleo");
+    const id = await boardOf(ada, { [ben]: "Moderate" });
+    const [adas, bens] = [await server.comes(id, ada), await server.comes(id, ben)];
+    adas.page.draw([HOME]);
+    await agreed(adas, bens);
+    const board = boards().at(id);
+    for (const one of [adas, bens]) server.loses(one);
+    await vi.waitFor(() => {
+      expect(board?.hands()).toEqual([]);
+    });
+    const other = await server.open(await boardOf(cleo), cleo);
+    await waits(other);
+    for (const [k, one] of [adas, bens].entries()) one.page.draw([inHome(`Box ${String(k)}`)]);
+    await pause(300);
+    server.finds(adas);
+    await isThere(adas);
+    // Ben is still away, and Ada's page says that it closes. So nothing goes for him either
+    adas.page.close();
+    await pause(300);
+    expect(other.page.isWaiting).toBe(true);
+    server.finds(bens);
+    await isThere(bens);
+    expect(boards().at(id)).toBe(board);
+    expect([...textOf(bens).matchAll(/Box \d/gu)].map(String).sort()).toEqual(["Box 0", "Box 1"]);
+    expect([...adas.page.said, ...bens.page.said]).toEqual([]);
+    bens.page.close();
+    await isThere(other);
+  });
+
+  it("closes when nobody has come back for long, and whoever does then finds all of it", async () => {
+    await server.start(1, { open: 400 });
+    const [ada = "", ben = "", cleo = ""] = await people("Ada", "Ben", "Cleo");
+    const id = await boardOf(ada, { [ben]: "Moderate" });
+    const adas = await server.comes(id, ada);
+    adas.page.draw([HOME, inHome("Old")]);
+    await isThere(adas);
+    server.loses(adas);
+    adas.page.draw([inHome("Hers"), { do: "rename", box: "Home.Old", name: "Hers too" }]);
+    const other = await server.open(await boardOf(cleo), cleo);
+    await waits(other);
+    await isThere(other);
+    expect(isOpen(id)).toBe(false);
+
+    // Now it's her page that waits, and it keeps what she has drawn
+    server.finds(adas);
+    await waits(adas);
+    adas.page.draw([{ do: "add", into: "Home.Hers", box: { name: "Inside" } }]);
+    other.page.close();
+    await isThere(adas);
+    const bens = await server.comes(id, ben);
+    await agreed(adas, bens);
+    for (const name of ["Hers", "Hers too", "Inside"]) expect(textOf(bens)).toContain(name);
+    expect(adas.page.said).toEqual([]);
+  });
+
+  it("is also one at which an agent waits", async () => {
+    const app = await server.start(1);
+    const [ada = "", ben = ""] = await people("Ada", "Ben");
+    const id = await boardOf(ada);
+    const { boardService } = app.as(agent(ada));
+    const { at } = await boardService.read({ id, agent: "a" });
+    const waiting = boardService.wait({ id, agent: "a", at });
+    const other = await server.open(await boardOf(ben), ben);
+    await waits(other);
+    await pause(200);
+    expect(isOpen(id)).toBe(true);
+    boards().sendAway(ada);
+    await expect(waiting).rejects.toThrow();
+    await isThere(other);
+  });
+});
+
+describe("whoever waits", () => {
+  /** Enters a board, and answers what the server says when it doesn't let somebody in. */
+  const enter = ({ call }: ApiConnection, id: string): Promise<string | undefined> =>
+    call.boardService.enter({ id, page: "p" }).then(
+      () => undefined,
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+
+  it("costs the server two small questions, and nothing of the board is read", async () => {
+    const app = await server.start(1);
+    const [ada = "", ben = ""] = await people("Ada", "Ben");
+    await server.own(ada);
+    const theirs = await app.connect(user(ben));
+    const id = await boardOf(ben);
+    const read = vi.spyOn(testDb.board, "findUnique");
+    const ask = async (): Promise<void> => {
+      expect(await enter(theirs, id)).toMatch(/no room for this board right now/u);
+    };
+    await ask();
+    await expectBudget(ask, { name: "a page that hears that there's no room" });
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("gets the next answer only a while later, however often they ask", async () => {
+    const app = await server.start(1, { again: 400 });
+    const [ada = "", ben = "", cleo = ""] = await people("Ada", "Ben", "Cleo");
+    await server.own(ada);
+    const [bens, cleos] = [await app.connect(user(ben)), await app.connect(user(cleo))];
+    const from = performance.now();
+    const took = async (one: ApiConnection, owner: string): Promise<number> => {
+      expect(await enter(one, await boardOf(owner))).toMatch(/no room/u);
+      return performance.now() - from;
+    };
+    const first = await took(bens, ben);
+    const [second, third, other] = await Promise.all([
+      ...[took(bens, ben), took(bens, ben)],
+      took(cleos, cleo),
+    ]);
+    expect(Math.min(second, third) - first).toBeGreaterThan(350);
+    // and somebody else has their answer at once
+    expect(other).toBeLessThan(second);
+  });
+
+  it("keeps nobody else from a board that they both want", async () => {
+    const app = await server.start(3);
+    const [eve = "", ada = ""] = await people("Eve", "Ada");
+    for (let k = 0; k < 2; k += 1) await server.own(eve);
+    const id = await boardOf(ada, { [eve]: "Read" });
+    const eves = await app.connect(user(eve));
+    const isOver = new AbortController();
+    const asks = async (): Promise<void> => {
+      while (!isOver.signal.aborted) await enter(eves, id);
+    };
+    const all = Array.from({ length: 4 }, asks);
+    await pause(50);
+    const adas = await server.comes(id, ada);
+    expect([adas.page.isWaiting, isOpen(id)]).toEqual([false, true]);
+    isOver.abort();
+    await Promise.allSettled(all);
+  });
+
+  it("makes no work for those who draw, not even twenty of them", async () => {
+    await server.start(3);
+    const [ada = "", ben = "", cleo = "", ...twenty] = await people(
+      ...["Ada", "Ben", "Cleo"],
+      ...Array.from({ length: 20 }, (_, k) => `Person ${String(k)}`),
+    );
+    const id = await boardOf(ada, { [ben]: "Moderate" });
+    const adas = await server.comes(id, ada);
+    const bens = await server.comes(id, ben);
+    for (const one of [ben, cleo]) await server.own(one);
+    adas.page.draw([HOME]);
+    await agreed(adas, bens);
+    const board = boards().at(id);
+    const theirs = await Promise.all(
+      twenty.map(async (one) => server.open(await boardOf(one), one)),
+    );
+    await Promise.all(theirs.map(waits));
+    const stores = vi.spyOn(testDb.board, "updateMany");
+    for (let k = 0; k < 40; k += 1) {
+      adas.page.draw([inHome(`Box ${String(k)}`)]);
+      await pause(25);
+    }
+    await agreed(adas, bens);
+    expect(theirs.filter(({ page }) => page.isWaiting)).toHaveLength(20);
+    // The whole board has come once to each, and it's stored as seldom as without them
+    expect([adas, bens].map(({ page }) => [page.comes, page.said])).toEqual([
+      [1, []],
+      [1, []],
+    ]);
+    expect(stores.mock.calls.length).toBeLessThan(4);
+    expect(boards().at(id)).toBe(board);
+  });
+});

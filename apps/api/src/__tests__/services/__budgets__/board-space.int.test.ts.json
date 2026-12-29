@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "budgets": {
+    "a page that hears that there's no room": {
+      "statements": 2,
+      "bytes": 210,
+      "calls": [
+        {
+          "call": "boardService.enter",
+          "statements": 1,
+          "bytes": 210,
+          "outcome": "CONFLICT"
+        }
+      ]
+    }
+  }
+}

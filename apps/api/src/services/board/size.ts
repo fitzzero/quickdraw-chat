@@ -60,7 +60,7 @@ const WRITTEN = 2.5;
 /** The server writes a name with each remark. */
 const A_NAME = 150;
 /** What each of these takes in memory, together with what its stroke keeps. */
-const [A_BOX, A_CHANGE, A_REMARK, A_PLACE, A_LETTER] = [450, 700, 600, 300, 2.4];
+const [A_BOX, A_CHANGE, A_REMARK, A_PLACE, A_LETTER] = [450, 900, 600, 300, 2.4];
 
 /** How many boxes an address leads through. The top level is none. */
 const levelsIn = (address: string): number => (address === "" ? 0 : address.split(".").length);

@@ -1,6 +1,7 @@
 // One board, as the page around it sees it: its title, and whether it's there
 // at all. It knows no page, as live.ts, so a test runs it against the real
 // server. What is drawn goes past here, straight from the wire to quickdraw-ui.
+import type { EntityOf } from "@fitzzero/quickdraw-core";
 import {
   type QuickdrawConnection,
   callData,
@@ -15,6 +16,8 @@ import { sessionOf } from "../session";
 /** What the page has to say right now. */
 export type Seen =
   | { readonly is: "connecting" | "signed out" | "failed" }
+  /** The server has no room for one more open board. This goes on by itself once somebody closes one. */
+  | { readonly is: "waiting" }
   /** Another person has signed in since. What is on this page was the first one's. */
   | { readonly is: "somebody else" }
   /** There's no such board, or this person may not see it, or not any more. */
@@ -27,6 +30,8 @@ export type Seen =
       readonly canDraw: boolean;
       /** Whether this person may let others in. */
       readonly canShare: boolean;
+      /** The server has no room for more, so what somebody draws stays on this page for now. */
+      readonly isWaiting?: true;
     };
 
 export interface OneBoard {
@@ -35,6 +40,13 @@ export interface OneBoard {
   readonly rename: (title: string) => Promise<void>;
   readonly close: () => void;
 }
+
+/** Whether somebody may let others in: it's their board, or they have that right on it. */
+const mayShare = (
+  userId: string,
+  board: Partial<Pick<EntityOf<typeof boardContract>, "ownerId" | "acl">> | null | undefined,
+): boolean =>
+  board?.ownerId === userId || board?.acl?.find((one) => one.userId === userId)?.level === "Admin";
 
 /** Comes to a board as soon as the connection opens. `show` hears what the page has to say, now and whenever it changes. */
 export function openOne(
@@ -45,6 +57,7 @@ export function openOne(
   const store = liveStoreOf(connection);
   let who: string | undefined;
   let isRefused = false;
+  let isWaiting = false;
   /** Undefined until the whole board has come for the first time. A break after that is the board's to tell. */
   let canDraw: boolean | undefined;
   const update = (): void => {
@@ -63,6 +76,10 @@ export function openOne(
       // connection keeps its order, so that has arrived once the server answers something else
       else call("get", "query", { id }).then(refuse, refuse);
     },
+    onWaits: (waits) => {
+      isWaiting = waits;
+      update();
+    },
   });
   const row = holdEntity(store, { contract: boardContract, id }, update);
   const { name: service } = boardContract;
@@ -77,12 +94,11 @@ export function openOne(
     const { data, isLoading, isRemoved } = row.current();
     if (isRemoved) return { is: "deleted" };
     if (isRefused) return { is: "not here" };
-    if (canDraw === undefined || isLoading) return { is: "connecting" };
-    const { userId } = session;
-    const mine = data?.acl?.find((one) => one.userId === userId);
-    const canShare = data?.ownerId === userId || mine?.level === "Admin";
+    if (canDraw === undefined || isLoading) return { is: isWaiting ? "waiting" : "connecting" };
+    const canShare = mayShare(session.userId, data);
     // Without its title, a board is still a board
-    return { is: "there", title: data?.title ?? "Board", canDraw, canShare };
+    const there = { is: "there", title: data?.title ?? "Board", canDraw, canShare } as const;
+    return isWaiting ? { ...there, isWaiting } : there;
   }
 
   const ends = [

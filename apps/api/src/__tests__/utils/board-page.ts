@@ -22,6 +22,10 @@ export class BoardPage {
   public canDraw = false;
   /** Why it isn't at the board, if the server didn't let it in or sent it away. */
   public refused: QuickdrawError | undefined;
+  /** The server has no room for its board, or for what was drawn here. */
+  public isWaiting = false;
+  /** How often the whole board has come. */
+  public comes = 0;
   public readonly wire: BoardWire;
   private readonly connection: QuickdrawConnection;
   /** The next stroke of somebody else gets lost on its way. */
@@ -49,6 +53,11 @@ export class BoardPage {
       onRefused: (why) => {
         this.refused = why;
       },
+      onWaits: (isWaiting) => {
+        this.isWaiting = isWaiting;
+      },
+      // A real page takes seconds
+      waits: [50, 100],
     });
     this.follow();
     this.wire.hands((hand) => this.hands.set(hand.page, hand));
@@ -59,9 +68,12 @@ export class BoardPage {
     this.connection.open();
   }
 
+  /** Closes the page, as whoever closes a tab: it says so, and a moment later its line is gone. */
   public close(): void {
     this.wire.close();
-    this.connection.close();
+    setTimeout(() => {
+      this.connection.close();
+    }, 50);
   }
 
   /** Its connection, for a test that goes past the page. */
@@ -112,6 +124,7 @@ export class BoardPage {
 
   private hear(item: Start | Stroke): void {
     if ("text" in item) {
+      this.comes += 1;
       const why = this.copy.open(item);
       if (why !== undefined) this.said.push(why);
       this.isOpen = true;
