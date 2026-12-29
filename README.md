@@ -107,7 +107,7 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/), [Bun](https:
 http://localhost:3000, the API at http://localhost:4000, and PostgreSQL at port 5432.
 
 ```bash
-git clone https://github.com/fitzzero/quickdraw-chat && cd quickdraw-chat
+git clone https://github.com/fitzzero/quickdraw-chat quickdraw-chat && cd quickdraw-chat
 
 # PostgreSQL. To use one of your own, put its address into .env.local instead:
 # DATABASE_URL=postgresql://user:password@localhost:5432/quickdraw_chat

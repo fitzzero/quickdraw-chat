@@ -178,11 +178,15 @@ FILES=$(git ls-files | grep -vE '^packages/db/prisma/migrations/|^docs/template-
 FILES=$(echo "$FILES" | while read -r f; do if [ -f "$f" ] && [ ! -L "$f" ]; then echo "$f"; fi; done)
 
 # ── 1. App identity ──────────────────────────────────────────────────
+# The app's own repository can have the template's name in it, as a fork on
+# GitHub does: its address is out of the way until the names are changed
 echo "$FILES" | xargs "${SED_I[@]}" \
-  -e "s|${TEMPLATE_REPO}|${REPO}|g" \
+  -e "s|${TEMPLATE_REPO}|@@REPOSITORY@@|g" \
+  -e "s|${REPO}|@@REPOSITORY@@|g" \
   -e "s/${TEMPLATE//-/_}/${DB_NAME}/g" \
   -e "s/${TEMPLATE}/${NAME}/g" \
-  -e "s/$(display "$TEMPLATE")/${DISPLAY}/g"
+  -e "s/$(display "$TEMPLATE")/${DISPLAY}/g" \
+  -e "s|@@REPOSITORY@@|${REPO}|g"
 
 # ── 1b. Display brand ─────────────────────────────────────────────────
 # The web app brands itself "Quickdraw" front-facing (landing, metadata,
