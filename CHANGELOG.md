@@ -1,5 +1,27 @@
 # Changelog
 
+## What people write on a board is only something to read, and a full board can get smaller again (2026-12-29)
+
+No migration. A fork with boards takes over `apps/api/src/services/board`, `apps/api/src/board-tools.ts`,
+`packages/shared/src` (`names.ts`, `index.ts` and `contracts/user.ts`). One without them takes only the last three.
+`DEPLOYMENT.md` says what to know before boards are there for everybody.
+
+### Changed
+
+- **A name takes one line.** In `updateUser`, a space takes the place of a line break or a tab, and other signs that
+  nobody sees leave nothing behind. A name in any language stays as it is, with its accents and emoji. A board
+  does the same with names that came from Google, Discord or GitHub, and cuts them after 60 letters.
+- **An agent hears what a board is for, and whose words it reads.** Each tool and each answer says that a
+  board is about the drawing. Names have a mark that only the server writes: `@"Ada" tells you in "Menu"`.
+  An agent also hears who its own person is, and who may only look. It draws for whoever may draw, and
+  answers the others in words. Signs that nobody sees are written out for it, such as `\u200b`. Whoever reads
+  these answers with a program of their own has to know the new form.
+- **A full board can get smaller again.** Only the drawing and what stands beside it count, and a stroke that
+  makes that smaller is taken. A remark at a box that is gone still counts. When very much was just renamed or
+  moved, renaming and moving wait for a while.
+- **A stroke that a page sends again after a restart is drawn once,** also when others have drawn up to 400
+  strokes meanwhile.
+
 ## The browser tests are only red for a reason, and leave no server behind (2026-12-29)
 
 No migration. A fork takes over `apps/browser-tests`, the script `test:browser` in the root's

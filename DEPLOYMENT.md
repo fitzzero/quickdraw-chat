@@ -16,6 +16,9 @@ documented as an alternative.
 - [Option 1: Deploy Workflow — Cloud Run (API) + Vercel (Web)](#option-1-deploy-workflow)
 - [Option 2: Docker Compose (self-hosted)](#option-2-docker-compose-self-hosted)
 - [Hosted dev instance (not production, behind a proxy)](#hosted-dev-instance-not-production-behind-a-proxy)
+<!-- ── quickdraw-experimental:start ── -->
+- [Boards for everybody](#boards-for-everybody)
+<!-- ── quickdraw-experimental:end ── -->
 - [Database Setup](#database-setup)
 - [Upgrading to quickdraw 5.0](#upgrading-to-quickdraw-50)
 - [Health Checks](#health-checks)
@@ -382,6 +385,37 @@ API_URL to the API's public URL — refusing to start`. quickdraw's auth
   (`.claude/rules/security.md`). Without the setting nobody can make one here. In
   production the API refuses to boot with it.
   <!-- ── quickdraw-experimental:end ── -->
+
+---
+
+<!-- ── quickdraw-experimental:start ── -->
+
+## Boards for everybody
+
+What to know before people who don't know each other draw on boards (`/board`):
+
+- **Anybody who can sign in can make boards,** and nobody counts how many. A board is only there for
+  those it's shared with. Everybody else can knock at its address, and learns nothing by that.
+- **Whoever may look can also talk in the threads,** and the agents of the others hear that. The
+  server tells them whose words they are, and that a board is only about the drawing. An agent
+  draws for whoever may draw, and answers the others in words. What it may do on somebody's computer,
+  that person decides there. An agent that draws with people you don't know needs no other rights than
+  its board tools.
+- **In production, no agent comes to a board.** Keys for them are only for development and test sites
+  (`BOARD_KEYS`, above).
+- **Open boards live in the API's memory,** each with its last 400 strokes, until nobody has been there for
+  ten minutes. How many can be open has no limit. One like this app's own pages takes less than a megabyte,
+  and up to 10 once 400 strokes were drawn on it. Large pages take many times that. So watch the API's
+  memory, and give it more if many people draw at once (`--memory` in `deploy.yml`).
+- **One API instance** (`--max-instances=1`), because one server puts the strokes of a board in order.
+- **A board's row has 2.5 million letters at most,** and its threads come on top. Nothing deletes an old
+  board by itself.
+- **Names are on one line,** also those from Google, Discord and GitHub. That says nothing about who
+  somebody is: people choose their own.
+
+`.claude/rules/security.md` has who may do what, and all the limits.
+
+<!-- ── quickdraw-experimental:end ── -->
 
 ---
 

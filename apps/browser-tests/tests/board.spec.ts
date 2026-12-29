@@ -130,7 +130,9 @@ test.describe("one board", () => {
     await drawPage(one, "Home");
     await hasInTheMiddle(other, "Home");
     const agent = api.agentOf(demo.adminId);
-    expect(await agent("board_wait", { board })).toContain("Here: Demo Admin, Demo User");
+    expect(await agent("board_wait", { board })).toContain(
+      'Here: your person @"Demo Admin", @"Demo User"',
+    );
     await agent("board_change", { board, lines: "add Home.List: rest" });
     await hasInTheMiddle(one, "List");
     await hasInTheMiddle(other, "List");

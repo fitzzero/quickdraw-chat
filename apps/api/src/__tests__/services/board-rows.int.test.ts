@@ -144,9 +144,9 @@ describe("where pages stand", () => {
     );
     expect(await claude.reads()).toContain(
       [
-        "Here: Ben",
+        'Here: @"Ben"',
         "Remarks:",
-        '  Ada\'s agent: "Everybody starts here"',
+        '  @"Ada\'s agent": "Everybody starts here"',
         "The pages lie in rows:",
         ...rows.map((row) => `  ${row}`),
         "",
@@ -213,7 +213,7 @@ describe("where pages stand", () => {
     await draws([{ ...PAGE, place: "first" }], { places: { Help: [0, 5_000] } });
     const says = await claude.draws('line up "1 Buy": Home, Cart', "set Pay: below Cart");
     expect(says).toContain('lined up "1 Buy": Home, Cart\n  Pay is now below Cart\n');
-    expect(says).toContain("Ben: Cart is now called Basket");
+    expect(says).toContain('@"Ben": Cart is now called Basket');
     const page = await bens();
     expect(rowsAt(page)).toContain('"1 Buy": Home, Basket');
     expect(page.copy.places.get("Pay")?.[0]).toBe(page.copy.places.get("Basket")?.[0]);
@@ -274,7 +274,7 @@ describe("where pages stand", () => {
     expect(await claude.reads()).toContain(
       [
         "Remarks:",
-        '  Ada\'s agent at Danger zone: "Never works"',
+        '  @"Ada\'s agent" at Danger zone: "Never works"',
         "The pages lie in rows:",
         '  "1 Looking around": Home, Cart',
         '  "2 Buying": Pay',
@@ -288,7 +288,7 @@ describe("where pages stand", () => {
     const { bens, draws, claude } = await shop();
     await claude.draws(...screens("Home", "Cart"), 'line up "1 Start": Home, Cart');
     expect(await claude.reads()).toMatch(
-      /^.+\nHere: Ben\nRemarks:\n {2}Ada's agent: "1 Start"\n\n/u,
+      /^.+\nHere: @"Ben"\nRemarks:\n {2}@"Ada's agent": "1 Start"\n\n/u,
     );
     // where something lies is no news, neither a page nor a sentence
     const { notes, places } = (await bens()).copy;
@@ -320,7 +320,7 @@ describe("taking back", () => {
         "Taken back:",
         '  "1 Shop" is gone',
         "Since you looked last:",
-        "  Ben: new Help: screen, 390 x 844, at the top level, after Cart",
+        '  @"Ben": new Help: screen, 390 x 844, at the top level, after Cart',
       ].join("\n"),
     );
     // they lie where everybody saw them before that. The row had room for the words on the arrow
@@ -369,7 +369,7 @@ describe("taking back", () => {
     const page = await bens();
     page.wire.hand({ box: "Home", does: "types" });
     await vi.waitFor(async () => {
-      expect(await claude.reads()).toContain("Ben has selected Home");
+      expect(await claude.reads()).toContain('@"Ben" has selected Home');
     }, 3_000);
     const says = "Nothing was taken back.\nNot taken back, because of what others have done since:";
     for (let k = 1; k <= 2; k++) {

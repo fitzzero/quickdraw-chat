@@ -42,6 +42,9 @@ import { withoutTable } from "../utils/table-away.js";
 vi.setConfig({ testTimeout: 20_000 });
 
 const HOME: Change = { do: "add", box: { name: "Home", kind: "screen", wide: 390, high: 844 } };
+const FULL = "This board is full. Take something away first, or begin a new one.";
+/** As much as a remark can have. */
+const LONG = "a".repeat(10_000);
 const inHome = (name: string): Change => ({ do: "add", into: "Home", box: { name } });
 
 let app: ApiTestApp;
@@ -387,6 +390,74 @@ describe("nothing that was drawn gets lost", () => {
     expect(pageA.page.said).toEqual([]);
   });
 
+  it("nor is it there twice after a restart, however much others have drawn meanwhile", async () => {
+    const { id, ada, ben } = await shop();
+    const first: Sent = { id: "first", page: "ada's", at: 0, changes: [HOME] };
+    const { call } = await app.connect(user(ada));
+    await call.boardService.enter({ id, page: "ada's" });
+    expect(await call.boardService.stroke({ id, sent: first })).toEqual({ n: 1, wrong: [] });
+    // The answer got lost, and others go on
+    const bens = await atBoard(id, ben, "ben's");
+    for (let wide = 1; wide <= 60; wide += 1) {
+      await bens({ do: "set", box: "Home", facts: { wide } });
+    }
+    await app.close();
+    await start();
+    const again = await app.connect(user(ada));
+    await again.call.boardService.enter({ id, page: "ada's" });
+    const answer = await again.call.boardService.stroke({ id, sent: first });
+    expect(answer).toEqual({ n: 1, wrong: [] });
+    expect(await seedOf(id, ada)).toMatchObject({ n: 61, text: "Home: screen, 60 x 844\n" });
+  });
+
+  it("nor when a page is behind on a full board, and the server starts again", async () => {
+    const { id, ada, ben } = await shop();
+    const notes = Array.from({ length: 200 }, (_, k) => ({ id: `n${String(k)}`, says: LONG }));
+    const beside = JSON.stringify({ beside: { notes } });
+    await testPrisma.board.update({ where: { id }, data: { beside, drawing: "Home\n", n: 1 } });
+    const adas = await atBoard(id, ada, "ada's");
+    expect(await adas({ do: "rename", box: "Home", name: "Shop" })).toEqual({ n: 2, wrong: [] });
+    await app.close();
+    await start();
+    // Ben's page hasn't heard yet what the box is called now
+    const { call } = await app.connect(user(ben));
+    await call.boardService.enter({ id, page: "ben's" });
+    const changes: Change[] = [{ do: "remove", box: "Home" }];
+    const sent: Sent = { id: "s", page: "ben's", at: 1, changes };
+    expect(await call.boardService.stroke({ id, sent })).toEqual({ n: 3, wrong: [] });
+  });
+
+  it("nor when a page has no line, while a large page gets new names on a nearly full board", async () => {
+    const { id, ada, ben } = await shop();
+    const notes = Array.from({ length: 190 }, (_, k) => ({ id: `n${String(k)}`, says: LONG }));
+    const boxes = Array.from({ length: 1_000 }, (_, k) => `  Box ${String(k)}`);
+    const drawing = ["Home 0: screen", ...boxes, ""].join("\n");
+    const beside = JSON.stringify({ beside: { notes } });
+    await testPrisma.board.update({ where: { id }, data: { beside, drawing, n: 1 } });
+    const { page, line } = await open(id, ada, "ada's");
+    await agreed({ page, line });
+    const bens = await atBoard(id, ben, "ben's");
+
+    // nothing answers there
+    line.lead("http://127.0.0.1:1");
+    line.cut();
+    await vi.waitFor(() => {
+      expect(page.isDone).toBe(false);
+    });
+    page.draw([{ do: "add", box: { name: "Mine", kind: "screen" } }]);
+    for (let k = 0; k < 10; k += 1) {
+      const [box, name] = [`Home ${String(k)}`, `Home ${String(k + 1)}`];
+      expect(await bens({ do: "rename", box, name })).toEqual({ n: k + 2, wrong: [] });
+    }
+    line.lead(app.url);
+    await vi.waitFor(async () => {
+      const { text } = await seedOf(id, ben);
+      expect(text).toMatch(/^Home 10: screen\n/u);
+      expect(text).toMatch(/^Mine: screen$/mu);
+    }, 8_000);
+    expect(page.said).toEqual([]);
+  });
+
   it("because it's stored after a moment of rest, and also when nobody rests", async () => {
     await app.close();
     await start({ boards: { rest: 150, latest: 400 } });
@@ -702,7 +773,98 @@ describe("an open board", () => {
     const other = await owner.create({ title: "Remarks" });
     await testPrisma.board.update({ where: { id: other.id }, data: { beside } });
     const drawThere = await atBoard(other.id, ada, "ada's");
-    expect(await drawThere(HOME)).toEqual({ wrong: ["This board is full. Begin a new one."] });
+    expect(await drawThere(HOME)).toEqual({ wrong: [FULL] });
+  });
+
+  it("can always be emptied, also when it's full", async () => {
+    const { id, ada } = await shop();
+    const notes = Array.from({ length: 200 }, (_, k) => ({ id: `n${String(k)}`, says: LONG }));
+    const beside = JSON.stringify({ beside: { notes } });
+    await testPrisma.board.update({ where: { id }, data: { beside, drawing: "Home\n", n: 1 } });
+    const { call } = await app.connect(user(ada));
+    await call.boardService.enter({ id, page: "p" });
+    const draw = (name: string, more: Partial<Sent>) => {
+      const sent: Sent = { id: name, page: "p", at: 1, changes: [], ...more };
+      return call.boardService.stroke({ id, sent });
+    };
+    const says = (which: number, text: string | null) => ({
+      beside: { notes: [{ id: `n${String(which)}`, says: text }] },
+    });
+    expect(await draw("a", { changes: [inHome("Menu")] })).toEqual({ wrong: [FULL] });
+    expect(await draw("b", says(200, "One more"))).toEqual({ wrong: [FULL] });
+    // It's still too large after each of these, but smaller than before
+    expect(await draw("c", says(0, "short"))).toEqual({ n: 2, wrong: [] });
+    expect(await draw("d", { changes: [{ do: "remove", box: "Home" }] })).toEqual({
+      ...{ n: 3, wrong: [] },
+    });
+    // a stroke that arrives twice is answered twice
+    expect(await draw("c", says(0, "short"))).toEqual({ n: 2, wrong: [] });
+    expect(await draw("e", says(1, null))).toEqual({ n: 4, wrong: [] });
+    expect(await draw("f", says(2, null))).toEqual({ n: 5, wrong: [] });
+    expect(await draw("g", { changes: [HOME] })).toEqual({ n: 6, wrong: [] });
+  });
+
+  it("is tried first on a large board, when a new name would stand in many remarks", async () => {
+    const { id, ada } = await shop();
+    const names = "A B C D E F G H I J".split(" ");
+    const on = names.join(".");
+    const notes = Array.from({ length: 2_500 }, (_, k) => ({ id: String(k), says: "x", on }));
+    const drawing = names.map((name, k) => `${"  ".repeat(k)}${name}\n`).join("");
+    const beside = JSON.stringify({ beside: { notes } });
+    await testPrisma.board.update({ where: { id }, data: { beside, drawing, n: 1 } });
+    const draw = await atBoard(id, ada, "ada's");
+    /** New names for all ten boxes, the innermost one first. */
+    const renames = (letters: number): Change[] =>
+      names
+        .map((name, k): Change => {
+          const box = names.slice(0, k + 1).join(".");
+          return { do: "rename", box, name: name.repeat(letters) };
+        })
+        .reverse();
+    // With 120 letters each, the remarks alone would have three million
+    expect(await draw(...renames(120))).toEqual({ wrong: [FULL] });
+    expect(await draw(...renames(20))).toEqual({ n: 2, wrong: [] });
+  });
+
+  it("isn't full because of what its last strokes have moved", async () => {
+    const { id, ada } = await shop();
+    const deep = Array.from({ length: 12 }, (_, k) => `${"  ".repeat(k + 1)}${"n".repeat(60)}`);
+    const boxes = Array.from({ length: 400 }, (_, k) => `${"  ".repeat(13)}Box ${String(k)}`);
+    const drawing = ["Home 0: screen", ...deep, ...boxes, ""].join("\n");
+    await testPrisma.board.update({ where: { id }, data: { drawing, n: 1 } });
+    const draw = await atBoard(id, ada, "ada's");
+    // Each of these says of 400 boxes where they were and where they are: 650,000 letters
+    for (let k = 0; k < 12; k += 1) {
+      const [box, name] = [`Home ${String(k)}`, `Home ${String(k + 1)}`];
+      expect(await draw({ do: "rename", box, name })).toEqual({ n: k + 2, wrong: [] });
+    }
+    await vi.waitFor(async () => {
+      expect((await rowOf(id)).n).toBe(13);
+    }, 8_000);
+    const row = await rowOf(id);
+    expect(row.drawing.length + row.beside.length).toBeLessThan(2_001_000);
+    const stored = await readBoard(testDb, id);
+    expect(stored?.moved?.at(-1)?.n).toBe(13);
+    expect(stored?.since).toBeGreaterThan(5);
+    expect(await draw({ do: "remove", box: "Home 12" })).toEqual({ n: 14, wrong: [] });
+  });
+
+  it("only waits with moving more when a lot was just moved, and draws on", async () => {
+    const { id, ada } = await shop();
+    const deep = Array.from({ length: 12 }, (_, k) => `${"  ".repeat(k + 1)}${"n".repeat(60)}`);
+    const boxes = Array.from({ length: 1_800 }, (_, k) => `${"  ".repeat(13)}Box ${String(k)}`);
+    const drawing = ["Home 0: screen", ...deep, ...boxes, ""].join("\n");
+    await testPrisma.board.update({ where: { id }, data: { drawing, n: 1 } });
+    const draw = await atBoard(id, ada, "ada's");
+    const rename = (k: number) =>
+      draw({ do: "rename", box: `Home ${String(k)}`, name: `Home ${String(k + 1)}` });
+    let k = 0;
+    while ((await rename(k)).wrong.length === 0) k += 1;
+    // 3 million letters each
+    expect(k).toBe(4);
+    expect(await rename(k)).toEqual({ wrong: [expect.stringMatching(/^So much has just been/u)] });
+    expect(await draw({ do: "add", box: { name: "Shop" } })).toEqual({ n: 6, wrong: [] });
+    expect(await draw({ do: "remove", box: "Home 4" })).toEqual({ n: 7, wrong: [] });
   });
 
   it("is let go when nobody has been there for a while, and read again", async () => {
@@ -972,9 +1134,11 @@ describe("who may do what on a board", () => {
     });
 
     await owner.unshare({ id, userId: ben });
-    // three streams end for Ben, and for the others he is gone, with what he held
+    // The streams end for Ben, and for the others he is gone, with what he held. His page
+    // lets go of the other streams by itself once it has heard that one of them has ended
     await vi.waitFor(() => {
-      expect(app.frames({ event: "qd:revoked", socketId })).toHaveLength(3);
+      expect(app.frames({ event: "qd:revoked", socketId })).not.toHaveLength(0);
+      expect(pageB.page.refused?.code).toBe("FORBIDDEN");
       expect(pageA.page.hands.get("ben's")?.does).toBeUndefined();
     });
     const before = heardBy(socketId);
@@ -982,9 +1146,7 @@ describe("who may do what on a board", () => {
     pageA.page.wire.hand({ at: [5, 5], does: "looks" });
     expect(await agreed(pageA)).toBe("Home: screen, 390 x 844");
     expect(pageA.page.said).toEqual([]);
-    // His page knows, and shows him no board
-    expect(pageB.page.refused?.code).toBe("FORBIDDEN");
-    // One that goes on all the same hears nothing of it, and nobody hears him
+    // A page that goes on all the same hears nothing of it, and nobody hears him
     const sent: Sent = { id: "s", page: "ben's", at: 1, changes: [inHome("Mine")] };
     socket.emit("qd:ch", ["boardService", "hand", { id, page: "ben's", hand: { at: [9, 9] } }]);
     const frame = { id: 1, s: "boardService", m: "stroke", i: { id, sent } };
