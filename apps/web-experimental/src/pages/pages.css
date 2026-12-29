@@ -19,6 +19,11 @@ body {
   height: 100%;
 }
 
+/* A slow browser can paint it before the HTML knows which look is on. Nothing glides there from then on */
+#page > [data-in] * {
+  transition: none !important;
+}
+
 #page > p {
   margin: 0;
   padding: 24px;

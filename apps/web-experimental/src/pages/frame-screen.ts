@@ -5,6 +5,7 @@ import { signOut } from "@fitzzero/quickdraw-core/client/core";
 import { API, HOME, SIGN_IN_AT, reload, toStandard } from "../app";
 import { EACH_LOOK, LOOKS, type LookName } from "../looks/names";
 import { APP, CODE, LOGO, whyOf } from "../standard";
+import type { Service } from "./admin";
 import { type Around, type Chat, type Frame, LATEST } from "./frame";
 import type Drawing from "./frame-drawing";
 
@@ -27,7 +28,11 @@ const MENU: readonly Entry[] = [
 const ABOUT_ME: readonly Entry[] = [
   { id: "/profile", name: "Profile" },
   { id: "/account", name: "Account" },
+  { id: "/admin", name: "Admin" },
 ];
+/** Whether somebody is on this page, or on one below it. */
+const isAt = (id: string, path: string): boolean =>
+  id === path || (id !== "/" && path.startsWith(`${id}/`));
 /** A link to a page, and whether somebody is on it. */
 export const leads = (path: string, { path: at }: Around) => ({ to: path, on: at === path });
 
@@ -108,6 +113,26 @@ function latest(around: Around, frame: Frame) {
   };
 }
 
+const ServiceLink = ({ id, name }: Service, path: string): Part<"Service"> => ({
+  to: `/admin/${id}`,
+  says: name,
+  on: path === `/admin/${id}`,
+});
+const GrayService = (_: number): Part<"Gray service"> => ({});
+/** The services stand in the menu, unless somebody has none, or isn't signed in. */
+const hasServices = ({ path, who, services }: Around): boolean =>
+  isAt("/admin", path) && who !== "nobody" && services.all?.length !== 0;
+/** What stands there in the place of the pages. */
+function servicesIn({ path, who, services: { all, error } }: Around) {
+  const isLoading = all === undefined && error === undefined && who !== "too old";
+  return {
+    Services: isLoading ? "loading" : null,
+    Service: each(all, ServiceLink, path),
+    "Gray service": each([1, 2, 3], GrayService),
+    "Back to App": HOME,
+  } as const;
+}
+
 /** What the lower end shows. */
 function whoIs({ who, isSlow }: Around) {
   if (typeof who !== "string") return "signed in";
@@ -147,9 +172,12 @@ const isNarrow = (around: Around): boolean => around.isPhone || barIs(around) ==
 const hasLooks = ({ path }: Around): boolean => path === "/";
 
 const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
-  is: around.isPhone && !hasLooks(around) ? "with the looks" : null,
+  is: [
+    hasServices(around) ? "with the services" : "with the pages",
+    ...(around.isPhone && !hasLooks(around) ? ["with the looks" as const] : []),
+  ],
   Logo: LOGO,
-  App: APP,
+  App: hasServices(around) ? "Admin" : APP,
   "Some looks": each(LOOK_ROWS, SomeLooks, choiceIn(around, frame)),
   Home: leads("/", around),
   ...latest(around, frame),
@@ -161,6 +189,7 @@ const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
   Boards: "/board",
   Lab: "/lab",
   Code: CODE,
+  ...servicesIn(around),
   ...user(around, frame),
 });
 
@@ -178,9 +207,7 @@ function bar(
 ): Omit<Part<"Frame.Page.Header">, "is" | "Look" | "Its name" | "Standard" | "Code"> {
   const { path, isPhone } = around;
   const chat = chatIn(around);
-  const at = [...MENU, ...ABOUT_ME].find(
-    ({ id }) => id === path || (id !== "/" && path.startsWith(`${id}/`)),
-  );
+  const at = [...MENU, ...ABOUT_ME].find(({ id }) => isAt(id, path));
   // A phone has room for one of both, and its menu leads to the pages, too
   const page = isPhone && chat !== undefined ? undefined : at;
   return {

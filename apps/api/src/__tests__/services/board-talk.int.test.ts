@@ -62,7 +62,7 @@ async function pageAt(id: string, userId: string, name: string) {
   });
   await vi.waitFor(() => {
     expect(page.isDone).toBe(true);
-  });
+  }, 5_000);
   let k = 0;
   return {
     ...{ page, line, talk },

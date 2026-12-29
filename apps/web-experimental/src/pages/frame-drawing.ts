@@ -21,7 +21,7 @@ export const frame = {
         Logo: picture.wide(32).high(32),
         App: text("quickdraw").example.rest,
       }),
-      Menu: column.rest.scrolls({
+      Menu: column.rest.scrolls.onlyIn("with the pages")({
         Home: link("Home"),
         Chats: column.onlyIn("with chats")({
           Head: row({
@@ -55,6 +55,16 @@ export const frame = {
         // Where the bar has no room for it
         Code: link("GitHub").onlyIn("with the code"),
       }),
+      // In the place of the pages, for whoever looks after the app
+      "Admin menu": column.rest.onlyIn("with the services")({
+        Services: column.rest.scrolls({
+          Service: link("Chats").example.many,
+          "Gray service": row.many.high(44).onlyIn("loading")({
+            "Gray word": box.wide(140).high(20).at("left middle"),
+          }),
+        }),
+        "Below them": column({ "Back to App": link("Back to App") }),
+      }),
       // On a phone, the bar has no room for their button
       Looks: column.onlyIn("with the looks")({
         "Some looks": row.many({ "One look": button("Bones").example.many }),
@@ -72,7 +82,8 @@ export const frame = {
         "signed out": { "Sign In": link("Sign In") },
         // As high as the row with a name, so nothing blinks from one to the other
         connecting: { "Gray me": box.high(54) },
-        slow: { Slow: text("Warming up the server… (demo budget ☕)") },
+        // And this as well, or whatever stands right above it would move
+        slow: { Slow: text("Warming up the server… (demo budget ☕)").high(54) },
         "too old": {
           Old: text("There's a new version of this page."),
           "Load again": button("Load again"),

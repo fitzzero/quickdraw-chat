@@ -242,6 +242,11 @@ const FRAME: Boxes<typeof Frame> = {
   "Frame.Sidebar.Menu.Chats.Latest": { pad: [0, 12], gap: 2 },
   "Frame.Sidebar.Menu.Chats.Latest.Gray chat.Gray line": gray,
   "Frame.Sidebar.Menu.Chats.Latest.Failed.Again": { job: "still" },
+  "Frame.Sidebar.Admin menu.Services": { pad: LIGHT, gap: 2 },
+  "Frame.Sidebar.Admin menu.Services.Gray service": { pad: [0, 12] },
+  "Frame.Sidebar.Admin menu.Services.Gray service.Gray word": gray,
+  // Its words begin below those of the services
+  "Frame.Sidebar.Admin menu.Below them": { pad: [0, LIGHT] },
   "Frame.Sidebar.Looks": { pad: [0, 12] },
   "Frame.Sidebar.Looks.Some looks": { pad: 0, gap: 0 },
   "Frame.Sidebar.Looks.Some looks.One look": { pad: [8, 12], pill: 22, job: "look" },
