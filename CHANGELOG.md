@@ -1,5 +1,51 @@
 # Changelog
 
+## The next quickdraw-ui, and a deploy never harms a board (2026-12-29)
+
+No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental`, `apps/browser-tests`, `apps/api/src/services/board` with its tests in
+`apps/api/src/__tests__`, `packages/shared/src/board-wire.ts`, `packages/shared/src/contracts/board.ts`,
+and the commit of quickdraw-ui in all three `package.json`.
+
+**Do you have boards on a server already? Then stop it before the first one with this version starts, and
+keep a copy of the boards.** An older server takes out every box that has an arrow or curly quotes in its
+name. `DEPLOYMENT.md` has the steps ("A deploy while people draw").
+
+### Added
+
+- **A board that a newer version has drawn stays as it is.** During a deploy, two versions of the app can have
+  the same board open. When the newer one has drawn something that the older one can't read, the older one
+  never writes that board again, and takes nothing for it. Until now it would have stored the board without
+  what it can't read. Its pages say that a newer version has drawn the board. They keep what they haven't
+  sent, and the newer server gives them all of it. An agent is told to call again in a minute.
+- **What nobody can read of a stored board stays with it,** for example after somebody has changed its row by
+  hand, and the log says which line it is.
+- **`DEPLOYMENT.md` says what happens to boards during a deploy,** and what to do once before this version.
+- **`bun run --cwd apps/web-experimental ui:update` takes a commit or a tag as well,** and runs the tests about
+  boards. Until now it took the newest one, whatever stood behind it.
+
+### Changed
+
+- **quickdraw-ui is at 0.3.0 (2026.12.3).** Some of its names are others now, and what the app borrows from the
+  inside of a board comes from `/unstable`. If you have written code with it, begin with "What to change in
+  your app" in [its changelog](https://github.com/fitzzero/quickdraw-ui/blob/main/CHANGELOG.md). It also has
+  what is new and what this app doesn't use yet, such as charts, scenes in space, and a walk through a drawing.
+- **quickdraw-ui says how large a board gets, and how long a stroke may take.** The app has no limits of its own
+  for that any more. The 500,000 letters of a board count its remarks as well now, which had 2 million. One
+  that has more already stays as it is, and only gets no larger.
+- **An open board takes about 2 MB of the server's memory,** and a full one 10 to 30. That was up to 10 MB, and
+  many times that for large pages.
+- **Each page loads about 10 KB more** (packed), and a board 23 KB more.
+
+### Fixed
+
+- **A name comes back as it was written,** also with an arrow or curly quotes in it, such as "Checkout → Paid".
+  After a restart of the server, such a box was gone.
+- **One undo brings back a whole page,** also one with 2,000 boxes and as many arrows. The server refused that.
+- **A stroke that is too long doesn't cut the connection any more.** The page sent it again each time that it was
+  back, and nothing else went out. Now it says that this is too much in one go.
+- **A page goes on when somebody else types in a box that its stroke touches.** It could wait for good.
+
 ## Five looks for the whole app (2026-12-29)
 
 No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over

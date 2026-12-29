@@ -169,7 +169,9 @@ the time when it was an experiment.
   come from `components/landing/` (`home-words.ts`).
 - **What quickdraw-ui can't do yet** is marked with `quickdraw-ui, to go with a later version`,
   beside the smallest thing that does it here. A new pin takes both away. Right now: cards are cut
-  into rows (`inRows` in `home-screen.ts`), as many as have room (`across`).
+  into rows (`inRows` in `home-screen.ts`), as many as have room (`across`). A long title in the bar
+  goes on in the next line. And after a newer server's board, a page hears of its line once more
+  (`wasNewer` in `board-wire.ts`), or its tools would only come back with the next press.
   <!-- ── quickdraw-game:start ── -->
 - **A query that somebody watches** is `watchQuery` (`watched.ts`): it asks again when its
   models have changed, and after a lost connection.
@@ -283,8 +285,14 @@ the time when it was an experiment.
 - **Pinned:** this app, the API and the shared package name the same commit of
   its repository, because the page of a board and the server that keeps it have
   to agree. `bun run --cwd apps/web-experimental ui:update` takes the newest one
-  in all three, checks the types, draws on a board and opens the library in a real
-  browser. Then have a look at `/lab` yourself.
+  in all three, or the commit or the tag that stands behind it. It checks the types, runs the tests
+  about boards, draws on one and opens the library in a real browser. Then have a look at `/lab`
+  yourself. Its changelog says what to change here (`CHANGELOG.md`, "What to change in your app").
+- **A new one goes to the server first, then to the pages.** One deploy brings both. How two versions
+  get on with each other meanwhile stands below, under "Boards".
+- **What comes from its `/unstable` can be different in any version:** `Copy`, with which the tests
+  have a page, and what `again.ts`, `pins.ts` and the server's text of a board need besides. Whatever
+  of that gets a place in `Room` one day goes from here.
 - **It comes as TypeScript,** which Node refuses inside `node_modules`. So the
   API's build takes it in (`noExternal` in its `tsup.config.ts`), and the browser
   tests, which run the API from its source, read it through a hook
@@ -318,9 +326,10 @@ server is `boardService`.
 
 - **What a box, a stroke or a hand is, only quickdraw-ui knows.** Its `openBoard`
   draws a board and does everything that a hand does there. Its `Room` puts strokes in
-  order on the server, its `Copy` does it for a page, and `wrongSent` and `wrongHand`
-  refuse what no drawing can have. Code here that would have to know what a box is
-  belongs over there. The contract only says who may do what, and how much at once.
+  order on the server, and its `Copy` does it for a page. `wrongSent` refuses what no drawing
+  can have, and `Room.hold` gives back what the others may see of a hand. Code here that would
+  have to know what a box is belongs over there. The contract only says who may do what, and how
+  long a message can be.
 - **Our title, "Share" and "Agents" stand in the upper corners of the board**
   (`corners.ts`), beside its own things. The board takes both elements into its shadow root.
   There, buttons and links look like its own, `board.css` can't reach them, and `find`
@@ -348,7 +357,10 @@ server is `boardService`.
   (`BoardWire.follow`). It stays at the board meanwhile, so the others see nothing of that.
 - **`FORBIDDEN`, `NOT_FOUND` and `VALIDATION` are final:** the board takes the stroke
   back and says why. After any other error it keeps it. `CONFLICT` says that the page has
-  to enter first, or once more.
+  to enter first, or once more, or that a newer server has the board.
+- **What is too long for its connection a page doesn't send** (`tooLong` in the contract). It would
+  break off, come back and send the same again, for ever. An undo can have almost 1 MB, because all
+  that is gone comes back with it.
 - **Somebody's new level** comes to all of their pages as the event `level`, once it's
   stored. Whoever may not see the board any more hears that by the end of its streams.
 - **Who may come is the sharing kit's** (`shares.ts` on the server and on the page), also by
@@ -376,8 +388,8 @@ server is `boardService`.
 - **Whoever keeps the server busy waits** (`inTurn` in `rooms.ts`), ten times as
   long as their last stroke took. A hand never notices.
 - **`strokes` begins with the whole board** and goes on with every stroke. The
-  whole board can also come again in the middle. `hands` begins with everybody
-  who is there. A hand with nothing in it has gone.
+  whole board can also come again in the middle. Or `isNewer` comes in its place (below). `hands`
+  begins with everybody who is there. A hand with nothing in it has gone.
 - **Whoever may only look** is seen where they point. They hold nothing, so they
   can't keep others from drawing.
 - **An open board lives in memory** (`open-board.ts`), and its row follows. So
@@ -385,16 +397,23 @@ server is `boardService`.
   process has boards: the MCP server doesn't serve them. A server root makes
   them with `createBoards`, and closes them before its server, as `index.ts` does.
   From then on it takes no stroke, so everything that was answered is stored.
-- **A full board can get smaller again.** Only the drawing and what stands beside it
-  count, and a stroke that makes that smaller is still taken (`isFull`). A remark at a box that is gone
-  counts, too. On a large board, a stroke that moves something is tried first, since many remarks can
-  have its address in them. What the last strokes have moved goes out of the row first, the oldest
-  before the others (`fitting` in `database.ts`).
+- **How large a board gets, and how long a stroke may take, the `Room` says,** and it takes one that
+  makes a full board smaller. So there's no limit for that here.
+- **A row has all of `room.start()`,** and `readBoard` gives all of it back (`database.ts`). Without
+  `words`, quickdraw-ui takes the board for an older one, and a box with an arrow in its name is gone.
+  What it couldn't read of a row stays there as `original`, and the log says so once.
 - **A stroke that comes again is known among the last 400,** also after a restart, since a row has
-  their ids (`drawn` in `open-board.ts`).
+  their ids, and whose they were (`drawnIn` in `database.ts`). A page and an id are one stroke.
 - **Two servers can have a board open, during a deploy.** Whoever finds the row
   written by the other one takes it, and does its own strokes again on it
   (`again.ts`). What can't be done again is in the log.
+- **A newer one can have written it with words that this one can't read** (`isNewer`). Then this server
+  lets go of the board (`OpenBoard.letGo`), whether it's just opening it, looks at the row or wants to
+  write it: it never writes that row again, nor anything about its threads. It takes no stroke, no undo
+  and no word there, and refuses each with an error. After an answer without a number, a page would
+  throw its stroke away. The pages stay, read that a newer version has drawn the board, and keep what
+  they haven't sent. The newer server gives them all of it. An agent is told to call again in a minute.
+  What was drawn here and isn't stored yet is lost, at most five seconds of it, and the log has its ids.
 - **An agent has no connection that stays** (`agents.ts`). It calls `read`, `change`,
   `undo`, `point`, `speak`, `ask`, `answer` and `wait` over HTTP, with a key for boards
   (`auth.md`), and only agents may. The others see it for a minute after each call, and one
@@ -471,9 +490,10 @@ server is `boardService`.
   can use somebody else's name. Only `answer` names another one: "Ada, in the chat".
 - **Where something lies is no news to an agent.** A page or a sentence that is only moved
   wakes nobody, and no answer tells it. `read` says how the pages lie in rows.
-- **`board-page.ts` in the API's tests is a whole page without a picture,** and
-  `board-agent.ts` an agent without a model. In the browser tests `api.agentOf(id)` is
-  one. A test in which somebody waits because they keep the server busy
+- **`board-page.ts` in the API's tests is a whole page without a picture,**
+  `board-agent.ts` an agent without a model, and `other-server.ts` another server beside this one,
+  also a newer one. In the browser tests, that's `api.agentOf(id)` and `api.newerDraws(board, …)`.
+  A test in which somebody waits because they keep the server busy
   takes their turn with `takeATurn` (`board-turn.ts`). After real strokes the wait
   depends on the machine. An agent's own turn has a test with a clock that it moves
   (`board-wait.int.test.ts`).

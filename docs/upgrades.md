@@ -65,7 +65,11 @@ day, and you trust whoever can push to that branch.
   <!-- ── quickdraw-experimental:start ── -->
 - **quickdraw-ui,** which draws the web app that everybody gets, and knows what a
   board is. Three packages name it, all with the same commit.
-  `bun run --cwd apps/web-experimental ui:update` takes the newest in each.
+  `bun run --cwd apps/web-experimental ui:update` takes the newest in each, or the commit or the tag
+  that you name behind it, and runs the tests that are about it. Its
+  [changelog](https://github.com/fitzzero/quickdraw-ui/blob/main/CHANGELOG.md) says what to change.
+  Does your server have boards already? Then read
+  ["A deploy while people draw"](../DEPLOYMENT.md#a-deploy-while-people-draw) first.
   <!-- ── quickdraw-experimental:end ── -->
 - **Versions that quickdraw or OpenTelemetry's 2.x line don't accept.**
   `dependabot.yml` names each one.
