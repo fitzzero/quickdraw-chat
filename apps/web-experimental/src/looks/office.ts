@@ -1,7 +1,7 @@
 // The look "Office": bright, flat and calm. White sheets with a thin line around them lie on light gray, and one
 // blue says what matters. Any company could have it.
 import { dress } from "@fitzzero/quickdraw-ui/flesh";
-import { type BoxLook, inks, putsOn } from "./look";
+import { type BoxLook, type StandsOut, inks, putsOn } from "./look";
 
 const [NONE, WHITE] = [0, 0xffffffff];
 const [INK, SOFT, QUIET] = [0x1b2432ff, 0x55606fff, 0x3b4656ff];
@@ -14,10 +14,10 @@ const pale: BoxLook = { fill: 0xe9effbff, edge: 0xc5d5f3ff, ink: 0x1a4fadff };
 const sheet: BoxLook = { line: 1, fill: WHITE, edge: LINE };
 const top: BoxLook = { ...sheet, shadow: { far: 12, soft: 40, strong: 0.24 } };
 const menu: BoxLook = { ...sheet, shadow: { far: 6, soft: 20, strong: 0.18 } };
-const first: BoxLook = {
+const first: StandsOut = {
   ...{ line: 1, fill: BLUE, edge: BLUE, ink: WHITE },
   hover: { fill: DARKER, edge: DARKER, ink: WHITE },
-  press: { fill: DARKEST, edge: DARKEST },
+  press: { fill: DARKEST, edge: DARKEST, ink: WHITE },
 };
 const hover = { fill: 0xeceff4ff, ink: INK } as const;
 const press = { fill: 0xe1e6eeff } as const;
@@ -26,16 +26,19 @@ const can: BoxLook = {
   ...{ hover: { ...hover, edge: NONE }, press: { ...press, edge: NONE } },
   on: { ...pale, edge: NONE },
 };
-const button: BoxLook = {
+const button: StandsOut = {
   ...{ line: 1, fill: WHITE, edge: EDGE, ink: INK },
-  ...{ hover: { fill: 0xf1f4f9ff, edge: 0xb9c2ceff }, press: { fill: 0xe4e9f1ff } },
+  hover: { fill: 0xf1f4f9ff, edge: 0xb9c2ceff, ink: INK },
+  press: { fill: 0xe4e9f1ff, edge: 0xb9c2ceff, ink: INK },
   off: { fill: 0xf4f6f8ff, edge: LINE, ink: 0x69737fff },
 };
-const thing: BoxLook = {
+const lit = { edge: 0x9db7e8ff, ink: INK } as const;
+const thing: StandsOut = {
   ...{ ...sheet, shadow: { far: 1, soft: 2, strong: 0.06 } },
-  hover: { fill: WHITE, edge: 0x9db7e8ff, shadow: { far: 3, soft: 12, strong: 0.16 } },
-  press: { fill: 0xf5f8fdff, shadow: "none" },
+  hover: { ...lit, fill: WHITE, shadow: { far: 3, soft: 12, strong: 0.16 } },
+  press: { ...lit, fill: 0xf5f8fdff, shadow: "none" },
 };
+const red = { edge: 0xd98a83ff, ink: 0xb3261eff } as const;
 const loud: BoxLook = { fill: INK, ink: WHITE, shadow: { far: 3, soft: 8, strong: 0.3 } };
 
 export const office = putsOn(dress, {
@@ -64,7 +67,10 @@ export const office = putsOn(dress, {
     code: { ...sheet, fill: 0xf7f8faff },
     ...{ gray: { fill: 0xe6e9eeff }, room: { fill: NONE }, light: {} },
     ...{ first, second: button, thing, can, open: can, button: { line: 1 }, still: {} },
-    away: { ink: 0xb3261eff, edge: 0xe7b3aeff, hover: { fill: 0xfdf3f2ff, edge: 0xd98a83ff } },
+    away: {
+      ...{ ink: red.ink, edge: 0xe7b3aeff },
+      ...{ hover: { ...red, fill: 0xfdf3f2ff }, press: { ...red, fill: 0xf8e4e2ff } },
+    },
     me: { ...sheet, ...{ hover: { fill: 0xf5f7faff, edge: EDGE }, press } },
     looks: { ...sheet, shadow: { far: 4, soft: 14, strong: 0.2 } },
     look: { ...can, on: pale },

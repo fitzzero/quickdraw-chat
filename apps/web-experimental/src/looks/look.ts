@@ -359,8 +359,20 @@ export const jobsIn = <L>(page: PageLook, jobs: Every<L>): Readonly<Record<strin
     ),
   );
 
+type Touch = NonNullable<BoxLook["hover"]>;
+type Touched = Touch & Required<Pick<Touch, "fill" | "edge" | "ink">>;
+/**
+ * What stands out is a button on one page and a link on another, and each of those looks its own way below the hand. So
+ * this says all of it by itself, or something of that would show through.
+ */
+export interface StandsOut extends BoxLook {
+  readonly hover: Touched;
+  readonly press: Touched;
+}
 /** A whole look, with all that quickdraw-ui can draw: colors that run, shadows and light. */
 export interface Dress extends Worn<BoxLook> {
+  readonly jobs: Every<BoxLook> &
+    Readonly<Record<"first" | "second" | "thing" | "away", StandsOut>>;
   readonly name: string;
   /** What each page lies on. */
   readonly behind: WholeLook["behind"];

@@ -27,6 +27,7 @@ files only say how large a box is and what it's there for.
 ### Fixed
 
 - **One can read a button in the bones while a finger holds it down.** Light words stood on light gray there.
+- **"Play the demo" keeps its color below the mouse.** In the glass, the quiet look of a link showed through.
 
 ## The quickdraw-ui app is quicker on every visit, and says when the server is slow (2026-12-29)
 

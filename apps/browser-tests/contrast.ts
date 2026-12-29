@@ -39,10 +39,12 @@ function layHand(hand: Hand | undefined): void {
   };
   add("*,*::before,*::after{transition:none!important}");
   if (hand === undefined) return;
+  // But a phone has no mouse, and `(hover:hover)` still has to ask for that
+  const asks = new RegExp(`(?<!\\(hover)${hand}`, "gu");
   for (const sheet of document.querySelectorAll("style[data-colors]")) {
     // The rules for both at once come after those for one of them
     const rules = (sheet.textContent ?? "").replaceAll(":not(:has(:active))", "");
-    add(rules.replaceAll(hand, ":not(x)"), sheet.getAttribute("media") ?? "");
+    add(rules.replaceAll(asks, ":not(x)"), sheet.getAttribute("media") ?? "");
   }
 }
 

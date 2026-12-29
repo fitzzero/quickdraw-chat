@@ -1,7 +1,16 @@
 // What "Quickdraw" and "Day" are made of: panes of glass, with light at their edges. What one can press on a
 // page is a thing: it has a side, comes toward the mouse, leans a little, and goes in when somebody presses it.
 // Each of the two has a file with the light in which that glass stands, and they differ in nothing else.
-import { type BoxLook, type Color, type Dress, type Halo, type Inks, type Run, inks } from "./look";
+import {
+  type BoxLook,
+  type Color,
+  type Dress,
+  type Halo,
+  type Inks,
+  type Run,
+  type StandsOut,
+  inks,
+} from "./look";
 
 const NONE = 0;
 /** From the upper end of a pane to its lower one. */
@@ -107,13 +116,16 @@ function piecesIn(light: Light) {
   const surface: BoxLook = {
     ...{ line: 1, fill: run(light.surface), edge: faint, shadow: below(3, 8, 0.3) },
   };
-  const thing: BoxLook = {
+  const thing: StandsOut = {
     ...{ ...surface, light: blue, thick: 6, shadow: below(4, 10, 0.35) },
     hover: {
-      ...{ edge: rim, glow: around(20, 0.2), shadow: below(5, 12, 0.6) },
-      ...{ rises: 5, leans: 3 },
+      ...{ fill: run(light.surface), edge: rim, ink: inkOf.strong },
+      ...{ glow: around(20, 0.2), shadow: below(5, 12, 0.6), rises: 5, leans: 3 },
     },
-    press: { fill: run(light.held), glow: around(10, 0.5), ...DOWN },
+    press: {
+      ...{ fill: run(light.held), edge: rim, ink: inkOf.strong },
+      ...{ glow: around(10, 0.5), ...DOWN },
+    },
   };
   /** As strong as what somebody has chosen. */
   const strong: BoxLook = {
@@ -159,6 +171,7 @@ function jobsIn(light: Light, pieces: Pieces): Dress["jobs"] {
   const { around, below, quiet, top, surface, thing, strong, face } = pieces;
   const pane: BoxLook = { line: 1, shadow: below(10, 28, 0.45) };
   const sign: BoxLook = { line: 1, ...light.sign };
+  const red = { ink: inkOf.wrong, edge: danger };
   return {
     // Nothing but its edge. As large as the screen, a pane costs the graphics card a sixth of the whole picture
     main: { line: 1, fill: NONE, edge: faint },
@@ -173,17 +186,23 @@ function jobsIn(light: Light, pieces: Pieces): Dress["jobs"] {
     light: light.light,
     first: {
       ...{ ...strong, ...SIDE, glow: around(22, 0.6) },
-      hover: { edge: { from: 0xffffffff, to: 0xb79dffff }, glow: around(34, 0.95, 1), ...UP },
+      hover: {
+        ...{ fill: run(light.chosen), edge: { from: 0xffffffff, to: 0xb79dffff } },
+        ...{ ink: inkOf.onFirst, glow: around(34, 0.95, 1), ...UP },
+      },
       press: {
-        ...{ fill: { from: 0x5326d6ff, to: 0x6d40f5ff }, ink: inkOf.onFirst },
-        ...{ glow: around(14, 0.7), ...DOWN },
+        ...{ fill: { from: 0x5326d6ff, to: 0x6d40f5ff }, edge: run(light.chosenEdge) },
+        ...{ ink: inkOf.onFirst, glow: around(14, 0.7), ...DOWN },
       },
     },
     ...{ second: thing, thing, can: quiet, open: quiet },
     still: { thick: 0, hover: STILL, press: STILL },
     // A button that holds others has no side by itself
     button: { line: 1, ...SIDE },
-    away: { ink: inkOf.wrong, edge: danger },
+    away: {
+      ...{ ...red, light: inkOf.wrong },
+      ...{ hover: { ...red, fill: run(light.button) }, press: { ...red, fill: run(light.held) } },
+    },
     me: {
       ...{ line: 1, fill: run(light.me), edge: faint, glow: "none", thick: 0 },
       hover: { edge: lit, glow: around(18, 0.35), ...STILL },

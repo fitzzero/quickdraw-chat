@@ -242,7 +242,9 @@ the time when it was an experiment.
 - **A new look is one file,** which says something about every job, and an entry in `names.ts`, `kept.ts` and
   `every.ts`. The compiler asks for all of that. Then everybody can choose it, the build writes the first
   picture of each page in it, the lab has it, and `looks.spec.ts` and `first-here.spec.ts` try it.
-  Quickdraw and Day are the same glass (`glass.ts`) in another light.
+  Quickdraw and Day are the same glass (`glass.ts`) in another light. What stands out is a button on one
+  page and a link on another. So a look says all about it below the hand, too (`StandsOut`), or the quiet
+  look of a link shows through.
 - **Nothing moves when somebody takes another look.** Room, gaps and sizes are the page's, and a look adds
   colors, shadows and light. It says how round a corner is at most, too. `looks.spec.ts` compares the
   place of everything on a page.
