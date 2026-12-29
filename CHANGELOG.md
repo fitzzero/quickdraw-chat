@@ -2,16 +2,18 @@
 
 ## The quickdraw-ui app is quicker on every visit, and says when the server is slow (2026-12-29)
 
-No migration. It's only for an app that has the quickdraw-ui one. Such an app takes over
+No migration. Most of it is only for an app that has the quickdraw-ui one. Such an app takes over
 `apps/web/next.config.mjs`, the new route `apps/web/src/app/%5Fui`, `apps/web-experimental` and
-`scripts/strip-experimental.mjs`.
+`scripts/strip-experimental.mjs`. Every app can take over `apps/browser-tests/global-setup.ts` and
+`packages/shared/vitest.config.ts`, for the last point below.
 
 ### Changed
 
 - **A browser keeps our files for a year and doesn't ask for them again:** the scripts in `/_ui/chunks`,
   and each file with this build behind `?v=`. Before, every visit asked for all thirty of them. The server
   gives that year only to files of its own build, because during a deploy a new page can ask an old server.
-  If you have a CDN in front, it has to go by what the web server says.
+  If you have a CDN in front, it has to go by what the web server says, and what stands behind the `?` has to
+  count as a part of the address. Otherwise it sends old files after a deploy.
 - **The build has a number of its own** (`generateBuildId` in `next.config.mjs`), and it stands in the
   addresses of our files.
 - **A private page asks for all of its code at once,** also for "Sign In Required", which it waited for
@@ -27,6 +29,9 @@ No migration. It's only for an app that has the quickdraw-ui one. Such an app ta
   a phone, both had gray places for ever.
 - **On paper, a page has the whole width.** The menu and the members of a chat stood beside it, and a
   chat was one word wide.
+- **Two tests no longer fail on a busy computer or in a fresh checkout.** Where `TEST_DATABASE_URL` is set, each
+  worker of the browser tests wrote the same database file, and another one could read half of it. And the
+  tests of the shared package have a minute, as all others.
 
 ## A new app works at once, and CI tries it (2026-12-29)
 
