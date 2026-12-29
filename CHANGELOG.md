@@ -34,6 +34,23 @@ No migration. It's for an app that has both web apps. One that only has the stan
 - **`/experimental` and all below it leads to the same page without it,** with its question. So links to
   boards that were sent around still open them.
 
+## A push has a time limit, and goes to the browsers' push services (2026-12-29)
+
+No migration. It matters only where the VAPID keys are set. A fork takes over
+`apps/api/src/services/push-subscription` and `packages/shared/src/contracts` (`helpers.ts`, `index.ts`
+and `push.ts`).
+
+### Changed
+
+- **A push ends after 10 seconds in total,** and counts as failed then. The user's other devices get
+  theirs regardless.
+- **`subscribePush` takes only an https address of a browser's push service:** those of Chrome, Firefox,
+  Safari and Edge. The hosts are in `PUSH_SERVICE_HOSTS` in `packages/shared/src/contracts/helpers.ts`, and
+  a fork adds one there. Another address is refused with `VALIDATION`, and `POST /api/push/resubscribe`
+  answers 400. The log names the host.
+- **A stored subscription with another host is removed at the next push** to its user, and nothing is
+  sent to it.
+
 ## In the experimental app's glass look, what one can press is a real thing (2026-12-27)
 
 No migration. It's only for an app that kept the experimental one.

@@ -18,7 +18,7 @@ import { boardContract } from "./board.js";
 export { chatContract, documentContract, messageContract, pushContract, userContract };
 // The push subscription's payload, which the service worker's REST renewal
 // route (apps/api) checks as subscribePush does
-export { pushSubscriptionSchema } from "./helpers.js";
+export { isPushServiceUrl, PUSH_SERVICE_HOSTS, pushSubscriptionSchema } from "./helpers.js";
 // ── quickdraw-game:start ──
 // The schema of what a world stream item decodes to (SnapshotDecoder)
 export { definitionContract, gameContract, worldSnapshotSchema };

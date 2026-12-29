@@ -224,6 +224,11 @@ describe("the access snapshot", () => {
           "documentService.share": { id: ref.row, userId: seeded.stranger, level: "Read" },
           "documentService.setLevel": { id: ref.row, userId: seeded.member, level: "Moderate" },
           "documentService.unshare": { id: ref.row, userId: seeded.member },
+          // only an address of a browser's push service is taken
+          "pushService.subscribePush": {
+            endpoint: "https://fcm.googleapis.com/fcm/send/snapshot",
+            keys: { p256dh: "key", auth: "secret" },
+          },
           "userService.adminCreate": { data: { email: "created@test.com", name: "Created" } },
           // ── quickdraw-game:start ──
           "definitionService.adminCreate": {
