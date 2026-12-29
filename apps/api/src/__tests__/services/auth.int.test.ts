@@ -71,7 +71,7 @@ async function connect(
     reconnection: false,
     transports: ["websocket"],
     extraHeaders: headers,
-    auth: { ...handshake, qd: { protocol: PROTOCOL_VERSION, client: "quickdraw-chat-tests" } },
+    auth: { ...handshake, qd: { protocol: PROTOCOL_VERSION, client: "quickdraw-starter-tests" } },
   });
   try {
     const hello = await new Promise<HelloFrame>((resolve, reject) => {

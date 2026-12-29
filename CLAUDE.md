@@ -1,6 +1,6 @@
-# Quickdraw Chat — Project Context
+# Quickdraw Starter — Project Context
 
-Quickdraw Chat is a real-time chat application built on
+Quickdraw Starter is a real-time chat application built on
 `@fitzzero/quickdraw-core` 5.0 (typed real-time services: contracts,
 `qd.defineService` with declared access and row policies, tracked Prisma
 writes that keep live entities and collections current, kits, and a typed
@@ -23,7 +23,7 @@ between the markers `quickdraw-template`, as this paragraph does.
 ## Repository Structure
 
 ```
-quickdraw-chat/
+quickdraw-starter/
 ├── apps/
 │   ├── api/          # Express + quickdraw server (Socket.IO, HTTP, MCP)
 │   ├── browser-tests/ # The web apps in a real browser, page by page (Playwright)

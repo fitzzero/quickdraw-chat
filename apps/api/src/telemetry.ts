@@ -84,7 +84,7 @@ export async function startTelemetry(): Promise<Telemetry | { readonly problem: 
   ]);
   const provider = new NodeTracerProvider({
     resource: resourceFromAttributes({
-      "service.name": process.env.OTEL_SERVICE_NAME ?? "quickdraw-chat-api",
+      "service.name": process.env.OTEL_SERVICE_NAME ?? "quickdraw-starter-api",
     }),
     sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(ratio) }),
     spanProcessors: [new BatchSpanProcessor(warnOnce(new OTLPTraceExporter()))],
