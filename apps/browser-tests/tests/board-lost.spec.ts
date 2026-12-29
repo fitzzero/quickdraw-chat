@@ -59,6 +59,7 @@ test("a stroke of somebody else that got lost is there after the next one", asyn
 
 test("while a newer server has drawn a board, its pages say so, and keep what they haven't sent", async ({
   api,
+  demo,
   hasTouch,
   open,
   rows,
@@ -93,8 +94,10 @@ test("while a newer server has drawn a board, its pages say so, and keep what th
   await takesOver();
   for (const one of [page, other, late]) await expect(one.getByText(isNewer)).toBeHidden();
   for (const one of [page, other]) await expect(pageTool(one)).toBeVisible();
-  await hasInTheMiddle(late, "Box");
-  await hasInTheMiddle(other, "Box");
+  // The box that waited is still selected, and stands in the page under its new name
+  await expect(selected(page, "Box")).toBeVisible();
+  const agent = api.agentOf(demo.adminId);
+  await expect.poll(() => agent("board_read", { board })).toMatch(/^Start: screen.*\n {2}Box: /mu);
 });
 
 const badGateway = (route: Route): Promise<void> =>
