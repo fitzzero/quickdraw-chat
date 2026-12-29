@@ -11,18 +11,16 @@
  * world's bounds come from the join's bootstrap. In bench mode (`join:
  * "self"`) it joins and respawns itself on a connection of its own.
  *
- * quickdraw-5.0 finding: the typed client has no React-free way to send on
- * a channel or hear an event, and none to hold a stream on the page's
- * socket (`@fitzzero/quickdraw-core/client/core` gives calls, peer links,
- * defineHost and, since 5.1.4, `holdStream`, which needs a live store of
- * its own connection: `liveStoreOf` throws on the provider's, which this
- * transport runs on in the page; `useStream`, `useChannel` and `useEvent`
- * are React hooks, unfit for a 40 Hz game loop). So this module speaks the
- * frames on `connection.socket` itself, under a `no-raw-socket` lint
- * override scoped to this folder (`.oxlintrc.json`). The quickdraw card
- * `client-core-streams-channels-and-events-without-react-host-s` asks for
- * the API; when it ships, this becomes `streamOf`, `channelOf` and
- * `eventsOf`, and the override goes.
+ * quickdraw-5.0 finding: without React, `holdStream`, `channelOf` and
+ * `onEvent` hold a stream, send on a channel and hear an event, but each
+ * takes a live store, and a connection that a QuickdrawProvider has can't
+ * have one (`liveStoreOf` throws). In the page this transport runs on such
+ * a connection, and `useStream`, `useChannel` and `useEvent` are React
+ * hooks, unfit for a 40 Hz game loop. So this module speaks the frames on
+ * `connection.socket` itself, under a `no-raw-socket` lint override scoped
+ * to this folder (`.oxlintrc.json`). Quickdraw's card "A game inside a
+ * React page sends and hears without a hook" asks for a way; when it
+ * ships, those three replace the frames, and the override goes.
  */
 
 import type {
@@ -194,8 +192,8 @@ export class PageTransport implements GameTransport {
     // message while the transport is still writing the last one (a second
     // send in the same task, before engine.io's drain a microtask later) and
     // never looks at a backlog; the next message repeats a dropped one's
-    // frames. useChannel drops one only on a real backlog since quickdraw
-    // 5.1.4, and channelOf brings that rule here when it replaces this wire
+    // frames. useChannel and channelOf drop one only on a real backlog, and
+    // that rule comes here when channelOf can replace this wire
     // (the finding above). Nothing goes out while the connection is down (a
     // closing socket logs each write as an error): the next message after
     // the hello carries the frames

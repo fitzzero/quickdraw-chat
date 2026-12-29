@@ -13,19 +13,16 @@
  * every tick's snapshot (`t`), and a seed is the sim's keyframe, which
  * carries none.
  *
- * quickdraw-5.0 finding: the typed client has no React-free way to
- * subscribe to a host-served stream or send on a host-served channel over
- * the page's socket. Only quickdraw's client speaks host mode's link
+ * quickdraw-5.0 finding: only quickdraw's client speaks host mode's link
  * framing, which an app must never hand-write: the React hooks, and
- * 5.1.4's `holdStream`, which needs a live store of its own connection
- * (`liveStoreOf` throws on the provider's, the socket the party's room
- * holds); no channel has a React-free send. So the 40 Hz feed crosses a
- * React component; and a stream has no refresh, so a keyframe ask is the
- * bridge's to serve (PartyWire).
- * The quickdraw card
- * `client-core-streams-channels-and-events-without-react-host-s` asks for
- * the API; when it ships, this transport subscribes itself and the bridge
- * goes.
+ * without React `holdStream` and `channelOf`. Those two take a live store,
+ * and a connection that a QuickdrawProvider has can't have one
+ * (`liveStoreOf` throws). The party's room holds the page's socket, which
+ * is such a connection. So the 40 Hz feed crosses a React component; and a
+ * stream has no refresh, so a keyframe ask is the bridge's to serve
+ * (PartyWire). Quickdraw's card "A game inside a React page sends and
+ * hears without a hook" asks for a way; when it ships, this transport
+ * subscribes itself and the bridge goes.
  */
 
 import type {

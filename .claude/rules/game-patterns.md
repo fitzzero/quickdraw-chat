@@ -263,9 +263,10 @@ place of them: one member is served by the server or by a host, never both.
   item to the client's `PartyTransport`, which tells a keyframe (a seed)
   from a snapshot by its send time (a seed has none); a keyframe ask holds
   the world feed off for a moment, so its next subscription answers a fresh
-  seed (a `quickdraw-5.0 finding`, with the bridge itself: no React-free
-  API for a host-served member on the page's socket yet, so the 40 Hz feed
-  crosses a React component, and no refresh for a stream); the dialog respawns with
+  seed (a `quickdraw-5.0 finding`, with the bridge itself: without React, a
+  host-served member needs a live store, which a `QuickdrawProvider`'s
+  connection can't have, so the 40 Hz feed crosses a React component; and a
+  stream has no refresh); the dialog respawns with
   `playParty`. Never open a peer link or speak host mode's framing from app
   code.
 - **Limits**: a party runs the default tunables (`PARTY_TUNABLES`; admin
