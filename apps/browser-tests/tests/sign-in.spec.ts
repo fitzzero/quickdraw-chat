@@ -33,7 +33,7 @@ describePage("/auth/login", "when it fails", () => {
     const page = await open(null, "/auth/login");
     await expect(
       page.getByText("Couldn't reach the server to load the ways to sign in."),
-    ).toBeVisible({ timeout: 10_000 });
+    ).toBeVisible();
     await api.start();
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByRole("button", { name: "Continue as demo user" })).toBeVisible();

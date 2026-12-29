@@ -171,6 +171,21 @@ builds the web app into `.next-browser` first. Its Chromium comes with
   carve-out's part has fewer. A test that counts or scrolls brings its own.
 - **Wait for what the page shows,** never by the clock, also between a click that
   leads elsewhere and the next step.
+- **What is done until it goes well** goes through `again` (`steps.ts`), which has more
+  patience each time: with the same short limit each time, a slow computer never gets there.
+  It looks first whether it's done already. A press that changes something is made once.
+- **What a test holds back or refuses is for one page,** and `open` answers before that
+  page's own code has come. So whoever holds the code of the next page waits for this one
+  first, and whoever changes what the next page gets leaves this one before that.
+  <!-- ── quickdraw-experimental:start ── -->
+  `holdCode` and `leave` (`pages-steps.ts`) do it.
+  <!-- ── quickdraw-experimental:end ── -->
+- **A run that is killed leaves nothing behind,** also with `kill -9`: the build, Playwright
+  and the web server each look once a second whether whoever has started them is still there
+  (`run.ts`, `ends-with-its-run.ts`).
+- **CI runs one half on each of two machines** (`--shard`), the desk and the phone, because
+  that's the order of the projects in `playwright.config.ts`. The check `browser-tests` stands
+  for both.
 - A page that logs an error fails its test, and there are no retries: a test that
   fails now and then is a fault to find. `test-results/` has the page as text and
   a trace of each failure; CI uploads it.

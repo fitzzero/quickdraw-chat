@@ -311,7 +311,7 @@ test("nothing of a board stays on a page whose session has ended", async ({ open
   await account.getByRole("dialog").getByRole("button", { name: "Sign Out All Devices" }).click();
   /** Not even hidden: some tools read that, too. */
   const forgets = async (page: Page) => {
-    await expect(page.getByText("You are signed out.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("You are signed out.")).toBeVisible();
     for (const words of ["Shop", "Demo Admin"]) await expect(page.getByText(words)).toHaveCount(0);
     await expect(page.getByRole("toolbar")).toHaveCount(0);
     await expect(page).not.toHaveTitle("Shop");
