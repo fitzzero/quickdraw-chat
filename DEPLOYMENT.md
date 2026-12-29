@@ -7,7 +7,8 @@ There are three ways, and each stands here to its end:
 1. **Google Cloud for both apps,** by the Deploy workflow
    (`.github/workflows/deploy.yml`): TruffleHog secret scan → Prisma migrations
    against your database → the API's Docker image to Artifact Registry and Cloud
-   Run → the web app's image, the same way.
+   Run → the web app's image, the same way. Or the web app goes to
+   [Cloudflare](#the-web-app-on-cloudflare) instead.
 2. **Docker Compose** on a server of your own.
 3. **A server of your own that fetches the branch,** builds it and runs it with pm2.
 
@@ -18,6 +19,7 @@ the workflow, and it is green and deploys nothing. Option 1 says how to switch i
 
 - [Environment Variables](#environment-variables)
 - [Option 1: Google Cloud for both apps](#option-1-google-cloud-for-both-apps)
+  - [The web app on Cloudflare](#the-web-app-on-cloudflare)
 - [Option 2: Docker Compose (self-hosted)](#option-2-docker-compose-self-hosted)
 - [Option 3: A server of your own that fetches the branch](#option-3-a-server-of-your-own-that-fetches-the-branch)
   - [Hosted dev instance (not production, behind a proxy)](#hosted-dev-instance-not-production-behind-a-proxy)
@@ -117,10 +119,11 @@ OTEL_TRACES_SAMPLER_ARG=0.1  # the share of calls to trace, 0 to 1
 Every push to `main` runs the Deploy workflow. What it deploys, you say with two
 **repository variables** (Settings → Secrets and variables → Actions → Variables):
 
-| Variable     | Value       | What it switches on                               |
-| ------------ | ----------- | ------------------------------------------------- |
-| `DEPLOY_API` | `cloud-run` | the database's migrations, and after them the API |
-| `DEPLOY_WEB` | `cloud-run` | the web app, once the API is live                 |
+| Variable     | Value        | What it switches on                                                     |
+| ------------ | ------------ | ----------------------------------------------------------------------- |
+| `DEPLOY_API` | `cloud-run`  | the database's migrations, and after them the API                       |
+| `DEPLOY_WEB` | `cloud-run`  | the web app, once the API is live                                       |
+|              | `cloudflare` | the same web app [on Cloudflare](#the-web-app-on-cloudflare), also then |
 
 Without one of them, that part is left out, and the run's summary says so. With a
 name that the workflow doesn't know, the run is red and deploys nothing. Set them last:
@@ -229,7 +232,7 @@ gcloud secrets add-iam-policy-binding JWT_SECRET \
 
 **GitHub Secrets** (listed in the header of `.github/workflows/deploy.yml`):
 `GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`,
-`DATABASE_MIGRATE_URL`.
+`DATABASE_MIGRATE_URL`. (Two others for [Cloudflare](#the-web-app-on-cloudflare).)
 
 **GitHub variables** the web app is built with, if you use what they're for. They are
 no secrets, because every browser gets them: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`
@@ -354,6 +357,146 @@ gcloud run services update-traffic <APP>-web --region=us-central1 \
   ```bash
   gcloud run services update-traffic <APP>-web --region=us-central1 --to-latest
   ```
+
+### The web app on Cloudflare
+
+With `DEPLOY_WEB` = `cloudflare`, the same workflow brings the web app to
+[Cloudflare Workers](https://developers.cloudflare.com/workers/) instead of Cloud Run.
+
+<!-- ── quickdraw-experimental:start ── -->
+
+Both web apps are there, at the same addresses.
+
+<!-- ── quickdraw-experimental:end ── -->
+
+It comes from a place close to whoever opens it, and nobody waits until a server has
+started. The API stays where it is: on Cloud Run, as above, or on a server of your own
+(then leave `DEPLOY_API` unset).
+
+**What it costs:** nothing, up to 100,000 requests a day. After that, Cloudflare answers with
+an error until midnight (UTC). Of the 35 or so requests of a first visit, two or three count:
+only the pages, and what has the version behind it. All other files are free. But the free
+plan also gives each request only 10 ms of computing.
+
+<!-- ── quickdraw-experimental:start ── -->
+
+A page of the app that everybody gets needs about one.
+
+<!-- ── quickdraw-experimental:end ── -->
+
+A page that Next.js only draws when somebody asks for it, such as that of a chat, needs
+some 25, and then Cloudflare may answer with its error 1102. So if many people use those,
+take the paid plan ($5 a month, in December 2026), and deploy once more after that.
+
+#### 1. Once, in Cloudflare and GitHub
+
+1. **The domain** has to be in your Cloudflare account, with its DNS. The certificate for
+   the domain and for one name in front of it (`app.your-domain.com`) is there by itself.
+   One more level (`app.dev.your-domain.com`) needs a paid one.
+2. **Open "Workers & Pages"** in the dashboard once. That gives the account a name at
+   `workers.dev`, where each version gets an address of its own.
+3. **Make a token** (My profile → API tokens → Create token → Custom token) with these
+   rights:
+
+   | Where   | What             | Right |                                                  |
+   | ------- | ---------------- | ----- | ------------------------------------------------ |
+   | Account | Workers Scripts  | Edit  | the app and its files                            |
+   | Account | Account Settings | Read  | the account's name                               |
+   | Zone    | Workers Routes   | Edit  | the site's address. For this one domain, no more |
+
+4. **Give GitHub both secrets:**
+
+   ```bash
+   gh secret set CLOUDFLARE_API_TOKEN
+   gh secret set CLOUDFLARE_ACCOUNT_ID   # in the dashboard's address: dash.cloudflare.com/<this>
+   ```
+
+5. **Say what it's called:** `name` in `apps/web-cloudflare/wrangler.jsonc`. And set
+   `CLIENT_URL` and `API_URL` as in [step 3](#3-placeholders) above. The site's address
+   stands nowhere else: each deploy takes it from there.
+
+#### 2. The first deploy, and a look at it
+
+```bash
+gh variable set DEPLOY_WEB --body cloudflare
+```
+
+From the next merge into `main` on, or when you start the workflow by hand, the web app
+goes there. Before it builds anything, the workflow looks at the token, and says in words
+which right is missing.
+
+**This takes no address away from anybody.** As long as the site's DNS record leads
+elsewhere, visitors get what is there. The new version has an address of its own, and the
+run's summary names it:
+
+```
+https://<version>-<name>.<your account>.workers.dev
+```
+
+There you see every page, on any device. **What you can't try there is signing in,** and
+with it all that comes live from the API: that one only lets in `CLIENT_URL` and
+`EXTRA_ALLOWED_ORIGINS`.
+
+<!-- ── quickdraw-experimental:start ── -->
+
+The workflow's last job loads every page and script from there, and then says that the
+site's address doesn't lead there yet. That's no error.
+
+<!-- ── quickdraw-experimental:end ── -->
+
+If the record goes through Cloudflare already (its cloud is orange), the first deploy is
+live at once.
+
+#### 3. The site's address
+
+In Cloudflare's dashboard, at your domain → DNS → Records:
+
+- **The site's record:** edit it, switch "Proxy status" on ("Proxied", the orange cloud),
+  and save. What it points to can stay, because the Worker answers everything before
+  anybody gets there. Within five minutes, all visitors have the new site.
+- **To go back,** switch it off again ("DNS only"), and they are where they were.
+- **Without any record yet,** make one: type `AAAA`, address `100::`, proxied. That one leads
+  nowhere, and the Worker answers in its place. Change the old record to this, too, before
+  you switch the old host off.
+- **The API's record stays "DNS only"** when the API is on Cloud Run. Otherwise Google can't
+  renew its certificate, which one only notices months later.
+
+Now sign in there, with each provider. That's what nobody could try before.
+
+#### 4. Go back to the version before
+
+In the dashboard at the Worker → Deployments, or from your computer. It takes seconds:
+
+```bash
+cd apps/web-cloudflare
+bunx wrangler login
+bunx wrangler versions list                    # the tag is the commit
+bunx wrangler versions deploy <version-id>@100% -y
+```
+
+The next deploy goes live by itself again, unlike on Cloud Run.
+
+#### What is different there
+
+- **`NEXT_PUBLIC_*` go into the build,** as everywhere. In `wrangler.jsonc` they do nothing.
+- **No page may renew itself.** With the first `revalidate`, `revalidateTag` or `"use cache"`,
+  the app needs [a bucket and a queue](https://opennext.js.org/cloudflare/caching), and the
+  token one more right (Account, Workers R2 Storage, Edit).
+  `apps/web-cloudflare/open-next.config.ts` is the place.
+- **`next/image` sends pictures as they are.** To have them smaller, add
+  `"images": { "binding": "IMAGES" }` to `wrangler.jsonc`. Cloudflare counts those.
+- **A file from `apps/web/public` goes out without asking the Worker.** If `next.config.mjs`
+  has a rule for one, `run_worker_first` in `wrangler.jsonc` has to name it, and the build
+  says so.
+- **Capital letters count in an address.** `/CHATS` is "Not Found" there.
+
+To see it on your computer, in the server that Cloudflare uses:
+
+```bash
+bun run build:cloudflare
+bun run --cwd apps/web-cloudflare start   # http://localhost:3000
+bun run test:cloudflare                   # the browser tests about what a server says
+```
 
 ---
 

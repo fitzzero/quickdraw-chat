@@ -1,5 +1,29 @@
 # Changelog
 
+## The web app runs on Cloudflare, if you like (2026-12-29)
+
+No migration, and nothing changes for an app that deploys as before. To have the choice, take over
+`apps/web-cloudflare`, the jobs `deploy-web-cloudflare` and `look` of `deploy.yml`, `scripts/deploy-places.sh`,
+the job `cloudflare` of `ci.yml`, the three files named `cloudflare*` or `run.ts` in `apps/browser-tests`, and the
+scripts `build:cloudflare` and `test:cloudflare` of both `package.json`.
+
+### Added
+
+- **`DEPLOY_WEB=cloudflare` brings the web app to Cloudflare,** beside `cloud-run`. It has the same pages at the
+  same addresses, and the API stays where it is. The pages come from a place close to whoever opens them, and no
+  server has to start first. `DEPLOYMENT.md` has all of it: "The web app on Cloudflare".
+- **The first deploy takes no address away from anybody.** Each version has an address of its own, where one can
+  look at it. Visitors only get it once the site's DNS record goes through Cloudflare, and the way back is the
+  same switch.
+- **The workflow says in words which right a token lacks,** before it builds anything. Cloudflare itself only
+  says "Authentication error".
+- **CI tries it in the server that Cloudflare uses:** every page and file, and the browser tests about what a server
+  says. The same on your computer: `bun run test:cloudflare`.
+
+### Changed
+
+- **`served.ts` takes "public, max-age=0, must-revalidate" for a file that nobody keeps,** as Cloudflare says it.
+
 ## The template is called quickdraw-starter (2026-12-29)
 
 No migration, and an app that was made before doesn't have to change anything: GitHub leads the old address,

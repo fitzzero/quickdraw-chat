@@ -33,6 +33,7 @@ quickdraw-starter/
 <!-- ── quickdraw-experimental:start ── -->
 │   ├── web-experimental/ # The web app that everybody gets, drawn by quickdraw-ui; web sends its files
 <!-- ── quickdraw-experimental:end ── -->
+│   ├── web-cloudflare/ # The web app as a Cloudflare Worker, made out of web's build
 │   └── web/          # Next.js frontend (MUI) on the typed client
 ├── packages/
 │   ├── db/           # Prisma schema, migrations, tracked client (@project/db)
@@ -63,6 +64,7 @@ bun run test          # All tests (unit + integration)
 bun run test:unit     # Unit tests only (no database)
 bun run test:int      # Integration tests (PGlite locally, PostgreSQL in CI)
 bun run test:browser  # Every page in a real browser, on a desk and a phone (-- -g "a test's name" for one)
+bun run build:cloudflare # The web app for Cloudflare; test:cloudflare runs the browser tests about a server's answers there
 bun run lint          # Lint all packages (oxlint on @fitzzero/quickdraw-lint's template config, with type information, see .claude/rules/linting.md)
 bun run typecheck     # Type-check all packages (tsgo)
 bun run check         # formatting, skill links, lint and typecheck
@@ -135,6 +137,7 @@ when you work on matching files, beside the linked framework rules:
 - `client-patterns.md`: the web app on the typed client
 - `testing-patterns.md`: the test app, access matrices and the snapshot, budgets
 - `linting.md` and `security.md`
+- `web-cloudflare.md`: the web app on Cloudflare (`DEPLOY_WEB=cloudflare`)
 <!-- ── quickdraw-game:start ── -->
 - `game-patterns.md`: the realtime game, its web client and host mode
   (another renderer than PixiJS: `docs/game-renderer.md`)

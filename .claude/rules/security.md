@@ -170,6 +170,9 @@ closed) is the linked `quickdraw-access.md`.
   (`.github/dependabot.yml`). Their majors and the chassis's tools come by hand
   (`docs/upgrades.md`). Dependabot's security
   alerts don't cover bun: the daily audit below is the alarm.
+- **The token for Cloudflare** (`CLOUDFLARE_API_TOKEN`, only with `DEPLOY_WEB=cloudflare`) may edit the
+  account's Workers and one domain's routes, and no DNS record. Only the two steps of `deploy.yml` that ask
+  Cloudflare get it, never the install or the build. `DEPLOYMENT.md` lists its rights.
 - **Dependency audit** (`bun run audit`, `scripts/audit.mjs`): `bun audit`
   over `bun.lock`, without the few advisories ignored there, each with the
   copy it covers, why it does not reach the app and when it comes out (an
@@ -190,6 +193,7 @@ closed) is the linked `quickdraw-access.md`.
   - `tinypool` `^2.1.2`: `oxfmt` 0.37 pins `2.1.0`;
   - `effect` `^3.22.1`: `@prisma/config` pins `3.20.0`;
   - `mysql2` `^3.24.7` (GHSA-f763-mv98-7rv9): `prisma` 7.10.1 pins `3.24.4`;
+  - `terser` `^5.51.3` (GHSA-6jpm-p5cq-9q44): OpenNext's `@node-minify/terser` pins `5.46.0`;
   <!-- ── quickdraw-storybook:start ── -->
   - `glob` `^14.0.6`: Storybook's docgen plugin takes `glob ^13`.
   <!-- ── quickdraw-storybook:end ── -->

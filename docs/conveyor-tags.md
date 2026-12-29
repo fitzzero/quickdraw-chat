@@ -34,7 +34,7 @@ tables below.
 | `security`             | What the template protects, and the fork checklist.                                                                                 | `.claude/rules/security.md`             | —                      |
 | `linting`              | oxlint config, the custom rule plugin, and formatting.                                                                              | `.claude/rules/linting.md`              | —                      |
 | `pwa-push`             | Installable web app and web push notifications.                                                                                     | `docs/pwa.md`                           | —                      |
-| `deployment`           | Deploys to Cloud Run or a server of your own, plus CI.                                                                              | `DEPLOYMENT.md`                         | —                      |
+| `deployment`           | Deploys to Cloud Run, Cloudflare or a server of your own, plus CI.                                                                  | `DEPLOYMENT.md`                         | —                      |
 | `conveyor-setup`       | Connecting a fork to Conveyor end to end.                                                                                           | `docs/conveyor-setup.md`                | —                      |
 
 <!-- ── quickdraw-game:start ── -->
@@ -96,7 +96,7 @@ points at; delete the tag in the Conveyor project too.
 | `security`             | `apps/web/next.config.mjs` (file), `apps/api/src/auth/index.ts` (file), `apps/api/src/auth/config.ts` (file), `.claude/rules/security.md` (rule)     |
 | `linting`              | `.oxlintrc.json` (file), `eslint-plugin-project` (folder), `.claude/rules/linting.md` (rule)                                                         |
 | `pwa-push`             | `apps/web/public/sw.js` (file), `apps/api/src/services/push-subscription` (folder), `docs/pwa.md` (doc)                                              |
-| `deployment`           | `.github/workflows` (folder), `apps/api/Dockerfile` (file), `DEPLOYMENT.md` (doc)                                                                    |
+| `deployment`           | `.github/workflows` (folder), `apps/api/Dockerfile` (file), `apps/web-cloudflare` (folder), `DEPLOYMENT.md` (doc)                                    |
 | `conveyor-setup`       | `.devcontainer/conveyor` (folder), `scripts/bake-setup.sh` (file), `scripts/claudespace-start.sh` (file), `docs/conveyor-setup.md` (doc)             |
 
 ## Rules for maintaining it
