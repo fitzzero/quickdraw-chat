@@ -1,0 +1,366 @@
+/**
+ * A page's line to a board, on the typed client. quickdraw-ui's board hears and
+ * says everything through it, and never asks how. It knows no browser, so the
+ * API's tests have pages at a board with it, too.
+ *
+ * On every connection the page enters the board first, then follows it, and only
+ * then the line is up. The order matters: the page may come from another server,
+ * with strokes that this one hasn't seen yet. Entering makes it look, or the page
+ * would believe that the board went back, and leave out what it hadn't sent.
+ */
+
+import { QuickdrawError } from "@fitzzero/quickdraw-core";
+import {
+  callData,
+  type CallRequest,
+  holdStream,
+  liveStoreOf,
+  type QuickdrawConnection,
+} from "@fitzzero/quickdraw-core/client/core";
+import type {
+  Answer,
+  Hand,
+  Newer,
+  Sent,
+  Start,
+  Stroke,
+  Talk,
+  Who,
+  Wire,
+} from "@fitzzero/quickdraw-ui/board";
+import { TalkWire, type ThreadNews } from "./board-talk-wire.js";
+import { boardContract, parseBoardLevel, tooLong } from "./contracts/board.js";
+
+/** Whether the line is up, and whether one may draw. */
+export interface Line {
+  readonly isUp: boolean;
+  readonly canDraw: boolean;
+}
+
+/** The hand of a page at the board. One with nothing but these two has gone. */
+export type PageHand = Hand & { readonly by: Who; readonly page: string };
+
+interface Options {
+  /** The board's id. */
+  readonly id: string;
+  /** A new one each time that the page is loaded. No two pages at a board may have the same. */
+  readonly page: string;
+  /** The board isn't there for this person, or not any more. Nothing comes after that. */
+  readonly onRefused: (why: QuickdrawError) => void;
+}
+
+/** After these the server means it. After any other error a stroke may have been drawn, or may be yet. */
+const FINAL: ReadonlySet<string> = new Set([
+  "FORBIDDEN",
+  "NOT_FOUND",
+  "UNAUTHENTICATED",
+  "VALIDATION",
+]);
+const isFinal = (error: unknown): error is QuickdrawError =>
+  error instanceof QuickdrawError && FINAL.has(error.code);
+
+/** How long a page waits before it enters again, in milliseconds: twice as long each time. */
+const [FIRST, LONGEST] = [100, 5_000];
+
+/** Those who want to hear something. */
+type Ears<Item> = Set<(item: Item) => void>;
+function listen<Item>(ears: Ears<Item>, heard: (item: Item) => void): () => void {
+  ears.add(heard);
+  return () => {
+    ears.delete(heard);
+  };
+}
+function tell<Item>(ears: Ears<Item>, item: Item): void {
+  for (const heard of [...ears]) heard(item);
+}
+
+/** A feed gives everything it holds each time. This tells only what is new in it. */
+function onNew<Item>(heard: (news: readonly Item[]) => void): (items: readonly Item[]) => void {
+  let last: Item | undefined;
+  return (items) => {
+    const known = last === undefined ? -1 : items.lastIndexOf(last);
+    last = items.at(-1) ?? last;
+    heard(items.slice(known + 1));
+  };
+}
+
+/**
+ * What comes over the line: the whole board, or a stroke. Or a newer server has written the board, and
+ * this one can't read it, as during a deploy.
+ */
+type BoardItem = Start | Stroke | Newer;
+
+export class BoardWire implements Wire {
+  /** The name of this open page: its strokes, its hand and its undo go by it. */
+  public readonly page: string;
+  private readonly threads: TalkWire;
+  private readonly items: Ears<BoardItem> = new Set();
+  private readonly others: Ears<PageHand> = new Set();
+  private readonly lines: Ears<Line> = new Set();
+  private now: Line = { isUp: false, canDraw: false };
+  /** The stroke that the server hasn't answered. */
+  private unsent: string | undefined;
+  /** A newer server had the board when the server said something about all of it last. */
+  private wasNewer = false;
+  /** Why this page can't come back to the board. */
+  private refusal: QuickdrawError | undefined;
+  /** Whose hands the page shows. */
+  private readonly shown = new Map<string, Who>();
+  /** Counts how often the page came to the board, so an answer from an earlier time does nothing. */
+  private visit = 0;
+  /** How often it has come in vain, one time after another. */
+  private tries = 0;
+  private again: ReturnType<typeof setTimeout> | undefined;
+  /** Lets go of the strokes, */
+  private letGo: () => void = () => undefined;
+  /** and of all that it hears, when it leaves the board, */
+  private readonly feeds: (() => void)[] = [];
+  /** and when it never comes back. */
+  private readonly ends: (() => void)[];
+
+  /** The line comes up by itself once the connection does, now and after every break. */
+  constructor(
+    private readonly connection: QuickdrawConnection,
+    private readonly options: Options,
+  ) {
+    this.page = options.page;
+    this.threads = new TalkWire((kind, method, input, timeoutMs) =>
+      timeoutMs !== undefined || this.isConnected()
+        ? this.call(method, { id: options.id, ...input }, { kind, timeoutMs })
+        : Promise.reject(new QuickdrawError("CONFLICT", "There's no connection")),
+    );
+    const { events } = liveStoreOf(connection);
+    this.ends = [
+      connection.subscribe(() => {
+        if (!this.isConnected()) this.leave();
+      }),
+      connection.onHello(() => void this.enter()),
+      // Somebody has given this person another level
+      events.on(boardContract.name, "level", (said) => {
+        const { id, canDraw } = parseBoardLevel(said);
+        if (id === options.id) this.turn({ canDraw });
+      }),
+    ];
+  }
+
+  /**
+   * Hears the whole board first, and again each time the line is back. After that every stroke, in
+   * order. A page that has missed one follows anew, so then the whole board comes once more. While a
+   * newer server has the board, `isNewer` comes in its place, and that server gives it to the page.
+   */
+  public follow(heard: (item: BoardItem) => void): () => void {
+    if (this.now.isUp) this.hearAnew();
+    return listen(this.items, heard);
+  }
+
+  /** Hears the others' hands. */
+  public hands(heard: (hand: PageHand) => void): () => void {
+    return listen(this.others, heard);
+  }
+
+  /** Hears how the line is, now and whenever that changes. */
+  public line(heard: (line: Line) => void): () => void {
+    heard(this.now);
+    return listen(this.lines, heard);
+  }
+
+  /** What people and agents say to each other here, beside the drawing. */
+  public get talk(): Talk {
+    return this.threads;
+  }
+
+  /** Whether something was drawn or said that may be on this page only. */
+  public get hasUnsent(): boolean {
+    return this.unsent !== undefined || this.threads.hasUnsent;
+  }
+
+  /**
+   * What the server said to a stroke. Without `n` it's refused for good, and one that
+   * is too long doesn't leave at all. It rejects when nobody knows whether the stroke
+   * arrived. The whole board then comes once more, and says so.
+   */
+  public async send(sent: Sent): Promise<Answer> {
+    const why = this.refusal?.message ?? tooLong(sent);
+    if (why !== undefined) return { wrong: [why] };
+    this.unsent = sent.id;
+    if (!this.now.isUp) throw new QuickdrawError("CONFLICT", "There's no connection");
+    const { visit } = this;
+    try {
+      const answer = await this.call<Answer>("stroke", { id: this.options.id, sent });
+      this.unsent = undefined;
+      return answer;
+    } catch (error) {
+      if (isFinal(error)) {
+        this.unsent = undefined;
+        return { wrong: [error.message] };
+      }
+      if (visit === this.visit && this.isConnected()) this.comeBack();
+      throw error;
+    }
+  }
+
+  /**
+   * What this page's hand does. Nobody has to hear all of it, so without a connection it isn't
+   * kept. But Socket.IO's `volatile` isn't for this: it also drops a message while another one
+   * goes out, and the first hand of a page is how the others see that somebody has come.
+   */
+  public hand(hand: Hand): void {
+    if (!this.now.isUp) return;
+    const { id } = this.options;
+    const message = { id, page: this.page, hand };
+    // quickdraw-5.0 finding: the client without React has no way to send on a channel
+    // oxlint-disable-next-line quickdraw/no-raw-socket -- see above
+    this.connection.socket.emit("qd:ch", [boardContract.name, "hand", message]);
+  }
+
+  /** Leaves the board for good. The connection stays. */
+  public close(): void {
+    this.leave();
+    for (const end of this.ends.splice(0)) end();
+  }
+
+  private isConnected(): boolean {
+    return this.connection.getState().status === "connected";
+  }
+
+  private call<T>(
+    method: string,
+    input: object,
+    { kind = "mutation", timeoutMs }: Pick<CallRequest, "kind" | "timeoutMs"> = {},
+  ): Promise<T> {
+    const service = boardContract.name;
+    return callData<T>(this.connection, { service, method, input, kind, timeoutMs });
+  }
+
+  private turn(next: Partial<Line>): void {
+    const { isUp, canDraw } = this.now;
+    this.now = { isUp, canDraw, ...next };
+    if (this.now.isUp !== isUp || this.now.canDraw !== canDraw) tell(this.lines, this.now);
+  }
+
+  private leave(): void {
+    this.visit += 1;
+    clearTimeout(this.again);
+    this.letGo();
+    for (const release of this.feeds.splice(0)) release();
+    this.threads.leaves();
+    this.turn({ isUp: false });
+    // Nobody tells any more who goes. So they all have, until the line is back
+    const shown = [...this.shown];
+    this.shown.clear();
+    for (const [page, by] of shown) tell(this.others, { by, page });
+  }
+
+  /** Enters again in a moment, unless a new connection is quicker. */
+  private comeBack(): void {
+    this.leave();
+    this.again = setTimeout(
+      () => void this.enter(),
+      Math.min(LONGEST, FIRST * 2 ** Math.min(this.tries, 10)),
+    );
+    this.tries += 1;
+  }
+
+  private async enter(): Promise<void> {
+    this.leave();
+    const { visit } = this;
+    const { id } = this.options;
+    try {
+      const { canDraw } = await this.call<{ canDraw: boolean }>("enter", { id, page: this.page });
+      if (visit !== this.visit) return;
+      this.turn({ canDraw });
+      this.hear();
+    } catch (error) {
+      if (visit === this.visit) this.fail(error);
+    }
+  }
+
+  /** The server doesn't let this page in, or something went wrong. */
+  private fail(error: unknown): void {
+    if (!isFinal(error)) {
+      this.comeBack();
+      return;
+    }
+    this.close();
+    // and what is only on this page stays there
+    [this.refusal, this.unsent] = [error, undefined];
+    this.options.onRefused(error);
+  }
+
+  /** The strokes begin with the whole board. */
+  private hearStrokes(): void {
+    const strokes = onNew<BoardItem>((items) => {
+      for (const item of items) {
+        // Whoever hears the whole board may send something at once. And a page at which there's
+        // none has a line all the same: it says why
+        if (!("changes" in item)) {
+          this.tries = 0;
+          this.turn({ isUp: true });
+        }
+        tell(this.items, item);
+        // quickdraw-ui, to go with a later version: after `isNewer`, a page says that one can draw
+        // again. But it only brings its tools back once it hears of the line after that
+        if (this.wasNewer && "text" in item) tell(this.lines, this.now);
+        if (!("changes" in item)) this.wasNewer = "isNewer" in item;
+      }
+    });
+    const at = { contract: boardContract, scope: this.options.id, stream: "strokes" } as const;
+    const feed = holdStream(liveStoreOf(this.connection), at, ({ items, error }) => {
+      if (error === null) strokes(items);
+      else this.fail(error);
+    });
+    this.letGo = (): void => {
+      feed.release();
+    };
+  }
+
+  /** The same from the beginning. The page stays at the board meanwhile, and nobody sees anything of it. */
+  private hearAnew(): void {
+    this.letGo();
+    // quickdraw keeps a stream for whoever takes it again in the same moment
+    const soon = setTimeout(() => {
+      this.hearStrokes();
+    });
+    this.letGo = (): void => {
+      clearTimeout(soon);
+    };
+  }
+
+  private hear(): void {
+    const store = liveStoreOf(this.connection);
+    this.hearStrokes();
+    const hands = onNew<PageHand>((items) => {
+      for (const hand of items) this.see(hand);
+    });
+    let isFirst = true;
+    const threads = onNew<ThreadNews>((items) => {
+      if (isFirst) this.threads.comes(items);
+      else this.threads.hears(items);
+      isFirst = false;
+    });
+    const at = { contract: boardContract, scope: this.options.id };
+    const feeds = [
+      holdStream(store, { ...at, stream: "hands" }, ({ items, error }) => {
+        if (error === null) hands(items);
+        else this.fail(error);
+      }),
+      holdStream(store, { ...at, stream: "threads" }, ({ items, isLoading, error }) => {
+        // One can draw without them, such as on a server that doesn't have them yet
+        if (!isLoading && error === null) threads(items);
+      }),
+    ];
+    for (const feed of feeds) {
+      this.feeds.push(() => {
+        feed.release();
+      });
+    }
+  }
+
+  private see(hand: PageHand): void {
+    const { by, page, ...does } = hand;
+    if (page === this.page) return;
+    if (Object.keys(does).length === 0) this.shown.delete(page);
+    else this.shown.set(page, by);
+    tell(this.others, hand);
+  }
+}

@@ -3,6 +3,8 @@
 // entity, collection and event is declared in ./contracts.
 
 export type * from "./types.js";
+export { isAccessLevel } from "./types/access.js";
+export { oneLine, showUnseen } from "./names.js";
 // ── quickdraw-game:start ──
 // Value exports (consts + functions) — the type-only barrel above strips values
 export * from "./types/game.js";

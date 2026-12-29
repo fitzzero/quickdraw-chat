@@ -12,7 +12,7 @@ import { issueSession } from "@fitzzero/quickdraw-core/server/auth";
 import { createTestApp, type TestApp } from "@fitzzero/quickdraw-core/testing";
 import { testDb, testPrisma, resetDatabase, seedTestUsers } from "@project/db/testing";
 import type { AccessLevel } from "@project/shared";
-import { allowedOriginsFromEnv } from "../../auth/config.js";
+import { allowedOriginsFromEnv, apiUrl } from "../../auth/config.js";
 import { createGrantsLoader } from "../../auth/grants.js";
 import { createAppAuth } from "../../auth/index.js";
 import type { SignInProfile } from "../../auth/users.js";
@@ -598,7 +598,7 @@ describe("GET /auth/providers: what the login page offers, as the API configures
   }
 
   it("offers the hosted dev instance's demo user (no provider credentials), and starts only it", async () => {
-    // quickdraw-dev.techtree.gg: ENABLE_MOCK_OAUTH on, no provider credentials
+    // ENABLE_MOCK_OAUTH on, no provider credentials
     const url = await serveWith({ ENABLE_MOCK_OAUTH: "true" });
     expect(await listed(url)).toEqual({
       providers: [
@@ -630,5 +630,53 @@ describe("GET /auth/providers: what the login page offers, as the API configures
     for (const provider of ["google", "discord", "github", "mock"]) {
       expect(await startStatus(url, provider)).toBe(302);
     }
+  });
+
+  /** Where the browser goes from here: the answer's Location, as it is. */
+  async function goesTo(address: string): Promise<string> {
+    const response = await fetch(address, { redirect: "manual" });
+    expect(response.status).toBe(302);
+    return response.headers.get("location") ?? "";
+  }
+
+  it("keeps the demo sign-in at the address the browser came by in a Conveyor pod", async () => {
+    // the API's own address is localhost, which behind a preview is the visitor's machine
+    vi.stubEnv("CONVEYOR_WORKSPACE_ID", "abc1def2ghi3jkl4mno5pqr6s");
+    const url = await serveWith({ ...GITHUB, ENABLE_MOCK_OAUTH: "true" });
+    const picker = await goesTo(`${url}/auth/mock/start`);
+    expect(picker).toMatch(/^\/auth\/mock\/provider\/authorize\?/u);
+    const callback = await goesTo(
+      `${url}${picker}&email=${encodeURIComponent(users.regular.email)}`,
+    );
+    expect(callback).toMatch(/^\/auth\/mock\/callback\?/u);
+    // a redirect to anywhere else stays whole
+    expect(await goesTo(`${url}/auth/github/start`)).toMatch(/^https:\/\/github\.com\//u);
+    expect(await goesTo(`${url}/auth/mock/callback`)).toBe(
+      `${TEST_WEB_ORIGIN}/auth/login?error=state`,
+    );
+  });
+
+  it("sends nobody to another site by a crafted demo sign-in in a Conveyor pod", async () => {
+    vi.stubEnv("CONVEYOR_WORKSPACE_ID", "abc1def2ghi3jkl4mno5pqr6s");
+    const url = await serveWith({ ENABLE_MOCK_OAUTH: "true" });
+    const own = apiUrl();
+    for (const path of ["//evil.example.com", "/\\evil.example.com"]) {
+      const asked = new URLSearchParams({
+        redirect_uri: `${own}${path}`,
+        state: "any",
+        email: users.regular.email,
+      });
+      const location = await goesTo(`${url}/auth/mock/provider/authorize?${asked.toString()}`);
+      // read as a browser does that came by a preview
+      expect(new URL(location, "https://preview.example.com").origin).toBe(new URL(own).origin);
+    }
+  });
+
+  it("names the API's own address in those redirects anywhere else", async () => {
+    vi.stubEnv("CONVEYOR_WORKSPACE_ID", undefined);
+    const url = await serveWith({ ENABLE_MOCK_OAUTH: "true" });
+    expect(await goesTo(`${url}/auth/mock/start`)).toMatch(
+      /^http:\/\/localhost:\d+\/auth\/mock\/provider\/authorize\?/u,
+    );
   });
 });

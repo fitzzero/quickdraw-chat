@@ -1,0 +1,47 @@
+import { column, drawing, link, same, screen, text, title } from "@fitzzero/quickdraw-ui/draw";
+import { frame } from "./frame-drawing";
+
+export default drawing({
+  ...frame,
+
+  "Not here": screen.row.wide(1280).high(800)({
+    Sidebar: same("Frame.Sidebar"),
+    Page: column.rest({
+      Header: same("Frame.Page.Header"),
+      Main: column.rest({
+        Nothing: column
+          .wide(400)
+          .at("middle")
+          .states({
+            nowhere: {
+              Magnifier: text("🔍").at("top middle"),
+              "Not Found": title("Not Found"),
+              Sorry: text("The page you're looking for doesn't exist").at("top middle"),
+              "Go Home": link("Go Home").at("top middle"),
+            },
+            "signed out": {
+              Lock: text("🔒").at("top middle"),
+              "Sign In Required": title("Sign In Required"),
+              Please: text("Please sign in to view this page").at("top middle"),
+              "To the sign-in": link("Sign In").at("top middle"),
+            },
+          }),
+      }),
+    }),
+    "User menu": same("Frame.User menu"),
+    "Page menu": same("Frame.Page menu"),
+    "Look menu": same("Frame.Look menu"),
+    "Lost connection": same("Frame.Lost connection"),
+    Toast: same("Frame.Toast"),
+  }),
+
+  "Not here phone": screen.wide(390).high(844)({
+    Header: same("Frame phone.Header"),
+    Main: same("Not here.Page.Main"),
+    Sidebar: same("Frame.Sidebar").over("Not here phone").at("left"),
+    "User menu": same("Frame.User menu"),
+    "Page menu": same("Frame phone.Page menu"),
+    "Lost connection": same("Frame.Lost connection"),
+    Toast: same("Frame.Toast"),
+  }),
+});

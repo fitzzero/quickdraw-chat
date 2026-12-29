@@ -72,7 +72,7 @@ if ! scripts/load-env.sh bun -e '
   sock.on("error", () => process.exit(1));
   setTimeout(() => process.exit(1), 3000);
 '; then
-  echo "reset:dev: database is not reachable (check DATABASE_URL) — start it, e.g. \`docker-compose up -d\`, then re-run." >&2
+  echo "reset:dev: database is not reachable (check DATABASE_URL) — start it, e.g. \`docker compose up -d\`, then re-run." >&2
   exit 1
 fi
 

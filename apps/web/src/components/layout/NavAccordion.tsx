@@ -5,12 +5,15 @@ import {
   Accordion,
   AccordionSummary,
   AccordionDetails,
+  Box,
+  Button,
   List,
   ListItem,
   ListItemButton,
   ListItemIcon,
   ListItemText,
   Skeleton,
+  Typography,
 } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import Link from "next/link";
@@ -37,6 +40,49 @@ const TRANSLATABLE_NAV_IDS = [
   // ── quickdraw-game:end ──
 ] as const;
 
+interface RecentChatsFailedProps {
+  myChats: ReturnType<typeof qd.chatService.myChats.useCollection>;
+}
+
+/**
+ * One line where the recent chats would be when they didn't load (`LoadFailed`
+ * is too big for the sidebar), else nothing. A failed load hands back an empty
+ * list; chats on screen stay there.
+ */
+function RecentChatsFailed({ myChats }: RecentChatsFailedProps): React.ReactElement | null {
+  const t = useTranslations("Nav");
+  const [retrying, setRetrying] = React.useState(false);
+
+  const retry = async (): Promise<void> => {
+    setRetrying(true);
+    try {
+      await myChats.refresh();
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  if (myChats.error === null || myChats.items.length > 0) return null;
+  return (
+    <Box role="alert" sx={{ display: "flex", alignItems: "center", gap: 1, pl: 2, pr: 1 }}>
+      <Typography variant="caption" color="error" sx={{ flex: 1 }}>
+        {t("recentChatsFailed")}
+      </Typography>
+      <Button
+        size="small"
+        color="error"
+        disabled={retrying}
+        onClick={() => {
+          void retry();
+        }}
+        sx={{ flexShrink: 0 }}
+      >
+        {t("recentChatsRetry")}
+      </Button>
+    </Box>
+  );
+}
+
 export function NavAccordion({ item, onNavigate }: NavAccordionProps): React.ReactElement {
   const t = useTranslations("Nav");
   const pathname = usePathname();
@@ -46,9 +92,10 @@ export function NavAccordion({ item, onNavigate }: NavAccordionProps): React.Rea
   // page — one subscription), most recent activity first: its first page
   // holds the latest chats
   const { userId } = useQuickdraw();
-  const { items: chats, isLoading: isLoadingChats } = qd.chatService.myChats.useCollection(
+  const myChats = qd.chatService.myChats.useCollection(
     item.dynamicChildren === true && item.id === "chats" ? userId : null,
   );
+  const { items: chats, isLoading: isLoadingChats } = myChats;
 
   // Get translated label for nav items, fall back to original label
   const getLabel = (navItem: NavItem): string => {
@@ -112,38 +159,28 @@ export function NavAccordion({ item, onNavigate }: NavAccordionProps): React.Rea
       sx={{
         bgcolor: "transparent",
         "&:before": { display: "none" },
-        "& .MuiAccordionSummary-root": {
-          minHeight: 48,
-          px: 2,
-          borderRadius: 1,
-          "&:hover": { bgcolor: "action.hover" },
-        },
-        "& .MuiAccordionSummary-content": {
-          my: 0,
-        },
         "& .MuiAccordionDetails-root": {
           p: 0,
           pl: 2,
         },
       }}
     >
-      <AccordionSummary
-        expandIcon={<ExpandMoreIcon />}
+      {/* The page's link and the arrow beside each other: a link inside a
+          button is one a screen reader can't reach */}
+      <Box
         sx={{
+          display: "flex",
+          minHeight: 48,
+          borderRadius: 1,
           bgcolor: isSelected || isChildSelected ? "action.selected" : "transparent",
+          "&:hover": { bgcolor: "action.hover" },
         }}
       >
         <ListItemButton
           component={Link}
           href={item.href}
-          onClick={(e: React.MouseEvent) => {
-            e.stopPropagation();
-            onNavigate?.();
-          }}
-          sx={{
-            p: 0,
-            "&:hover": { bgcolor: "transparent" },
-          }}
+          onClick={onNavigate}
+          sx={{ py: 0, "&:hover": { bgcolor: "transparent" } }}
         >
           {Icon && (
             <ListItemIcon sx={{ minWidth: 40 }}>
@@ -152,8 +189,14 @@ export function NavAccordion({ item, onNavigate }: NavAccordionProps): React.Rea
           )}
           <ListItemText primary={getLabel(item)} />
         </ListItemButton>
-      </AccordionSummary>
+        <AccordionSummary
+          expandIcon={<ExpandMoreIcon />}
+          aria-label={item.dynamicChildren === true ? t("recentChats") : getLabel(item)}
+          sx={{ width: "auto", flexShrink: 0, borderRadius: 1 }}
+        />
+      </Box>
       <AccordionDetails>
+        <RecentChatsFailed myChats={myChats} />
         <List dense disablePadding>
           {item.dynamicChildren === true && isLoadingChats ? (
             <>

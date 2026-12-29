@@ -26,6 +26,7 @@ import { useRouter } from "next/navigation";
 import { useJoin, useQuickdraw } from "@fitzzero/quickdraw-core/client";
 import { UserAvatar } from "../user";
 import { ConfirmDialog } from "../feedback";
+import { isComposing } from "../../lib/keys";
 import { qd } from "../../lib/quickdraw";
 import { useErrorText } from "../../hooks/useErrorText";
 import type { ChatDTO, ChatMemberDTO, AccessLevel } from "@project/shared";
@@ -112,6 +113,7 @@ function ChatTitleSection({
           }}
           onBlur={commit}
           onKeyDown={(e) => {
+            if (isComposing(e)) return;
             if (e.key === "Enter") commit();
             if (e.key === "Escape") setDraft(null);
           }}
@@ -119,26 +121,17 @@ function ChatTitleSection({
           slotProps={{ htmlInput: { maxLength: 100, "aria-label": t("chatTitleLabel") } }}
         />
       ) : (
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 1,
-            "&:hover .edit-icon": canModerate ? { opacity: 1 } : {},
-          }}
-        >
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <Typography variant="h6" sx={{ flex: 1 }}>
             {chat?.title ?? <Skeleton width="60%" />}
           </Typography>
           {canModerate && (
             <IconButton
-              className="edit-icon"
               size="small"
               onClick={() => {
                 setDraft(chat?.title ?? "");
               }}
-              aria-label={t("chatTitleLabel")}
-              sx={{ opacity: 0, transition: "opacity 0.2s" }}
+              aria-label={t("renameChat")}
             >
               <EditIcon fontSize="small" />
             </IconButton>
@@ -168,9 +161,13 @@ function InviteSection({ chatId }: InviteSectionProps): React.ReactElement {
   // chat in their list through myChats. An invite above the inviter's own
   // level is FORBIDDEN (this form invites at Read).
   const inviteByName = qd.chatService.inviteByName.useMutation({
-    onSuccess: (result) => {
+    onSuccess: (result, { userName }) => {
       if ("error" in result) {
-        setInviteError(t("inviteUserNotFound"));
+        setInviteError(
+          result.error === "already_member"
+            ? t("inviteAlreadyMember", { name: userName })
+            : t("inviteUserNotFound"),
+        );
       } else {
         setInviteUsername("");
         setInviteError(null);
@@ -206,11 +203,12 @@ function InviteSection({ chatId }: InviteSectionProps): React.ReactElement {
           setInviteError(null);
         }}
         onKeyDown={(e) => {
-          if (e.key === "Enter") handleInvite();
+          if (e.key === "Enter" && !isComposing(e)) handleInvite();
         }}
         error={inviteError !== null && inviteError !== ""}
         helperText={inviteError}
         slotProps={{
+          htmlInput: { "aria-label": t("inviteLabel") },
           input: {
             endAdornment: (
               <InputAdornment position="end">
@@ -299,6 +297,9 @@ function MembersSection({
                       onClick={() => {
                         onRemoveMember(member);
                       }}
+                      aria-label={t("removeMember", {
+                        name: member.user.name ?? tCommon("unknownUser"),
+                      })}
                       sx={{ opacity: 0.5, "&:hover": { opacity: 1 } }}
                     >
                       <RemoveCircleOutlineIcon fontSize="small" />
@@ -371,7 +372,21 @@ export function ChatSidebar({ chatId }: ChatSidebarProps): React.ReactElement {
       qd.chatService.getChatMembers.setData({ chatId }, update.members);
     }
   });
-  const members = React.useMemo(() => queryMembers ?? [], [queryMembers]);
+  // Their names, live, from the rows that their pictures hold (UserAvatar). The
+  // roster's own copy shows while a row isn't there
+  const memberIds = React.useMemo(
+    () => queryMembers?.map((member) => member.userId) ?? [],
+    [queryMembers],
+  );
+  const { byId: people } = qd.userService.useEntities(memberIds);
+  const members = React.useMemo(
+    () =>
+      (queryMembers ?? []).map((member) => ({
+        ...member,
+        user: people.get(member.userId) ?? member.user,
+      })),
+    [queryMembers, people],
+  );
   const rosterError = rosterJoin.status === "error" ? errorText(rosterJoin.error) : null;
   const membersLoading = queryMembers === undefined && rosterError === null;
 

@@ -1,0 +1,539 @@
+---
+paths:
+  - "apps/web-experimental/**/*"
+  - "apps/api/src/services/board/**/*"
+  - "apps/api/src/board-tools*"
+  - "apps/api/src/auth/board-keys.ts"
+  - "apps/api/src/__tests__/**/board*"
+  - "packages/shared/src/contracts/board.ts"
+  - "packages/shared/src/board-wire.ts"
+  - "apps/web/next.config.mjs"
+  - "apps/web/src/components/layout/ExperimentalSwitch*"
+  - "apps/browser-tests/tests/both-apps.spec.ts"
+  - "apps/browser-tests/tests/board.spec.ts"
+  - "apps/browser-tests/tests/pages.spec.ts"
+  - "apps/browser-tests/tests/admin-here.spec.ts"
+  - "apps/browser-tests/tests/looks.spec.ts"
+  - "apps/browser-tests/tests/files-here.spec.ts"
+  - "apps/browser-tests/tests/develop-here.spec.ts"
+  - "apps/browser-tests/develop-steps.ts"
+  - "apps/browser-tests/tests/first-here.spec.ts"
+  - "apps/browser-tests/tests/lab.spec.ts"
+  - "apps/browser-tests/tests/mine-here.spec.ts"
+---
+
+# The quickdraw-ui app
+
+The web app that everybody gets, drawn on a canvas by `@fitzzero/quickdraw-ui`. The
+standard one in `apps/web` (Next.js and Material UI) is one press away. Both have the same
+addresses, server, session and live data. The folder and the markers have their names from
+the time when it was an experiment.
+
+- **No React, no Next.js, no Material UI.** quickdraw-core comes from
+  `@fitzzero/quickdraw-core/client/core`. Its `/client` entry brings React
+  along, and then the build refuses.
+- **It has no server of its own once it's finished.** The standard app's build ends with `bundle`
+  here, which puts plain files into `apps/web/public/_ui/`, and Next.js sends them
+  (`apps/web/next.config.mjs`). No page can have that address, because Next.js makes none
+  of a folder whose name begins with an underscore. Bundling comes last, because a server
+  that is built where it runs serves the new files at once, and only knows their names after
+  its restart.
+- **A new page** stands in the frame that all pages of the app share (below). It's one line
+  in `src/ours.ts`, with its address and the name of its HTML. Then the compiler asks for its
+  entry in `src/pages/addresses.ts`, the build writes its HTML, the web server sends it, and
+  the browser tests of the standard app's page run against it. Its code comes only when
+  somebody goes there. Only what isn't a page of the app, such as a board in the whole
+  window, is an HTML file with a script of its own: both are in `scripts/parts.ts`, and its
+  address is in `src/ours.ts` (`DOCUMENTS` in each). What several scripts have in common
+  ends up in files that they share.
+- **A page that quickdraw-ui draws has a file for each of these,** as a chat in
+  `src/pages/`: the drawing (`chat-drawing.ts`), what it shows for which state
+  (`chat-screen.ts`), its live data (`chat.ts`), and its look (`chat-look.ts`).
+  The live data knows no page, so a test runs it against the real server.
+- **Words that only show what can stand there are an `.example`** in the drawing, such as
+  a name in a list. Then the compiler asks the screen for the real ones.
+- **The browser tests of the standard app are this app's too**
+  (`apps/browser-tests`), and each of our pages has to pass them. One that doesn't do yet
+  what the standard one does stands in `begun` there (`apps.ts`). They need real links,
+  buttons, fields, headings, rows, dialogs and a `main`, with the standard app's
+  names. These may be invisible, but they lie where the thing is drawn, or a
+  click goes nowhere.
+- **One signs in on a page of our own** (`src/pages/signin-screen.ts`), and `comeBackHere`
+  (`src/app.ts`) leaves where from. The rest is the standard app's: every provider leads to its
+  `/auth/callback`, which reads that. A sign-in that failed lands on `/auth/login`, the only
+  address that the API knows, and there one gets the app that one has chosen.
+- **What the browser keeps goes through `src/storage.ts`.** Some browsers keep nothing for
+  some pages, and throw when they're only asked.
+- **What has its version in its address stays in the browser for a year** (`KEPT` in
+  `apps/web/next.config.mjs`), so a second visit asks for none of it: the scripts in `chunks`, whose
+  names come from what is in them, and each file with this build behind `?v=`. The server gives that
+  year to its own build alone. During a deploy, a new page can ask an old server for
+  `pages.js?v=<new>`, and that one has another file of this name. What isn't there is a 404, and nobody
+  keeps that. `scripts/served.ts` looks at all of it on the finished image, and `files-here.spec.ts` at
+  what a browser makes of it.
+- **A page that is opened during a deploy gets well by itself.** Without its scripts nothing
+  on it would run. So it asks for itself every two seconds, stays as it is until the web server
+  answers, asks for its files past the browser's cache, and then loads again
+  (`comeAgain` in `scripts/parts.ts`). And a server that takes a connection and says nothing is asked
+  again after eight seconds (`src/app.ts`).
+
+## While one develops
+
+`bun run dev` runs `scripts/dev.ts`. It makes each file when a browser asks for it, and after a change only what is
+another one, all in memory. It listens 10,000 above the web server's port, where only this computer reaches it, and
+Next.js passes on what is ours (`from` in `apps/web/next.config.mjs`). So a phone in the same network and a
+preview have it at the same address, and hear of changes, too.
+
+- **A change in a drawing, a look or a screen comes into the page that is open,** in about a quarter of a
+  second. Everything stays: the text in a field with its cursor, dialogs and menus, and how far one had scrolled.
+- **Any other change loads the page, by itself:** in what all pages begin with, such as `frame.ts`, in the HTML and
+  the CSS, in quickdraw-ui or the contracts, and also in the list of boards, a board or the lab. After about half a
+  second, the page goes on with what was typed and open, and where one was. Two things begin anew: a list has its
+  newest rows, without older ones that somebody had loaded, and a board has its own zoom.
+- **What is open or typed stands in the state of its screen, as a word:** `question: "delete"`, or the id of what a
+  dialog is about. The next code begins with that (`src/dev/going-on.ts`). Whatever is on its way is a `true`, such as
+  `isSaving`, and never goes over, because only the old code would hear the answer. What is open and stands anywhere
+  else closes with each change.
+- **A mistake is one line at the top of the page,** with the file and the line, and the page stays as it was. When
+  the code only fails as it runs, there's just the file, and the browser's console says more.
+- **A new page needs `bun run dev` anew,** because the web server reads `src/ours.ts` only when it starts. So does a
+  change in `scripts/`.
+- **A script is called by what is in it** (`scripts/named.ts`), so the old code and the new one share whatever hasn't
+  changed, such as the frame and the line to the server. Whoever takes a change back gets the first file again, as it
+  was left. So no code may write into what a file exports.
+- **A finished build has nothing of this.** The build writes `WATCHING` into the code, and whoever uses `src/dev`
+  asks for that first. `scripts/served.ts` looks for its names (`DEV` in `src/ours.ts`) in all that a server sends.
+  And `develop-here.spec.ts` changes a copy of the app, never the repository.
+
+## Two apps at the same addresses
+
+- **A cookie says who wants the standard app** (`CHOICE` in `src/ours.ts`), and everybody else
+  gets this one. `apps/web/next.config.mjs` sends our HTML before Next.js looks for a page of its
+  own, unless the cookie is there. It has to be a cookie, because the server decides before it
+  sends anything. Whoever sends a link around sends it for both apps.
+- **A page that only one app has is there for everybody.** The game, the page of each of the
+  admin's services (`/admin/<service>`), `/discord` and `/auth/callback` are the standard app's, and
+  the boards and the lab are ours. An address that no page has is our "Not Found", with status 404. A rewrite answers 200 with each file that it sends,
+  so a route of Next's sends this one (`apps/web/src/app/%5Fui/nowhere`). And a page of ours that waits
+  for the web server takes a 404 for an answer, too.
+- **The switch stands in the bar of both apps** (`toStandard` in `src/app.ts`, and
+  `ExperimentalSwitch.tsx` in the standard one). It changes the cookie and loads the same address
+  again. From a page that only one app has, the other one begins at its home page.
+- **On a phone, the switch is only its sign ⇄,** in both apps: on a small one, a title leaves no room
+  for the words. Whoever listens hears them all the same. Other computers have wider letters than yours,
+  also the one in CI. So `pages.spec.ts` looks at the bar with wider ones than any phone has.
+- **From one app to the other there's always a real load.** Our router only takes what our script
+  draws (`isDrawn` in `src/pages/addresses.ts`). Next's own router asks for the page of a link by
+  script, gets one line instead of our HTML (`elsewhere.txt`), and then loads the page. And after a
+  change, Back can come to an entry that the other app has made without loading anything. Then ours
+  loads the page when it isn't its own (`go.ts`), and Next.js does so by itself.
+- **Nobody gets the other app out of a cache** (`keptAt` in `next.config.mjs`). A browser may keep our
+  page, and asks again when the cookies are others. It keeps none of the standard app's there, because
+  Next.js writes its own `Vary` over ours. A page that comes back whole with Back looks at the cookie
+  itself (`pageshow`, in both apps). `scripts/served.ts` checks what the web image says, and
+  `both-apps.spec.ts` what a browser makes of it.
+- **It was below `/experimental` until 29 December 2026.** Whatever has that in front leads to the
+  same page without it, with its question, because links to boards were sent around.
+- **The home page says the same to a search and below a link in both apps:** its words are in
+  `apps/web/src/lib/site.ts`, and `aboutOf` (`src/pages/written.ts`) writes them into the HTML of each
+  page that isn't only for whoever is signed in.
+
+## Pages in the frame
+
+`src/pages/`, at `/` and below.
+
+- **One script for all of them** (`pages-page.ts`), one line to the server, and one `Frame`:
+  who is here, their latest chats, and what is open. So nothing of that is asked for again when
+  somebody goes on. A page borrows the frame's parts in its drawing, and its screen fills
+  them with `onDesk` and `onPhone`.
+- **Each page is there before the script comes,** because the build writes it into its HTML
+  (`written.ts`, and `scripts/written.ts`): what its own screen shows as long as nobody is known and
+  nothing has come (`first.ts`), for each width of the window (`windows.ts`), by day and at night.
+  Nobody keeps a second page for that. Then the script takes over what stands there and writes
+  nothing anew (`stage.ts`), if both are from the same build. So a page's first state is what most
+  people see of it on a slow phone, and whatever would blink or move a moment later doesn't belong
+  there: where "Sign in" or a name will be, there's a gray place, as high as that.
+- **What the build can't know, a few lines in the HTML do** (`scripts/written.ts`): which window this
+  is, which look and ink somebody has chosen, and how far somebody had scrolled who comes back. The page
+  for a phone stands in there, and those for wider windows in a `<noscript>` each, so nobody finds
+  anything twice. Every other look has style sheets in files of its own (`first/`). And what somebody has
+  typed or pressed before the script came isn't lost, nor is Enter in a field that does something with it.
+- **What the device remembers for the first picture is no secret** (`awaited.ts`): how many chats stood
+  in the menu. No name, no title and no id, because the next person here would see that before the
+  server has said who they are.
+- **`first-here.spec.ts` compares the picture of a page before its script with the one after it,** and
+  `scripts/served.ts` what a server sends: each address its own HTML, which asks for its scripts at
+  once and has at most 20 KB. A private page also names the code of what stands there for everybody else
+  (`screens` in `written.ts`), because it waits for both. Only an address that no page has gets
+  `pages.html`, which is empty until the script comes. A page whose first state depends on the question behind its address
+  (`readsQuestion`) is written anew when there's one.
+- **The first title that is there right now is the page's main one.** While a page runs, quickdraw-ui hands
+  that on in `aria-level`, which Playwright's `level` doesn't read. A test asks `mainTitles(page)`
+  (`pages-steps.ts`), or looks for a title in the bar (`banner`).
+- **Whoever has done something since the HTML came isn't sent back** to where they were when they load a
+  page again or come back to it. quickdraw-ui sees that, because the HTML says how far it has scrolled a
+  list by itself (`dataset.scrolled` in `scripts/written.ts`). So a test of that also goes there with
+  `reload` and `goBack`, and not only for the first time.
+- **The script knows every address of the standard app,** because the build reads them from
+  its folders. So it leaves a page that only that one has to the browser, and any other address
+  that isn't ours is "Not Found".
+- **`go.ts` goes from page to page without loading.** So whatever a browser would do by
+  itself has to be right there: a new tab with Ctrl or the middle button, Back and forward,
+  the title in the tab, and that only the last press counts.
+- **After a deploy the code of the next page has another name.** When it doesn't come, the
+  address is loaded for real, but only once the web server answers. Until then, the page
+  before it stays.
+- **Where somebody is on a page, only quickdraw-ui knows** (`playing.place()`): how far each
+  list is scrolled, and what has the focus. `places.ts` keeps it for each entry of the
+  history, in this tab. The app looks nothing up and scrolls nothing by itself.
+- **What somebody has opened stays opened** (`opened` in `pages-page.ts`), so whoever comes
+  back sees at once what was there. When another person signs in, the page loads anew.
+- **After an update of the server** that a page is too old for, quickdraw-core loads it again
+  once. When that didn't help, the frame says so (`who` is "too old") and offers it.
+- **The app's name, its words for errors and the address of its code** come from the
+  standard app's own files (`standard.ts`), so a fork changes them in one place.
+- **What only one page needs from there stays out of `standard.ts`,** or all pages would load
+  it: the build writes the words of the home page into the code (`LANDING`), and its lists
+  come from `components/landing/` (`home-words.ts`).
+- **What quickdraw-ui can't do yet** is marked with `quickdraw-ui, to go with a later version`,
+  beside the smallest thing that does it here. A new pin takes both away. Right now: cards are cut
+  into rows (`rows.ts`), as many as have room (`across`). A long title in the bar goes on in the next
+  line. And after a newer server's board, a page hears of its line once more (`wasNewer` in
+  `board-wire.ts`), or its tools would only come back with the next press.
+  <!-- ── quickdraw-game:start ── -->
+- **A query that somebody watches** is `watchQuery` (`watched.ts`): it asks again when its
+  models have changed, and after a lost connection.
+  <!-- ── quickdraw-game:end ── -->
+- **A box called `Main` is the page's `<main>`, and `Header` its `<header>`,** on a desk and on a
+  phone. So every page has a `Main` that is always there, and has its states inside of it.
+- **A menu stands at its button** (`above` and `below` in `frame-drawing.ts`), and so it does on
+  every page that borrows both of them. On a phone, what is about oneself opens at a button in the
+  sidebar, so that stays open meanwhile (`onPhone`).
+- **A page that's only for whoever is signed in** says `isPrivate` in the table of addresses, and
+  knows nothing else about it. `pages-page.ts` shows another page in its place to everybody else
+  (`SIGNED_OUT`), and changes them when a session begins or ends.
+- **`me` is known before `who`** (`frame.ts`): whose session it is, before what they're called. A page
+  asks for its data with `me`, so it waits for no name, and it's there when that never comes.
+- **At `/admin` and below, the menu has the services in the place of the pages** (`Admin menu` beside `Menu` in
+  `frame-drawing.ts`), with "Back to App" at its lower end. All else of the frame stays. Whoever has nothing to
+  look after, or isn't signed in, keeps the menu of the pages (`hasServices` in `frame-screen.ts`).
+- **What somebody may look after** is `watchServices` (`admin.ts`): it asks `adminMeta` of each service that they have
+  a right to, once, and again when that right comes back. The admin's page asks for it on the first visit and hands
+  it to the frame (`services`), and from then on it stays live. With only one service, the page goes on to that by a
+  real load that takes its own place in the history (`goInstead`), because the standard app has the tables.
+- **When the server takes long to wake up, the page itself says so** (`isSlow`), as the sidebar does,
+  which nobody sees on a phone. The words come below the gray places, so nothing moves for them.
+- **On paper, nothing stands beside the page** (`pages.css`): neither the menu nor a chat's members.
+- **What the chat is called that somebody is in** stands in the bar and in the browser's tab: its page
+  says it to the frame (`chat`), and whoever goes on takes it away. Until somebody knows it, that's
+  `null`, and its place is gray. The table of addresses says so too (`chat: null`), for the first picture.
+- **`myChats` is one subscription,** for the sidebar and the list. So nobody asks for it with a
+  `limit`: the first who holds a list says how large its pages are.
+- **A message is the same object as long as nothing in it changes** (`chat.ts`), so a new one costs one
+  row and not a thousand. What is on its way and what was refused stand in lists of their own below
+  the others, because a row has the boxes of all its states in the page, also those that aren't there.
+- **Enter in a chat is never forgotten** (`Writing` in `chat-screen.ts`). While the messages aren't there, or
+  the last one is still on its way, nothing can go. So it goes as soon as it can: once, and what stands in
+  the field by then. Whoever has emptied the field sends nothing, and whoever has gone on doesn't have to
+  come back for it.
+- **A late answer changes nothing on the page after that.** What somebody has done outlives the page
+  where they did it: a message that is refused meanwhile is still there for whoever comes back
+  (`outbox.ts`), and so is what became of an invitation (`details-screen.ts`). And what says its
+  first word at once does that in a `start` of its own, because that word can lead back to the place
+  where it's just being made.
+- **The messages of the last five chats that somebody has left go on listening** (`resting.ts`), so
+  whoever comes back has all of them at once, with the news in them and at the same line. There's one
+  `LiveChat` for each chat as long as the app is open. It tells its page from `start` to `rest`, and
+  holds what it has from the server until `end`. What has failed doesn't rest, and what has closed
+  meanwhile is asked for anew.
+- **Who's in a chat is only live for the one that somebody looks at** (`members.ts`). The server tells
+  each connection of one chat's members: of those that it has asked for last. So they're asked for with
+  every visit, and until the answer the old ones stay on the page. A chat that rests never asks, or it
+  would take the place of the one that is there.
+- **What somebody may do comes from the server,** and only decides which buttons and questions are there.
+  A question goes with the right to answer it. The server looks at every call by itself.
+- **What stands beside a page** is drawn once, inside of what goes around it on a desk (`Aside`) and
+  over the page (`About the chat`). `hasRoom` (`frame-screen.ts`) says which one is there.
+- **Who has written a message** is said once for as long as they go on: within five minutes, and on
+  the same day. Each message looks at the one above it. So when that one goes, or older ones come in,
+  the next one says it.
+- **What a page says that has nothing to show** is `sorry` (`frame-screen.ts`), with the button
+  that helps then.
+- **Notifications are the standard app's own code** (`apps/web/src/lib/push.ts`, which knows no React).
+  `notifications.ts` only keeps what the page shows of it.
+- **A page can have no frame,** such as the one where one signs in. Then its look has no name
+  (`lookOf(Drawing, undefined, …)`), and nothing of the frame is in it.
+- **What went wrong has one tone,** `wrong` with `wrongWords`: words in the middle, by themselves,
+  that nobody takes for a field or a button.
+- **All that holds for the pages holds in each look.** Their browser tests run in the bones, and once more
+  in the glass (`playwright.config.ts`).
+
+## Looks
+
+`src/looks/`: Bones, Office, Quickdraw, Day and Book, in the order in which one chooses (`names.ts`).
+
+- **A page says what each of its boxes is there for, and a look what that looks like.** There are some
+  fifty such jobs (`Jobs` and `Inks` in `look.ts`): what one mostly presses, a surface, small words, what
+  went wrong. A page has one list with the size and the job of each box (`chat-look.ts`). It has no
+  color, and neither it nor its drawing or its screen knows which look is on. The compiler knows the addresses in there.
+- **A new look is one file,** which says something about every job, and an entry in `names.ts`, `kept.ts` and
+  `every.ts`. The compiler asks for all of that. Then everybody can choose it, the build writes the first
+  picture of each page in it, the lab has it, and `looks.spec.ts` and `first-here.spec.ts` try it.
+  Quickdraw and Day are the same glass (`glass.ts`) in another light. What stands out is a button on one
+  page and a link on another. So a look says all about it below the hand, too (`StandsOut`), or the quiet
+  look of a link shows through.
+- **Nothing moves when somebody takes another look.** Room, gaps and sizes are the page's, and a look adds
+  colors, shadows and light. It says how round a corner is at most, too. `looks.spec.ts` compares the
+  place of everything on a page.
+- **So letters are the same in all looks, but for a few words of ours that have a line for themselves**
+  (`name`, `headline`, `title`). Book has a serif there, cut about as wide as the others. What somebody
+  has called something, and the title of a narrow card, is `named`: in other letters it would take
+  another number of lines. And a title in the middle has all the room beside it (`inTheMiddle`).
+- **One can read all words in each look,** also below the hand and while it holds something down. There has
+  to be 4.5 to 1 between a word and each pixel behind it, and `looks.spec.ts` measures that in a picture
+  (`contrast.ts`). What nobody can use may be paler.
+- **Nobody loads a look that they don't wear** (`kept.ts`): neither its colors nor its letters, nor what of
+  quickdraw-ui only that one needs. The HTML asks for all of that at once (`scripts/looks.ts`), and the
+  build refuses when a page would load a look for everybody (`checkLooks` in `scripts/written.ts`).
+- **Whoever has chosen none has the usual one, by day and at night** (`USUAL` in `names.ts`). Both stand in
+  the HTML. Whoever chooses what they would see anyway goes with their device again (`worn.ts`).
+- **The first picture has most rules once, for all looks,** and only what makes a look beside them
+  (`src/pages/written.ts`). That's what keeps the HTML below 20 KB. So a look has no sizes of its own.
+- **Day and night are the device's,** until somebody chooses the other one with the switch on their account
+  page (`light.ts`). The bones have both sides, in each ink. Quickdraw and Day are each other's (`other`), so
+  there the switch leads to the other look. Office and Book are always bright, and nobody can switch that.
+  Only a board is always as the device says, because quickdraw-ui has no word for that yet.
+- **One chooses on the home page, or in the bar of any other page.** At home all names stand at the lower edge.
+  Elsewhere there's a button with the name of the look that is on, and a menu. On a phone they stand in the
+  sidebar. The menu stays open, so one can try them all.
+- **In Quickdraw, Day and Book, what one can press on a page is a thing:** a button, or a `thing` such as a
+  chat in the list. It has a side, comes toward the mouse, leans a little, and goes in when pressed. Its side
+  lies below its lower edge and takes no room, so there's `APART` between two of them, in all looks.
+  What stands in the bar or in the menu stays flat, and so do rows and messages: when everything rises,
+  nothing does. Whoever wears a flat look loads nothing of that.
+- **What scrolls cuts off the light around whatever is close to its edge,** and also what lies over a page does. So
+  there's room for that (`LIGHT`), and the light around such a box is small.
+- **What quickdraw-ui's types say about a look stands in `look.ts` alone.** They change with a later version.
+
+## quickdraw-ui
+
+- **Pinned:** this app, the API and the shared package name the same commit of
+  its repository, because the page of a board and the server that keeps it have
+  to agree. `bun run --cwd apps/web-experimental ui:update` takes the newest one
+  in all three, or the commit or the tag that stands behind it. It checks the types, runs the tests
+  about boards, draws on one and opens the library in a real browser. Then have a look at `/lab`
+  yourself. Its changelog says what to change here (`CHANGELOG.md`, "What to change in your app").
+- **A new one goes to the server first, then to the pages.** One deploy brings both. How two versions
+  get on with each other meanwhile stands below, under "Boards".
+- **What comes from its `/unstable` can be different in any version:** `Copy`, with which the tests
+  have a page, and what `again.ts`, `pins.ts` and the server's text of a board need besides. Whatever
+  of that gets a place in `Room` one day goes from here.
+- **It comes as TypeScript,** which Node refuses inside `node_modules`. So the
+  API's build takes it in (`noExternal` in its `tsup.config.ts`), and the browser
+  tests, which run the API from its source, read it through a hook
+  (`apps/browser-tests/fixtures.ts`).
+- **From disk:** with `QUICKDRAW_UI=../quickdraw-ui` in `.env.local`,
+  `bun run dev` links that folder instead, and each change there loads the page
+  by itself. Its types count too: when they are red, the folder may be
+  half-finished. `bun install` brings the commit back, and a build takes
+  nothing else. The API keeps the pinned commit, also then.
+
+## The library
+
+`src/lab/`, at `/lab`: every part and every page of this app in all its looks, side by
+side, by quickdraw-ui's `openLab`.
+
+- **Nobody writes a story.** All of it comes from the drawings, so a new state in a drawing is a new
+  look there. A new page comes by itself, out of the table of addresses. Any other drawing goes into
+  `library.ts` or `boards.ts`, by the name that people look for, and a test says when one is missing.
+- **It wears whatever the app can wear,** with the bones in the chosen ink, on a desk or a phone, by day or at
+  night. Its long words show at once where a page has no room for them. So have a look there before you
+  say that a page is done.
+- **It shows no data,** only the examples of the drawings. What a page does with the server, only the
+  page itself shows.
+- **No other page loads any of it,** and nothing but `lab-page.ts` imports `web/lab`.
+
+## Boards
+
+A board is a drawing that people and agents change together. Its pages are in
+`src/board/`: the list at `/board`, and one board in the whole window at `/board/<id>`. The
+server is `boardService`.
+
+- **What a box, a stroke or a hand is, only quickdraw-ui knows.** Its `openBoard`
+  draws a board and does everything that a hand does there. Its `Room` puts strokes in
+  order on the server, and its `Copy` does it for a page. `wrongSent` refuses what no drawing
+  can have, and `Room.hold` gives back what the others may see of a hand. Code here that would
+  have to know what a box is belongs over there. The contract only says who may do what, and how
+  long a message can be.
+- **Our title, "Share" and "Agents" stand in the upper corners of the board**
+  (`corners.ts`), beside its own things. The board takes both elements into its shadow root.
+  There, buttons and links look like its own, `board.css` can't reach them, and `find`
+  doesn't see them. So their style is in `board.html` beside them, by ids and not by classes,
+  because the board has classes of its own in the same place. With more people there's less
+  room, so the words go first, and then "Agents". The editor of whatever is selected stands
+  below them. The lower corners are the board's own, with its menu and the die that turns it.
+- **What this page has besides is ordinary HTML:** a few words and a way back where there's no
+  board, and the cards of those who knock. Those lie over no thread, no question at the corner,
+  and no button of an open dialog.
+- **A board and all that opens at it have the ink** that somebody has chosen there, on this device
+  (`src/ink.ts`). Only its name is kept. They take every color from it, also in their style sheet (`dye`), and
+  have none of their own. On all other pages it's the ink of the bones, and the list of boards wears the look
+  of those.
+- **`BoardWire` is a page's line to a board** (`packages/shared/src/board-wire.ts`).
+  On every new connection it enters first, with `enter({ id, page })`, then it follows
+  `strokes` and `hands`, and only then the line is up. By `enter` the server knows whose
+  hand it is, whether it may draw, and what is free again when the socket goes. It also
+  looks whether another server has drawn on the board. The API's tests have pages with
+  the same line, so it isn't in the app, and has an entry of its own
+  (`@project/shared/board-wire`): no server needs the client that it brings along.
+- **quickdraw-ui sends one stroke at a time.** One without an answer goes again with the
+  same `id`, also on another connection and after a restart, and is drawn once.
+- **A page that has missed a stroke follows anew,** and then the whole board comes once more
+  (`BoardWire.follow`). It stays at the board meanwhile, so the others see nothing of that.
+- **`FORBIDDEN`, `NOT_FOUND` and `VALIDATION` are final:** the board takes the stroke
+  back and says why. After any other error it keeps it. `CONFLICT` says that the page has
+  to enter first, or once more, or that a newer server has the board.
+- **What is too long for its connection a page doesn't send** (`tooLong` in the contract). It would
+  break off, come back and send the same again, for ever. An undo can have almost 1 MB, because all
+  that is gone comes back with it.
+- **Somebody's new level** comes to all of their pages as the event `level`, once it's
+  stored. Whoever may not see the board any more hears that by the end of its streams.
+- **Who may come is the sharing kit's** (`shares.ts` on the server and on the page), also by
+  name. Names are compared without their capital letters, because a phone writes them its
+  own way. Nobody is found by an email address: anybody can make a board, and so they
+  could find out who has an account. Sharing only adds people, and `setLevel` changes them.
+- **Whoever is on somebody else's board can leave it** (`leave`), and its owner can only
+  delete it. Whoever is at a board while it's deleted hears that right after its streams have
+  ended. So a page that has been there asks the server once more before it says that the
+  board isn't shared any more.
+- **A closed door says the same everywhere** (`door.ts`): that the board isn't shared, or
+  that there's none. It opens by itself with the event `level`. After every new connection
+  it asks once, because it may have missed that, and knocks again if it had.
+- **Whoever knocks is kept by the board's id alone,** in the server's memory (`doors.ts`),
+  and nothing looks whether there is such a board. So the answer and its time are the same
+  for every address, without anybody taking care of it. And each person at a door has an
+  app room of their own, because quickdraw tells whoever joins a room who else is in it:
+  strangers would learn of each other.
+- **Once the session has ended, nothing of a board stays on the page,** not even hidden:
+  not the drawing, not its title in the browser's tab, no panel. When another person has
+  signed in meanwhile, the page loads anew, or what the first one drew without a connection
+  would go out under the other one's name.
+- **What opens at the corner of a board** ("Share", "Agents") is a page of our own engine
+  over it (`panel.ts`), with the four parts of such a page.
+- **Whoever keeps the server busy waits** (`inTurn` in `rooms.ts`), ten times as
+  long as their last stroke took. A hand never notices.
+- **`strokes` begins with the whole board** and goes on with every stroke. The
+  whole board can also come again in the middle. Or `isNewer` comes in its place (below). `hands`
+  begins with everybody who is there. A hand with nothing in it has gone.
+- **Whoever may only look** is seen where they point. They hold nothing, so they
+  can't keep others from drawing.
+- **An open board lives in memory** (`open-board.ts`), and its row follows. So
+  nothing else writes a board's `drawing`, `beside` and `n`, and no second
+  process has boards: the MCP server doesn't serve them. A server root makes
+  them with `createBoards`, and closes them before its server, as `index.ts` does.
+  From then on it takes no stroke, so everything that was answered is stored.
+- **How large a board gets, and how long a stroke may take, the `Room` says,** and it takes one that
+  makes a full board smaller. So there's no limit for that here.
+- **A row has all of `room.start()`,** and `readBoard` gives all of it back (`database.ts`). Without
+  `words`, quickdraw-ui takes the board for an older one, and a box with an arrow in its name is gone.
+  What it couldn't read of a row stays there as `original`, and the log says so once.
+- **A stroke that comes again is known among the last 400,** also after a restart, since a row has
+  their ids, and whose they were (`drawnIn` in `database.ts`). A page and an id are one stroke.
+- **Two servers can have a board open, during a deploy.** Whoever finds the row
+  written by the other one takes it, and does its own strokes again on it
+  (`again.ts`). What can't be done again is in the log.
+- **A newer one can have written it with words that this one can't read** (`isNewer`). Then this server
+  lets go of the board (`OpenBoard.letGo`), whether it's just opening it, looks at the row or wants to
+  write it: it never writes that row again, nor anything about its threads. It takes no stroke, no undo
+  and no word there, and refuses each with an error. After an answer without a number, a page would
+  throw its stroke away. The pages stay, read that a newer version has drawn the board, and keep what
+  they haven't sent for the newer server. An agent is told to call again in a minute. What was drawn here
+  and isn't stored yet is lost, at most five seconds of it, and the log has its ids. A page that has heard
+  one of these strokes then also throws away all that waits on it: for quickdraw-ui, that board went back.
+- **After a rest, a server looks at the row before it takes a stroke** (`lookAfterRest`). Nobody else tells it
+  that another one has drawn, and it would only find out as it stores, when all that it has taken is lost.
+  As long as something isn't stored, it has looked less than five seconds ago. All who draw in the same
+  moment wait for one look, so they keep their order.
+- **An agent has no connection that stays** (`agents.ts`). It calls `read`, `change`,
+  `undo`, `point`, `speak`, `ask`, `answer` and `wait` over HTTP, with a key for boards
+  (`auth.md`), and only agents may. The others see it for a minute after each call, and one
+  person has five of them at a board at most.
+- **Each call says which drawing the agent knows** (`at`), and each answer tells what
+  the others have done since. Its lines and addresses are read on the drawing as it was
+  then. The server keeps none of that, so an answer that gets lost loses nothing. The
+  MCP server's tools (`apps/api/src/board-tools.ts`) remember it, and bring the pages
+  about the language with the first answer.
+- **`at` is a mark that only the server reads:** a stroke with the run of the server that
+  it's from, and up to when the agent has heard what was said. After a crash a board can
+  lack its last strokes, and then others get their numbers. An agent that knew the lost
+  ones is told to read the board again.
+- **`wait` answers when it's an agent's turn** (`listeners.ts`): a person has drawn
+  something, and everybody has rested for 2.5 seconds. A hand that draws, carries or types
+  isn't resting, until it hasn't moved for 30. But a word for this agent ends its wait at
+  once, because whoever presses Enter is done. Agents don't wake each other. While one
+  waits, nothing asks the database and nothing ticks. As long as it has only looked at a
+  board it doesn't wait there: it's its turn, and people wait for it.
+- **"Try" belongs to the board alone:** it lays the page over everything, our corners too, and
+  adds one entry to the browser's history, so nothing here may take that away from it. Only
+  its files are our matter: they come right after the board (`prepareToTry`), because a page
+  stays open for days, and after a deploy they have other names.
+- **Which state of a box somebody looks at is their own view,** such as an empty list. The
+  server never hears of it, and an agent reads all of them in the text (`only in empty`).
+  Which one people see at first, only quickdraw-ui says, and it tells the agents, too
+  (`BOARD_PAGE`). A second rule about that here would soon be a wrong one.
+- **A page says when its hand lets go,** with the next hand or with a stroke.
+  Otherwise the agents wait half a minute longer.
+- **What stands at the end of another answer, `wait` tells again,** because an agent
+  that is busy drawing passes over it. So the tools have two numbers for each board:
+  what the agent has seen, and what it has heard.
+- **People and agents talk in threads beside the drawing** (`talk.ts`), never in it, so
+  undo takes nothing back that somebody has said. A word is stored before it's answered. The
+  open board has the threads in its memory too, and `matters.ts` has their rows. A page gets
+  all threads by one stream, each with its newest word, and the words before that by a query
+  (`BoardWire.talk`).
+- **Each thread is the matter of one agent** (`helper.ts`), or two would draw the same. It's
+  the one that has drawn at its boxes last, or else the one that has waited longest. When it
+  goes, somebody else gets the thread with the next word, or at once if it hasn't heard the
+  last one. That one also goes on to an agent that waits after five seconds, since nobody can
+  see whether the first one still draws. With no agent there, a word waits for whoever comes.
+- **An agent hears a word once** (`told.ts`), in front of its next answer, whichever that is.
+  Its mark says what it has heard, so a word whose answer got lost is told again. What it
+  says first after that stands in the same thread, whatever title it gives. Once it has drawn,
+  only nearly the same title does that, or the address of a box that the thread is about, since a
+  finding of its own has a thread of its own.
+- **As long as a person is there, whatever an agent does ends with "wait again".** Without
+  that, a small model left after its first answer, and nobody heard the next word.
+- **A deploy takes a few seconds, and nobody has to do anything about it.** A word that
+  somebody writes then goes out as soon as the line is back, and an agent's `read` and `wait`
+  ask again. After half a minute, the page says that the word hasn't arrived. A stroke of an
+  agent never goes twice by itself, because the first one may have arrived.
+- **A thread points at boxes with numbers that never change** (`pins.ts`). The server counts
+  them, and quickdraw-ui follows a pin's box through every stroke (`Room.follow`). A pin whose
+  box is deleted has no address, until somebody takes that back. An agent writes `[Home.Menu]` where people read
+  `[1]`.
+- **An agent's question is a word with `asks`,** and the next word of a person in that thread
+  is the answer. An agent has one open there at a time. When its person answers in the chat,
+  it brings that to the board (`answer`), in their words.
+- **An agent always hears whose words it reads,** by a mark that only the server writes, and above
+  each answer what a board is for (`whose.ts`). So a name goes to an agent by `named` (`told.ts`), which
+  also says who its own person is and who may only look. What somebody wrote goes by `quoted`, a line of
+  the drawing by `unmarked`, and an address by `addressIn`.
+- **`fits.ts` tells an agent what it can't see:** what sticks out, and words that
+  don't fit. quickdraw-ui does the layout, with the widths of one font. It looks at a page as
+  one sees it at first, and then at each other state of each box. And `states.ts` says when the
+  rows are still there in a list that is empty.
+- **An agent says in words where pages stand, never in pixels** (`rows.ts`), and
+  quickdraw-ui knows the words. One `change` can draw pages and line them up: both are one
+  stroke, and one undo takes back both. The places are those on the board as it lies now,
+  but a page has the name under which the agent has seen it.
+- **The server writes who has said something,** in a thread and in a remark (`by`), so no page
+  can use somebody else's name. Only `answer` names another one: "Ada, in the chat".
+- **Where something lies is no news to an agent.** A page or a sentence that is only moved
+  wakes nobody, and no answer tells it. `read` says how the pages lie in rows.
+- **`board-page.ts` in the API's tests is a whole page without a picture,**
+  `board-agent.ts` an agent without a model, and `other-server.ts` another server beside this one,
+  also a newer one. In the browser tests, that's `api.agentOf(id)` and `api.newerDraws(board, …)`.
+  A test in which somebody waits because they keep the server busy
+  takes their turn with `takeATurn` (`board-turn.ts`). After real strokes the wait
+  depends on the machine. An agent's own turn has a test with a clock that it moves
+  (`board-wait.int.test.ts`).

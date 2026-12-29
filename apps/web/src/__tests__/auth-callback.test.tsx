@@ -8,7 +8,7 @@ import AuthCallbackPage from "../app/auth/callback/page";
 import { IntlProvider } from "../providers/IntlProvider";
 
 /** Where the page goes with `returnTo` stored (null: nothing stored). */
-function destination(returnTo: string | null): unknown {
+function destination(returnTo: string | null, wrapper?: typeof React.StrictMode): unknown {
   if (returnTo !== null) sessionStorage.setItem("returnTo", returnTo);
   const replace = vi.fn<(url: string) => void>();
   vi.stubGlobal("location", { replace });
@@ -16,6 +16,7 @@ function destination(returnTo: string | null): unknown {
     <IntlProvider>
       <AuthCallbackPage />
     </IntlProvider>,
+    { wrapper },
   );
   expect(replace).toHaveBeenCalledTimes(1);
   return replace.mock.calls[0]?.[0];
@@ -27,15 +28,19 @@ afterEach(() => {
 });
 
 describe("the sign-in's landing page", () => {
-  it.each(["/", "/game", "/chat/1?tab=members#last"])("goes on to the stored path %s", (path) => {
+  it.each(["/", "/chats", "/chat/1?tab=members#last"])("goes on to the stored path %s", (path) => {
     expect(destination(path)).toBe(path);
     expect(sessionStorage.getItem("returnTo")).toBeNull();
+  });
+
+  it("goes there in development too, where React runs each effect twice", () => {
+    expect(destination("/chats", React.StrictMode)).toBe("/chats");
   });
 
   it.each([
     null,
     "",
-    "game",
+    "chats",
     "https://other.example",
     "//other.example",
     "/\\other.example",

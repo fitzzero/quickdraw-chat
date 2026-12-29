@@ -2,7 +2,7 @@
 // to Conveyor's pull request tool, and the portability of the root's shell
 // scripts: they run with the grep of macOS too.
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -98,7 +98,9 @@ describe("the root's shell scripts", () => {
     })
       .split("\n")
       // A hook in JavaScript (quickdraw's no-bare-bun.mjs) runs no grep
-      .filter((file) => file !== "" && !file.endsWith(".mjs"));
+      .filter((file) => file !== "" && !file.endsWith(".mjs"))
+      // git lists a deleted file until somebody commits that
+      .filter((file) => existsSync(join(ROOT, file)));
     expect(files).toContain(".claude/hooks/disallow-direct-pr.sh");
 
     const perl = files.flatMap((file) =>

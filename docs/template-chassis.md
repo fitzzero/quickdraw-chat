@@ -27,26 +27,39 @@ git diff --stat template/dev..HEAD -- package.json 'apps/*/package.json' \
   apps/api/Dockerfile apps/web/Dockerfile .husky scripts/audit.mjs scripts/load-env.sh \
   apps/api/src/quickdraw.ts apps/api/src/index.ts apps/api/src/auth \
   apps/api/src/mcp-server.ts apps/web/next.config.mjs apps/web/src/lib/auth.ts \
+  apps/web-experimental/scripts apps/browser-tests eslint-plugin-project \
+  apps/api/src/__tests__/utils/browser-server.ts \
   .github/workflows/ci.yml .github/workflows/advisories.yml \
-  .github/workflows/deploy.yml .github/workflows/quickdraw-upgrade.yml .claude
+  .github/workflows/deploy.yml scripts/deploy-places.sh scripts/deploy-addresses.sh \
+  pm2.config.cjs .github/workflows/quickdraw-upgrade.yml .claude
 git diff template/dev..HEAD -- <path>
 ```
 
-Then read the template's `CHANGELOG.md` entries since the last sync: they
-also name what changed outside the chassis (a migration, a service's new
-behavior, a page's fix), which a fork brings over too where it kept that
-code.
+Then read the template's `CHANGELOG.md` entries since the last sync
+(`git show template/dev:CHANGELOG.md`): they also name what changed outside the
+chassis (a migration, a service's new behavior, a page's fix), which a fork
+brings over too where it kept that code. For the first sync, that's since the day
+the fork was made, which is the first entry in its own `CHANGELOG.md`.
 
 Read each difference against the table below. A difference in a
 must-match part is a change to bring over; a difference in a part the
-fork owns is the fork's own. Three kinds of difference are in every fork:
+fork owns is the fork's own. These differences are in every fork:
 
 - `init-fork.sh` renamed the app, its databases and, when asked, its
   package scope (`@project`) and the API's port. Keep the fork's names
   when you bring a change over.
+- It also leaves out what is only the template's own: the blocks marked
+  `quickdraw-template`, what tries new apps (`scripts/try-fork.sh`,
+  `scripts/left-behind.mjs`, `.github/workflows/new-app.yml`), and the two files
+  that Conveyor wrote for the template's repository. A fork from before 29
+  December 2026 still has the last two and can delete them, unless Conveyor has
+  written them anew for it.
 - A fork made with one of `init-fork.sh`'s carve-out options lacks the
   blocks it removed: in the diff they are lines of the template the fork
-  does not have. Leave them out.
+  does not have. Leave them out. The web app that quickdraw-ui draws
+  (`apps/web-experimental`, and the blocks marked `quickdraw-experimental`)
+  is missing in every fork that was made with `--standard-only`, and in those
+  from before 29 December 2026 that were made without `--with-experimental`.
 - A carve-out also rewrites JSON the table lists: `.oxlintrc.json` comes
   back without its comments, `knip.json` loses the removed workspaces and
   patterns and may gain an `ignoreDependencies` entry, and the manifests
@@ -57,7 +70,7 @@ fork owns is the fork's own. Three kinds of difference are in every fork:
 
 | Path                                                          | Must match                                                                                                                                                                                                                                            | The fork owns                                                            |
 | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `package.json` (the root's)                                   | the gate scripts (`check`, `check:ci`, `lint`, `knip`, `test`, `audit`, `format:check`, `docs:check`), `overrides`, `engines`, `packageManager` and the toolchain's versions                                                                          | its name, the dependencies it adds                                       |
+| `package.json` (the root's)                                   | the gate scripts (`check`, `check:ci`, `lint`, `knip`, `test`, `test:browser`, `audit`, `format:check`, `docs:check`), `overrides`, `engines`, `packageManager` and the toolchain's versions                                                          | its name, the dependencies it adds                                       |
 | each workspace's `package.json`                               | `lint` and `lint:fix` with `--type-aware` (type-aware lint is this flag, not a setting of `.oxlintrc.json`), the web app's `typecheck` (`next typegen` first: `next-env.d.ts` is generated and ignored, never committed), and the test lanes' scripts | its name, the dependencies it adds                                       |
 | `turbo.json`, `packages/db/turbo.json`                        | the task graph: `^build` before `lint` and `typecheck`, `db:generate` before the database's tasks                                                                                                                                                     | the tasks it adds                                                        |
 | `knip.json`                                                   | the entry and project patterns of the template's workspaces                                                                                                                                                                                           | the workspaces it adds                                                   |
@@ -69,14 +82,17 @@ fork owns is the fork's own. Three kinds of difference are in every fork:
 | `.husky/`, `scripts/audit.mjs`, `scripts/load-env.sh`         | the hooks, the dependency audit and the env layering                                                                                                                                                                                                  | the advisories it ignores, each with its reason                          |
 | `apps/api/src/quickdraw.ts`                                   | the one `initQuickdraw`, `AppPrincipal`, `userPrincipal` and the kinds of principal                                                                                                                                                                   | the context fields it adds                                               |
 | `apps/api/src/index.ts`                                       | the order (helmet, CORS from the allowed origins, the 100 kB body limit, the auth routes, `createServer` with its `callStats` and `tracing`, then `errorHandler` after the last route) and the refusals to boot                                       | its own routes and start-up work                                         |
-| `apps/api/src/telemetry.ts`                                   | tracing is off without `OTEL_EXPORTER_OTLP_ENDPOINT`, the refusal of a wrong setting, one warning when the backend does not answer                                                                                                                    | the spans and attributes it adds                                         |
+| `apps/api/src/telemetry.ts`                                   | tracing is off without `OTEL_EXPORTER_OTLP_ENDPOINT` and loads nothing then, the refusal of a wrong setting, one warning when the backend does not answer                                                                                             | the spans and attributes it adds                                         |
 | `apps/api/src/auth/`, `apps/web/src/lib/auth.ts`              | `createAppAuth`, the sessions, the grants loader, the settings (`config.ts`), the guards on the development sign-in, and the web's sign-in routes and session check                                                                                   | the providers it adds                                                    |
 | `apps/api/src/mcp-server.ts`                                  | the agent's `kind` and the stdio transport                                                                                                                                                                                                            | none                                                                     |
-| `apps/web/next.config.mjs`                                    | the security headers, the Report-Only CSP and the enforced `frame-ancestors`                                                                                                                                                                          | the sources its pages need (`img-src` for its avatar hosts)              |
-| `.github/workflows/ci.yml`                                    | every gate: the secret scan, the audit (on pull requests, and on runs started for a branch), migration drift, format, lint, typecheck, the link checks, knip, `docs:check`, the build, the images and the tests                                       | the jobs it adds                                                         |
+| `apps/web/next.config.mjs`                                    | the security headers, the CSP (Report-Only, but for `frame-ancestors`), `experimental.agentUpgrade: false`, that a server starts without the pages another one kept, and, with two web apps, which one it sends and what a cache may keep             | the sources its pages need (`img-src` for its avatar hosts)              |
+| `apps/web-experimental/`, in a fork that kept it              | `scripts/`, the choice between the two apps in `src/ours.ts`, and the commit of quickdraw-ui, the same in each `package.json` that names it: nothing else brings a newer one                                                                          | its pages, and their addresses in `src/ours.ts`                          |
+| `apps/browser-tests/`                                         | the settings, the fixtures, the steps and the reporter, with the server they start (`apps/api/src/__tests__/utils/browser-server.ts`) and the lint rule `project/by-role-and-name`                                                                    | the tests of its own pages, and its lists in `apps.ts`                   |
+| `.github/workflows/ci.yml`                                    | every gate: the secret scan, the audit (on pull requests, and on runs started for a branch), migration drift, format, lint, typecheck, the link checks, knip, `docs:check`, the build, the images, the tests and the browser tests                    | the jobs it adds                                                         |
 | `.github/workflows/advisories.yml`                            | the daily audit of `dev` and the issue it keeps                                                                                                                                                                                                       | the hour it runs                                                         |
 | `.github/workflows/quickdraw-upgrade.yml`                     | the call of quickdraw's own workflow, every day                                                                                                                                                                                                       | the hour it runs, and whether a patch merges by itself (`merge-patches`) |
-| `.github/workflows/deploy.yml`                                | the `security-scan` job, and every deploy job's `needs` on it                                                                                                                                                                                         | its targets: the service names, regions, secrets and the database        |
+| `.github/workflows/deploy.yml`                                | the `security-scan` job, and every deploy job's `needs` on it and on `places`; the web app after the API                                                                                                                                              | its targets: the service names, regions, secrets and the database        |
+| `scripts/deploy-*.sh`, `pm2.config.cjs`                       | that nothing deploys without a name of its place, the refusal of addresses that nobody finds, production under `NODE_ENV=production`                                                                                                                  | the places it adds, its ports                                            |
 | `.claude/`                                                    | the linked rules and skills (`quickdraw-skills link`, `conveyor-skills link`), and `paths:` frontmatter on every rules file                                                                                                                           | its own rules and skills                                                 |
 
 The fork owns the rest: the services (`apps/api/src/services/`), the
@@ -91,5 +107,5 @@ Run the gates the template's CI runs:
 
 ```bash
 bun install
-bun run audit && bun run check:ci && bun run test && bun run build
+bun run audit && bun run check:ci && bun run test && bun run build && bun run test:browser
 ```

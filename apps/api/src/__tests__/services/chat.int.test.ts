@@ -212,6 +212,56 @@ describe("ChatService", () => {
     expect((await membership(chat.id, users.admin.id))?.level).toBe("Read");
   });
 
+  it("leaves whoever is a member already as they are when they are invited by name", async () => {
+    const owner = as(users.regular.id);
+    const [self, admin, moderator, newcomer] = await Promise.all(
+      ["Olga", "Ada", "Mo", "Nia"].map((name) => createTestUser({ name })),
+    );
+    const chat = await owner.chatService.createChat({
+      title: "By Name",
+      members: [
+        { userId: self.id, level: "Admin" },
+        { userId: admin.id, level: "Admin" },
+        { userId: moderator.id, level: "Moderate" },
+      ],
+    });
+    const invite = (by: string, userName: string) =>
+      as(by).chatService.inviteByName({ chatId: chat.id, userName, level: "Read" });
+    const already = { error: "already_member" };
+
+    expect(await invite(self.id, "Olga")).toEqual(already);
+    expect(await invite(self.id, "Ada")).toEqual(already);
+    expect(await invite(self.id, "Mo")).toEqual(already);
+    // a moderator hears the same about an admin, whom they could not change
+    expect(await invite(moderator.id, "Ada")).toEqual(already);
+    expect((await membership(chat.id, self.id))?.level).toBe("Admin");
+    expect((await membership(chat.id, admin.id))?.level).toBe("Admin");
+    expect((await membership(chat.id, moderator.id))?.level).toBe("Moderate");
+
+    expect(await invite(self.id, "Nia")).toEqual({ id: chat.id });
+    expect((await membership(chat.id, newcomer.id))?.level).toBe("Read");
+    const { memberCount } = await testPrisma.chat.findUniqueOrThrow({ where: { id: chat.id } });
+    expect(memberCount).toBe(5);
+  });
+
+  it("refuses an invitation by name above the inviter's own level", async () => {
+    const moderator = await createTestUser();
+    await createTestUser({ name: "Nia" });
+    const chat = await as(users.regular.id).chatService.createChat({
+      title: "By Name",
+      members: [{ userId: moderator.id, level: "Moderate" }],
+    });
+    expect(
+      await codeOf(
+        as(moderator.id).chatService.inviteByName({
+          chatId: chat.id,
+          userName: "Nia",
+          level: "Admin",
+        }),
+      ),
+    ).toBe("FORBIDDEN");
+  });
+
   it("answers VALIDATION for a chat created with a member who is no user, and writes nothing", async () => {
     const before = await testPrisma.chat.count();
     expect(
@@ -773,11 +823,6 @@ describe("ChatService access matrix", () => {
       cases: [
         { method: "adminList", input: {}, allow: ["chatAdmin", "agentAdmin"] },
         { method: "adminGet", input: { id: chatId }, allow: ["chatAdmin", "agentAdmin"] },
-        {
-          method: "adminCreate",
-          input: { data: { title: "Made on the admin screens" } },
-          allow: ["chatAdmin", "agentAdmin"],
-        },
         {
           method: "adminUpdate",
           input: { id: chatId, data: { title: "Renamed there" } },

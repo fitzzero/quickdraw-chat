@@ -1,0 +1,41 @@
+@import "../looks/light.css";
+
+/* What lies around the page that the engine draws. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--page, canvas);
+}
+
+#page {
+  height: 100dvh;
+}
+
+/* What the build has written, for each window (written.ts) */
+#page > div,
+#page > noscript > div {
+  height: 100%;
+}
+
+/* A slow browser can paint it before the HTML knows which look is on. Nothing glides there from then on */
+#page > [data-in] * {
+  transition: none !important;
+}
+
+#page > p {
+  margin: 0;
+  padding: 24px;
+  font:
+    17px/27px system-ui,
+    sans-serif;
+  text-align: center;
+}
+
+/* On paper, the page has the whole width: neither the menu nor a chat's members stand beside it. */
+@media print {
+  #page :has(main) > :not(main, header, :has(main)) {
+    display: none !important;
+  }
+}

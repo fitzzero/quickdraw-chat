@@ -2,20 +2,28 @@
 
 This guide covers deploying quickdraw-chat to production.
 
-The recommended path is the **Deploy workflow** (`.github/workflows/deploy.yml`):
-TruffleHog secret scan → Prisma migrations against your database → Docker image
-to Artifact Registry → Cloud Run (API), and Vercel (Web) after the same scan, in
-parallel with the other three. The workflow defaults to
-hosted Postgres over a direct TCP URL; Cloud SQL needs the blocks marked
-`Cloud SQL only` in `deploy.yml` re-enabled. Docker Compose self-hosting is
-documented as an alternative.
+There are three ways, and each stands here to its end:
+
+1. **Google Cloud for both apps,** by the Deploy workflow
+   (`.github/workflows/deploy.yml`): TruffleHog secret scan → Prisma migrations
+   against your database → the API's Docker image to Artifact Registry and Cloud
+   Run → the web app's image, the same way.
+2. **Docker Compose** on a server of your own.
+3. **A server of your own that fetches the branch,** builds it and runs it with pm2.
+
+**Nothing deploys until you say where.** In a new app, a merge into `main` starts
+the workflow, and it is green and deploys nothing. Option 1 says how to switch it on.
 
 ## Table of Contents
 
 - [Environment Variables](#environment-variables)
-- [Option 1: Deploy Workflow — Cloud Run (API) + Vercel (Web)](#option-1-deploy-workflow)
+- [Option 1: Google Cloud for both apps](#option-1-google-cloud-for-both-apps)
 - [Option 2: Docker Compose (self-hosted)](#option-2-docker-compose-self-hosted)
-- [Hosted dev instance (not production, behind a proxy)](#hosted-dev-instance-not-production-behind-a-proxy)
+- [Option 3: A server of your own that fetches the branch](#option-3-a-server-of-your-own-that-fetches-the-branch)
+  - [Hosted dev instance (not production, behind a proxy)](#hosted-dev-instance-not-production-behind-a-proxy)
+  <!-- ── quickdraw-experimental:start ── -->
+- [Boards for everybody](#boards-for-everybody)
+<!-- ── quickdraw-experimental:end ── -->
 - [Database Setup](#database-setup)
 - [Upgrading to quickdraw 5.0](#upgrading-to-quickdraw-50)
 - [Health Checks](#health-checks)
@@ -39,10 +47,11 @@ ENCRYPTION_KEY=<64-char hex>               # Encrypts stored OAuth tokens at res
 # Server
 NODE_ENV=production
 
-# Client (must be prefixed with NEXT_PUBLIC_, set in Vercel)
+# Web app (NEXT_PUBLIC_*): baked in when it is built, so they have to be there then.
+# The Deploy workflow takes both from API_URL and CLIENT_URL
 NEXT_PUBLIC_API_URL=https://api.your-domain.com
-# The site's own origin, for social previews' absolute URLs (else the Vercel
-# project's production domain, else http://localhost:3000)
+# The site's own origin. Without it, a shared link has no picture, because its
+# address then says http://localhost:3000
 NEXT_PUBLIC_SITE_URL=https://your-domain.com
 ```
 
@@ -103,10 +112,26 @@ OTEL_TRACES_SAMPLER_ARG=0.1  # the share of calls to trace, 0 to 1
 
 ---
 
-## Option 1: Deploy Workflow
+## Option 1: Google Cloud for both apps
 
-Deploy-on-merge is already live: every push to `main` runs the workflow. You
-can also start it by hand from the Actions tab (`workflow_dispatch`), which is
+Every push to `main` runs the Deploy workflow. What it deploys, you say with two
+**repository variables** (Settings → Secrets and variables → Actions → Variables):
+
+| Variable     | Value       | What it switches on                               |
+| ------------ | ----------- | ------------------------------------------------- |
+| `DEPLOY_API` | `cloud-run` | the database's migrations, and after them the API |
+| `DEPLOY_WEB` | `cloud-run` | the web app, once the API is live                 |
+
+Without one of them, that part is left out, and the run's summary says so. With a
+name that the workflow doesn't know, the run is red and deploys nothing. Set them last:
+that's step 5 below.
+
+**The web app goes live after the API, and not at all when the API's deploy or a
+migration has failed.** For some minutes, the old page then talks to the new API. That
+works because contracts only get more: what the page before asks for has to stay
+there until the next release.
+
+You can also start it by hand from the Actions tab (`workflow_dispatch`), which is
 what the inputs below are for. Deploys run from `main` only — `dev` is the
 integration branch and has no deploy target.
 
@@ -133,6 +158,11 @@ connecting it shows a "Warming up the server… (demo budget ☕)" hint
 (`useSlowLoadHint` in `apps/web/src/hooks/`). To eliminate cold starts
 entirely, set `--min-instances=1` in `deploy.yml` (~$10/mo for an always-warm
 instance).
+
+The web app deploys with `--min-instances=0` as well. The first visitor after a quiet
+hour waits for its server with an empty window, because the page that could say
+something isn't there yet. `--min-instances=1` at `deploy-web` ends that, too. It has
+no state, so up to four run beside each other (`--max-instances`).
 
 ### 1. GCP setup
 
@@ -199,7 +229,17 @@ gcloud secrets add-iam-policy-binding JWT_SECRET \
 
 **GitHub Secrets** (listed in the header of `.github/workflows/deploy.yml`):
 `GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`,
-`DATABASE_MIGRATE_URL`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.
+`DATABASE_MIGRATE_URL`.
+
+**GitHub variables** the web app is built with, if you use what they're for. They are
+no secrets, because every browser gets them: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`
+([docs/pwa.md](docs/pwa.md)).
+
+<!-- ── quickdraw-game:start ── -->
+
+And `NEXT_PUBLIC_DISCORD_CLIENT_ID`, for the game inside of Discord.
+
+<!-- ── quickdraw-game:end ── -->
 
 **GCP Secret Manager** (consumed by Cloud Run): `DATABASE_URL`, `JWT_SECRET`,
 `ENCRYPTION_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
@@ -211,44 +251,27 @@ gcloud secrets add-iam-policy-binding JWT_SECRET \
 
 - `.github/workflows/deploy.yml`: `SERVICE_NAME`, region (+ `CLOUD_SQL_INSTANCE` if using Cloud SQL)
 - `apps/api/env.cloudrun.yaml`: `CLIENT_URL`, `API_URL` and `ADMIN_EMAILS`
-  (+ optional `EXTRA_ALLOWED_ORIGINS`, `COOKIE_DOMAIN`). The file ships the
+  (+ optional `EXTRA_ALLOWED_ORIGINS`, `COOKIE_DOMAIN`).
+  <!-- ── quickdraw-template:start ── -->
+
+  The file ships the
   template's own deploy (its domains and its admin); `init-fork.sh` swaps
   all three for `example.com` placeholders. A fork made without it (GitHub's
   "Use this template" alone) still names the template's own values: replace
   them before its first deploy, or its `ADMIN_EMAILS` gives the template's
   author Admin there and its sign-ins go nowhere it owns.
+  <!-- ── quickdraw-template:end ── -->
 
-### 4. Vercel
+  The web app is built with the same `CLIENT_URL` and `API_URL`, so each address
+  stands in one place. `deploy-web` stops while one of them is missing or is still
+  such a placeholder.
 
-- `bunx vercel link --yes --project <name>` once to create the project; org and
-  project IDs land in `.vercel/project.json` (→ GitHub secrets).
-- Set the project **Root Directory** to `apps/web` — dashboard
-  (Settings → Build & Deployment) or API; the CLI cannot set it, and builds
-  fail without it (`vercel.json` lives in `apps/web`).
-- Set `NEXT_PUBLIC_API_URL` for Production to the API origin, and
-  `NEXT_PUBLIC_SITE_URL` to the web app's own origin (the social previews'
-  URLs; without it the project's production domain stands in).
-  **Do not create it as a "sensitive" env var** (some `vercel env add`
-  versions default to sensitive): the deploy workflow builds via
-  `vercel pull → vercel build`, and `pull` cannot decrypt sensitive values —
-  the bundle silently gets `""` and sockets connect to the page's own origin.
-  Verify with `vercel env pull`: the real value must appear.
-- Create an API token (Account Settings → Tokens) for the `VERCEL_TOKEN`
-  secret.
-
-### 5. Deploy
-
-Merge to `main` and the workflow runs itself. To deploy without a merge, start
-the **Deploy** workflow from the Actions tab; its inputs let you run migrations
-only or deploy a single side. Every run scans for secrets first, and nothing
-deploys unless the scan passes.
-
-### 6. Custom domains (required for cookie sign-in)
+### 4. Custom domains (required for cookie sign-in)
 
 Serve web and API from the same parent domain (`app.example.com` +
 `app-io.example.com`). The session cookie is SameSite=Lax, which a browser
-sends to the API only from a page on the same site: on the raw `vercel.app`
-↔ `run.app` pairing (two sites) the web app's socket is never signed in. A
+sends to the API only from a page on the same site, and two addresses at
+`run.app` are two sites: there, the web app's socket is never signed in. A
 fork that must serve the web from another site passes
 `cookie: { sameSite: "none" }` to `createAuthRoutes` (`apps/api/src/auth/index.ts`),
 which browsers that block third-party cookies (Safari) still refuse. Either
@@ -256,18 +279,81 @@ way the cookie works only from the web app's origins (`CLIENT_URL`,
 `EXTRA_ALLOWED_ORIGINS`): a socket, an HTTP call or a REST route such as the
 service worker's push renewal answers it 403 from any other page.
 
-- **Vercel**: add the domain to the project (dashboard/API), then
-  CNAME `<web-sub>` → `cname.vercel-dns.com` (DNS-only if your DNS proxies).
-- **Cloud Run**: verify the apex domain in
-  [Search Console](https://search.google.com/search-console) with the same
-  Google account as gcloud, then
-  `gcloud beta run domain-mappings create --service=<APP>-api --domain=<api-domain> --region=us-central1`
-  and CNAME `<api-sub>` → `ghs.googlehosted.com` (DNS-only). Managed cert
-  takes ~15–60 min.
-- Point `CLIENT_URL` and `API_URL` (`apps/api/env.cloudrun.yaml`; the OAuth
-  redirect URIs are `{API_URL}/auth/{provider}/callback`) and
-  `NEXT_PUBLIC_API_URL` (Vercel) at these domains, and register the redirect
-  URIs with each provider (Google, Discord, GitHub).
+1. Verify the apex domain in
+   [Search Console](https://search.google.com/search-console) with the same
+   Google account as gcloud.
+2. Point `CLIENT_URL` and `API_URL` (`apps/api/env.cloudrun.yaml`) at the two
+   domains, and register the redirect URIs `{API_URL}/auth/{provider}/callback`
+   with each provider (Google, Discord, GitHub).
+3. Map each domain to its service. That one has to be there, so this comes after the
+   first deploy (step 5):
+
+   ```bash
+   gcloud beta run domain-mappings create --service=<APP>-api \
+     --domain=<api-domain> --region=us-central1
+   gcloud beta run domain-mappings create --service=<APP>-web \
+     --domain=<web-domain> --region=us-central1
+   ```
+
+4. Make the DNS records that each command prints: for a subdomain, a CNAME to
+   `ghs.googlehosted.com` (DNS-only if your DNS proxies). The managed certificates
+   take ~15–60 min.
+   <!-- ── quickdraw-experimental:start ── -->
+   Until the web app's domain leads there, the workflow's last job, "Look at
+   production", is red: it asks at `CLIENT_URL`. Run it again afterwards.
+   <!-- ── quickdraw-experimental:end ── -->
+
+### 5. Deploy
+
+Switch it on:
+
+```bash
+gh variable set DEPLOY_API --body cloud-run
+gh variable set DEPLOY_WEB --body cloud-run
+```
+
+From now on, a merge into `main` deploys both. To deploy without a merge, start
+the **Deploy** workflow from the Actions tab; its inputs let you run migrations
+only or deploy a single side. Every run scans for secrets first, and nothing
+deploys unless the scan passes.
+
+<!-- ── quickdraw-experimental:start ── -->
+
+In the end, the workflow looks at production itself: it loads every page of both web
+apps, with every script, and is red when something isn't as it should be. The same from
+your computer, which only reads:
+
+```bash
+bun run --cwd apps/web-experimental served https://your-domain.com https://api.your-domain.com
+```
+
+<!-- ── quickdraw-experimental:end ── -->
+
+### 6. Go back to the version before
+
+Cloud Run keeps the earlier versions. This takes seconds, and builds nothing:
+
+```bash
+gcloud run revisions list --service=<APP>-web --region=us-central1
+gcloud run services update-traffic <APP>-web --region=us-central1 \
+  --to-revisions=<REVISION>=100
+```
+
+- **The web app first, then the API** (`<APP>-api`), if both have to go back. A new
+  page with an old API is what a deploy avoids, too.
+- **The database stays as it is.** No migration is undone, so the API before has to
+  get along with the new tables.
+  <!-- ── quickdraw-experimental:start ── -->
+- **A board that the newer version has drawn** can have something on it that the one before
+  can't read. That one leaves it alone, and nobody draws there until a newer version is back.
+  But one with quickdraw-ui 2026.12.2 or older [damages it](#a-deploy-while-people-draw).
+  <!-- ── quickdraw-experimental:end ── -->
+- **From then on, no deploy goes live by itself.** The next one only makes a new
+  version, and visitors stay on this one. Once that is right again:
+
+  ```bash
+  gcloud run services update-traffic <APP>-web --region=us-central1 --to-latest
+  ```
 
 ---
 
@@ -306,7 +392,7 @@ services:
 ```bash
 # 1. Create .env.production with the variables above
 # 2. Build and start
-docker-compose up -d --build
+docker compose up -d --build
 # 3. Run migrations from a checkout (the API image holds no bun or Prisma CLI)
 DATABASE_URL=postgresql://... bun run db:migrate:deploy
 ```
@@ -316,14 +402,71 @@ Put a reverse proxy (Caddy/nginx) with TLS in front; WebSockets need
 
 ---
 
-## Hosted dev instance (not production, behind a proxy)
+## Option 3: A server of your own that fetches the branch
+
+A server with bun, Node.js (`.nvmrc`) and [pm2](https://pm2.keymetrics.io) needs
+nothing else from here. `pm2.config.cjs` runs both apps in production,
+`quickdraw-chat-api` and `quickdraw-chat-web`. Leave `DEPLOY_API` and `DEPLOY_WEB`
+unset, and the Deploy workflow deploys nothing beside it.
+
+In a clone of `main`, put the settings into `.env.prod` (git ignores it), each value
+in single quotes, because a shell reads them, too:
+
+```bash
+DATABASE_URL='postgresql://user:password@localhost:5432/dbname'
+JWT_SECRET='...'                                     # and ENCRYPTION_KEY, as above
+CLIENT_URL='https://your-domain.com'
+API_URL='https://api.your-domain.com'
+NEXT_PUBLIC_API_URL='https://api.your-domain.com'    # the web app's build
+NEXT_PUBLIC_SITE_URL='https://your-domain.com'
+BACKEND_PORT=4000
+FRONTEND_PORT=3000
+```
+
+Then, for the first version and for each one after it:
+
+```bash
+git pull --ff-only
+bun install --frozen-lockfile
+(
+  set -a
+  . ./.env.prod
+  bun run build && bun run db:migrate:deploy
+) && pm2 startOrReload pm2.config.cjs --only quickdraw-chat-api,quickdraw-chat-web
+```
+
+- **`NODE_ENV` is `production`** for both, whatever `.env.prod` says. So there is no demo
+  sign-in, and the API refuses to start with its flags.
+- **The parentheses keep the secrets out of pm2,** which would hand its whole
+  environment to the web server.
+- **The build writes where the running web app reads.** Between the build and the
+  restart, a visitor can get a page of the new version, or miss a file of the old one.
+  So do it when few people are there.
+- **Go back** with `git checkout <commit before>` and the same lines, but without
+  `db:migrate:deploy`: no migration is undone.
+
+Put a reverse proxy or a tunnel with TLS in front, as for Option 2.
+
+### Hosted dev instance (not production, behind a proxy)
 
 A shared development deploy runs with `NODE_ENV=development`, so the
 demo-user sign-in can stay on (quickdraw serves it under `development` or
 `test` only), on public addresses behind whatever ends its TLS (a tunnel, a
-reverse proxy). The template's own is
+reverse proxy). `pm2.config.cjs` runs both apps there, too, as
+`quickdraw-chat-dev-api` and `quickdraw-chat-dev-web`, from `.env.dev` in a clone of
+`dev`.
+
+<!-- ── quickdraw-template:start ── -->
+
+The template's own is
 `https://quickdraw-dev.techtree.gg` with its API at
-`https://quickdraw-io-dev.techtree.gg`, behind a Cloudflare tunnel. It needs:
+`https://quickdraw-io-dev.techtree.gg`, behind a Cloudflare tunnel. Its server
+looks for a new commit on `dev` every minute and releases it, so no workflow
+deploys it.
+
+<!-- ── quickdraw-template:end ── -->
+
+Such a deploy needs:
 
 ```bash
 NODE_ENV=development                               # the API process only (pm2.config.cjs defaults it); keep it out of the env `next build` runs in
@@ -332,6 +475,9 @@ API_URL=https://dev-api.your-domain.com            # required (below)
 NEXT_PUBLIC_API_URL=https://dev-api.your-domain.com  # the web app's build
 ENABLE_MOCK_OAUTH=true                             # the demo-user picker: run bun run db:seed once
 # TRUST_PROXY=1                                    # inferred from the https API_URL (below)
+# ── quickdraw-experimental:start ──
+BOARD_KEYS=on                                      # agents on other machines draw on boards here (below)
+# ── quickdraw-experimental:end ──
 ```
 
 - **`API_URL`** is where every sign-in redirect goes: each provider's
@@ -370,6 +516,88 @@ API_URL to the API's public URL — refusing to start`. quickdraw's auth
   The list also names the guest sign-in (`kind: "guest"`), which the game's
   pre-game dialog uses; the login page does not offer it.
   <!-- ── quickdraw-game:end ── -->
+  <!-- ── quickdraw-experimental:start ── -->
+- **`BOARD_KEYS=on`** lets agents draw on the boards of the quickdraw-ui app from
+  other machines. Somebody makes a key on the page of a board, and puts it into
+  `.env.local` where their agent runs. It opens their boards and nothing else
+  (`.claude/rules/security.md`). Without the setting nobody can make one here. In
+  production the API refuses to boot with it.
+  <!-- ── quickdraw-experimental:end ── -->
+
+---
+
+<!-- ── quickdraw-experimental:start ── -->
+
+## Boards for everybody
+
+What to know before people who don't know each other draw on boards (`/board`):
+
+- **Anybody who can sign in can make boards,** and nobody counts how many. A board is only there for
+  those it's shared with. Everybody else can knock at its address, and learns nothing by that.
+- **Whoever may look can also talk in the threads,** and the agents of the others hear that. The
+  server tells them whose words they are, and that a board is only about the drawing. An agent
+  draws for whoever may draw, and answers the others in words. What it may do on somebody's computer,
+  that person decides there. An agent that draws with people you don't know needs no other rights than
+  its board tools.
+- **In production, no agent comes to a board.** Keys for them are only for development and test sites
+  (`BOARD_KEYS`, above).
+- **Open boards live in the API's memory,** each with its last 400 strokes, until nobody has been there for
+  ten minutes. One like this app's own pages takes about 2 MB with all of these strokes. A full one takes
+  10 to 30, and can take more. How much one takes has no limit yet, and how many are open has none. So
+  watch the API's memory, and give it more if many people draw at once (`--memory` in `deploy.yml`).
+- **One API instance** (`--max-instances=1`), because one server puts the strokes of a board in order.
+  During a deploy there are two for a while, and [boards know that](#a-deploy-while-people-draw).
+- **A board has 500,000 letters at most, and a page 2,000 boxes.** A page shows 10,000 boxes at most, with all
+  that its parts repeat, and a board 100,000. The row of a full board has about a million letters and can
+  have more, because its length has no limit yet. Its threads come on top. Nothing deletes an old board by
+  itself.
+- **Names are on one line,** also those from Google, Discord and GitHub. That says nothing about who
+  somebody is: people choose their own.
+
+`.claude/rules/security.md` has who may do what, and all the limits.
+
+### A deploy while people draw
+
+Nobody has to do anything for it. On Cloud Run, the older server goes on beside the new one as long as
+somebody has a page open that is connected to it, up to an hour (`--timeout=3600`), because an
+[open WebSocket is a request that still runs](https://docs.cloud.google.com/run/docs/triggering/websockets).
+Whoever opens or loads a page comes to the new one.
+
+- **As long as both know the same words,** each of them takes over what the other one has written, and
+  nobody notices anything.
+- **When the new one has drawn something that the older one can't read,** the older one leaves that board
+  alone from then on. Whoever is still connected to it reads "A newer version has drawn this board. Load this
+  page again.", and with that they come to the new server. If something that they have drawn didn't get
+  through, they read to leave the page open instead: it goes to the new server as soon as their connection to
+  the older one has ended. An agent is told to call again in a minute.
+- **A page can be older than its server, too,** because the web app deploys after the API. What was drawn there
+  still arrives. Then the page says the same, also when it was loaded again, until the new web app is there.
+- **Up to five seconds of drawing can get lost, but only when both draw on the same board in that time.**
+  That's what the older server has taken and not stored yet. Its log says which strokes these were ("A newer
+  server has this board"). A page that has shown one of them then also drops all that still waits there, and
+  says that the board went back to an earlier state.
+
+**Once, everybody has to go before the new one comes:** when boards are on your server already, and it still
+has quickdraw-ui 2026.12.2 or older. Those versions don't look whether a board is newer than they are. They
+take out every box that has an arrow or curly quotes in its name, with all that is in it, and store the board
+without it. The first version of this app that is safe has 0.3.0 (2026.12.3) or a later one. So:
+
+1. **Copy the table `boards`,** or the whole database.
+2. **Stop every older server.** On Cloud Run, that's
+   `gcloud run services update <APP>-api --region=us-central1 --scaling=0`. Nobody new gets in then, but
+   whoever is connected can go on for up to an hour. So wait until no instance runs any more.
+3. **Deploy the new version,** and start the service again: the same command with `--scaling=auto`. If the
+   deploy doesn't go through while the service is stopped, start it right before.
+4. **Don't go back to an older version** once somebody has drawn on a board with the new one. If you have to,
+   take the copy of the boards with you.
+
+Whoever still has a board open from before loads it again. Until then, their page doesn't show a box with such
+a name. The board itself has it all the same.
+
+With Docker Compose or pm2 (options 2 and 3), one server ends before the next one starts. So there's nothing to
+stop, and only the first and the last step are left.
+
+<!-- ── quickdraw-experimental:end ── -->
 
 ---
 

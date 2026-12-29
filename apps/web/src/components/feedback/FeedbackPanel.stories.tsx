@@ -10,7 +10,8 @@ const meta = {
     icon: InfoOutlinedIcon,
     iconColor: "text.secondary",
     title: "Nothing here yet",
-    message: "This is the shared panel behind LoginRequired, NoPermission, and NotFound.",
+    message:
+      "This is the shared panel behind LoginRequired, NoPermission, NotFound, and LoadFailed.",
     actionHref: "/",
     actionLabel: "Go home",
   },

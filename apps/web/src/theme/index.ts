@@ -113,6 +113,11 @@ const baseOptions: MuiThemeOptions = {
         },
       },
     },
+    MuiAvatar: {
+      // The name stands beside a picture: without this, a screen reader may
+      // read out the picture's address
+      defaultProps: { alt: "" },
+    },
     MuiAccordion: {
       styleOverrides: {
         // Accordions are Papers; the hairline-border look is for surfaces,

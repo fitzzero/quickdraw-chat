@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AppBar as MuiAppBar, Toolbar, IconButton, Box, Tooltip } from "@mui/material";
 import MenuIcon from "@mui/icons-material/Menu";
-import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import GitHubIcon from "@mui/icons-material/GitHub";
 import { useTranslations } from "next-intl";
 import { useIsMobile } from "../../hooks";
@@ -11,6 +11,9 @@ import { useLayout } from "../../providers/LayoutProvider";
 import { GITHUB_URL } from "../../lib/site";
 import { Logo } from "../common/Logo";
 import { Breadcrumbs } from "./Breadcrumbs";
+// ── quickdraw-experimental:start ──
+import { ExperimentalSwitch } from "./ExperimentalSwitch";
+// ── quickdraw-experimental:end ──
 
 const APP_BAR_HEIGHT = 64;
 const LEFT_DRAWER_WIDTH = 280;
@@ -46,6 +49,7 @@ export function AppBar(): React.ReactElement {
         <IconButton
           edge="start"
           onClick={handleOpenLeftDrawer}
+          aria-label={tCommon("openMenu")}
           sx={{ mr: 1, display: { md: "none" } }}
         >
           <MenuIcon />
@@ -60,6 +64,10 @@ export function AppBar(): React.ReactElement {
         <Box sx={{ flex: 1 }}>
           <Breadcrumbs />
         </Box>
+
+        {/* ── quickdraw-experimental:start ── */}
+        <ExperimentalSwitch />
+        {/* ── quickdraw-experimental:end ── */}
 
         {/* Source link */}
         <Tooltip title={tCommon("viewOnGitHub")}>
@@ -76,8 +84,8 @@ export function AppBar(): React.ReactElement {
 
         {/* Mobile: Right sidebar toggle (only if page has right sidebar) */}
         {isMobile && Boolean(rightSidebar) && (
-          <IconButton edge="end" onClick={handleOpenRightDrawer}>
-            <HelpOutlineIcon />
+          <IconButton edge="end" onClick={handleOpenRightDrawer} aria-label={tCommon("details")}>
+            <InfoOutlinedIcon />
           </IconButton>
         )}
       </Toolbar>

@@ -1,0 +1,215 @@
+/* What this page has of its own beside the board: a few words when there's no board, the way back
+   then, and who is at the door. The colors are those of the chosen ink (../ink.ts). */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--ground, canvas);
+  color: var(--ink, canvastext);
+  font:
+    14px/20px system-ui,
+    sans-serif;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#board {
+  position: fixed;
+  inset: 0;
+}
+
+/* Until the board has come, nobody knows whether it's empty. */
+body:not(.there) #board {
+  visibility: hidden;
+}
+
+header {
+  position: fixed;
+  z-index: 1;
+  top: calc(8px + env(safe-area-inset-top));
+  left: calc(8px + env(safe-area-inset-left));
+}
+
+body.there header {
+  display: none;
+}
+
+header a,
+#instead button,
+#knocks button {
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--press);
+  box-shadow: inset 0 0 0 1px var(--press-edge);
+  color: var(--press-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+header a {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+}
+
+header svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:is(header, #instead, #knocks) :is(a, button):focus-visible {
+  outline: 2px solid var(--hand);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  :is(header, #instead, #knocks) :is(a, button):hover:not(:disabled) {
+    background: color-mix(in srgb, var(--press), var(--press-ink) 12%);
+  }
+}
+
+/* On paper there's only the board, and the browser prints the title above it. */
+@media print {
+  header,
+  #knocks {
+    display: none !important;
+  }
+}
+
+#instead {
+  position: fixed;
+  top: 45%;
+  left: 50%;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  width: max-content;
+  max-width: 86%;
+  transform: translate(-50%, -50%);
+  font-size: 17px;
+  line-height: 27px;
+  text-align: center;
+}
+
+#instead p {
+  margin: 0;
+}
+
+#instead button {
+  padding: 0 16px;
+}
+
+/* The board is still there, and one can't go on with it. */
+body.there #instead {
+  padding: 18px 22px;
+}
+
+body.there #instead,
+#knocks li {
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 6px 22px #0000002e;
+}
+
+/* Below the corner with "Share". Also above a panel: whoever has just copied the address there
+   waits for somebody. */
+#knocks {
+  position: fixed;
+  z-index: 3;
+  top: calc(74px + env(safe-area-inset-top));
+  right: calc(14px + env(safe-area-inset-right));
+  display: grid;
+  gap: 8px;
+  width: 340px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The threads are open, and stand there. */
+.talks #knocks {
+  right: calc(366px + env(safe-area-inset-right));
+}
+
+#knocks li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 12px;
+}
+
+#knocks p {
+  flex: 1 0 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+#knocks button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (max-width: 899px) {
+  #knocks {
+    top: calc(66px + env(safe-area-inset-top));
+    right: calc(8px + env(safe-area-inset-right));
+  }
+
+  .talks #knocks {
+    right: calc(356px + env(safe-area-inset-right));
+    width: min(340px, 100% - 372px);
+  }
+}
+
+/* On a phone, the threads come up from below. What an agent asks stands right below the corner. */
+@media (max-width: 639px) {
+  #knocks,
+  .talks #knocks {
+    top: calc(126px + env(safe-area-inset-top));
+    right: calc(8px + env(safe-area-inset-right));
+    width: min(420px, 100% - 16px);
+  }
+}
+
+/* "Share" or "Agents" is open (panel.ts), over the threads. */
+body:has(> [role="dialog"]) #knocks {
+  right: calc(14px + env(safe-area-inset-right));
+}
+
+/* There's no room beside it. Low down there's only the list, and no button and no field. */
+@media (max-width: 1240px) {
+  body:has(> [role="dialog"]) #knocks {
+    top: auto;
+    right: 50%;
+    bottom: calc(max(50dvh - 320px, 2dvh) + 74px);
+    width: min(420px, 100% - 32px);
+    translate: 50% 0;
+  }
+}
+
+@media (max-width: 699px) {
+  body:has(> [role="dialog"]) #knocks {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+}

@@ -3,6 +3,7 @@
 import * as React from "react";
 import {
   Breadcrumbs as MuiBreadcrumbs,
+  Link as MuiLink,
   Typography,
   Menu,
   MenuItem,
@@ -11,7 +12,7 @@ import {
 import NavigateNextIcon from "@mui/icons-material/NavigateNext";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSelectedLayoutSegments } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { buildBreadcrumbs, type BreadcrumbItem } from "../../lib/navigation";
 import { useLayout } from "../../providers/LayoutProvider";
@@ -20,8 +21,10 @@ import { useLayout } from "../../providers/LayoutProvider";
 const TRANSLATABLE_LABELS: Readonly<Record<string, string>> = {
   Home: "home",
   Chats: "chats",
-  Profile: "profile",
-  Account: "account",
+  // pages outside the main menu: their crumb is the word from the address
+  profile: "profile",
+  account: "account",
+  admin: "admin",
   // ── quickdraw-game:start ──
   Game: "game",
   "High Scores": "scores",
@@ -59,6 +62,22 @@ function BreadcrumbLink({ item, isLast, translateLabel }: BreadcrumbLinkProps): 
     );
   }
 
+  // A page above this one: a link, not one inside a button
+  if (!hasSiblings) {
+    return (
+      <MuiLink
+        component={Link}
+        href={item.href}
+        variant="body2"
+        color="text.secondary"
+        underline="hover"
+        sx={{ px: 1 }}
+      >
+        {translatedLabel}
+      </MuiLink>
+    );
+  }
+
   // Clickable with dropdown
   return (
     <>
@@ -75,20 +94,13 @@ function BreadcrumbLink({ item, isLast, translateLabel }: BreadcrumbLinkProps): 
         }}
       >
         <Typography
-          component={hasSiblings ? "span" : Link}
-          href={hasSiblings ? undefined : item.href}
+          component="span"
           variant="body2"
           color={isLast ? "text.primary" : "text.secondary"}
-          sx={{
-            textDecoration: "none",
-            "&:hover": { textDecoration: hasSiblings ? "none" : "underline" },
-          }}
         >
           {translatedLabel}
         </Typography>
-        {hasSiblings && (
-          <ExpandMoreIcon fontSize="small" sx={{ color: "text.secondary", fontSize: 18 }} />
-        )}
+        <ExpandMoreIcon fontSize="small" sx={{ color: "text.secondary", fontSize: 18 }} />
       </ButtonBase>
 
       {hasSiblings && (
@@ -119,6 +131,8 @@ export function Breadcrumbs(): React.ReactElement {
   const t = useTranslations("Nav");
   const pathname = usePathname();
   const { pageTitle } = useLayout();
+  // One HTML page serves every address that no page has, and it can't know which one
+  const isUnknown = useSelectedLayoutSegments()[0] === "/_not-found";
 
   // Translate label if it's a known navigation label
   const translateLabel = React.useCallback(
@@ -133,7 +147,7 @@ export function Breadcrumbs(): React.ReactElement {
   );
 
   const items = React.useMemo(() => {
-    const breadcrumbs = buildBreadcrumbs(pathname);
+    const breadcrumbs = isUnknown ? [] : buildBreadcrumbs(pathname);
 
     // Replace last item's label with pageTitle if set (for dynamic pages)
     if (pageTitle !== null && pageTitle !== "" && breadcrumbs.length > 0) {
@@ -145,7 +159,7 @@ export function Breadcrumbs(): React.ReactElement {
     }
 
     return breadcrumbs;
-  }, [pathname, pageTitle]);
+  }, [pathname, pageTitle, isUnknown]);
 
   return (
     <MuiBreadcrumbs

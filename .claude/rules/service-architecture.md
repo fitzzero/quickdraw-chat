@@ -22,7 +22,11 @@ to this app.
 - **Contracts**: `packages/shared/src/contracts/<service>.ts`, one per
   service, collected in `contracts/index.ts` (the `contracts` map the web
   client is built from, keyed by service name: `qd.chatService`). Schema
-  helpers shared by the contracts are in `contracts/helpers.ts`.
+  helpers shared by the contracts are in `contracts/helpers.ts`. A browser
+  gets the same contracts without their schemas (`client-patterns.md`), and a
+  new one needs nothing for that. Only the values of an enum come from a
+  constant, as `ACCESS_LEVELS` does, and not from its schema: `options`, `enum`
+  and `values` throw there.
 - **Named shapes**: `packages/shared/src/types/<service>.ts` names what the
   apps use (`ChatDTO = EntityOf<typeof chatContract>`, `ChatListItem`) and
   holds the wire types no contract owns.
@@ -65,12 +69,19 @@ the running sim (`onChanged`).
 
 <!-- ── quickdraw-game:end ── -->
 
+<!-- ── quickdraw-experimental:start ── -->
+
+`boardService` has the rights of a document, and a drawing that lives in the
+server's memory while somebody is at the board: `web-experimental.md`, "Boards".
+
+<!-- ── quickdraw-experimental:end ── -->
+
 ## Conventions here
 
 - A method a kit implements but this app writes by hand says why, right
   above it: `// quickdraw: hand-written because it answers { error: ... }`.
   Most do so because the web shows a typed result (`{ error: "name_taken" }`,
-  `{ error: "user_not_found" }`) where the kit would throw a code.
+  `{ error: "user_not_found" }`, `{ error: "already_member" }`) where the kit would throw a code.
 - Expected failures throw `QuickdrawError` with a code; a typed `{ error }`
   result is only for a failure a form shows as a normal outcome.
 - Every contract member has a `describe` (the contract, each method,
@@ -89,6 +100,11 @@ the running sim (`onChanged`).
   thing). Never check the kind in a handler. A test principal carries one
   too (`user(id)` and `agent(id)` in `__tests__/utils/app.ts`): without it
   every call is `FORBIDDEN`.
+  <!-- ── quickdraw-experimental:start ── -->
+  A third kind is `"board-agent"`, an agent with a key for boards. It's no
+  default kind, so a service that names no kinds refuses it, and only
+  `boardService` names it.
+  <!-- ── quickdraw-experimental:end ── -->
 - What a service needs configured at start-up is module state set by each
   root, not constructor arguments: `configurePush` (the push transport),
   `configureUsers` (the server a deleted user's sockets end on).
@@ -96,6 +112,9 @@ the running sim (`onChanged`).
   The game's too: `createGameRuntime` (the sim), `onChanged` (definition
   edits).
   <!-- ── quickdraw-game:end ── -->
+  <!-- ── quickdraw-experimental:start ── -->
+  And `createBoards` (the open boards), which a root closes before its server.
+  <!-- ── quickdraw-experimental:end ── -->
 - A delete removes first the rows the database would cascade with its row
   (`onDelete: Cascade`), through the tracked client, in its own transaction
   (the admin kit's `prepare`, with `transaction: { timeoutMs }` for a large

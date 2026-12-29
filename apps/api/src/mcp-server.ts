@@ -45,6 +45,19 @@ const { db, prisma } = await import("@project/db");
 const { agentPrincipal, qd } = await import("./quickdraw.js");
 const { serviceNames, services } = await import("./services/index.js");
 const { createGrantsLoader } = await import("./auth/grants.js");
+// ── quickdraw-experimental:start ──
+const { boardKeyFor } = await import("./auth/board-keys.js");
+const { apiUrl, jwtSecretFromEnv } = await import("./auth/config.js");
+const { boardAccessFrom, boardTools, plainText } = await import("./board-tools.js");
+
+// A session ends when its client closes stdin. Whatever still waits at a board
+// then waits for nobody. This has to hear of it before the server below, which
+// lets every call finish
+const session = new AbortController();
+process.stdin.once("end", () => {
+  session.abort();
+});
+// ── quickdraw-experimental:end ──
 
 /** The services whose methods are not tools. */
 const notServed = new Set<string>([
@@ -57,6 +70,11 @@ const notServed = new Set<string>([
   // .claude/rules/api-conventions.md.
   "gameService",
   // ── quickdraw-game:end ──
+  // ── quickdraw-experimental:start ──
+  // boardService: a board that somebody draws on lives in the API's memory, and
+  // this process would write past it. board-tools.ts calls the API instead
+  "boardService",
+  // ── quickdraw-experimental:end ──
 ]);
 const mcpServices = services.filter((service) => !notServed.has(service.name));
 
@@ -93,9 +111,28 @@ const registry = createMcpRegistry({
     }
     return { ...agentPrincipal(userId), serviceAccess: await loadServiceAccess(userId) };
   },
+  customTools: [
+    // ── quickdraw-experimental:start ──
+    ...boardTools({
+      ...boardAccessFrom(process.env, {
+        api: apiUrl,
+        key: () => boardKeyFor(process.env.MCP_USER_ID ?? "", prisma, jwtSecretFromEnv()),
+      }),
+      session: session.signal,
+    }),
+    // ── quickdraw-experimental:end ──
+  ],
 });
 
+// ── quickdraw-experimental:start ──
+const output = plainText();
+output.pipe(process.stdout);
+// ── quickdraw-experimental:end ──
+
 createMcpStdioServer({
+  // ── quickdraw-experimental:start ──
+  output,
+  // ── quickdraw-experimental:end ──
   name: "quickdraw-chat-mcp",
   version: "0.1.0",
   registry,

@@ -1,17 +1,24 @@
 # Quickdraw Chat — Project Context
 
-Quickdraw Chat is a real-time chat application template built on
+Quickdraw Chat is a real-time chat application built on
 `@fitzzero/quickdraw-core` 5.0 (typed real-time services: contracts,
 `qd.defineService` with declared access and row policies, tracked Prisma
 writes that keep live entities and collections current, kits, and a typed
-React client). It is the worked example of a 5.0 app: live lists as
+React client). It has a worked example of each part of a 5.0 app: live lists as
 collections (a chat's messages, each user's chats through a membership
 table), the three row-policy shapes (owner, JSON access list, membership
 table), the read/write, sharing and admin kits, the auth routes kit (OAuth
 plus a development mock sign-in), an MCP server, integration tests on
 PGlite with access matrices, an access snapshot and budgets, CI/CD, and
-conveyor-ready devcontainer config. It is meant to be forked as the
-starting point for new projects (`scripts/init-fork.sh`).
+conveyor-ready devcontainer config.
+
+<!-- ── quickdraw-template:start ── -->
+
+It is a template: new projects are made from it with `scripts/init-fork.sh`, and
+`scripts/try-fork.sh` makes one and checks it. What no new project keeps stands
+between the markers `quickdraw-template`, as this paragraph does.
+
+<!-- ── quickdraw-template:end ── -->
 
 ## Repository Structure
 
@@ -19,9 +26,13 @@ starting point for new projects (`scripts/init-fork.sh`).
 quickdraw-chat/
 ├── apps/
 │   ├── api/          # Express + quickdraw server (Socket.IO, HTTP, MCP)
+│   ├── browser-tests/ # The web apps in a real browser, page by page (Playwright)
 <!-- ── quickdraw-game:start ── -->
 │   ├── bench-web/    # The netcode bench's browser tier, and bench:play
 <!-- ── quickdraw-game:end ── -->
+<!-- ── quickdraw-experimental:start ── -->
+│   ├── web-experimental/ # A second frontend, drawn by quickdraw-ui; web serves it
+<!-- ── quickdraw-experimental:end ── -->
 │   └── web/          # Next.js frontend (MUI) on the typed client
 ├── packages/
 │   ├── db/           # Prisma schema, migrations, tracked client (@project/db)
@@ -42,11 +53,16 @@ quickdraw-chat/
 ```bash
 # Run (from root)
 bun run dev           # API (4000) + web (3000) dev servers, env via load-env.sh
+# ── quickdraw-experimental:start ──
+#                       and the app that quickdraw-ui draws, at the same addresses. A change
+#                       in either one is on the open page by itself
+# ── quickdraw-experimental:end ──
 bun run reset:dev     # Clean slate: ff-only to origin/dev (RESET_BRANCH overrides), clear caches, reinstall, rebuild, migrate + seed
 bun run build         # Build all packages
 bun run test          # All tests (unit + integration)
 bun run test:unit     # Unit tests only (no database)
 bun run test:int      # Integration tests (PGlite locally, PostgreSQL in CI)
+bun run test:browser  # Every page in a real browser, on a desk and a phone (-- -g "a test's name" for one)
 bun run lint          # Lint all packages (oxlint on @fitzzero/quickdraw-lint's template config, with type information, see .claude/rules/linting.md)
 bun run typecheck     # Type-check all packages (tsgo)
 bun run check         # formatting, skill links, lint and typecheck
@@ -75,19 +91,18 @@ bun run bench:netcode -- --all --runs 3    # full sweep, median-of-3
 bun run bench:compare <baseline> <candidate>
 bun run bench:web                          # the browser tier on a desk: frame-time tails, long tasks, geometry builds, both GPU backends
 bun run bench:play -- --url <game url>     # a guest session on a deployed instance, judged the same way
-bun run check:web     # two browser pages of the game client in one world, through an API restart, then a party
 # ── quickdraw-game:end ──
 ```
 
-First-time setup: `docker-compose up -d` (postgres) → `bun install` →
-`bun run db:generate && bun run db:migrate && bun run db:seed` → `bun run dev`
-→ sign in via "Continue as demo user".
+First-time setup: `docker compose up -d --wait` (postgres) → `bun install` →
+`bun run db:migrate && bun run db:seed` → `bun run dev` → sign in via
+"Continue as demo user".
 
 Claudespace/Conveyor pods boot via `scripts/claudespace-start.sh` — see the
 "Claudespace pods" section of `docs/conveyor-prebake.md`. To connect a fork to
 Conveyor from scratch, see `docs/conveyor-setup.md`; the branch contract (PRs
 target `dev`, `main` deploys) is in `CONTRIBUTING.md`. What a fork keeps
-aligned with this template (the toolchain, the gates, the server's and the
+aligned with the template (the toolchain, the gates, the server's and the
 sign-in's wiring), and the command that compares the two, is in
 `docs/template-chassis.md`.
 
@@ -126,4 +141,7 @@ when you work on matching files, beside the linked framework rules:
   <!-- ── quickdraw-game:end ── -->
   <!-- ── quickdraw-storybook:start ── -->
 - `storybook.md`: stories on the mock client
-<!-- ── quickdraw-storybook:end ── -->
+  <!-- ── quickdraw-storybook:end ── -->
+  <!-- ── quickdraw-experimental:start ── -->
+- `web-experimental.md`: the second web app, drawn by quickdraw-ui
+<!-- ── quickdraw-experimental:end ── -->

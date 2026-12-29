@@ -40,6 +40,7 @@ export interface AdminTableProps {
   pageSize: number;
   total: number;
   onPageChange: (page: number) => void;
+  onPageSizeChange: (pageSize: number) => void;
   sortField: string | null;
   sortDirection: "asc" | "desc";
   onSortChange: (field: string | null, direction: "asc" | "desc") => void;
@@ -65,9 +66,9 @@ function formatCellValue(
     case "boolean": {
       const checked = Boolean(value);
       return checked ? (
-        <CheckIcon color="success" fontSize="small" />
+        <CheckIcon color="success" fontSize="small" titleAccess={t("yes")} />
       ) : (
-        <CloseIcon color="error" fontSize="small" />
+        <CloseIcon color="error" fontSize="small" titleAccess={t("no")} />
       );
     }
 
@@ -136,6 +137,7 @@ export function AdminTable({
   pageSize,
   total,
   onPageChange,
+  onPageSizeChange,
   sortField,
   sortDirection,
   onSortChange,
@@ -243,7 +245,16 @@ export function AdminTable({
                   onClick={(): void => {
                     onRowSelect(id);
                   }}
+                  // the keyboard's way to a row: Tab, then Enter or Space
+                  tabIndex={0}
+                  onKeyDown={(event): void => {
+                    if (event.key !== "Enter" && event.key !== " ") return;
+                    // or Space scrolls the page
+                    event.preventDefault();
+                    onRowSelect(id);
+                  }}
                   selected={isSelected}
+                  aria-selected={isSelected}
                   sx={{
                     cursor: "pointer",
                     "&.Mui-selected": {
@@ -272,8 +283,8 @@ export function AdminTable({
         onPageChange={handleChangePage}
         rowsPerPage={pageSize}
         rowsPerPageOptions={[10, 20, 50]}
-        onRowsPerPageChange={() => {
-          // This would need setPageSize in props - for now we keep it simple
+        onRowsPerPageChange={(event): void => {
+          onPageSizeChange(Number(event.target.value));
         }}
         labelRowsPerPage={tAdmin("rowsPerPage")}
         sx={{ borderTop: 1, borderColor: "divider" }}

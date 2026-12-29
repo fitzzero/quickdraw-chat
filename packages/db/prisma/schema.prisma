@@ -46,6 +46,11 @@ model User {
   // ── quickdraw-game:start ──
   gameScores    GameScore[]
   // ── quickdraw-game:end ──
+  // ── quickdraw-experimental:start ──
+  boards        Board[]
+  boardThreads  BoardThread[]
+  boardWords    BoardWord[]
+  // ── quickdraw-experimental:end ──
 
   @@map("users")
 }
@@ -82,6 +87,9 @@ model Session {
   // ── quickdraw-game:start ──
   // (the game's sign-ins too: "guest", "discord-activity")
   // ── quickdraw-game:end ──
+  // ── quickdraw-experimental:start ──
+  // Or it's no sign-in but an agent's key for boards: "board-key"
+  // ── quickdraw-experimental:end ──
   provider  String
   // The sign-in request's User-Agent and IP, for a list of where a user is signed in
   userAgent String?  @map("user_agent")
@@ -92,6 +100,9 @@ model Session {
 
   // Relations
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // ── quickdraw-experimental:start ──
+  boardKey BoardKey?
+  // ── quickdraw-experimental:end ──
 
   @@index([userId])
   @@index([expiresAt])
@@ -210,6 +221,140 @@ model Document {
   @@index([ownerId])
   @@map("documents")
 }
+
+// ── quickdraw-experimental:start ──
+// ============================================================================
+// Board Models
+// ============================================================================
+
+// One drawing that people and agents change together. While somebody is at a
+// board, the API's memory holds it and this row follows a second or a few
+// later (apps/api/src/services/board/open-board.ts), so nothing else may write the
+// three columns of the drawing. Who may do what is in `acl`, as on Document.
+
+model Board {
+  id        String   @id @default(cuid())
+  title     String
+  ownerId   String   @map("owner_id")
+  acl       Json?
+
+  // The drawing as quickdraw-ui's short text: one line is one box
+  drawing   String   @default("")
+  // The rest of what quickdraw-ui starts a board from, whatever is in it: where
+  // the pages lie, the remarks, what a page that comes back has missed. JSON as
+  // text, since the database's own kind refuses letters that a remark may have
+  beside    String   @default("{}")
+  // The number of its last stroke
+  n         Int      @default(0)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  owner     User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  threads   BoardThread[]
+
+  @@index([ownerId])
+  @@map("boards")
+}
+
+// One conversation at a board, beside the drawing (apps/api/src/services/board/talk.ts).
+// A board has 200 open ones at most, and keeps its last 100 that are done.
+
+model BoardThread {
+  id        String   @id // the page's own, so one that arrives twice is the same thread
+  boardId   String   @map("board_id")
+  title     String
+
+  // Who has begun it, by the name that they had then
+  userId    String   @map("user_id")
+  name      String
+  isAgent   Boolean  @default(false) @map("is_agent")
+
+  // The agent whose matter it is, by its name among the pages, and by the one for people
+  agent     String?
+  agentName String?   @map("agent_name")
+  // Since when, and up to when an agent has heard what was said there
+  given     DateTime?
+  heard     DateTime?
+
+  isDone    Boolean  @default(false) @map("is_done")
+  // How many words were ever said there. It never goes down, so a page can tell how many are new
+  count     Int      @default(0)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  board     Board       @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  words     BoardWord[]
+  pins      BoardPin[]
+
+  @@index([boardId, updatedAt])
+  @@index([userId])
+  @@map("board_threads")
+}
+
+// What somebody says in one. A thread keeps its last 500.
+
+model BoardWord {
+  id        String   @id // the page's own as well
+  threadId  String   @map("thread_id")
+
+  userId    String   @map("user_id")
+  name      String
+  isAgent   Boolean  @default(false) @map("is_agent")
+  // An agent's name among the pages, since a person can have several
+  page      String?
+
+  says      String
+  // The numbers of the pins that came with it
+  pins      Int[]    @default([])
+  asks      Boolean  @default(false)
+  // No two words at a board have the same. So an agent can say up to when it has heard everything
+  createdAt DateTime @map("created_at")
+
+  // Relations
+  thread    BoardThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+  @@index([userId])
+  @@map("board_words")
+}
+
+// What a thread points at: a number that never changes, and the address of its box.
+
+model BoardPin {
+  id        String   @id @default(cuid())
+  threadId  String   @map("thread_id")
+  n         Int
+  // As the box is called now. Without one, the box is gone
+  on        String?
+
+  // Relations
+  thread    BoardThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@unique([threadId, n])
+  @@map("board_pins")
+}
+
+// What somebody calls a key for their agents, and when one used it last. The key
+// itself is a row in `sessions` with the provider "board-key", and this goes with it
+// (apps/api/src/auth/board-keys.ts). It has a table of its own, because `sessions`
+// belongs to the sign-in, and nobody could sign in while a database lacks a column.
+
+model BoardKey {
+  id         String    @id // the session's
+  name       String
+  lastUsedAt DateTime? @map("last_used_at")
+
+  session Session @relation(fields: [id], references: [id], onDelete: Cascade)
+
+  @@map("board_keys")
+}
+// ── quickdraw-experimental:end ──
 
 // ============================================================================
 // Push Subscriptions - Web Push (PWA)

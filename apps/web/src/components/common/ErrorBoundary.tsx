@@ -2,11 +2,17 @@
 
 import * as React from "react";
 import { Box, Typography, Button, Alert } from "@mui/material";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 export interface ErrorBoundaryProps {
   children: React.ReactNode;
   fallback?: React.ReactNode;
+}
+
+interface BoundaryProps extends ErrorBoundaryProps {
+  /** The page's address: whoever goes to another page leaves a caught error behind. */
+  pathname: string | null;
 }
 
 interface ErrorFallbackProps {
@@ -97,8 +103,8 @@ interface ErrorBoundaryState {
  * </ErrorBoundary>
  * ```
  */
-export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  constructor(props: ErrorBoundaryProps) {
+class Boundary extends React.Component<BoundaryProps, ErrorBoundaryState> {
+  constructor(props: BoundaryProps) {
     super(props);
     this.state = { hasError: false, error: null };
   }
@@ -116,6 +122,13 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
     // Report to an error service here (Sentry, LogRocket, your own
     // endpoint). Each provider's Next.js guide covers the wiring.
+  }
+
+  componentDidUpdate(previous: BoundaryProps, previousState: ErrorBoundaryState): void {
+    // Only an error that was showing before the change: one of the new page's
+    // own would be tried, and thrown, a second time
+    const wasShowing = this.state.hasError && previousState.hasError;
+    if (wasShowing && previous.pathname !== this.props.pathname) this.handleReset();
   }
 
   private handleReset = (): void => {
@@ -136,4 +149,9 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
     return this.props.children;
   }
+}
+
+/** Shows `fallback` in place of children that throw, until somebody goes to another page. */
+export function ErrorBoundary(props: ErrorBoundaryProps): React.ReactElement {
+  return <Boundary {...props} pathname={usePathname()} />;
 }

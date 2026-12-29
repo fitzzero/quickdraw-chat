@@ -19,6 +19,8 @@ import GroupsIcon from "@mui/icons-material/Groups";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { HighScoreEntry } from "@project/shared";
+import { isComposing } from "../../lib/keys";
+import { useHasScript } from "./useHasScript";
 
 export interface PreGameDialogProps {
   /** "start" before the first spawn, "dead" after a death. */
@@ -31,6 +33,8 @@ export interface PreGameDialogProps {
   bestLength?: number;
   /** All-time top runs, shown at the bottom of the dialog. */
   topScores: HighScoreEntry[];
+  /** Hides the link to all scores: inside Discord it would leave the activity. */
+  hideScoresLink?: boolean;
   /** Engine ready — Start stays disabled until the world is loaded. */
   canStart: boolean;
   /** Why the world failed to load, for people: shown in place of the loading line. */
@@ -39,6 +43,8 @@ export interface PreGameDialogProps {
   starting: boolean;
   /** Signed-out visitors get the guest-name flow + login CTA. */
   needsGuest: boolean;
+  /** Why the last guest was not made, for people: shown under the name. */
+  guestError?: string;
   /** Why the last join was refused, for people: shown, and the button tries again. */
   joinError?: string;
   onStart: (guestName?: string) => void;
@@ -87,6 +93,7 @@ function startButtonContent(
 export function PreGameDialog(props: PreGameDialogProps): React.ReactElement {
   const t = useTranslations("GameDialog");
   const [guestName, setGuestName] = React.useState("");
+  const hasScript = useHasScript();
 
   const canSubmit =
     props.canStart && !props.starting && (!props.needsGuest || guestName.trim().length > 0);
@@ -113,6 +120,9 @@ export function PreGameDialog(props: PreGameDialogProps): React.ReactElement {
         sx={{
           width: 380,
           maxWidth: "calc(100% - 32px)",
+          // It scrolls where it doesn't fit, as on a phone held sideways
+          maxHeight: "calc(100% - 32px)",
+          overflow: "auto",
           p: 3,
           textAlign: "center",
           bgcolor: "rgba(20, 23, 30, 0.85)",
@@ -153,11 +163,14 @@ export function PreGameDialog(props: PreGameDialogProps): React.ReactElement {
               setGuestName(event.target.value);
             }}
             onKeyDown={(event) => {
-              if (event.key === "Enter") handleStart();
+              if (event.key === "Enter" && !isComposing(event)) handleStart();
             }}
             placeholder={t("guestNamePlaceholder")}
-            slotProps={{ htmlInput: { maxLength: 24 } }}
+            error={props.guestError !== undefined}
+            helperText={props.guestError}
+            slotProps={{ htmlInput: { maxLength: 24, "aria-label": t("guestNameLabel") } }}
             sx={{ my: 1.5 }}
+            disabled={!hasScript}
             autoFocus
           />
         )}
@@ -185,7 +198,7 @@ export function PreGameDialog(props: PreGameDialogProps): React.ReactElement {
         {props.needsGuest && (
           <>
             <Divider sx={{ my: 2 }} />
-            <Button fullWidth variant="outlined" onClick={props.onLogin}>
+            <Button fullWidth variant="outlined" disabled={!hasScript} onClick={props.onLogin}>
               {t("logIn")}
             </Button>
             <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
@@ -198,7 +211,10 @@ export function PreGameDialog(props: PreGameDialogProps): React.ReactElement {
 
         <TopScoresList scores={props.topScores} hidden={props.party !== undefined} />
 
-        <Typography variant="caption" sx={{ display: "block", mt: 2 }}>
+        <Typography
+          variant="caption"
+          sx={{ display: props.hideScoresLink === true ? "none" : "block", mt: 2 }}
+        >
           <MuiLink component={Link} href="/scores" color="text.secondary" underline="hover">
             {t("highScores")}
           </MuiLink>
@@ -331,7 +347,7 @@ function PartySection(props: PreGameDialogProps): React.ReactElement | null {
             setCode(event.target.value);
           }}
           onKeyDown={(event) => {
-            if (event.key === "Enter") join();
+            if (event.key === "Enter" && !isComposing(event)) join();
           }}
           placeholder={t("partyCodePlaceholder")}
           slotProps={{ htmlInput: { maxLength: 16, "aria-label": t("partyCodeLabel") } }}

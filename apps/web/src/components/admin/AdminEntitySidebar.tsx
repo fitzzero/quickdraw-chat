@@ -351,6 +351,7 @@ export function AdminEntitySidebar({
   onChanged,
   onDeleted,
 }: AdminEntitySidebarProps): React.ReactElement {
+  const t = useTranslations("Common");
   const tAdmin = useTranslations("Admin");
   const errorText = useErrorText();
 
@@ -388,11 +389,11 @@ export function AdminEntitySidebar({
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      {/* Header */}
+      {/* Header: on a phone the drawer around this has one already */}
       <Box
         sx={{
           p: 2,
-          display: "flex",
+          display: { xs: "none", md: "flex" },
           alignItems: "center",
           justifyContent: "space-between",
           borderBottom: 1,
@@ -402,7 +403,7 @@ export function AdminEntitySidebar({
         <Typography variant="h6" sx={{ fontWeight: 600 }}>
           {tAdmin("entityDetails")}
         </Typography>
-        <IconButton onClick={onClose} size="small">
+        <IconButton onClick={onClose} size="small" aria-label={t("close")}>
           <CloseIcon />
         </IconButton>
       </Box>

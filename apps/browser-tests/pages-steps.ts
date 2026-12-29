@@ -1,0 +1,173 @@
+/** What the tests of the quickdraw-ui app's pages have in common: how things look, and their code. */
+
+import type { Locator, Page } from "playwright/test";
+import { webUrl } from "./apps.js";
+import { addressOf, expect } from "./fixtures.js";
+
+/** Pages and their files, but nothing of the API. */
+export const isOfWebServer = ({ origin }: URL): boolean => origin === webUrl();
+
+/** A picture of it, once nothing moves in there any more. */
+export async function pictureOf(what: Locator): Promise<string> {
+  let picture = "";
+  await expect(async () => {
+    const before = picture;
+    picture = (await what.screenshot()).toString("base64");
+    expect(picture === before, "it stands still").toBe(true);
+  }).toPass();
+  return picture;
+}
+
+/**
+ * What the browser tells a screen reader to be the main title. While a page runs, `aria-level` hands that on
+ * from one title to the next, and Playwright's own `level` only knows whether something is an `<h1>`.
+ */
+export async function mainTitles(page: Page): Promise<string[]> {
+  const line = await page.context().newCDPSession(page);
+  const { nodes } = await line.send("Accessibility.getFullAXTree");
+  await line.detach();
+  return nodes
+    .filter(({ ignored, role }) => !ignored && role?.value === "heading")
+    .filter(({ properties = [] }) =>
+      properties.some(({ name, value }) => name === "level" && value.value === 1),
+    )
+    .map(({ name }) => String(name?.value));
+}
+
+/** The color of the bar that a phone's browser has, by day and at night. */
+export const barsOf = (page: Page): Promise<(string | null)[]> =>
+  page
+    // oxlint-disable-next-line project/by-role-and-name -- only the browser reads it
+    .locator('meta[name="theme-color"]')
+    .evaluateAll((all) => all.map((one) => one.getAttribute("content")));
+
+/** Where everything is that somebody can see, press or hear of, by its words. */
+export async function places(page: Page): Promise<string[]> {
+  const all: string[] = [];
+  for (const role of [
+    "button",
+    "heading",
+    "img",
+    "link",
+    "list",
+    "listitem",
+    "paragraph",
+  ] as const) {
+    // All at once: one by one, a long page takes a slow computer half a minute
+    const those = await page.getByRole(role).evaluateAll((ones) =>
+      ones.map((one) => {
+        const { x, y, width, height } = one.getBoundingClientRect();
+        const at = [x, y, width, height].map((n) => Math.round(n)).join(" ");
+        return `${one.textContent}: ${at}`;
+      }),
+    );
+    all.push(...those.map((one) => `${role} ${one}`));
+  }
+  return all;
+}
+
+/** What the build has written has a mark, until the script takes it over or writes the page itself. */
+export const drawnBy = (page: Page, by: "the build" | "the script"): Locator =>
+  // oxlint-disable-next-line project/by-role-and-name -- nobody can see or hear of it
+  page.locator(by === "the build" ? ".qd[data-in]" : ".qd:not([data-in])");
+/** The script has the page by now, so the page's code and its look have come, too. */
+export const isTaken = (page: Page): Promise<void> =>
+  expect(drawnBy(page, "the script")).toHaveCount(1);
+
+/**
+ * Opens a page whose server says nothing, so it only knows what it brings along. However long this takes on a
+ * busy computer, the page doesn't find that slow (`SLOW` in src/pages/frame.ts) before `tookLong`.
+ */
+export async function openSilent(page: Page, path: string): Promise<void> {
+  await page.addInitScript(() => {
+    const later = globalThis.setTimeout.bind(globalThis);
+    const soon = (what: () => void, wait = 0) => {
+      if (wait !== 2500) return later(what, wait);
+      addEventListener("tooklong", what);
+      return 0;
+    };
+    Object.assign(globalThis, { setTimeout: soon });
+  });
+  await page.routeWebSocket(/\/socket\.io\//u, () => undefined);
+  await page.route(/\/auth\/providers/u, () => undefined);
+  await page.goto(addressOf(path), { waitUntil: "commit" });
+}
+/** Now it does. */
+export const tookLong = (page: Page): Promise<boolean> =>
+  // oxlint-disable-next-line project/by-role-and-name -- only the page's own clock says so
+  page.evaluate(() => dispatchEvent(new Event("tooklong")));
+
+/**
+ * Leaves the page that is there. Its files and its line to the server can still be on their way, and
+ * whatever a test does to those of the next page isn't meant for them.
+ */
+export async function leave(page: Page): Promise<void> {
+  await page.goto("about:blank");
+}
+
+// ── quickdraw-game:start ──
+/**
+ * Holds the code of pages and looks that somebody asks for from now on. What the page that is there
+ * needs itself has to come first: held as well, it would never run.
+ */
+export async function holdCode(page: Page): Promise<{
+  /** Something is on its way by now. */
+  readonly isAsked: () => Promise<void>;
+  /** Whatever is asked for after this comes at once. */
+  readonly letPass: () => void;
+  /** And so does what was held. */
+  readonly letGo: () => void;
+}> {
+  await isTaken(page);
+  const line = { isSlow: true, held: [] as (() => void)[] };
+  await page.route(/\/_ui\/chunks\//u, async (route) => {
+    const wait = (go: () => void): void => void line.held.push(go);
+    if (line.isSlow) await new Promise<void>(wait);
+    await route.continue();
+  });
+  return {
+    isAsked: () => expect.poll(() => line.held.length).toBeGreaterThan(0),
+    letPass: () => {
+      line.isSlow = false;
+    },
+    letGo: () => {
+      line.isSlow = false;
+      for (const go of line.held) go();
+    },
+  };
+}
+// ── quickdraw-game:end ──
+
+/** Holds what the server answers to these calls, on the next page that this one loads. */
+export async function holdAnswers(
+  page: Page,
+  method: string,
+): Promise<{ readonly letGo: () => void }> {
+  const line = { isHeld: true, held: [] as (() => void)[], asked: new Set<string>() };
+  await page.routeWebSocket(/\/socket\.io\//u, (socket) => {
+    const server = socket.connectToServer();
+    socket.onMessage((message) => {
+      const text = message.toString();
+      const id = /^42(?<id>\d+)\[/u.exec(text)?.groups?.id;
+      if (id !== undefined && text.includes(method)) line.asked.add(id);
+      server.send(message);
+    });
+    server.onMessage((message) => {
+      const id = /^43(?<id>\d+)\[/u.exec(message.toString())?.groups?.id ?? "";
+      const go = (): void => {
+        socket.send(message);
+      };
+      // What it changes comes to a list by itself, and that's held with the answer
+      const isMeant =
+        line.asked.has(id) || (line.asked.size > 0 && /"qd:c"/u.test(message.toString()));
+      if (line.isHeld && isMeant) line.held.push(go);
+      else go();
+    });
+  });
+  return {
+    letGo: () => {
+      line.isHeld = false;
+      for (const go of line.held) go();
+    },
+  };
+}

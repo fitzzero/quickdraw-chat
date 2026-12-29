@@ -1,5 +1,5 @@
 /**
- * The page's probe for `check:web` (apps/api/src/bench/web-session.ts).
+ * The page's probe for the browser tests (apps/browser-tests/game/session.ts).
  * Under `?probe=1` (development, or NEXT_PUBLIC_ENABLE_BENCH=1) the client
  * records what it sees as entries the runner drains from
  * `window.QuickdrawProbe`, and takes two controls from it: a steer target
@@ -50,7 +50,7 @@ export interface ProbeSink {
 
 declare global {
   interface Window {
-    /** The check:web probe's sink, under `?probe=1`. */
+    /** The browser tests' probe's sink, under `?probe=1`. */
     QuickdrawProbe?: ProbeSink;
   }
 }

@@ -22,7 +22,9 @@
     "no": "No",
     "noData": "No data",
     "details": "Details",
-    "viewOnGitHub": "View source on GitHub"
+    "openMenu": "Open menu",
+    "viewOnGitHub": "View source on GitHub",
+    "otherApp": "quickdraw-ui app"
   },
   "Errors": {
     "unauthenticated": "Sign in to do that.",
@@ -39,8 +41,12 @@
   "Nav": {
     "home": "Home",
     "chats": "Chats",
+    "recentChats": "Recent chats",
+    "recentChatsFailed": "Couldn't load your chats",
+    "recentChatsRetry": "Try again",
     "profile": "Profile",
     "account": "Account",
+    "admin": "Admin",
     "game": "Game",
     "scores": "High Scores"
   },
@@ -63,14 +69,17 @@
   "ChatWindow": {
     "createDialogTitle": "Create New Chat",
     "chatTitleLabel": "Chat Title",
+    "renameChat": "Rename chat",
     "selectChat": "Select a chat to start messaging",
     "unavailableTitle": "Chat unavailable",
     "unavailable": "This chat was deleted, or you are not a member of it",
     "notFound": "Chat not found",
+    "loadFailed": "Couldn't load this chat",
     "backToChats": "Back to Chats"
   },
   "MessageInput": {
     "placeholder": "Type a message...",
+    "label": "Message",
     "send": "Send message"
   },
   "MessageList": {
@@ -99,6 +108,9 @@
     "title": "Not Found",
     "defaultMessage": "The page you're looking for doesn't exist"
   },
+  "LoadFailed": {
+    "tryAgain": "Try again"
+  },
   "Landing": {
     "title": "quickdraw",
     "tagline": "The realtime fullstack starter for quickdraw-core",
@@ -126,8 +138,8 @@
     "featTestingDesc": "Integration tests run on in-memory PGlite locally (seconds, no setup) and real PostgreSQL in CI — the same suite, both places.",
     "featTestingDetail": "createTestApp boots every service on a real server: app.as(user) calls in process, app.connect(user) over a real socket. Each service pins who may call each method in an access matrix, and the hot paths keep committed query budgets. TEST_DATABASE_URL flips the database between fingerprint-cached in-memory PGlite (local default) and per-worker cloned PostgreSQL (CI).",
     "featDeployTitle": "CI/CD included",
-    "featDeployDesc": "GitHub Actions for drift checks, lint, types, and sharded tests, plus a one-click deploy pipeline to Cloud Run and Vercel.",
-    "featDeployDetail": "CI fails PRs on migration drift and runs cached lint/typecheck/build plus sharded integration tests against real PostgreSQL. The deploy workflow chains a secret scan, Prisma migrations, a Docker image to Cloud Run, and the web app to Vercel — fill in the placeholders and it's one click.",
+    "featDeployDesc": "GitHub Actions for drift checks, lint, types, and sharded tests, plus a one-click deploy pipeline to Cloud Run.",
+    "featDeployDetail": "CI fails PRs on migration drift and runs cached lint/typecheck/build plus sharded integration tests against real PostgreSQL. The deploy workflow chains a secret scan, Prisma migrations, and a Docker image each for the API and the web app on Cloud Run — fill in the placeholders, say what to deploy, and it's one click.",
     "featGuardrailsTitle": "Guardrails, for humans & agents",
     "featGuardrailsDesc": "Strict lint rules ship with the framework and update with it, your own rules are one file away, and quickdraw's agent rules and skills keep agents on the rails.",
     "featGuardrailsDetail": "The oxlint config extends quickdraw-lint's template config (strict categories, complexity budgets, and the quickdraw rules: untracked writes, unbounded reads, raw sockets, removed APIs), so best practices update with the package. eslint-plugin-project is where your own rules go, and quickdraw's rules and skills are linked into .claude/ beside this app's path-scoped rules, loading when Claude Code touches matching paths.",
@@ -147,18 +159,22 @@
     "title": "Your Chats",
     "noChats": "You don't have any chats yet.",
     "createFirst": "Create Your First Chat",
+    "loadFailed": "Couldn't load your chats",
     "lastMessage": "Last message {date}"
   },
   "ProfilePage": {
     "title": "Profile",
+    "loadFailed": "Couldn't load your profile",
     "publicProfileTitle": "Public Profile",
     "publicProfileDesc": "This is how others see your profile. Your email is not visible to other users.",
     "editName": "Edit display name",
+    "nameLabel": "Display name",
     "nameTaken": "That name is already taken",
     "displayNameHint": "Your display name is shown to other players in chats, in the game, and on the high-scores board."
   },
   "AccountPage": {
     "title": "Account Settings",
+    "loadFailed": "Couldn't load your account",
     "accountInfoTitle": "Account Information",
     "accountInfoDesc": "Manage your account details and connected services.",
     "email": "Email",
@@ -168,10 +184,17 @@
     "notifications": "Notifications",
     "notificationsDesc": "Receive notifications for new messages",
     "notificationsBlocked": "Blocked by your browser — update this site's notification permission in browser settings",
+    "notificationsUnsupported": "This browser can't show notifications — try another one",
+    "notificationsNotSetUp": "Notifications aren't set up on this server",
+    "notificationsOnFailed": "Notifications not switched on: {reason}",
+    "notificationsOffFailed": "Notifications not switched off: {reason}",
+    "pushNotAllowed": "You didn't allow them in your browser.",
+    "pushBrowserFailed": "Your browser couldn't do it. Try again.",
     "testNotification": "Test notification",
     "sendTestNotification": "Send test",
     "testNotificationSent": "Test notification sent — check this device",
     "testNotificationNone": "No push subscriptions found for your account",
+    "testNotificationFailed": "Test notification not sent: {reason}",
     "darkMode": "Dark Mode",
     "darkModeDesc": "Currently always enabled",
     "securityTitle": "Security",
@@ -208,12 +231,15 @@
   "ChatSidebar": {
     "membersTitle": "Members",
     "inviteTitle": "Invite User",
+    "inviteLabel": "Username",
     "invitePlaceholder": "Enter username",
     "inviteButton": "Invite",
     "inviteUserNotFound": "User not found",
+    "inviteAlreadyMember": "{name} is in this chat already",
     "deleteChatButton": "Delete Chat",
     "deleteChatConfirmTitle": "Delete this chat?",
     "deleteChatConfirmMessage": "This action cannot be undone. All messages will be permanently deleted.",
+    "removeMember": "Remove {name}",
     "removeMemberConfirmTitle": "Remove this member?",
     "removeMemberConfirmMessage": "Are you sure you want to remove {name} from this chat?",
     "roleAdmin": "Admin",
@@ -239,6 +265,7 @@
     "idLabel": "ID",
     "rowsPerPage": "Rows per page",
     "serviceAccess": "Service Access",
+    "accessLoadFailed": "Couldn't load this user's rights",
     "grantAllAdmin": "Grant All",
     "revokeAllAdmin": "Revoke All",
     "adminAccessFor": "Admin: {service}",
@@ -271,7 +298,9 @@
   },
   "DiscordActivity": {
     "connectingDiscord": "Connecting to Discord…",
-    "authorizing": "Authorizing…"
+    "authorizing": "Authorizing…",
+    "signInFailed": "Couldn't sign you in with Discord.",
+    "tryAgain": "Try again"
   },
   "GameDialog": {
     "title": "Quickdraw Snake",
@@ -282,6 +311,8 @@
     "lastRun": "That run: {length} segments",
     "bestRun": "Best run: {length} segments",
     "guestNamePlaceholder": "Pick a snake name…",
+    "guestNameLabel": "Snake name",
+    "guestNameRefused": "Use only letters, numbers, spaces and - _ . ' in the name.",
     "start": "Start",
     "playAsGuest": "Play as guest",
     "respawn": "Respawn",
@@ -316,6 +347,7 @@
     "best": "Best",
     "guest": "Guest",
     "anonymous": "Anonymous",
-    "empty": "No scores yet — go play!"
+    "empty": "No scores yet — go play!",
+    "loadFailed": "Couldn't load the high scores"
   }
 }

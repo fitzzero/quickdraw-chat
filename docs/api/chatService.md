@@ -153,7 +153,7 @@ Output: `{ id: string }`.
 
 ### `inviteByName`
 
-Adds a user to a chat by their unique name, as inviteUser does; answers { error: "user_not_found" } when nobody has it.
+Adds a user to a chat by their unique name, never above the caller's own level; answers { error: "user_not_found" } when nobody has it, and { error: "already_member" } for a member, whose level stays as it is.
 
 A mutation.
 
@@ -170,7 +170,7 @@ Input:
 | `userName` | `string`                          | at least 1 character |
 | `level`    | `"Read" \| "Moderate" \| "Admin"` |                      |
 
-Output: `{ id: string } | { error: "user_not_found" }`.
+Output: `{ id: string } | { error: "user_not_found" | "already_member" }`.
 
 ### `removeUser`
 
@@ -269,25 +269,6 @@ Input:
 | Field | Type     | Notes                |
 | ----- | -------- | -------------------- |
 | `id`  | `string` | at least 1 character |
-
-Output: `{ id?: string; title?: string; lastMessageAt?: string; createdAt?: string; updatedAt?: string }`.
-
-### `adminCreate`
-
-Creates a row from data, the new row's field values; the database sets its id and timestamps.
-
-A mutation.
-
-- MCP tool (default name): `chatService_adminCreate`
-- Callable by: `user`, `agent`
-
-Access: `{ service: "Admin" }`: a service-wide grant of Admin or more.
-
-Input:
-
-| Field  | Type                 |
-| ------ | -------------------- |
-| `data` | `{ title?: string }` |
 
 Output: `{ id?: string; title?: string; lastMessageAt?: string; createdAt?: string; updatedAt?: string }`.
 

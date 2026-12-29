@@ -15,7 +15,8 @@ import {
   type AdminServiceInfo,
 } from "@fitzzero/quickdraw-core/client";
 import type { AdminServiceMeta } from "@project/shared";
-import { useRightSidebar, usePageTitle } from "../../../providers/LayoutProvider";
+import { useIsMobile } from "../../../hooks";
+import { useLayout, useRightSidebar, usePageTitle } from "../../../providers/LayoutProvider";
 import { AdminTable } from "../../../components/admin/AdminTable";
 import { AdminEntitySidebar } from "../../../components/admin/AdminEntitySidebar";
 import { AdminCreateModal } from "../../../components/admin/AdminCreateModal";
@@ -45,12 +46,13 @@ function defaultSort(meta: AdminServiceMeta | undefined): AdminSort | null {
  */
 function useAdminPage(admin: AdminScreen, meta: AdminServiceMeta | undefined) {
   const [page, setPage] = React.useState(1);
+  const [pageSize, setPageSize] = React.useState(PAGE_SIZE);
   const [chosenSort, setChosenSort] = React.useState<AdminSort | null>(null);
   const fallbackSort = React.useMemo(() => defaultSort(meta), [meta]);
   const sort = chosenSort ?? fallbackSort;
   const listInput = React.useMemo(
-    () => ({ page, pageSize: PAGE_SIZE, ...(sort === null ? {} : { sort }) }),
-    [page, sort],
+    () => ({ page, pageSize, ...(sort === null ? {} : { sort }) }),
+    [page, pageSize, sort],
   );
   const list = admin.adminList.useQuery(listInput, {
     enabled: meta !== undefined,
@@ -60,16 +62,28 @@ function useAdminPage(admin: AdminScreen, meta: AdminServiceMeta | undefined) {
     setChosenSort(field === null ? null : { field, direction });
     setPage(1);
   }, []);
+  const changePageSize = React.useCallback((size: number) => {
+    setPageSize(size);
+    setPage(1);
+  }, []);
   const refresh = React.useCallback((): void => {
     qd.invalidate(admin.adminList);
   }, [admin]);
+  const total = list.data?.total ?? 0;
+  // The last row of the last page was deleted: on to the page before it, in
+  // the same render. That one may have left the cache, so rows that only stand
+  // in for it count as loading, or the table says "No entries found."
+  const lastPage = Math.max(1, Math.ceil(total / pageSize));
+  if (list.data !== undefined && page > lastPage) setPage(lastPage);
   return {
     rows: list.data?.items ?? [],
-    total: list.data?.total ?? 0,
-    isLoading: list.isFetching && list.data === undefined,
+    total,
+    isLoading: list.isPlaceholderData || (list.isFetching && list.data === undefined),
     error: list.error,
     page,
     setPage,
+    pageSize,
+    changePageSize,
     sortField: sort?.field ?? null,
     sortDirection: sort?.direction ?? "asc",
     changeSort,
@@ -135,9 +149,18 @@ function AdminServiceScreen({
 
   useRightSidebar(sidebarContent);
 
-  const handleRowSelect = React.useCallback((id: string) => {
-    setSelectedId((prev) => (prev === id ? null : id));
-  }, []);
+  // On a phone the details are a drawer over the table: a tap always opens
+  // them, also those of the row that is still selected from the last time
+  const isMobile = useIsMobile();
+  const { setRightDrawerOpen } = useLayout();
+  const opensDrawer = isMobile && admin.adminGet !== undefined;
+  const handleRowSelect = React.useCallback(
+    (id: string) => {
+      setSelectedId((prev) => (prev === id && !opensDrawer ? null : id));
+      if (opensDrawer) setRightDrawerOpen(true);
+    },
+    [opensDrawer, setRightDrawerOpen],
+  );
 
   const handleCreateSuccess = React.useCallback(
     (row: AdminRow) => {
@@ -214,9 +237,10 @@ function AdminServiceScreen({
           selectedId={selectedId}
           onRowSelect={handleRowSelect}
           page={list.page}
-          pageSize={PAGE_SIZE}
+          pageSize={list.pageSize}
           total={list.total}
           onPageChange={list.setPage}
+          onPageSizeChange={list.changePageSize}
           sortField={list.sortField}
           sortDirection={list.sortDirection}
           onSortChange={list.changeSort}

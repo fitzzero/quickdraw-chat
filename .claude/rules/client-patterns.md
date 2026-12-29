@@ -30,6 +30,16 @@ how the web app uses it.
   The Discord Activity route (`/discord`) mounts its own provider with a
   token, since the Discord iframe drops third-party cookies.
   <!-- ── quickdraw-game:end ── -->
+- **A page has no schemas.** `@project/shared` has a build of its own for
+  browsers (`packages/shared/tsup.config.ts`): every contract is there, and a
+  stand-in takes zod's place in it. `.parse`, `.safeParse` and whatever else
+  checks a value throw. What comes from outside is checked with a plain guard
+  there (`isAccessLevel`). Vitest runs in Node, where the schemas are, so a
+  `.parse` that throws in the app passes in a component's test.
+  <!-- ── quickdraw-game:start ── -->
+  One page is an exception: whoever hosts a party is the server of that game,
+  and loads `@project/shared/checked` for it (`useParty`).
+  <!-- ── quickdraw-game:end ── -->
 - Server data never gets a wrapper hook in `src/hooks/` and is never copied
   into React state: read it from `qd.<service>.<member>` where it is shown.
   `src/hooks/` holds UI hooks only (`useFilteredNavigation`,
@@ -41,10 +51,21 @@ how the web app uses it.
   `qd.chatService.myChats.useCollection(userId)` (one item per chat, the
   index holding the whole list), the chat window
   `qd.messageService.byChat.useCollection(chatId)` with `loadMore` for
-  older messages.
+  older messages. `KeepPlace` (`components/chat/`) goes around a list that
+  grows at its top, and leaves what somebody reads where it is.
+- **The page scrolls, never a box around it** (`app/globals.css`): only the
+  window's place comes back with "Back", and Next starts a new page at the
+  window's top. `scroll-padding-top` there is the top bar's height, so nothing
+  comes to stand under it. A list with a box of its own (a chat's messages)
+  looks after its place itself.
 - **One row, live**: `qd.<service>.useEntity(id)` (a chat's title, a user's
   profile, a document). Fields tiered in the contract (`email`,
   `serviceAccess`) are optional in its `data`: guard them.
+- **Somebody's name or picture beside a list's items** comes from their live
+  row (`qd.userService.useEntities(ids)`, `ChatWindow`): the copy in an item
+  stays as it was when the item loaded, and shows only while the row isn't
+  there. One request asks for all the ids, and a row that is on the page twice
+  is held once.
 - **A send shown at once**: the mutation's `optimistic` adds the row it
   creates with `cache.addItem(collection, scope, item, { onRefused: "keep" })`
   (give it the collection's `order` fields), and the list styles
@@ -112,7 +133,13 @@ how the web app uses it.
   are right in the first frame; `useIsMobile()` decides behavior only, since
   the server's HTML always holds its answer for a desk.
 - **Errors** shown to people: `useErrorText()` maps a `QuickdrawError`'s
-  code to a translated message.
+  code to a translated message. A list that failed to load shows
+  `LoadFailed` (`components/feedback/`) in its place, with the read's
+  `refresh` or `refetch` behind its "Try again". Ask for the `error` before
+  saying that there is nothing: a failed `useCollection` hands back an empty
+  list with `isLoading` false. A row that failed to load (`useEntity`) has no
+  way to ask again: its "Try again" reloads the page (`reloadPage` in `lib/reload.ts`), and a row on the screen
+  stays there whatever a later read says (`app/chats/[chatId]/page.tsx`).
 
 <!-- ── quickdraw-game:start ── -->
 
@@ -180,6 +207,13 @@ telemetry to `window.QuickdrawBench`.
 - No raw strings in `Typography`, `Button` or a `Tooltip`'s `title`
   (lint-enforced): `useTranslations()` from next-intl with keys in
   `apps/web/src/messages/en.json`.
+- Every control has a name: its text or its label, or an `aria-label` where
+  it shows neither (an icon button, a field with a placeholder, a lone
+  switch). Screen readers say it, and browser tests find things by role and
+  name (`__tests__/names.test.tsx`). Never a link inside a button.
+- The key handler of a text field asks `isComposing(event)` (`lib/keys.ts`)
+  before it takes Enter or Escape: an input method (Japanese, Chinese,
+  Korean) uses both for the word it is composing.
 - MUI `sx` with theme tokens (`"text.primary"`, `"grey.800"`), never raw
   hex; the theme is `apps/web/src/theme/index.ts`.
   <!-- ── quickdraw-storybook:start ── -->

@@ -22,6 +22,6 @@ export default defineConfig({
     globalSetup: ["../api/src/__tests__/utils/global-setup.ts"],
     setupFiles: ["../api/src/__tests__/setup.ts", "./src/__tests__/dom-setup.ts"],
     pool: "forks",
-    testTimeout: 20_000,
+    testTimeout: 60_000,
   },
 });

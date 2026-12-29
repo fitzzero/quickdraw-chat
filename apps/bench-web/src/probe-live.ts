@@ -8,7 +8,7 @@
  * from the page's own stats line (`?debug=1`); and every socket open or
  * close. The check a person runs after a deploy:
  *
- *   bun run bench:play -- --url https://quickdraw-dev.techtree.gg/game --seconds 60
+ *   bun run bench:play -- --url https://dev.example.com/game --seconds 60
  *
  * Measured from the first snapshot that holds the player's snake plus a
  * settle second (the page's load, the sign-in and the client's remount are

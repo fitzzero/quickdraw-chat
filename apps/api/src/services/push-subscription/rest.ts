@@ -43,6 +43,11 @@ export function registerPushRoutes(app: Express, keys: SessionKeys): void {
         await qd.caller(principal).pushService.subscribePush(body);
         res.json({ success: true });
       } catch (error) {
+        // An address of no known push service, which subscribePush has logged
+        if (error instanceof QuickdrawError && error.code === "VALIDATION") {
+          res.status(400).json({ error: error.code });
+          return;
+        }
         logger.error("Push resubscribe failed", {
           error: error instanceof QuickdrawError ? error.code : String(error),
         });

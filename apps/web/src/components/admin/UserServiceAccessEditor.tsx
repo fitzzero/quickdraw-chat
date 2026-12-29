@@ -14,9 +14,11 @@ import {
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import { useTranslations } from "next-intl";
 import { useAdminServices } from "@fitzzero/quickdraw-core/client";
-import { accessLevelSchema, type AccessLevel } from "@project/shared";
+import { isAccessLevel, type AccessLevel } from "@project/shared";
 import { useErrorText } from "../../hooks/useErrorText";
 import { qd } from "../../lib/quickdraw";
+import { reloadPage } from "../../lib/reload";
+import { LoadFailed } from "../feedback";
 
 interface UserServiceAccessEditorProps {
   userId: string;
@@ -38,7 +40,7 @@ function withChanges(
   changes: GrantChanges,
 ): Record<string, AccessLevel> {
   const kept = Object.entries(saved ?? {}).filter(
-    ([name, level]) => !(name in changes) && accessLevelSchema.safeParse(level).success,
+    ([name, level]) => !(name in changes) && isAccessLevel(level),
   );
   const granted = Object.entries(changes).filter(
     (entry): entry is [string, "Admin"] => entry[1] !== null,
@@ -66,7 +68,7 @@ export function UserServiceAccessEditor({
   const errorText = useErrorText();
   const unshownLabelId = React.useId();
   const { services: adminServices, isLoading: servicesLoading } = useAdminServices(qd);
-  const { data: user } = qd.userService.useEntity(userId);
+  const { data: user, error, isRemoved } = qd.userService.useEntity(userId);
   const setServiceAccess = qd.userService.admin.adminUpdate.useMutation();
   const isSaving = setServiceAccess.isPending;
 
@@ -117,6 +119,11 @@ export function UserServiceAccessEditor({
     setChanges({});
     setServiceAccess.reset();
   };
+
+  // No row will come: a spinner would wait forever
+  if (user === undefined && (error !== null || isRemoved)) {
+    return <LoadFailed title={t("accessLoadFailed")} error={error} onRetry={reloadPage} />;
+  }
 
   // Without the saved grants (a row read below Admin leaves them out) there is
   // nothing to put the changes on: a save would drop every other grant

@@ -4,6 +4,7 @@ import * as React from "react";
 import { Box, Button, Typography, Avatar, Paper, CircularProgress } from "@mui/material";
 import { useTranslations } from "next-intl";
 import type { MessageDTO } from "@project/shared";
+import { KeepPlace } from "./KeepPlace";
 
 /** A message the user sent that the server refused: kept, marked, with a retry. */
 export interface FailedMessage {
@@ -46,6 +47,25 @@ export interface MessageListProps {
 const NOTHING_PENDING: ReadonlySet<string> = new Set();
 const NOTHING_FAILED: readonly FailedMessage[] = [];
 
+/** This close to its end, about one message, the list still shows the newest one. */
+const NEAR_END_PX = 80;
+
+/** When a message was sent: the time, and before it the day unless that is today. */
+function sentAt(iso: string): string {
+  const sent = new Date(iso);
+  const isToday = sent.toDateString() === new Date().toDateString();
+  return isToday ? sent.toLocaleTimeString() : sent.toLocaleString();
+}
+
+/** A message as it was typed: its line breaks stay, and a long address wraps inside the bubble. */
+function MessageText({ content }: { content: string }): React.ReactElement {
+  return (
+    <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+      {content}
+    </Typography>
+  );
+}
+
 /** One of the user's own messages the server refused, at the end of the list. */
 function FailedBubble({ failed }: { failed: FailedMessage }): React.ReactElement {
   const t = useTranslations("MessageList");
@@ -63,7 +83,7 @@ function FailedBubble({ failed }: { failed: FailedMessage }): React.ReactElement
           borderRadius: 2,
         }}
       >
-        <Typography variant="body2">{failed.content}</Typography>
+        <MessageText content={failed.content} />
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.5 }}>
           <Typography variant="caption" color="error">
             {t("notSent", { reason: failed.reason })}
@@ -84,6 +104,44 @@ function FailedBubble({ failed }: { failed: FailedMessage }): React.ReactElement
   );
 }
 
+/**
+ * Keeps the newest message in view: the list scrolls to its end when another
+ * one becomes the newest (sent, or delivered), not when older ones are paged
+ * in. Whoever scrolled up to read stays there, unless they send one.
+ */
+function useFollowNewest(
+  newest: string | undefined,
+  isSending: boolean,
+): {
+  listRef: React.RefObject<HTMLDivElement | null>;
+  handleScroll: (event: React.UIEvent<HTMLElement>) => void;
+} {
+  const listRef = React.useRef<HTMLDivElement>(null);
+  const following = React.useRef(true);
+  const lastTop = React.useRef(0);
+
+  // Only scrolling up ends the following. A smooth scroll on its way down
+  // isn't at the end either, and a second message that arrives meanwhile has
+  // to move it on
+  const handleScroll = ({ currentTarget: list }: React.UIEvent<HTMLElement>): void => {
+    const fromEnd = list.scrollHeight - list.clientHeight - list.scrollTop;
+    if (fromEnd <= NEAR_END_PX) following.current = true;
+    else if (list.scrollTop < lastTop.current) following.current = false;
+    lastTop.current = list.scrollTop;
+  };
+
+  React.useEffect(() => {
+    const list = listRef.current;
+    if (!list || newest === undefined || (!following.current && !isSending)) return;
+    following.current = true;
+    // The list itself, never scrollIntoView: that also scrolls every
+    // scrollable ancestor, and shifts the page behind an overlaid chat
+    list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
+  }, [newest, isSending]);
+
+  return { listRef, handleScroll };
+}
+
 export function MessageList({
   messages,
   pending = NOTHING_PENDING,
@@ -97,22 +155,12 @@ export function MessageList({
 }: MessageListProps): React.ReactElement {
   const t = useTranslations("MessageList");
   const tCommon = useTranslations("Common");
-  const listRef = React.useRef<HTMLDivElement>(null);
-
-  // Scroll the list container directly — scrollIntoView would also scroll
-  // every scrollable ancestor, which shifts the page behind an overlaid
-  // chat. Follow the conversation only when the *newest* message changes
-  // (a message sent, or delivered) — paging older history in at the top
-  // must not yank the scroll down.
-  const lastMessageId = messages.length > 0 ? messages[messages.length - 1]?.id : undefined;
-  const lastFailed = failed.length > 0 ? failed[failed.length - 1] : undefined;
-  const newest = lastFailed === undefined ? lastMessageId : `failed:${lastFailed.key}`;
-  React.useEffect(() => {
-    const list = listRef.current;
-    if (list && newest !== undefined && newest !== "") {
-      list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
-    }
-  }, [newest]);
+  const lastFailed = failed.at(-1);
+  const lastMessage = messages.at(-1);
+  const { listRef, handleScroll } = useFollowNewest(
+    lastFailed === undefined ? lastMessage?.id : `failed:${lastFailed.key}`,
+    lastFailed !== undefined || pending.size > 0,
+  );
 
   if (isLoading) {
     return (
@@ -145,83 +193,85 @@ export function MessageList({
   }
 
   return (
-    <Box ref={listRef} sx={{ flex: 1, overflow: "auto", p: 2 }}>
+    <Box ref={listRef} onScroll={handleScroll} sx={{ flex: 1, overflow: "auto", p: 2 }}>
       {hasMore && (
         <Box sx={{ display: "flex", justifyContent: "center", mb: 2 }}>
-          <Button size="small" variant="outlined" onClick={onLoadOlder} disabled={isLoadingMore}>
-            {isLoadingMore ? <CircularProgress size={18} /> : t("loadOlder")}
+          <Button size="small" variant="outlined" onClick={onLoadOlder} loading={isLoadingMore}>
+            {t("loadOlder")}
           </Button>
         </Box>
       )}
-      {messages.map((message) => {
-        const isOwnMessage = message.userId === currentUserId;
-        // On its way: shown at once, marked, until the server has it; checking
-        // while a lost answer leaves open whether it does
-        const isSending = pending.has(message.id);
-        const sendingStatus = checking.has(message.id) ? t("checking") : t("sending");
+      <KeepPlace list={listRef}>
+        {messages.map((message) => {
+          const isOwnMessage = message.userId === currentUserId;
+          // On its way: shown at once, marked, until the server has it; checking
+          // while a lost answer leaves open whether it does
+          const isSending = pending.has(message.id);
+          const sendingStatus = checking.has(message.id) ? t("checking") : t("sending");
 
-        return (
-          <Box
-            key={message.id}
-            data-testid={isSending ? "pending-message" : undefined}
-            aria-busy={isSending || undefined}
-            sx={{
-              display: "flex",
-              justifyContent: isOwnMessage ? "flex-end" : "flex-start",
-              mb: 2,
-              opacity: isSending ? 0.6 : 1,
-            }}
-          >
+          return (
             <Box
+              key={message.id}
+              data-testid={isSending ? "pending-message" : undefined}
+              aria-busy={isSending || undefined}
               sx={{
                 display: "flex",
-                flexDirection: isOwnMessage ? "row-reverse" : "row",
-                alignItems: "flex-start",
-                maxWidth: "70%",
+                justifyContent: isOwnMessage ? "flex-end" : "flex-start",
+                mb: 2,
+                opacity: isSending ? 0.6 : 1,
               }}
             >
-              <Avatar
-                src={message.user.image ?? undefined}
+              <Box
                 sx={{
-                  width: 32,
-                  height: 32,
-                  mx: 1,
-                  bgcolor: isOwnMessage ? "primary.main" : "secondary.main",
+                  display: "flex",
+                  flexDirection: isOwnMessage ? "row-reverse" : "row",
+                  alignItems: "flex-start",
+                  maxWidth: "70%",
                 }}
               >
-                {message.user.name?.[0] ?? "U"}
-              </Avatar>
-              <Paper
-                elevation={1}
-                sx={{
-                  p: 1.5,
-                  bgcolor: isOwnMessage ? "primary.dark" : "background.paper",
-                  borderRadius: 2,
-                }}
-              >
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ display: "block", mb: 0.5 }}
+                <Avatar
+                  src={message.user.image ?? undefined}
+                  sx={{
+                    width: 32,
+                    height: 32,
+                    mx: 1,
+                    bgcolor: isOwnMessage ? "primary.main" : "secondary.main",
+                  }}
                 >
-                  {message.user.name ?? tCommon("unknownUser")}
-                </Typography>
-                <Typography variant="body2">{message.content}</Typography>
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ display: "block", mt: 0.5 }}
+                  {message.user.name?.[0] ?? "U"}
+                </Avatar>
+                <Paper
+                  elevation={1}
+                  sx={{
+                    p: 1.5,
+                    bgcolor: isOwnMessage ? "primary.dark" : "background.paper",
+                    borderRadius: 2,
+                  }}
                 >
-                  {isSending ? sendingStatus : new Date(message.createdAt).toLocaleTimeString()}
-                </Typography>
-              </Paper>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ display: "block", mb: 0.5 }}
+                  >
+                    {message.user.name ?? tCommon("unknownUser")}
+                  </Typography>
+                  <MessageText content={message.content} />
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ display: "block", mt: 0.5 }}
+                  >
+                    {isSending ? sendingStatus : sentAt(message.createdAt)}
+                  </Typography>
+                </Paper>
+              </Box>
             </Box>
-          </Box>
-        );
-      })}
-      {failed.map((refused) => (
-        <FailedBubble key={refused.key} failed={refused} />
-      ))}
+          );
+        })}
+        {failed.map((refused) => (
+          <FailedBubble key={refused.key} failed={refused} />
+        ))}
+      </KeepPlace>
     </Box>
   );
 }

@@ -1,5 +1,1225 @@
 # Changelog
 
+## The next quickdraw-ui, and a deploy never harms a board (2026-12-29)
+
+No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental`, `apps/browser-tests`, `apps/api/src/services/board` with its tests in
+`apps/api/src/__tests__`, `packages/shared/src/board-wire.ts`, `packages/shared/src/contracts/board.ts`,
+and the commit of quickdraw-ui in all three `package.json`.
+
+**Do you have boards on a server already? Then stop it before the first one with this version starts, and
+keep a copy of the boards.** An older server takes out every box that has an arrow or curly quotes in its
+name. `DEPLOYMENT.md` has the steps ("A deploy while people draw").
+
+### Added
+
+- **A board that a newer version has drawn stays as it is.** During a deploy, two versions of the app can have
+  the same board open. When the newer one has drawn something that the older one can't read, the older one
+  never writes that board again, and takes nothing for it. Until now it would have stored the board without
+  what it can't read. Its pages say that a newer version has drawn the board. What somebody has drawn there
+  waits on the page and goes to the newer server. An agent is told to call again in a minute. Something can
+  only get lost when both draw on the same board within five seconds: `DEPLOYMENT.md` says what.
+- **What nobody can read of a stored board stays with it,** for example after somebody has changed its row by
+  hand, and the log says which line it is.
+- **`DEPLOYMENT.md` says what happens to boards during a deploy,** and what to do once before this version.
+- **`bun run --cwd apps/web-experimental ui:update` takes a commit or a tag as well,** and runs the tests about
+  boards. Until now it took the newest one, whatever stood behind it.
+
+### Changed
+
+- **quickdraw-ui is at 0.3.0 (2026.12.3).** Some of its names are others now, and what the app borrows from the
+  inside of a board comes from `/unstable`. If you have written code with it, begin with "What to change in
+  your app" in [its changelog](https://github.com/fitzzero/quickdraw-ui/blob/main/CHANGELOG.md). It also has
+  what is new and what this app doesn't use yet, such as charts, scenes in space, and a walk through a drawing.
+- **quickdraw-ui says how large a board gets, and how long a stroke may take.** The app has no limits of its own
+  for that any more. The 500,000 letters of a board count its remarks as well now, which had 2 million. One
+  that has more already stays as it is, and only gets no larger.
+- **An open board takes about 2 MB of the server's memory,** and a full one 10 to 30 or more. That was up to
+  10 MB, and many times that for large pages. Neither the memory nor the length of a board's row has a limit
+  yet.
+- **The first stroke after a rest asks the database once more,** because another server can have drawn on the
+  board meanwhile.
+- **Each page loads about 10 KB more** (packed), and a board 23 KB more.
+
+### Fixed
+
+- **A name comes back as it was written,** also with an arrow or curly quotes in it, such as "Checkout → Paid".
+  After a restart of the server, such a box was gone.
+- **One undo brings back a whole page,** also one with 2,000 boxes and as many arrows. The server refused that.
+- **A stroke that is too long doesn't cut the connection any more.** The page sent it again each time that it was
+  back, and nothing else went out. Now it says that this is too much in one go.
+- **A page goes on when somebody else types in a box that its stroke touches.** It could wait for good.
+
+## A change shows by itself while one develops (2026-12-29)
+
+No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental`, `apps/web/next.config.mjs`, `scripts/strip-experimental.mjs`, `knip.json`, and
+`develop-steps.ts` and `tests/develop-here.spec.ts` in `apps/browser-tests`. If it has screens of its own,
+have a look at what they keep in their state: see "While one develops" in
+`.claude/rules/web-experimental.md`.
+
+### Added
+
+- **While `bun run dev` runs, a change in the quickdraw-ui app is on the open page by itself.** For a word in a
+  drawing, a color in a look and a line in a screen, that takes about a quarter of a second. Before, every
+  change wrote every page in all looks anew, which took some seconds, and then one had to load the page.
+- **Nothing that was open is lost.** The text in a field, an open dialog or menu, and the place in a long chat
+  are still there. Where the change needs a new page, such as one in the frame of all pages, the page loads
+  by itself and goes on from there.
+- **A mistake in the code stands on the page,** in one line with the file and the line. The page goes on showing
+  what was there.
+- **All of that also works at another address,** on a phone in the same network or in a preview.
+
+### Changed
+
+- **`bun run dev` makes this app's files in memory,** each when a browser asks for it (`scripts/dev.ts`). It
+  listens 10,000 above the web server's port, so mostly at 13000, where only your own computer reaches it.
+  `apps/web/public/_ui` is only for a finished build, and `scripts/build.ts` has no `--watch` any more.
+- **A finished build has nothing of all this in it,** and `scripts/served.ts` says so.
+
+## The web app runs on Cloud Run beside the API, and only what you switch on deploys (2026-12-29)
+
+No migration. Every app that deploys with `.github/workflows/deploy.yml` takes over that file,
+`scripts/deploy-places.sh`, `scripts/deploy-addresses.sh` and their test
+(`apps/api/src/__tests__/deploy.test.ts`).
+
+**After you took this over, nothing deploys until you set two repository variables:** `DEPLOY_API` and
+`DEPLOY_WEB`, each to `cloud-run`. For the web app that's a new service, so its domain has to lead there:
+`DEPLOYMENT.md`, "Custom domains". An app whose web runs on Vercel and stays there keeps its old `deploy-web` job and
+`apps/web/vercel.json`, and builds with `NEXT_PUBLIC_SITE_URL` set: `site.ts` no longer reads Vercel's own variable.
+
+### Added
+
+- **The web app's image goes to Cloud Run,** as the API's does. It is built with `API_URL` and `CLIENT_URL` from
+  `apps/api/env.cloudrun.yaml`, and the deploy stops while one of them is missing or a placeholder.
+- **The deploy looks at production in the end:** each page of both web apps with all of its scripts. That's only for
+  an app that has the quickdraw-ui one.
+- **`pm2.config.cjs` has production as well,** from `.env.prod`, for a server of one's own that fetches `main`.
+- **`DEPLOYMENT.md` says how to go back to the version before.**
+
+### Changed
+
+- **The web app goes live after the API,** and not at all when the API's deploy or a migration has failed. It was
+  live some minutes before, and asked the old API for what only the new one has.
+- **A new app's first push deploys nothing, and is green.** The run's summary says what switches a deploy on.
+
+### Removed
+
+- **Everything for Vercel:** `apps/web/vercel.json`, the job, its three secrets and its variable in `site.ts`.
+
+### Fixed
+
+- **A shared link has its picture in production.** Its address said `http://localhost:3000`.
+
+## The admin's home runs on quickdraw-ui (2026-12-29)
+
+No migration. It's only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental`, `apps/browser-tests`, `scripts/strip-experimental.mjs` and
+`ExperimentalSwitch.test.tsx`.
+
+### Added
+
+- **`/admin` is a page of the quickdraw-ui app, too:** one card for each service that somebody may look after, in
+  all five looks. The menu has the services there in the place of the pages, and "Back to App" at its lower end.
+- **It follows somebody's rights while it's open.** The first right lets them in at once, and without any they read
+  "Access Denied". With only one service, one goes straight to that.
+
+### Changed
+
+- **"Admin" in the menu at one's own name leads there,** and no longer to the standard app. The tables behind the
+  cards, at `/admin/<service>`, are still the standard app's, for everybody. "Standard app" in the bar changes over
+  at `/admin` itself, as on every page that both apps have.
+
+### Fixed
+
+- **No button of the looks fades to its color while the home page loads.** A slow phone could paint it before the
+  HTML knew which look is on.
+
+## Five looks for the whole app (2026-12-29)
+
+No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental`, the pattern for `chunks` in `apps/web/next.config.mjs`, `apps/browser-tests` and
+`scripts/strip-experimental.mjs`. If it has changed colors in a page's `*-look.ts`, they go into a look: those
+files only say how large a box is and what it's there for.
+
+### Added
+
+- **Every page of the quickdraw-ui app has five looks:** Bones, Office, Quickdraw, Day and Book. One chooses
+  at the lower edge of the home page. Elsewhere there's a button with the look's name in the bar, and on a
+  phone the names stand in the sidebar. The list of boards and the lab have them too. A board keeps its ink.
+- **A new look is one file** in `apps/web-experimental/src/looks`. It says what each job looks like, such as "what
+  one mostly presses", and then every page has it.
+- **The browser tests measure how well one can read each word,** in a picture of every page in every look, also
+  below the hand. And they compare the first picture of a page with the one after its script in all five.
+
+### Changed
+
+- **Whoever has chosen no look sees Day by day and Quickdraw at night,** as their device has it. That was Bones,
+  which is one press away. If you want another one, it's one line (`USUAL` in `src/looks/names.ts`).
+- **"Dark Mode" leads from Day to Quickdraw and back.** Office and Book are always bright, and Bones has both
+  sides, as before.
+
+### Fixed
+
+- **One can read a button in the bones while a finger holds it down.** Light words stood on light gray there.
+- **"Play the demo" keeps its color below the mouse.** In the glass, the quiet look of a link showed through.
+
+## The quickdraw-ui app is quicker on every visit, and says when the server is slow (2026-12-29)
+
+No migration. Most of it is only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web/next.config.mjs`, the new route `apps/web/src/app/%5Fui`, `apps/web-experimental` and
+`scripts/strip-experimental.mjs`. Every app can take over `apps/browser-tests/global-setup.ts` and
+`packages/shared/vitest.config.ts`, for the last point below.
+
+### Changed
+
+- **A browser keeps our files for a year and doesn't ask for them again:** the scripts in `/_ui/chunks`,
+  and each file with this build behind `?v=`. Before, every visit asked for all thirty of them. The server
+  gives that year only to files of its own build, because during a deploy a new page can ask an old server.
+  If you have a CDN in front, it has to go by what the web server says, and what stands behind the `?` has to
+  count as a part of the address. Otherwise it sends old files after a deploy.
+- **The build has a number of its own** (`generateBuildId` in `next.config.mjs`), and it stands in the
+  addresses of our files.
+- **A private page asks for all of its code at once,** also for "Sign In Required", which it waited for
+  after everything else. That's one or two answers less to wait for on a first visit.
+- **An address that no page has answers 404,** with our "Not Found" as before. It was 200.
+
+### Fixed
+
+- **Enter in a chat is never forgotten.** Until the messages were there it did nothing, and before the
+  page's script it began a new line. Now the page sends what stands in the field as soon as it can, once.
+  So it does when the last message is still on its way, and when somebody has gone on to another page.
+- **A chat and the profile say "Warming up the server…"** when it takes long, as the list of chats does. On
+  a phone, both had gray places for ever.
+- **On paper, a page has the whole width.** The menu and the members of a chat stood beside it, and a
+  chat was one word wide.
+- **Two tests no longer fail on a busy computer or in a fresh checkout.** Where `TEST_DATABASE_URL` is set, each
+  worker of the browser tests wrote the same database file, and another one could read half of it. And the
+  tests of the shared package have a minute, as all others.
+
+## A new app works at once, and CI tries it (2026-12-29)
+
+No migration. Most of it is about new apps. One that was made before and has the quickdraw-ui app takes over
+`apps/web-experimental/scripts/build.ts` and `src/pages/home-*.ts`, for the last two points below. Every app can
+take over the time limits in its `vitest*.config.ts`. If its `.github/workflows/conveyor-prebake.yml` and
+`.devcontainer/conveyor/docker-compose.yml` name another repository than its own, it can delete both.
+
+### Added
+
+- **`scripts/try-fork.sh <folder>` makes a new app and tries it,** with the options of `init-fork.sh`: the
+  install, all checks, the build, the unit tests, the web server and the first commit. It says how long
+  each of them took.
+- **CI does that for four kinds of app** (`.github/workflows/new-app.yml`): with everything, without the
+  game, with the standard app and nothing but the basics, and with a name, a port and packages of its
+  own. It does so on a pull request that changes what makes a new app, and once a day on `dev`.
+- **`scripts/left-behind.mjs` finds what a new app still has of the template:** one of its names, a
+  sentence about a file or a script that isn't there, a marker, a link that leads nowhere, an empty folder.
+- **What is only about this template has markers of its own, `quickdraw-template`.** `init-fork.sh` takes
+  it out of every new app.
+
+### Changed
+
+- **A new app has its own address on GitHub,** in its README and on its home page, once `origin` names it.
+  So one sets that first. Before, both led to a repository that doesn't exist, in the account of the
+  template's owner.
+- **A new app begins a changelog of its own,** and says in there and in its README how it was made. The
+  template's history stays in the template.
+- **Its home page no longer says how to make an app of it,** and no text in it speaks of `init-fork.sh`,
+  which is gone by then.
+- **The two files that Conveyor wrote for the template's repository stay out of a new app.** Conveyor
+  writes them for the one that is connected to it.
+- **The README's Quick Start says what one had to guess:** which tools it takes, where to press, and where
+  the chat is. Somebody who knew nothing of the app had followed the old one.
+- **`docker compose` in the place of `docker-compose`,** which new installations of Docker don't have. And
+  it waits until the database answers.
+- **Prisma no longer tells you to run `npm` for its next version** (`PRISMA_HIDE_UPDATE_MESSAGE` in
+  `.env.infra`). Upgrades come as pull requests.
+
+### Fixed
+
+- **The unit tests pass in a new app before its first commit.** One of them looked for `init-fork.sh`.
+- **With a port of its own,** a pod's start script and a preview during development no longer name 4000.
+- **A sound app no longer counts as broken on a small or busy computer.** `init-fork.sh` runs the tests of one
+  package after the other, and a test has a minute, no longer five seconds.
+- **CI also tests the shared package in an app without the game.**
+- **Right after `bun run dev` says "Ready", the page is there.** For a few seconds it was "Not Found", on
+  every start. Now it says "One moment…", and becomes the page by itself.
+- **On the home page, the last cards are as wide as all others,** also in a row that isn't full, as a new
+  app has one. They were narrower there, beside a wide gray box.
+
+## What people write on a board is only something to read, and a full board can get smaller again (2026-12-29)
+
+No migration. A fork with boards takes over `apps/api/src/services/board`, `apps/api/src/board-tools.ts`,
+`packages/shared/src` (`names.ts`, `index.ts` and `contracts/user.ts`). One without them takes only the last three.
+`DEPLOYMENT.md` says what to know before boards are there for everybody.
+
+### Changed
+
+- **A name takes one line.** In `updateUser`, a space takes the place of a line break or a tab, and other signs that
+  nobody sees leave nothing behind. A name in any language stays as it is, with its accents and emoji. A board
+  does the same with names that came from Google, Discord or GitHub, and cuts them after 60 letters.
+- **An agent hears what a board is for, and whose words it reads.** Each tool and each answer says that a
+  board is about the drawing. Names have a mark that only the server writes: `@"Ada" tells you in "Menu"`.
+  An agent also hears who its own person is, and who may only look. It draws for whoever may draw, and
+  answers the others in words. Signs that nobody sees are written out for it, such as `\u200b`. Whoever reads
+  these answers with a program of their own has to know the new form.
+- **A full board can get smaller again.** Only the drawing and what stands beside it count, and a stroke that
+  makes that smaller is taken. A remark at a box that is gone still counts. When very much was just renamed or
+  moved, renaming and moving wait for a while.
+- **A stroke that a page sends again after a restart is drawn once,** also when others have drawn up to 400
+  strokes meanwhile.
+
+## The browser tests are only red for a reason, and leave no server behind (2026-12-29)
+
+No migration. A fork takes over `apps/browser-tests`, the script `test:browser` in the root's
+`package.json`, the entries in `knip.json`, and the jobs `browser-shards` and `browser-tests` in `ci.yml`.
+With the game, also `useHasScript.ts` and `PreGameDialog.tsx` in `apps/web/src/components/game`.
+
+### Changed
+
+- **A check waits up to 20 seconds and a test has 90,** instead of 5 and 30. Both are only there to end what
+  hangs, and a green run is as quick as before.
+- **CI runs them on two machines,** the desk on one and the phone on the other. The check is still called
+  `browser-tests`, and stands for both. A failed half keeps what it saw as `browser-tests-1` or `-2`.
+
+### Fixed
+
+- **A run that is killed ends all that it has started,** within a few seconds: the build, the workers with
+  their browsers, and the web server. Before, the server went on until somebody noticed.
+- **On a slow computer, a test no longer holds back or refuses files that the page before it still needs,**
+  and starting a worker's server and database has a time of its own.
+- **At the game, "Log in" and the name can only be used once the page's script is there.** Before, on a slow
+  phone, a press or a name went nowhere, and nothing said so.
+- **What a test tries again has more patience each time,** and a player in the game's tests who has died
+  comes back, also on a slow page.
+- **The pictures before and after a page's script are the same with any font.** Where a button began between
+  two pixels, its edge could be on either of them.
+
+## The quickdraw-ui app is what one gets, and the standard app is one press away (2026-12-29)
+
+No migration. It's for an app that has both web apps. One that only has the standard one takes
+`apps/web/src/lib/site.ts` with its `layout.tsx` and `opengraph-image.tsx`, and nothing else changes there.
+
+### Changed
+
+- **`/`, `/chats`, `/account` and all the others are the app that quickdraw-ui draws.** "Standard app" in
+  its bar changes to the one with Next.js and Material UI, at the same address, and "quickdraw-ui app"
+  changes back. The browser remembers it with a cookie. So a link that somebody sends works in both.
+- **A page that only one app has is there for everybody:** the game, the admin's pages and `/discord` in
+  the standard app, the boards at `/board` and the library at `/lab` in ours.
+- **A new app has both web apps.** `init-fork.sh --standard-only` takes ours out, which happened without
+  any option before. `--with-experimental` still works, and says that it's no longer needed.
+- **One file says which addresses are ours** (`apps/web-experimental/src/ours.ts`). The web server's
+  settings, the code, the check of the web image and the browser tests read it. So a new page is one line
+  there, and then the compiler asks for the rest.
+- **Our files are in `public/_ui`.** The first build takes `public/experimental` away.
+- **On a phone, "GitHub" is in the menu.** The bar has the switch in its place, as a ⇄ in both apps:
+  beside a title, a small one has no room for the words.
+- **The site's name, its title and its tagline are in `lib/site.ts`,** and both apps read them there.
+
+### Added
+
+- **A cache never gives anybody the other app,** also not the browser's own after Back. Two answers at one
+  address need that: Next.js would let everything on the way keep its pages for a year, for everybody. If
+  you have a CDN that keeps pages, it has to go by what the web server says.
+- **The home page says to a search and below a link what the standard one says,** and one can put our app on
+  a home screen.
+
+### Moved
+
+- **`/experimental` and all below it leads to the same page without it,** with its question. So links to
+  boards that were sent around still open them.
+
+## A push has a time limit, and goes to the browsers' push services (2026-12-29)
+
+No migration. It matters only where the VAPID keys are set. A fork takes over
+`apps/api/src/services/push-subscription` and `packages/shared/src/contracts` (`helpers.ts`, `index.ts`
+and `push.ts`).
+
+### Changed
+
+- **A push ends after 10 seconds in total,** and counts as failed then. The user's other devices get
+  theirs regardless.
+- **`subscribePush` takes only an https address of a browser's push service:** those of Chrome, Firefox,
+  Safari and Edge. The hosts are in `PUSH_SERVICE_HOSTS` in `packages/shared/src/contracts/helpers.ts`, and
+  a fork adds one there. Another address is refused with `VALIDATION`, and `POST /api/push/resubscribe`
+  answers 400. The log names the host.
+- **A stored subscription with another host is removed at the next push** to its user, and nothing is
+  sent to it.
+
+## In the experimental app's glass look, what one can press is a real thing (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **Buttons, chats in the list and the cards on the home page have a side** in the look "Quickdraw". They
+  come toward the mouse, lean a little, and go in when somebody presses them. The first picture has their
+  sides already. On a phone they only go in below the finger, and for whoever wants less motion as well.
+  What stands in the bar, in the menu and in a chat stays flat.
+
+### Changed
+
+- **There's more room between two chats in the list,** and between the cards of the home page, in both
+  looks. So nothing moves from one to the other.
+- **The dialog with the code of a card is as high as that code,** and ends at the window. A short one had
+  empty room below.
+- **The line below "Dark Mode" says whether it's as on the device,** or kept in this browser.
+- **Each page has one main title for whoever listens to it,** also in a chat, whose name comes later than
+  the page.
+- **quickdraw-ui is at its release 2026.12.2.** Since that one, a part that a page borrows lies where the
+  first one does, so no drawing says that a second time.
+
+## A page loads no schemas any more (2026-12-27)
+
+No migration. A fork takes `packages/shared` over with its `package.json` and its `tsup.config.ts`,
+`turbo.json`, `apps/web/src/components/admin/UserServiceAccessEditor.tsx`, and with the game also
+`useParty.ts` and `partyHost.ts` in `apps/web/src/components/game`. Three tests come along:
+`packages/shared/src/zod-browser.test.ts`, `apps/web/src/__tests__/browser-contracts.test.ts` and
+`apps/browser-tests/tests/no-schemas.spec.ts`.
+
+### Changed
+
+- **`@project/shared` has a build of its own for browsers.** The contracts are all there, and a small
+  stand-in takes zod's place in them, so a page loads no schema. For the pages of the experimental app
+  that's a fifth to a quarter of all they load. The server, the MCP server, the tests and the API's
+  docs read the schemas as before, and a new contract needs nothing for all of this.
+- **A page checks a value with a plain guard.** `.parse`, `.safeParse` and whatever else asks a schema
+  throw there, so nobody goes on with an answer that isn't one. The editor of somebody's rights checks
+  the levels with `isAccessLevel`.
+- **Whoever hosts a party still checks all that the others send,** because their page is the server of
+  that game. It loads the game's schemas from `@project/shared/checked` when it begins to host, and no
+  other page does.
+
+## My account and my profile on pages of the experimental app's own (2026-12-27)
+
+No migration. Only `apps/web/src/lib/push.ts` and the two hooks that use it are for every app.
+
+### Added
+
+- **`/experimental/profile` runs on quickdraw-ui,** in both looks: my face, my name and my address,
+  live. The pencil opens a field with the whole name marked. A name that somebody else has says so right
+  there, and a new one is everywhere at once.
+- **`/experimental/account` does, too:** who I am, notifications with a test, and signing out on all
+  devices. It says why notifications can't be on, and what doesn't work.
+- **"Dark Mode" is a switch there.** Until somebody presses it, the pages are as the device says. After
+  that, all pages in this browser are by day or at night, from their first picture on. Whoever switches
+  back to what the device says goes with it again. "Quickdraw" has only a night, and says so.
+
+### Changed
+
+- **The browser's half of push is in `apps/web/src/lib/push.ts`,** without React.
+  `usePushNotifications` does what it did.
+
+## The experimental app has a library of its own (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **`/experimental/lab` shows every part and every page of the app, each in all its looks:** signed
+  out, loading, empty, failed, with a menu open. All of it stands there in both looks, on a desk or a
+  phone, by day or at night, with short words or long ones. A press on one opens it alone, and there
+  one can type and scroll. Whatever one sees has an address of its own.
+- **Nobody writes a story for that.** It comes out of the drawings, so a new state in a drawing is a
+  new look in the library, and a new page is there by itself. Any other drawing that is missing there
+  fails a test.
+
+### Changed
+
+- **What went wrong with the high scores stands in the middle,** as on all other pages.
+- **quickdraw-ui's own pages aren't in the app any more,** such as the garden and a board without a
+  server. An old address below `/experimental/lab` leads to the library.
+- **On a phone, the parts of the bar are closer together,** so "High Scores" has room beside them, too,
+  in a window 360 pixels wide.
+
+### Fixed
+
+- **"High Scores" keeps its title in one line** when the server is slow to wake up, also on a phone. The
+  hint stands below the gray rows now.
+- **The light around a face or a chosen link isn't cut off** in the glass look: in a chat, in the list
+  of its members, and in the menu.
+
+## Who's in a chat, on the experimental app's own page (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **What stands beside a chat,** in both looks: its name, its members with what they may do, inviting
+  somebody by their name, taking somebody out, and deleting the chat. Nobody sees a button for
+  something that they may not do, and that changes the moment their rights do.
+- **In a narrow window and on a phone, it slides over the chat.** From 1,180 pixels on, it stands
+  beside it.
+- **Whoever comes back to a chat has its messages at once,** with the news in them and at the same line,
+  also far up. The last five chats go on listening for that.
+- **The field of a chat has up to five lines.** Enter sends, and Shift+Enter begins a new line. Without
+  a connection nobody can type there, and what somebody has written stays.
+- **Whoever gives a chat another name can type at once.** Enter keeps it, and so does going elsewhere.
+  Escape doesn't.
+
+### Changed
+
+- **The bar goes over the whole width of a chat's page,** so there's room for the chat's name. In a
+  narrow window, the switch between the looks stands in the sidebar instead. Until the name has come,
+  its place is gray, and nothing in the bar moves after that.
+
+## The pages of the experimental app are there before their script (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **Whoever opens a page of ours reads it at once.** The build writes each one into its HTML, as its own
+  screen shows it first, and the script takes over what stands there. On a slow phone, the title is
+  there after 0.27 seconds, and before it was 2.3. That holds for every width of the window, by day
+  and at night, in both looks and in every ink. Its links work from the beginning, and what somebody
+  types or presses before the script has come isn't lost.
+
+### Changed
+
+- **Where one's name will stand there's a gray place at first,** and no "Connecting...". On a desk the
+  menu also keeps the places of one's chats, because the device remembers how many there were. So
+  nothing moves when they come.
+- **A page has the title of its own in the browser's tab from the beginning,** and a page that is read
+  without any script has its words.
+
+### Fixed
+
+- **A loud button has its color up to its edge.** One pixel around it had none.
+
+## One chat on a page of the experimental app's own (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **`/experimental/chats/[chatId]` runs on quickdraw-ui,** in both looks: one reads and writes there,
+  live. It opens at the newest message, and what one reads stays where it is, whoever writes or
+  deletes. What one sends is there at once, and what the server refuses stays with "Retry" and
+  "Dismiss", also for whoever has left the chat meanwhile and comes back. Several messages in a row by
+  the same person show the face and the name once. Who's in the chat, and what one may do there, is
+  still in the standard app.
+
+### Changed
+
+- **One sees faces and the logo,** in a chat and in the frame, with a new quickdraw-ui. Until a face
+  has come, that's the first letter of the name. The logo is the standard app's `logo.png`.
+- **The keys turn the pages of a list** on every page of ours: Space, Page Up, Page Down, Home and End.
+
+### Fixed
+
+- **A page of ours begins as soon as it's known whose session it is.** It waited for that person's own
+  row before, and said "Connecting..." for good when that didn't load.
+
+## One's chats on a page of the experimental app's own (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **`/experimental/chats` runs on quickdraw-ui,** in both looks: all of one's chats, live, the one
+  with the newest message first, and a dialog for a new one. The server is asked once for this list
+  and for the one in the sidebar.
+- **A page that's only for whoever is signed in** says so to everybody else, and leads to the sign-in
+  and back. When a session ends elsewhere, that takes the place of the page at once.
+
+### Changed
+
+- **Both menus of its frame open at their buttons,** with a new quickdraw-ui. And what is a page's
+  own is its `<main>`, so the standard app's tests of the list run against this one, too.
+
+## The home page of the experimental app (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **`/experimental` is the starter's home page, drawn by quickdraw-ui,** in both looks: what it is,
+  what one gets, with the real code behind each card, and how one begins. Its words, its code and
+  its commands come from the standard app's files, so a fork changes them once.
+- **The menu leads to the boards and to the lab,** which only this app has.
+
+### Changed
+
+- **The old page with its canvas is gone,** and so are `index.html`, `main.ts`, `home.ts` and
+  `live.ts`. All pages of the app have one HTML now (`pages.html`).
+- **The standard landing page keeps its plain parts in files without React** (`content.ts`,
+  `tokens.ts` in `components/landing`), because both apps read them.
+
+## One signs in on a page of the experimental app's own (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **`/experimental/auth/login` runs on quickdraw-ui,** in both looks: every way in that the server
+  has, the demo people where they are on, and what went wrong. Whoever signs in is back where they
+  were, and whoever is signed in already goes there at once.
+- **Whoever calls it off at a provider stays in the app that they came from.** The API sends every
+  failed sign-in to `/auth/login`, and that page leads on to the other app's when it began there.
+
+## One tries a page that one has drawn (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **"Try" at a board, and a press on a page:** it fills the window and works like an app. A press
+  follows its arrow, to another page or to a dialog, and nothing of that changes the drawing. What
+  others draw meanwhile is there at once. Escape, the small button at the edge and the back button
+  of a phone lead back to the board. Whoever may only look can try a page, too.
+- **A board reads what chats and agents write anyway,** such as `→`, curly quotes, `height 64`,
+  `delete` and `swap A and B`.
+
+### Fixed
+
+- **A look that somebody chooses while the next page is still on its way** is on that page, too.
+- **A page that is too old for the server** says so and offers to load again, when loading again
+  once by itself didn't help. It said that it was connecting, for good.
+
+## The same pages in two looks (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **A switch in the bar changes the look of all pages,** on a phone in the menu: "Bones", in the ink
+  that somebody has chosen, and "Quickdraw", dark glass with light at its edges. The page goes on
+  meanwhile, nothing in it moves, and the choice stays on the device.
+- **The first three places of High Scores are worth being looked at,** and one's own run says "You".
+- **A box at a board grows with its words while one types,** and its neighbors make room.
+
+## The first pages in the frame of the experimental app (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **High Scores runs on quickdraw-ui,** at `/experimental/scores`: with live data, on a desk and a
+  phone, by day and at night. Around it is the frame that all other pages get: the sidebar with the
+  latest chats and whoever is signed in, and the bar with the way to the other pages.
+- **One goes from page to page without loading anything.** Back and forward lead to the row where one
+  was, with what had the focus, also after loading the page again. After a deploy, the next page is
+  loaded for real.
+- **An address that nobody has says "Not Found",** and one that only the standard app has so far
+  leads there. The build reads those addresses from the standard app's folders.
+
+### Changed
+
+- **`index.html` is the home page only.** All other addresses below `/experimental` that aren't a
+  board or the lab get `pages.html` (`apps/web/next.config.mjs`).
+
+### Fixed
+
+- **A thread's pin at a box stayed gone** when one stroke had moved that box into another one and
+  deleted it, and somebody took that back.
+
+## A die turns the board (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **A small die in the lower right corner turns a board.** It has four faces: the front, from the
+  left, from the right, and as if the board lay on a table. The keys `1` to `4` are the faces, too.
+  From the side, the layers of a page come apart, so one sees what lies in what, and one can select
+  a box there or say something about it. Whoever draws or types gets to the front for that.
+
+## States, lists and one editor at a board (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **A box can look another way,** such as a list that is empty or still loads. Its states are small
+  words at its corner, and a press on one shows that state to whoever has pressed. Until then, one
+  sees the rows of a list, and no errors.
+- **Whatever one pulls at a board snaps into place,** beside its neighbors or as large as they are.
+  Thin lines say why, and the others see them, too. `Alt` lets go of all of it.
+- **One editor for whatever is selected.** On a desk it stands at the left by itself. In a narrower
+  window, `E` or "Everything about it" opens it.
+- **One chooses the ink in the menu of a board.** It stays on the device, and the list of boards has
+  it, too.
+- **One page in three looks,** in the lab at `/experimental/lab/garden`. The start page leads there.
+- **An agent knows about states.** It hears what doesn't fit in each of them, and when the rows are
+  still there in a list that it has drawn empty.
+
+### Changed
+
+- **An agent hears one sentence about a page that somebody has deleted,** also when others still
+  needed a part of it.
+- **Where many people don't fit into the corner, there's a number.** A press on it lists them.
+- **quickdraw-ui follows the pins of the threads** (`Room.follow`), so `pins.ts` is half as long.
+
+### Fixed
+
+- **An agent that wrote the whole first word of a thread began another one,** when the title was
+  only the beginning of that. So did one that wrote the address of the thread's box as its title.
+
+## A page that is opened during a deploy (2026-12-27)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Fixed
+
+- **A page that got no scripts stayed empty** until somebody loaded it again. Now it says
+  "Connecting…" until the web server answers, and then loads again by itself.
+- **A connection that hung cost 20 seconds.** It's given up after eight.
+- **While a server was built where it runs, a new page was broken until the restart,** and in that
+  browser for two more minutes. The new files lay there already, but the old server didn't know the
+  names of the new scripts, and answered with the start page. Now the experimental pages are bundled
+  after `next build` (`apps/web/package.json`), a file that isn't there is a 404 (`next.config.mjs`),
+  and a page asks for its files past the browser's cache before it loads again.
+
+## The board's second version (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **A tool for each thing that one does at a board.** They stand at the top, and on a phone
+  near the thumb. A letter chooses one, and `?` shows all keys. With "Select" nobody draws by
+  accident any more.
+- **What is about the whole board stands at the lower left:** how near one is, taking back, all
+  pages, and behind the three dots "Copy for an agent" and "Paste". What is about the selected
+  box stands in a small bar at that box.
+
+### Changed
+
+- **The title, "Share" and "Agents" stand in the upper corners,** beside whoever is there and
+  the threads. Nothing lies over anything else, also on a phone.
+- **Everything is in one ink,** off-black on off-white by day and the other way round at night.
+  A color always means that somebody is there. The list of boards, "Share" and "Agents" have
+  the same ink.
+
+### Fixed
+
+- **Somebody who had just come was invisible now and then,** until they moved. Their first
+  hand got lost when something else went out in the same moment.
+- **A page that has missed a stroke** gets the whole board once more, and goes on. It used to
+  stay behind until its connection broke.
+- **Whoever opens a thread sees all of its pins.** The panel used to lie over some of them.
+
+## Talk at a board (2026-12-26)
+
+One migration adds the tables `board_threads`, `board_words` and `board_pins`. It's only for
+an app that kept the experimental one.
+
+### Added
+
+- **People and agents talk in threads beside the drawing.** An agent hears a word at once,
+  with the boxes that it's about, also in the middle of its wait. It used to hear a remark
+  only after everybody had rested.
+- **A thread points at its boxes with numbers:** 1, 2, 3. A number stays at its box when that
+  gets another name or another page. When somebody deletes the box and takes that back, the
+  number is there again.
+- **Only one agent takes a matter:** the one that has drawn there last, or else the one that
+  has waited longest. The others can read who is on it. When that one has gone, the next word
+  goes to another one, and a word that nobody has heard waits for whoever comes.
+- **`board_say`** in the MCP server: an agent says something in a thread, and points with
+  addresses in brackets, such as `[Home.Menu] is too small`.
+
+### Changed
+
+- **`board_ask` asks in a thread,** and the next word of a person there is the answer. Before,
+  `board_point` asked with a remark in the drawing.
+- **A deploy ends no agent's wait.** It asks again until the server is back, and so does a
+  look at a board. A word that somebody writes meanwhile goes out by itself.
+- **An agent hears that it should wait again** after everything that it does, as long as a
+  person is there. A small model used to leave after its first answer.
+
+### Fixed
+
+- **The Storybook build stopped now and then** ("EEXIST: file already exists"), because the
+  public files were copied twice at once.
+
+## Find a page at a board, and copy to any agent (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **"Copy for an agent" takes a board into any chat,** and Ctrl+V draws what comes back, as
+  one step. Everybody at the board sees it at once. Ctrl+C and Ctrl+X take a page or a box
+  along, also to another board. On a phone, both are behind "More".
+- **"Pages" finds a page by its name** on a board with more than three. From afar, one can
+  read the headings of the rows, and two presses on a page go there.
+- **One watches an agent draw,** box by box. Nobody has to wait for that: any press shows all
+  of it.
+- **A button can be on, such as a tab, or disabled.** "What it is" has both, and an agent
+  reads and writes them.
+- **A board prints on one sheet,** in light colors, also at night. A window that moves to
+  another screen stays sharp.
+
+### Changed
+
+- **Arrows go around the pages in between,** and their words lie on nothing.
+- **In a row, a button is only as high as it needs,** and stands in the middle.
+
+### Fixed
+
+- **No typed letter gets lost** in a field of a page where something else comes in at the same
+  moment.
+
+## Arrows, questions, and who is there (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **An agent's question stands at its box, in a bubble,** and one answers right there. The
+  agent hears the answer in its next turn. With "Say something", people leave a remark at a
+  box as well.
+- **One sees who is at the board,** as round signs at the upper right. A press on one
+  follows them, also an agent that draws where one doesn't look.
+- **Arrows between boxes are there to see and to draw,** with what they do on them.
+- **An agent moves whole rows,** gives a heading other words, and leaves a remark at a box.
+  A desk and its phone stand closer together than two pages that have nothing to do with
+  each other.
+
+### Changed
+
+- **What was said at a box goes with it** when somebody deletes it, and comes back with it.
+  It used to turn up again at the next box that got the same name.
+
+## An agent puts its pages in rows (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **An agent says where its pages stand,** in words and never in pixels.
+  `line up "2 Chats": Your chats, One chat` puts them side by side with a heading, and
+  `write "Ask first": above Your chats` writes a sentence on the board. That goes into the
+  same `board_change` as what it draws, so six new pages can come in two rows at once.
+- **It reads how a board lies.** `board_read` names the rows with their headings.
+- **"Take that back."** `board_undo` takes back the last thing that the agent has done, all
+  of it, and once more the one before. What others have worked on since then stays, and it
+  says so.
+- **"What it is"** makes a button, a field or a database of a box, with one press.
+- **One can delete any page,** also when others show a part of it. The next page that shows
+  that part gets it, and the board says so.
+
+### Changed
+
+- **An agent may draw a page that it knows already in one call.** It was told to draw five
+  boxes at a time, and still is while somebody draws along.
+
+## Delete a board, or leave one (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **The list of boards gets shorter, too.** The dots at a board delete it, or leave it when
+  it's somebody else's. A dialog asks first, and says who loses the board as well. The row
+  goes at once, wherever else the list is open.
+- **Whoever is at a board while somebody deletes it reads that,** and nothing of the
+  drawing stays on their page.
+
+## Knock at a board (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **Whoever has the address of a board can knock.** Whoever may share the board sees who
+  it is, and lets them draw, only look, or neither. Then their page opens by itself.
+- **From outside, nobody learns whether there's a board.** The page and the server say the
+  same in both cases, and also when somebody has said no. A knock is never stored.
+
+## Share a board by name (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **"Share" at the corner of a board says who may come here,** and whether they draw or
+  only look. A press changes that, and a cross takes somebody off. One adds somebody by
+  their name, with or without its capital letters. Only the owner sees it, and whoever has
+  Admin on the board. "Copy the address" is there, too.
+- **A page opens by itself** as soon as somebody shares its board, and it closes when they
+  take that back.
+
+### Changed
+
+- **Sharing a board only adds people** (`share` and `shareByName`). Whoever is on it at
+  another level stays as they are, and `setLevel` changes that. So nobody makes an admin
+  less by typing their name.
+
+### Fixed
+
+- **Once a session has ended, nothing of a board stays on the page.** Whoever had signed
+  out everywhere still had the whole drawing on an open page, behind the words "You are
+  signed out."
+- **An agent on this machine takes its own key,** and not the newest one. That could be
+  one that its person had made for another machine.
+
+## An agent draws at a test site (2026-12-26)
+
+One migration adds the table `board_keys`. It's only for an app that kept the
+experimental one.
+
+### Added
+
+- **Somebody draws on their phone, and the agent on their computer draws along.** A phone
+  doesn't reach the computer, but both reach a test site. There, "Agents" at the corner of
+  a board makes a key. Its two lines go into `.env.local` where the agent runs, and from
+  then on its tools draw at that site.
+- **A list of the keys,** with when each was used last. "Take back" ends one at once.
+- **`BOARD_KEYS=on` switches that on,** for a test site. The API refuses to start with it
+  in production, and anywhere else it's off. On a developer's own machine nothing changes.
+
+### Fixed
+
+- **An agent notices when a board has lost something in a crash.** The board counts its
+  strokes, and after a crash others got the numbers of the lost ones. An agent that knew
+  those took the drawing for another one. Now it's told to read the board again.
+
+## Draw together (2026-12-26)
+
+No migration: the table `boards` came with "A board lives on the server", below. It's
+only for an app that kept the experimental one. Run `bun run build` once, so that the
+MCP server knows `answer`.
+
+### Added
+
+- **People and agents draw an app together, at `/experimental/board`.** The list has
+  one's own boards and those that others share, with who is on them and when they were
+  drawn on last. "New" makes one. A press opens it in the whole window, on a desk and on
+  a phone. Everybody there sees each stroke at once, and where the others are and what they
+  have in hand. Whoever may only look has nothing to draw with.
+- **A lost connection costs nothing.** What somebody draws meanwhile stays on their page
+  and goes to the server by itself. Whoever closes the page before that is asked first.
+- **An answer from the chat gets onto the board.** Somebody may answer an agent's
+  question in the chat. Then the agent brings it over with `answer` of `board_point`: the
+  question goes, and their words stand there.
+
+### Changed
+
+- **Each page of the experimental app is an HTML file with a script of its own,** and
+  what several scripts share is loaded once. A fork with pages of its own there takes
+  `scripts/build.ts` and the rewrites in `apps/web/next.config.mjs`.
+- **A page there downloads less,** because zod's messages in some fifty languages stay
+  out of it: 145 KB for the home page, compressed, where it took 157.
+
+## What goes wrong says so (2026-12-26)
+
+No migration. `chatService.inviteByName` can answer `{ error: "already_member" }`: a
+client of your own that calls it shows that too. `usePushNotifications` gives `support`
+instead of `supported`, and its `subscribe` and `unsubscribe` reject when they fail.
+
+### Fixed
+
+- **An invitation by name never changes a member.** Whoever typed the name of a moderator
+  or an admin into "Invite User" made them a reader. Now their level stays, and the field
+  says that they are in the chat already. `inviteUser` still changes levels, on purpose.
+- **What can't be loaded says so, and can be tried again:** the recent chats in the
+  sidebar, my profile, my account, and a user's rights in the admin screens. They looked
+  empty, or loaded forever.
+- **Notifications:** the line below the switch says when the browser can't show them, or
+  the server isn't set up for them. When switching them on or off fails, or the test
+  does, a toast says why. The switch shows "on" only once the server knows the device.
+- **The Discord activity** that can't sign in says so in plain words and has "Try again".
+  The technical reason is in the console.
+
+## The lab has a board to draw on (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **`/experimental/lab/board`:** one draws an app there, with the mouse or a finger. A box
+  on the empty board begins a page, and one on a page lands in it. It's quickdraw-ui's own
+  page, without a server: what somebody draws stays in their browser.
+
+## An agent takes its turn (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one. Run
+`bun run build` once, so that the MCP server has its new tools.
+
+### Added
+
+- **`board_wait`: a conversation instead of orders.** It answers as soon as somebody
+  has drawn on the board and rests for 2.5 seconds, and says who did what. So the agent
+  goes on by itself. After 50 seconds without news it says so, and after three times
+  that the agent can stop.
+- **`board_point`** shows everybody a box, or asks a short question there. The question
+  stays until somebody answers it, and each agent has one open at a time.
+- **An agent hears what it can't see:** what sticks out of its box, and which words don't
+  fit, on the pages that it has changed.
+
+### Changed
+
+- **Signing out everywhere ends an agent's call at once,** also in the middle of a wait.
+  A server root of your own calls `boards.sendAway(userId)` for that, as
+  `apps/api/src/index.ts` does.
+
+## An agent draws on boards (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one. Run
+`bun run build` once, so that the MCP server has its new tools.
+
+### Added
+
+- **`board_new`, `board_read` and `board_change`** in the MCP server: an agent such as
+  Claude Code makes a board, reads it and draws on it, with small changes in short text.
+  Everybody at the board sees that at once, because the tools call the running API.
+- **An agent has the rights of the person it works for** (`MCP_USER_ID`), and never
+  more. It can't share a board or delete one.
+- **A key that opens boards and nothing else.** The MCP server makes one by itself, and
+  it counts only on the developer's own machine. "Sign Out All Devices" takes it back.
+
+## The API starts sooner (2026-12-26)
+
+No migration. A fork takes `apps/api/src/telemetry.ts` and what `index.ts` does with
+it. A fork that calls `startTelemetry` itself awaits it now, and gives its `tracing` to
+`createServer`.
+
+### Fixed
+
+- **What traces need is loaded only when they are on.** Every start loaded it, also
+  without `OTEL_EXPORTER_OTLP_ENDPOINT`. Without it, the API listens after 494 ms on
+  one processor core, where it took 585, and after 2.0 s on a quarter of one, where it
+  took 2.4.
+
+## A board lives on the server (2026-12-26)
+
+One migration adds the table `boards`. It's only for an app that kept the
+experimental one. The page for it comes next.
+
+### Added
+
+- **`boardService` keeps drawings that people and agents change together, live.** A
+  board belongs to somebody and is shared like a document: to look, to draw, or to
+  share and delete it. Every page at a board sees each stroke and each hand at once.
+- **Nothing that was drawn gets lost** when the server restarts, when a page loses its
+  connection, or when two servers run side by side during a deploy. Only a crash costs
+  something: the last five seconds, and what was drawn until the server is back. The
+  page says so.
+
+### Changed
+
+- **A server makes its open boards itself,** with `createBoards(db)`, and closes them
+  before it closes itself, as in `apps/api/src/index.ts`. A server root of your own
+  does the same.
+- **Boards need a single API process,** as the game does. The deploy has one already
+  (`--max-instances=1`).
+- **The app, the API and the shared package name the same commit of quickdraw-ui.**
+  `ui:update` moves it in all three.
+
+## The lab shows every drawing as a page (2026-12-26)
+
+No migration. It's only for an app that kept the experimental one.
+
+### Added
+
+- **`/experimental/lab` shows each drawing of quickdraw-ui as a real page,** light
+  and dark, with its states, on a desk and on a phone. The box that the engine
+  draws so far moved to `/experimental/lab/box`.
+- **Each page of the lab leads back to the app.** There was no way out on a phone.
+- **`bun run --cwd apps/web-experimental ui:update`** takes the newest
+  quickdraw-ui. It checks the types and opens each page of the lab in a real
+  browser.
+
+### Changed
+
+- **quickdraw-ui's type `Box` is called `Shape`.** Code that draws takes the new
+  name.
+
+## The page itself scrolls (2026-12-26)
+
+No migration. A fork takes the rules for `html` and `body` in
+`apps/web/src/app/globals.css`. If its top bar isn't 64 px high,
+`scroll-padding-top` there takes the bar's height.
+
+### Fixed
+
+- **"Back" returns to the old place in a long list.** It led to the top.
+- **A new page starts with its title in view.** A list that was loaded already
+  started with its title and its buttons under the top bar, for whoever came from
+  further down on another page.
+- **A dialog doesn't push a long page to the side any more,** on a desk that shows
+  scrollbars. It moved by 5 px.
+
+### Changed
+
+- **The window scrolls now, not `body`.** Code that reads or sets
+  `document.body.scrollTop` takes `window.scrollY` and `window.scrollTo`.
+- **The icons in the top bar stand 10 px further left on a long page,** on a desk
+  that shows scrollbars: the window's own takes that room.
+
+## A version that was built before shows its own pages (2026-12-26)
+
+No migration. A fork takes the function at the end of `apps/web/next.config.mjs`,
+and `global-setup.ts` and `playwright.config.ts` in `apps/browser-tests/`.
+
+### Fixed
+
+- **An app that goes back to an earlier version shows that version.** It showed the
+  newer one, on every page that somebody had opened, when both were built in the
+  same folder and turbo brought the earlier build back from its cache. `next start`
+  keeps those pages inside its build. A server starts without them now. Vercel, the
+  Docker images and builds with `TURBO_FORCE=true` never had this.
+
+### Changed
+
+- **A page that renews itself (`revalidate`) starts over when the server
+  restarts,** as it was built. This app has none.
+- **The browser tests fail when a server starts with another one's pages,** or when
+  a new version of Next keeps them somewhere else.
+
+## A changed name shows in open chats at once (2026-12-26)
+
+No migration. A fork takes the changes in `ChatWindow.tsx` and `ChatSidebar.tsx`
+in `apps/web/src/components/chat/`.
+
+### Fixed
+
+- **An open chat shows a new name or picture at once,** beside everything its owner
+  wrote and among the members. It kept the old one until it was loaded again, so
+  one person could stand there under two names. The page had the new name all
+  along, for the pictures in the list of members, and asks for nothing more now
+  than the authors who have left the chat.
+
+## "Load older messages" keeps your place (2026-12-26)
+
+No migration. A fork takes `KeepPlace.tsx` and `MessageList.tsx` from
+`apps/web/src/components/chat/`.
+
+### Fixed
+
+- **What you read stays where it is on the screen** when older messages load. The
+  list jumped to the oldest ones, and the line you were at was gone. `KeepPlace`
+  needs no help from the browser for it, which Safari doesn't give. It also holds
+  your place when a message further up is deleted.
+- **The button keeps its height while it loads.** It got shorter with its spinner,
+  and everything below it twitched.
+
+## Every page in a real browser (2026-12-26)
+
+No migration. A fork takes `apps/browser-tests/` with the server it starts
+(`apps/api/src/__tests__/utils/browser-server.ts`), the demo's rows
+(`packages/db/src/demo.ts`), the lint rule `project/by-role-and-name` and the CI
+job `browser-tests`, then changes the tests with its pages.
+
+### Added
+
+- **`bun run test:browser`:** 41 tests use every page the way people do, on a
+  desk and on a phone, in Chromium. They sign in, write to each other, get
+  refused, lose the connection and look after the admin tables. Each worker has
+  the real server and a database in memory, so nothing else is needed.
+- **The same tests judge the experimental app.** A page it doesn't have counts as
+  "not built". Once it's in the list (`apps/browser-tests/apps.ts`), its tests
+  have to pass.
+
+### Changed
+
+- **`check:web` is gone.** Its session of the game is one of the browser tests
+  (`bun run test:browser -- -g "whole session"`), and the CI job `check-web` is
+  now `browser-tests`, in every app and not only in those with the game.
+- **`bun run --cwd apps/api playwright:install` moved** to `apps/browser-tests`,
+  and for `bench:web` to `apps/bench-web`.
+
+### Fixed
+
+- **A chat stays where somebody reads older messages, also when the newest one is
+  deleted.** It jumped to its end when the message before that one was their own.
+- **An address that no page has** no longer shows "\_not-found" in the top bar for
+  a moment. The bar is empty there.
+
+## A second web app, drawn by quickdraw-ui (2026-12-26)
+
+No migration. An app that was made from the template before needs none of this.
+
+### Added
+
+- **`apps/web-experimental`,** a second web app on the same server, session and
+  live data, without React. quickdraw-ui draws it on a canvas. So far it has one
+  page, which says who you are and how many chats you have. The flask in the
+  standard app's top bar opens the page you're on over there, and a link leads
+  back.
+- **`/experimental/lab`** shows quickdraw-ui's own demo pages.
+- **`init-fork.sh --with-experimental`** keeps the second app in a new one.
+  Without the option it goes, since it's an experiment.
+- **`QUICKDRAW_UI`** in `.env.local` makes `bun run dev` draw with a folder of
+  quickdraw-ui in place of the pinned commit.
+
+### Changed
+
+- **The web app's build makes the experimental app first,** as plain files in
+  `apps/web/public/experimental/`. `apps/web/vercel.json` runs `bun run build`
+  for that, and no longer `next build` alone.
+- **`init-fork.sh` checks the new app before it ends, also without options.** It
+  did so only with a `--without-` option, and takes about a minute longer now.
+  With `--with-experimental` alone nothing is taken out, so nothing is checked.
+
+### Fixed
+
+- **In development, a sign-in comes back to the page that asked for it.** It
+  always ended on the home page there, because React runs an effect twice in
+  development (`apps/web/src/app/auth/callback/page.tsx`).
+
+## The small faults that people ran into (2026-12-26)
+
+No migration. Two files stop changing by themselves in every checkout. A fork
+takes `experimental.agentUpgrade: false` in `apps/web/next.config.mjs`, and
+commits the `apps/web/.storybook/storybook.lock` that its own Storybook wrote.
+
+### Fixed
+
+- **On a phone** the menu closes after a choice, a tap on an admin row opens
+  its details, the pencil that renames a chat shows, and the name field on the
+  profile has room to type. With the phone held sideways, the game's dialog
+  scrolls and its chat can be closed.
+- **A guest's name that the server refuses** (an emoji, an exclamation mark) is
+  refused with a reason. The button did nothing.
+- **A chat stays where somebody reads older messages** when another one
+  arrives. A message from another day shows its day.
+- **Enter leaves a word alone that an input method still composes** (Japanese,
+  Chinese, Korean), in every text field: `isComposing` in `lib/keys.ts`. It sent
+  the half-written word.
+- **A chat that didn't load says so,** and an open one stays when the server
+  fails after a reconnect. Both read "Chat not found". A chat that isn't there
+  has no sidebar beside it.
+- **A chat that can't be created says why,** and a second Enter makes no second
+  one.
+- **A crash stays on its own page:** whoever goes to another one leaves it
+  behind (`ErrorBoundary`).
+- **Admin:** "Rows per page" works, deleting the last row of the last page leads
+  to the page before, and "Reconnecting…" shows there too.
+- **Inside Discord** the game's dialog doesn't link to "All high scores", which
+  left the activity.
+- **Every control has a name,** for screen readers and for browser tests
+  (`apps/web/src/__tests__/names.test.tsx`). Admin rows open with the keyboard.
+  In the sidebar, "Chats" is a link beside its arrow and not inside it.
+- **The right sidebar's story** in Storybook draws the sidebar. It showed an
+  error page.
+
+### Removed
+
+- **`chatService.adminCreate`,** and with it "Add New" on the chats' admin page
+  and the MCP tool of that name. A chat made there had no member, so it was in
+  nobody's list. `createChat` makes its caller the chat's Admin.
+
+## Four small faults that every app copied (2026-12-26)
+
+No migration.
+
+### Fixed
+
+- **The game's chat opens over the start dialog,** and over the one after a
+  death. It lay under them, where nobody could use it or close it.
+- **"Chats" and "High Scores" say so when their list didn't load, and offer
+  "Try again".** They showed "You don't have any chats yet." and a table
+  without rows. The new `LoadFailed` in `components/feedback/` does it for any
+  list, and `FeedbackPanel` takes a button (`onAction`) as well as a link.
+- **A chat message keeps its line breaks,** and a long address wraps inside its
+  bubble.
+- **A short phone shows the whole logo on the landing page.** The top section
+  grows with its content, with 32 px free above and below.
+
 ## A new app has a green CI, also without the game (2026-12-26)
 
 No migration. An app made with `--without-game` before this changes one line by

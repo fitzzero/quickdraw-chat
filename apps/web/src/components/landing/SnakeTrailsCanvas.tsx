@@ -6,8 +6,8 @@ import * as React from "react";
 // SnakeTrailsCanvas — the landing hero background.
 //
 // A handful of autonomous glowing snakes wander a faint dot grid, seek food
-// sparks, and drift toward the cursor: the template's multiplayer snake demo
-// as ambient art. Deliberately dependency-free Canvas 2D (no three.js) —
+// sparks, and drift toward the cursor, as ambient art.
+// Deliberately dependency-free Canvas 2D (no three.js) —
 // ~60fps for a few polylines is free, and it degrades gracefully:
 //   - prefers-reduced-motion → a single static frame
 //   - hidden tab / offscreen hero → the loop pauses

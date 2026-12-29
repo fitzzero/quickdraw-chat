@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "budgets": {
+    "a hand that two see": {
+      "statements": 0,
+      "bytes": 362,
+      "calls": []
+    },
+    "a stroke that two hear": {
+      "statements": 1,
+      "bytes": 494,
+      "calls": [
+        {
+          "call": "boardService.stroke",
+          "statements": 0,
+          "bytes": 38
+        }
+      ]
+    },
+    "a wait for nothing": {
+      "statements": 7,
+      "bytes": 398,
+      "calls": [
+        {
+          "call": "boardService.wait",
+          "statements": 6,
+          "bytes": 398
+        }
+      ]
+    },
+    "the first stroke after a rest": {
+      "statements": 2,
+      "bytes": 522,
+      "calls": [
+        {
+          "call": "boardService.stroke",
+          "statements": 1,
+          "bytes": 38
+        }
+      ]
+    }
+  }
+}

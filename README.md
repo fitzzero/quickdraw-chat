@@ -5,16 +5,22 @@
 <h1 align="center">Quickdraw</h1>
 
 <p align="center">
+<!-- ── quickdraw-template:start ── -->
   <strong>The realtime fullstack starter for <a href="https://github.com/fitzzero/quickdraw">@fitzzero/quickdraw-core</a></strong><br />
+<!-- ── quickdraw-template:end ── -->
   Typed realtime services, access policies on every row, and a full auth suite — already wired together.
 <!-- ── quickdraw-game:start ── -->
   Plus a multiplayer game foundation.
 <!-- ── quickdraw-game:end ── -->
 </p>
 
+<!-- ── quickdraw-template:start ── -->
+
 <p align="center">
   <a href="https://quickdraw.techtree.gg"><strong>▶ See it live → quickdraw.techtree.gg</strong></a>
 </p>
+
+<!-- ── quickdraw-template:end ── -->
 
 <p align="center">
   <a href="https://github.com/fitzzero/quickdraw-chat/actions/workflows/ci.yml"><img src="https://github.com/fitzzero/quickdraw-chat/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -23,6 +29,8 @@
 </p>
 
 ---
+
+<!-- ── quickdraw-template:start ── -->
 
 This repo is three things at once:
 
@@ -33,6 +41,8 @@ This repo is three things at once:
    The demo also ships a multiplayer snake game on that same API, drawn in the page.
    [Play it.](https://quickdraw.techtree.gg/game)
    <!-- ── quickdraw-game:end ── -->
+
+<!-- ── quickdraw-template:end ── -->
 
 ## Live lists in one declaration
 
@@ -62,7 +72,7 @@ collections: { byChat: { anchor: chatContract } },
 const { items, hasMore, loadMore } = qd.messageService.byChat.useCollection(chatId);
 ```
 
-The template shows both scope shapes end to end:
+Both scope shapes are in here, end to end:
 
 | Collection                | Scope                                                 | Shows off                                                                                                                                                                                                                             |
 | ------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -72,6 +82,9 @@ The template shows both scope shapes end to end:
 ## What you get
 
 - **Typed realtime services** — a contract per service in `packages/shared` (Zod schemas, methods, collections, events), implemented once with `qd.defineService` and consumed through a typed client (`qd.chatService.createChat.useMutation()`) on TanStack Query. One server answers over Socket.IO, HTTP and MCP.
+<!-- ── quickdraw-experimental:start ── -->
+- **Two web apps at the same addresses** — everybody gets the one that [quickdraw-ui](https://github.com/fitzzero/quickdraw-ui) draws, which needs no React. One press changes to the standard one, with Next.js and Material UI, and one press changes back. Both run on the same server, session and live data.
+<!-- ── quickdraw-experimental:end ── -->
 - **Live data from tracked writes** — handlers write through the tracked Prisma client, and quickdraw sends entity frames and collection deltas to whoever may see them: no emits, no invalidation by hand.
 - **Access on every row** — each method declares who may call it (`"authenticated"`, `{ entry: "Moderate" }`, a service-wide grant, ...) and each service a row policy, shown in all three shapes: an owner column (`pushService`), a JSON access list (`documentService`) and a membership table (`chatService`), plus public profiles (`everyone("Read")`). The same policy decides calls, subscriptions, collections and lists, and fails closed.
 - **Kits instead of boilerplate** — the read/write, sharing and admin kits implement documents entirely; every service gets a generic admin screen at `/admin` (grants included) for free.
@@ -84,69 +97,80 @@ The template shows both scope shapes end to end:
 <!-- ── quickdraw-game:end ── -->
 - **MCP server** — every service method served as an MCP tool over stdio (`.mcp.json` wired for Claude Code), with the same access checks as the web app.
 - **Tests that pin behavior** — the integration suites run on in-memory PGlite locally (no PostgreSQL, seconds) and real PostgreSQL in CI, with an access matrix per service, a committed snapshot of who may call each method and open each row and list, live-delta tests over real sockets, component tests against the real server, and committed query budgets for the hot paths.
-- **CI/CD included** — migration drift checks, lint/typecheck/build, sharded tests, the API reference checked against the contracts, and a parameterized deploy workflow (TruffleHog → migrate → Cloud Run → Vercel).
+- **CI/CD included** — migration drift checks, lint/typecheck/build, sharded tests, the API reference checked against the contracts, and a parameterized deploy workflow (TruffleHog → migrate → API and web app on Cloud Run) that deploys only what you switch on.
 - **Guardrails for humans & agents** — oxlint on `@fitzzero/quickdraw-lint`'s template config (untracked writes, unbounded reads, raw sockets, removed APIs, ...), oxfmt, tsgo, turbo, bun; quickdraw's agent rules and skills linked into `.claude/` beside this app's own path-scoped rules.
 
 ## Quick Start
 
+You need [Docker](https://docs.docker.com/get-started/get-docker/), [Bun](https://bun.sh)
+1.3 or newer and [Node.js](https://nodejs.org) 24 or newer. The web app runs at
+http://localhost:3000, the API at http://localhost:4000, and PostgreSQL at port 5432.
+
 ```bash
-# Start postgres (or point DATABASE_URL elsewhere via .env.local)
-docker-compose up -d
+git clone https://github.com/fitzzero/quickdraw-chat quickdraw-chat && cd quickdraw-chat
 
-# Install dependencies
+# PostgreSQL. To use one of your own, put its address into .env.local instead:
+# DATABASE_URL=postgresql://user:password@localhost:5432/quickdraw_chat
+# And make the database there in which Prisma tries each migration first:
+# psql postgresql://user:password@localhost:5432/postgres -c "CREATE DATABASE quickdraw_chat_shadow"
+docker compose up -d --wait
+
 bun install
-
-# Generate Prisma client, apply migrations, seed demo users
-bun run db:generate
-bun run db:migrate
-bun run db:seed
-
-# Start development (env loads via scripts/load-env.sh — no .env setup needed)
-bun run dev
+bun run db:migrate  # makes the tables
+bun run db:seed     # three demo users, and a chat of theirs
+bun run dev         # the first time, it takes up to a minute
 ```
 
-Open http://localhost:3000 → **Continue as demo user** → pick a seeded account
-(admin@demo.local / moderator@demo.local / user@demo.local). No OAuth
-credentials required in development.
+1. Open http://localhost:3000, and press **Sign In**, then **Continue as demo user**.
+   Pick one of the three: admin@demo.local may do everything, also at
+   http://localhost:3000/admin. No OAuth credentials are needed for that.
+2. Open **Chats**, then **Welcome 👋**, and write something.
+3. In a private window, sign in as another one of the three. What one of them
+   writes, the other one sees at once.
+
+Ctrl+C stops the app. `docker compose down` stops the database, and keeps what's in it.
 
 ## Using as Template
 
 ```bash
-# 1. Clone (or use GitHub's "Use this template" / `tel project new`)
+# 1. Clone (or use GitHub's "Use this template" / `tel project new`, and clone that)
 git clone https://github.com/fitzzero/quickdraw-chat my-new-project
 cd my-new-project
 
-# 2. One-shot initialize: renames databases, titles, deploy service name,
+# 2. Point it at a new, empty repository of your own, so that the next step
+#    puts its address where the template's is
+git remote set-url origin <your-repository>  # not after "Use this template"
+
+# 3. One-shot initialize: renames databases, titles, deploy service name,
 #    devcontainer, optional backend port and @scope — then deletes itself
 ./scripts/init-fork.sh my-new-project 4010
 # options: ./scripts/init-fork.sh <app-name> [backend-port] [--scope @myorg] [--without-game]
 # ── quickdraw-storybook:start ──
 #          [--without-storybook]
 # ── quickdraw-storybook:end ──
+# ── quickdraw-experimental:start ──
+#          [--standard-only]
+# ── quickdraw-experimental:end ──
 
-# 3. Push it to a repository of your own, and to the branch `dev` there, also
-#    if that exists: pull requests and upgrades go into it
-#    (if git refuses the second push: docs/upgrades.md)
-git remote set-url origin <your-repository>  # not after "Use this template"
+# 4. Push it there, and to the branch `dev`, also if that exists: pull requests
+#    and upgrades go into it (if git refuses the second push: docs/upgrades.md)
 git add -A && git commit -m 'chore: initialize from template'
 git push origin main && git push origin main:dev
 
-# 4. On GitHub: Settings → Actions → General → Workflow permissions, turn on
+# 5. On GitHub: Settings → Actions → General → Workflow permissions, turn on
 #    "Allow GitHub Actions to create and approve pull requests"
-
-# 5. Start developing
-docker-compose up -d
-bun run db:generate && bun run db:migrate && bun run db:seed
-bun run dev
 ```
 
-The script only rewrites app identity — framework references
+Then start it as in the Quick Start above.
+
+The script rewrites the app's identity and leaves out what is only about this
+template: its changelog, for instance. Framework references
 (`@fitzzero/quickdraw-core`, `QuickdrawProvider`, …) are untouched.
 
 **Upgrades come by themselves:** each day a workflow of quickdraw's own, from
 the `main` of its repository, looks for a new quickdraw version. It has write
 access to your repository, opens the upgrade as a pull request into `dev`, and
-merges a patch release by itself on green CI. Steps 3 and 4 are for it.
+merges a patch release by itself on green CI. Steps 4 and 5 are for it.
 [docs/upgrades.md](docs/upgrades.md) says what else comes, and how to turn it
 off.
 
@@ -171,6 +195,15 @@ stories, docs, the CI step) the same way.
 
 <!-- ── quickdraw-storybook:end ── -->
 
+<!-- ── quickdraw-experimental:start ── -->
+
+**Only one web app?** A new app starts with both: `apps/web-experimental`, which
+quickdraw-ui draws and everybody gets, and `apps/web`, the standard one, one press
+away. `--standard-only` removes the first one and its boards the same way. Later,
+`node scripts/strip-experimental.mjs` still does.
+
+<!-- ── quickdraw-experimental:end ── -->
+
 ### Set up without Conveyor compute
 
 If this repo was generated by [Conveyor](https://conveyor.rallycryapp.com)'s
@@ -184,12 +217,12 @@ git add -A && git commit -m 'chore: initialize from template' && git push
 git push origin HEAD:dev  # the pull requests go there; also if dev exists, it has the old names
 ```
 
-Turn on the GitHub setting of step 4 above, then follow the Quick Start. Your Conveyor board works against the repo
+Turn on the GitHub setting of step 5 above, then follow the Quick Start. Your Conveyor board works against the repo
 either way — the rename just fixes package/database/display names.
 
 **What's already configured:** strict linting (quickdraw-lint's template
 config plus a local custom-rule plugin), unit/integration test lanes, CI with
-migration drift checks, a parameterized deploy workflow (Cloud Run + Vercel),
+migration drift checks, a parameterized deploy workflow (Cloud Run),
 Dockerfiles, mock OAuth dev login, Claude Code rules + hooks, quickdraw's
 agent rules and skills (`@fitzzero/quickdraw-skills`) and the shared
 Conveyor workflow skills (`@rallycry/conveyor-skills`), both symlinked into
@@ -219,9 +252,13 @@ vs configured, plus a minimal shape illustration of the workflow.
 │   │       ├── services/     # One directory per service (qd.defineService)
 │   │       ├── auth/         # The auth routes kit's wiring: providers, sessions, grants
 │   │       └── __tests__/    # Integration tests, factories, budgets
+│   ├── browser-tests/    # The web apps in a real browser, page by page (Playwright)
 <!-- ── quickdraw-game:start ── -->
 │   ├── bench-web/        # The netcode bench's browser tier, and bench:play
 <!-- ── quickdraw-game:end ── -->
+<!-- ── quickdraw-experimental:start ── -->
+│   ├── web-experimental/ # The web app that everybody gets, drawn by quickdraw-ui; web sends its files
+<!-- ── quickdraw-experimental:end ── -->
 │   └── web/              # Next.js frontend (MUI, dark-tokyo theme)
 <!-- ── quickdraw-storybook:start ── -->
 │       ├── .storybook/   # Component catalog config (bun run storybook, port 6106)
@@ -241,7 +278,7 @@ vs configured, plus a minimal shape illustration of the workflow.
 ├── docs/                 # API reference (generated), what is slow (observability.md), upgrades, PWA, Conveyor guides
 ├── .claude/              # Claude Code rules + hooks; quickdraw's rules and skills (linked)
 ├── .devcontainer/conveyor/ # Conveyor agent devcontainer (codespace-ready)
-└── .github/workflows/    # ci.yml, parameterized deploy.yml, conveyor-prebake.yml
+└── .github/workflows/    # ci.yml, parameterized deploy.yml, the daily audit and upgrades
 ```
 
 ## Services
@@ -259,6 +296,14 @@ API reference, generated from the contracts and the services (who may call
 each method, the row policies, the field levels), is
 [docs/api](docs/api/README.md) (`bun run docs:generate`).
 
+<!-- ── quickdraw-experimental:start ── -->
+
+The app that quickdraw-ui draws brings one more: `boardService`, drawings that people
+and agents change together, live. A board is shared like a document. The list of
+one's boards is at `/board`, and each board has an address of its own.
+
+<!-- ── quickdraw-experimental:end ── -->
+
 ## MCP Server
 
 `apps/api/src/mcp-server.ts` serves the service methods as MCP tools over
@@ -272,6 +317,21 @@ Claude Code — build once (`bun run build`), and the server runs through
 `scripts/load-env.sh` so it sees the same database as `bun run dev`. Run it
 manually with `bun run mcp` from `apps/api`.
 
+<!-- ── quickdraw-experimental:start ── -->
+
+Eight more tools let an agent draw on the boards of the person it works for, together
+with whoever is there. With `board_new`, `board_read` and `board_change` it makes a
+board, reads it, draws on it, and puts its pages in rows. `board_undo` takes back what it
+has done last. `board_wait` answers when somebody has drawn and rests, or tells it
+something, so nobody has to tell the agent when it's its turn. `board_point` shows a box.
+People and agents talk in threads beside the drawing, with `board_say`, and `board_ask`
+asks a short question there. When somebody answers that in the chat, it brings the answer
+to the board. The tools call the running API, so `bun run dev` has to run, and everybody at
+the board sees each change at once. Or they draw at a test site: somebody makes a key
+there, at a board under "Agents", and puts its two lines into `.env.local`.
+
+<!-- ── quickdraw-experimental:end ── -->
+
 <!-- ── quickdraw-game:start ── -->
 
 | Game service        | Purpose                                          | Access                                                        |
@@ -281,7 +341,7 @@ manually with `bun run mcp` from `apps/api`.
 
 ## Game Foundation
 
-The template ships a working multiplayer game: a TypeScript client drawn
+A working multiplayer game is in here: a TypeScript client drawn
 in the page (`apps/web/src/game/`, at `/game`: the shared netcode core
 under a PixiJS renderer) playing a slither-style snake in one global world,
 with real netcode (client-side prediction + reconciliation, snapshot-buffer
@@ -302,10 +362,10 @@ DB-driven tunables editable in the admin UI, and a Discord Activity entry at
   bench's bots call them identically; only tick-rate traffic uses the
   realtime kit's channel and stream. The pre-game dialog is the showcase:
   React drives the world the client renders, through the same typed API.
-- `bun run check:web` runs two real browser pages of the client in one
-  world, through an API restart, then in a party a Node client hosts.
-- **Not building a game?** `./scripts/init-fork.sh <name> --without-game`
-removes all of it (or run `node scripts/strip-game.mjs` standalone).
+- The browser tests (`bun run test:browser`) play it in two real pages: one
+  world, through an API restart, then a party a Node client hosts.
+- **Not building a game?** `node scripts/strip-game.mjs` removes all of it. After
+that, run `bun install`, `bun run docs:generate` and `bun run format`.
 <!-- ── quickdraw-game:end ── -->
 
 ## Development
@@ -328,6 +388,11 @@ bun run storybook        # Storybook on http://localhost:6106
 bun run build-storybook  # Static build (also a CI gate)
 # ── quickdraw-storybook:end ──
 
+# ── quickdraw-experimental:start ──
+# The app that quickdraw-ui draws has its own catalog, at /lab: every part and page in
+# all its looks, made of its drawings. A new state in a drawing is one more look there
+# ── quickdraw-experimental:end ──
+
 # Linting and formatting
 bun run lint          # oxlint across all packages, with type information (quickdraw-lint's template config)
 bun run lint:fix      # Fix lint issues (review the diff: a fix is a change like any other)
@@ -341,6 +406,7 @@ bun run knip          # Unused files, exports and dependencies (knip.json)
 bun run test          # All tests (unit + integration)
 bun run test:unit     # Unit tests only (no database)
 bun run test:int      # Integration tests (PGlite locally, PostgreSQL when TEST_DATABASE_URL is set)
+bun run test:browser  # Every page in a real browser, on a desk and a phone
 bun run test:coverage # With coverage
 
 # API reference
@@ -363,6 +429,24 @@ bun run db:seed       # Seed demo users/chat/document (idempotent)
 | tsgo   | Type checking (replaces tsc)       |
 | Turbo  | Monorepo build orchestration       |
 | Vitest | Testing (unit + integration lanes) |
+
+<!-- ── quickdraw-experimental:start ── -->
+
+### Changing a page
+
+While `bun run dev` runs, a change is on the open page by itself, in both web apps. In the standard one, Next.js
+does that. In the one that quickdraw-ui draws, nothing that you had open is lost either:
+
+- **A drawing, a look or a screen** comes into the page as it is. What you have typed, opened and scrolled
+  to stays.
+- **Any other change** loads the page, and it goes on where you were. That takes about half a second.
+- **A mistake in the code** is one line at the top of the page, with the file and the line. The page stays
+  as it was until the next change that goes well.
+
+What this needs from a new screen, and the two things that don't stay:
+[`.claude/rules/web-experimental.md`](.claude/rules/web-experimental.md).
+
+<!-- ── quickdraw-experimental:end ── -->
 
 ### Adding a New Service
 
@@ -451,10 +535,13 @@ integration test renders real pages against the same server
 
 See [DEPLOYMENT.md](DEPLOYMENT.md). The short version: fill in the
 placeholders in `.github/workflows/deploy.yml` + `apps/api/env.cloudrun.yaml`
-(`CLIENT_URL`, `API_URL` and `ADMIN_EMAILS` there are the template's own),
-create the GitHub/GCP secrets it lists, and run the Deploy workflow
-(TruffleHog scan → prisma migrate → Cloud Run API → Vercel web). Prefer
-self-hosting? The Dockerfiles + `docker-compose.yml` cover that path too.
+(`CLIENT_URL`, `API_URL` and `ADMIN_EMAILS` there), create the GitHub/GCP
+secrets it lists, and set the repository variables `DEPLOY_API` and
+`DEPLOY_WEB` to `cloud-run`. Until then, a merge into `main` deploys nothing.
+From then on each one does: TruffleHog scan → prisma migrate → the API → the
+web app, both on Cloud Run. Prefer self-hosting? The Dockerfiles +
+`docker-compose.yml` cover that path too, and `pm2.config.cjs` a server of your
+own that fetches `main`.
 
 ## License
 

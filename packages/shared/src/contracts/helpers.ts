@@ -1,7 +1,7 @@
 // Schema helpers shared by the contracts' schemas.
 
 import { z } from "zod";
-import type { AccessLevel } from "../types/access.js";
+import { ACCESS_LEVELS } from "../types/access.js";
 
 /** A cuid id field with a labeled error ("Invalid chat ID"). */
 export function cuidSchema(label: string): z.ZodString {
@@ -14,7 +14,39 @@ export const byIdSchema = z.object({
   id: cuidSchema("ID"),
 });
 
-/** A Web Push endpoint URL. */
+/**
+ * The hosts of the browsers' push services: the only ones a push goes to. A
+ * name that starts with `*.` stands for every host below it. A browser whose
+ * host is missing here gets no notifications (the API logs the host it
+ * refused), so add it to this list.
+ */
+export const PUSH_SERVICE_HOSTS: readonly string[] = [
+  // Chrome, and the other browsers that use Google's push service
+  "fcm.googleapis.com",
+  // Chrome's Beta, Dev and Canary channels, and Chromium
+  "jmt17.google.com",
+  // Firefox
+  "updates.push.services.mozilla.com",
+  // Safari, and web apps on an iPhone's or iPad's home screen
+  "*.push.apple.com",
+  // Edge on Windows
+  "*.notify.windows.com",
+];
+
+/** Whether a URL is an https address, on the usual port, of one of `PUSH_SERVICE_HOSTS`. */
+export function isPushServiceUrl(endpoint: string): boolean {
+  if (!URL.canParse(endpoint)) return false;
+  const { protocol, port, hostname } = new URL(endpoint);
+  if (protocol !== "https:" || port !== "") return false;
+  return PUSH_SERVICE_HOSTS.some((host) =>
+    host.startsWith("*.") ? hostname.endsWith(host.slice(1)) : hostname === host,
+  );
+}
+
+/**
+ * A Web Push endpoint URL. `subscribePush` also asks `isPushServiceUrl`, in
+ * its handler, which logs the host it refuses.
+ */
 export const endpointSchema = z.url().max(2048);
 
 /**
@@ -47,13 +79,7 @@ export const pushSubscriptionSchema = z.object({
  */
 export const isoDateSchema = z.iso.datetime();
 
-/** The four access levels, lowest first: grants in `User.serviceAccess`, access lists. */
-export const accessLevelSchema = z.enum([
-  "Public",
-  "Read",
-  "Moderate",
-  "Admin",
-]) satisfies z.ZodType<AccessLevel>;
+export const accessLevelSchema = z.enum(ACCESS_LEVELS);
 
 /** One entry of a JSON access list (`Document.acl`): `{ userId, level }`. */
 export const aceSchema = z.object({

@@ -60,9 +60,12 @@ const DELETE_PATHS = [
   "packages/shared/src/contracts/game.ts",
   "packages/shared/src/contracts/definition.ts",
   "packages/shared/src/game",
+  "packages/shared/src/checked.ts",
   "packages/bench",
   "apps/api/src/bench",
   "apps/bench-web",
+  "apps/browser-tests/game",
+  "apps/browser-tests/tests/game.spec.ts",
   "bench-baselines",
   "bench-results",
   "docs/netcode-bench.md",
@@ -70,6 +73,15 @@ const DELETE_PATHS = [
   "docs/game-renderer.md",
   ".claude/skills/netcode-rd",
   ".claude/rules/game-patterns.md",
+  // ── quickdraw-experimental:start ──
+  "apps/web-experimental/src/pages/scores.ts",
+  "apps/web-experimental/src/pages/scores-drawing.ts",
+  "apps/web-experimental/src/pages/scores-look.ts",
+  "apps/web-experimental/src/pages/scores-screen.ts",
+  // the best runs are the only query that somebody watches
+  "apps/web-experimental/src/watched.ts",
+  "apps/web-experimental/src/watched.int.test.ts",
+  // ── quickdraw-experimental:end ──
   "docs/api/gameService.md",
   "docs/api/definitionService.md",
 ];
@@ -204,12 +216,6 @@ editJson("apps/web/src/messages/en.json", (data) => {
       "Every service gets an admin CRUD surface for free — no per-service admin pages to build.";
     data.Landing.featAdminDetail =
       "The admin kit adds list/get/create/update/delete to a service in one spread, and the generic /admin UI renders tables and editors from each service's metadata — no per-service admin pages to build. Grants are edited there too.";
-    // init-fork.sh self-deletes after it runs, so its copy has to stop
-    // describing options the reader no longer has.
-    data.Landing.featForkDesc =
-      "init-fork.sh renamed the whole identity for this project — app, database and deploy targets — then deleted itself.";
-    data.Landing.featForkDetail =
-      "One script rewrote databases, display names, deploy service names, the devcontainer, and optionally the backend port and package scope. It verified the result built before it finished.";
   }
   if (data.ProfilePage) {
     data.ProfilePage.displayNameHint = "Your display name is shown to other people in chats.";
@@ -232,25 +238,22 @@ editJson("package.json", (data) => {
   delete data.scripts?.["bench:compare"];
   delete data.scripts?.["bench:play"];
   delete data.scripts?.["bench:web"];
-  delete data.scripts?.["check:web"];
 });
 
 editJson("apps/api/package.json", (data) => {
   delete data.scripts?.["bench:netcode"];
   delete data.scripts?.["bench:server"];
-  delete data.scripts?.["check:web"];
   delete data.dependencies?.["@project/bench"];
-  // check:web drove browsers with it
-  delete data.scripts?.["playwright:install"];
-  delete data.devDependencies?.playwright;
 });
 
-// The shared package's tests are the game's (packages/shared/src/game):
-// without them its test run would find none, and fail
+editJson("apps/browser-tests/package.json", (data) => {
+  // the game's session compares with the bench's record of the world
+  delete data.devDependencies["@project/bench"];
+});
+
+// The game's contract with its schemas, for the page of whoever hosts a party
 editJson("packages/shared/package.json", (data) => {
-  delete data.scripts?.test;
-  delete data.scripts?.["test:unit"];
-  delete data.devDependencies?.vitest;
+  delete data.exports?.["./checked"];
 });
 
 // Lint allowances recorded for files DELETE_PATHS removed (a fork that adopted
@@ -342,7 +345,6 @@ const DELETED_PACKAGES = DELETE_PATHS.filter((path) => /^(apps|packages)\/[^/]+$
 const LEFTOVER_PATTERN = [
   ...DELETED_PACKAGES,
   ...DELETED_PACKAGES.map((path) => `@project/${basename(path)}`),
-  "check:web",
   "quickdraw-game",
   "gameService",
   "definitionService",

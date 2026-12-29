@@ -11,16 +11,30 @@ import { userContract } from "./user.js";
 import { definitionContract } from "./definition.js";
 import { gameContract, worldSnapshotSchema } from "./game.js";
 // ── quickdraw-game:end ──
+// ── quickdraw-experimental:start ──
+import { boardContract } from "./board.js";
+// ── quickdraw-experimental:end ──
 
 export { chatContract, documentContract, messageContract, pushContract, userContract };
 // The push subscription's payload, which the service worker's REST renewal
-// route (apps/api) checks as subscribePush does, and the four access levels,
-// which the web's grants editor checks stored grants against
-export { accessLevelSchema, pushSubscriptionSchema } from "./helpers.js";
+// route (apps/api) checks as subscribePush does
+export { isPushServiceUrl, PUSH_SERVICE_HOSTS, pushSubscriptionSchema } from "./helpers.js";
 // ── quickdraw-game:start ──
 // The schema of what a world stream item decodes to (SnapshotDecoder)
 export { definitionContract, gameContract, worldSnapshotSchema };
 // ── quickdraw-game:end ──
+// ── quickdraw-experimental:start ──
+export { boardContract };
+// What a stored board is read with, the app room of the pages at one, and an agent's name there
+export {
+  AGENT,
+  boardOfRoom,
+  boardRoom,
+  boardStartSchema,
+  KNOCK_LASTS,
+  parseBoardLevel,
+} from "./board.js";
+// ── quickdraw-experimental:end ──
 
 export const contracts = {
   chatService: chatContract,
@@ -32,4 +46,7 @@ export const contracts = {
   definitionService: definitionContract,
   gameService: gameContract,
   // ── quickdraw-game:end ──
+  // ── quickdraw-experimental:start ──
+  boardService: boardContract,
+  // ── quickdraw-experimental:end ──
 };

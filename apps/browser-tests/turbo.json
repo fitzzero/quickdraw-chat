@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // This package has no src/, which the root's tasks look at: without all of
+    // its files here, a changed test gets the result of the run before from
+    // turbo's cache. Its types come from the API's sources too, by path
+    "lint": {
+      "inputs": ["$TURBO_EXTENDS$", "$TURBO_DEFAULT$", "../api/src/**"]
+    },
+    "typecheck": {
+      "inputs": ["$TURBO_EXTENDS$", "$TURBO_DEFAULT$", "../api/src/**"]
+    }
+  }
+}

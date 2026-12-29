@@ -3,12 +3,23 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "browser": "./dist/browser/index.js",
+      "import": "./dist/index.js"
+    },
+    "./board-wire": {
+      "types": "./dist/board-wire.d.ts",
+      "browser": "./dist/browser/board-wire.js",
+      "import": "./dist/board-wire.js"
+    },
+    "./checked": {
+      "types": "./dist/checked.d.ts",
+      "import": "./dist/checked.js"
     }
   },
   "scripts": {
@@ -27,6 +38,7 @@
     "zod": "^4.2.0"
   },
   "devDependencies": {
+    "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/6c48eaea2bf9fc1f1505a08a67f12bb114d488e2.tar.gz",
     "tsup": "^8.0.0",
     "typescript": "^5.9.0",
     "vitest": "^4.0.17"

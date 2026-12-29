@@ -6,7 +6,6 @@ import helmet from "helmet";
 import { config } from "dotenv";
 import { checkEnv } from "@fitzzero/quickdraw-core/server";
 import { createAuthLimiter, createCallLimiter } from "@fitzzero/quickdraw-core/server/express";
-import { otelTracing } from "@fitzzero/quickdraw-core/server/otel";
 import { disconnectPrisma, prisma } from "@project/db";
 import { createAppAuth } from "./auth/index.js";
 import {
@@ -40,6 +39,10 @@ import {
 import { deleteExpiredParties } from "./services/game/party.js";
 import { createGameRuntime } from "./services/game/runtime.js";
 // ── quickdraw-game:end ──
+// ── quickdraw-experimental:start ──
+import { boardKeysProblem, createAgentsRouter, takesBoardKeys } from "./auth/board-keys.js";
+import { createBoards } from "./services/board/rooms.js";
+// ── quickdraw-experimental:end ──
 
 // Load environment variables (scripts/load-env.sh sets them for `bun run dev`;
 // these are the fallback for a bare `node dist/index.js`): .env.local, then
@@ -51,12 +54,12 @@ config();
 configureLogger();
 
 // Traces, only when OTEL_EXPORTER_OTLP_ENDPOINT is set (docs/observability.md)
-const telemetry = startTelemetry();
+const telemetry = await startTelemetry();
 if ("problem" in telemetry) {
   logger.error(`${telemetry.problem} — refusing to start`);
   process.exit(1);
 }
-const { tracer, stop: stopTelemetry } = telemetry;
+const { tracing, stop: stopTelemetry } = telemetry;
 
 // Outside development and test (NODE_ENV unset or "staging" included), the
 // API needs production's settings, or it refuses to boot
@@ -83,6 +86,16 @@ if (devAuthError !== null) {
   logger.error(`${devAuthError} — refusing to start`);
   process.exit(1);
 }
+
+// ── quickdraw-experimental:start ──
+// Agents come in with a key only on a developer's machine and at a test site:
+// production refuses to boot with BOARD_KEYS=on
+const boardKeysError = boardKeysProblem();
+if (boardKeysError !== null) {
+  logger.error(`${boardKeysError} — refusing to start`);
+  process.exit(1);
+}
+// ── quickdraw-experimental:end ──
 
 // Outside development and test, the grants every signed-in user starts with
 // (SERVICE_DEFAULT_ACCESS) stop at Read: refuse to boot with a higher one
@@ -134,8 +147,13 @@ const auth = createAppAuth({
   prisma,
   db,
   serviceNames,
-  onRevoke: (userId, sessionId) =>
-    server.access.disconnectUser(userId, sessionId === null ? {} : { sessionId }),
+  onRevoke: (userId, sessionId) => {
+    // ── quickdraw-experimental:start ──
+    // whoever signs out everywhere takes the keys of their agents back, too
+    if (sessionId === null) boards.sendAway(userId);
+    // ── quickdraw-experimental:end ──
+    return server.access.disconnectUser(userId, sessionId === null ? {} : { sessionId });
+  },
 });
 
 /**
@@ -197,6 +215,11 @@ configurePush();
 await ensureGlobalWorld(db);
 // ── quickdraw-game:end ──
 
+// ── quickdraw-experimental:start ──
+// The boards that somebody is at, in memory
+const boards = createBoards(db);
+// ── quickdraw-experimental:end ──
+
 // Every service on Socket.IO (protocol 5) and HTTP (POST /qd/{service}/{method}),
 // on this Express app.
 const server = qd.createServer({
@@ -221,7 +244,7 @@ const server = qd.createServer({
   // line of their own: keep it above the number of methods the app has
   callStats: { top: 200 },
   // a span per call, with its queries inside
-  ...(tracer === undefined ? {} : { tracing: otelTracing({ tracer }) }),
+  ...(tracing !== undefined && { tracing }),
   // ── quickdraw-game:start ──
   // Peer links between the sockets of an app room, and host mode over them:
   // a party's host serves its world to its players. The server forwards the
@@ -233,13 +256,26 @@ const server = qd.createServer({
 // A user the admin screens delete loses their open sockets: their sessions
 // went with them
 configureUsers({
-  disconnectUser: (userId) => server.access.disconnectUser(userId, { reason: "user deleted" }),
+  disconnectUser: (userId) => {
+    // ── quickdraw-experimental:start ──
+    boards.sendAway(userId);
+    // ── quickdraw-experimental:end ──
+    return server.access.disconnectUser(userId, { reason: "user deleted" });
+  },
 });
 
 // Service-worker resubscribe endpoint (REST: SWs have no socket) — rare,
 // authenticated traffic, so the auth limiter budget fits
 app.use("/api/push", createAuthLimiter());
 registerPushRoutes(app, auth.keys);
+
+// ── quickdraw-experimental:start ──
+// Agents draw on boards by an entrance of their own, with a key
+if (takesBoardKeys()) {
+  const { jwtSecret } = auth.keys;
+  app.use(createAgentsRouter({ dispatcher: server.dispatcher, prisma, jwtSecret }));
+}
+// ── quickdraw-experimental:end ──
 
 // After the last route: a refused body or a thrown error is one log line and
 // a plain answer, not Express's stack trace
@@ -319,6 +355,11 @@ async function shutdown(signal: string): Promise<void> {
   clearInterval(partyCleanupTimer);
   game.loop.stop();
   // ── quickdraw-game:end ──
+  // ── quickdraw-experimental:start ──
+  // Before the server, which waits for calls in flight as it closes: whoever
+  // stops this process may not wait that long
+  await boards.close();
+  // ── quickdraw-experimental:end ──
   await server.close();
   await stopTelemetry();
   await disconnectPrisma();

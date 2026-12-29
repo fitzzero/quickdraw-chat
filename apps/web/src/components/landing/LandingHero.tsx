@@ -11,18 +11,8 @@ import SportsEsportsIcon from "@mui/icons-material/SportsEsports";
 // ── quickdraw-game:end ──
 import { useTranslations } from "next-intl";
 import { GITHUB_URL } from "../../lib/site";
+import { STACK_CHIPS } from "./content";
 import { SnakeTrailsCanvas } from "./SnakeTrailsCanvas";
-
-const STACK_CHIPS = [
-  "Bun",
-  "Next.js",
-  "MUI",
-  "Socket.IO",
-  "Prisma",
-  // ── quickdraw-game:start ──
-  "PixiJS",
-  // ── quickdraw-game:end ──
-];
 
 const fadeInUp = keyframes`
   from { opacity: 0; transform: translateY(18px); }
@@ -46,8 +36,9 @@ export function LandingHero(): React.ReactElement {
       sx={{
         position: "relative",
         overflow: "hidden",
-        minHeight: 480,
-        height: "76vh",
+        // The smallest height, not the height: on a short phone the content needs more
+        minHeight: "max(480px, 76vh)",
+        py: 4,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",

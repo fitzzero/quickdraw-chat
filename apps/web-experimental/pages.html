@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <!-- The bar of a phone's browser, in the color of the page (scripts/looks.ts) -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e4e8f8" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f101b" />
+    <!-- As it is, this comes for an address that no page has. The build makes all pages of it (scripts/written.ts) -->
+    <title>Not Found</title>
+    <meta name="robots" content="noindex" />
+    <!-- The build writes in here which look somebody wears, before anything is there to see (scripts/looks.ts) -->
+    <script id="look"></script>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="stylesheet" href="/_ui/pages.css" />
+    <script type="module" src="/_ui/pages.js"></script>
+  </head>
+  <body>
+    <!-- Until the script has come, which draws the page -->
+    <div id="page"><p>Connecting…</p></div>
+  </body>
+</html>

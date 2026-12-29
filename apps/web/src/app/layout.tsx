@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { AppRoot } from "../providers/AppRoot";
-import { SITE_TAGLINE_LONG } from "../lib/site";
+import { SITE_NAME, SITE_TAGLINE_LONG, SITE_TITLE, siteUrl } from "../lib/site";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -15,27 +15,11 @@ const jetbrainsMono = JetBrains_Mono({
 
 const TAGLINE = SITE_TAGLINE_LONG;
 
-/**
- * The site's public origin, which makes the social previews' URLs (the
- * OpenGraph image) absolute: NEXT_PUBLIC_SITE_URL, else the Vercel
- * project's production domain, else this machine. A bare host (the shape
- * of Vercel's variable) is taken as https.
- */
-function siteUrl(): URL {
-  // an empty value (a Docker build argument left unset) counts as none
-  const configured = [
-    process.env.NEXT_PUBLIC_SITE_URL,
-    process.env.VERCEL_PROJECT_PRODUCTION_URL,
-  ].find((value) => value !== undefined && value !== "");
-  if (configured === undefined) return new URL("http://localhost:3000");
-  return new URL(/^https?:\/\//iu.test(configured) ? configured : `https://${configured}`);
-}
-
 export const metadata: Metadata = {
   metadataBase: siteUrl(),
-  title: "Quickdraw — Realtime Fullstack Starter",
+  title: SITE_TITLE,
   description: TAGLINE,
-  applicationName: "Quickdraw",
+  applicationName: SITE_NAME,
   manifest: "/site.webmanifest",
   appleWebApp: {
     capable: true,
@@ -43,7 +27,7 @@ export const metadata: Metadata = {
     // shifts iOS fixed-position origins by the top inset and breaks dvh in
     // standalone mode.
     statusBarStyle: "black",
-    title: "Quickdraw",
+    title: SITE_NAME,
   },
   icons: {
     icon: [
@@ -54,14 +38,14 @@ export const metadata: Metadata = {
     shortcut: "/favicon.ico",
   },
   openGraph: {
-    title: "Quickdraw",
+    title: SITE_NAME,
     description: TAGLINE,
-    siteName: "Quickdraw",
+    siteName: SITE_NAME,
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Quickdraw",
+    title: SITE_NAME,
     description: TAGLINE,
   },
 };

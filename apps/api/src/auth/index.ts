@@ -28,7 +28,7 @@ import {
 import type { PrismaClient } from "@project/db";
 import { qd, userPrincipal, type AppPrincipal } from "../quickdraw.js";
 import { logger } from "../utils/logger.js";
-import { allowedOriginsFromEnv, apiUrl, jwtSecretFromEnv } from "./config.js";
+import { allowedOriginsFromEnv, apiUrl, developmentPod, jwtSecretFromEnv } from "./config.js";
 import { devCredentials } from "./dev-credentials.js";
 import { createGrantsLoader } from "./grants.js";
 import { prismaSessions } from "./sessions.js";
@@ -113,6 +113,37 @@ function providersFor(prisma: PrismaClient): (AuthProvider | undefined)[] {
   ];
 }
 
+/**
+ * In a Conveyor pod, in development: the routes with their redirects to the
+ * API itself sent as a path, so the browser stays at the address it came by,
+ * localhost or a preview. The mock's picker and its callback are such. A path
+ * that a browser would read as another site ("//evil.example.com") isn't sent
+ * as one: that redirect stays whole.
+ *
+ * quickdraw-5.0 finding: the kit has one `publicUrl` for every request, and a
+ * pod's API answers at two addresses, one of which it can't know.
+ */
+function stayingAtTheirHost(routes: AuthRoutes, publicUrl: string): AuthRoutes {
+  if (developmentPod() === undefined) return routes;
+  const own = `${new URL(publicUrl).origin}/`;
+  const atTheirHost = (location: string): string => {
+    if (!location.startsWith(own)) return location;
+    const path = location.slice(own.length - 1);
+    // a browser reads a backslash as "/"
+    return /^\/[/\\]/u.test(path) ? location : path;
+  };
+  const handler = (...[req, res, next]: Parameters<AuthRoutes>): void => {
+    const setHeader = res.setHeader.bind(res);
+    res.setHeader = (name: string, value: string | string[]) =>
+      setHeader(
+        name,
+        name.toLowerCase() === "location" && typeof value === "string" ? atTheirHost(value) : value,
+      );
+    routes(req, res, next);
+  };
+  return Object.assign(handler, { providers: () => routes.providers() });
+}
+
 /** The app's sign-in for one database. */
 export function createAppAuth(options: AppAuthOptions): AppAuth {
   const { prisma } = options;
@@ -121,14 +152,15 @@ export function createAppAuth(options: AppAuthOptions): AppAuth {
     jwtSecret: options.jwtSecret ?? jwtSecretFromEnv(),
   };
   const allowedOrigins = options.allowedOrigins ?? allowedOriginsFromEnv();
-  const routes = createAuthRoutes({
+  const publicUrl = apiUrl();
+  const kitRoutes = createAuthRoutes({
     // GET /auth/providers lists those served now: the mock only while it is
     // mounted (enabled as the routes are made) and still enabled
     providers: providersFor(prisma),
     ...keys,
     onLogin: (profile, provider) => qd.run(() => upsertOAuthUser(options.db, profile, provider)),
     allowedOrigins,
-    publicUrl: apiUrl(),
+    publicUrl,
     successPath: "/auth/callback",
     errorPath: "/auth/login",
     onRevoke: options.onRevoke,
@@ -137,7 +169,7 @@ export function createAppAuth(options: AppAuthOptions): AppAuth {
   return {
     keys,
     allowedOrigins,
-    routes,
+    routes: stayingAtTheirHost(kitRoutes, publicUrl),
     server: {
       // sessions (a token or the cookie), and with ENABLE_DEV_CREDENTIALS a
       // socket naming a user (`auth: { userId }`): an editor's client,

@@ -45,6 +45,11 @@ export const GuestFlow: Story = {
   args: { needsGuest: true, bestLength: undefined },
 };
 
+/** The server takes no such name: the dialog says which ones it does. */
+export const NameRefused: Story = {
+  args: { ...GuestFlow.args, guestError: "Use only letters, numbers and spaces in the name." },
+};
+
 /** The run ended in another snake's body: the dialog names it. */
 export const AfterDeath: Story = {
   args: { mode: "dead", lastRunLength: 87, killedBy: { name: "Wormy", contact: "body" } },

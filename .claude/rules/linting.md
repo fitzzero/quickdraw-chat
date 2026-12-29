@@ -29,7 +29,8 @@ and `eslint-plugin-project/`), in two layers:
    <!-- ── quickdraw-game:start ── -->
    (the netcode bench drives raw sockets and prints, on purpose)
    <!-- ── quickdraw-game:end ── -->
-   and the local `project` plugin (`eslint-plugin-project/`, no rules yet).
+   and the local `project` plugin (`eslint-plugin-project/`), whose one rule,
+   `by-role-and-name`, holds for the browser tests.
    `quickdraw/require-describe` is raised from the base's warning to an
    error, so a contract member without a `describe` fails lint;
    `import/no-cycle` and `import/no-duplicates` are raised from the base's
@@ -66,9 +67,14 @@ builds the packages a package depends on before its lint (`dependsOn:
 every workspace. `knip.json` names only what knip cannot find itself from
 the packages' scripts, exports and frameworks (the root's scripts, the
 service worker, the seed). An export no other module imports is not
-exported; a barrel re-exports only what others import from it. A fork's
-carve-out (`init-fork.sh --without-...`) removes what it deletes from
-`knip.json` and the manifests.
+exported; a barrel re-exports only what others import from it.
+
+<!-- ── quickdraw-template:start ── -->
+
+A new app's carve-out (`init-fork.sh --without-...`) removes what it deletes
+from `knip.json` and the manifests.
+
+<!-- ── quickdraw-template:end ── -->
 
 ## A new rule with old violations
 

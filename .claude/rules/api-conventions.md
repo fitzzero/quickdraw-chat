@@ -52,6 +52,11 @@ dispatcher, access checks and tracked writes:
   `gameService` is not served there: every game method acts on the live
   sim and its players' sockets, and the MCP process runs no sim.
   <!-- ── quickdraw-game:end ── -->
+  <!-- ── quickdraw-experimental:start ── -->
+  `boardService` is not served there: an open board lives in the API's
+  memory, and the MCP process would write past it. Its tools for boards
+  (`board-tools.ts`) call the API instead, with a key (`auth.md`).
+  <!-- ── quickdraw-experimental:end ── -->
 
 ## Data goes through services, not REST
 
@@ -109,7 +114,7 @@ webhooks. An app REST route:
 
 `apps/api/src/utils/`: `safeImageUrl` (https avatars only),
 `validateRequest` (a REST route's body), `errorHandler` and the logger. Add a helper with
-its first caller; git history keeps the template's unused ones (a
+its first caller; the template's git history keeps its unused ones (a
 pasted-token sanitizer, a timing-safe compare, slugs). Secrets a user
 pastes go through `encrypt` from `@fitzzero/quickdraw-core/server`.
 

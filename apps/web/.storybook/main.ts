@@ -38,6 +38,8 @@ const config: StorybookConfig = {
       ...viteConfig.server,
       fs: { ...viteConfig.server?.fs, allow: [repoRoot] },
     };
+    // Storybook copies public/ itself, and when Vite does too, one stops at a folder of the other
+    viteConfig.publicDir = false;
     // Components render over quickdraw's mock client: every import of the
     // app's client module (`../lib/quickdraw`, at any depth) resolves to
     // src/stories/quickdraw.tsx, whose `qd` is createMockClient's. No socket,

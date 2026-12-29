@@ -1,0 +1,397 @@
+// What all looks have in common: how large everything is, how much room there is in it, and what each box is
+// there for. A page says that once, in one list, and knows no look. A look says in one file what these jobs look
+// like: their colors, shadows and light, and how sharp its corners are. So a new look is one new file, and
+// nothing moves when somebody takes another one.
+//
+// Whatever the looks need of quickdraw-ui's types is in here.
+import type { Address, Drawing } from "@fitzzero/quickdraw-ui/draw";
+import type { BoxLook, WholeLook } from "@fitzzero/quickdraw-ui/flesh";
+import type { Color, Letters, Look, Skin } from "@fitzzero/quickdraw-ui/skin";
+import type Frame from "../pages/frame-drawing";
+
+export type { BoxLook, Halo, Run } from "@fitzzero/quickdraw-ui/flesh";
+export type { Color } from "@fitzzero/quickdraw-ui/skin";
+
+/** What a box is there for. */
+interface Jobs<L> {
+  /** The page itself, below its bar. */
+  readonly main: L;
+  /** The bar at the top of a page. */
+  readonly bar: L;
+  /** What stands at a side of the page, from its top to its bottom. */
+  readonly side: L;
+  /** What opens over a page, and that's darker meanwhile. */
+  readonly top: L;
+  /** What opens at a button. */
+  readonly menu: L;
+  /** The only thing on its page. */
+  readonly card: L;
+  /** What stands out from the ground: one of many, or a few things that belong together. */
+  readonly surface: L;
+  /** The same for what went wrong, and for what nobody can take back. */
+  readonly danger: L;
+  /** What I have written myself. */
+  readonly mine: L;
+  /** The same as long as it's on its way. */
+  readonly going: L;
+  /** Around code. */
+  readonly code: L;
+  /** In the place of something that comes in a moment. */
+  readonly gray: L;
+  /** It only keeps room. */
+  readonly room: L;
+  /** Behind the first words of the home page. */
+  readonly light: L;
+
+  /** What one mostly presses on a page. */
+  readonly first: L;
+  /** The other way to go, beside that. */
+  readonly second: L;
+  /** Something large that one can press, such as a chat in a list. */
+  readonly thing: L;
+  /** What one can press as well. It's quiet, and shows itself under the hand. */
+  readonly can: L;
+  /** The same, with small words in it: one opens something of a list with that. */
+  readonly open: L;
+  /** A button that holds a sign, and looks like all others. */
+  readonly button: L;
+  /** A button that stays flat: in the menu, or one that nobody can use yet. */
+  readonly still: L;
+  /** It takes something away for good. */
+  readonly away: L;
+  /** My name at the lower end of the sidebar. */
+  readonly me: L;
+  /** What holds the names of all looks, and each of those. */
+  readonly looks: L;
+  readonly look: L;
+
+  /** The first letter of somebody's name until their face has come, or a word behind a name. */
+  readonly sign: L;
+  /** The same for my own face. */
+  readonly face: L;
+  /** One of a few words that stand beside each other. */
+  readonly chip: L;
+  /** What somebody has to hear right now. */
+  readonly loud: L;
+  /** One sees through it, and nothing stands in its place until it has come. */
+  readonly logo: L;
+  // ── quickdraw-game:start ──
+  /** The first three places, and me among the others. */
+  readonly gold: L;
+  readonly silver: L;
+  readonly bronze: L;
+  readonly you: L;
+  // ── quickdraw-game:end ──
+}
+/** The same for words: a look only says their color. */
+export interface Inks {
+  /** The app's name, large on its home page. */
+  readonly name: Color;
+  /**
+   * The titles of a page and of its parts: a few words of ours, in a line with more room than they need. So a look
+   * can have letters of its own for them, and nothing moves.
+   */
+  readonly headline: Color;
+  readonly title: Color;
+  /**
+   * What somebody has called something, such as a chat, or the title of a narrow card. In other letters it could take
+   * one line more, so these are the same in all looks.
+   */
+  readonly named: Color;
+  /** Words that count more, or less. */
+  readonly strong: Color;
+  readonly soft: Color;
+  /** The small ones above a title, and those that lead on. */
+  readonly over: Color;
+  /** What went wrong. Their size is `wrongWords`. */
+  readonly wrong: Color;
+  /** On what one mostly presses, and there as long as nobody can. */
+  readonly onFirst: Color;
+  readonly pale: Color;
+  /** On what I have written, and the small ones there. */
+  readonly onMine: Color;
+  readonly onMineSoft: Color;
+  /** Code, by what each word of it is. */
+  readonly plain: Color;
+  readonly comment: Color;
+  readonly string: Color;
+  readonly keyword: Color;
+  readonly number: Color;
+  readonly type: Color;
+  readonly call: Color;
+}
+/** All that a look has to say something about. */
+export type Every<L> = Jobs<L> & Readonly<Record<keyof Inks, L>>;
+/** The jobs of words, out of their colors. */
+export const inks = (all: Inks): Readonly<Record<keyof Inks, { readonly ink: Color }>> =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same names, each with its color
+  Object.fromEntries(
+    Object.entries<Color>({ ...all }).map(([job, ink]) => [job, { ink }]),
+  ) as Readonly<Record<keyof Inks, { readonly ink: Color }>>;
+
+type Size = Pick<Look, "pad" | "gap" | "line" | "wide" | "high" | "middle" | "words">;
+/** All that a page says about one of its boxes. */
+interface Box extends Size {
+  readonly job?: keyof Every<unknown>;
+  /** So round are its corners at most: a look can have sharper ones. */
+  readonly round?: number;
+  /** Its ends are half circles, unless a look has sharper corners. */
+  readonly pill?: number;
+  /** It's a circle in each look. */
+  readonly circle?: number;
+}
+/** By the addresses of boxes, and the compiler knows them. */
+export type Boxes<D = Drawing> = { readonly [address in Address<D>]?: Box };
+type Named<T> = Readonly<Record<string, T | undefined>>;
+
+/** A page with all that it says about its looks. */
+export interface PageLook {
+  readonly drawing: Drawing;
+  /**
+   * What its page on a desk is called in the frame. The one on a phone has the same name and "phone"
+   * behind it. A page without the frame has no name here.
+   */
+  readonly name: string | undefined;
+  /** Where its main part is on a desk. */
+  readonly main: string | undefined;
+  readonly boxes: Named<Box>;
+}
+/** A look puts a page on. */
+export type Puts = (page: PageLook) => Skin;
+
+export function lookOf<D extends Drawing>(
+  drawing: D,
+  name: string | undefined,
+  boxes: Boxes<D>,
+  /** Without this, it's the page's own `Main`. In some, something else stands beside it. */
+  main?: Address<D>,
+): PageLook {
+  const usual = name === undefined ? undefined : `${name}.Page.Main`;
+  return { drawing, name, boxes, main: main ?? usual };
+}
+
+/** The letters of each page, in all looks. In others, words would have another width. So only a title can have its own. */
+export const LETTERS: Letters = {
+  font: 'Inter, "SF Pro Display", "Segoe UI Variable Display", system-ui, sans-serif',
+  ...{ size: 15, weight: 400, line: 22 },
+};
+/** Words that count less. */
+export const small = { size: 13, line: 18 } as const;
+/** What went wrong stands in the middle, and nothing around it looks like a field or a button. */
+export const wrongWords = { middle: true, words: { weight: 600 }, job: "wrong" } as const;
+/** A button that is only a sign. One sees its corners under the hand. */
+export const only = { round: 12, job: "can" } as const;
+/** A title in the middle has all the room beside it, too: its letters can be wider in another look. */
+export const inTheMiddle = { middle: true } as const;
+/** The title of a page, and what asks something over it. */
+export const pageTitle = { words: { size: 28, line: 36, track: -0.6 }, job: "headline" } as const;
+export const dialog = { pad: 24, gap: 16, round: 24, job: "top" } as const;
+
+const KINDS = {
+  screen: { pad: 12, gap: 12 },
+  row: { pad: 0, gap: 12, line: 0 },
+  column: { pad: 0, gap: 0, line: 0 },
+  box: { round: 10, line: 0 },
+  title: { words: { size: 20, weight: 700, line: 28 } },
+  text: {},
+  // A face, or the letter of a name until it has come, and the logo. Neither has an edge
+  picture: { wide: 28, high: 28, round: 8, line: 0, words: { weight: 600 } },
+  button: {
+    ...{ pad: [8, 16], wide: 44, high: 44, round: 12, middle: true },
+    words: { weight: 600 },
+  },
+  link: { pad: [8, 12], high: 44, round: 12, line: 0 },
+  field: { pad: [0, 14], high: 48, round: 12, words: { size: 16 } },
+  toggle: { pad: [11, 0], high: 44, line: 1 },
+} as const satisfies Named<Box>;
+/** One of many. */
+const MANY = { pad: [6, 12], round: 12 } as const;
+/** What opens over a page stands a little away from its edge. */
+export const OVER = { pad: 12, gap: 0, line: 0, fill: 0 } as const;
+
+/**
+ * What scrolls is cut off at its edge, and so is the light around whatever stands close to that. So a
+ * list has so much room at its sides, and what is around it has as much less.
+ */
+export const LIGHT = 12;
+
+/** In a look with depth, one sees the side of whatever one can press, below its lower edge. So there's room for that. */
+export const APART = 14;
+
+const menu = { pad: 8, gap: 2, round: 18, job: "menu" } as const;
+const pill = { pad: [10, 18], pill: 21, middle: true, job: "loud" } as const;
+const entry = { middle: false, pad: [8, 12], words: { weight: 400 }, job: "can" } as const;
+/** The page where somebody is. It opens the menu with the others. */
+const place = { pad: [6, 12], gap: 8, round: 12, job: "can" } as const;
+/** It says which look is on, and opens the menu with all of them. */
+const lookButton = { pad: [0, 12], gap: 8, round: 12, job: "can" } as const;
+const placeName = { words: { weight: 600 }, job: "strong" } as const;
+const bar = { round: 20, gap: 4, job: "bar" } as const;
+const [gray, soft, logo] = [{ job: "gray" }, { job: "soft" }, { job: "logo" }] as const;
+
+const FRAME: Boxes<typeof Frame> = {
+  "Frame.Sidebar": { round: 20, pad: 0, job: "side" },
+  "Frame.Sidebar.Head": { pad: [0, 20] },
+  "Frame.Sidebar.Head.Logo": logo,
+  "Frame.Sidebar.Head.App": { words: { size: 17, weight: 600, line: 24 }, job: "title" },
+  "Frame.Sidebar.Menu": { pad: LIGHT, gap: 2 },
+  "Frame.Sidebar.Menu.Only here": { pad: [14, 0], gap: 2 },
+  "Frame.Sidebar.Menu.Chats": { gap: 2 },
+  "Frame.Sidebar.Menu.Chats.Head": { gap: 0 },
+  "Frame.Sidebar.Menu.Chats.Head.Fold": only,
+  "Frame.Sidebar.Menu.Chats.Latest": { pad: [0, 12], gap: 2 },
+  "Frame.Sidebar.Menu.Chats.Latest.Gray chat.Gray line": gray,
+  "Frame.Sidebar.Menu.Chats.Latest.Failed.Again": { job: "still" },
+  "Frame.Sidebar.Admin menu.Services": { pad: LIGHT, gap: 2 },
+  "Frame.Sidebar.Admin menu.Services.Gray service": { pad: [0, 12] },
+  "Frame.Sidebar.Admin menu.Services.Gray service.Gray word": gray,
+  // Its words begin below those of the services
+  "Frame.Sidebar.Admin menu.Below them": { pad: [0, LIGHT] },
+  "Frame.Sidebar.Looks": { pad: [0, 12] },
+  "Frame.Sidebar.Looks.Some looks": { pad: 0, gap: 0 },
+  "Frame.Sidebar.Looks.Some looks.One look": { pad: [8, 12], pill: 22, job: "look" },
+  "Frame.Sidebar.User": { pad: 12, gap: 8 },
+  "Frame.Sidebar.User.Me": { pad: [8, 12], round: 14, job: "me" },
+  "Frame.Sidebar.User.Gray me": { round: 14, ...gray },
+  "Frame.Sidebar.User.Me.Face": { circle: 18, job: "face" },
+  "Frame.Sidebar.User.Me.Called.Name": { words: { weight: 600, line: 20 } },
+  "Frame.Sidebar.User.Me.Called.Email": { words: small, ...soft },
+  "Frame.Sidebar.User.Slow": soft,
+  "Frame.Sidebar.User.Old": soft,
+  "Frame.Sidebar.User.Load again": { job: "still" },
+  "Frame.Page": { gap: 12 },
+  "Frame.Page.Header": { ...bar, pad: [0, 12] },
+  "Frame.Page.Header.Where.Here": place,
+  "Frame.Page.Header.Where.Here.Title": placeName,
+  "Frame.Page.Header.Where.This chat": { words: { size: 17, line: 24 }, job: "named" },
+  "Frame.Page.Header.Where.Gray name": gray,
+  "Frame.Page.Header.Look": lookButton,
+  "Frame.Page.Header.Look.Half": { words: { size: 20, line: 24 } },
+  "Frame.Page.Header.Look.Its name": { words: { weight: 600 } },
+  "Frame.Page.Header.Standard": { ...only, pad: [8, 12] },
+  "Frame.Page.Header.Standard.Words": { words: { weight: 600 } },
+  "Frame.Page.Header.Details": only,
+  // So close to each other that a window 320 wide has room for all of them
+  "Frame phone.Header": { ...bar, pad: [0, 8] },
+  "Frame phone.Header.Open": only,
+  "Frame phone.Header.Logo": logo,
+  "Frame phone.Header.Where.Here": { ...place, pad: [6, 8], gap: 6 },
+  "Frame phone.Header.Where.Here.Title": placeName,
+  "Frame phone.Header.Where.This chat": { words: { size: 16, line: 20 }, job: "named" },
+  "Frame phone.Header.Where.Gray name": gray,
+  "Frame phone.Header.Standard": only,
+  "Frame phone.Header.Details": only,
+  "Frame.User menu": menu,
+  "Frame.User menu.Sign Out": entry,
+  "Frame.Page menu": menu,
+  "Frame.Look menu": menu,
+  "Frame.Look menu.Each look": entry,
+  "Frame.Lost connection.Reconnecting": pill,
+  "Frame.Toast.What happened": pill,
+};
+/** What stands around the boxes of a page: the frame, and the room for that page in it. */
+const aroundOf = ({ name, main }: PageLook): Named<Box> =>
+  name === undefined || main === undefined
+    ? {}
+    : {
+        ...FRAME,
+        [`${name}.Page`]: { gap: 12 },
+        [main]: { round: 20, pad: 24, gap: 16, job: "main" },
+        [`${name} phone.Main`]: { pad: [16, 12] },
+      };
+
+/** Several lists of boxes as one, box by box. The last one counts. */
+function merged(...all: readonly Named<Box>[]): Readonly<Record<string, Box>> {
+  const one: Record<string, Box> = {};
+  for (const [name, box] of all.flatMap((boxes) => Object.entries(boxes))) {
+    one[name] = { ...one[name], ...box };
+  }
+  return one;
+}
+
+const boxesOf = (page: PageLook) => merged(aroundOf(page), page.boxes);
+
+/** So round is a corner of a look at most, and an end that is a half circle by itself. */
+interface Corners {
+  readonly round: number;
+  readonly pill: number;
+}
+const AS_THEY_ARE: Corners = { round: Infinity, pill: Infinity };
+function cornerOf({ round, pill: end, circle }: Box, most: Corners): Pick<Look, "round"> {
+  if (circle !== undefined) return { round: circle };
+  if (end !== undefined) return { round: Math.min(end, most.pill) };
+  return round === undefined ? {} : { round: Math.min(round, most.round) };
+}
+/** What a look says about each kind of box, and about each job. */
+export interface Worn<L> {
+  readonly kinds: Named<L>;
+  readonly jobs: Every<L>;
+  /** Without these, its corners are as round as the boxes say. */
+  readonly corners?: Corners;
+}
+/** All boxes of a page: as large as in each look, with what this one adds. */
+export function boxesIn<L extends Pick<Look, "words">>(
+  page: PageLook,
+  { kinds, jobs, corners = AS_THEY_ARE }: Worn<L>,
+) {
+  const sized = (box: Box): Size & Pick<Look, "round"> => {
+    const { job: _job, round: _round, pill: _pill, circle: _circle, ...size } = box;
+    return { ...size, ...cornerOf(box, corners) };
+  };
+  const dressed = (box: Box, look: L | undefined) => {
+    const size = sized(box);
+    if (look === undefined) return size;
+    return { ...size, ...look, words: { ...size.words, ...look.words } };
+  };
+  const each = (
+    boxes: Readonly<Record<string, Box>>,
+    of: (name: string, box: Box) => L | undefined,
+  ) =>
+    Object.fromEntries(
+      Object.entries(boxes).map(([name, box]) => [name, dressed(box, of(name, box))]),
+    );
+  return {
+    kinds: each(KINDS, (kind) => kinds[kind]),
+    many: sized(MANY),
+    boxes: each(boxesOf(page), (_name, { job }) => job && jobs[job]),
+  };
+}
+/** Only what a look says about them, by their addresses. */
+export const jobsIn = <L>(page: PageLook, jobs: Every<L>): Readonly<Record<string, L>> =>
+  Object.fromEntries(
+    Object.entries(boxesOf(page)).flatMap(([address, { job }]) =>
+      job === undefined ? [] : [[address, jobs[job]]],
+    ),
+  );
+
+type Touch = NonNullable<BoxLook["hover"]>;
+type Touched = Touch & Required<Pick<Touch, "fill" | "edge" | "ink">>;
+/**
+ * What stands out is a button on one page and a link on another, and each of those looks its own way below the hand. So
+ * this says all of it by itself, or something of that would show through.
+ */
+export interface StandsOut extends BoxLook {
+  readonly hover: Touched;
+  readonly press: Touched;
+}
+/** A whole look, with all that quickdraw-ui can draw: colors that run, shadows and light. */
+export interface Dress extends Worn<BoxLook> {
+  readonly jobs: Every<BoxLook> &
+    Readonly<Record<"first" | "second" | "thing" | "away", StandsOut>>;
+  readonly name: string;
+  /** What each page lies on. */
+  readonly behind: WholeLook["behind"];
+  readonly paper: Omit<WholeLook["paper"], "names" | "depths">;
+}
+/** `dress` is quickdraw-ui's, from `/flesh` or from `/solid`: a flat look doesn't bring along what makes things solid. */
+export function putsOn(
+  dress: (drawing: Drawing, look: WholeLook) => Skin,
+  { name, behind, paper, ...worn }: Dress,
+): Puts {
+  const whole = {
+    ...{ name, behind, words: LETTERS, over: OVER },
+    // No page shows the names of its boxes. And each box has only the color that the look gives to it
+    paper: { ...paper, names: paper.hint, depths: [0] },
+  };
+  return (page) => dress(page.drawing, { ...whole, ...boxesIn(page, worn) });
+}

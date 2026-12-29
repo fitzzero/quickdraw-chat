@@ -1,4 +1,5 @@
-import type { SnippetLanguage } from "./CodeBlock";
+import { GITHUB_URL } from "../../lib/site";
+import type { SnippetLanguage } from "./tokens";
 
 // ============================================================================
 // Curated code excerpts for the feature-card dialogs — real code from this
@@ -14,6 +15,12 @@ export interface FeatureSnippet {
   lines?: [number, number];
   language: SnippetLanguage;
   code: string;
+}
+
+/** Where the code of a snippet is on GitHub. */
+export function sourceUrl(snippet: FeatureSnippet): string {
+  const base = `${GITHUB_URL}/blob/main/${snippet.path}`;
+  return snippet.lines ? `${base}#L${snippet.lines[0]}-L${snippet.lines[1]}` : base;
 }
 
 export const FEATURE_SNIPPETS: Record<string, FeatureSnippet> = {
@@ -183,7 +190,7 @@ await expectBudget(() => openMyChats(member), { name: "open myChats with 30 chat
 
   featDeploy: {
     path: ".github/workflows/deploy.yml",
-    lines: [187, 220],
+    lines: [219, 258],
     language: "yaml",
     code: `- name: Deploy to Cloud Run
   uses: google-github-actions/deploy-cloudrun@v2
@@ -203,22 +210,25 @@ await expectBudget(() => openMyChats(member), { name: "open myChats with 30 chat
       --allow-unauthenticated`,
   },
 
+  // ── quickdraw-template:start ──
   featFork: {
     path: "scripts/init-fork.sh",
-    lines: [4, 17],
+    lines: [4, 14],
     language: "bash",
-    code: `# One-shot template initializer. Run once after forking/cloning:
+    code: `# One-shot template initializer. Run once in a new app, right after cloning the
+# template or after GitHub's "Use this template":
 #
 #   ./scripts/init-fork.sh <app-name> [backend-port] [--scope @yourscope] [--without-game]
 #   ./scripts/init-fork.sh acme-books 4010
 #   ./scripts/init-fork.sh acme-books --without-game   # non-game fork
 #
 # Rewrites the app identity (database names, titles, deploy service name,
-# devcontainer, MCP server name), optionally the backend port and the
-# @project/* package scope, refreshes the lockfile, formats, then deletes
-# itself. --without-game removes the entire game foundation first.
+# devcontainer, MCP server name, its repository), optionally the backend port
+# and the @project/* package scope, leaves out what is only the template's own,
+# refreshes the lockfile, formats, then deletes itself.
 # Framework references (quickdraw-core, QuickdrawProvider, ...) are untouched.`,
   },
+  // ── quickdraw-template:end ──
 
   featGuardrails: {
     path: ".oxlintrc.json",

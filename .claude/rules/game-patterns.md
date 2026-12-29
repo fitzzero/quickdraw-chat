@@ -17,6 +17,8 @@ paths:
   - "apps/web/src/__tests__/game-transport.int.test.tsx"
   - "apps/web/src/hooks/useNewItems.ts"
   - "apps/bench-web/**/*"
+  - "apps/browser-tests/game/**/*"
+  - "apps/browser-tests/tests/game.spec.ts"
   - "packages/shared/src/game/**/*"
   - "packages/shared/src/contracts/game.ts"
   - "packages/shared/src/contracts/definition.ts"
@@ -32,8 +34,8 @@ paths:
 # Game Patterns
 
 The game foundation (gameService + the web's game client) extends the service
-architecture with quickdraw 5.0's realtime kit. Everything here can be carved
-out of a fork with `./scripts/init-fork.sh <name> --without-game`.
+architecture with quickdraw 5.0's realtime kit. `node scripts/strip-game.mjs`
+takes everything here out of an app that has no use for it.
 
 ## Methods, the channel, the stream and the events
 
@@ -194,7 +196,7 @@ place of them: one member is served by the server or by a host, never both.
   (`apps/web/src/components/game/partyHost.ts`) while the server names its
   socket the room's host (`qd:host`). Players reach the host over peer
   links: WebRTC where it connects, the server's relay otherwise (always,
-  from a Node client: the bench's host, `check:web`'s). Over the relay the
+  from a Node client: the bench's host, the browser tests'). Over the relay the
   server passes that traffic on without reading it; over WebRTC it never
   sees it.
 - **The methods**: `hostParty` (the calling socket joins the room and
@@ -223,6 +225,9 @@ place of them: one member is served by the server or by a host, never both.
   replaces the world's events in a party. A host spawns a snake only on
   the server's `partyPlayer`: a host-served channel rides the link's
   `fast`, which may lose a one-off command.
+- **What the host checks**: all that the other players' pages send, with the
+  contract's schemas, as the server does. Other pages have none, so the page
+  gets them before there is a party (`@project/shared/checked`, in `useParty`).
 - **What the server trusts**: nothing the host reports. No party score is
   stored; the party's leaderboard lives in the host's sim. The server says
   who plays (`partyPlayer`; `partyPlayerLeft` from its `onRoomLeave`, when
@@ -332,10 +337,10 @@ place of them: one member is served by the server or by a host, never both.
 - `bun run --filter @project/api test`: the game over real protocol 5
   sockets (`game.int.test.ts`, its frames matched with `streamFrames` and
   `eventFrames`).
-- `bun run check:web`: two real browser pages of the game client in one
-  world (Playwright, headless Chromium), through an API restart, then in a
-  party a Node client hosts, over the relay
-  (`apps/api/src/bench/web-session.ts`; the page's probe, `?probe=1`,
+- `bun run test:browser -- -g "whole session"`: two real browser pages of the
+  game client in one world (Playwright, headless Chromium), through an API
+  restart, then in a party a Node client hosts, over the relay
+  (`apps/browser-tests/game/session.ts`; the page's probe, `?probe=1`,
   records what each client sees).
 - `bun run --filter @project/api test` covers the party's server half
   (`party.int.test.ts`): the host frame, joins by code, who may link to the

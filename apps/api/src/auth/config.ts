@@ -218,12 +218,29 @@ export function trustProxyFromEnv():
 /** Any localhost port, under NODE_ENV development or test. */
 const LOCALHOST_ORIGIN = /^http:\/\/localhost:\d+$/;
 
+/** The id of the Conveyor pod this runs in, under NODE_ENV development or test, else `undefined`. */
+export function developmentPod(): string | undefined {
+  const pod = process.env.CONVEYOR_WORKSPACE_ID;
+  return isDevelopmentEnv() && pod !== undefined && /^[a-z0-9]{20,}$/.test(pod) ? pod : undefined;
+}
+
+/**
+ * This pod's own previews: Conveyor opens a port of the pod at
+ * `https://<port>-<CONVEYOR_WORKSPACE_ID><suffix>`. Only this pod's id counts,
+ * so no other card's page gets in.
+ */
+function previewOrigins(): RegExp[] {
+  const pod = developmentPod();
+  return pod === undefined ? [] : [new RegExp(`^https://\\d+-${pod}[-.][a-z0-9.-]+$`)];
+}
+
 /**
  * The web app's origins, one list for CORS, the sign-in return and the pages
  * that may open a socket with the session cookie: CLIENT_URL first (where a
  * sign-in without `returnTo` lands), then EXTRA_ALLOWED_ORIGINS, and
- * localhost under NODE_ENV development or test only (a deploy with NODE_ENV
- * unset or "staging" admits no page on the visitor's own machine). No GitHub
+ * localhost and this pod's own previews under NODE_ENV development or test
+ * only (a deploy with NODE_ENV unset or "staging" admits no page on the
+ * visitor's own machine). No GitHub
  * Codespace but the ones named: anyone can open a Codespace, so a pattern
  * admitting them all would be a sign-in redirect and a cookie origin for
  * every GitHub user. A Codespace's own web app is CLIENT_URL
@@ -234,6 +251,7 @@ export function allowedOriginsFromEnv(): AllowedOrigin[] {
     new URL(clientUrl()).origin,
     ...extraAllowedOrigins().map((origin) => new URL(origin).origin),
     ...(isDevelopmentEnv() ? [LOCALHOST_ORIGIN] : []),
+    ...previewOrigins(),
   ];
 }
 

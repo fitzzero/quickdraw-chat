@@ -46,6 +46,9 @@ interface Fixture {
   readonly world: string;
   readonly definition: string;
   // ── quickdraw-game:end ──
+  // ── quickdraw-experimental:start ──
+  readonly board: string;
+  // ── quickdraw-experimental:end ──
 }
 
 /** A service-wide grant of `level` on every service the API serves. */
@@ -120,6 +123,36 @@ async function seed(): Promise<Fixture> {
     }),
   ]);
   // ── quickdraw-game:end ──
+  // ── quickdraw-experimental:start ──
+  const board = await testPrisma.board.create({
+    data: {
+      title: "Owner's board",
+      ownerId: owner.id,
+      n: 1,
+      drawing: "Home: screen\n",
+      acl: [
+        { userId: moderator.id, level: "Moderate" },
+        { userId: member.id, level: "Read" },
+      ],
+    },
+    select: { id: true },
+  });
+  // for `answer`: a question of each agent called "a", in a thread called like its person
+  await Promise.all(
+    [owner, admin].map(({ id }) => {
+      const page = `agent:${id}:a`;
+      const word = { userId: id, name: "Somebody's agent", isAgent: true, page };
+      const question = { id, ...word, says: "This one?", asks: true, createdAt: new Date() };
+      return testPrisma.boardThread.create({
+        data: {
+          ...{ id, boardId: board.id, title: "This one?", agent: page },
+          ...{ userId: id, name: "Somebody's agent", isAgent: true },
+          words: { create: question },
+        },
+      });
+    }),
+  );
+  // ── quickdraw-experimental:end ──
   return {
     owner: owner.id,
     moderator: moderator.id,
@@ -135,6 +168,9 @@ async function seed(): Promise<Fixture> {
     world: world.id,
     definition: definition.id,
     // ── quickdraw-game:end ──
+    // ── quickdraw-experimental:start ──
+    board: board.id,
+    // ── quickdraw-experimental:end ──
   };
 }
 
@@ -154,6 +190,10 @@ describe("the access snapshot", () => {
         // method with kinds: ["user"] refuses whatever the person's grants
         agent: agent(seeded.owner),
         agentAdmin: agent(seeded.admin),
+        // ── quickdraw-experimental:start ──
+        // an agent of the owner's with a key for boards, which opens nothing else
+        boardAgent: { userId: seeded.owner, kind: "board-agent" as const, serviceAccess: {} },
+        // ── quickdraw-experimental:end ──
       }),
       reset: seed,
       rows: (seeded) => ({
@@ -169,6 +209,10 @@ describe("the access snapshot", () => {
         gameService: seeded.world,
         definitionService: seeded.definition,
         // ── quickdraw-game:end ──
+        // ── quickdraw-experimental:start ──
+        // scripts/strip-experimental.mjs drops the boards' cells from the file
+        boardService: seeded.board,
+        // ── quickdraw-experimental:end ──
       }),
       // a real user to invite, remove or share with, and a row to create:
       // made inputs name no user and hold no data, so a cell access lets
@@ -177,20 +221,36 @@ describe("the access snapshot", () => {
         const given: Readonly<Record<string, unknown>> = {
           "chatService.inviteUser": { id: ref.row, userId: seeded.stranger, level: "Read" },
           "chatService.removeUser": { id: ref.row, userId: seeded.member },
-          "chatService.adminCreate": { data: { title: "Created" } },
           "documentService.share": { id: ref.row, userId: seeded.stranger, level: "Read" },
           "documentService.setLevel": { id: ref.row, userId: seeded.member, level: "Moderate" },
           "documentService.unshare": { id: ref.row, userId: seeded.member },
+          // only an address of a browser's push service is taken
+          "pushService.subscribePush": {
+            endpoint: "https://fcm.googleapis.com/fcm/send/snapshot",
+            keys: { p256dh: "key", auth: "secret" },
+          },
           "userService.adminCreate": { data: { email: "created@test.com", name: "Created" } },
           // ── quickdraw-game:start ──
           "definitionService.adminCreate": {
             data: { type: "items", key: "pear", data: { points: 2 } },
           },
           // ── quickdraw-game:end ──
+          // ── quickdraw-experimental:start ──
+          "boardService.share": { id: ref.row, userId: seeded.stranger, level: "Read" },
+          "boardService.shareByName": { id: ref.row, name: "Stranger", level: "Read" },
+          "boardService.setLevel": { id: ref.row, userId: seeded.member, level: "Moderate" },
+          "boardService.unshare": { id: ref.row, userId: seeded.member },
+          "boardService.turnAway": { id: ref.row, userId: seeded.stranger },
+          "boardService.point": { id: ref.row, agent: "a", box: "Home" },
+          "boardService.ask": { id: ref.row, agent: "b", box: "Home", question: "This one?" },
+          "boardService.answer": { id: ref.row, agent: "a", answer: "Yes" },
+          "boardService.changeThread": { id: ref.row, thread: seeded.owner, title: "That one?" },
+          // ── quickdraw-experimental:end ──
         };
         return given[`${ref.service}.${ref.method}`];
       },
     });
     expect(report.inconclusive).toEqual([]);
-  }, 60_000);
+    // Every call as everybody takes half a minute by itself, and more beside all the other suites
+  }, 180_000);
 });

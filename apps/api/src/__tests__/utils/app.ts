@@ -25,6 +25,9 @@ import { configureUsers } from "../../services/user/index.js";
 // ── quickdraw-game:start ──
 import { createGameRuntime } from "../../services/game/runtime.js";
 // ── quickdraw-game:end ──
+// ── quickdraw-experimental:start ──
+import { createBoards } from "../../services/board/rooms.js";
+// ── quickdraw-experimental:end ──
 
 export type ApiTestApp = TestApp<typeof services>;
 export type ApiConnection = TestConnection<typeof services>;
@@ -51,6 +54,10 @@ export interface StartOptions {
   readonly push?: PushServiceOptions;
   /** An Express app with the test's own routes, served by the test server. */
   readonly app?: Express;
+  // ── quickdraw-experimental:start ──
+  /** When boards are stored, and how long one stays open (default: as in production). */
+  readonly boards?: Parameters<typeof createBoards>[1];
+  // ── quickdraw-experimental:end ──
 }
 
 /** Starts the API's services on a test server; close it with `app.close()`. */
@@ -75,6 +82,15 @@ export async function startTestApp(options: StartOptions = {}): Promise<ApiTestA
   // sets); the loop is never started (tests drive loop.tickOnce())
   createGameRuntime(testDb, { simSeed: 42, tunables: { npcCount: 0 } });
   // ── quickdraw-game:end ──
+  // ── quickdraw-experimental:start ──
+  // Boards of its own, as every server has, and they stop as in index.ts
+  const boards = createBoards(testDb, options.boards);
+  const server = { ...app };
+  app.close = async () => {
+    await boards.close();
+    await server.close();
+  };
+  // ── quickdraw-experimental:end ──
   return app;
 }
 

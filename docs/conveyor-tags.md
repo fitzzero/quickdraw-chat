@@ -34,7 +34,7 @@ tables below.
 | `security`             | What the template protects, and the fork checklist.                                                                                 | `.claude/rules/security.md`             | —                      |
 | `linting`              | oxlint config, the custom rule plugin, and formatting.                                                                              | `.claude/rules/linting.md`              | —                      |
 | `pwa-push`             | Installable web app and web push notifications.                                                                                     | `docs/pwa.md`                           | —                      |
-| `deployment`           | Cloud Run and Vercel deploys, plus CI.                                                                                              | `DEPLOYMENT.md`                         | —                      |
+| `deployment`           | Deploys to Cloud Run or a server of your own, plus CI.                                                                              | `DEPLOYMENT.md`                         | —                      |
 | `conveyor-setup`       | Connecting a fork to Conveyor end to end.                                                                                           | `docs/conveyor-setup.md`                | —                      |
 
 <!-- ── quickdraw-game:start ── -->
@@ -42,8 +42,8 @@ tables below.
 ### Game tags
 
 The game foundation is optional, so its tags live in their own table.
-`init-fork.sh --without-game` strips this section along with the files it
-points at.
+`scripts/strip-game.mjs` strips this section along with the files it points
+at.
 
 | Tag             | Description                                                                                                                                  | overviewPath                     | Parent                         |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ------------------------------ |
@@ -63,7 +63,7 @@ points at.
 ### Storybook tag
 
 The Storybook catalog is optional, so its tag lives in its own table.
-`init-fork.sh --without-storybook` strips this section along with the files it
+`scripts/strip-storybook.mjs` strips this section along with the files it
 points at; delete the tag in the Conveyor project too.
 
 | Tag         | Description                                                                                               | overviewPath        | Parent            |
@@ -110,7 +110,7 @@ points at; delete the tag in the Conveyor project too.
 4. **Every path is checked against the repo.** A path that does not exist, or
 whose type does not match what is on disk, rejects the whole call.
 <!-- ── quickdraw-game:start ── -->
-5. **Carving out the game** (`init-fork.sh --without-game`) strips the `game`,
+5. **Carving out the game** (`scripts/strip-game.mjs`) strips the `game`,
 `definition` and `netcode-bench` rows from this file, because it deletes the
 files they point at. Delete those three tags in the Conveyor project too.
 <!-- ── quickdraw-game:end ── -->

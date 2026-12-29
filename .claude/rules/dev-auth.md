@@ -50,11 +50,10 @@ routes there. Keep every layer when touching auth.
 
 ## A hosted development instance
 
-A deploy outside production on public addresses (the template's dev deploy,
-behind a tunnel; `DEPLOYMENT.md`, "Hosted dev instance") keeps the mock on
-and needs, besides `CLIENT_URL`:
+A deploy outside production on public addresses (`DEPLOYMENT.md`, "Hosted
+dev instance") keeps the mock on and needs, besides `CLIENT_URL`:
 
-- `NODE_ENV=development` (the template's `pm2.config.cjs` defaults to it):
+- `NODE_ENV=development` (`pm2.config.cjs` defaults to it):
   under any other `NODE_ENV` the API refuses to boot with the mock's flag.
 - `API_URL`, its public URL. With `CLIENT_URL` or an `EXTRA_ALLOWED_ORIGINS`
   entry off localhost and no `API_URL`, the API refuses to boot in every

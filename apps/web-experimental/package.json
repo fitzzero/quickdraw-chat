@@ -1,0 +1,32 @@
+{
+  "name": "@project/web-experimental",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./ours": "./src/ours.ts"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.ts",
+    "bundle": "node scripts/build.ts",
+    "served": "node scripts/served.ts",
+    "ui:update": "node scripts/update-ui.ts",
+    "lint": "oxlint --type-aware -c ../../.oxlintrc.json .",
+    "lint:fix": "oxlint --type-aware --fix -c ../../.oxlintrc.json .",
+    "typecheck": "tsgo --noEmit",
+    "test": "vitest run -c vitest.int.config.ts",
+    "test:int": "vitest run -c vitest.int.config.ts"
+  },
+  "dependencies": {
+    "@fitzzero/quickdraw-core": "^5.3.0",
+    "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/6c48eaea2bf9fc1f1505a08a67f12bb114d488e2.tar.gz",
+    "@project/shared": "workspace:*",
+    "socket.io-client": "^4.8.0"
+  },
+  "devDependencies": {
+    "@project/db": "workspace:*",
+    "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
+    "vitest": "^4.0.17"
+  }
+}

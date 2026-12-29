@@ -46,7 +46,7 @@ export interface GameShellOptions {
   telemetry?: BenchTelemetry;
   /** Bench mode: respawn this many ms after the local snake's death (no dialog). */
   autoRespawnMs?: number;
-  /** check:web's probe (`?probe=1`): records what the client sees, steers the local snake. */
+  /** The browser tests' probe (`?probe=1`): records what the client sees, steers the local snake. */
   probe?: GameProbe;
   onState: (state: GameLoadState) => void;
   /** The renderer's stats, the frame rate and the newest tick, every half second (the debug overlay). */

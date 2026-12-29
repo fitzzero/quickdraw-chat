@@ -5,8 +5,8 @@
 # this script rather than pasting shell into the settings field, so what the
 # image bakes is versioned, reviewable, and changes with the repo.
 #
-# Context: Conveyor generates the bake (this repo's is
-# .github/workflows/conveyor-prebake.yml). On its own base image (a slim Node
+# Context: Conveyor generates the bake
+# (.github/workflows/conveyor-prebake.yml). On its own base image (a slim Node
 # image with bun and the agent toolchain) it copies the repo to
 # /workspaces/repo, runs this script there beside a PostgreSQL sidecar, and
 # commits the image claudespace pods boot on. The script also covers a base

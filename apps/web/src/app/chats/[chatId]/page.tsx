@@ -8,21 +8,27 @@ import { useTranslations } from "next-intl";
 import { ChatWindow, ChatSidebar } from "../../../components/chat";
 import { usePageTitle, useRightSidebar } from "../../../providers";
 import { qd } from "../../../lib/quickdraw";
-import { FeedbackPanel, NotFound } from "../../../components/feedback";
+import { reloadPage } from "../../../lib/reload";
+import { FeedbackPanel, LoadFailed, NotFound } from "../../../components/feedback";
 
 export default function ChatPage(): React.ReactElement {
   const params = useParams<{ chatId: string }>();
   const chatId = params.chatId;
   const t = useTranslations("ChatWindow");
 
-  // The chat, live: renamed by anyone, it updates; deleted, it is removed
+  // The chat, live: renamed by anyone, it updates; deleted, it is removed. One
+  // on screen stays there when a later read fails (after a reconnect, say)
   const { data: chat, error, isRemoved } = qd.chatService.useEntity(chatId);
+  const isMissing = isRemoved || (error !== null && chat === undefined);
 
   // Set page title from chat data
   usePageTitle(chat?.title ?? null);
 
-  // Set right sidebar content
-  const sidebarContent = React.useMemo(() => <ChatSidebar chatId={chatId} />, [chatId]);
+  // Set right sidebar content: none beside a chat that isn't there
+  const sidebarContent = React.useMemo(
+    () => (isMissing ? null : <ChatSidebar chatId={chatId} />),
+    [chatId, isMissing],
+  );
   useRightSidebar(sidebarContent);
 
   // FORBIDDEN is the server's answer for a chat the user is no member of,
@@ -41,8 +47,11 @@ export default function ChatPage(): React.ReactElement {
       />
     );
   }
-  if (error !== null || isRemoved) {
+  if (isRemoved) {
     return <NotFound message={t("notFound")} backHref="/chats" backLabel={t("backToChats")} />;
+  }
+  if (isMissing) {
+    return <LoadFailed title={t("loadFailed")} error={error} onRetry={reloadPage} />;
   }
 
   // Loading state handled by ChatWindow

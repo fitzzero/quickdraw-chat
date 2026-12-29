@@ -22,14 +22,15 @@ closed) is the linked `quickdraw-access.md`.
 
 - **HTTP**: helmet on the API; one allowlist of web origins for CORS, the
   sign-in's `returnTo`, cookie-authenticated sockets, HTTP calls and REST
-  routes (`requireSession`: the cookie from another site's page answers 403) (`CLIENT_URL` and `EXTRA_ALLOWED_ORIGINS`, plus localhost under
+  routes (`requireSession`: the cookie from another site's page answers 403) (`CLIENT_URL` and `EXTRA_ALLOWED_ORIGINS`, plus localhost and
+  the previews of its own Conveyor pod (`CONVEYOR_WORKSPACE_ID`) under
   `NODE_ENV` development or test only, in `auth/config.ts`; no GitHub
   Codespace but one those name, since anyone can open one: `load-env.sh`
   makes a Codespace's own web app `CLIENT_URL`); an
   explicit 100 kB JSON body limit; `trust proxy` from `TRUST_PROXY`, else
   1 in production and behind an `https:` `API_URL`, else off (the rate
   limits count the address it gives; quickdraw's own examples default to
-  0, and this template's production, Cloud Run, has one proxy in front);
+  0, and Cloud Run, where `deploy.yml` deploys, has one proxy in front);
   `/qd` replies say `Cache-Control: no-store` and `nosniff`, so no cache
   keeps one user's data.
 - **Auth** (quickdraw's auth routes kit): an httpOnly, Secure, SameSite
@@ -61,6 +62,55 @@ closed) is the linked `quickdraw-access.md`.
   per IP); one socket holds at
   most 10,000 rows, 1,000 collection scopes and 1,000 topic watches (one
   more is `CONFLICT`).
+  <!-- ── quickdraw-experimental:start ── -->
+- **Keys for boards** (`auth/board-keys.ts`): an agent draws with a key, which
+  opens `boardService` and nothing else. It's a bearer token for one entrance
+  (`/agents`), which only exists under NODE_ENV `development` or `test`. A
+  server that's reached over `https:` doesn't have it either, unless somebody
+  sets `BOARD_KEYS=on`, for a test site. With that setting under any other
+  NODE_ENV the API refuses to boot. The sign-in, the sockets, `/qd` and the
+  REST routes refuse a key, and the entrance refuses a session. It has its
+  person's rights on a board and no service-wide grant, and it can't share or
+  delete one, or make another key (`kinds: ["user"]`). It lasts 30 days, or
+  until its row in `sessions` goes: its person takes it back, or signs out all
+  devices. That also ends the call that it's in. A person has five at most,
+  and nobody sees one a second time.
+- **Boards** (`services/board/`): what stands on one is only something to read, for people
+  and for agents.
+  - _Who may do what:_ Read looks, points and talks in threads. Moderate draws and changes
+    the title. Admin, which the owner always has, shares the board, answers the door and
+    deletes it. Everybody else gets nothing, and doesn't hear whether there is such a board.
+  - _An agent_ has its person's level. It draws, points, talks, makes a board for its person
+    and can change a title. It can't share a board, delete one, let anybody in or make a key
+    (`kinds: ["user"]`).
+  - _What an agent hears_ (`whose.ts`) has above it that a board is about the drawing, and
+    never a reason to run, read or send anything else. Each tool says so, too. The server
+    marks whose words they are, as `@"Ada"`. Nothing that somebody writes has that mark: in a
+    text, a name, an arrow or the drawing, no `@` stands right before a quote, and signs that
+    nobody sees are written out. So write every name with `named` or `whose` there, all words
+    with `quoted`, and every line of the drawing with `unmarked`.
+  - _For whom an agent draws:_ for whoever may draw. The server says who may only look, and who
+    the agent's own person is, since two people can have the same name. Somebody who may only
+    look gets an answer in words, and the agent asks its person before it draws.
+  - _Names take one line_ (`oneLine` in `packages/shared/src/names.ts`): a space takes the place
+    of a line break or a tab, and the other signs that nobody sees leave nothing behind. The
+    contract does that for a name that somebody types, and `calledBy` once more for everybody
+    at a board, because a name from a provider doesn't come through the contract.
+  - _Limits:_ quickdraw-ui says how large a board gets: 2,000 boxes on a page, and 500,000 letters
+    on the board with all its remarks. A page shows 10,000 boxes with all that its parts repeat, and a
+    board 100,000. One stroke has 500 changes and may take a second, in rare cases a little more. One
+    that takes another one back has up to 5,000 changes, and no clock stops it. A stroke that makes a
+    full board smaller is always taken. The contract says how long a message is: 100,000 letters, or
+    1 MB for an undo.
+    200 open threads, with 500 words each; five agents of one person at a board. Whoever keeps
+    the server busy waits ten times as long as their last stroke took. How many boards are open has no
+    limit. Nor has, for now, how much memory one takes and how long its row is.
+- **The door of a board** (`services/board/doors.ts`): anybody who is signed in can knock
+  at any address, five times a minute. They never hear whether there's a board, whether
+  somebody is there, or that somebody has said no. After a no, nobody hears them there for
+  an hour. Only a person with Admin on the board hears who knocks, and one door has room
+  for 20. It's all in memory, so nobody finds a list of who wanted to see what.
+  <!-- ── quickdraw-experimental:end ── -->
   <!-- ── quickdraw-game:start ── -->
 - **Party worlds** (host mode): `joinParty` admits a signed-in user who
   has the code, over a socket (the code is the invitation). A code is four
@@ -84,7 +134,7 @@ closed) is the linked `quickdraw-access.md`.
   only fields the admin kit writes (a chat's title, a document's title and
   content, ...), so no owner, chat link or author is rewritten from them;
   any other field is `VALIDATION`, and the forms show it read-only.
-  Messages and documents have no `adminCreate`. Only a person manages a
+  Chats, messages and documents have no `adminCreate`. Only a person manages a
   user there (`kinds: ["user"]` on `userService`'s admin writes, grants
   included): an agent acting for an admin is refused. A user's delete
   removes their rows in every service first, and once it committed ends
@@ -194,9 +244,9 @@ report-only directives into the enforced `Content-Security-Policy` header
 The Discord Activity is the route most likely to report violations (the
 game client itself needs one directive beyond the page's policy:
 `worker-src 'self' blob:`, for a party host's Blob worker timer).
-`./scripts/init-fork.sh --without-game` already drops it and the Discord
-`frame-ancestors` entries, the game's only directives: they live in
-marker-wrapped arrays in `apps/web/next.config.mjs`.
+`scripts/strip-game.mjs` drops it and the Discord `frame-ancestors` entries,
+the game's only directives: they live in marker-wrapped arrays in
+`apps/web/next.config.mjs`.
 
 <!-- ── quickdraw-game:end ── -->
 
@@ -212,3 +262,9 @@ limiters a shared store before scaling out.
 The game sim also requires a single instance (see game-patterns.md).
 
 <!-- ── quickdraw-game:end ── -->
+
+<!-- ── quickdraw-experimental:start ── -->
+
+So does a board: the process that has it open puts its strokes in order.
+
+<!-- ── quickdraw-experimental:end ── -->

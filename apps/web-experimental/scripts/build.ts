@@ -1,0 +1,89 @@
+// Makes the app that quickdraw-ui draws: plain files in a folder of the standard app's `public`, whose web server
+// sends them (src/ours.ts). While one develops, dev.ts makes each of them when somebody asks for it.
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { build } from "esbuild";
+import { FILES } from "../src/ours.ts";
+import {
+  COPIED,
+  DOCUMENTS,
+  type DocumentName,
+  EACH_DOCUMENT,
+  OPTIONS,
+  api,
+  checkReact,
+  defined,
+  documentOf,
+  filesOf,
+  oneLanguage,
+  setting,
+  whichUi,
+} from "./parts.ts";
+import { withLook } from "./looks.ts";
+import { type Outputs, pageHtml, pagesIn, sheetsOf } from "./written.ts";
+
+const out = `../web/public${FILES}`;
+if (whichUi().linked) {
+  throw new Error(
+    "A build takes the pinned quickdraw-ui, but it's linked here: `bun install` first.",
+  );
+}
+
+/** Which build of the web server these files belong to. Whoever runs this script before the first one has none. */
+function serversBuild(): string {
+  const file = `../web/${setting("NEXT_DIST_DIR") ?? ".next"}/BUILD_ID`;
+  return existsSync(file) ? `${readFileSync(file, "utf8")}.` : "";
+}
+/**
+ * A page asks for its script and style as they are now: `app.js?v=<build>.<time>`. The
+ * files keep their names, and a CDN may let a browser hold on to one for minutes
+ * after a deploy, whatever its header says. The web server lets a browser keep those of
+ * its own build for a year (its next.config.mjs), and the time makes another address of
+ * whatever is bundled once more for the same one. What several scripts share is in
+ * `chunks`, where a file with something else in it has another name.
+ */
+const version = `v=${serversBuild()}${String(Date.now())}`;
+const built = Date.now().toString(36);
+const define = defined(false, built);
+
+rmSync(out, { recursive: true, force: true });
+// Whoever has built this before has its files there, too, and nothing asks for them any more
+rmSync("../web/public/experimental", { recursive: true, force: true });
+const { metafile } = await build({
+  ...OPTIONS,
+  ...{ entryPoints: EACH_DOCUMENT.flatMap(filesOf), outdir: out, chunkNames: "chunks/[hash]" },
+  ...{ minify: true, define, plugins: [oneLanguage] },
+});
+checkReact(metafile);
+for (const [to, from] of COPIED) copyFileSync(from, `${out}/${to}`);
+
+const addressOf = (path: string): string => path.replace(out, FILES);
+const outputs: Outputs = Object.fromEntries(
+  Object.entries(metafile.outputs).map(([path, { imports, ...output }]) => [
+    addressOf(path),
+    { ...output, imports: imports.map((one) => ({ ...one, path: addressOf(one.path) })) },
+  ]),
+);
+const write = (file: string, text: string): void => {
+  writeFileSync(`${out}/${file}`, text);
+};
+const html = (name: DocumentName): string =>
+  documentOf(name, (file) => `${FILES}/${file}?${version}`);
+const pages = await pagesIn(define);
+const documents = {
+  ...{ board: html("board"), lab: html("lab") },
+  pages: withLook(html("pages"), pages.INK_GROUNDS),
+  boards: withLook(html("boards"), pages.INK_GROUNDS),
+} satisfies Record<keyof typeof DOCUMENTS, string>;
+for (const [name, text] of Object.entries(documents)) write(`${name}.html`, text);
+const made = {
+  ...{ html: documents.pages, css: readFileSync(`${out}/pages.css`, "utf8") },
+  ...{ outputs, version, built },
+};
+mkdirSync(`${out}/first`);
+for (const page of await Promise.all(pages.EACH_PAGE.map(pages.written))) {
+  write(`${page.file}.html`, pageHtml(page, made));
+  for (const [file, rules] of sheetsOf(page)) write(file, rules);
+}
+console.log(`The quickdraw-ui app: made for the API at ${api}  quickdraw-ui: ${whichUi().name}`);
+// The pages have run in here, and one of them would still wait for its server
+process.exit();

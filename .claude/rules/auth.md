@@ -76,6 +76,10 @@ server root (the API, the tests) signs in the same way:
   `SERVICE_DEFAULT_ACCESS` level above `Read` refuses to boot outside
   development and test) and `trustProxyFromEnv`
   (`TRUST_PROXY`, else 1 in production or for an `https:` `API_URL`).
+- **A Conveyor pod's previews** (development and test only): the allowed
+  origins include this pod's own (`previewOrigins`), and the routes send a
+  redirect to the API itself as a path (`stayingAtTheirHost` in `index.ts`),
+  so the demo sign-in stays at the preview's address.
 
 ## The one credential
 
@@ -97,6 +101,30 @@ uses one (the iframe drops third-party cookies). The answer is `no-store`, and
 each request to Discord ends after 10 seconds (the sign-in then answers 401).
 
 <!-- ── quickdraw-game:end ── -->
+
+<!-- ── quickdraw-experimental:start ── -->
+
+## Keys for boards
+
+An agent draws on boards with a key (`auth/board-keys.ts`), and that's no
+sign-in. `POST /agents/boardService/{method}` is a second `createHttpRouter` on the
+server's dispatcher, whose `authenticate` knows keys and nothing else. Never wrap
+`socketAuth` for something like this: core knows its function, and only that one
+gets the session cookie on `/qd`.
+
+A key is `board_` and a JWT over a row in `sessions` with the provider `board-key`,
+signed with a secret made from `JWT_SECRET`. What it may do is in `security.md`. There
+are two ways to get one:
+
+- **On the developer's machine the MCP server makes it** (`boardKeyFor`). It takes the
+  last one again, because every session of an agent starts such a server.
+- **At a test site a person makes it** (`boardService.makeKey`), and puts it into
+  `.env.local` on the machine of their agent, with the address that belongs to it
+  (`BOARD_KEY` and `BOARD_URL`). From then on the tools of the MCP server there call
+  that site. Its name and its last use are in `board_keys`, a table of its own, because
+  nobody could sign in with a `sessions` that lacks a column.
+
+<!-- ── quickdraw-experimental:end ── -->
 
 ## REST routes
 

@@ -2,18 +2,13 @@
  * Traces, for whoever wants them: each call as a span with its database
  * queries inside, sent over OTLP to any OpenTelemetry backend. Off until
  * OTEL_EXPORTER_OTLP_ENDPOINT is set. How to read them: docs/observability.md.
+ *
+ * What it needs is loaded only then. It takes a tenth of a second, and where
+ * the API sleeps until somebody comes, that person waits for its start. So at
+ * the top of this file those packages give nothing but their types.
  */
-import type { Tracer } from "@opentelemetry/api";
-import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
-import { resourceFromAttributes } from "@opentelemetry/resources";
-import {
-  BatchSpanProcessor,
-  NodeTracerProvider,
-  ParentBasedSampler,
-  TraceIdRatioBasedSampler,
-  type SpanExporter,
-} from "@opentelemetry/sdk-trace-node";
-import { PrismaInstrumentation } from "@prisma/instrumentation";
+import type { ServerTracing } from "@fitzzero/quickdraw-core/server";
+import type { SpanExporter } from "@opentelemetry/sdk-trace-node";
 import { isDevelopmentEnv } from "./auth/config.js";
 import { errorMeta, logger } from "./utils/logger.js";
 
@@ -21,8 +16,8 @@ import { errorMeta, logger } from "./utils/logger.js";
 const STOP_TIMEOUT_MS = 3_000;
 
 interface Telemetry {
-  /** For `createServer({ tracing: otelTracing({ tracer }) })`; undefined when traces are off. */
-  readonly tracer: Tracer | undefined;
+  /** For `createServer({ tracing })`: a span per call. Undefined when traces are off. */
+  readonly tracing: ServerTracing | undefined;
   /** Sends the spans still in memory, for 3 seconds at most. Never rejects. */
   readonly stop: () => Promise<void>;
 }
@@ -63,9 +58,9 @@ function warnOnce(exporter: SpanExporter): SpanExporter {
  * boot. Whether the endpoint answers is no part of that. Reads the environment
  * when called, since index.ts loads its .env files after its imports.
  */
-export function startTelemetry(): Telemetry | { readonly problem: string } {
+export async function startTelemetry(): Promise<Telemetry | { readonly problem: string }> {
   const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT?.trim() ?? "";
-  if (endpoint === "") return { tracer: undefined, stop: () => Promise.resolve() };
+  if (endpoint === "") return { tracing: undefined, stop: () => Promise.resolve() };
   // The exporter reads the variable itself, and would send a URL it cannot
   // parse to localhost
   if (!/^https?:\/\//i.test(endpoint) || !URL.canParse(endpoint)) {
@@ -74,6 +69,19 @@ export function startTelemetry(): Telemetry | { readonly problem: string } {
   const ratio = sampleRatio();
   if (typeof ratio !== "number") return ratio;
 
+  const [
+    { BatchSpanProcessor, NodeTracerProvider, ParentBasedSampler, TraceIdRatioBasedSampler },
+    { OTLPTraceExporter },
+    { resourceFromAttributes },
+    { PrismaInstrumentation },
+    { otelTracing },
+  ] = await Promise.all([
+    import("@opentelemetry/sdk-trace-node"),
+    import("@opentelemetry/exporter-trace-otlp-proto"),
+    import("@opentelemetry/resources"),
+    import("@prisma/instrumentation"),
+    import("@fitzzero/quickdraw-core/server/otel"),
+  ]);
   const provider = new NodeTracerProvider({
     resource: resourceFromAttributes({
       "service.name": process.env.OTEL_SERVICE_NAME ?? "quickdraw-chat-api",
@@ -89,7 +97,7 @@ export function startTelemetry(): Telemetry | { readonly problem: string } {
   logger.info(`Tracing is on: ${String(ratio * 100)}% of traces are sent`);
 
   return {
-    tracer: provider.getTracer("quickdraw"),
+    tracing: otelTracing({ tracer: provider.getTracer("quickdraw") }),
     stop: async () => {
       const timeout = new Promise<void>((resolve) => {
         setTimeout(resolve, STOP_TIMEOUT_MS).unref();

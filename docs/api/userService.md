@@ -22,13 +22,14 @@ The other services its declarations name: its row policy, `writes`, `affects`, `
 
 | Service           | Declared by                            |
 | ----------------- | -------------------------------------- |
+| `boardService`    | `writes`: its `board` model            |
 | `chatService`     | `writes`: its `chat` model             |
 | `documentService` | `writes`: its `document` model         |
 | `gameService`     | `writes`: its `gameWorld` model        |
 | `messageService`  | `writes`: its `message` model          |
 | `pushService`     | `writes`: its `pushSubscription` model |
 
-It also `writes` models no service's rows live in: `chatMember`, `gameScore`.
+It also `writes` models no service's rows live in: `chatMember`, `gameScore`, `boardThread`, `boardWord`.
 
 ## Entity
 

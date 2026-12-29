@@ -7,7 +7,7 @@ Tier-1 harness (`bun run bench:netcode`) with the browser tier's own block
 the main thread's work per frame). See `docs/netcode-bench.md`.
 
 ```bash
-# prerequisites: bun run dev (web on :3000), bun run --cwd apps/api playwright:install
+# prerequisites: bun run dev (web on :3000), bun run --cwd apps/bench-web playwright:install
 bun run bench:web                                        # the default list on both GPU backends
 bun run bench:web -- --scenario render-stress-8p --gpu webgl --window-position 2000,0
 bun run bench:web -- --all --label desk
@@ -45,7 +45,7 @@ ground-truth record.
 ## `bench:play`: a deployed instance
 
 ```bash
-bun run bench:play -- --url https://quickdraw-dev.techtree.gg/game --seconds 60
+bun run bench:play -- --url https://dev.example.com/game --seconds 60
 ```
 
 `probe-live.ts` opens the page in a headed Chromium, signs in as a guest
@@ -63,4 +63,4 @@ in `bench-results/play/`. Flags: `--url`, `--seconds`, `--name`, `--gpu`,
 
 The page's telemetry carries no food and no frame-clock nudges, so a
 browser card has no `foodMismatchAtEnd` and no `inputQueue.nudgesPerMin`
-for its clients: those are Tier 1's (`check:web` checks the page's food).
+for its clients: those are Tier 1's (the browser tests check the page's food).

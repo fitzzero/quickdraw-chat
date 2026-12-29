@@ -12,6 +12,16 @@
       "entry": ["public/sw.js"],
       "project": ["src/**/*.{ts,tsx,mdx}", ".storybook/**/*.{ts,tsx}"]
     },
+    "apps/web-experimental": {
+      "entry": [
+        "src/board/*-page.ts",
+        "src/dev/changes.ts",
+        "src/lab/*-page.ts",
+        "src/pages/*-page.ts",
+        "src/pages/written.ts"
+      ],
+      "project": ["src/**/*.ts", "scripts/**/*.ts"]
+    },
     "apps/bench-web": {
       "project": ["src/**/*.ts"]
     },
@@ -25,6 +35,17 @@
     },
     "packages/bench": {
       "project": ["src/**/*.ts"]
+    },
+    "apps/browser-tests": {
+      "entry": [
+        "run.ts",
+        "ends-with-its-run.ts",
+        "playwright.config.ts",
+        "global-setup.ts",
+        "reporter.ts",
+        "tests/*.spec.ts"
+      ],
+      "project": ["**/*.ts"]
     }
   }
 }

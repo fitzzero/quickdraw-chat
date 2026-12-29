@@ -53,6 +53,9 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   The user's game scores go too, and the parties they host end; a game
   world's chat stays as it is, and nobody becomes its Admin.
   <!-- ── quickdraw-game:end ── -->
+  <!-- ── quickdraw-experimental:start ── -->
+  Their boards go too, and what they have said at others.
+  <!-- ── quickdraw-experimental:end ── -->
   The `users_count_out_of_chats` trigger stays as the database's own net
   for a user row deleted some other way: it counts out the memberships the
   cascade removes, and after the service's delete finds none. A seed or
@@ -73,7 +76,8 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   a fingerprint of the migrations and rebuilds when they change.
 - Seeding: `packages/db/src/seed.ts` (`bun run db:seed`) creates the demo
   users the mock sign-in picker shows, a welcome chat and a document; keep
-  it idempotent.
+  it idempotent. The rows are `seedDemo` in `demo.ts`, which every browser test
+  starts from too.
 - Test helpers: `packages/db/src/testing.ts` (`@project/db/testing`):
   `testPrisma` (untracked, for seeding), `testDb` (tracked, for
   `createTestApp`), `resetDatabase()` and `seedTestUsers()`.
@@ -82,3 +86,7 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   <!-- ── quickdraw-game:start ── -->
   The game adds `GameWorld`, `GameScore` and `Definition`.
   <!-- ── quickdraw-game:end ── -->
+  <!-- ── quickdraw-experimental:start ── -->
+  The quickdraw-ui app adds `Board`, `BoardThread`, `BoardWord`, `BoardPin` and
+  `BoardKey`.
+  <!-- ── quickdraw-experimental:end ── -->

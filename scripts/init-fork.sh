@@ -1,20 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# One-shot template initializer. Run once after forking/cloning quickdraw-chat:
+# One-shot template initializer. Run once in a new app, right after cloning the
+# template or after GitHub's "Use this template":
 #
-#   ./scripts/init-fork.sh <app-name> [backend-port] [--scope @yourscope] [--without-game] [--without-storybook]
+#   ./scripts/init-fork.sh <app-name> [backend-port] [--scope @yourscope] [--without-game] [--without-storybook] [--standard-only]
 #   ./scripts/init-fork.sh acme-books 4010
 #   ./scripts/init-fork.sh acme-books --without-game   # non-game fork
 #
 # Rewrites the app identity (database names, titles, deploy service name,
-# devcontainer, MCP server name), optionally the backend port and the
-# @project/* package scope, refreshes the lockfile, formats, then deletes
-# itself. --without-game removes the entire game foundation first (the game client,
+# devcontainer, MCP server name, the repository that `origin` names), optionally
+# the backend port and the @project/* package scope, leaves out what is only the
+# template's own, refreshes the lockfile, formats, then deletes itself.
+# --without-game removes the entire game foundation first (the game client,
 # GameService, DefinitionService, Discord Activity — see scripts/strip-game.mjs).
 # --without-storybook removes the component catalog (see
-# scripts/strip-storybook.mjs). Framework references (quickdraw-core,
-# QuickdrawProvider, ...) are untouched.
+# scripts/strip-storybook.mjs). A new app has two web apps at the same addresses:
+# the one that quickdraw-ui draws (apps/web-experimental), which everybody gets,
+# and the standard one, one press away. --standard-only removes the first one, and
+# its boards: see scripts/strip-experimental.mjs. Framework references
+# (quickdraw-core, QuickdrawProvider, ...) are untouched.
+#
+# scripts/try-fork.sh makes new apps with it and checks them, in CI too.
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -27,10 +34,11 @@ else
 fi
 
 usage() {
-  sed -n '4,12p' "$0"
+  sed -n '4,/^$/p' "$0"
   exit 1
 }
 
+ARGUMENTS="$*"
 NAME="${1:-}"
 [ -z "$NAME" ] && usage
 shift
@@ -39,6 +47,7 @@ PORT=""
 SCOPE=""
 WITHOUT_GAME=""
 WITHOUT_STORYBOOK=""
+STANDARD_ONLY=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --scope)
@@ -51,6 +60,14 @@ while [ $# -gt 0 ]; do
       ;;
     --without-storybook)
       WITHOUT_STORYBOOK="1"
+      shift
+      ;;
+    --standard-only)
+      STANDARD_ONLY="1"
+      shift
+      ;;
+    --with-experimental)
+      echo "note: --with-experimental is no longer needed. A new app has both web apps."
       shift
       ;;
     *)
@@ -71,24 +88,82 @@ fi
 
 DB_NAME="${NAME//-/_}"
 # kebab-case -> Title Case ("acme-books" -> "Acme Books") — portable (no GNU \u)
-DISPLAY="$(echo "$NAME" | awk -F- '{ for (i = 1; i <= NF; i++) $i = toupper(substr($i, 1, 1)) substr($i, 2) } 1' OFS=" ")"
+display() {
+  echo "$1" | awk -F- '{ for (i = 1; i <= NF; i++) $i = toupper(substr($i, 1, 1)) substr($i, 2) } 1' OFS=" "
+}
+DISPLAY="$(display "$NAME")"
+
+# The template's name and its repository, from the two files that say them
+TEMPLATE="$(node -p 'require("./package.json").name')"
+TEMPLATE_URL="$(sed -n 's|^git remote add template \(https://github\.com/.*\)\.git$|\1|p' docs/template-chassis.md)"
+TEMPLATE_REPO="${TEMPLATE_URL#https://github.com/}"
+
+# The new app's own repository, if git knows it already: a clone of the
+# template itself still names the template's. No password in it is kept.
+ORIGIN="$(git remote get-url origin 2>/dev/null || true)"
+REPO="$(echo "$ORIGIN" | sed -nE 's#^(https://|ssh://)?([^@/]*@)?github\.com[:/]([^/]+/[^/]+)/?$#\3#p')"
+REPO="${REPO%.git}"
+HAS_REPO="1"
+if [ -z "$REPO" ] || [ "$REPO" = "$TEMPLATE_REPO" ]; then
+  HAS_REPO=""
+  REPO="your-name/$NAME"
+fi
 
 echo "App name:     $NAME"
 echo "Display name: $DISPLAY"
 echo "Database:     $DB_NAME (+ ${DB_NAME}_test, ${DB_NAME}_shadow)"
+if [ -n "$HAS_REPO" ]; then
+  echo "Repository:   $REPO"
+else
+  echo "Repository:   not known yet ('origin' names none of your own on GitHub)"
+fi
 [ -n "$PORT" ] && echo "Backend port: 4000 -> $PORT"
 [ -n "$SCOPE" ] && echo "Pkg scope:    @project -> @$SCOPE"
 [ -n "$WITHOUT_GAME" ] && echo "Game:         removing (the game client, GameService, definitions, Discord Activity)"
 [ -n "$WITHOUT_STORYBOOK" ] && echo "Storybook:    removing (config, stories, docs, CI step)"
+if [ -n "$STANDARD_ONLY" ]; then
+  echo "Web apps:     the standard one (removing the one that quickdraw-ui draws, and its boards)"
+else
+  echo "Web apps:     the one that quickdraw-ui draws, and the standard one, one press away"
+fi
 echo ""
 
-# ── 0. Optional carve-outs (game first: its wholesale folder deletions
+# ── 0. What is only the template's own ───────────────────────────────
+# What tries new apps, and the paragraphs and lines between these markers.
+rm -f scripts/try-fork.sh scripts/left-behind.mjs .github/workflows/new-app.yml
+{ git grep -l "── quickdraw-template:start ──" -- ':!scripts/init-fork.sh' || true; } | while read -r f; do
+  awk '/── quickdraw-template:start ──/ { skip = 1 }
+    !skip { print }
+    /── quickdraw-template:end ──/ { skip = 0 }' "$f" >"$f.tmp"
+  cat "$f.tmp" >"$f" # keeps the file's mode
+  rm "$f.tmp"
+done
+# Conveyor wrote these for the template's repository, and writes them anew for
+# one that is connected to it. So they stay if they name another one already.
+for f in .github/workflows/conveyor-prebake.yml .devcontainer/conveyor/docker-compose.yml; do
+  if [ -f "$f" ] && grep -q "$TEMPLATE_REPO" "$f"; then rm "$f"; fi
+done
+# Its home page says how to make an app of it. This one is made already.
+node -e '
+  const fs = require("node:fs");
+  const [file, name] = process.argv.slice(1);
+  const words = JSON.parse(fs.readFileSync(file, "utf8"));
+  for (const key of ["featForkTitle", "featForkDesc", "featForkDetail", "quickStartForkHint"]) {
+    delete words.Landing[key];
+  }
+  fs.writeFileSync(file, `${JSON.stringify(words, null, 2)}\n`);
+' apps/web/src/messages/en.json
+
+# ── 0b. Optional carve-outs (game first: its wholesale folder deletions
 # also remove those folders' co-located stories) ──────────────────────
 if [ -n "$WITHOUT_GAME" ]; then
   node scripts/strip-game.mjs
 fi
 if [ -n "$WITHOUT_STORYBOOK" ]; then
   node scripts/strip-storybook.mjs
+fi
+if [ -n "$STANDARD_ONLY" ]; then
+  node scripts/strip-experimental.mjs
 fi
 
 # Tracked text files only — never touch node_modules/.git or binaries
@@ -103,10 +178,15 @@ FILES=$(git ls-files | grep -vE '^packages/db/prisma/migrations/|^docs/template-
 FILES=$(echo "$FILES" | while read -r f; do if [ -f "$f" ] && [ ! -L "$f" ]; then echo "$f"; fi; done)
 
 # ── 1. App identity ──────────────────────────────────────────────────
+# The app's own repository can have the template's name in it, as a fork on
+# GitHub does: its address is out of the way until the names are changed
 echo "$FILES" | xargs "${SED_I[@]}" \
-  -e "s/quickdraw_chat/${DB_NAME}/g" \
-  -e "s/quickdraw-chat/${NAME}/g" \
-  -e "s/Quickdraw Chat/${DISPLAY}/g"
+  -e "s|${TEMPLATE_REPO}|@@REPOSITORY@@|g" \
+  -e "s|${REPO}|@@REPOSITORY@@|g" \
+  -e "s/${TEMPLATE//-/_}/${DB_NAME}/g" \
+  -e "s/${TEMPLATE}/${NAME}/g" \
+  -e "s/$(display "$TEMPLATE")/${DISPLAY}/g" \
+  -e "s|@@REPOSITORY@@|${REPO}|g"
 
 # ── 1b. Display brand ─────────────────────────────────────────────────
 # The web app brands itself "Quickdraw" front-facing (landing, metadata,
@@ -115,15 +195,19 @@ echo "$FILES" | xargs "${SED_I[@]}" \
 # (QuickdrawProvider, useQuickdraw, renderWithQuickdraw, quickdraw-core)
 # never match. The middle pattern runs twice, since one match takes the
 # character the next would start with ("Quickdraw/Quickdraw").
-BRAND_FILES="apps/web/src/messages/en.json apps/web/src/app/layout.tsx apps/web/src/app/opengraph-image.tsx apps/web/public/site.webmanifest README.md"
+# The new name can have that word in it, too ("Quickdraw Notes"), so
+# @@BRAND@@ stands in its place until all are renamed.
+BRAND_FILES="apps/web/src/messages/en.json apps/web/src/lib/site.ts apps/web/public/site.webmanifest README.md"
 for f in $BRAND_FILES; do
   [ -f "$f" ] || continue
   "${SED_I[@]}" \
-    -e "s/^Quickdraw\([^A-Za-z]\)/${DISPLAY}\1/" \
-    -e "s/\([^A-Za-z]\)Quickdraw\([^A-Za-z]\)/\1${DISPLAY}\2/g" \
-    -e "s/\([^A-Za-z]\)Quickdraw\([^A-Za-z]\)/\1${DISPLAY}\2/g" \
-    -e "s/\([^A-Za-z]\)Quickdraw\$/\1${DISPLAY}/" \
-    -e "s/^Quickdraw\$/${DISPLAY}/" \
+    -e "s/${DISPLAY}/@@BRAND@@/g" \
+    -e "s/^Quickdraw\([^A-Za-z]\)/@@BRAND@@\1/" \
+    -e "s/\([^A-Za-z]\)Quickdraw\([^A-Za-z]\)/\1@@BRAND@@\2/g" \
+    -e "s/\([^A-Za-z]\)Quickdraw\([^A-Za-z]\)/\1@@BRAND@@\2/g" \
+    -e "s/\([^A-Za-z]\)Quickdraw\$/\1@@BRAND@@/" \
+    -e "s/^Quickdraw\$/@@BRAND@@/" \
+    -e "s/@@BRAND@@/${DISPLAY}/g" \
     -e "s/\"appName\": \"quickdraw\"/\"appName\": \"${NAME}\"/" \
     -e "s/\"title\": \"quickdraw\"/\"title\": \"${NAME}\"/" \
     "$f"
@@ -151,14 +235,17 @@ if [ -n "$PORT" ]; then
     -e "s/\[4000,/[${PORT},/g" \
     -e "s/\"4000\":/\"${PORT}\":/g" \
     -e "s/(4000)/(${PORT})/g" \
-    -e "s/ports \[4000/ports [${PORT}/g"
+    -e "s/ports \[4000/ports [${PORT}/g" \
+    -e "s/0\.0\.0\.0:4000/0.0.0.0:${PORT}/g" \
+    -e "s/API \(:*\)4000/API \1${PORT}/g"
 
   # `?? 4000` fallbacks only where they mean the backend port — a blanket
   # pass would also hit unrelated numeric defaults (e.g. toast durations)
-  "${SED_I[@]}" -e "s/?? 4000/?? ${PORT}/g" -e "s/?? \"4000\"/?? \"${PORT}\"/g" \
+  "${SED_I[@]}" -e "s/?? 4000/?? ${PORT}/g" -e "s/\([?|][?|]\) \"4000\"/\1 \"${PORT}\"/g" \
     apps/api/src/index.ts \
     apps/api/src/auth/config.ts \
-    apps/api/src/auth/index.ts
+    apps/api/src/auth/index.ts \
+    apps/web/src/lib/preview.ts
   # the API image's health check and its comment: `|| 4000`, "else 4000"
   "${SED_I[@]}" -e "s/|| 4000/|| ${PORT}/g" -e "s/else 4000/else ${PORT}/g" apps/api/Dockerfile
   # the devcontainer's forwardPorts list, one port a line
@@ -172,22 +259,35 @@ if [ -n "$SCOPE" ]; then
   echo "$FILES" | xargs "${SED_I[@]}" "s|@project/|@${SCOPE}/|g"
 fi
 
-# ── 4. README: replace the template instructions ─────────────────────
+# ── 4. Where the app comes from ──────────────────────────────────────
+# The README says it in the place of how to make one, and the app begins a
+# changelog of its own: the template's is about the template.
+MADE_FROM="[$TEMPLATE]($TEMPLATE_URL) with \`init-fork.sh $ARGUMENTS\`"
 if grep -q "^## Using as Template" README.md; then
-  awk -v name="$NAME" '
+  awk -v made_from="$MADE_FROM" '
     /^## Using as Template/ { skip = 1; print "## Template"; print "";
-      print "This project was initialized from [quickdraw-chat](https://github.com/fitzzero/quickdraw-chat) via `init-fork.sh " name "`."; print "";
+      print "This app was made from " made_from "."; print "";
       print "To keep its chassis aligned with the template, see [docs/template-chassis.md](docs/template-chassis.md)."; print "";
       print "Upgrades come by themselves as pull requests into `dev`: [docs/upgrades.md](docs/upgrades.md) has the setup, and says whose code runs there."; print ""; next }
     skip && /^## / { skip = 0 }
     !skip { print }
   ' README.md > README.md.tmp && mv README.md.tmp README.md
 fi
+cat >CHANGELOG.md <<CHANGELOG
+# Changelog
+
+## A new app ($(date +%Y-%m-%d))
+
+Made from $MADE_FROM.
+
+What has changed in the template since that day is in its own changelog.
+[docs/template-chassis.md](docs/template-chassis.md) says how to read it, and how to bring a change over.
+CHANGELOG
 
 # ── 5. Refresh lockfile + formatting ─────────────────────────────────
 echo "Installing dependencies (refreshes lockfile)..."
 bun install >/dev/null
-if [ -n "$WITHOUT_GAME" ]; then
+if [ -n "$WITHOUT_GAME" ] || [ -n "$STANDARD_ONLY" ]; then
   # The API reference indexes every service: generate it for the ones left
   echo "Regenerating the API reference (docs/api)..."
   bun run docs:generate >/dev/null
@@ -196,32 +296,39 @@ echo "Formatting..."
 bun run format >/dev/null 2>&1 || true
 
 # ── 6. Carve-out sanity: a broken seam must fail HERE, loudly ────────
-if [ -n "$WITHOUT_GAME" ] || [ -n "$WITHOUT_STORYBOOK" ]; then
+if [ -n "$WITHOUT_GAME" ] || [ -n "$WITHOUT_STORYBOOK" ] || [ -n "$STANDARD_ONLY" ]; then
   echo "Verifying the carve-out (db:generate + build + check + knip + test)..."
   bun run db:generate >/dev/null
   bun run build >/dev/null
   bun run check
   bun run knip
-  bun run test
+  # One lane after the other. All at once is quicker, but on a small computer
+  # some test then takes too long, and a sound app would count as broken
+  bun run test --concurrency=1
 fi
 
 echo ""
 echo "✅ Initialized '$NAME'. Next steps:"
-echo "   1. In a clone of the template itself, first point it at a repository of your own:"
-echo "        git remote set-url origin <your-repository>"
-echo "      Then, in every new app:"
-echo "        git add -A && git commit -m 'chore: initialize from template' && git push"
+if [ -n "$HAS_REPO" ]; then
+  echo "   1. git add -A && git commit -m 'chore: initialize from template' && git push"
+else
+  echo "   1. Make a repository of your own on GitHub, and point this clone at it:"
+  echo "        git remote set-url origin <your-repository>"
+  echo "      Its address goes in the place of $REPO in these files:"
+  git grep -l "$REPO" | sed 's/^/        /'
+  echo "      Then: git add -A && git commit -m 'chore: initialize from template' && git push"
+fi
 echo "   2. git push origin HEAD:dev    # pull requests and upgrades go there. Also if dev exists:"
 echo "                                  # it still has the template's names (refused? docs/upgrades.md)"
 echo "   3. On GitHub, Settings > Actions > General > Workflow permissions, turn on"
 echo "      'Allow GitHub Actions to create and approve pull requests': quickdraw's own"
 echo "      workflow opens its upgrades with it, each day (docs/upgrades.md)"
-echo "   4. docker-compose up -d        # postgres (db: $DB_NAME)"
-echo "   5. bun run db:generate && bun run db:migrate && bun run db:seed"
-echo "   6. bun run dev                 # sign in via 'Continue as demo user'"
-echo "   7. Point GITHUB_URL in apps/web/src/lib/site.ts at your repo"
-[ -z "$WITHOUT_GAME" ] && echo "   8. Another engine than PixiJS for the game? See docs/game-renderer.md"
+echo "   4. Start it, as README.md says under 'Quick Start' (database: $DB_NAME)"
+echo "   5. What the app says of itself is in apps/web/src/lib/site.ts and in apps/web/src/messages/en.json"
+echo "      ('Landing'), and its logo and icons are in apps/web/public"
+[ -z "$WITHOUT_GAME" ] && echo "   6. Another engine than PixiJS for the game? See docs/game-renderer.md"
 echo ""
+echo "   A merge into main deploys nothing until you say where to: DEPLOYMENT.md has the ways."
 echo "   Generated by Conveyor? After steps 1 to 3 the board takes it from here."
 echo ""
 

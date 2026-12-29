@@ -21,7 +21,7 @@ function hasVisibleAccess(level: AccessLevel | undefined): boolean {
 
 /**
  * Whether a user's row is a guest's. The `in` check keeps the hook generic:
- * the field exists only where the guest sign-in does (the game's).
+ * the field exists only where a guest sign-in does.
  */
 function isGuestUser(user: object): boolean {
   return "isGuest" in user && user.isGuest === true;
