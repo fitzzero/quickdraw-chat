@@ -125,11 +125,15 @@ credentials required in development.
 ## Using as Template
 
 ```bash
-# 1. Clone (or use GitHub's "Use this template" / `tel project new`)
+# 1. Clone (or use GitHub's "Use this template" / `tel project new`, and clone that)
 git clone https://github.com/fitzzero/quickdraw-chat my-new-project
 cd my-new-project
 
-# 2. One-shot initialize: renames databases, titles, deploy service name,
+# 2. Point it at a new, empty repository of your own, so that the next step
+#    puts its address where the template's is
+git remote set-url origin <your-repository>  # not after "Use this template"
+
+# 3. One-shot initialize: renames databases, titles, deploy service name,
 #    devcontainer, optional backend port and @scope — then deletes itself
 ./scripts/init-fork.sh my-new-project 4010
 # options: ./scripts/init-fork.sh <app-name> [backend-port] [--scope @myorg] [--without-game]
@@ -140,29 +144,25 @@ cd my-new-project
 #          [--standard-only]
 # ── quickdraw-experimental:end ──
 
-# 3. Push it to a repository of your own, and to the branch `dev` there, also
-#    if that exists: pull requests and upgrades go into it
-#    (if git refuses the second push: docs/upgrades.md)
-git remote set-url origin <your-repository>  # not after "Use this template"
+# 4. Push it there, and to the branch `dev`, also if that exists: pull requests
+#    and upgrades go into it (if git refuses the second push: docs/upgrades.md)
 git add -A && git commit -m 'chore: initialize from template'
 git push origin main && git push origin main:dev
 
-# 4. On GitHub: Settings → Actions → General → Workflow permissions, turn on
+# 5. On GitHub: Settings → Actions → General → Workflow permissions, turn on
 #    "Allow GitHub Actions to create and approve pull requests"
-
-# 5. Start developing
-docker compose up -d
-bun run db:generate && bun run db:migrate && bun run db:seed
-bun run dev
 ```
 
-The script only rewrites app identity — framework references
+Then start it as in the Quick Start above.
+
+The script rewrites the app's identity and leaves out what is only about this
+template: its changelog, for instance. Framework references
 (`@fitzzero/quickdraw-core`, `QuickdrawProvider`, …) are untouched.
 
 **Upgrades come by themselves:** each day a workflow of quickdraw's own, from
 the `main` of its repository, looks for a new quickdraw version. It has write
 access to your repository, opens the upgrade as a pull request into `dev`, and
-merges a patch release by itself on green CI. Steps 3 and 4 are for it.
+merges a patch release by itself on green CI. Steps 4 and 5 are for it.
 [docs/upgrades.md](docs/upgrades.md) says what else comes, and how to turn it
 off.
 
@@ -209,7 +209,7 @@ git add -A && git commit -m 'chore: initialize from template' && git push
 git push origin HEAD:dev  # the pull requests go there; also if dev exists, it has the old names
 ```
 
-Turn on the GitHub setting of step 4 above, then follow the Quick Start. Your Conveyor board works against the repo
+Turn on the GitHub setting of step 5 above, then follow the Quick Start. Your Conveyor board works against the repo
 either way — the rename just fixes package/database/display names.
 
 **What's already configured:** strict linting (quickdraw-lint's template

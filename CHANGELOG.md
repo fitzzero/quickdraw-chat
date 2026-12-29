@@ -1,5 +1,45 @@
 # Changelog
 
+## A new app works at once, and CI tries it (2026-12-29)
+
+No migration. It's about new apps, so one that was made before needs none of it. If its
+`.github/workflows/conveyor-prebake.yml` and `.devcontainer/conveyor/docker-compose.yml` name another
+repository than its own, it can delete both.
+
+### Added
+
+- **`scripts/try-fork.sh <folder>` makes a new app and tries it,** with the options of `init-fork.sh`: the
+  install, all checks, the build, the unit tests, the web server and the first commit. It says how long
+  each of them took.
+- **CI does that for four kinds of app** (`.github/workflows/new-app.yml`): with everything, without the
+  game, with the standard app and nothing but the basics, and with a name, a port and packages of its
+  own. It does so on a pull request that changes what makes a new app, and once a day on `dev`.
+- **`scripts/left-behind.mjs` finds what a new app still has of the template:** one of its names, a
+  sentence about a file or a script that isn't there, a marker, a link that leads nowhere, an empty folder.
+- **What is only about this template has markers of its own, `quickdraw-template`.** `init-fork.sh` takes
+  it out of every new app.
+
+### Changed
+
+- **A new app has its own address on GitHub,** in its README and on its home page, once `origin` names it.
+  So one sets that first. Before, both led to a repository that doesn't exist, in the account of the
+  template's owner.
+- **A new app begins a changelog of its own,** and says in there and in its README how it was made. The
+  template's history stays in the template.
+- **Its home page no longer says how to make an app of it,** and no text in it speaks of `init-fork.sh`,
+  which is gone by then.
+- **The two files that Conveyor wrote for the template's repository stay out of a new app.** Conveyor
+  writes them for the one that is connected to it.
+- **`docker compose` in the place of `docker-compose`,** which new installations of Docker don't have.
+
+### Fixed
+
+- **The unit tests pass in a new app before its first commit.** One of them looked for `init-fork.sh`.
+- **With a port of its own,** a pod's start script and a preview during development no longer name 4000.
+- **The API's tests of two servers that draw on one board have a minute,** and no longer five seconds. On
+  a machine that has more to do, that wasn't enough.
+- **CI also tests the shared package in an app without the game.**
+
 ## The quickdraw-ui app is what one gets, and the standard app is one press away (2026-12-29)
 
 No migration. It's for an app that has both web apps. One that only has the standard one takes

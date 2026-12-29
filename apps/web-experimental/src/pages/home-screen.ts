@@ -45,28 +45,41 @@ function inRows<T>(all: readonly T[], size: number): Some<T>[] {
 
 const Part = (name: string): Fill<typeof Drawing, "Part"> => name;
 const Parts = ({ all }: Some<string>): Fill<typeof Drawing, "Parts"> => ({ Part: each(all, Part) });
-const FeatureCard = (
-  feature: Feature,
+/** Where a card can stand. In the last row, some stay free. */
+interface Place {
+  readonly id: string;
+  readonly feature: Feature | undefined;
+}
+const PlaceOf = (
+  { feature }: Place,
   open: (feature: Feature) => void,
-): Fill<typeof Drawing, "Feature"> => ({
-  says: `${feature.title}. ${feature.short}`,
-  onPress: () => {
-    open(feature);
+): Fill<typeof Drawing, "Place"> => ({
+  is: feature === undefined ? null : "taken",
+  Feature: {
+    says: feature === undefined ? "" : `${feature.title}. ${feature.short}`,
+    onPress: () => {
+      if (feature !== undefined) open(feature);
+    },
   },
-  Sign: feature.sign,
-  "Feature title": feature.title,
-  Short: feature.short,
+  Sign: feature?.sign ?? "",
+  "Feature title": feature?.title ?? "",
+  Short: feature?.short ?? "",
   "View the code": WORDS.viewCode,
 });
-const Gap = (_: number): Fill<typeof Drawing, "Gap"> => ({});
 const Shelf = (
   { all, free }: Some<Feature>,
   open: (feature: Feature) => void,
 ): Fill<typeof Drawing, "Shelf"> => ({
-  Feature: each(all, FeatureCard, open),
-  Gap: each(
-    Array.from({ length: free }, (_, k) => k),
-    Gap,
+  Place: each(
+    [
+      ...all.map((feature): Place => ({ id: feature.id, feature })),
+      ...Array.from(
+        { length: free },
+        (_, k): Place => ({ id: `free ${String(k)}`, feature: undefined }),
+      ),
+    ],
+    PlaceOf,
+    open,
   ),
 });
 const Command = (words: string): Fill<typeof Drawing, "Command"> => ({ Types: words });
