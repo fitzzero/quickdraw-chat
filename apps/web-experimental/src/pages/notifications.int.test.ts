@@ -5,7 +5,7 @@ import { createTestUser } from "../../../api/src/__tests__/factories/user-factor
 import { calls, connect, refuse } from "./chat-fixture";
 import { Notifications } from "./notifications";
 
-const ENDPOINT = "https://push.example.com/1";
+const ENDPOINT = "https://fcm.googleapis.com/fcm/send/1";
 /** A browser that can push. It asks its user, and knows whether this page is subscribed. */
 function browser(says: NotificationPermission = "granted") {
   const now = { permission: "default" as NotificationPermission, isOn: false, isBroken: false };

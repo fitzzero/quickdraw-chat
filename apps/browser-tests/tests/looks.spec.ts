@@ -100,6 +100,8 @@ test.describe("somebody who changes the look while a page is on its way", () => 
 
   test("and back, has the old one", async ({ open }) => {
     const page = await open("user", "/nowhere");
+    // This page's own code comes first, or it would be held as well
+    await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
     const code = await holdCode(page);
     await choose(page, "Quickdraw");
     await code.isAsked();

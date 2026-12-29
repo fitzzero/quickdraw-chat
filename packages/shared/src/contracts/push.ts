@@ -35,7 +35,8 @@ export const pushContract = defineContract("pushService", {
     subscribePush: mutation({
       input: pushSubscriptionSchema,
       output: successSchema,
-      describe: "Registers this browser's push endpoint for the caller.",
+      describe:
+        "Registers this browser's push endpoint for the caller. Only an https address of a browser's push service is taken.",
     }),
     unsubscribePush: mutation({
       input: unsubscribePushSchema,
