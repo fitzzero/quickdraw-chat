@@ -17,7 +17,7 @@ set -euo pipefail
 # The names that each can have. For one more: its name here, and a job in
 # deploy.yml that runs when `needs.places.outputs` has that name.
 API_PLACES="cloud-run"
-WEB_PLACES="cloud-run"
+WEB_PLACES="cloud-run cloudflare"
 
 SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
 say() { echo "- $1" >>"$SUMMARY"; }
