@@ -3,9 +3,9 @@
 ## A new app works at once, and CI tries it (2026-12-29)
 
 No migration. Most of it is about new apps. One that was made before and has the quickdraw-ui app takes over
-`apps/web-experimental/scripts/build.ts` and `src/pages/home-*.ts`, for the last two points below. If its
-`.github/workflows/conveyor-prebake.yml` and `.devcontainer/conveyor/docker-compose.yml` name another
-repository than its own, it can delete both.
+`apps/web-experimental/scripts/build.ts` and `src/pages/home-*.ts`, for the last two points below. Every app can
+take over the time limits in its `vitest*.config.ts`. If its `.github/workflows/conveyor-prebake.yml` and
+`.devcontainer/conveyor/docker-compose.yml` name another repository than its own, it can delete both.
 
 ### Added
 
@@ -42,13 +42,35 @@ repository than its own, it can delete both.
 
 - **The unit tests pass in a new app before its first commit.** One of them looked for `init-fork.sh`.
 - **With a port of its own,** a pod's start script and a preview during development no longer name 4000.
-- **The API's tests of two servers that draw on one board have a minute,** and no longer five seconds. On
-  a machine that has more to do, that wasn't enough.
+- **A test has 20 seconds, and no longer five,** in the unit tests as in the integration tests. `init-fork.sh`
+  runs all of them at once, on whatever computer somebody has, and then a new app could count as broken.
 - **CI also tests the shared package in an app without the game.**
 - **Right after `bun run dev` says "Ready", the page is there.** For a few seconds it was "Not Found", on
   every start. Now it says "One moment…", and becomes the page by itself.
 - **On the home page, the last cards are as wide as all others,** also in a row that isn't full, as a new
   app has one. They were narrower there, beside a wide gray box.
+
+## What people write on a board is only something to read, and a full board can get smaller again (2026-12-29)
+
+No migration. A fork with boards takes over `apps/api/src/services/board`, `apps/api/src/board-tools.ts`,
+`packages/shared/src` (`names.ts`, `index.ts` and `contracts/user.ts`). One without them takes only the last three.
+`DEPLOYMENT.md` says what to know before boards are there for everybody.
+
+### Changed
+
+- **A name takes one line.** In `updateUser`, a space takes the place of a line break or a tab, and other signs that
+  nobody sees leave nothing behind. A name in any language stays as it is, with its accents and emoji. A board
+  does the same with names that came from Google, Discord or GitHub, and cuts them after 60 letters.
+- **An agent hears what a board is for, and whose words it reads.** Each tool and each answer says that a
+  board is about the drawing. Names have a mark that only the server writes: `@"Ada" tells you in "Menu"`.
+  An agent also hears who its own person is, and who may only look. It draws for whoever may draw, and
+  answers the others in words. Signs that nobody sees are written out for it, such as `\u200b`. Whoever reads
+  these answers with a program of their own has to know the new form.
+- **A full board can get smaller again.** Only the drawing and what stands beside it count, and a stroke that
+  makes that smaller is taken. A remark at a box that is gone still counts. When very much was just renamed or
+  moved, renaming and moving wait for a while.
+- **A stroke that a page sends again after a restart is drawn once,** also when others have drawn up to 400
+  strokes meanwhile.
 
 ## The browser tests are only red for a reason, and leave no server behind (2026-12-29)
 

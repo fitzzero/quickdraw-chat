@@ -6,7 +6,7 @@
  */
 
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import { change, find, short, type Tree } from "@fitzzero/quickdraw-ui/bones";
+import { change, find, type Tree } from "@fitzzero/quickdraw-ui/bones";
 import {
   type Hand,
   type Kept,
@@ -23,8 +23,11 @@ import type { Matter, Piece, Talk } from "./talk.js";
 import {
   askedWith,
   boxesIn,
+  broughtIn,
   type Ear,
   isTold,
+  type Named,
+  namesFor,
   newsFor,
   openQuestion,
   saidIn,
@@ -32,7 +35,17 @@ import {
   threadsIn,
   toldTo,
 } from "./told.js";
-import { lookAt, quietOf, sayTo, type Scene, turnOf, wordsIn, YOUR_TURN } from "./words.js";
+import {
+  lookAt,
+  pointsAt,
+  quietOf,
+  sayTo,
+  type Scene,
+  stillAt,
+  turnOf,
+  wordsIn,
+  YOUR_TURN,
+} from "./words.js";
 
 /** The board they're at. */
 interface Board {
@@ -42,6 +55,8 @@ interface Board {
   readonly show: (name: string, who: Who, hand: Hand) => void;
   readonly goes: (name: string) => Promise<void>;
   readonly take: (sent: Sent, who: Who) => { readonly wrong: readonly string[] };
+  /** Whether somebody may draw here, and not only look. */
+  readonly mayDraw: (userId: string) => boolean;
   /** What is said beside the drawing. */
   readonly talk: () => Pick<Talk, "all" | "last" | "say" | "hears" | "settle">;
 }
@@ -190,9 +205,7 @@ export class Agents {
   public point(visitor: Visitor, address: string, at?: string): Told {
     const box = this.boxAt(address, at);
     this.comes(visitor, at, { does: "looks", box });
-    return this.tell(visitor, at, (scene) =>
-      sayTo(scene, `Everybody sees you at ${short(scene.room.tree, box)}.`),
-    );
+    return this.tell(visitor, at, (scene) => pointsAt(scene, box));
   }
 
   /**
@@ -238,7 +251,7 @@ export class Agents {
     this.comes(visitor, at, { does: "thinks" });
     const by = { id: who.id, name: `${person}, in the chat` };
     const { title, words } = await talk.say({ thread: open.thread, by, says: [says] });
-    const said = `The answer of ${person} stands in ${JSON.stringify(title)} now.`;
+    const said = broughtIn(person, title);
     return this.tell(visitor, at, (scene) => sayTo(scene, said), words.at(-1)?.id);
   }
 
@@ -290,12 +303,10 @@ export class Agents {
     const still = [
       ...this.board.hands().filter(({ page }) => busy.includes(page)),
       ...this.news(at, visitor.name).map(({ stroke }) => stroke),
-    ].flatMap(({ by }) => (isPerson(by) ? [by.name] : []));
+    ].flatMap(({ by }) => (isPerson(by) ? [by] : []));
     if (still.length > 0) {
       this.comes(visitor, at, undefined, { quiet, since });
-      return {
-        says: `Still drawing: ${[...new Set(still)].join(", ")}. Wait again to hear all of it.`,
-      };
+      return { says: stillAt(this.namedTo(visitor.name), still) };
     }
     this.comes(visitor, at, undefined, { quiet: quiet + 1, since });
     return this.tell(visitor, at, (scene) => quietOf(scene, quiet + 1, ENOUGH));
@@ -408,7 +419,13 @@ export class Agents {
   /** What an agent has to go by when it hears of the threads. */
   private ear(name: string, at: string | undefined): Ear {
     const matters = this.board.talk().all();
-    return { tree: this.board.room().tree, matters, name, known: heardIn(at) };
+    const named = this.namedTo(name);
+    return { tree: this.board.room().tree, matters, name, named, known: heardIn(at) };
+  }
+
+  /** How this agent hears who somebody is. Its name among the pages has its person in it. */
+  private namedTo(name: string): Named {
+    return namesFor(name.split(":")[1] ?? "", this.board.mayDraw);
   }
 
   /** The answer to an agent that has done something. Some leave with that, and whoever is there has more to say. */
@@ -431,7 +448,7 @@ export class Agents {
     const isMissed = this.seen(at) === undefined;
     const news = isMissed ? [] : this.news(at, name);
     const ear = { ...this.ear(name, at), brought };
-    const lines = [...toldTo(ear), says({ room, others, news, isMissed })];
+    const lines = [...toldTo(ear), says({ room, others, news, isMissed, named: ear.named })];
     const { last } = this.board.talk();
     const visit = this.visits.get(name);
     if (visit !== undefined) {

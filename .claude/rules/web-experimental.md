@@ -337,6 +337,13 @@ server is `boardService`.
   process has boards: the MCP server doesn't serve them. A server root makes
   them with `createBoards`, and closes them before its server, as `index.ts` does.
   From then on it takes no stroke, so everything that was answered is stored.
+- **A full board can get smaller again.** Only the drawing and what stands beside it
+  count, and a stroke that makes that smaller is still taken (`isFull`). A remark at a box that is gone
+  counts, too. On a large board, a stroke that moves something is tried first, since many remarks can
+  have its address in them. What the last strokes have moved goes out of the row first, the oldest
+  before the others (`fitting` in `database.ts`).
+- **A stroke that comes again is known among the last 400,** also after a restart, since a row has
+  their ids (`drawn` in `open-board.ts`).
 - **Two servers can have a board open, during a deploy.** Whoever finds the row
   written by the other one takes it, and does its own strokes again on it
   (`again.ts`). What can't be done again is in the log.
@@ -400,6 +407,10 @@ server is `boardService`.
 - **An agent's question is a word with `asks`,** and the next word of a person in that thread
   is the answer. An agent has one open there at a time. When its person answers in the chat,
   it brings that to the board (`answer`), in their words.
+- **An agent always hears whose words it reads,** by a mark that only the server writes, and above
+  each answer what a board is for (`whose.ts`). So a name goes to an agent by `named` (`told.ts`), which
+  also says who its own person is and who may only look. What somebody wrote goes by `quoted`, a line of
+  the drawing by `unmarked`, and an address by `addressIn`.
 - **`fits.ts` tells an agent what it can't see:** what sticks out, and words that
   don't fit. quickdraw-ui does the layout, with the widths of one font. It looks at a page as
   one sees it at first, and then at each other state of each box. And `states.ts` says when the
