@@ -83,6 +83,10 @@ async function lookAtWorkers(account: string): Promise<Found> {
   return name.result === undefined ? { unknown: `Workers Scripts: ${name.why}` } : {};
 }
 
+/** The address in a route such as `app.your-domain.com/*`. */
+const addressIn = (pattern: string): string =>
+  pattern.replace(/^https?:\/\//u, "").replace(/\/.*$/u, "");
+
 async function lookAtZone(
   zone: string,
   domain: string,
@@ -95,6 +99,15 @@ async function lookAtZone(
   );
   if (isDenied(routes)) return { missing: lacks(ROUTES, ` for ${domain}`), isDenied: true };
   if (routes.result === undefined) return { unknown: `Workers Routes: ${routes.why}` };
+  // Whoever takes this folder over into a second app can forget the name. The first one's visitors would get the second
+  const elsewhere = routes.result
+    .filter(({ pattern, script }) => script === worker && addressIn(pattern) !== host)
+    .map(({ pattern }) => pattern);
+  if (elsewhere.length > 0) {
+    return {
+      missing: `The Worker "${worker}" already answers at ${elsewhere.join(" and ")}, and this deploy would write over it. If that's another app, give this one a name of its own: "name" in apps/web-cloudflare/wrangler.jsonc. If it's the same app at a new address, take the old route away first, in Cloudflare's dashboard.`,
+    };
+  }
   const other = routes.result.find(({ pattern }) => pattern === `${host}/*`)?.script ?? worker;
   if (other === worker) return {};
   return {

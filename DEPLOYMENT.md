@@ -411,9 +411,10 @@ take the paid plan ($5 a month, in December 2026), and deploy once more after th
    gh secret set CLOUDFLARE_ACCOUNT_ID   # in the dashboard's address: dash.cloudflare.com/<this>
    ```
 
-5. **Say what it's called:** `name` in `apps/web-cloudflare/wrangler.jsonc`. And set
-   `CLIENT_URL` and `API_URL` as in [step 3](#3-placeholders) above. The site's address
-   stands nowhere else: each deploy takes it from there.
+5. **Say what it's called:** `name` in `apps/web-cloudflare/wrangler.jsonc`. Each app in the
+   account needs its own, or one writes over the other. And set `CLIENT_URL` and `API_URL` as
+   in [step 3](#3-placeholders) above. The site's address stands nowhere else: each deploy
+   takes it from there.
 
 #### 2. The first deploy, and a look at it
 

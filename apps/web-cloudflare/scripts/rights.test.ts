@@ -45,7 +45,11 @@ describe("before the deploy", () => {
     expect(await look()).toEqual({ missing: [], unknown: [] });
     says["/zones/zone-1/workers/routes"] = [
       200,
-      [{ pattern: "app.books.test/*", script: "books-web" }],
+      [
+        { pattern: "app.books.test/*", script: "books-web" },
+        { pattern: "https://app.books.test/shop/*", script: "books-web" },
+        { pattern: "app.books.test/help/*" },
+      ],
     ];
     expect(await look()).toEqual({ missing: [], unknown: [] });
   });
@@ -75,6 +79,19 @@ describe("before the deploy", () => {
       "an account with a name at workers.dev",
       { "/accounts/one/workers/subdomain": [404, null, 10_007] },
       /no name at workers\.dev yet/,
+    ],
+    [
+      "a name of its own, or an old route taken away",
+      {
+        "/zones/zone-1/workers/routes": [
+          200,
+          [
+            { pattern: "app.books.test/*", script: "books-web" },
+            { pattern: "other.books.test/*", script: "books-web" },
+          ],
+        ],
+      },
+      /"books-web" already answers at other\.books\.test\/\*, .+ a name of its own.+ take the old route away/,
     ],
     [
       "a free route",
