@@ -11,18 +11,21 @@ import { boards } from "../../services/board/rooms.js";
 import { createTestUser } from "../factories/user-factory.js";
 import { startTestApp, type ApiTestApp } from "../utils/app.js";
 import { beforeWaiting } from "../utils/board-agent.js";
+import { otherServer } from "../utils/other-server.js";
 
 const SECOND = 1_000;
 const HOME: Change = { do: "add", box: { name: "Home", kind: "screen", wide: 390, high: 844 } };
 const inHome = (name: string): Change => ({ do: "add", into: "Home", box: { name } });
 
 let app: ApiTestApp;
+let boardId: string;
 let board: OpenBoard;
 
 beforeEach(async () => {
   app = await startTestApp();
   const { id: ownerId } = await createTestUser();
   const { id } = await testPrisma.board.create({ data: { title: "Shop", ownerId, acl: [] } });
+  boardId = id;
   board = await boards().load(id);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
 });
@@ -377,6 +380,20 @@ describe("a wait", () => {
     const wait = claude.waits();
     await boards().close();
     expect(wait.says).toBe("The server stops. It may be back in a moment, so wait again then.");
+  });
+
+  it("is over at once when a newer server has written the board", async () => {
+    const { claude } = await together();
+    const newer = await otherServer(boardId, { isNewer: true });
+    await newer.draw(inHome("Theirs"));
+    const wait = claude.waits();
+    await board.look();
+    await passes(0);
+    expect(wait.says).toBe(
+      "A newer version of the app is just starting, and this board waits for it. Call again in a minute.",
+    );
+    // Its next call goes to that one, so nobody waits for it here
+    expect(board.hands().map(({ by }) => by.name)).toEqual(["Ada"]);
   });
 
   it("is over when the same agent waits in another call, or five others have come", async () => {

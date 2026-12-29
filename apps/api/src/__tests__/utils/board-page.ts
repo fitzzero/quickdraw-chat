@@ -69,6 +69,11 @@ export class BoardPage {
     return this.connection.socket;
   }
 
+  /** Whether it only looks at the board, because it's too old for that, or its server is. */
+  public get isOld(): boolean {
+    return this.copy.isOld;
+  }
+
   /** Whether everything drawn here has reached the server and come back. */
   public get isDone(): boolean {
     return this.isOpen && this.copy.mine.length === 0;
@@ -87,6 +92,12 @@ export class BoardPage {
 
   private follow(): void {
     const leave = this.wire.follow((item) => {
+      if ("isNewer" in item) {
+        // As quickdraw-ui's own page, it keeps what it has drawn, and draws nothing more until the
+        // whole board comes
+        [this.copy.isOld, this.isOpen] = [true, false];
+        return;
+      }
       if ("text" in item || (this.isOpen && item.n <= this.copy.n + 1)) {
         this.hear(item);
         return;

@@ -10,9 +10,10 @@ import type { Word } from "@fitzzero/quickdraw-ui/board";
 import { boardContract, KNOCK_LASTS } from "@project/shared";
 import { allowedOriginsFromEnv } from "../../auth/config.js";
 import { type AppPrincipal, qd } from "../../quickdraw.js";
+import { type Db, readBoard } from "./database.js";
 import { Doors, type DoorTimes } from "./doors.js";
 import { wordsIn } from "./matters.js";
-import { type Db, OpenBoard, readBoard, type Times } from "./open-board.js";
+import { OpenBoard, type Times } from "./open-board.js";
 
 const TIMES: Times & DoorTimes = {
   rest: 1_000,
@@ -87,7 +88,7 @@ class Boards {
     const start = await readBoard(this.db, id);
     if (start === undefined) throw new QuickdrawError("NOT_FOUND", "This board is gone");
     const board = new OpenBoard(id, this.db, this.times, start);
-    await board.talk.load();
+    if (!board.isLetGo) await board.talk.load();
     this.open.set(id, board);
     return board;
   }

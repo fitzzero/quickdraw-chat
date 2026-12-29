@@ -8,12 +8,11 @@
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { change, find, type Tree } from "@fitzzero/quickdraw-ui/bones";
 import type { Hand, Kept, Room, Sent, Who } from "@fitzzero/quickdraw-ui/board";
-import { now } from "@fitzzero/quickdraw-ui/unstable";
-import type { Here } from "./helper.js";
+import { NEWER_STARTS } from "./database.js";
 import type { End, Listeners } from "./listeners.js";
 import { drawLines, type Pen, takeBack } from "./pen.js";
-import { isThere } from "./pins.js";
-import type { Matter, Piece, Talk } from "./talk.js";
+import { hereSince } from "./pins.js";
+import type { Here, Matter, Piece, Talk } from "./talk.js";
 import {
   askedWith,
   boxesIn,
@@ -121,6 +120,7 @@ const ENDS: Partial<Record<End, string>> = {
   gone: "",
   again: "You wait in another call by now.",
   "no room": `${String(MOST_AGENTS)} other agents of the same person have come to this board, so you've left it. You can stop.`,
+  newer: NEWER_STARTS,
   stops: "The server stops. It may be back in a moment, so wait again then.",
 };
 
@@ -322,6 +322,11 @@ export class Agents {
     }
   }
 
+  /** A newer server has the board. An agent finds that one with its next call, so here they all go. */
+  public letGo(): void {
+    for (const name of [...this.visits.keys()]) void this.goes(name, "newer");
+  }
+
   /** The server stops, so nobody waits any more. */
   public stop(): void {
     for (const [name, { leaves }] of this.visits) {
@@ -479,9 +484,8 @@ export class Agents {
       const why = wrong?.what ?? `no box is called ${JSON.stringify(address)}`;
       throw new QuickdrawError("NOT_FOUND", why);
     }
-    const missed = room.since(this.strokeOf(at));
-    const here = missed.reduce((one, { moved }) => now(one, moved), path);
-    if (!isThere(room.tree, here)) throw new QuickdrawError("NOT_FOUND", `${address} is gone`);
+    const here = hereSince(room, path, this.strokeOf(at));
+    if (here === undefined) throw new QuickdrawError("NOT_FOUND", `${address} is gone`);
     return here;
   }
 

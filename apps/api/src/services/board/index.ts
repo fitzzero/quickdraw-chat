@@ -1,6 +1,6 @@
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { admin, crud, custom, jsonAcl } from "@fitzzero/quickdraw-core/server";
-import { wrongHand, wrongSent } from "@fitzzero/quickdraw-ui/board";
+import { wrongSent } from "@fitzzero/quickdraw-ui/board";
 import { boardContract, boardOfRoom, boardRoom } from "@project/shared";
 import { listBoardKeys, newBoardKey, takeBoardKeyBack } from "../../auth/board-keys.js";
 import { qd } from "../../quickdraw.js";
@@ -260,7 +260,7 @@ export const boardService = qd.defineService(boardContract, {
     strokes: {
       // An open board answers in this tick, so no stroke arrives twice. One that has to be read
       // first may see strokes meanwhile, which the page then skips by their number
-      seed: async (id) => [(boards().at(id) ?? (await boards().load(id))).start()],
+      seed: async (id) => [(boards().at(id) ?? (await boards().load(id))).first()],
       // the server made them itself: checked in development and tests, not in production
       validate: "development",
     },
@@ -284,7 +284,6 @@ export const boardService = qd.defineService(boardContract, {
   },
   channels: {
     hand: ({ id, page, hand }, ctx) => {
-      refuse(wrongHand(hand));
       boards().at(id)?.hand(ctx.socketId, page, hand);
     },
   },

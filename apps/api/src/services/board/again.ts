@@ -11,15 +11,7 @@
 import { change, type ChangedTree, entries, type Tree } from "@fitzzero/quickdraw-ui/bones";
 import { type Moved, Room, type Start, type Stroke } from "@fitzzero/quickdraw-ui/board";
 import { fit, follow, followBeside, now } from "@fitzzero/quickdraw-ui/unstable";
-
-/**
- * What a board's row has, as far as this server knows: up to which stroke, and the drawing after
- * that one. A `Room` lets go of old drawings, and this one is needed as long as a stroke isn't stored.
- */
-export interface Row {
-  readonly n: number;
-  readonly tree: Tree;
-}
+import type { Row } from "./database.js";
 
 /** A stroke that couldn't be done again, all of it or a part, and why. */
 interface Lost {
@@ -58,8 +50,8 @@ export function again(
   const { patience } = room;
   room.patience = Infinity;
   for (const stroke of strokes.filter(({ n }) => n > known)) {
-    const { why, ...after } = redo(room, stroke, { here, there });
-    ({ here, there } = after);
+    const { why, ...next } = redo(room, stroke, { here, there });
+    ({ here, there } = next);
     if (why.length > 0) lost.push({ stroke: stroke.id, why });
   }
   room.patience = patience;

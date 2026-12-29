@@ -29,6 +29,7 @@ import { user } from "../utils/app.js";
 import { agentWith } from "../utils/board-agent.js";
 import { BoardPage } from "../utils/board-page.js";
 import { takeATurn } from "../utils/board-turn.js";
+import { newerTakesOver, otherServer } from "../utils/other-server.js";
 
 // as in index.ts
 const auth = createTestAuth({
@@ -983,6 +984,37 @@ describe("an agent at a board", () => {
     // the other one was told nothing that isn't there
     expect(await second("board_change", { board: id, lines })).toContain("Done:\n  new Save");
     expect(await first("board_change", { board: id, lines: "add Home.Menu" })).toContain("Done");
+  });
+
+  it("hears from each tool that a newer server has the board, and goes on there", async () => {
+    const { id, ada } = await shop();
+    const tool = agentOf(ada);
+    await tool("board_change", { board: id, lines: HOME });
+    await boards.at(id)?.store();
+    const newer = await otherServer(id, { isNewer: true });
+    await newer.draw({ do: "add", into: "Home", box: { name: "Theirs" } });
+    const lines = "add Home.Menu";
+    for (const [name, input] of [
+      ["board_read", {}],
+      ["board_change", { lines }],
+      ["board_undo", {}],
+      ["board_point", { box: "Home" }],
+      ["board_say", { says: "[Home] is done" }],
+      ["board_ask", { question: "Is that all?" }],
+      ["board_wait", {}],
+    ] as const) {
+      await expect(tool(name, { board: id, ...input }), name).rejects.toThrow(
+        "A newer version of the app is just starting, and this board waits for it. Call again in a minute.",
+      );
+    }
+    await boards.close();
+    await newerTakesOver(id);
+    boards = createBoards(testDb);
+    expect(await tool("board_read", { board: id })).toContain("  Theirs");
+    expect(await tool("board_change", { board: id, lines })).toBe(
+      "Done:\n  new Menu, in Home, after Theirs",
+    );
+    expect(await testPrisma.boardWord.count()).toBe(0);
   });
 
   it("says in words what went wrong", async () => {

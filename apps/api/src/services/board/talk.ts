@@ -18,8 +18,7 @@ import type { Room, Thread, Who } from "@fitzzero/quickdraw-ui/board";
 import { boardContract } from "@project/shared";
 import { qd } from "../../quickdraw.js";
 import { createServiceLogger, errorMeta } from "../../utils/logger.js";
-import type { Row } from "./again.js";
-import { type Db, newQueue } from "./database.js";
+import { type Db, newQueue, type Row, waitForNewer } from "./database.js";
 import { helperFor, type Here } from "./helper.js";
 import {
   isStored,
@@ -42,7 +41,7 @@ import {
 } from "./matters.js";
 import { canMove, finderIn, nowAt, type Spot, whereIs } from "./pins.js";
 
-export type { Matter };
+export type { Here, Matter };
 
 /** What somebody is about to say. */
 interface Saying {
@@ -160,6 +159,8 @@ export class Talk {
   /** Comes back for the next word that its agent takes too long to hear. */
   private timer: ReturnType<typeof setTimeout> | undefined;
   private isOver = false;
+  /** A newer server has the board. */
+  private isLetGo = false;
   private readonly inOrder = newQueue();
 
   constructor(
@@ -255,6 +256,7 @@ export class Talk {
     readonly thread?: string | undefined;
   }): Promise<Matter> {
     return this.inOrder(async () => {
+      if (this.isLetGo) waitForNewer();
       const there = this.matters.get(thread);
       // It can arrive twice, when nobody has heard the first answer
       const known = there?.words.find((word) => word.id === id && word.by.id === saying.by.id);
@@ -312,6 +314,7 @@ export class Talk {
     to: { readonly title?: string | undefined; readonly isDone?: boolean | undefined },
   ): Promise<void> {
     return this.inOrder(async () => {
+      if (this.isLetGo) waitForNewer();
       const there = this.matters.get(thread);
       if (there === undefined) throw new QuickdrawError("NOT_FOUND", "There's no such thread here");
       const { title = there.title, isDone = there.isDone } = to;
@@ -339,7 +342,7 @@ export class Talk {
   public settle(): void {
     // Once the word is there, this comes again. An agent that was told something before that
     // would believe that it knows the word already
-    if (this.isSaying) return;
+    if (this.isSaying || this.isLetGo) return;
     const handed = [...this.matters.values()].flatMap((matter) => {
       const next = this.handed(matter);
       return next === matter ? [] : [next];
@@ -355,6 +358,15 @@ export class Talk {
   public stop(): void {
     this.isOver = true;
     clearTimeout(this.timer);
+  }
+
+  /**
+   * A newer server has the board, and with it the boxes at which the pins stand. What somebody said
+   * here now, nobody would hear there. So nothing is said, and nothing about the threads is stored.
+   */
+  public letGo(): void {
+    this.isLetGo = true;
+    this.stop();
   }
 
   /** Looks again as soon as the next word has waited for its agent too long. */
@@ -430,7 +442,7 @@ export class Talk {
 
   /** Stores whose matter these are. Nobody waits for that. */
   private keep(matters: readonly Matter[]): void {
-    if (matters.length === 0) return;
+    if (matters.length === 0 || this.isLetGo) return;
     const at = this.newest;
     const write = () => qd.run(() => storeHelpers(this.db, matters, at), { detached: true });
     this.inOrder(write).catch((error: unknown) => {
