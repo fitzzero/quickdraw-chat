@@ -12,8 +12,8 @@ they work from its first push.
 ## Set it up once
 
 1. **Bring the renamed app to the branch `dev`.** Without `dev` the daily runs
-   fail. In a new app, push to it also if it exists: a `dev` from before
-   `init-fork.sh` ran still has the template's names, port and database.
+   fail. In a new app, push to it also if it exists: a `dev` that came with
+   the template still has the template's names, port and database.
 
    ```bash
    git push origin main:dev

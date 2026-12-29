@@ -36,6 +36,32 @@ it too: two pages in one world, through an API restart, then in a party.
 Always use `bun run <script>`, never bare `bun <script>`. Bare `bun test` and
 `bun build` invoke bun's own tools instead of the package.json scripts.
 
+<!-- ── quickdraw-template:start ── -->
+
+## What a new app gets
+
+People make apps of their own from this template, with or without the game, the
+catalog and the quickdraw-ui app. `scripts/try-fork.sh` makes one in a folder of
+its own and checks it, with the same options as `init-fork.sh`:
+
+```bash
+scripts/try-fork.sh /tmp/no-game --without-game
+```
+
+CI does that for four kinds of app (`.github/workflows/new-app.yml`): on a pull
+request that changes a file with markers, a `package.json` or the scripts that
+make a new app, and once a day on `dev`. When it fails, something is in the
+wrong place:
+
+- What belongs to one part stands between that part's markers, or in the list of
+  paths in its `scripts/strip-*.mjs`.
+- What is only about this template itself stands between the markers
+  `quickdraw-template`, or `init-fork.sh` deletes it.
+- Any other sentence has to be true in every new app. `scripts/left-behind.mjs`
+  finds the ones that name a file, a folder or a script that isn't there.
+
+<!-- ── quickdraw-template:end ── -->
+
 ## Where to read next
 
 - [CLAUDE.md](CLAUDE.md) — project context, commands, and pointers into

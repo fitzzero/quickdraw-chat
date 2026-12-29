@@ -598,7 +598,7 @@ describe("GET /auth/providers: what the login page offers, as the API configures
   }
 
   it("offers the hosted dev instance's demo user (no provider credentials), and starts only it", async () => {
-    // quickdraw-dev.techtree.gg: ENABLE_MOCK_OAUTH on, no provider credentials
+    // ENABLE_MOCK_OAUTH on, no provider credentials
     const url = await serveWith({ ENABLE_MOCK_OAUTH: "true" });
     expect(await listed(url)).toEqual({
       providers: [

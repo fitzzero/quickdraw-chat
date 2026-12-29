@@ -3,7 +3,7 @@
 import { write } from "@fitzzero/quickdraw-ui/twin";
 import { SITE_NAME, SITE_TAGLINE_LONG, SITE_TITLE, siteUrl } from "../../../web/src/lib/site";
 import { connect } from "../app";
-import { type Chosen, EACH_CHOICE, USUAL_CHOICE, lettersIn, unnamed } from "../looks/every";
+import { type Chosen, EACH_CHOICE, USUAL_CHOICE, lettersIn, unnamed } from "../looks/choices";
 import type { Light } from "../looks/light";
 import { OURS } from "./addresses";
 import { firstOf } from "./first";
@@ -27,7 +27,7 @@ export interface Written {
   readonly wider: string;
   /** The windows that have the same sheets, as media queries. */
   readonly windows: readonly string[];
-  /** What each choice (every.ts) has in the place of the usual look, by its name and for each of the `windows`. */
+  /** What each choice (choices.ts) has in the place of the usual look, by its name and for each of the `windows`. */
   readonly others: Readonly<Record<string, readonly string[]>>;
 }
 
@@ -167,4 +167,4 @@ export function written(): Promise<readonly Written[]> {
   Object.assign(globalThis, { location: new URL("http://localhost/") });
   return Promise.all(Object.keys(OURS).map(pageAt));
 }
-export { INK_GROUNDS } from "../looks/every";
+export { INK_GROUNDS } from "../looks/choices";

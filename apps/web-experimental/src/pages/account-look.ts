@@ -1,5 +1,5 @@
 // The boxes of the page with one's account, beside the frame: how large they are, and what for.
-import { dialog, lookOf, pageTitle, small } from "../looks/look";
+import { dialog, inTheMiddle, lookOf, pageTitle, small } from "../looks/look";
 import Drawing from "./account-drawing";
 
 /** A few settings that belong together. */
@@ -26,6 +26,7 @@ export const look = lookOf(Drawing, "My account", {
   "My account.Page.Main.Who I am.Information.Both.My name.Display Name": soft,
   "My account.Page.Main.Who I am.Information.Both.Gray words": gray,
   "My account.Page.Main.Who I am.Failed": { pad: [32, 0], gap: 12 },
+  "My account.Page.Main.Who I am.Failed.Couldn't load your account": inTheMiddle,
   "My account.Page.Main.Who I am.Failed.Why": soft,
   "My account.Page.Main.Choices": card,
   "My account.Page.Main.Choices.Preferences": heading,

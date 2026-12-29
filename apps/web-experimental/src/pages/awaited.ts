@@ -6,7 +6,7 @@ import { onDevice } from "../storage";
 import { type Around, Frame } from "./frame";
 
 /** The pages' HTML asks for the same, before their script is there (scripts/written.ts). */
-const KEPT = "quickdraw-chats";
+const KEPT = "quickdraw-awaited";
 
 function awaitedChats(): number | undefined {
   const kept = onDevice.get(KEPT) ?? "";

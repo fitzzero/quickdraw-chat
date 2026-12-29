@@ -10,12 +10,14 @@ import KeyIcon from "@mui/icons-material/Key";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import ScienceIcon from "@mui/icons-material/Science";
 import RocketLaunchIcon from "@mui/icons-material/RocketLaunch";
-import CallSplitIcon from "@mui/icons-material/CallSplit";
 import PolicyIcon from "@mui/icons-material/Policy";
 import CodeIcon from "@mui/icons-material/Code";
 // ── quickdraw-game:start ──
 import SportsEsportsIcon from "@mui/icons-material/SportsEsports";
 // ── quickdraw-game:end ──
+// ── quickdraw-template:start ──
+import CallSplitIcon from "@mui/icons-material/CallSplit";
+// ── quickdraw-template:end ──
 import { useTranslations } from "next-intl";
 import { FeatureDialog } from "./FeatureDialog";
 import { FEATURE_SNIPPETS } from "./featureSnippets";
@@ -37,7 +39,9 @@ const FEATURES: Feature[] = [
   { key: "featTesting", icon: ScienceIcon, accent: "#9ece6a" },
   { key: "featDeploy", icon: RocketLaunchIcon, accent: "#7dcfff" },
   { key: "featGuardrails", icon: PolicyIcon, accent: "#ff9e64" },
+  // ── quickdraw-template:start ──
   { key: "featFork", icon: CallSplitIcon, accent: "#c0caf5" },
+  // ── quickdraw-template:end ──
 ];
 
 const rise = keyframes`

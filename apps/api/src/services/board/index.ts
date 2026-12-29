@@ -1,16 +1,11 @@
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import { admin, type BaseContext, crud, custom, jsonAcl } from "@fitzzero/quickdraw-core/server";
+import { admin, crud, custom, jsonAcl } from "@fitzzero/quickdraw-core/server";
 import { wrongHand, wrongSent } from "@fitzzero/quickdraw-ui/board";
-import { AGENT, boardContract, boardOfRoom, boardRoom } from "@project/shared";
-import {
-  isStillWelcome,
-  listBoardKeys,
-  newBoardKey,
-  takeBoardKeyBack,
-} from "../../auth/board-keys.js";
-import { type AppPrincipal, qd } from "../../quickdraw.js";
-import { type Agents, knownFrom, NOTHING_YET, type Visitor } from "./agents.js";
-import { type Db, notEntered, type OpenBoard } from "./open-board.js";
+import { boardContract, boardOfRoom, boardRoom } from "@project/shared";
+import { listBoardKeys, newBoardKey, takeBoardKeyBack } from "../../auth/board-keys.js";
+import { qd } from "../../quickdraw.js";
+import { knownFrom, NOTHING_YET } from "./agents.js";
+import { askAgain, boardAt, comes, draws, heard, pageBoard, whoIs } from "./callers.js";
 import { addressOf, boards } from "./rooms.js";
 import { leaveBoard, shares } from "./shares.js";
 
@@ -33,69 +28,6 @@ const screens = admin.handlers(boardContract, { displayName: "Boards" });
 /** Refuses what no drawing can have. The contract knows only the frame, quickdraw-ui what's in it. */
 function refuse(why: string | undefined): void {
   if (why !== undefined) throw new QuickdrawError("VALIDATION", why);
-}
-
-/** Who somebody is to the others at a board. An agent is named after the person it works for. */
-function whoIs({ userId, kind }: AppPrincipal, person: string | null | undefined) {
-  const name = person ?? "Someone";
-  if (kind === "user") return { id: userId, name };
-  return { id: userId, name: `${name}'s agent`, isAgent: true as const };
-}
-
-/** A call of an agent. */
-type Call = Pick<BaseContext, "access" | "signal"> & { readonly principal: AppPrincipal };
-
-/** An open board. A server that stops has none any more. */
-function boardAt(id: string): OpenBoard {
-  const board = boards().at(id);
-  if (board !== undefined) return board;
-  throw new QuickdrawError("CONFLICT", "The server stops. It may be back in a moment");
-}
-
-/** An agent comes to a board: who it is there, and what the board is called. */
-async function comes(id: string, agent: string, { principal, access }: Call, db: Db) {
-  const [user, { title }, canDraw] = await Promise.all([
-    db.user.findUnique({ where: { id: principal.userId }, select: { name: true } }),
-    db.board.findUniqueOrThrow({ where: { id }, select: { title: true } }),
-    access.can(boardContract, id, "Moderate"),
-    boards().load(id),
-  ]);
-  // With its person in its name, nobody can take the one of somebody else's
-  const name = `${AGENT}${principal.userId}:${agent}`;
-  const person = user?.name ?? "Someone";
-  const { key } = principal.claims ?? {};
-  const visitor: Visitor = {
-    name,
-    who: whoIs(principal, person),
-    ...{ person, canDraw },
-    key: typeof key === "string" ? key : undefined,
-  };
-  return { board: boardAt(id), title, visitor };
-}
-
-/** After a wait, somebody may have taken an agent's key back, or changed its person's level. */
-async function askAgain(id: string, level: "Read" | "Moderate", call: Call, db: Db): Promise<void> {
-  if (!(await isStillWelcome(call.principal, db))) {
-    throw new QuickdrawError("UNAUTHENTICATED", "This key was taken back");
-  }
-  if (!(await call.access.can(boardContract, id, level))) {
-    throw new QuickdrawError("FORBIDDEN", "You may not do that here any more");
-  }
-}
-
-/** An agent draws or asks, once the server has time for its person again. */
-async function draws<Answer>(
-  { id, agent }: { readonly id: string; readonly agent: string },
-  call: Call,
-  db: Db,
-  draw: (agents: Agents, visitor: Visitor) => Answer,
-): Promise<Answer> {
-  const { visitor } = await comes(id, agent, call, db);
-  return boards().inTurn(
-    call,
-    () => draw(boardAt(id).agents, visitor),
-    () => askAgain(id, "Moderate", call, db),
-  );
 }
 
 /** Only an agent may call these, */
@@ -150,8 +82,7 @@ export const boardService = qd.defineService(boardContract, {
         refuse(wrongSent(sent));
         return boards().inTurn(ctx, () => {
           // open, since the page has entered it
-          const board = boards().at(id) ?? notEntered();
-          return board.draw(ctx.socketId, sent);
+          return pageBoard(id).draw(ctx.socketId, sent);
         });
       },
     },
@@ -169,7 +100,7 @@ export const boardService = qd.defineService(boardContract, {
       access: { entry: "Read" },
       handler: async ({ input: { id, agent, at, last, page }, ctx, db }) => {
         const { board, title, visitor } = await comes(id, agent, ctx, db);
-        return board.agents.read(visitor, title, knownFrom(at, last), page);
+        return heard(board.agents.read(visitor, title, knownFrom(at, last), page));
       },
     },
     change: {
@@ -189,7 +120,7 @@ export const boardService = qd.defineService(boardContract, {
       access: { entry: "Read" },
       handler: async ({ input: { id, agent, at, box }, ctx, db }) => {
         const { board, visitor } = await comes(id, agent, ctx, db);
-        return board.agents.point(visitor, box, at);
+        return heard(board.agents.point(visitor, box, at));
       },
     },
     // Whoever may only look can talk as well, and so can their agent
@@ -198,7 +129,7 @@ export const boardService = qd.defineService(boardContract, {
       access: { entry: "Read" },
       handler: async ({ input: { id, agent, at, ...speech }, ctx, db }) => {
         const { board, visitor } = await comes(id, agent, ctx, db);
-        return board.agents.say(visitor, speech, at);
+        return heard(await board.agents.say(visitor, speech, at));
       },
     },
     ask: {
@@ -206,7 +137,8 @@ export const boardService = qd.defineService(boardContract, {
       access: { entry: "Read" },
       handler: async ({ input: { id, agent, at, question, ...speech }, ctx, db }) => {
         const { board, visitor } = await comes(id, agent, ctx, db);
-        return board.agents.say(visitor, { ...speech, says: question, asks: true }, at);
+        const asked = { ...speech, says: question, asks: true } as const;
+        return heard(await board.agents.say(visitor, asked, at));
       },
     },
     answer: {
@@ -214,7 +146,7 @@ export const boardService = qd.defineService(boardContract, {
       access: { entry: "Read" },
       handler: async ({ input: { id, agent, at, answer }, ctx, db }) => {
         const { board, visitor } = await comes(id, agent, ctx, db);
-        return board.agents.answer(visitor, answer, at);
+        return heard(await board.agents.answer(visitor, answer, at));
       },
     },
     wait: {
@@ -224,12 +156,13 @@ export const boardService = qd.defineService(boardContract, {
       timeoutMs: 60_000,
       handler: async ({ input: { id, agent, at, last }, ctx, db }) => {
         const { board, title, visitor } = await comes(id, agent, ctx, db);
-        return board.agents.wait(visitor, {
+        const told = await board.agents.wait(visitor, {
           title,
           at: knownFrom(at, last),
           signal: ctx.signal,
           askAgain: () => askAgain(id, "Read", ctx, db),
         });
+        return heard(told);
       },
     },
     say: {

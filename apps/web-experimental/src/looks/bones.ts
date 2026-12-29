@@ -15,8 +15,9 @@ import type { Loaded } from "./kept";
 import { type Every, LETTERS, OVER, type Puts, boxesIn, inks, jobsIn } from "./look";
 
 const NONE = 0;
-/** The same color, but one sees less than half of it. */
-const pale = (color: number): number => ((color & 0xffffff00) | 0x60) >>> 0;
+/** The same color, and one sees through it. */
+const through = (color: number, seen: number): number => ((color & 0xffffff00) | seen) >>> 0;
+const pale = (color: number): number => through(color, 0x60);
 
 /** What one can press beside the text, and the one that somebody has chosen. */
 const canIn = ({ ink, line, press }: Shades): Colors => ({
@@ -29,15 +30,19 @@ function jobsOf(shades: Shades): Every<Look> {
   const surface = { fill: depths[1] ?? NONE };
   /** The same, a little stronger. */
   const mine = { fill: depths[2] ?? NONE };
+  /** While somebody holds down what has quiet words in it, too, one can still read them. */
+  const held = { pressed: mine.fill };
   const loud = { fill: on.fill, edge: on.fill, ink: on.ink };
+  const first = { ...loud, pressed: through(on.fill, 0xe8) };
   // Where an edge is all that says so
   const menu = { fill: top.fill, edge: top.edge, line: 1 };
   return {
     ...{ main: {}, bar: surface, side: surface, top: { fill: top.fill }, menu, card: surface },
     ...{ surface, danger: { ...surface, edge: ink, line: 1 }, mine, going: surface },
     ...{ code: surface, gray: mine, room: { fill: NONE }, light: {} },
-    ...{ first: loud, second: sign, thing: { ...surface, edge: NONE }, can, button: can },
-    ...{ still: {}, away: {}, me: can, looks: menu, look: { ...can, on: loud } },
+    ...{ first, second: sign, thing: { ...surface, ...held, edge: NONE }, can, button: can },
+    ...{ open: { ...can, ...held }, still: {}, away: {}, me: { ...can, ...held } },
+    ...{ looks: menu, look: { ...can, on: loud } },
     ...{ sign, face: sign, chip: surface, loud, logo: { fill: NONE } },
     // ── quickdraw-game:start ──
     ...{ gold: loud, silver: sign, bronze: sign, you: loud },
@@ -47,6 +52,7 @@ function jobsOf(shades: Shades): Every<Look> {
         name: ink,
         headline: ink,
         title: ink,
+        named: ink,
         strong: ink,
         soft: names,
         over: names,

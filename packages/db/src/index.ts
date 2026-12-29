@@ -100,8 +100,8 @@ export const prisma = new Proxy({} as PrismaClient, {
  * The tracked client (`trackPrisma`, applied last): every write through it
  * reaches the quickdraw server's flush, which sends entity frames and
  * collection deltas to subscribers. The one client the API server, the MCP
- * server and the services write through (handlers receive it as `db`); the
- * tests and the bench track their own database the same way
+ * server and the services write through (handlers receive it as `db`);
+ * whatever runs on a test database tracks that one the same way
  * (`@project/db/testing`). Created on first use, like {@link prisma}, so
  * importing this module needs no `DATABASE_URL`. Its type carries
  * quickdraw's mark (`Tracked<PrismaClient>`), so a helper that writes takes

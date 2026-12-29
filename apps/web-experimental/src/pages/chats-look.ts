@@ -1,5 +1,5 @@
 // The boxes of the list of somebody's chats, beside the frame: how large they are, and what for.
-import { APART, dialog, lookOf, pageTitle, small, wrongWords } from "../looks/look";
+import { APART, dialog, inTheMiddle, lookOf, pageTitle, small, wrongWords } from "../looks/look";
 import Drawing from "./chats-drawing";
 
 /** What stands there while there's no list. */
@@ -11,7 +11,7 @@ export const look = lookOf(Drawing, "Your chats", {
   "Your chats.Page.Main.Top.New Chat": first,
   "Your chats.Page.Main.All": { gap: APART },
   "Your chats.Page.Main.All.Your chat": { pad: [12, 16], round: 14, job: "thing" },
-  "Your chats.Page.Main.All.Your chat.Chat title": { words: { weight: 600 }, job: "title" },
+  "Your chats.Page.Main.All.Your chat.Chat title": { words: { weight: 600 }, job: "named" },
   "Your chats.Page.Main.All.Your chat.About": { words: small, job: "soft" },
   "Your chats.Page.Main.All.Loading": { gap: APART },
   "Your chats.Page.Main.All.Loading.Gray row": { round: 14, job: "gray" },
@@ -19,6 +19,7 @@ export const look = lookOf(Drawing, "Your chats", {
   "Your chats.Page.Main.All.Empty": instead,
   "Your chats.Page.Main.All.Empty.Nothing yet": soft,
   "Your chats.Page.Main.All.Failed": instead,
+  "Your chats.Page.Main.All.Failed.Couldn't load your chats": inTheMiddle,
   "Your chats.Page.Main.All.Failed.Why": soft,
   "Your chats.Name the chat.Ask": dialog,
   "Your chats.Name the chat.Ask.Why not": wrongWords,

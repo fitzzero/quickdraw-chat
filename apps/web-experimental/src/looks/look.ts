@@ -51,6 +51,8 @@ export interface Jobs<L> {
   readonly thing: L;
   /** What one can press as well. It's quiet, and shows itself under the hand. */
   readonly can: L;
+  /** The same, with small words in it: one opens something of a list with that. */
+  readonly open: L;
   /** A button that holds a sign, and looks like all others. */
   readonly button: L;
   /** A button that stays flat: in the menu, or one that nobody can use yet. */
@@ -86,11 +88,16 @@ export interface Inks {
   /** The app's name, large on its home page. */
   readonly name: Color;
   /**
-   * The titles of a page and of its parts, and what one thing in there is called. Their boxes don't care how wide
-   * these words are, so a look can have letters of its own for them.
+   * The titles of a page and of its parts: a few words of ours, in a line with more room than they need. So a look
+   * can have letters of its own for them, and nothing moves.
    */
   readonly headline: Color;
   readonly title: Color;
+  /**
+   * What somebody has called something, such as a chat, or the title of a narrow card. In other letters it could take
+   * one line more, so these are the same in all looks.
+   */
+  readonly named: Color;
   /** Words that count more, or less. */
   readonly strong: Color;
   readonly soft: Color;
@@ -174,6 +181,8 @@ export const small = { size: 13, line: 18 } as const;
 export const wrongWords = { middle: true, words: { weight: 600 }, job: "wrong" } as const;
 /** A button that is only a sign. One sees its corners under the hand. */
 export const only = { round: 12, job: "can" } as const;
+/** A title in the middle has all the room beside it, too: its letters can be wider in another look. */
+export const inTheMiddle = { middle: true } as const;
 /** The title of a page, and what asks something over it. */
 export const pageTitle = { words: { size: 28, line: 36, track: -0.6 }, job: "headline" } as const;
 export const dialog = { pad: 24, gap: 16, round: 24, job: "top" } as const;
@@ -249,7 +258,7 @@ const FRAME: Boxes<typeof Frame> = {
   "Frame.Page.Header": { ...bar, pad: [0, 12] },
   "Frame.Page.Header.Where.Here": place,
   "Frame.Page.Header.Where.Here.Title": placeName,
-  "Frame.Page.Header.Where.This chat": { words: { size: 17, line: 24 } },
+  "Frame.Page.Header.Where.This chat": { words: { size: 17, line: 24 }, job: "named" },
   "Frame.Page.Header.Where.Gray name": gray,
   "Frame.Page.Header.Look": lookButton,
   "Frame.Page.Header.Look.Half": { words: { size: 20, line: 24 } },
@@ -263,7 +272,7 @@ const FRAME: Boxes<typeof Frame> = {
   "Frame phone.Header.Logo": logo,
   "Frame phone.Header.Where.Here": { ...place, pad: [6, 8], gap: 6 },
   "Frame phone.Header.Where.Here.Title": placeName,
-  "Frame phone.Header.Where.This chat": { words: { size: 16, line: 20 } },
+  "Frame phone.Header.Where.This chat": { words: { size: 16, line: 20 }, job: "named" },
   "Frame phone.Header.Where.Gray name": gray,
   "Frame phone.Header.Standard": only,
   "Frame phone.Header.Details": only,

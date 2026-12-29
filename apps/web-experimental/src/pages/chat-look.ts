@@ -1,5 +1,5 @@
 // The boxes of a chat, beside the frame: how large they are, and what for.
-import { LIGHT, dialog, lookOf, only, small } from "../looks/look";
+import { LIGHT, dialog, inTheMiddle, lookOf, only, small } from "../looks/look";
 import Drawing from "./chat-drawing";
 
 /** So close stand two messages of one run. */
@@ -93,19 +93,22 @@ export const look = lookOf(
     "One chat.Page.Body.Main.Write.Send.Arrow": { ...arrow, job: "onFirst" },
     "One chat.Page.Body.Main.Write.Send.Pale arrow": { ...arrow, job: "pale" },
     "One chat.Page.Body.Main.Closed": instead,
+    "One chat.Page.Body.Main.Closed.Chat unavailable": inTheMiddle,
     "One chat.Page.Body.Main.Closed.Either": soft,
+    "One chat.Page.Body.Main.Closed.Not Found": inTheMiddle,
     "One chat.Page.Body.Main.Closed.Gone": soft,
     "One chat.Page.Body.Main.Closed.Back to Chats": {
       ...{ pad: [8, 20], middle: true, words: { weight: 600 }, job: "first" },
     },
     "One chat.Page.Body.Main.Failed": instead,
+    "One chat.Page.Body.Main.Failed.Couldn't load this chat": inTheMiddle,
     "One chat.Page.Body.Main.Failed.Why": soft,
     "One chat.Page.Body.Aside": pane,
     "One chat.Page.Body.Aside.Details": { gap: 14 },
     "One chat.Page.Body.Aside.Details.Title": inPane,
     "One chat.Page.Body.Aside.Details.Title.Its title": { gap: 4 },
     "One chat.Page.Body.Aside.Details.Title.Its title.Chat title": {
-      words: { size: 17, line: 24 },
+      ...{ words: { size: 17, line: 24 }, job: "named" },
     },
     "One chat.Page.Body.Aside.Details.Title.Its title.Rename": only,
     "One chat.Page.Body.Aside.Details.Not renamed": { ...inPane, ...wrong },

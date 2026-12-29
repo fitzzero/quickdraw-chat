@@ -3,7 +3,7 @@
   "budgets": {
     "a word that a page and an agent hear": {
       "statements": 8,
-      "bytes": 1546,
+      "bytes": 1835,
       "calls": [
         {
           "call": "boardService.say",
@@ -13,7 +13,7 @@
         {
           "call": "boardService.wait",
           "statements": 6,
-          "bytes": 216
+          "bytes": 505
         }
       ]
     }

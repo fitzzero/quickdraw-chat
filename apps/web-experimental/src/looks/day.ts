@@ -12,7 +12,7 @@ export const day = putsOn(
     name: "Day",
     behind: {
       fill: { from: 0xeef1fdff, to: 0xd9def3ff },
-      dots: { every: 32, size: 1, ink: 0x8d99cf66 },
+      dots: { every: 32, size: 1, ink: 0x8d99cf4d },
     },
     paper: {
       ...{ shade: 0x1d214470, shadow: 0x3f4a8cff, ink: INK, hint: 0x5a628fff },
@@ -50,7 +50,15 @@ export const day = putsOn(
     ...{ gray: 0x5c6bd91f, danger: 0xd0455f99 },
     light: { fill: 0xffffff73, light: 0xffffffff, glow: { soft: 260, strong: 0.9 } },
     inks: {
-      ...{ name: 0x4a35c9ff, headline: INK, title: INK, strong: INK, soft: DIM, over: 0x5f34e0ff },
+      ...{
+        name: 0x4a35c9ff,
+        headline: INK,
+        title: INK,
+        named: INK,
+        strong: INK,
+        soft: DIM,
+        over: 0x5f34e0ff,
+      },
       ...{ wrong: 0xb3243aff, onFirst: 0xffffffff, pale: 0x626a94ff },
       ...{ onMine: INK, onMineSoft: 0x4b4180ff },
       ...{ plain: 0x2a2f55ff, comment: 0x5f678fff, string: 0x2f6b1fff, keyword: 0x6d33d6ff },

@@ -28,19 +28,19 @@ afterEach(() => {
 });
 
 describe("the sign-in's landing page", () => {
-  it.each(["/", "/game", "/chat/1?tab=members#last"])("goes on to the stored path %s", (path) => {
+  it.each(["/", "/chats", "/chat/1?tab=members#last"])("goes on to the stored path %s", (path) => {
     expect(destination(path)).toBe(path);
     expect(sessionStorage.getItem("returnTo")).toBeNull();
   });
 
   it("goes there in development too, where React runs each effect twice", () => {
-    expect(destination("/game", React.StrictMode)).toBe("/game");
+    expect(destination("/chats", React.StrictMode)).toBe("/chats");
   });
 
   it.each([
     null,
     "",
-    "game",
+    "chats",
     "https://other.example",
     "//other.example",
     "/\\other.example",

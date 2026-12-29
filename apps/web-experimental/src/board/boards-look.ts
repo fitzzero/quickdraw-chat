@@ -12,8 +12,8 @@ export const look = lookOf(Drawing, undefined, {
   "Boards.List": { pad: [4, 10], gap: 10 },
   "Boards.List.Board": { pad: [2, 4], gap: 0, round: 14, job: "surface" },
   // What opens a board fills its row, up to the dots
-  "Boards.List.Board.Open": { pad: 8, gap: 2, round: 10, job: "can" },
-  "Boards.List.Board.Open.Name": { words: { weight: 600 }, job: "title" },
+  "Boards.List.Board.Open": { pad: 8, gap: 2, round: 10, job: "open" },
+  "Boards.List.Board.Open.Name": { words: { weight: 600 }, job: "named" },
   "Boards.List.Board.Open.About": { words: small, job: "soft" },
   "Boards.List.Board.More": only,
   "Boards.List.Board.More.Dots": { words: { size: 20, weight: 700 } },
@@ -26,6 +26,7 @@ export const look = lookOf(Drawing, undefined, {
   "Boards.New board.Create": first,
   "Boards.New board.Wrong": wrongWords,
   "Boards.Goodbye": { ...dialog, pad: 20 },
+  "Boards.Goodbye.Question": { job: "named" },
   "Boards.Goodbye.Forever": soft,
   "Boards.Goodbye.Others": soft,
   "Boards.Goodbye.Owner": soft,

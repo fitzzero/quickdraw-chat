@@ -9,6 +9,8 @@ export default defineConfig({
     include: ["src/**/*.test.ts"],
     exclude: ["**/node_modules/**", "**/dist/**", "src/**/*.int.test.ts"],
     setupFiles: ["./src/__tests__/unit-setup.ts"],
+    // Only there to end what hangs (.claude/rules/testing-patterns.md)
+    testTimeout: 60_000,
     coverage: {
       provider: "v8",
       reporter: ["text", "json", "html"],

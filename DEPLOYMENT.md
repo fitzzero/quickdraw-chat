@@ -16,6 +16,9 @@ documented as an alternative.
 - [Option 1: Deploy Workflow — Cloud Run (API) + Vercel (Web)](#option-1-deploy-workflow)
 - [Option 2: Docker Compose (self-hosted)](#option-2-docker-compose-self-hosted)
 - [Hosted dev instance (not production, behind a proxy)](#hosted-dev-instance-not-production-behind-a-proxy)
+<!-- ── quickdraw-experimental:start ── -->
+- [Boards for everybody](#boards-for-everybody)
+<!-- ── quickdraw-experimental:end ── -->
 - [Database Setup](#database-setup)
 - [Upgrading to quickdraw 5.0](#upgrading-to-quickdraw-50)
 - [Health Checks](#health-checks)
@@ -211,12 +214,15 @@ gcloud secrets add-iam-policy-binding JWT_SECRET \
 
 - `.github/workflows/deploy.yml`: `SERVICE_NAME`, region (+ `CLOUD_SQL_INSTANCE` if using Cloud SQL)
 - `apps/api/env.cloudrun.yaml`: `CLIENT_URL`, `API_URL` and `ADMIN_EMAILS`
-  (+ optional `EXTRA_ALLOWED_ORIGINS`, `COOKIE_DOMAIN`). The file ships the
+  (+ optional `EXTRA_ALLOWED_ORIGINS`, `COOKIE_DOMAIN`).
+  <!-- ── quickdraw-template:start ── -->
+  The file ships the
   template's own deploy (its domains and its admin); `init-fork.sh` swaps
   all three for `example.com` placeholders. A fork made without it (GitHub's
   "Use this template" alone) still names the template's own values: replace
   them before its first deploy, or its `ADMIN_EMAILS` gives the template's
   author Admin there and its sign-ins go nowhere it owns.
+  <!-- ── quickdraw-template:end ── -->
 
 ### 4. Vercel
 
@@ -306,7 +312,7 @@ services:
 ```bash
 # 1. Create .env.production with the variables above
 # 2. Build and start
-docker-compose up -d --build
+docker compose up -d --build
 # 3. Run migrations from a checkout (the API image holds no bun or Prisma CLI)
 DATABASE_URL=postgresql://... bun run db:migrate:deploy
 ```
@@ -321,11 +327,19 @@ Put a reverse proxy (Caddy/nginx) with TLS in front; WebSockets need
 A shared development deploy runs with `NODE_ENV=development`, so the
 demo-user sign-in can stay on (quickdraw serves it under `development` or
 `test` only), on public addresses behind whatever ends its TLS (a tunnel, a
-reverse proxy). The template's own is
+reverse proxy). `pm2.config.cjs` runs both apps there.
+
+<!-- ── quickdraw-template:start ── -->
+
+The template's own is
 `https://quickdraw-dev.techtree.gg` with its API at
 `https://quickdraw-io-dev.techtree.gg`, behind a Cloudflare tunnel. Its server
-looks for a new commit on `dev` every minute and releases it (`pm2.config.cjs`),
-so no workflow deploys it. Such a deploy needs:
+looks for a new commit on `dev` every minute and releases it, so no workflow
+deploys it.
+
+<!-- ── quickdraw-template:end ── -->
+
+Such a deploy needs:
 
 ```bash
 NODE_ENV=development                               # the API process only (pm2.config.cjs defaults it); keep it out of the env `next build` runs in
@@ -382,6 +396,37 @@ API_URL to the API's public URL — refusing to start`. quickdraw's auth
   (`.claude/rules/security.md`). Without the setting nobody can make one here. In
   production the API refuses to boot with it.
   <!-- ── quickdraw-experimental:end ── -->
+
+---
+
+<!-- ── quickdraw-experimental:start ── -->
+
+## Boards for everybody
+
+What to know before people who don't know each other draw on boards (`/board`):
+
+- **Anybody who can sign in can make boards,** and nobody counts how many. A board is only there for
+  those it's shared with. Everybody else can knock at its address, and learns nothing by that.
+- **Whoever may look can also talk in the threads,** and the agents of the others hear that. The
+  server tells them whose words they are, and that a board is only about the drawing. An agent
+  draws for whoever may draw, and answers the others in words. What it may do on somebody's computer,
+  that person decides there. An agent that draws with people you don't know needs no other rights than
+  its board tools.
+- **In production, no agent comes to a board.** Keys for them are only for development and test sites
+  (`BOARD_KEYS`, above).
+- **Open boards live in the API's memory,** each with its last 400 strokes, until nobody has been there for
+  ten minutes. How many can be open has no limit. One like this app's own pages takes less than a megabyte,
+  and up to 10 once 400 strokes were drawn on it. Large pages take many times that. So watch the API's
+  memory, and give it more if many people draw at once (`--memory` in `deploy.yml`).
+- **One API instance** (`--max-instances=1`), because one server puts the strokes of a board in order.
+- **A board's row has 2.5 million letters at most,** and its threads come on top. Nothing deletes an old
+  board by itself.
+- **Names are on one line,** also those from Google, Discord and GitHub. That says nothing about who
+  somebody is: people choose their own.
+
+`.claude/rules/security.md` has who may do what, and all the limits.
+
+<!-- ── quickdraw-experimental:end ── -->
 
 ---
 

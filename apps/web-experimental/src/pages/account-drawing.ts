@@ -46,7 +46,7 @@ export default drawing({
             },
             failed: {
               Failed: column({
-                "Couldn't load your account": title("Couldn't load your account").at("top middle"),
+                "Couldn't load your account": title("Couldn't load your account"),
                 Why: text("The server took too long. Try again.").example.at("top middle"),
                 "Try again": button("Try again").at("top middle"),
               }),

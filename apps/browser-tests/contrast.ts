@@ -29,23 +29,25 @@ interface Words {
   readonly lines: readonly (readonly [left: number, top: number, right: number, bottom: number])[];
 }
 
-/** Says where all words are that one sees, and takes them away until `showWords`. */
-function hideWords(hand: Hand | undefined): Words[] {
-  const isNow = (rules: string): string => rules.replaceAll(hand ?? "", ":not(x)");
-  const sheets = hand === undefined ? [] : document.querySelectorAll("style[data-colors]");
+/** Nothing glides any more, and all of it looks as below this hand. Until `showWords`. */
+function layHand(hand: Hand | undefined): void {
   const add = (rules: string, media = ""): void => {
     const sheet = document.createElement("style");
     Object.assign(sheet, { media, textContent: rules });
     sheet.dataset.check = "";
     document.head.append(sheet);
   };
-  // Nothing glides there: each color counts as it is in the end
   add("*,*::before,*::after{transition:none!important}");
-  for (const sheet of sheets) {
+  if (hand === undefined) return;
+  for (const sheet of document.querySelectorAll("style[data-colors]")) {
     // The rules for both at once come after those for one of them
-    const rules = isNow((sheet.textContent ?? "").replaceAll(":not(:has(:active))", ""));
-    add(rules, sheet.getAttribute("media") ?? "");
+    const rules = (sheet.textContent ?? "").replaceAll(":not(:has(:active))", "");
+    add(rules.replaceAll(hand, ":not(x)"), sheet.getAttribute("media") ?? "");
   }
+}
+
+/** Says where all words are that one sees, and takes them away until `showWords`. */
+function hideWords(): Words[] {
   const pen = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
   const inkOf = (color: string): number[] => {
     pen?.clearRect(0, 0, 1, 1);
@@ -53,10 +55,25 @@ function hideWords(hand: Hand | undefined): Words[] {
     pen?.fillRect(0, 0, 1, 1);
     return [...(pen?.getImageData(0, 0, 1, 1).data ?? [])];
   };
-  /** Another box can lie over it, or it's scrolled away. */
+  /** Another box can lie over it. */
   const isSeen = (element: Element, x: number, y: number): boolean => {
     const there = document.elementFromPoint(x, y);
     return there !== null && (element.contains(there) || there.contains(element));
+  };
+  /** What scrolls cuts off whatever is in it, and has its own edge there. */
+  const cutOff = (element: Element, rects: readonly DOMRect[]): readonly DOMRect[] => {
+    let [left, top, right, bottom] = [0, 0, innerWidth, innerHeight];
+    for (let one: Element | null = element; one !== null; one = one.parentElement) {
+      if (getComputedStyle(one).overflow === "visible") continue;
+      const edge = one.getBoundingClientRect();
+      [left, top] = [Math.max(left, edge.left + 2), Math.max(top, edge.top + 2)];
+      [right, bottom] = [Math.min(right, edge.right - 2), Math.min(bottom, edge.bottom - 2)];
+    }
+    return rects.flatMap((rect) => {
+      const [x, y] = [Math.max(left, rect.left), Math.max(top, rect.top)];
+      const [width, height] = [Math.min(right, rect.right) - x, Math.min(bottom, rect.bottom) - y];
+      return width > 2 && height > 2 ? [new DOMRect(x, y, width, height)] : [];
+    });
   };
   const all: Words[] = [];
   const take = (
@@ -65,9 +82,9 @@ function hideWords(hand: Hand | undefined): Words[] {
     rects: readonly DOMRect[],
     pseudo?: string,
   ): void => {
-    // Whatever nobody can use may be paler
-    if (!element.checkVisibility() || element.closest(":disabled") !== null) return;
-    const lines = rects.filter(({ left, top, right, bottom, height }) =>
+    // Whatever nobody can use may be paler, also what lies behind a question
+    if (!element.checkVisibility() || element.closest(":disabled, [inert]") !== null) return;
+    const lines = cutOff(element, rects).filter(({ left, top, right, bottom, height }) =>
       [left + 1, (left + right) / 2, right - 1].every((x) =>
         [top + height / 4, bottom - height / 4].every((y) => isSeen(element, x, y)),
       ),
@@ -106,9 +123,12 @@ function hideWords(hand: Hand | undefined): Words[] {
     const middle = new DOMRect(x + width / 2 - 7, y + height / 2 - 7, 14, 14);
     take(face, `${face.dataset.letter ?? ""}, in the place of a face`, [middle], "::before");
   }
+  const sheet = document.createElement("style");
   const none =
     "color:transparent!important;text-shadow:none!important;caret-color:transparent!important";
-  add(`#page *,#page ::before,#page ::placeholder{${none}}`);
+  sheet.textContent = `#page *,#page ::before,#page ::placeholder{${none}}`;
+  sheet.dataset.check = "";
+  document.head.append(sheet);
   return all;
 }
 function showWords(): void {
@@ -156,7 +176,8 @@ async function findPale([picture, words, enough]: readonly [string, readonly Wor
 
 /** All words on the page as it is right now that one can't read well enough, and why. */
 export async function paleWords(page: Page, hand?: Hand): Promise<readonly string[]> {
-  const words = await page.evaluate(hideWords, hand);
+  await page.evaluate(layHand, hand);
+  const words = await page.evaluate(hideWords);
   const picture = (await page.screenshot()).toString("base64");
   await page.evaluate(showWords);
   const pale = await page.evaluate(findPale, [picture, words, ENOUGH] as const);

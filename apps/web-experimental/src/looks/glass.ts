@@ -98,7 +98,7 @@ function piecesIn(light: Light) {
       shadow: "none",
     },
     hover: { fill: hover, edge: NONE, ink: inkOf.strong, glow: "none", ...STILL },
-    press: { fill: press, edge: NONE, glow: "none", ...STILL },
+    press: { fill: press, edge: NONE, ink: inkOf.strong, glow: "none", ...STILL },
     on: light.here,
   };
   const top: BoxLook = {
@@ -145,7 +145,8 @@ function kindsIn(light: Light, { around, face }: Pieces): Dress["kinds"] {
     },
     link: {
       ...{ line: 1, edge: NONE, ink: light.quiet, light: violet },
-      ...{ hover: { fill: light.hover, ink: inkOf.strong }, press: { fill: light.press } },
+      hover: { fill: light.hover, ink: inkOf.strong },
+      press: { fill: light.press, ink: inkOf.strong },
       on: { ...light.here, glow: around(18, 0.35) },
     },
     field: { line: 1, fill: light.deep, edge: light.deepEdge, hover: { edge: blue } },
@@ -163,7 +164,9 @@ function jobsIn(light: Light, pieces: Pieces): Dress["jobs"] {
     main: { line: 1, fill: run(light.main), edge: faint },
     bar: { ...pane, fill: run(light.bar), edge: light.beam },
     side: { ...pane, fill: run(light.side), edge: rim },
-    ...{ top, menu: top, card: top, surface, danger: { ...surface, edge: danger } },
+    ...{ top, card: top, surface, danger: { ...surface, edge: danger } },
+    // It lies close to its button, and one still has to read what stands on that
+    menu: { ...top, shadow: below(6, 18, 0.35), glow: around(24, 0.16) },
     mine: { ...surface, fill: run(light.mine), edge: run(light.mineEdge) },
     going: { ...surface, fill: run(light.going), edge: run(light.goingEdge) },
     ...{ code: { line: 1, ...light.code }, gray: { fill: light.gray }, room: { fill: NONE } },
@@ -171,9 +174,13 @@ function jobsIn(light: Light, pieces: Pieces): Dress["jobs"] {
     first: {
       ...{ ...strong, ...SIDE, glow: around(22, 0.6) },
       hover: { edge: { from: 0xffffffff, to: 0xb79dffff }, glow: around(34, 0.95, 1), ...UP },
-      press: { fill: { from: 0x5326d6ff, to: 0x6d40f5ff }, glow: around(14, 0.7), ...DOWN },
+      press: {
+        ...{ fill: { from: 0x5326d6ff, to: 0x6d40f5ff }, ink: inkOf.onFirst },
+        ...{ glow: around(14, 0.7), ...DOWN },
+      },
     },
-    ...{ second: thing, thing, can: quiet, still: { thick: 0, hover: STILL, press: STILL } },
+    ...{ second: thing, thing, can: quiet, open: quiet },
+    still: { thick: 0, hover: STILL, press: STILL },
     // A button that holds others has no side by itself
     button: { line: 1, ...SIDE },
     away: { ink: inkOf.wrong, edge: danger },

@@ -134,8 +134,7 @@ Keep the game as its players see it:
    `new …Geometry(` and new textures, each in one setup file).
 4. In `apps/web/package.json`, replace `pixi.js` with the engine and run
    `bun install`. In `scripts/strip-game.mjs`, delete the new package
-   where it deletes `pixi.js`, so `init-fork.sh --without-game` still
-   drops it.
+   where it deletes `pixi.js`, so that the script still drops the engine.
 5. `?gpu=webgl|webgpu` reaches `mount` as `preference`. An engine with both
    backends honors it. An engine with one ignores it: run
    `bench:web --gpu webgl` for its one card. `stats().backend` says what

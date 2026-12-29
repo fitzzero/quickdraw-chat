@@ -1,11 +1,19 @@
 // Makes the app that quickdraw-ui draws: plain files in a folder of the standard app's
 // `public`, whose web server sends them (src/ours.ts). `--watch` makes them again after
 // every change, for `bun run dev`.
-import { existsSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { relative, resolve } from "node:path";
 import { type BuildOptions, type Plugin, build, context } from "esbuild";
 import messages from "../../web/src/messages/en.json" with { type: "json" };
-import { FILES } from "../src/ours.ts";
+import { DOCUMENTS, FILES, PAGES } from "../src/ours.ts";
 import { STANDARD } from "./standard.ts";
 import { writePages } from "./written.ts";
 
@@ -185,10 +193,30 @@ const options: BuildOptions = {
   plugins: [pages, oneLanguage, check],
 };
 
+/**
+ * Next.js says that it's ready a few seconds before the first build of `bun run dev` is, and whoever goes
+ * there at once would find "Not Found". So until then each page is one that looks again by itself.
+ */
+function comeSoon(): void {
+  const html = `<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light dark" />
+<title>One moment…</title>
+<p>One moment… This page comes by itself, as soon as the terminal says that the app is there.</p>
+<script>setTimeout(() => location.reload(), 500)</script>
+`;
+  mkdirSync(out, { recursive: true });
+  for (const page of ["pages", ...Object.values({ ...PAGES, ...DOCUMENTS })]) {
+    writeFileSync(`${out}/${page}.html`, html);
+  }
+}
+
 rmSync(out, { recursive: true, force: true });
 // Whoever has built this before has its files there, too, and nothing asks for them any more
 rmSync("../web/public/experimental", { recursive: true, force: true });
 if (watching) {
+  comeSoon();
   await (await context(options)).watch();
 } else {
   await build(options);

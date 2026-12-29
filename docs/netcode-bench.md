@@ -15,7 +15,7 @@ bun run bench:netcode -- --all --runs 3 --remotes present --label remotes-presen
 bun run bench:compare bench-baselines/baseline-3p-100ms.json bench-results/baseline-3p-100ms/<card>.json
 bun run bench:web                              # the browser tier on a desk: three scenarios, both GPU backends, judged per display rate
 bun run bench:web -- --scenario baseline-3p-100ms --gpu webgl --runs 3   # median-of-3 on one backend, judged on the aggregate
-bun run bench:play -- --url https://quickdraw-dev.techtree.gg/game   # a guest session on a deployed instance, after a deploy
+bun run bench:play -- --url https://dev.example.com/game   # a guest session on a deployed instance, after a deploy
 ```
 
 Scorecards land in `bench-results/<scenario>/` (gitignored). Reference
@@ -156,7 +156,7 @@ in `apps/browser-tests/game/session.ts`. The web app is a build of its own
 ## After a deploy: `bench:play`
 
 The bench plays against a bench server; a deploy is judged by playing it.
-`bun run bench:play -- --url https://quickdraw-dev.techtree.gg/game`
+`bun run bench:play -- --url https://dev.example.com/game`
 (`apps/bench-web/src/probe-live.ts`) opens the page in a headed Chromium,
 signs in as a guest through the real dialog, plays a human-like wander for
 `--seconds` (60), respawning through the dialog when it dies, and measures

@@ -38,14 +38,12 @@ const LOAD: Readonly<Record<LookName, () => Promise<Loaded>>> = {
 };
 const there = new Map<LookName, Promise<unknown>>();
 /** The letters of a look, once. Whoever doesn't get them sees others of their device in their place. */
-function lettersOf(look: LookName): Promise<unknown> {
-  const faces = Object.entries(LOOKS[look].letters ?? {}).map(
-    ([name, file]) => new FontFace(name, `url(${FILES}/${file})`, { weight: "1 1000" }),
-  );
+export function lettersOf(look: LookName): Promise<unknown> {
   const coming =
     there.get(look) ??
     Promise.allSettled(
-      faces.map((face) => {
+      Object.entries(LOOKS[look].letters ?? {}).map(([name, file]) => {
+        const face = new FontFace(name, `url(${FILES}/${file})`, { weight: "1 1000" });
         document.fonts.add(face);
         return face.load();
       }),

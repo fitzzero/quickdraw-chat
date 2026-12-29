@@ -1,5 +1,5 @@
 // The boxes of High Scores, beside the frame: how large they are, and what for.
-import { lookOf, pageTitle, small } from "../looks/look";
+import { inTheMiddle, lookOf, pageTitle, small } from "../looks/look";
 import Drawing from "./scores-drawing";
 
 const head = {
@@ -34,5 +34,6 @@ export const look = lookOf(Drawing, "High Scores", {
   "High Scores.Page.Main.Best.Runs.Loading.Gray row": { round: 14, job: "gray" },
   "High Scores.Page.Main.Best.Runs.Loading.Slow": { pad: [10, 0], words: small, job: "soft" },
   "High Scores.Page.Main.Best.Failed": { pad: [32, 0], gap: 12 },
+  "High Scores.Page.Main.Best.Failed.Couldn't load the high scores": inTheMiddle,
   "High Scores.Page.Main.Best.Failed.Why": soft,
 });

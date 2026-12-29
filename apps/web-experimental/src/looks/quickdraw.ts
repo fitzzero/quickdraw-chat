@@ -33,7 +33,7 @@ export const quickdraw = putsOn(
     held: [0x1b1e38ff, 0x2a2e52ff],
     off: { fill: 0x1b1d30ff, edge: 0x3a406899, ink: 0x8790b8ff },
     ...{ deep: 0x0c0d17ff, deepEdge: 0x59628fff },
-    ...{ quiet: 0xb4bde2ff, hover: 0x7aa2f724, press: 0x7aa2f740 },
+    ...{ quiet: 0xb4bde2ff, hover: 0x7aa2f724, press: 0x0c0d1799 },
     here: {
       fill: { from: 0x7c4dff80, to: 0x7c4dff1a, goes: "right" },
       edge: { from: 0x9fdcffd0, to: 0x7c4dff33, goes: "right" },
@@ -56,6 +56,7 @@ export const quickdraw = putsOn(
         name: 0xd9deffff,
         headline: BRIGHT,
         title: BRIGHT,
+        named: BRIGHT,
         strong: BRIGHT,
         soft: DIM,
         over: 0xc3a6ffff,

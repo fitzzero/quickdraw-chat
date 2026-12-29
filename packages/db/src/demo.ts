@@ -85,11 +85,11 @@ async function seedChat(
   const messages: Array<{ userId: string; content: string }> = [
     {
       userId: ids.adminId,
-      content: "Welcome to the demo chat! This data comes from packages/db/src/seed.ts.",
+      content: "Welcome to the demo chat! This data comes from packages/db/src/demo.ts.",
     },
     {
       userId: ids.moderatorId,
-      content: "Each demo user has a different access level — admin, moderator, and read-only.",
+      content: "Each of us has another access level in this chat: Admin, Moderate and Read.",
     },
     {
       userId: ids.userId,

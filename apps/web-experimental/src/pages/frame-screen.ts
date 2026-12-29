@@ -74,7 +74,7 @@ const LOOK_ROWS = EACH_LOOK.flatMap((_, k) => (k % BESIDE === 0 ? [k] : []));
 export function onlySide({ look }: Around): string | undefined {
   const { name, side, other } = LOOKS[look];
   if (side === undefined || other !== undefined) return undefined;
-  return `“${name}” is always ${side === "day" ? "bright" : "dark"}`;
+  return `“${name}” is ${side === "day" ? "bright" : "dark"}, by day and at night`;
 }
 
 const opening = (frame: Frame, what: Around["open"]) => (): void => {

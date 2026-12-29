@@ -33,11 +33,14 @@ function lineFor({ support, isBlocked }: Push): string {
     ? "Blocked by your browser — update this site's notification permission in browser settings"
     : "Receive notifications for new messages";
 }
-/** Day and night are the device's, until somebody chooses the other one. */
+/**
+ * Day and night are the device's, until somebody chooses the other one. All that it can say there is about as long,
+ * so it has as many lines on a phone.
+ */
 function lineAt({ isNight, isNightOutside }: Around): string {
   return isNight === isNightOutside
     ? "As on your device, until you switch it"
-    : "Kept in this browser, whatever your device says";
+    : "Kept here, whatever your device says";
 }
 const GrayWords = (_: number): Fill<typeof Drawing, "Gray words"> => ({});
 const GraySwitch = (_: number): Fill<typeof Drawing, "Gray switch"> => ({});

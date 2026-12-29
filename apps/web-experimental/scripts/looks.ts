@@ -9,7 +9,7 @@ const PLACE = '<script id="look"></script>';
 type Grounds = Readonly<Record<string, readonly [day: string, night: string]>>;
 /**
  * Which look it is, by what the device keeps (src/looks/kept.ts, src/looks/light.ts and src/ink.ts), and the color
- * around the page. `first` is the name of the first picture (src/looks/every.ts) for whoever has chosen
+ * around the page. `first` is the name of the first picture (src/looks/choices.ts) for whoever has chosen
  * something, and nothing for everybody else.
  */
 const lookNow = (inks: Grounds): string => `<script>

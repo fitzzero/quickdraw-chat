@@ -48,12 +48,9 @@ test.describe("nothing moves when somebody takes another look", () => {
   /** All that a page says about its look, in the words of the first one. */
   const inBones = (line: string, look: LookName): string =>
     line
-      .replace(`◐${nameOf(look)}`, `◐${nameOf("bones")}`)
-      .replace(/“.+” is always (?:bright|dark)/u, "As on your device, until you switch it")
-      .replace(
-        "Kept in this browser, whatever your device says",
-        "As on your device, until you switch it",
-      );
+      .replace(new RegExp(`(?<=^button ◐|^paragraph )${nameOf(look)}(?=:)`, "u"), nameOf("bones"))
+      .replace(/“.+” is bright, by day and at night/u, "As on your device, until you switch it")
+      .replace("Kept here, whatever your device says", "As on your device, until you switch it");
 
   /** Takes each of them, and goes back again, on the page with this title. */
   async function nothingMoves(page: Page, name: string): Promise<void> {
@@ -113,6 +110,11 @@ test.describe("nothing moves when somebody takes another look", () => {
 test.describe("one can read all words, whatever is behind them", () => {
   test.slow();
 
+  /** Presses something that asks a question over the page. */
+  async function ask(page: Page, name: string | RegExp): Promise<void> {
+    await main(page).getByRole("button", { name }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  }
   /** What there is to read, and what one does to see it. */
   const MOMENTS: readonly (readonly [
     path: string,
@@ -120,16 +122,9 @@ test.describe("one can read all words, whatever is behind them", () => {
     does?: (page: Page) => Promise<unknown>,
   ])[] = [
     ["/", "Everything wired, nothing hidden"],
-    [
-      "/",
-      "Everything wired, nothing hidden",
-      (page) =>
-        main(page)
-          .getByRole("button", { name: /^Typed realtime/u })
-          .click(),
-    ],
+    ["/", "Everything wired, nothing hidden", (page) => ask(page, /^Typed realtime/u)],
     ["/chats", "Your Chats"],
-    ["/chats", "Your Chats", (page) => page.getByRole("button", { name: "New Chat" }).click()],
+    ["/chats", "Your Chats", (page) => ask(page, "New Chat")],
     ["/chats", "Your Chats", (page) => openMine(page, "Demo User")],
     ["/chats", "Your Chats", (page) => choiceOf(page, "bones")],
     ["/chats/[chatId]", "Welcome 👋"],
@@ -173,13 +168,14 @@ test.describe("one can read all words, whatever is behind them", () => {
         await withoutCard(page);
         await page.emulateMedia({ colorScheme: light, reducedMotion: "reduce" });
         await keep(page, look);
-        // So high that one sees all of the longest page
-        await page.setViewportSize({ width: viewport?.width ?? 1280, height: 5_000 });
       }
+      const { width } = viewport ?? { width: 1280 };
       const [mine, nobodys] = windows;
       for (const [path, title, does] of MOMENTS) {
         const page = path === "/auth/login" ? nobodys : mine;
         if (page === undefined) continue;
+        // So high that one sees all of it. The home page is the longest one
+        await page.setViewportSize({ width, height: path === "/" ? 5_000 : 1_400 });
         await page.goto(addressOf(path.replace("[chatId]", demo.chatId)));
         await isTaken(page);
         await expect(page.getByRole("heading", { name: title, exact: true })).not.toHaveCount(0);
@@ -290,7 +286,7 @@ test.describe("whoever has chosen no look", () => {
     await expect(dark).not.toBeChecked();
     await dark.click();
     await expect(dark).toBeChecked();
-    await expect(main(page).getByText(/^Kept in this browser/u)).toBeVisible();
+    await expect(main(page).getByText(/^Kept here/u)).toBeVisible();
     await isWorn("quickdraw");
     await page.reload();
     await expect(dark).toBeChecked();
@@ -299,7 +295,7 @@ test.describe("whoever has chosen no look", () => {
     await isWorn("day");
     await choose(page, "office");
     await page.keyboard.press("Escape");
-    await expect(main(page).getByText("“Office” is always bright")).toBeVisible();
+    await expect(main(page).getByText("“Office” is bright, by day and at night")).toBeVisible();
     await expect(dark).toBeDisabled();
   });
 });
@@ -432,10 +428,13 @@ test.describe("on the home page", () => {
 
   test("all looks stand beside each other, also on a small phone", async ({ isMobile, open }) => {
     const page = await open(null, "/");
-    for (const width of isMobile ? [390, 360, 320] : [1280, 900]) {
+    for (const width of isMobile ? [390, 360] : [1280, 900]) {
       await page.setViewportSize({ width, height: 640 });
       await standInARow(page, ...all(page));
     }
+    // This computer can have wider letters than any phone. Then one gets to the last of them all the same
+    await page.setViewportSize({ width: 320, height: 640 });
+    for (const look of EACH_LOOK) await choose(page, look);
   });
 
   test("a note stands above them, and no line of the page lies below them at its end", async ({

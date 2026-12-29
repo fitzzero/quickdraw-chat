@@ -4,11 +4,12 @@ import type { Drawing } from "@fitzzero/quickdraw-ui/draw";
 import { type LabSkin, openLab } from "@fitzzero/quickdraw-ui/web/lab";
 import { HOME } from "../app";
 import { PUTS } from "../looks/every";
+import { lettersOf } from "../looks/kept";
 import type { Puts } from "../looks/look";
 import { EACH_LOOK, LOOKS } from "../looks/names";
 import { library } from "./library";
 
-const all = await library();
+const [all] = await Promise.all([library(), ...EACH_LOOK.map(lettersOf)]);
 const inLook =
   (puts: Puts): LabSkin =>
   (name) =>

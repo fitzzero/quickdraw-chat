@@ -119,18 +119,18 @@ export default drawing({
           },
           closed: {
             Closed: column.wide(400).at("middle")({
-              "Chat unavailable": title("Chat unavailable").at("top middle").onlyIn("not mine"),
+              "Chat unavailable": title("Chat unavailable").onlyIn("not mine"),
               Either: text("This chat was deleted, or you are not a member of it")
                 .at("top middle")
                 .onlyIn("not mine"),
-              "Not Found": title("Not Found").at("top middle").onlyIn("deleted"),
+              "Not Found": title("Not Found").onlyIn("deleted"),
               Gone: text("Chat not found").at("top middle").onlyIn("deleted"),
               "Back to Chats": link("Back to Chats").at("top middle"),
             }),
           },
           failed: {
             Failed: column.wide(400).at("middle")({
-              "Couldn't load this chat": title("Couldn't load this chat").at("top middle"),
+              "Couldn't load this chat": title("Couldn't load this chat"),
               Why: text("The server took too long. Try again.").example.at("top middle"),
               "Try again": button("Try again").at("top middle"),
             }),

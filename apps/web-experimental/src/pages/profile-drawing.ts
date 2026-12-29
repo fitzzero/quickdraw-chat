@@ -66,7 +66,7 @@ export default drawing({
             },
             failed: {
               Failed: column({
-                "Couldn't load your profile": title("Couldn't load your profile").at("top middle"),
+                "Couldn't load your profile": title("Couldn't load your profile"),
                 Why: text("The server took too long. Try again.").example.at("top middle"),
                 "Try again": button("Try again").at("top middle"),
               }),

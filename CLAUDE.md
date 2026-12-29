@@ -1,17 +1,24 @@
 # Quickdraw Chat — Project Context
 
-Quickdraw Chat is a real-time chat application template built on
+Quickdraw Chat is a real-time chat application built on
 `@fitzzero/quickdraw-core` 5.0 (typed real-time services: contracts,
 `qd.defineService` with declared access and row policies, tracked Prisma
 writes that keep live entities and collections current, kits, and a typed
-React client). It is the worked example of a 5.0 app: live lists as
+React client). It has a worked example of each part of a 5.0 app: live lists as
 collections (a chat's messages, each user's chats through a membership
 table), the three row-policy shapes (owner, JSON access list, membership
 table), the read/write, sharing and admin kits, the auth routes kit (OAuth
 plus a development mock sign-in), an MCP server, integration tests on
 PGlite with access matrices, an access snapshot and budgets, CI/CD, and
-conveyor-ready devcontainer config. It is meant to be forked as the
-starting point for new projects (`scripts/init-fork.sh`).
+conveyor-ready devcontainer config.
+
+<!-- ── quickdraw-template:start ── -->
+
+It is a template: new projects are made from it with `scripts/init-fork.sh`, and
+`scripts/try-fork.sh` makes one and checks it. What no new project keeps stands
+between the markers `quickdraw-template`, as this paragraph does.
+
+<!-- ── quickdraw-template:end ── -->
 
 ## Repository Structure
 
@@ -86,15 +93,15 @@ bun run bench:play -- --url <game url>     # a guest session on a deployed insta
 # ── quickdraw-game:end ──
 ```
 
-First-time setup: `docker-compose up -d` (postgres) → `bun install` →
-`bun run db:generate && bun run db:migrate && bun run db:seed` → `bun run dev`
-→ sign in via "Continue as demo user".
+First-time setup: `docker compose up -d --wait` (postgres) → `bun install` →
+`bun run db:migrate && bun run db:seed` → `bun run dev` → sign in via
+"Continue as demo user".
 
 Claudespace/Conveyor pods boot via `scripts/claudespace-start.sh` — see the
 "Claudespace pods" section of `docs/conveyor-prebake.md`. To connect a fork to
 Conveyor from scratch, see `docs/conveyor-setup.md`; the branch contract (PRs
 target `dev`, `main` deploys) is in `CONTRIBUTING.md`. What a fork keeps
-aligned with this template (the toolchain, the gates, the server's and the
+aligned with the template (the toolchain, the gates, the server's and the
 sign-in's wiring), and the command that compares the two, is in
 `docs/template-chassis.md`.
 

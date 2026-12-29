@@ -1,5 +1,5 @@
 // The boxes of the home page, beside the frame: how large they are, and what for.
-import { lookOf, small } from "../looks/look";
+import { inTheMiddle, lookOf, small } from "../looks/look";
 import Drawing from "./home-drawing";
 
 /** Letters of code are all equally wide. */
@@ -31,7 +31,7 @@ export const look = lookOf(Drawing, "Home", {
   "Home.Page.Main.Top.Pitch": { pad: [24, 0], gap: 18, circle: 220, job: "light" },
   "Home.Page.Main.Top.Pitch.Large logo": { job: "logo" },
   "Home.Page.Main.Top.Pitch.Name": {
-    ...{ middle: true, words: { size: 60, weight: 800, line: 68, track: -2 }, job: "name" },
+    ...{ ...inTheMiddle, words: { size: 60, weight: 800, line: 68, track: -2 }, job: "name" },
   },
   "Home.Page.Main.Top.Pitch.Tagline": {
     ...{ middle: true, words: { size: 20, weight: 600, line: 28 }, job: "strong" },
@@ -51,17 +51,20 @@ export const look = lookOf(Drawing, "Home", {
   "Home.Page.Main.What you get.Over": over,
   "Home.Page.Main.What you get.Promise": heading,
   "Home.Page.Main.What you get.Shelf": { pad: [3, 0], gap: 12 },
-  "Home.Page.Main.What you get.Shelf.Feature": {
+  "Home.Page.Main.What you get.Shelf.Place": { pad: 0 },
+  "Home.Page.Main.What you get.Shelf.Place.Feature": {
     ...{ pad: 20, gap: 8, round: 18, middle: false },
     ...{ words: { weight: 400 }, job: "thing" },
   },
-  "Home.Page.Main.What you get.Shelf.Feature.Sign": { words: { size: 26, line: 36 } },
-  "Home.Page.Main.What you get.Shelf.Feature.Feature title": {
-    ...{ words: { size: 16, weight: 600 }, job: "title" },
+  "Home.Page.Main.What you get.Shelf.Place.Feature.Sign": { words: { size: 26, line: 36 } },
+  "Home.Page.Main.What you get.Shelf.Place.Feature.Feature title": {
+    ...{ words: { size: 16, weight: 600 }, job: "named" },
   },
-  "Home.Page.Main.What you get.Shelf.Feature.Short": { words: { size: 14, line: 21 }, ...soft },
-  "Home.Page.Main.What you get.Shelf.Feature.View the code": { words: small, job: "over" },
-  "Home.Page.Main.What you get.Shelf.Gap": { pad: 0, job: "room" },
+  "Home.Page.Main.What you get.Shelf.Place.Feature.Short": {
+    words: { size: 14, line: 21 },
+    ...soft,
+  },
+  "Home.Page.Main.What you get.Shelf.Place.Feature.View the code": { words: small, job: "over" },
   "Home.Page.Main.Quick start": { pad: [32, 0], gap: 12 },
   "Home.Page.Main.Quick start.Over it": over,
   "Home.Page.Main.Quick start.In four commands": heading,
@@ -70,9 +73,11 @@ export const look = lookOf(Drawing, "Home", {
   "Home.Page.Main.Quick start.Terminal.All.Command": { pad: 0 },
   "Home.Page.Main.Quick start.Terminal.All.Command.Prompt": prompt,
   "Home.Page.Main.Quick start.Terminal.All.Command.Types": plain,
+  // ── quickdraw-template:start ──
   "Home.Page.Main.Quick start.Terminal.All.Then": { words: code, job: "comment" },
   "Home.Page.Main.Quick start.Terminal.All.Fork.Another prompt": prompt,
   "Home.Page.Main.Quick start.Terminal.All.Fork.Fork command": plain,
+  // ── quickdraw-template:end ──
   "Home.Page.Main.Quick start.Links": { pad: [16, 0], gap: 8 },
   "Home.Page.Main.Quick start.License": { words: small, ...soft },
   "Home.Page.Main.Below the looks": { job: "room" },

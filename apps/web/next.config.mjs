@@ -29,30 +29,24 @@ const isDev = process.env.NODE_ENV !== "production";
 // Report-Only CSP: violations log to the browser devtools console without
 // blocking anything. Forks tighten it and move it to enforced — see
 // .claude/rules/security.md.
+// ── quickdraw-game:start ──
 // The game's CSP pieces (the game client itself needs no wasm and no
-// blob: images). Each array empties when `init-fork.sh --without-game`
-// strips its marker block, which drops those tokens from the policy (see
-// scripts/strip-game.mjs). The markers can only DELETE lines, so the
-// removable parts live in their own arrays rather than in alternative
-// versions of each directive.
-/** @type {string[]} */
+// blob: images). They live in their own arrays rather than in alternative
+// versions of each directive, because scripts/strip-game.mjs can only DELETE
+// lines.
 const gameDirectives = [
-  // ── quickdraw-game:start ──
   // A party's host ticks its world from a Blob worker
   // (apps/web/src/components/game/partyHost.ts), which a hidden tab does
   // not throttle; 'self' keeps the service worker
   "worker-src 'self' blob:",
-  // ── quickdraw-game:end ──
 ];
-/** @type {string[]} */
 const gameFrameAncestors = [
-  // ── quickdraw-game:start ──
   // The app runs inside Discord's Activity iframe.
   "https://discord.com",
   "https://*.discord.com",
   "https://*.discordsays.com",
-  // ── quickdraw-game:end ──
 ];
+// ── quickdraw-game:end ──
 
 /** Join directive tokens, skipping the ones that are absent. */
 const directive = (...parts) => parts.filter(Boolean).join(" ");
@@ -70,7 +64,9 @@ const cspReportOnly = [
   // https: to their actual avatar hosts
   "img-src 'self' data: https:",
   "font-src 'self' data:",
+  // ── quickdraw-game:start ──
   ...gameDirectives,
+  // ── quickdraw-game:end ──
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -78,9 +74,14 @@ const cspReportOnly = [
 
 // frame-ancestors is ignored in Report-Only mode (per spec), so this one
 // directive ships enforced. Deliberately NO X-Frame-Options: DENY/SAMEORIGIN
-// would override frame-ancestors in older browsers and block the embedding
-// contexts below.
-const cspEnforced = directive("frame-ancestors 'self'", ...gameFrameAncestors);
+// would override frame-ancestors in older browsers and block whoever may embed
+// the app by it.
+const cspEnforced = directive(
+  "frame-ancestors 'self'",
+  // ── quickdraw-game:start ──
+  ...gameFrameAncestors,
+  // ── quickdraw-game:end ──
+);
 
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },

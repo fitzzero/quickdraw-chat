@@ -5,16 +5,22 @@
 <h1 align="center">Quickdraw</h1>
 
 <p align="center">
+<!-- ── quickdraw-template:start ── -->
   <strong>The realtime fullstack starter for <a href="https://github.com/fitzzero/quickdraw">@fitzzero/quickdraw-core</a></strong><br />
+<!-- ── quickdraw-template:end ── -->
   Typed realtime services, access policies on every row, and a full auth suite — already wired together.
 <!-- ── quickdraw-game:start ── -->
   Plus a multiplayer game foundation.
 <!-- ── quickdraw-game:end ── -->
 </p>
 
+<!-- ── quickdraw-template:start ── -->
+
 <p align="center">
   <a href="https://quickdraw.techtree.gg"><strong>▶ See it live → quickdraw.techtree.gg</strong></a>
 </p>
+
+<!-- ── quickdraw-template:end ── -->
 
 <p align="center">
   <a href="https://github.com/fitzzero/quickdraw-chat/actions/workflows/ci.yml"><img src="https://github.com/fitzzero/quickdraw-chat/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -23,6 +29,8 @@
 </p>
 
 ---
+
+<!-- ── quickdraw-template:start ── -->
 
 This repo is three things at once:
 
@@ -33,6 +41,8 @@ This repo is three things at once:
    The demo also ships a multiplayer snake game on that same API, drawn in the page.
    [Play it.](https://quickdraw.techtree.gg/game)
    <!-- ── quickdraw-game:end ── -->
+
+<!-- ── quickdraw-template:end ── -->
 
 ## Live lists in one declaration
 
@@ -62,7 +72,7 @@ collections: { byChat: { anchor: chatContract } },
 const { items, hasMore, loadMore } = qd.messageService.byChat.useCollection(chatId);
 ```
 
-The template shows both scope shapes end to end:
+Both scope shapes are in here, end to end:
 
 | Collection                | Scope                                                 | Shows off                                                                                                                                                                                                                             |
 | ------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -92,34 +102,44 @@ The template shows both scope shapes end to end:
 
 ## Quick Start
 
+You need [Docker](https://docs.docker.com/get-started/get-docker/), [Bun](https://bun.sh)
+1.3 or newer and [Node.js](https://nodejs.org) 24 or newer. The web app runs at
+http://localhost:3000, the API at http://localhost:4000, and PostgreSQL at port 5432.
+
 ```bash
-# Start postgres (or point DATABASE_URL elsewhere via .env.local)
-docker-compose up -d
+git clone https://github.com/fitzzero/quickdraw-chat quickdraw-chat && cd quickdraw-chat
 
-# Install dependencies
+# PostgreSQL. To use one of your own, put its address into .env.local instead:
+# DATABASE_URL=postgresql://user:password@localhost:5432/quickdraw_chat
+docker compose up -d --wait
+
 bun install
-
-# Generate Prisma client, apply migrations, seed demo users
-bun run db:generate
-bun run db:migrate
-bun run db:seed
-
-# Start development (env loads via scripts/load-env.sh — no .env setup needed)
-bun run dev
+bun run db:migrate  # makes the tables
+bun run db:seed     # three demo users, and a chat of theirs
+bun run dev         # the first time, it takes up to a minute
 ```
 
-Open http://localhost:3000 → **Continue as demo user** → pick a seeded account
-(admin@demo.local / moderator@demo.local / user@demo.local). No OAuth
-credentials required in development.
+1. Open http://localhost:3000, and press **Sign In**, then **Continue as demo user**.
+   Pick one of the three: admin@demo.local may do everything, also at
+   http://localhost:3000/admin. No OAuth credentials are needed for that.
+2. Open **Chats**, then **Welcome 👋**, and write something.
+3. In a private window, sign in as another one of the three. What one of them
+   writes, the other one sees at once.
+
+Ctrl+C stops the app. `docker compose down` stops the database, and keeps what's in it.
 
 ## Using as Template
 
 ```bash
-# 1. Clone (or use GitHub's "Use this template" / `tel project new`)
+# 1. Clone (or use GitHub's "Use this template" / `tel project new`, and clone that)
 git clone https://github.com/fitzzero/quickdraw-chat my-new-project
 cd my-new-project
 
-# 2. One-shot initialize: renames databases, titles, deploy service name,
+# 2. Point it at a new, empty repository of your own, so that the next step
+#    puts its address where the template's is
+git remote set-url origin <your-repository>  # not after "Use this template"
+
+# 3. One-shot initialize: renames databases, titles, deploy service name,
 #    devcontainer, optional backend port and @scope — then deletes itself
 ./scripts/init-fork.sh my-new-project 4010
 # options: ./scripts/init-fork.sh <app-name> [backend-port] [--scope @myorg] [--without-game]
@@ -130,29 +150,25 @@ cd my-new-project
 #          [--standard-only]
 # ── quickdraw-experimental:end ──
 
-# 3. Push it to a repository of your own, and to the branch `dev` there, also
-#    if that exists: pull requests and upgrades go into it
-#    (if git refuses the second push: docs/upgrades.md)
-git remote set-url origin <your-repository>  # not after "Use this template"
+# 4. Push it there, and to the branch `dev`, also if that exists: pull requests
+#    and upgrades go into it (if git refuses the second push: docs/upgrades.md)
 git add -A && git commit -m 'chore: initialize from template'
 git push origin main && git push origin main:dev
 
-# 4. On GitHub: Settings → Actions → General → Workflow permissions, turn on
+# 5. On GitHub: Settings → Actions → General → Workflow permissions, turn on
 #    "Allow GitHub Actions to create and approve pull requests"
-
-# 5. Start developing
-docker-compose up -d
-bun run db:generate && bun run db:migrate && bun run db:seed
-bun run dev
 ```
 
-The script only rewrites app identity — framework references
+Then start it as in the Quick Start above.
+
+The script rewrites the app's identity and leaves out what is only about this
+template: its changelog, for instance. Framework references
 (`@fitzzero/quickdraw-core`, `QuickdrawProvider`, …) are untouched.
 
 **Upgrades come by themselves:** each day a workflow of quickdraw's own, from
 the `main` of its repository, looks for a new quickdraw version. It has write
 access to your repository, opens the upgrade as a pull request into `dev`, and
-merges a patch release by itself on green CI. Steps 3 and 4 are for it.
+merges a patch release by itself on green CI. Steps 4 and 5 are for it.
 [docs/upgrades.md](docs/upgrades.md) says what else comes, and how to turn it
 off.
 
@@ -199,7 +215,7 @@ git add -A && git commit -m 'chore: initialize from template' && git push
 git push origin HEAD:dev  # the pull requests go there; also if dev exists, it has the old names
 ```
 
-Turn on the GitHub setting of step 4 above, then follow the Quick Start. Your Conveyor board works against the repo
+Turn on the GitHub setting of step 5 above, then follow the Quick Start. Your Conveyor board works against the repo
 either way — the rename just fixes package/database/display names.
 
 **What's already configured:** strict linting (quickdraw-lint's template
@@ -260,7 +276,7 @@ vs configured, plus a minimal shape illustration of the workflow.
 ├── docs/                 # API reference (generated), what is slow (observability.md), upgrades, PWA, Conveyor guides
 ├── .claude/              # Claude Code rules + hooks; quickdraw's rules and skills (linked)
 ├── .devcontainer/conveyor/ # Conveyor agent devcontainer (codespace-ready)
-└── .github/workflows/    # ci.yml, parameterized deploy.yml, conveyor-prebake.yml
+└── .github/workflows/    # ci.yml, parameterized deploy.yml, the daily audit and upgrades
 ```
 
 ## Services
@@ -323,7 +339,7 @@ there, at a board under "Agents", and puts its two lines into `.env.local`.
 
 ## Game Foundation
 
-The template ships a working multiplayer game: a TypeScript client drawn
+A working multiplayer game is in here: a TypeScript client drawn
 in the page (`apps/web/src/game/`, at `/game`: the shared netcode core
 under a PixiJS renderer) playing a slither-style snake in one global world,
 with real netcode (client-side prediction + reconciliation, snapshot-buffer
@@ -346,8 +362,8 @@ DB-driven tunables editable in the admin UI, and a Discord Activity entry at
   React drives the world the client renders, through the same typed API.
 - The browser tests (`bun run test:browser`) play it in two real pages: one
   world, through an API restart, then a party a Node client hosts.
-- **Not building a game?** `./scripts/init-fork.sh <name> --without-game`
-removes all of it (or run `node scripts/strip-game.mjs` standalone).
+- **Not building a game?** `node scripts/strip-game.mjs` removes all of it. After
+that, run `bun install`, `bun run docs:generate` and `bun run format`.
 <!-- ── quickdraw-game:end ── -->
 
 ## Development
@@ -499,8 +515,8 @@ integration test renders real pages against the same server
 
 See [DEPLOYMENT.md](DEPLOYMENT.md). The short version: fill in the
 placeholders in `.github/workflows/deploy.yml` + `apps/api/env.cloudrun.yaml`
-(`CLIENT_URL`, `API_URL` and `ADMIN_EMAILS` there are the template's own),
-create the GitHub/GCP secrets it lists, and run the Deploy workflow
+(`CLIENT_URL`, `API_URL` and `ADMIN_EMAILS` there), create the GitHub/GCP
+secrets it lists, and run the Deploy workflow
 (TruffleHog scan → prisma migrate → Cloud Run API → Vercel web). Prefer
 self-hosting? The Dockerfiles + `docker-compose.yml` cover that path too.
 
