@@ -11,9 +11,12 @@ const test = base.extend<{ copy: Copy }, { running: Copy }>({
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's needs from this pattern
     async ({}, use) => {
       const copy = new Copy();
-      await copy.start();
-      await use(copy);
-      copy.end();
+      try {
+        await copy.start();
+        await use(copy);
+      } finally {
+        copy.end();
+      }
     },
     { scope: "worker", timeout: 60_000 },
   ],
@@ -85,8 +88,10 @@ test("a change shows by itself, and nothing that was open is lost", async ({
   await isAllThere("Say something");
   expect(loads, "the page stays, with all of its code but this").toBe(0);
 
-  // All pages begin with this one, so the page has to load
+  // All pages begin with this one, so the page has to load. It goes on from here, and needs no first picture
+  const html = page.waitForResponse((answer) => answer.request().isNavigationRequest());
   copy.save("src/pages/frame.ts", "const LATEST = 3;", "const LATEST = 2;");
+  expect(await (await html).text()).toContain('<div id="page"></div>');
   await expect.poll(() => loads).toBe(1);
   await expect(nameIn(page, "Plans, really")).toBeVisible();
   await isAllThere("Say something");

@@ -434,16 +434,16 @@ bun run db:seed       # Seed demo users/chat/document (idempotent)
 
 ### Changing a page
 
-While `bun run dev` runs, a change is on the open page at once, in both web apps, and nothing that you
-had open there is lost. In the standard one, Next.js does that. In the one that quickdraw-ui draws:
+While `bun run dev` runs, a change is on the open page by itself, in both web apps. In the standard one, Next.js
+does that. In the one that quickdraw-ui draws, nothing that you had open is lost either:
 
 - **A drawing, a look or a screen** comes into the page as it is. What you have typed, opened and scrolled
   to stays.
-- **Any other change** loads the page by itself, and it goes on where it was. That takes about half a second.
+- **Any other change** loads the page, and it goes on where you were. That takes about half a second.
 - **A mistake in the code** is one line at the top of the page, with the file and the line. The page stays
   as it was until the next change that goes well.
 
-What this needs from a new screen, and the few things that don't stay:
+What this needs from a new screen, and the two things that don't stay:
 [`.claude/rules/web-experimental.md`](.claude/rules/web-experimental.md).
 
 <!-- ── quickdraw-experimental:end ── -->

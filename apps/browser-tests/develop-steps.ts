@@ -52,7 +52,8 @@ export class Copy {
     cpSync(path.join(ROOT, OWN), path.join(this.home, OWN), { recursive: true, filter: isCode });
     for (const one of AROUND) symlinkSync(path.join(ROOT, one), path.join(this.home, one));
     const { web, made } = await freeAddress();
-    this.made = made;
+    // The browser has its cookies for this name
+    this.made = made.replace("127.0.0.1", "localhost");
     // The other settings are those of the finished build (apps/web/package.json)
     const own = { PORT: web, BEGUN_BY: String(process.pid), QUICKDRAW_UI: "" };
     const env = {
