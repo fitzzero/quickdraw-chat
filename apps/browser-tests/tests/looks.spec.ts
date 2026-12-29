@@ -154,6 +154,7 @@ test.describe("one can read all words, whatever is behind them", () => {
   ]) {
     test(`in ${nameOf(look)}${light === "dark" ? ", at night" : ""}`, async ({
       demo,
+      isMobile,
       open,
       rows,
       viewport,
@@ -174,8 +175,9 @@ test.describe("one can read all words, whatever is behind them", () => {
       for (const [path, title, does] of MOMENTS) {
         const page = path === "/auth/login" ? nobodys : mine;
         if (page === undefined) continue;
-        // So high that one sees all of it. The home page is the longest one
-        await page.setViewportSize({ width, height: path === "/" ? 5_000 : 1_400 });
+        // So high that one sees all of it. The home page is the longest one, and on a phone still longer
+        const home = isMobile ? 5_000 : 2_800;
+        await page.setViewportSize({ width, height: path === "/" ? home : 1_400 });
         await page.goto(addressOf(path.replace("[chatId]", demo.chatId)));
         await isTaken(page);
         await expect(page.getByRole("heading", { name: title, exact: true })).not.toHaveCount(0);
