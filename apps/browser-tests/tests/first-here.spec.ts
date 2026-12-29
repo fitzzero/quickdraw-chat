@@ -514,6 +514,22 @@ for (const [way, comeTo] of Object.entries(WAYS)) {
       await expect(field).toHaveValue("");
     });
 
+    test("has sent what they have written with Enter, and only once", async ({ demo, open }) => {
+      const page = await open("user", "/nowhere");
+      const { letGo } = await comeTo(page, addressOf(`/chats/${demo.chatId}`));
+      const field = page.getByRole("textbox", { name: "Message" });
+      await field.pressSequentially("I was quicker");
+      await field.press("Enter");
+      await field.press("Enter");
+      // No new line has begun
+      await expect(field).toHaveValue("I was quicker");
+      await letGo();
+      await expect(page.getByText("I was quicker")).toBeVisible();
+      await expect(page.getByText("Sending…")).toBeHidden();
+      await expect(page.getByText("I was quicker")).toHaveCount(1);
+      await expect(field).toHaveValue("");
+    });
+
     test("gets what they have pressed", async ({ open }) => {
       const page = await open("user", "/nowhere");
       const { letGo } = await comeTo(page, addressOf("/chats"));

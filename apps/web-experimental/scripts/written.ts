@@ -119,7 +119,8 @@ const HERE_NOW = `<script>
     </script>`;
 /**
  * Takes what is right for this window, if that's wider than a phone. And a button that somebody presses
- * before the page's own script has taken it over gets a mark, so that it happens then (stage.ts).
+ * before the page's own script has taken it over gets a mark, so that it happens then (stage.ts). So does a
+ * field in which somebody presses Enter, if that does something there, and no new line begins.
  */
 const LAST = `<script>
       {
@@ -142,8 +143,20 @@ const LAST = `<script>
           document.querySelector("[data-early]")?.removeAttribute("data-early");
           button.setAttribute("data-early", "");
         });
+        page.addEventListener("keydown", (event) => {
+          const { key, keyCode, target, isComposing, shiftKey, altKey, ctrlKey, metaKey } = event;
+          // That one may only end a word that somebody is composing
+          const isForWord = isComposing || keyCode === 229;
+          if (key !== "Enter" || isForWord || shiftKey || altKey || ctrlKey || metaKey) return;
+          if (!target.matches("[data-in] [enterkeyhint]")) return;
+          event.preventDefault();
+          target.toggleAttribute("data-entered", target.value.trim() !== "");
+        });
       }
     </script>`;
+
+/** Nobody who gets the page reads what stands in its scripts about them. */
+const withoutWords = (script: string): string => script.replace(/\n *\/\/.*/g, "");
 
 export async function writePages(made: Made): Promise<void> {
   const { out } = made;
@@ -163,7 +176,7 @@ export async function writePages(made: Made): Promise<void> {
       ...scripts.map((path) => `<link rel="modulepreload" href="${path}" />`),
       ...[page.head, inLook(page, version)],
     ].join("\n    ");
-    const body = [page.body, HERE_NOW, page.wider].join("");
+    const body = [page.body, withoutWords(HERE_NOW), page.wider].join("");
     const parts: readonly (readonly [RegExp, string])[] = [
       [/<title>.*<\/title>/, `<title>${page.title}</title>`],
       [/<meta name="robots"[^>]*>/, page.about.join("\n    ")],
@@ -172,7 +185,7 @@ export async function writePages(made: Made): Promise<void> {
       [/(?=\n *<\/head>)/, `\n    ${head}`],
       [
         /<div id="page">.*<\/div>/,
-        `<div id="page" data-file="${page.file}" data-built=${made.define.BUILT ?? ""}>${body}</div>\n    ${LAST}`,
+        `<div id="page" data-file="${page.file}" data-built=${made.define.BUILT ?? ""}>${body}</div>\n    ${withoutWords(LAST)}`,
       ],
     ];
     let html = usual;

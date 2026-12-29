@@ -125,7 +125,7 @@ the time when it was an experiment.
   is, which look and ink somebody has chosen, and how far somebody had scrolled who comes back. The page
   for a phone stands in there, and those for wider windows in a `<noscript>` each, so nobody finds
   anything twice. Every other look has style sheets in files of its own (`first/`). And what somebody has
-  typed or pressed before the script came isn't lost.
+  typed or pressed before the script came isn't lost, nor is Enter in a field that does something with it.
 - **What the device remembers for the first picture is no secret** (`awaited.ts`): how many chats stood
   in the menu. No name, no title and no id, because the next person here would see that before the
   server has said who they are.
@@ -203,6 +203,10 @@ the time when it was an experiment.
 - **A message is the same object as long as nothing in it changes** (`chat.ts`), so a new one costs one
   row and not a thousand. What is on its way and what was refused stand in lists of their own below
   the others, because a row has the boxes of all its states in the page, also those that aren't there.
+- **Enter in a chat is never forgotten** (`Writing` in `chat-screen.ts`). While the messages aren't there, or
+  the last one is still on its way, nothing can go. So it goes as soon as it can: once, and what stands in
+  the field by then. Whoever has emptied the field sends nothing, and whoever has gone on doesn't have to
+  come back for it.
 - **A late answer changes nothing on the page after that.** What somebody has done outlives the page
   where they did it: a message that is refused meanwhile is still there for whoever comes back
   (`outbox.ts`), and so is what became of an invitation (`details-screen.ts`). And what says its
