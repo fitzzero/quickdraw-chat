@@ -97,7 +97,7 @@ test("the browser remembers the standard app, also when it was closed", async ({
 test("from a page that only one app has, the other one begins at its home page", async ({
   open,
 }) => {
-  const page = await open("admin", "/admin");
+  const page = await open("admin", "/admin/userService");
   await changeToOurs(page);
   await expect(page).toHaveURL(addressOf("/"));
   await menu(page, "Boards");
@@ -135,12 +135,19 @@ test("our app loads a page that only the standard one has, and its links lead ba
   const loads = loadsOf(page);
   await userMenu(page, "Demo Admin", "Admin");
   await expect(page.getByRole("heading", { name: "Admin Dashboard" })).toBeVisible();
+  await main(page)
+    .getByRole("link", { name: /^Users/u })
+    .click();
+  await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();
   // Next's own router asks for the page of a link by script, and this one isn't its own
   await menu(page, "Back to App");
   await expect(toStandard(page)).toBeVisible();
   await expect(page).toHaveURL(addressOf("/"));
-  expect(loads).toEqual(["/admin", "/"]);
+  expect(loads).toEqual(["/admin/userService", "/"]);
   await page.goBack();
+  await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();
+  await page.goBack();
+  await expect(toStandard(page)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Admin Dashboard" })).toBeVisible();
   await page.goBack();
   await expect(toStandard(page)).toBeVisible();

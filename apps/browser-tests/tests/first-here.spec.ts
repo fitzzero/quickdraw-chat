@@ -30,6 +30,7 @@ const PAGES = [
   ["/auth/login", "Welcome"],
   ["/profile", "Profile"],
   ["/account", "Account Settings"],
+  ["/admin", "Admin Dashboard"],
   // ── quickdraw-game:start ──
   ["/scores", "High Scores"],
   // ── quickdraw-game:end ──
@@ -93,7 +94,7 @@ test("whoever has chosen no look has the usual one from the first picture on, by
   }
 });
 
-for (const path of ["/chats", CHAT, "/profile"]) {
+for (const path of ["/chats", CHAT, "/profile", "/admin"]) {
   test(`${path} says that the server takes long, and nothing moves for that`, async ({
     context,
   }) => {

@@ -1,5 +1,24 @@
 # Changelog
 
+## The admin's home runs on quickdraw-ui (2026-12-29)
+
+No migration. It's only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental`, `apps/browser-tests`, `scripts/strip-experimental.mjs` and
+`ExperimentalSwitch.test.tsx`.
+
+### Added
+
+- **`/admin` is a page of the quickdraw-ui app, too:** one card for each service that somebody may look after, in
+  all five looks. The menu has the services there in the place of the pages, and "Back to App" at its lower end.
+- **It follows somebody's rights while it's open.** The first right lets them in at once, and without any they read
+  "Access Denied". With only one service, one goes straight to that.
+
+### Changed
+
+- **"Admin" in the menu at one's own name leads there,** and no longer to the standard app. The tables behind the
+  cards, at `/admin/<service>`, are still the standard app's, for everybody. "Standard app" in the bar changes over
+  at `/admin` itself, as on every page that both apps have.
+
 ## Five looks for the whole app (2026-12-29)
 
 No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over

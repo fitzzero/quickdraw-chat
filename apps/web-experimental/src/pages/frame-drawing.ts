@@ -21,7 +21,7 @@ export const frame = {
         Logo: picture.wide(32).high(32),
         App: text("quickdraw").example.rest,
       }),
-      Menu: column.rest.scrolls({
+      Menu: column.rest.scrolls.onlyIn("with the pages")({
         Home: link("Home"),
         Chats: column.onlyIn("with chats")({
           Head: row({
@@ -54,6 +54,16 @@ export const frame = {
         }),
         // Where the bar has no room for it
         Code: link("GitHub").onlyIn("with the code"),
+      }),
+      // In the place of the pages, for whoever looks after the app
+      "Admin menu": column.rest.onlyIn("with the services")({
+        Services: column.rest.scrolls({
+          Service: link("Chats").example.many,
+          "Gray service": row.many.high(44).onlyIn("loading")({
+            "Gray word": box.wide(140).high(20).at("left middle"),
+          }),
+        }),
+        "Below them": column({ "Back to App": link("Back to App") }),
       }),
       // On a phone, the bar has no room for their button
       Looks: column.onlyIn("with the looks")({
