@@ -23,7 +23,7 @@
 <!-- ── quickdraw-template:end ── -->
 
 <p align="center">
-  <a href="https://github.com/fitzzero/quickdraw-chat/actions/workflows/ci.yml"><img src="https://github.com/fitzzero/quickdraw-chat/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/fitzzero/quickdraw-starter/actions/workflows/ci.yml"><img src="https://github.com/fitzzero/quickdraw-starter/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://www.npmjs.com/package/@fitzzero/quickdraw-core"><img src="https://img.shields.io/npm/v/%40fitzzero%2Fquickdraw-core?label=quickdraw-core&color=7c4dff" alt="quickdraw-core version" /></a>
   <img src="https://img.shields.io/badge/license-MIT-7aa2f7" alt="MIT license" />
 </p>
@@ -107,7 +107,7 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/), [Bun](https:
 http://localhost:3000, the API at http://localhost:4000, and PostgreSQL at port 5432.
 
 ```bash
-git clone https://github.com/fitzzero/quickdraw-chat quickdraw-chat && cd quickdraw-chat
+git clone https://github.com/fitzzero/quickdraw-starter quickdraw-starter && cd quickdraw-starter
 
 # PostgreSQL. To use one of your own, put its address into .env.local instead:
 # DATABASE_URL=postgresql://user:password@localhost:5432/quickdraw_chat
@@ -134,7 +134,7 @@ Ctrl+C stops the app. `docker compose down` stops the database, and keeps what's
 
 ```bash
 # 1. Clone (or use GitHub's "Use this template" / `tel project new`, and clone that)
-git clone https://github.com/fitzzero/quickdraw-chat my-new-project
+git clone https://github.com/fitzzero/quickdraw-starter my-new-project
 cd my-new-project
 
 # 2. Point it at a new, empty repository of your own, so that the next step

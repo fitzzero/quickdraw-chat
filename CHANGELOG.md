@@ -1,5 +1,23 @@
 # Changelog
 
+## The template is called quickdraw-starter (2026-12-29)
+
+No migration, and an app that was made before doesn't have to change anything: GitHub leads the old address,
+`fitzzero/quickdraw-chat`, to the new one. To compare with the new one, run
+`git remote set-url template https://github.com/fitzzero/quickdraw-starter.git`.
+
+### Changed
+
+- **One name for it,** on GitHub, in the code and in the docs.
+- **Its MCP server is called `quickdraw-starter`, too.** In a clone of the template itself, Claude Code asks once
+  more whether it may use it. Whoever has allowed single tools of it allows them again.
+- **Its traces are filed under `quickdraw-starter-api`,** unless `OTEL_SERVICE_NAME` says something else.
+- **What is kept under the old name still has it:** the databases on a developer's machine (`quickdraw_chat`,
+  `quickdraw_chat_shadow` and `quickdraw_chat_test`), and the template's own deploys.
+- **A new app has neither of the two names.** `init-fork.sh` replaces both. In a clone from the old address, it
+  no longer takes the template's repository for the app's own. And `scripts/left-behind.mjs` finds a name also
+  as a part of a longer one, such as `…-api` or `…_test`.
+
 ## The next quickdraw-ui, and a deploy never harms a board (2026-12-29)
 
 No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over

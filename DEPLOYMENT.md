@@ -1,6 +1,6 @@
 # Deployment Guide
 
-This guide covers deploying quickdraw-chat to production.
+This guide covers deploying quickdraw-starter to production.
 
 There are three ways, and each stands here to its end:
 
@@ -179,7 +179,7 @@ gcloud artifacts repositories create quickdraw-chat \
 gcloud services enable sqladmin.googleapis.com
 gcloud sql instances create <INSTANCE_NAME> --database-version=POSTGRES_16 \
   --region=us-central1 --tier=db-f1-micro
-gcloud sql databases create quickdraw_chat --instance=<INSTANCE_NAME>
+gcloud sql databases create quickdraw_starter --instance=<INSTANCE_NAME>
 ```
 
 Workload Identity Federation + deploy service account (no JSON keys;

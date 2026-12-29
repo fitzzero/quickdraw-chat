@@ -71,7 +71,7 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_DB: quickdraw_chat_test
+          POSTGRES_DB: quickdraw_starter_test
           POSTGRES_USER: dev
           POSTGRES_PASSWORD: dev
         ports:
@@ -95,13 +95,13 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Create shadow database
-        run: psql -c "CREATE DATABASE quickdraw_chat_shadow;"
+        run: psql -c "CREATE DATABASE quickdraw_starter_shadow;"
         env:
           PGHOST: localhost
           PGPORT: "5432"
           PGUSER: dev
           PGPASSWORD: dev
-          PGDATABASE: quickdraw_chat_test
+          PGDATABASE: quickdraw_starter_test
 
       - name: Check for schema drift (missing migration files)
         run: |
@@ -111,8 +111,8 @@ jobs:
             --to-schema ./prisma/schema.prisma \
             --exit-code
         env:
-          DATABASE_URL: postgresql://dev:dev@localhost:5432/quickdraw_chat_test
-          SHADOW_DATABASE_URL: postgresql://dev:dev@localhost:5432/quickdraw_chat_shadow
+          DATABASE_URL: postgresql://dev:dev@localhost:5432/quickdraw_starter_test
+          SHADOW_DATABASE_URL: postgresql://dev:dev@localhost:5432/quickdraw_starter_shadow
 
   lint-and-typecheck:
     runs-on: ubuntu-latest
@@ -208,7 +208,7 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_DB: quickdraw_chat_images
+          POSTGRES_DB: quickdraw_starter_images
           POSTGRES_USER: dev
           POSTGRES_PASSWORD: dev
         ports:
@@ -219,7 +219,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
-      DATABASE_URL: postgresql://dev:dev@localhost:5432/quickdraw_chat_images
+      DATABASE_URL: postgresql://dev:dev@localhost:5432/quickdraw_starter_images
     steps:
       - uses: actions/checkout@v6
 
@@ -315,7 +315,7 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_DB: quickdraw_chat_test
+          POSTGRES_DB: quickdraw_starter_test
           POSTGRES_USER: dev
           POSTGRES_PASSWORD: dev
         ports:
@@ -367,7 +367,7 @@ jobs:
         run: cd apps/api && bun run test:unit -- --silent --shard=${{ matrix.shard }}/2
         env:
           JWT_SECRET: test-secret-for-ci
-          TEST_DATABASE_URL: postgresql://dev:dev@localhost:5432/quickdraw_chat_test
+          TEST_DATABASE_URL: postgresql://dev:dev@localhost:5432/quickdraw_starter_test
 
       # Shards are discovered at run time, so a new *.int.test.ts file needs no
       # workflow edit. Files are split round-robin over SHARD_TOTAL shards.
@@ -393,7 +393,7 @@ jobs:
           SHARD_INDEX: ${{ matrix.shard }}
           SHARD_TOTAL: "2"
           JWT_SECRET: test-secret-for-ci
-          TEST_DATABASE_URL: postgresql://dev:dev@localhost:5432/quickdraw_chat_test
+          TEST_DATABASE_URL: postgresql://dev:dev@localhost:5432/quickdraw_starter_test
 
       - name: Test Web
         if: matrix.shard == 1

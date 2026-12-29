@@ -4,8 +4,9 @@
  *
  *   node scripts/left-behind.mjs <folder>
  *
- * - one of the template's names: its own, its repository's, those of its
- *   deploy, and its package scope if the app has another one;
+ * - one of the template's names: its own, the one that it had before, its
+ *   repository's, those of its deploy, and its package scope if the app has
+ *   another one;
  * - something that is gone, and that a file still speaks of: a file, a folder,
  *   a script or a package of the workspace;
  * - markers of a part that is gone, or a block that nobody has closed;
@@ -48,10 +49,10 @@ const texts = now
   .filter(({ text }) => !text.includes("\0"));
 
 const found = [];
-/** Looks for each word in every line, but not in a longer word. */
-function search(words) {
-  const escaped = [...words].map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const pattern = new RegExp(`(?<![\\w@-])(?:${escaped.join("|")})(?![\\w-])`, "i");
+/** Looks for each word in every line, but not in a longer word, unless that counts too. */
+function search(words, { inLonger = false } = {}) {
+  const any = [...words].map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  const pattern = new RegExp(inLonger ? any : `(?<![\\w@-])(?:${any})(?![\\w-])`, "i");
   for (const { file, text } of texts) {
     for (const [index, line] of text.split("\n").entries()) {
       // the README and the changelog say what the app was made from, and with what
@@ -78,8 +79,13 @@ const repository = only(
 const site = new URL(only(/^CLIENT_URL: (.+)$/m, "apps/api/env.cloudrun.yaml")).hostname;
 const scopeOf = (text) => manifest(text).name.split("/")[0];
 const scope = scopeOf(inTemplate("apps/web/package.json"));
+// its name, and the one that it had before: something of it can still have that one
+const both = [name, only(/^BEFORE="(.+)"$/m, "scripts/init-fork.sh")].flatMap((one) =>
+  ["-", "_", " "].map((sign) => one.replaceAll("-", sign)),
+);
+// also in a longer name (…-api, …_test), unless this app's own is one
+search(both, { inLonger: !both.some((one) => own.includes(one)) });
 search([
-  ...[name, name.replaceAll("-", "_"), name.replaceAll("-", " ")],
   // the template's owner has no repository with this app's name
   ...[repository, `${dirname(repository)}/${own}`],
   // the site and whatever else is at its domain

@@ -97,6 +97,11 @@ DISPLAY="$(display "$NAME")"
 TEMPLATE="$(node -p 'require("./package.json").name')"
 TEMPLATE_URL="$(sed -n 's|^git remote add template \(https://github\.com/.*\)\.git$|\1|p' docs/template-chassis.md)"
 TEMPLATE_REPO="${TEMPLATE_URL#https://github.com/}"
+# What it was called before. Its dev database, its deploy and the two files of
+# Conveyor's can still have that name. And GitHub leads its old address to the
+# new one, so a clone of it can name either
+BEFORE="quickdraw-chat"
+REPO_BEFORE="${TEMPLATE_REPO%/*}/$BEFORE"
 
 # The new app's own repository, if git knows it already: a clone of the
 # template itself still names the template's. No password in it is kept.
@@ -104,7 +109,7 @@ ORIGIN="$(git remote get-url origin 2>/dev/null || true)"
 REPO="$(echo "$ORIGIN" | sed -nE 's#^(https://|ssh://)?([^@/]*@)?github\.com[:/]([^/]+/[^/]+)/?$#\3#p')"
 REPO="${REPO%.git}"
 HAS_REPO="1"
-if [ -z "$REPO" ] || [ "$REPO" = "$TEMPLATE_REPO" ]; then
+if [ -z "$REPO" ] || [ "$REPO" = "$TEMPLATE_REPO" ] || [ "$REPO" = "$REPO_BEFORE" ]; then
   HAS_REPO=""
   REPO="your-name/$NAME"
 fi
@@ -141,7 +146,7 @@ done
 # Conveyor wrote these for the template's repository, and writes them anew for
 # one that is connected to it. So they stay if they name another one already.
 for f in .github/workflows/conveyor-prebake.yml .devcontainer/conveyor/docker-compose.yml; do
-  if [ -f "$f" ] && grep -q "$TEMPLATE_REPO" "$f"; then rm "$f"; fi
+  if [ -f "$f" ] && grep -qE "$TEMPLATE_REPO|$REPO_BEFORE" "$f"; then rm "$f"; fi
 done
 # Its home page says how to make an app of it. This one is made already.
 node -e '
@@ -180,11 +185,11 @@ FILES=$(echo "$FILES" | while read -r f; do if [ -f "$f" ] && [ ! -L "$f" ]; the
 # ── 1. App identity ──────────────────────────────────────────────────
 # The app's own repository can have the template's name in it, as a fork on
 # GitHub does: its address is out of the way until the names are changed
-echo "$FILES" | xargs "${SED_I[@]}" \
+echo "$FILES" | xargs "${SED_I[@]}" -E \
   -e "s|${TEMPLATE_REPO}|@@REPOSITORY@@|g" \
   -e "s|${REPO}|@@REPOSITORY@@|g" \
-  -e "s/${TEMPLATE//-/_}/${DB_NAME}/g" \
-  -e "s/${TEMPLATE}/${NAME}/g" \
+  -e "s/${TEMPLATE//-/_}|${BEFORE//-/_}/${DB_NAME}/g" \
+  -e "s/${TEMPLATE}|${BEFORE}/${NAME}/g" \
   -e "s/$(display "$TEMPLATE")/${DISPLAY}/g" \
   -e "s|@@REPOSITORY@@|${REPO}|g"
 

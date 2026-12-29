@@ -12,7 +12,7 @@ sync. `init-fork.sh` leaves it as it is, so a fork has it too.
 Add the template as a remote once:
 
 ```bash
-git remote add template https://github.com/fitzzero/quickdraw-chat.git
+git remote add template https://github.com/fitzzero/quickdraw-starter.git
 ```
 
 At each sync, fetch it and list the chassis files that differ, then read

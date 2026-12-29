@@ -36,7 +36,7 @@ import {
 
 const JOIN_TIMEOUT_MS = 15_000;
 /** `auth.qd`: the protocol the bots speak, and who they are in the server's logs. */
-const HANDSHAKE = { protocol: PROTOCOL_VERSION, client: "quickdraw-chat-bench/0.0.1" };
+const HANDSHAKE = { protocol: PROTOCOL_VERSION, client: "quickdraw-starter-bench/0.0.1" };
 const WORLD = { worldId: GLOBAL_WORLD_ID };
 
 /** Sends an acknowledged event and resolves with its acknowledgement. */

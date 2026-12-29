@@ -1,5 +1,5 @@
 /** The site's links to elsewhere, and what it says of itself where people meet it. */
-export const GITHUB_URL = "https://github.com/fitzzero/quickdraw-chat";
+export const GITHUB_URL = "https://github.com/fitzzero/quickdraw-starter";
 export const CORE_NPM_URL = "https://www.npmjs.com/package/@fitzzero/quickdraw-core";
 
 /** What the site is called where people meet it: in a search, below a link, on a home screen. */

@@ -87,7 +87,7 @@ checks the links (`conveyor-skills link --check`, and
 An agent Conveyor provisions gets its MCP tools automatically. A Claude
 session on your own machine does not.
 
-This repo's `.mcp.json` declares only the project's own `quickdraw-chat` MCP
+This repo's `.mcp.json` declares only the project's own `quickdraw-starter` MCP
 server (the socket services exposed as tools). There is no `conveyor` entry,
 because the connection carries your personal token.
 

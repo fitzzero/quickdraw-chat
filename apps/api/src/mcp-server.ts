@@ -133,7 +133,7 @@ createMcpStdioServer({
   // ── quickdraw-experimental:start ──
   output,
   // ── quickdraw-experimental:end ──
-  name: "quickdraw-chat-mcp",
+  name: "quickdraw-starter-mcp",
   version: "0.1.0",
   registry,
 });

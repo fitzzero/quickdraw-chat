@@ -11,5 +11,5 @@ import type { PgliteTemplateOptions } from "@fitzzero/quickdraw-core/testing/pri
 export const TEST_TEMPLATE: PgliteTemplateOptions = {
   migrationsDir: resolve(process.cwd(), "../../packages/db/prisma/migrations"),
   cacheDir: resolve(process.cwd(), "node_modules/.cache"),
-  templateName: "quickdraw-chat-test-template",
+  templateName: "quickdraw-starter-test-template",
 };
