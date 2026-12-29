@@ -1,5 +1,33 @@
 # Changelog
 
+## Five looks for the whole app (2026-12-29)
+
+No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental`, the pattern for `chunks` in `apps/web/next.config.mjs`, `apps/browser-tests` and
+`scripts/strip-experimental.mjs`. If it has changed colors in a page's `*-look.ts`, they go into a look: those
+files only say how large a box is and what it's there for.
+
+### Added
+
+- **Every page of the quickdraw-ui app has five looks:** Bones, Office, Quickdraw, Day and Book. One chooses
+  at the lower edge of the home page. Elsewhere there's a button with the look's name in the bar, and on a
+  phone the names stand in the sidebar. The list of boards and the lab have them too. A board keeps its ink.
+- **A new look is one file** in `apps/web-experimental/src/looks`. It says what each job looks like, such as "what
+  one mostly presses", and then every page has it.
+- **The browser tests measure how well one can read each word,** in a picture of every page in every look, also
+  below the hand. And they compare the first picture of a page with the one after its script in all five.
+
+### Changed
+
+- **Whoever has chosen no look sees Day by day and Quickdraw at night,** as their device has it. That was Bones,
+  which is one press away. If you want another one, it's one line (`USUAL` in `src/looks/names.ts`).
+- **"Dark Mode" leads from Day to Quickdraw and back.** Office and Book are always bright, and Bones has both
+  sides, as before.
+
+### Fixed
+
+- **One can read a button in the bones while a finger holds it down.** Light words stood on light gray there.
+
 ## The quickdraw-ui app is quicker on every visit, and says when the server is slow (2026-12-29)
 
 No migration. Most of it is only for an app that has the quickdraw-ui one. Such an app takes over

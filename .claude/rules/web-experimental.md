@@ -174,23 +174,6 @@ the time when it was an experiment.
 - **A query that somebody watches** is `watchQuery` (`watched.ts`): it asks again when its
   models have changed, and after a lost connection.
   <!-- ── quickdraw-game:end ── -->
-- **There are two looks** (`src/looks/`): the bones in the chosen ink, and dark glass from
-  the garden of quickdraw-ui. Its file comes only when somebody wants it. No page, no
-  drawing and no screen knows which one is there.
-- **Both looks share one list of sizes** (`look.ts`): room, gaps, corners and letters. A look
-  only adds colors and light, so nothing moves when somebody takes the other one, and
-  `looks.spec.ts` compares the place of everything on a page. A page says its own sizes, and
-  then its colors for each look, in one file (`chat-look.ts`). The compiler knows the
-  addresses in there.
-- **In the glass, what one can press on a page is a thing:** a button, or a `thing` such as a chat in
-  the list. It has a side, comes toward the mouse, leans a little, and goes in when pressed. Its side
-  lies below its lower edge and takes no room, so there's `APART` between two of them, in both looks.
-  What stands in the bar or in the menu stays flat, and so do rows and messages: when everything rises,
-  nothing does. Whoever stays with the bones loads nothing of that.
-- **Day and night are the device's,** until somebody chooses the other one on their account page
-  (`light.ts`). From then on, all pages wear that side of their look alone (`worn.ts`), and the first
-  picture has style sheets for it. Whoever goes back to what the device says follows it again. Only a
-  board is always as the device says, because quickdraw-ui has no word for that yet.
 - **A box called `Main` is the page's `<main>`, and `Header` its `<header>`,** on a desk and on a
   phone. So every page has a `Main` that is always there, and has its states inside of it.
 - **A menu stands at its button** (`above` and `below` in `frame-drawing.ts`), and so it does on
@@ -245,8 +228,53 @@ the time when it was an experiment.
   (`lookOf(Drawing, undefined, …)`), and nothing of the frame is in it.
 - **What went wrong has one tone,** `wrong` with `wrongWords`: words in the middle, by themselves,
   that nobody takes for a field or a button.
-- **All that holds for the pages holds in both looks.** Their browser tests run once more in
-  the glass (`playwright.config.ts`).
+- **All that holds for the pages holds in each look.** Their browser tests run in the bones, and once more
+  in the glass (`playwright.config.ts`).
+
+## Looks
+
+`src/looks/`: Bones, Office, Quickdraw, Day and Book, in the order in which one chooses (`names.ts`).
+
+- **A page says what each of its boxes is there for, and a look what that looks like.** There are some
+  fifty such jobs (`Jobs` and `Inks` in `look.ts`): what one mostly presses, a surface, small words, what
+  went wrong. A page has one list with the size and the job of each box (`chat-look.ts`). It has no
+  color, and neither it nor its drawing or its screen knows which look is on. The compiler knows the addresses in there.
+- **A new look is one file,** which says something about every job, and an entry in `names.ts`, `kept.ts` and
+  `every.ts`. The compiler asks for all of that. Then everybody can choose it, the build writes the first
+  picture of each page in it, the lab has it, and `looks.spec.ts` and `first-here.spec.ts` try it.
+  Quickdraw and Day are the same glass (`glass.ts`) in another light.
+- **Nothing moves when somebody takes another look.** Room, gaps and sizes are the page's, and a look adds
+  colors, shadows and light. It says how round a corner is at most, too. `looks.spec.ts` compares the
+  place of everything on a page.
+- **So letters are the same in all looks, but for a few words of ours that have a line for themselves**
+  (`name`, `headline`, `title`). Book has a serif there, cut about as wide as the others. What somebody
+  has called something, and the title of a narrow card, is `named`: in other letters it would take
+  another number of lines. And a title in the middle has all the room beside it (`inTheMiddle`).
+- **One can read all words in each look,** also below the hand and while it holds something down. There has
+  to be 4.5 to 1 between a word and each pixel behind it, and `looks.spec.ts` measures that in a picture
+  (`contrast.ts`). What nobody can use may be paler.
+- **Nobody loads a look that they don't wear** (`kept.ts`): neither its colors nor its letters, nor what of
+  quickdraw-ui only that one needs. The HTML asks for all of that at once (`scripts/looks.ts`), and the
+  build refuses when a page would load a look for everybody (`checkLooks` in `scripts/written.ts`).
+- **Whoever has chosen none has the usual one, by day and at night** (`USUAL` in `names.ts`). Both stand in
+  the HTML. Whoever chooses what they would see anyway goes with their device again (`worn.ts`).
+- **The first picture has most rules once, for all looks,** and only what makes a look beside them
+  (`src/pages/written.ts`). That's what keeps the HTML below 20 KB. So a look has no sizes of its own.
+- **Day and night are the device's,** until somebody chooses the other one with the switch on their account
+  page (`light.ts`). The bones have both sides, in each ink. Quickdraw and Day are each other's (`other`), so
+  there the switch leads to the other look. Office and Book are always bright, and nobody can switch that.
+  Only a board is always as the device says, because quickdraw-ui has no word for that yet.
+- **One chooses on the home page, or in the bar of any other page.** At home all names stand at the lower edge.
+  Elsewhere there's a button with the name of the look that is on, and a menu. On a phone they stand in the
+  sidebar. The menu stays open, so one can try them all.
+- **In Quickdraw, Day and Book, what one can press on a page is a thing:** a button, or a `thing` such as a
+  chat in the list. It has a side, comes toward the mouse, leans a little, and goes in when pressed. Its side
+  lies below its lower edge and takes no room, so there's `APART` between two of them, in all looks.
+  What stands in the bar or in the menu stays flat, and so do rows and messages: when everything rises,
+  nothing does. Whoever wears a flat look loads nothing of that.
+- **What scrolls cuts off the light around whatever is close to its edge,** and also what lies over a page does. So
+  there's room for that (`LIGHT`), and the light around such a box is small.
+- **What quickdraw-ui's types say about a look stands in `look.ts` alone.** They change with a later version.
 
 ## quickdraw-ui
 
@@ -273,9 +301,9 @@ side, by quickdraw-ui's `openLab`.
 - **Nobody writes a story.** All of it comes from the drawings, so a new state in a drawing is a new
   look there. A new page comes by itself, out of the table of addresses. Any other drawing goes into
   `library.ts` or `boards.ts`, by the name that people look for, and a test says when one is missing.
-- **It wears what the app wears:** the bones in the chosen ink, or the glass, on a desk or a phone, by
-  day or at night. Its long words show at once where a page has no room for them. So have a look there
-  before you say that a page is done.
+- **It wears whatever the app can wear,** with the bones in the chosen ink, on a desk or a phone, by day or at
+  night. Its long words show at once where a page has no room for them. So have a look there before you
+  say that a page is done.
 - **It shows no data,** only the examples of the drawings. What a page does with the server, only the
   page itself shows.
 - **No other page loads any of it,** and nothing but `lab-page.ts` imports `web/lab`.
@@ -301,9 +329,10 @@ server is `boardService`.
 - **What this page has besides is ordinary HTML:** a few words and a way back where there's no
   board, and the cards of those who knock. Those lie over no thread, no question at the corner,
   and no button of an open dialog.
-- **All pages that quickdraw-ui draws have one ink** (`src/ink.ts`): the one that somebody has
-  chosen at a board, on this device. Only its name is kept. A page takes every color from it,
-  also in its style sheet (`dye`), and has none of its own.
+- **A board and all that opens at it have the ink** that somebody has chosen there, on this device
+  (`src/ink.ts`). Only its name is kept. They take every color from it, also in their style sheet (`dye`), and
+  have none of their own. On all other pages it's the ink of the bones, and the list of boards wears the look
+  of those.
 - **`BoardWire` is a page's line to a board** (`packages/shared/src/board-wire.ts`).
   On every new connection it enters first, with `enter({ id, page })`, then it follows
   `strokes` and `hands`, and only then the line is up. By `enter` the server knows whose
