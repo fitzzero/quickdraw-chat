@@ -6,11 +6,19 @@ import {
   signInUrl,
   signOutEverywhere,
 } from "@fitzzero/quickdraw-core/client/core";
+import { previewApiUrl } from "../../web/src/lib/preview";
 import { inTab } from "./storage";
 
-/** The API's address, which scripts/build.ts writes in here. */
+/** scripts/build.ts writes in here the API's address, and whether `bun run dev` made this. */
 declare const API_URL: string;
-export const API = API_URL;
+declare const WATCHING: boolean;
+/** The build runs this file as well, in Node, where there's no `location`. */
+const beside =
+  typeof location !== "undefined" && WATCHING
+    ? previewApiUrl(API_URL, location.hostname)
+    : undefined;
+/** The API's address, as in the standard app's `lib/api.ts`. */
+export const API = beside ?? API_URL;
 
 /** Where the standard app serves this one (its next.config.mjs). */
 export const HERE = "/experimental";
@@ -24,7 +32,7 @@ export const here = (path: string): string => (path === "/" ? HERE : HERE + path
 const PATIENCE = { timeout: 8_000, reconnectionDelayMax: 3_000 };
 
 export const connect = (): QuickdrawConnection =>
-  createQuickdrawConnection({ url: API_URL, socketOptions: PATIENCE });
+  createQuickdrawConnection({ url: API, socketOptions: PATIENCE });
 
 /** Where one signs in, in this app as in the standard one. */
 export const SIGN_IN_AT = "/auth/login";

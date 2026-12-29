@@ -23,6 +23,7 @@ const URL_VARIABLES = [
   "PORT",
   "TRUST_PROXY",
   "JWT_SECRET",
+  "CONVEYOR_WORKSPACE_ID",
 ] as const;
 
 beforeEach(() => {
@@ -80,6 +81,45 @@ describe("allowedOriginsFromEnv", () => {
 
     expect(isAllowedOrigin(allowed, "https://mine-3000.app.github.dev")).toBe(true);
     expect(isAllowedOrigin(allowed, CODESPACE)).toBe(false);
+  });
+
+  describe("in a Conveyor pod", () => {
+    const POD = "abc1def2ghi3jkl4mno5pqr6s";
+    const OTHER_POD = "zyx9wvu8tsr7qpo6nml5kji4h";
+    const isAllowed = (origin: string): boolean => isAllowedOrigin(allowedOriginsFromEnv(), origin);
+
+    beforeEach(() => {
+      vi.stubEnv("NODE_ENV", "development");
+      vi.stubEnv("CONVEYOR_WORKSPACE_ID", POD);
+    });
+
+    it("lets its own previews in, on any port over https", () => {
+      expect(isAllowed(`https://3000-${POD}-preview.example.net`)).toBe(true);
+      expect(isAllowed(`https://6106-${POD}.preview.example.net`)).toBe(true);
+      expect(isAllowed("http://localhost:3000")).toBe(true);
+    });
+
+    it("refuses another pod's preview, plain http, and an address that only holds the id", () => {
+      expect(isAllowed(`https://3000-${OTHER_POD}-preview.example.net`)).toBe(false);
+      expect(isAllowed(`https://3000-${POD}x-preview.example.net`)).toBe(false);
+      expect(isAllowed(`http://3000-${POD}-preview.example.net`)).toBe(false);
+      expect(isAllowed(`https://evil.example.com/3000-${POD}-preview.example.net`)).toBe(false);
+      expect(isAllowed(`https://evil-3000-${POD}-preview.example.net`)).toBe(false);
+    });
+
+    it("refuses them under any other NODE_ENV", () => {
+      for (const nodeEnv of ["production", "staging", undefined]) {
+        vi.stubEnv("NODE_ENV", nodeEnv);
+        expect(isAllowed(`https://3000-${POD}-preview.example.net`)).toBe(false);
+      }
+    });
+
+    it("knows no preview without an id, or with one of another shape", () => {
+      for (const id of [undefined, "", "short", `${POD}.*`]) {
+        vi.stubEnv("CONVEYOR_WORKSPACE_ID", id);
+        expect(isAllowed(`https://3000-${POD}-preview.example.net`)).toBe(false);
+      }
+    });
   });
 });
 

@@ -125,3 +125,10 @@ during a bake run would freeze into the image and skip setup on every boot.
 Pods set `CONVEYOR_CONTAINER_ROLE` (and bakes `CONVEYOR_POD_IMAGE_BUILD` /
 `CONVEYOR_PREBAKED`); `scripts/load-env.sh` treats these as container contexts
 so pods load `.env.infra.codespaces` and bind `0.0.0.0`.
+
+A card's preview opens the app at the pod's own address, such as
+`https://3000-<pod>-preview.example.net`. In development the web apps then call
+the API at the same name with its own port (`apps/web/src/lib/preview.ts`), and
+the API lets in the previews of its own pod only, by `CONVEYOR_WORKSPACE_ID`
+(`apps/api/src/auth/config.ts`). Sign in with a demo user there: Google, Discord
+and GitHub return to a fixed address, so they don't work through a preview.
