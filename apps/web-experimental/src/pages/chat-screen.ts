@@ -100,6 +100,23 @@ class Writing {
   }
 }
 
+/** What each press does. The chat isn't there before it's known who is here. */
+const doesIn = ({ type, send }: Writing, live: () => LiveChat | undefined): Does => ({
+  ...{ type, send },
+  retry: (gone) => {
+    live()?.outbox.retry(gone);
+  },
+  dismiss: (gone) => {
+    live()?.outbox.dismiss(gone);
+  },
+  older: () => {
+    live()?.older();
+  },
+  again: () => {
+    live()?.again();
+  },
+});
+
 function chatScreen({ path, connection, frame, go }: Stand): Screen<State> {
   const id = path.split("/").at(-1) ?? "";
   // Whoever comes back finds what became of what they have done
@@ -117,22 +134,7 @@ function chatScreen({ path, connection, frame, go }: Stand): Screen<State> {
       live?.outbox.send(words);
     },
   );
-  const does: Does = {
-    type: writing.type,
-    send: writing.send,
-    retry: (gone) => {
-      live?.outbox.retry(gone);
-    },
-    dismiss: (gone) => {
-      live?.outbox.dismiss(gone);
-    },
-    older: () => {
-      live?.older();
-    },
-    again: () => {
-      live?.again();
-    },
-  };
+  const does = doesIn(writing, () => live);
 
   /** As soon as it's known who is here. When somebody else signs in, the page loads anew. */
   function begin(me: string): void {
@@ -151,7 +153,11 @@ function chatScreen({ path, connection, frame, go }: Stand): Screen<State> {
   }
   function leave(): void {
     isHere = false;
-    if (live) writing.leave();
+    // Or it only begins once more, and whoever types there goes on
+    if (frame.now.path !== path || frame.now.who === "nobody") {
+      if (live) writing.leave();
+      beside.close();
+    }
     live?.rest();
     beside.rest();
     frame.set({ chat: undefined });
@@ -167,6 +173,11 @@ function chatScreen({ path, connection, frame, go }: Stand): Screen<State> {
     start: () => ({ around: frame.now, talk: {}, draft: writing.kept, beside: beside.now }),
     follow: (setNow) => {
       set = setNow;
+      // While one develops, the page can begin with what another version of it had (../dev/going-on.ts)
+      set(({ beside: now }) => {
+        beside.now = now;
+        return {};
+      });
       const hear = (around: State["around"]): void => {
         if (around.me !== undefined && !isHere) begin(around.me);
         // Beginning can have told the frame what the chat is called

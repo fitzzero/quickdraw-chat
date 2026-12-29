@@ -11,13 +11,13 @@ import { type Company, LiveMembers, type Member, deleteChat, invite, takeOut } f
 
 /** Something that one has to confirm. */
 interface Question {
-  /** Whether one still may. Otherwise it goes by itself. */
-  readonly may: (now: Company) => boolean;
   readonly asks: string;
   readonly then: string;
   readonly answer: string;
   readonly go: () => Promise<void>;
 }
+/** Whether to delete the chat. Any other question is about a member, and is called by their id. */
+const DELETE = "delete";
 /** Where something can go wrong. It says so right there. */
 type Place = "renamed" | "invited" | "done";
 export interface Beside {
@@ -27,7 +27,8 @@ export interface Beside {
   readonly userName: string;
   /** The server is looking for them, so nobody can ask twice. */
   readonly isInviting: boolean;
-  readonly question: Question | undefined;
+  /** Which question is open. */
+  readonly question: string | undefined;
   /** One has said yes, and the server hasn't answered yet. */
   readonly isGoing: boolean;
   /** Why something didn't work, as a sentence. */
@@ -119,24 +120,27 @@ const MemberRow = (
 const Gray = (_: number): Fill<typeof Drawing, "Gray member"> => ({});
 
 /** What one has to confirm, while it's open. */
-function questionOf({ question, isGoing }: Beside, set: Set) {
-  if (question === undefined) return null;
-  // By the time of an answer, it can be another one, or none
+function questionOf({ question, isGoing }: Beside, set: Set, its: Question | undefined) {
+  if (its === undefined) return null;
   const close = (): void => {
-    set(({ question: now }) => (now === question ? CLOSED : {}));
+    set(() => CLOSED);
+  };
+  // By the time of an answer, it can be another one, or none, or the same once more, which nobody has answered yet
+  const done = (): void => {
+    set((now) => (now.question === question && now.isGoing ? CLOSED : {}));
   };
   const go = (): void => {
     set(() => ({ isGoing: true }));
-    question.go().then(close, (error: unknown) => {
-      close();
+    its.go().then(done, (error: unknown) => {
+      done();
       say(set, "done", whyOf(error));
     });
   };
   return {
-    "Are you sure": question.asks,
-    "What happens then": question.then,
+    "Are you sure": its.asks,
+    "What happens then": its.then,
     Cancel: isGoing ? null : close,
-    "Do it": { says: question.answer, onPress: isGoing ? null : go },
+    "Do it": { says: its.answer, onPress: isGoing ? null : go },
     onClose: isGoing ? null : close,
   };
 }
@@ -189,7 +193,13 @@ export class BesideChat {
     const { id, connection } = this.at;
     this.tell = show;
     this.live ??= new LiveMembers(connection, { id, me }, (company) => {
-      this.set(({ question }) => ({ company, ...(question?.may(company) === false && CLOSED) }));
+      const { members, error } = company;
+      const isNews = members !== undefined || error !== undefined;
+      // Who was there stays until the server has answered
+      if (!isNews && this.now.company.members !== undefined) return;
+      // Whoever may not answer a question any more isn't asked. Until the members are there, nobody knows that
+      const isOver = members !== undefined && this.questionFor(company) === undefined;
+      this.set(() => ({ company, ...(isOver && CLOSED) }));
     });
     this.live.start();
   }
@@ -197,7 +207,6 @@ export class BesideChat {
   public rest(): void {
     this.live?.rest();
     this.tell = undefined;
-    this.close();
   }
 
   /** Whoever comes back only reads the name, and nothing asks them. */
@@ -237,7 +246,7 @@ export class BesideChat {
       "Not done": whyNot.done,
       "Delete Chat": this.askToDelete,
     } as const;
-    return { Details, Question: questionOf(now, set) };
+    return { Details, Question: questionOf(now, set, this.questionFor(now.company, now.question)) };
   }
 
   private readonly set: Set = (change) => {
@@ -268,32 +277,38 @@ export class BesideChat {
     });
   };
 
-  private ask(question: Question): void {
+  private ask(question: string): void {
     say(this.set, "done");
     this.set(() => ({ question }));
   }
+  private readonly askToGo = ({ id }: Member): void => {
+    this.ask(id);
+  };
+  private readonly askToDelete = (): void => {
+    this.ask(DELETE);
+  };
 
-  private readonly askToGo = (member: Member): void => {
-    const { id, connection } = this.at;
-    this.ask({
-      may: ({ members }) => members?.some((one) => one.id === member.id && one.canGo) === true,
+  /** What the open question says, as long as one may do that. */
+  private questionFor(company: Company, question = this.now.question): Question | undefined {
+    const { id, connection, go } = this.at;
+    if (question === DELETE) {
+      if (!company.canDelete) return undefined;
+      return {
+        ...{ asks: "Delete this chat?", answer: "Delete" },
+        then: "This action cannot be undone. All messages will be permanently deleted.",
+        go: async () => {
+          await deleteChat(connection, id);
+          // Whoever has gone on by then stays where they are
+          if (this.tell) go("/chats");
+        },
+      };
+    }
+    const member = company.members?.find((one) => one.id === question && one.canGo);
+    if (member === undefined) return undefined;
+    return {
       ...{ asks: "Remove this member?", answer: "Confirm" },
       then: `Are you sure you want to remove ${member.name} from this chat?`,
       go: () => takeOut(connection, id, member.id),
-    });
-  };
-
-  private readonly askToDelete = (): void => {
-    const { id, connection, go } = this.at;
-    this.ask({
-      may: ({ canDelete }) => canDelete,
-      ...{ asks: "Delete this chat?", answer: "Delete" },
-      then: "This action cannot be undone. All messages will be permanently deleted.",
-      go: async () => {
-        await deleteChat(connection, id);
-        // Whoever has gone on by then stays where they are
-        if (this.tell) go("/chats");
-      },
-    });
-  };
+    };
+  }
 }

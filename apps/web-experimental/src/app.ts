@@ -10,7 +10,7 @@ import { previewApiUrl } from "../../web/src/lib/preview";
 import { chooseStandard } from "./ours";
 import { inTab } from "./storage";
 
-/** scripts/build.ts writes in here the API's address, and whether `bun run dev` made this. */
+/** scripts/parts.ts writes in here the API's address, and whether `bun run dev` made this. */
 declare const API_URL: string;
 declare const WATCHING: boolean;
 /** The build runs this file as well, in Node, where there's no `location`. */

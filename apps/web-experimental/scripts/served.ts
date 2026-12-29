@@ -10,7 +10,7 @@
 import { argv } from "node:process";
 import { gzipSync } from "node:zlib";
 import { EACH_LOOK, LOOKS } from "../src/looks/names.ts";
-import { CHOICE, DOCUMENTS, FILES, PAGES, isOurs } from "../src/ours.ts";
+import { CHOICE, DEV, DOCUMENTS, FILES, PAGES, isOurs } from "../src/ours.ts";
 import { STANDARD } from "./standard.ts";
 
 const [web = "http://localhost:3000", api = "http://localhost:4000"] = argv.slice(2);
@@ -31,6 +31,8 @@ const SERVED: readonly Served[] = [
     ...{ path: pathOf(address), script: "pages.js", file },
   })),
   { path: "/anywhere", script: "pages.js", status: 404 },
+  // Only scripts/dev.ts has something there
+  { path: DEV.changes, script: "pages.js", status: 404 },
   ...Object.entries(DOCUMENTS).map(([address, file]) => ({
     ...{ path: pathOf(address), script: `${file}.js` },
   })),
@@ -70,6 +72,13 @@ async function follow(address: string, scripts: Map<string, string>): Promise<vo
   scripts.set(address, text);
   const imports = [...text.matchAll(/(?:from|import)\s*\(?\s*"(\.[^"]+)"/g)];
   await Promise.all(imports.map(([, file = ""]) => follow(new URL(file, address).href, scripts)));
+}
+
+/** Nothing in there is only for `bun run dev` (src/dev). A page would ask for the next change forever, and get none. */
+function isFinished(address: string, text: string): void {
+  const found = Object.values(DEV).find((one) => text.includes(one));
+  if (found === undefined) return;
+  throw new Error(`${address} has "${found}" in it, which is only there while one develops`);
 }
 
 /** Two apps are there. Whoever wants the one may not get the other one out of a cache. */
@@ -159,6 +168,8 @@ for (const { path, script, file, status } of SERVED) {
     // The standard app's router gets no page that it can't use
     await ask(address, "text/plain", { headers: { rsc: "1" } });
   }
+  isFinished(address, html);
+  for (const [one, text] of scripts) isFinished(one, text);
   if (![...scripts.values()].some((text) => text.includes(api))) {
     throw new Error(`${address} was made for another API than ${api}`);
   }

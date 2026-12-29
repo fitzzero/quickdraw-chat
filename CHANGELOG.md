@@ -1,5 +1,32 @@
 # Changelog
 
+## A change shows by itself while one develops (2026-12-29)
+
+No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental`, `apps/web/next.config.mjs`, `scripts/strip-experimental.mjs`, `knip.json`, and
+`develop-steps.ts` and `tests/develop-here.spec.ts` in `apps/browser-tests`. If it has screens of its own,
+have a look at what they keep in their state: see "While one develops" in
+`.claude/rules/web-experimental.md`.
+
+### Added
+
+- **While `bun run dev` runs, a change in the quickdraw-ui app is on the open page by itself.** For a word in a
+  drawing, a color in a look and a line in a screen, that takes about a quarter of a second. Before, every
+  change wrote every page in all looks anew, which took some seconds, and then one had to load the page.
+- **Nothing that was open is lost.** The text in a field, an open dialog or menu, and the place in a long chat
+  are still there. Where the change needs a new page, such as one in the frame of all pages, the page loads
+  by itself and goes on from there.
+- **A mistake in the code stands on the page,** in one line with the file and the line. The page goes on showing
+  what was there.
+- **All of that also works at another address,** on a phone in the same network or in a preview.
+
+### Changed
+
+- **`bun run dev` makes this app's files in memory,** each when a browser asks for it (`scripts/dev.ts`). It
+  listens 10,000 above the web server's port, so mostly at 13000, where only your own computer reaches it.
+  `apps/web/public/_ui` is only for a finished build, and `scripts/build.ts` has no `--watch` any more.
+- **A finished build has nothing of all this in it,** and `scripts/served.ts` says so.
+
 ## The web app runs on Cloud Run beside the API, and only what you switch on deploys (2026-12-29)
 
 No migration. Every app that deploys with `.github/workflows/deploy.yml` takes over that file,

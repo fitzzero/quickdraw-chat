@@ -6,7 +6,7 @@
     // these files into its cache key through this entry
     "build": { "inputs": ["$TURBO_EXTENDS$", "*.{html,txt}", "scripts/**"] },
     // Always run: turbo can't see a change in a quickdraw-ui that is linked
-    // from the folder next door (scripts/build.ts), and would answer from its
+    // from the folder next door (scripts/packages.ts), and would answer from its
     // cache
     "lint": { "cache": false },
     "typecheck": { "cache": false }

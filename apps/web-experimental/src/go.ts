@@ -18,7 +18,7 @@ export interface Way<Place> {
   readonly place: () => Place | undefined;
   /** The next page has to wait until the web server is back, or that's over. */
   readonly waits: (isWaiting: boolean) => void;
-  /** Loads this page again once the server has all of its files (scripts/build.ts). */
+  /** Loads this page again once the server has all of its files (scripts/parts.ts). */
   readonly comeAgain: () => void;
 }
 

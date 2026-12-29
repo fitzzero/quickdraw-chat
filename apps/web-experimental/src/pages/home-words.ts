@@ -15,7 +15,7 @@ import {
 import { CORE_NPM_URL } from "../../../web/src/lib/site";
 
 type Words = (typeof import("../../../web/src/messages/en.json"))["Landing"];
-/** scripts/build.ts writes these in here, as one string: esbuild would give an object to all pages. */
+/** scripts/parts.ts writes these in here, as one string: esbuild would give an object to all pages. */
 declare const LANDING: string;
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the build has written it from there
 export const WORDS = JSON.parse(LANDING) as Words;
@@ -47,7 +47,7 @@ export interface Feature {
   readonly path: string;
   /** Where its code is on GitHub. */
   readonly source: string;
-  /** It takes a moment, so nobody asks before somebody wants to read it. */
+  /** The first time it takes a moment, so nobody asks before somebody wants to read it. */
   readonly code: () => readonly Line[];
 }
 
@@ -92,6 +92,7 @@ export const FEATURES: readonly Feature[] = SIGNS.flatMap(([id, sign]) => {
   const snippet = FEATURE_SNIPPETS[id];
   if (snippet === undefined) return [];
   const [title, short, story] = [WORDS[`${id}Title`], WORDS[`${id}Desc`], WORDS[`${id}Detail`]];
-  const code = (): Line[] => linesOf(snippet.code, snippet.language);
+  let lines: readonly Line[] | undefined;
+  const code = (): readonly Line[] => (lines ??= linesOf(snippet.code, snippet.language));
   return [{ id, sign, title, short, story, path: snippet.path, source: sourceUrl(snippet), code }];
 });
