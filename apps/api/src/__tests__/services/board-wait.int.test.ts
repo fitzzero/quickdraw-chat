@@ -384,6 +384,8 @@ describe("a wait", () => {
 
   it("is over at once when a newer server has written the board", async () => {
     const { claude } = await together();
+    // The clock here says nothing about how long the database takes
+    await board.store();
     const newer = await otherServer(boardId, { isNewer: true });
     await newer.draw(inHome("Theirs"));
     const wait = claude.waits();
