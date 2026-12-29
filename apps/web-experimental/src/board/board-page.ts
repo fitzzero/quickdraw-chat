@@ -21,7 +21,7 @@ const WORDS: Readonly<
 > = {
   connecting: ["Connecting…"],
   waiting: [
-    "The server has no room for another open board right now. It helps to close one that you have open somewhere else. This page goes on by itself.",
+    "The server has no room for another open board right now. It helps to close one that you have open. This page goes on by itself.",
   ],
   "signed out": ["You are signed out.", "Sign in", signIn],
   failed: ["This board didn't load.", "Try again", reload],
@@ -45,7 +45,7 @@ const next = find("#instead button", HTMLButtonElement);
 /** Says at the edge of a board that is there why something doesn't go out. */
 const waits = find("#waits", HTMLElement);
 const NO_MORE =
-  "The server has no room for more right now. What you draw is kept here, and goes out by itself. It helps to close another board that you have open.";
+  "The server has no room for more right now. What you draw stays on this page and goes out by itself. It helps to close another board.";
 
 const connection = connect();
 const id = decodeURIComponent(location.pathname.split("/").at(-1) ?? "");

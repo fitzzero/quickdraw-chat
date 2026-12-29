@@ -100,7 +100,7 @@ header svg {
   gap: 12px;
   justify-items: center;
   width: max-content;
-  max-width: 86%;
+  max-width: min(86%, 600px);
   transform: translate(-50%, -50%);
   font-size: 17px;
   line-height: 27px;
@@ -140,16 +140,12 @@ body.there #instead,
   display: grid;
   gap: 8px;
   width: 340px;
-  /* What is behind them can be pressed where no card is. */
+  /* What is behind them can be pressed, but not behind the button of a card. */
   pointer-events: none;
 }
 
-#cards > * {
-  margin: 0;
-  pointer-events: auto;
-}
-
 #waits {
+  margin: 0;
   padding: 12px;
 }
 
@@ -160,6 +156,7 @@ body.there #instead,
 #knocks {
   display: grid;
   gap: 8px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -175,6 +172,7 @@ body.there #instead,
   gap: 8px;
   box-sizing: border-box;
   padding: 12px;
+  pointer-events: auto;
 }
 
 #knocks p {

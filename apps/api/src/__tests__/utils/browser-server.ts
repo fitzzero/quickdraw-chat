@@ -122,6 +122,8 @@ export class BrowserServer {
   private running: { readonly server: Server; readonly auth: AppAuth } | null = null;
   // ── quickdraw-experimental:start ──
   private boards: ReturnType<typeof createBoards> | null = null;
+  /** The open boards have little memory (`giveBoards`). */
+  private hasLittle = false;
   // ── quickdraw-experimental:end ──
   private readonly refusals = new Set<Refusal>();
 
@@ -210,6 +212,10 @@ export class BrowserServer {
   /** What every test starts from: a running server that refuses nothing, and the demo's rows. */
   public async reset(): Promise<DemoRows> {
     this.refusals.clear();
+    // ── quickdraw-experimental:start ──
+    if (this.hasLittle) await this.stop();
+    this.hasLittle = false;
+    // ── quickdraw-experimental:end ──
     if (this.running === null) await this.start();
     await resetDatabase();
     return seedDemo(testPrisma);
@@ -221,6 +227,16 @@ export class BrowserServer {
   }
 
   // ── quickdraw-experimental:start ──
+  /**
+   * From now on and until the next test, all open boards may only take so many megabytes together. Each
+   * of them takes one at least, also when nothing is on it. Nobody is at a board yet.
+   */
+  public async giveBoards(megabytes: number): Promise<void> {
+    await this.boards?.close();
+    this.boards = createBoards(testDb, { memory: megabytes * 1_000_000, comes: 0 });
+    this.hasLittle = true;
+  }
+
   /** An agent that works for `userId`, with its tools for boards. */
   public agentOf(userId: string): ReturnType<typeof agentWith> {
     const { jwtSecret } = this.current().auth.keys;

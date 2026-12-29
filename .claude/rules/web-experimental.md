@@ -373,8 +373,8 @@ server is `boardService`.
   room, so the words go first, and then "Agents". The editor of whatever is selected stands
   below them. The lower corners are the board's own, with its menu and the die that turns it.
 - **What this page has besides is ordinary HTML:** a few words and a way back where there's no
-  board, and the cards of those who knock. Those lie over no thread, no question at the corner,
-  and no button of an open dialog.
+  board, and the cards: of those who knock, and one that says when the server has no room for more.
+  Those lie over no thread, no question at the corner, and no button of an open dialog.
 - **A board and all that opens at it have the ink** that somebody has chosen there, on this device
   (`src/ink.ts`). Only its name is kept. They take every color from it, also in their style sheet (`dye`), and
   have none of their own. On all other pages it's the ink of the bones, and the list of boards wears the look
@@ -420,20 +420,41 @@ server is `boardService`.
   would go out under the other one's name.
 - **What opens at the corner of a board** ("Share", "Agents") is a page of our own engine
   over it (`panel.ts`), with the four parts of such a page.
-- **Whoever keeps the server busy waits** (`inTurn` in `rooms.ts`), ten times as
-  long as their last stroke took. A hand never notices.
+- **Whoever keeps the server busy waits** (`turns.ts`), ten times as long as their last stroke took,
+  or the opening of a large board. A hand never notices.
 - **`strokes` begins with the whole board** and goes on with every stroke. The
   whole board can also come again in the middle. Or `isNewer` comes in its place (below). `hands`
   begins with everybody who is there. A hand with nothing in it has gone.
 - **Whoever may only look** is seen where they point. They hold nothing, so they
   can't keep others from drawing.
-- **An open board lives in memory** (`open-board.ts`), and its row follows. So
+- **An open board lives in memory** (`open-board.ts`, and its drawing in `drawing.ts`), and its row follows. So
   nothing else writes a board's `drawing`, `beside` and `n`, and no second
   process has boards: the MCP server doesn't serve them. A server root makes
   them with `createBoards`, and closes them before its server, as `index.ts` does.
   From then on it takes no stroke, so everything that was answered is stored.
 - **How large a board gets, and how long a stroke may take, the `Room` says,** and it takes one that
-  makes a full board smaller. So there's no limit for that here.
+  makes a full board smaller. It counts boxes and letters. What a board costs the server besides,
+  `size.ts` counts here: how long the row gets, and how much memory the open board takes. Both are asked
+  before a stroke is done, so it says what a stroke adds at most (`growthOf`). When a later quickdraw-ui has
+  something new that a stroke can bring, look there first.
+- **All open boards have a third of the server's heap together** (`space.ts`), and each counts for 1 MB at
+  least. When it's in use, those close that nobody is at, the one first that has rested longest
+  (`open-boards.ts`). After that, whoever wants one more waits. Somebody with more than a quarter waits
+  sooner, once only a quarter is left, also with their strokes. `DEPLOYMENT.md` says how many boards that is.
+- **Nothing that somebody has drawn may depend on that.** Three rules, and `board-space`, `board-full` and
+  `board-size` in the API's tests watch over them:
+  - A board with somebody at it never closes and never begins anew. That's also a page whose line has broken
+    within the last ten minutes, an agent that waits, and somebody for whom it was opened just now
+    (`OpenBoard.isFree`). Nor does one close that isn't stored.
+  - Old strokes are the room's matter alone. An open board gets a new `Room` only after another server has
+    written it (`catchUp`). Otherwise, a page that was away could lose what it hasn't sent.
+  - Whoever waits makes no work for others. The database says what a board would take before anybody
+    reads it (`weightOfRow`), one opens after the other, and nothing is sent to anybody else.
+- **That there's no room is no error for a page** (`isNoRoom`). It stays at the board, keeps the stroke and
+  sends it again after 5 seconds, then after 10, 20 and 30. Meanwhile it hears the others and says why it
+  waits (`onWaits`). A page whose board isn't open yet asks for that in the same way.
+- **A page that closes says so,** with a hand that has nothing in it (`BoardWire.close`, at `pagehide`).
+  Without that, the server waits ten minutes for it to come back.
 - **A row has all of `room.start()`,** and `readBoard` gives all of it back (`database.ts`). Without
   `words`, quickdraw-ui takes the board for an older one, and a box with an arrow in its name is gone.
   What it couldn't read of a row stays there as `original`, and the log says so once.

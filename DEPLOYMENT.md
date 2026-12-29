@@ -542,19 +542,46 @@ What to know before people who don't know each other draw on boards (`/board`):
 - **In production, no agent comes to a board.** Keys for them are only for development and test sites
   (`BOARD_KEYS`, above).
 - **Open boards live in the API's memory,** each with its last 400 strokes, until nobody has been there for
-  ten minutes. One like this app's own pages takes about 2 MB with all of these strokes. A full one takes
-  10 to 30, and can take more. How much one takes has no limit yet, and how many are open has none. So
-  watch the API's memory, and give it more if many people draw at once (`--memory` in `deploy.yml`).
+  ten minutes. All of them together only get a part of it, so they never use up the server:
+  [how many have room](#how-many-boards-have-room).
 - **One API instance** (`--max-instances=1`), because one server puts the strokes of a board in order.
   During a deploy there are two for a while, and [boards know that](#a-deploy-while-people-draw).
 - **A board has 500,000 letters at most, and a page 2,000 boxes.** A page shows 10,000 boxes at most, with all
-  that its parts repeat, and a board 100,000. The row of a full board has about a million letters and can
-  have more, because its length has no limit yet. Its threads come on top. Nothing deletes an old board by
-  itself.
+  that its parts repeat, and a board 100,000. Its row never has more than 5 million letters, and its
+  threads come on top. An open board takes about 50 MB of memory at most, or half of what all have
+  together, if that's less. Whoever wants more than that reads why it doesn't go, and can still take
+  something away. Nothing deletes an old board by itself.
 - **Names are on one line,** also those from Google, Discord and GitHub. That says nothing about who
   somebody is: people choose their own.
 
 `.claude/rules/security.md` has who may do what, and all the limits.
+
+### How many boards have room
+
+All open boards together have a third of the memory in which Node keeps its data, and that's about half of what
+the API has:
+
+| The API has | Open boards have | Boards like this app's own pages, with 400 strokes each | Boards with little on them |
+| ----------- | ---------------- | ------------------------------------------------------- | -------------------------- |
+| 512 MB      | 90 MB            | 60                                                      | 90                         |
+| 1 GB        | 180 MB           | 120                                                     | 180                        |
+| 2 GB        | 360 MB           | 240                                                     | 360                        |
+| 4 GB        | 730 MB           | 480                                                     | 730                        |
+
+The first two rows are measured (December 2026), and the others follow from them. Only open boards count,
+however many are stored. A board stays open while somebody is at it, and for ten minutes after that. When
+others need the room sooner, those close first that nobody is at.
+
+- **For more boards, give the API more memory:** `--memory` in `.github/workflows/deploy.yml`, where it says
+  `512Mi`. From 4 GB up to 15, Node takes no more by itself. There it needs
+  `NODE_OPTIONS=--max-old-space-size=<MB>`, with about half of what the API has.
+- **When all of it is in use, nothing gets lost.** Whoever wants to open one more board waits. The page says so,
+  and opens it by itself once there's room. Whoever is at a board already draws on.
+- **One person never gets all of it.** Whoever has more than a quarter waits as soon as only a quarter is left:
+  for one more board, and also with what they draw. That stays on their page, and goes out by itself. Nobody
+  else notices anything.
+- **The log says when it's time for more memory:** "The open boards have all the memory that they get", every
+  ten minutes at most, with how many are open.
 
 ### A deploy while people draw
 

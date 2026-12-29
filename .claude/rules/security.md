@@ -101,10 +101,16 @@ closed) is the linked `quickdraw-access.md`.
     board 100,000. One stroke has 500 changes and may take a second, in rare cases a little more. One
     that takes another one back has up to 5,000 changes, and no clock stops it. A stroke that makes a
     full board smaller is always taken. The contract says how long a message is: 100,000 letters, or
-    1 MB for an undo.
-    200 open threads, with 500 words each; five agents of one person at a board. Whoever keeps
-    the server busy waits ten times as long as their last stroke took. How many boards are open has no
-    limit. Nor has, for now, how much memory one takes and how long its row is.
+    1 MB for an undo of a stroke that the board still knows. 200 open threads, with 500 words each; five
+    agents of one person at a board. Whoever keeps the server busy waits ten times as long as their last
+    stroke took, and at most 1,000,000 letters of their strokes wait at once (`turns.ts`).
+  - _What a board costs the server, the server counts itself:_ a row has 5,000,000 letters at most, and an
+    open board takes about 50 MB of memory at most, or half of what all have, if that's less (`size.ts`). All
+    open boards have a third of the server's heap together, and a quarter of that is only for whoever has
+    less than a quarter (`space.ts`). A stroke counts for whoever has drawn it, and the rest of a board for
+    whoever has it open. Whoever has to wait hears that before anything of the board is read, and the next
+    time after four seconds at the earliest. So whatever else an open board keeps in memory one day goes into
+    its weight.
 - **The door of a board** (`services/board/doors.ts`): anybody who is signed in can knock
   at any address, five times a minute. They never hear whether there's a board, whether
   somebody is there, or that somebody has said no. After a no, nobody hears them there for

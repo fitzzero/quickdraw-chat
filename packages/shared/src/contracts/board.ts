@@ -283,13 +283,13 @@ export const boardContract = defineContract("boardService", {
       input: z.object({ id: z.string().min(1), page: pageSchema }),
       output: z.object({ me: whoSchema, canDraw: z.boolean() }),
       describe:
-        "Brings a page to a board, over a socket: its strokes are taken and its hand is seen until that socket goes. A page enters on every new connection, before it follows the streams and sends anything, since it may come from another server with strokes that this one has to fetch first. Answers who the caller is to the others there, and whether they may draw. That can change with their level on the board, and entering again tells.",
+        "Brings a page to a board, over a socket: its strokes are taken and its hand is seen until that socket goes. A page enters on every new connection, before it follows the streams and sends anything, since it may come from another server with strokes that this one has to fetch first. Answers who the caller is to the others there, and whether they may draw. That can change with their level on the board, and entering again tells. All open boards have a part of the server's memory together. While that is in use, a board that isn't open yet is refused (CONFLICT, with `hasNoRoom` in the error's data), and the same call goes through once others have closed one.",
     }),
     stroke: mutation({
       input: z.object({ id: z.string().min(1), sent: sentSchema }),
       output: answerSchema,
       describe:
-        "Draws a stroke, for a page that has entered the board on this socket (CONFLICT for any other). Answers the stroke's number in the board's order and what couldn't be done (`wrong`, in words). Without a number, nothing was done. `isTaken` says that a name in it was taken, and `isGone` that a box isn't there any more. A stroke that is sent again with the same id is answered again, and drawn only once. While a newer server has the board, it's refused (CONFLICT), and the page keeps it for that one.",
+        "Draws a stroke, for a page that has entered the board on this socket (CONFLICT for any other). Answers the stroke's number in the board's order and what couldn't be done (`wrong`, in words). Without a number, nothing was done. `isTaken` says that a name in it was taken, and `isGone` that a box isn't there any more. A stroke that is sent again with the same id is answered again, and drawn only once. While a newer server has the board, it's refused (CONFLICT), and the page keeps it for that one. The same happens while the server has no room for more (`hasNoRoom` in the error's data). Then the page sends it again after a while, and nothing is lost.",
     }),
     make: mutation({
       input: z.object({ title: titleSchema }),
@@ -309,7 +309,7 @@ export const boardContract = defineContract("boardService", {
       input: visitSchema.extend({ lines: z.string().min(1).max(20_000) }),
       output: toldSchema,
       describe:
-        'Draws what an agent\'s lines say, as one stroke, such as `add Toolbar.Save: button "Save"`. Some of them can say where pages stand, never in pixels, such as `line up "2 Chats": Your chats, One chat`. The lines are read on the drawing that the agent has seen, which `at` stands for, and follow what others have renamed or moved since. Answers in words: what was done, what wasn\'t and why, what doesn\'t fit on the pages that it changed, and what the others have done meanwhile.',
+        "Draws what an agent's lines say, as one stroke, such as `add Toolbar.Save: button \"Save\"`. Some of them can say where pages stand, never in pixels, such as `line up \"2 Chats\": Your chats, One chat`. The lines are read on the drawing that the agent has seen, which `at` stands for, and follow what others have renamed or moved since. Answers in words: what was done, what wasn't and why, what doesn't fit on the pages that it changed, and what the others have done meanwhile. While the server has no room for more, it's refused (CONFLICT), and the same lines can come again in a minute.",
     }),
     undo: mutation({
       input: visitSchema,
@@ -366,7 +366,7 @@ export const boardContract = defineContract("boardService", {
       }),
       output: z.object({}),
       describe:
-        "Says something in a thread of a board, beside the drawing. The agent whose thread it is hears that at once. A new thread goes to the agent that has drawn at its boxes last, or else to the one that has waited longest. Whoever may see the board can talk there, also when they may only look. The server writes who says it, and counts the pins. A word that is sent again with the same id is said only once. A board has 200 open threads at most, and a thread 99 pins (CONFLICT).",
+        "Says something in a thread of a board, beside the drawing. The agent whose thread it is hears that at once. A new thread goes to the agent that has drawn at its boxes last, or else to the one that has waited longest. Whoever may see the board can talk there, also when they may only look. The server writes who says it, and counts the pins. A word that is sent again with the same id is said only once. A board has 200 open threads at most, and a thread 99 pins (CONFLICT). While the server has no room for more, a word is refused as well (CONFLICT, with `hasNoRoom` in the error's data).",
     }),
     words: query({
       input: z.object({ id: z.string().min(1), thread: ownIdSchema }),
@@ -493,7 +493,7 @@ export const boardContract = defineContract("boardService", {
   channels: {
     hand: {
       describe:
-        "What the hand of a page does that has entered the board, 20 times a second at most. Nobody stores it. A box that it types in or carries is its own for the next 4 seconds: others can't move or remove it. Whoever may only look is seen where they point, and holds nothing.",
+        "What the hand of a page does that has entered the board, 20 times a second at most. Nobody stores it. A box that it types in or carries is its own for the next 4 seconds: others can't move or remove it. Whoever may only look is seen where they point, and holds nothing. A hand with nothing in it says that the page closes, so the server doesn't wait for it to come back.",
       payload: z.object({ id: z.string().min(1), page: pageSchema, hand: handSchema }),
       ratePerSecond: 30,
       requires: { room: ({ id }) => boardRoom(id) },
