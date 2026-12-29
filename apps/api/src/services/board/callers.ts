@@ -98,6 +98,9 @@ export async function draws<Told extends { readonly says: string }>(
   return boards().inTurn(
     call,
     () => heard(draw(boardAt(id).agents, visitor)),
-    () => askAgain(id, "Moderate", call, db),
+    async () => {
+      await askAgain(id, "Moderate", call, db);
+      await boardAt(id).lookAfterRest();
+    },
   );
 }

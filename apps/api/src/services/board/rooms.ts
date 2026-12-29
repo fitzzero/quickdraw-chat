@@ -107,7 +107,8 @@ class Boards {
    * under a new page name, and an agent has a turn of its own.
    *
    * After each wait it calls `askAgain`, which throws when somebody may not draw
-   * any more. That takes a while, so the turn may be somebody else's by then.
+   * any more, and looks whether another server has drawn meanwhile. That takes a
+   * while, so the turn may be somebody else's by then.
    * `draw` is never async: with a pause in it, all who wait would get through.
    */
   public async inTurn<Answer>(

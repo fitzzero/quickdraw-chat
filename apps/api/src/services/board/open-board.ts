@@ -17,6 +17,9 @@
  *   that, and would store the board without it. So it lets go of the board: it never
  *   writes the row again, and draws nothing there any more. Its pages stay. They keep
  *   what they haven't sent, and the newer server gives them all of the board.
+ * - **After a rest, it looks at the row before it draws.** Otherwise it would take strokes
+ *   for up to five seconds, and only find out as it stores them that a newer server has
+ *   the board. Then all of these would be lost.
  */
 
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
@@ -120,6 +123,8 @@ export class OpenBoard {
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** One thing after the other with the row, so an older drawing never comes last. */
   private readonly inOrder = newQueue();
+  /** It looks at the row right now, and whoever draws waits for that. */
+  private looking: Promise<void> | undefined;
   /** When somebody drew or went last. */
   private used = Date.now();
 
@@ -310,12 +315,31 @@ export class OpenBoard {
 
   /** Takes over what another server has written meanwhile, if there is one. */
   public async look(): Promise<void> {
-    await this.inOrder(async () => {
-      if (this.isLetGo) return;
-      const row = await this.db.board.findUnique({ where: { id: this.id }, select: { n: true } });
-      if (row !== null && row.n !== this.row.n) await this.catchUp();
-    });
+    await this.inOrder(() => this.compare());
     if (!this.isLetGo) await this.talk.look();
+    // A page can draw a box and say something about it in the same moment. Then the box comes first
+    await Promise.allSettled([this.looking]);
+  }
+
+  /**
+   * Comes before every stroke. Once all is stored, nobody looks at the row any more, and another
+   * server can have written it long ago. As long as something isn't stored, this one has looked less
+   * than five seconds ago, so it doesn't ask again. All who draw in the same moment wait for the same
+   * answer, and so they keep their order.
+   */
+  public async lookAfterRest(): Promise<void> {
+    if (this.room.n === this.row.n) {
+      this.looking ??= this.inOrder(() => this.compare()).finally(() => {
+        this.looking = undefined;
+      });
+    }
+    await this.looking;
+  }
+
+  private async compare(): Promise<void> {
+    if (this.isLetGo) return;
+    const row = await this.db.board.findUnique({ where: { id: this.id }, select: { n: true } });
+    if (row !== null && row.n !== this.row.n) await this.catchUp();
   }
 
   private async write(): Promise<void> {

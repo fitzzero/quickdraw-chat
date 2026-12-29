@@ -1017,6 +1017,22 @@ describe("an agent at a board", () => {
     expect(await testPrisma.boardWord.count()).toBe(0);
   });
 
+  it("hears that as well when the newer server has come while it waited for its turn", async () => {
+    const { id, ada } = await shop();
+    const tool = agentOf(ada);
+    await tool("board_change", { board: id, lines: HOME });
+    await boards.at(id)?.store();
+    const newer = await otherServer(id, { isNewer: true });
+    await takeATurn({ userId: ada, kind: "board-agent", serviceAccess: {} });
+    const turns = vi.spyOn(boards, "inTurn");
+    const late = tool("board_change", { board: id, lines: "add Home.Menu" });
+    await vi.waitFor(() => {
+      expect(turns).toHaveBeenCalled();
+    });
+    await newer.draw({ do: "add", into: "Home", box: { name: "Theirs" } });
+    await expect(late).rejects.toThrow("Call again in a minute.");
+  });
+
   it("says in words what went wrong", async () => {
     const { ada } = await shop();
     const tool = agentOf(ada);

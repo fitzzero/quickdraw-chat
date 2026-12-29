@@ -78,26 +78,29 @@ test("while a newer server has drawn a board, its pages say so, and keep what th
   await expect(selected(page, "Box")).toBeVisible();
 
   const { takesOver } = await api.newerDraws(board, { do: "rename", box: "Home", name: "Start" });
-  // With whoever comes now, the older server sees that
-  const late = await open("moderator", `/board/${board}`);
   const isNewer = "A newer version has drawn this board.";
-  for (const one of [other, late]) {
-    await expect(one.getByText(`${isNewer} Load this page again.`)).toBeVisible();
-  }
+  const waits = `${isNewer} Leave this page open until it has sent what you have drawn.`;
+  // The older server sees that before it takes the next stroke
+  await drawFromTo(other, "Box", { hand, from: [0.42, 0.42], to: [0.58, 0.55] });
+  await expect(other.getByText(waits)).toBeVisible();
+  const late = await open("moderator", `/board/${board}`);
+  await expect(late.getByText(`${isNewer} Load this page again.`)).toBeVisible();
   await expect(other.getByRole("heading", { name: "Shop" })).toBeVisible();
   await expect(pageTool(other)).toHaveCount(0);
   await page.context().setOffline(false);
-  await expect(
-    page.getByText(`${isNewer} Leave this page open until it has sent what you have drawn.`),
-  ).toBeVisible();
+  await expect(page.getByText(waits)).toBeVisible();
 
   await takesOver();
   for (const one of [page, other, late]) await expect(one.getByText(isNewer)).toBeHidden();
   for (const one of [page, other]) await expect(pageTool(one)).toBeVisible();
-  // The box that waited is still selected, and stands in the page under its new name
-  await expect(selected(page, "Box")).toBeVisible();
+  // Both boxes have waited, and stand in the page under its new name. One of them is "Box 2" now
+  for (const one of [page, other]) {
+    await expect(selected(one, "Box").or(selected(one, "Box 2"))).toBeVisible();
+  }
   const agent = api.agentOf(demo.adminId);
-  await expect.poll(() => agent("board_read", { board })).toMatch(/^Start: screen.*\n {2}Box: /mu);
+  await expect
+    .poll(() => agent("board_read", { board }))
+    .toMatch(/^Start: screen.*(?:\n {2}Box(?: 2)?: .*){2}$/mu);
 });
 
 const badGateway = (route: Route): Promise<void> =>

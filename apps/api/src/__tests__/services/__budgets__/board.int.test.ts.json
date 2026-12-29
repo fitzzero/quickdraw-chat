@@ -27,6 +27,17 @@
           "bytes": 398
         }
       ]
+    },
+    "the first stroke after a rest": {
+      "statements": 2,
+      "bytes": 522,
+      "calls": [
+        {
+          "call": "boardService.stroke",
+          "statements": 1,
+          "bytes": 38
+        }
+      ]
     }
   }
 }

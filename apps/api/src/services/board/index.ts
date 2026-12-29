@@ -78,12 +78,12 @@ export const boardService = qd.defineService(boardContract, {
     },
     stroke: {
       access: { entry: "Moderate" },
-      handler: ({ input: { id, sent }, ctx }) => {
+      handler: async ({ input: { id, sent }, ctx }) => {
         refuse(wrongSent(sent));
-        return boards().inTurn(ctx, () => {
-          // open, since the page has entered it
-          return pageBoard(id).draw(ctx.socketId, sent);
-        });
+        // open, since the page has entered it
+        const look = (): Promise<void> => pageBoard(id).lookAfterRest();
+        await look();
+        return boards().inTurn(ctx, () => pageBoard(id).draw(ctx.socketId, sent), look);
       },
     },
     make: {
