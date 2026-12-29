@@ -154,12 +154,13 @@ describe("pm2.config.cjs", () => {
   it("has production from .env.prod and a development instance from .env.dev", () => {
     const [api, web, devApi, devWeb] = apps({
       // nobody gets the demo sign-in in production by a line in there
-      ".env.prod": "NODE_ENV=development\nJWT_SECRET='of production'\nFRONTEND_PORT=5101\n",
+      ".env.prod":
+        "NODE_ENV=development\nJWT_SECRET='of #1 production' # a secret\nFRONTEND_PORT=5101 # the web\n",
       ".env.dev": "JWT_SECRET=of-dev\nFRONTEND_PORT=5102\n",
     });
     expect(api?.env).toMatchObject({
       NODE_ENV: "production",
-      JWT_SECRET: "of production",
+      JWT_SECRET: "of #1 production",
       DOTENV_CONFIG_PATH: join(folder, ".env.prod"),
     });
     expect(devApi?.env).toMatchObject({ NODE_ENV: "development", JWT_SECRET: "of-dev" });

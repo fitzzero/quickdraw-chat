@@ -25,8 +25,11 @@ function loadEnvFile(name) {
   if (!fs.existsSync(file)) return {};
   const env = {};
   for (const line of fs.readFileSync(file, "utf8").split("\n")) {
-    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)\s*$/);
-    if (m) env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, "$2");
+    const [, key, value] = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$/) ?? [];
+    if (key === undefined) continue;
+    // as a shell reads it: in quotes or not, and a comment can stand behind it
+    const quoted = value.match(/^(['"])(.*?)\1\s*(?:#.*)?$/);
+    env[key] = quoted ? quoted[2] : value.replace(/(?:^|\s)#.*$/, "").trim();
   }
   return env;
 }
