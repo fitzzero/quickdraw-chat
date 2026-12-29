@@ -19,6 +19,11 @@ No migration. It's only for an app that has the quickdraw-ui one. Such an app ta
   cards, at `/admin/<service>`, are still the standard app's, for everybody. "Standard app" in the bar changes over
   at `/admin` itself, as on every page that both apps have.
 
+### Fixed
+
+- **No button of the looks fades to its color while the home page loads.** A slow phone could paint it before the
+  HTML knew which look is on.
+
 ## Five looks for the whole app (2026-12-29)
 
 No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
