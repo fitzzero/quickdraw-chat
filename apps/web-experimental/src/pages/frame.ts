@@ -8,7 +8,7 @@ import {
   liveStoreOf,
 } from "@fitzzero/quickdraw-core/client/core";
 import { chatContract, userContract } from "@project/shared";
-import type { LookName } from "../looks/kept";
+import { type LookName, USUAL } from "../looks/names";
 import { type Session, sessionOf } from "../session";
 
 export interface Chat {
@@ -61,8 +61,8 @@ export interface Around {
   readonly isNight: boolean;
   /** Whether it's dark on the device. */
   readonly isNightOutside: boolean;
-  /** What lies over the page: the sidebar on a phone, what is about oneself, or the other pages. */
-  readonly open: "menu" | "me" | "pages" | "details" | null;
+  /** What lies over the page: the sidebar on a phone, what is about oneself, the other pages, or all looks. */
+  readonly open: "menu" | "me" | "pages" | "looks" | "details" | null;
   /** What somebody has to hear right now. */
   readonly says: string | null;
 }
@@ -80,7 +80,7 @@ const READING = 6_000;
 /** Nothing has come from the server yet, and nobody has done anything. */
 export const NOTHING_YET: Around = {
   ...{ path: "/", chat: undefined, isPhone: false, across: 3 },
-  ...{ look: "bones", isNight: false, isNightOutside: false },
+  ...{ look: USUAL.day, isNight: false, isNightOutside: false },
   ...{ me: undefined, who: "connecting", chats: "loading", awaited: undefined },
   ...{ isSlow: false, isLost: false, isWaiting: false, isFolded: false, open: null, says: null },
 };

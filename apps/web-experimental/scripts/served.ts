@@ -9,6 +9,7 @@
 // it must never get a wrong one.
 import { argv } from "node:process";
 import { gzipSync } from "node:zlib";
+import { EACH_LOOK, LOOKS } from "../src/looks/names.ts";
 import { CHOICE, DOCUMENTS, FILES, PAGES, isOurs } from "../src/ours.ts";
 import { STANDARD } from "./standard.ts";
 
@@ -117,6 +118,11 @@ await fetch(long, { signal: AbortSignal.timeout(1000) }).catch(() => {
   throw new Error(`${long} isn't answered within a second`);
 });
 
+// The letters that a look brings along. Its script is among those that the pages import
+for (const { letters = {} } of Object.values(LOOKS)) {
+  for (const one of Object.values(letters)) await load(`${web}${FILES}/${one}`, "font/woff2");
+}
+
 for (const { path, script, file, status } of SERVED) {
   const address = web + path;
   const answer = await ask(address, "html", { status });
@@ -142,8 +148,11 @@ for (const { path, script, file, status } of SERVED) {
     const weight = gzipSync(html).length / 1024;
     if (weight > 20)
       throw new Error(`${address} weighs ${weight.toFixed(1)} KB, and 20 is the most`);
-    // For whoever has chosen the other look
-    await load(`${web}${FILES}/first/${file}.glass.0.css?v=${version}`, "css");
+    // For whoever has chosen a look. The bones have one for each ink
+    for (const look of EACH_LOOK) {
+      const name = look === "bones" ? "bone" : look;
+      await load(`${web}${FILES}/first/${file}.${name}.0.css?v=${version}`, "css");
+    }
     isNotKept(address, answer);
     const chosen = await isStandard(address, { cookie: `${CHOICE.name}=${CHOICE.value}` });
     isNotKept(address, chosen);

@@ -3,7 +3,7 @@
 import { type Fill, each } from "@fitzzero/quickdraw-ui/draw";
 import { signOut } from "@fitzzero/quickdraw-core/client/core";
 import { API, HOME, SIGN_IN_AT, reload, toStandard } from "../app";
-import { LOOKS, type LookName } from "../looks/kept";
+import { EACH_LOOK, LOOKS, type LookName } from "../looks/names";
 import { APP, CODE, LOGO, whyOf } from "../standard";
 import { type Around, type Chat, type Frame, LATEST } from "./frame";
 import type Drawing from "./frame-drawing";
@@ -47,21 +47,35 @@ interface Choice {
   readonly look: LookName;
   readonly choose: (look: LookName) => void;
 }
-const LookRow = ({ id, name }: (typeof LOOKS)[number], { look, choose }: Choice): Part<"Look"> => ({
-  says: name,
+const LookRow = (id: LookName, { look, choose }: Choice): Part<"Each look"> => ({
+  says: LOOKS[id].name,
   on: id === look,
   onPress: () => {
     choose(id);
   },
 });
-/** The switch between the looks. */
-const looks = ({ look }: Around, frame: Frame) =>
-  each(LOOKS, LookRow, {
-    look,
-    choose: (chosen: LookName) => {
-      frame.set({ look: chosen });
-    },
-  });
+const choiceIn = ({ look }: Around, frame: Frame): Choice => ({
+  look,
+  choose: (chosen) => {
+    frame.set({ look: chosen });
+  },
+});
+/** All looks, and the one that is on. */
+export const looks = (around: Around, frame: Frame) =>
+  each(EACH_LOOK, LookRow, choiceIn(around, frame));
+/** So many have room beside each other in the sidebar. */
+const BESIDE = 3;
+const SomeLooks = (from: number, choice: Choice): Part<"Some looks"> => ({
+  "One look": each(EACH_LOOK.slice(from, from + BESIDE), LookRow, choice),
+});
+const LOOK_ROWS = EACH_LOOK.flatMap((_, k) => (k % BESIDE === 0 ? [k] : []));
+
+/** What one reads at the switch for the night, when the look that is on has only one side. */
+export function onlySide({ look }: Around): string | undefined {
+  const { name, side, other } = LOOKS[look];
+  if (side === undefined || other !== undefined) return undefined;
+  return `“${name}” is ${side === "day" ? "bright" : "dark"}, by day and at night`;
+}
 
 const opening = (frame: Frame, what: Around["open"]) => (): void => {
   frame.open(what);
@@ -124,14 +138,19 @@ const chatIn = ({ who, chat }: Around): Around["chat"] => (who === "nobody" ? un
 /** The name of a chat needs the room more than some of what else is in the bar. */
 const barIs = (around: Around): "with room" | "with details" =>
   chatIn(around) === undefined || hasRoom(around) ? "with room" : "with details";
+/** What has words there as long as there's room for them. */
+const inWords = <Words extends string>(around: Around, words: Words): Words | null =>
+  barIs(around) === "with room" ? words : null;
 /** Then some of what is in the bar of a desk stands in the sidebar. */
 const isNarrow = (around: Around): boolean => around.isPhone || barIs(around) === "with details";
+/** The home page has the looks at its lower edge, so there's no button for them. */
+const hasLooks = ({ path }: Around): boolean => path === "/";
 
 const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
-  is: isNarrow(around) ? "with the looks" : null,
+  is: around.isPhone && !hasLooks(around) ? "with the looks" : null,
   Logo: LOGO,
   App: APP,
-  Looks: { Look: looks(around, frame) },
+  "Some looks": each(LOOK_ROWS, SomeLooks, choiceIn(around, frame)),
   Home: leads("/", around),
   ...latest(around, frame),
   // ── quickdraw-game:start ──
@@ -156,7 +175,7 @@ const standard = {
 function bar(
   around: Around,
   frame: Frame,
-): Omit<Part<"Frame.Page.Header">, "is" | "Look" | "Standard" | "Code"> {
+): Omit<Part<"Frame.Page.Header">, "is" | "Look" | "Its name" | "Standard" | "Code"> {
   const { path, isPhone } = around;
   const chat = chatIn(around);
   const at = [...MENU, ...ABOUT_ME].find(
@@ -189,6 +208,11 @@ async function leave(frame: Frame): Promise<void> {
   }
 }
 
+/** All looks, at the button with the name of the one that is on. */
+const lookMenu = (around: Around, frame: Frame) =>
+  around.open === "looks"
+    ? { "Each look": looks(around, frame), onClose: opening(frame, null) }
+    : null;
 /** What opens over a page. */
 function over(around: Around, frame: Frame) {
   const { who, open, path, isPhone, isLost, isWaiting, says } = around;
@@ -220,14 +244,17 @@ export const onDesk = (around: Around, frame: Frame) => ({
   Sidebar: sidebar(around, frame),
   Header: {
     ...bar(around, frame),
-    is: barIs(around),
-    Look: looks(around, frame),
-    Standard: {
-      ...standard,
-      is: barIs(around) === "with room" ? ("in words" as const) : ("as a sign" as const),
+    is: hasLooks(around) ? barIs(around) : ([barIs(around), "with the look"] as const),
+    Look: {
+      is: inWords(around, "with its name"),
+      says: `Look: ${LOOKS[around.look].name}`,
+      onPress: opening(frame, "looks"),
     },
+    "Its name": LOOKS[around.look].name,
+    Standard: { ...standard, is: inWords(around, "in words") ?? ("as a sign" as const) },
     Code: CODE,
   },
+  "Look menu": lookMenu(around, frame),
   ...over(around, frame),
 });
 export const onPhone = (around: Around, frame: Frame) => ({

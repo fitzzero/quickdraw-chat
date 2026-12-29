@@ -3,13 +3,13 @@
 import type { Drawing } from "@fitzzero/quickdraw-ui/draw";
 import { type LabSkin, openLab } from "@fitzzero/quickdraw-ui/web/lab";
 import { HOME } from "../app";
-import { keptInk } from "../ink";
-import { bones } from "../looks/bones";
+import { PUTS } from "../looks/every";
+import { lettersOf } from "../looks/kept";
 import type { Puts } from "../looks/look";
-import { quickdraw } from "../looks/quickdraw";
+import { EACH_LOOK, LOOKS } from "../looks/names";
 import { library } from "./library";
 
-const all = await library();
+const [all] = await Promise.all([library(), ...EACH_LOOK.map(lettersOf)]);
 const inLook =
   (puts: Puts): LabSkin =>
   (name) =>
@@ -18,6 +18,6 @@ openLab(document.body, {
   drawings: Object.fromEntries(
     Object.entries(all).map(([name, { drawing }]): [string, Drawing] => [name, drawing]),
   ),
-  skins: { Bones: inLook(bones(keptInk())), Quickdraw: inLook(quickdraw) },
+  skins: Object.fromEntries(EACH_LOOK.map((look) => [LOOKS[look].name, inLook(PUTS[look])])),
   home: HOME,
 });

@@ -2,8 +2,18 @@
 // into their HTML, and the script takes it over.
 
 import type { Locator, Page } from "playwright/test";
+import { EACH_LOOK, LOOKS, type LookName } from "../../web-experimental/src/looks/names.js";
+import {
+  comesFromAnother,
+  gate,
+  holdScripts,
+  keeps,
+  lookAt,
+  seenOn,
+  watchLoads,
+} from "../first-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
-import { barsOf, drawnBy, isTaken, leave, openSilent, places, tookLong } from "../pages-steps.js";
+import { isTaken, leave, openSilent, places, tookLong } from "../pages-steps.js";
 import { main, openMine, staysPut, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does all of this");
@@ -25,172 +35,63 @@ const PAGES = [
   // ── quickdraw-game:end ──
 ] as const;
 
-/** What a page writes down about itself while it loads. */
-interface Seen {
-  /** Colors that were on their way to where they belong. */
-  readonly glides: string[];
-  /** Whether one saw the logo, and whether that was gone again after that. */
-  hasLogo: boolean;
-  hasLost: boolean;
-}
-async function watchLoads(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const seen: Seen = { glides: [], hasLogo: false, hasLost: false };
-    Object.assign(globalThis, { seen });
-    document.addEventListener("transitionrun", ({ propertyName }) =>
-      seen.glides.push(propertyName),
-    );
-    const look = (): void => {
-      const logo = document.querySelector<HTMLImageElement>("#page img");
-      const isDrawn = logo?.closest('[data-picture="there"]') !== null;
-      const isSeen = logo?.checkVisibility() === true && logo.complete;
-      const isThere = isSeen && (isDrawn || getComputedStyle(logo).opacity === "1");
-      seen.hasLost ||= seen.hasLogo && !isThere;
-      seen.hasLogo ||= isThere;
-      requestAnimationFrame(look);
-    };
-    look();
-  });
-}
-const seenOn = (page: Page): Promise<unknown> =>
-  // oxlint-disable-next-line project/by-role-and-name -- what comes and goes within a few frames
-  page.evaluate(() => Reflect.get(globalThis, "seen") as unknown);
+/** This app has two projects for each screen, and each of them takes some of the looks. */
+const GLASS: ReadonlySet<LookName | "usual"> = new Set(["quickdraw", "day"] as const);
 
-/** What waits for `held` goes on when somebody says so. */
-function gate(): { readonly held: Promise<void>; readonly letGo: () => void } {
-  const line = { letGo: (): void => undefined };
-  const held = new Promise<void>((go) => {
-    line.letGo = go;
-  });
-  return {
-    held,
-    letGo: () => {
-      line.letGo();
-    },
-  };
-}
-/** No script of this page comes until somebody calls `letGo`, and then that waits until it has the page. */
-async function holdScripts(page: Page): Promise<{ readonly letGo: () => Promise<void> }> {
-  const { held, letGo } = gate();
-  await page.route(/\/_ui\/.+\.js/u, async (route) => {
-    await held;
-    await route.continue();
-  });
-  return {
-    letGo: async () => {
-      await expect(drawnBy(page, "the build")).toHaveCount(1);
-      letGo();
-      await isTaken(page);
-    },
-  };
-}
-/** From now on, the HTML of this page is from another build, so its script writes the page itself. */
-async function comesFromAnother(
-  page: Page,
-  address: string,
-  as: (html: string) => string = (html) => html,
-): Promise<void> {
-  await page.route(address, async (route) => {
-    const response = await route.fetch();
-    const html = (await response.text()).replace(/data-built="\w+"/u, 'data-built="older"');
-    await route.fulfill({ response, body: as(html) });
-  });
-}
-/** Lays a patch over each word, each field's hint and each edge between two pixels, or takes them away again. */
-const coverWords = (page: Page, isCovered: boolean): Promise<void> =>
-  // oxlint-disable-next-line project/by-role-and-name -- for a picture of all the rest
-  page.evaluate((covers) => {
-    document.querySelector("#patches")?.remove();
-    const root = document.querySelector("#page");
-    if (!covers || root === null) return;
-    const all = [...root.querySelectorAll("input")].map((field) => {
-      const { x, y, width, height } = field.getBoundingClientRect();
-      return new DOMRect(x + 4, y + 4, width - 8, height - 8);
-    });
-    const words = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    while (words.nextNode()) {
-      const range = document.createRange();
-      range.selectNodeContents(words.currentNode);
-      all.push(...range.getClientRects());
-    }
-    // How wide a button is depends on its words, so where one begins between two pixels, its edge can
-    // be on either of them, too
-    for (const button of root.querySelectorAll("a, button")) {
-      const { left, right, top, height } = button.getBoundingClientRect();
-      const between = [left, right].filter((x) => !Number.isInteger(x));
-      all.push(...between.map((x) => new DOMRect(x, top, 0, height)));
-    }
-    const patches = document.createElement("div");
-    patches.id = "patches";
-    for (const { left, top, right, bottom } of all) {
-      const patch = document.createElement("div");
-      // One pixel more on each side, because letters stand between two
-      const [x, y] = [Math.floor(left) - 1, Math.floor(top) - 1];
-      const size = `width:${Math.ceil(right) + 1 - x}px;height:${Math.ceil(bottom) + 1 - y}px`;
-      patch.style.cssText = `position:fixed;z-index:9;left:${x}px;top:${y}px;${size};background:gray`;
-      patches.append(patch);
-    }
-    document.body.append(patches);
-  }, isCovered);
-
-/**
- * Looks at a page. What comes back says whether it's still the same. A browser may put letters on whole
- * pixels, and the engine never does. So where words begin between two, which depends on the font, a few
- * hundred pixels are a little lighter or darker. Of all the rest, nearly every pixel has to be the same:
- * one line around a small button would be 100.
- */
-async function lookAt(page: Page, name: string): Promise<() => Promise<void>> {
-  const title = page.getByRole("heading", { name, exact: true });
-  const isThere = expect(title.or(page.getByRole("textbox", { name, exact: true })));
-  const all = async () => ({
-    ...{ name: await page.title(), bars: await barsOf(page), places: await places(page) },
-  });
-  const pictures = [
-    ["before.png", false, 600],
-    ["without-words.png", true, 40],
-  ] as const;
-  await isThere.toBeVisible();
-  const before = await all();
-  for (const [picture, isCovered] of pictures) {
-    await coverWords(page, isCovered);
-    await page.screenshot({ path: test.info().snapshotPath(picture) });
-  }
-  await coverWords(page, false);
-  return async () => {
-    await isThere.toBeVisible();
-    expect(await all()).toEqual(before);
-    for (const [picture, isCovered, maxDiffPixels] of pictures) {
-      await coverWords(page, isCovered);
-      await expect.soft(page).toHaveScreenshot(picture, { maxDiffPixels });
-    }
-    await coverWords(page, false);
-  };
+/** The first picture of a page, the one after its script has come, and what the script writes by itself. */
+async function staysTheSame(page: Page, [path, name]: (typeof PAGES)[number], called: string) {
+  await watchLoads(page);
+  const { letGo } = await holdScripts(page);
+  await openSilent(page, path);
+  const isAsBefore = await lookAt(page, name, called);
+  await letGo();
+  await isAsBefore();
+  // Nor did anything glide, or go away for a moment
+  const hasLogo = path !== "/auth/login";
+  expect(await seenOn(page), called).toEqual({ glides: [], hasLogo, hasLost: false });
+  // And that's what the script writes where it begins with nothing
+  await comesFromAnother(page, addressOf(path));
+  await openSilent(page, path);
+  await isTaken(page);
+  await isAsBefore();
+  await page.close();
 }
 
-for (const [path, name] of PAGES) {
-  test(`${path} is there without its script, and is the same with it`, async ({
+for (const each of PAGES) {
+  test(`${each[0]} is there without its script, and is the same with it, in each look`, async ({
     context,
     isMobile,
+    look: own,
   }) => {
-    const page = await context.newPage();
-    // Both have to be right, and neither depends on how wide the window is
-    await page.emulateMedia({ colorScheme: isMobile ? "dark" : "light" });
-    await watchLoads(page);
-    const { letGo } = await holdScripts(page);
-    await openSilent(page, path);
-    const isAsBefore = await lookAt(page, name);
-    await letGo();
-    await isAsBefore();
-    // Nor did anything glide, or go away for a moment
-    const hasLogo = path !== "/auth/login";
-    expect(await seenOn(page)).toEqual({ glides: [], hasLogo, hasLost: false });
-    // And that's what the script writes where it begins with nothing
-    await comesFromAnother(page, addressOf(path));
-    await openSilent(page, path);
-    await isTaken(page);
-    await isAsBefore();
+    test.slow();
+    for (const look of EACH_LOOK.filter((one) => GLASS.has(one) === GLASS.has(own))) {
+      const page = await context.newPage();
+      // Both have to be right, and neither depends on how wide the window is
+      await page.emulateMedia({ colorScheme: isMobile ? "dark" : "light" });
+      await keeps(page, { look });
+      await staysTheSame(page, each, LOOKS[look].name);
+    }
   });
 }
+
+test("whoever has chosen no look has the usual one from the first picture on, by day and at night", async ({
+  context,
+  look: own,
+}) => {
+  test.skip(GLASS.has(own), "the other project has it");
+  test.slow();
+  for (const [device, light] of [
+    ["light"],
+    ["dark"],
+    ["light", "night"],
+    ["dark", "day"],
+  ] as const) {
+    const page = await context.newPage();
+    await page.emulateMedia({ colorScheme: device });
+    await keeps(page, { look: undefined, light });
+    await staysTheSame(page, PAGES[0], `${light ?? "nothing"} on a ${device} device`);
+  }
+});
 
 for (const path of ["/chats", CHAT, "/profile"]) {
   test(`${path} says that the server takes long, and nothing moves for that`, async ({
@@ -218,13 +119,7 @@ for (const [what, ink, light] of [
     const page = await context.newPage();
     // The device has the other light
     await page.emulateMedia({ colorScheme: light === "day" ? "dark" : "light" });
-    await page.addInitScript(
-      (kept) => {
-        if (kept.ink !== undefined) localStorage.setItem("quickdraw-ink", kept.ink);
-        if (kept.light !== undefined) localStorage.setItem("quickdraw-light", kept.light);
-      },
-      { ink, light },
-    );
+    await keeps(page, { ink, light });
     const { letGo } = await holdScripts(page);
     await openSilent(page, "/chats");
     const isAsBefore = await lookAt(page, "Your Chats");

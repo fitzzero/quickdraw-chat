@@ -11,6 +11,7 @@ import { API_URL, STANDARD, webUrl, type App, type AppPage } from "./apps.js";
 // ── quickdraw-experimental:start ──
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import type { LookName } from "../web-experimental/src/looks/names.js";
 
 /** quickdraw-ui comes as TypeScript, which Node reads anywhere but inside `node_modules`. */
 async function readQuickdrawUi(): Promise<void> {
@@ -48,8 +49,8 @@ type Demo = Awaited<ReturnType<BrowserServer["reset"]>>;
 
 export interface ProjectOptions {
   // ── quickdraw-experimental:start ──
-  /** The look that the quickdraw-ui app's pages wear from the beginning. */
-  look: "bones" | "quickdraw";
+  /** The look that somebody has chosen for the quickdraw-ui app's pages before. "usual": they have chosen none. */
+  look: LookName | "usual";
   // ── quickdraw-experimental:end ──
   /** The app under test (playwright.config.ts). */
   app: App;
@@ -108,7 +109,7 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
   look: ["bones", { option: true }],
   // Playwright's own: what the browser has kept of an earlier visit
   storageState: async ({ app: { cookie }, look }, use) => {
-    const localStorage = [{ name: "quickdraw-look", value: look }];
+    const localStorage = look === "usual" ? [] : [{ name: "quickdraw-look", value: look }];
     const forEver = { expires: -1, httpOnly: false, secure: false, sameSite: "Lax" as const };
     const cookies = cookie ? [{ ...cookie, domain: "localhost", path: "/", ...forEver }] : [];
     await use({ cookies, origins: [{ origin: webUrl(), localStorage }] });

@@ -4,7 +4,7 @@ import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
 import { CODE, LOGO } from "../standard";
 import type { Code } from "./addresses";
 import type { Around, Frame } from "./frame";
-import { onDesk, onPhone } from "./frame-screen";
+import { looks, onDesk, onPhone } from "./frame-screen";
 import Drawing from "./home-drawing";
 import { look } from "./home-look";
 import {
@@ -162,10 +162,13 @@ function homeScreen(frame: Frame): Screen<State> {
     show: (now, set) => {
       const { around } = now;
       const own = page(now, open);
-      const feature = { "One feature": dialog(now, set) };
+      const over = {
+        Looks: { "Each look": looks(around, frame) },
+        "One feature": dialog(now, set),
+      };
       return around.isPhone
-        ? fill(Drawing, "Home phone", { ...onPhone(around, frame), Main: own, ...feature })
-        : fill(Drawing, "Home", { ...onDesk(around, frame), ...own, ...feature });
+        ? fill(Drawing, "Home phone", { ...onPhone(around, frame), Main: own, ...over })
+        : fill(Drawing, "Home", { ...onDesk(around, frame), ...own, ...over });
     },
   };
 }

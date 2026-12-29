@@ -123,7 +123,7 @@ const BUILD = String(Date.now());
  * there at all is a 404, and Next.js lets nobody keep that.
  */
 const KEPT = [
-  { source: `${FILES}/chunks/:name([^/]+\\.js)` },
+  { source: `${FILES}/chunks/:name([^/]+\\.(?:js|woff2))` },
   {
     source: `${FILES}/:name(.+\\.(?:css|js))`,
     has: [{ type: "query", key: "v", value: `${BUILD}\\.\\d+` }],

@@ -29,7 +29,10 @@ for (const width of wider) width.addEventListener("change", measure);
 measure();
 
 const stage = new Stage(find("#page", HTMLElement), frame);
-const worn = new Worn(frame);
+const worn = new Worn((now) => {
+  frame.set(now);
+});
+frame.set(worn.now);
 
 /** Without a slash at its end. */
 const pathOf = ({ pathname }: URL): string =>
@@ -78,7 +81,7 @@ const router = new Router<Place>({
     const come = async () => {
       const draw = await (opened.get(path) ?? open(path, next));
       // Only now, because somebody can choose another look while the page is on its way
-      return { draw, puts: await worn.now() };
+      return { draw, puts: await worn.puts() };
     };
     const both = await come().catch(whenMissing);
     if (both === undefined) return undefined;
@@ -115,7 +118,7 @@ frame.follow((around) => {
   if (document.title !== (chat ?? name)) document.title = chat ?? name;
   if ((who === "nobody") !== isOut) {
     isOut = !isOut;
-    void worn.now().then((puts) => locked?.({ puts, at: undefined }));
+    void worn.puts().then((puts) => locked?.({ puts, at: undefined }));
   }
   const wear = (puts: Coming["puts"]): void => {
     stage.wear(puts);

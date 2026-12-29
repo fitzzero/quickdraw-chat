@@ -17,6 +17,12 @@ export function keepInk({ name }: Ink): void {
 
 const css = (color: Color): string => `#${color.toString(16).padStart(8, "0")}`;
 
+/** The color of a page, by day and at night. Nobody sees through it. */
+export const groundsOf = ({ day, night }: Ink): readonly [day: string, night: string] => [
+  css(day.depths[0] ?? 0).slice(0, 7),
+  css(night.depths[0] ?? 0).slice(0, 7),
+];
+
 /** Gives the style sheet of a page its colors, such as `var(--ground)`. They're those of the board's own bars. */
 export function dye({ day, night }: Ink): void {
   const both = (of: (shades: Shades) => Color | undefined): string =>

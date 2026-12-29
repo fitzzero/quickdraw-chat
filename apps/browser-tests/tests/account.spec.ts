@@ -19,12 +19,11 @@ describePage("/account", "my account", () => {
   test("it's always dark, and nobody can switch that off", async ({
     // ── quickdraw-experimental:start ──
     app,
-    look,
     // ── quickdraw-experimental:end ──
     open,
   }) => {
     // ── quickdraw-experimental:start ──
-    test.skip(app.name === "quickdraw-ui" && look === "bones", "it has a day, too (mine-here)");
+    test.skip(app.name === "quickdraw-ui", "it has a day, too (mine-here, looks)");
     // ── quickdraw-experimental:end ──
     const page = await open("user", "/account");
     const dark = page.getByRole("switch", { name: "Dark Mode" });

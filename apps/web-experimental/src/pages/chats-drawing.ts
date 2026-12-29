@@ -51,7 +51,7 @@ export default drawing({
             },
             failed: {
               Failed: column({
-                "Couldn't load your chats": title("Couldn't load your chats").at("top middle"),
+                "Couldn't load your chats": title("Couldn't load your chats"),
                 Why: text("The server took too long. Try again.").example.at("top middle"),
                 "Try again": button("Try again").at("top middle"),
               }),
@@ -61,6 +61,7 @@ export default drawing({
     }),
     "User menu": same("Frame.User menu"),
     "Page menu": same("Frame.Page menu"),
+    "Look menu": same("Frame.Look menu"),
     "Lost connection": same("Frame.Lost connection"),
     Toast: same("Frame.Toast"),
     "Name the chat": column.wide(444).over("Your chats").at("middle")({

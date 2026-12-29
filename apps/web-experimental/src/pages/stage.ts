@@ -47,6 +47,13 @@ function catchUp(page: HTMLElement): void {
   });
 }
 
+/** The style sheets of the first picture only know what one sees there (written.ts). */
+function removeFirst(): void {
+  for (const sheet of document.querySelectorAll("[data-first]")) {
+    if (sheet !== document.documentElement) sheet.remove();
+  }
+}
+
 export class Stage {
   private playing: Playing | undefined;
   private page: PageLook | undefined;
@@ -70,16 +77,16 @@ export class Stage {
     const written = this.takeWritten(shown.path);
     if (written) {
       this.playing = play(written, this.beginning(screen), { skin, checks, at });
+      // By now, the page has style sheets with all that it can ever show
+      removeFirst();
       // Then the next picture shows whatever has come since
       this.frame.set({});
       catchUp(written);
     } else {
-      for (const sheet of document.querySelectorAll("style[data-qd]")) sheet.remove();
+      removeFirst();
       this.root.replaceChildren();
       this.playing = play(this.root, screen, { skin, checks, at });
     }
-    // Whoever has chosen another look has the style sheets of that by now
-    document.querySelector("#look")?.remove();
   }
 
   /** Puts another look on the page that is there. */

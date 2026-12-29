@@ -19,7 +19,7 @@ const isDark = (page: Page): Promise<boolean> =>
   });
 
 test.describe("day and night", () => {
-  test.skip(({ look }) => look === "quickdraw", "that look has only a night (account.spec.ts)");
+  test.skip(({ look }) => look === "quickdraw", "there, the switch leads to another look (looks)");
 
   test("one switches it, for all pages of this browser", async ({ open }) => {
     const page = await open("user", "/account");
@@ -30,7 +30,7 @@ test.describe("day and night", () => {
     await expect(main(page).getByText(/^As on your device/u)).toBeVisible();
     await dark.click();
     await expect(dark).toBeChecked();
-    await expect(main(page).getByText(/^Kept in this browser/u)).toBeVisible();
+    await expect(main(page).getByText(/^Kept here/u)).toBeVisible();
     await expect.poll(() => isDark(page)).toBe(true);
     // Whatever the device says, the bar of a phone's browser has the color of the night
     const atNight = byDay[1];

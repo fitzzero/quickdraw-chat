@@ -15,13 +15,13 @@ export default drawing({
           .states({
             nowhere: {
               Magnifier: text("🔍").at("top middle"),
-              "Not Found": title("Not Found").at("top middle"),
+              "Not Found": title("Not Found"),
               Sorry: text("The page you're looking for doesn't exist").at("top middle"),
               "Go Home": link("Go Home").at("top middle"),
             },
             "signed out": {
               Lock: text("🔒").at("top middle"),
-              "Sign In Required": title("Sign In Required").at("top middle"),
+              "Sign In Required": title("Sign In Required"),
               Please: text("Please sign in to view this page").at("top middle"),
               "To the sign-in": link("Sign In").at("top middle"),
             },
@@ -30,6 +30,7 @@ export default drawing({
     }),
     "User menu": same("Frame.User menu"),
     "Page menu": same("Frame.Page menu"),
+    "Look menu": same("Frame.Look menu"),
     "Lost connection": same("Frame.Lost connection"),
     Toast: same("Frame.Toast"),
   }),

@@ -12,7 +12,7 @@ import {
 export default drawing({
   "Sign in": screen.wide(1280).high(800)({
     Card: column.wide(400).at("middle")({
-      Welcome: title("Welcome").at("top middle"),
+      Welcome: title("Welcome"),
       "For what": text("Sign in to Quickdraw").example.at("top middle"),
       Mistake: text("Authentication was cancelled").example.onlyIn("after a mistake"),
       "Ways in": column.states({

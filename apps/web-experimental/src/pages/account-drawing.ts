@@ -46,7 +46,7 @@ export default drawing({
             },
             failed: {
               Failed: column({
-                "Couldn't load your account": title("Couldn't load your account").at("top middle"),
+                "Couldn't load your account": title("Couldn't load your account"),
                 Why: text("The server took too long. Try again.").example.at("top middle"),
                 "Try again": button("Try again").at("top middle"),
               }),
@@ -110,6 +110,7 @@ export default drawing({
     }),
     "User menu": same("Frame.User menu"),
     "Page menu": same("Frame.Page menu"),
+    "Look menu": same("Frame.Look menu"),
     "Lost connection": same("Frame.Lost connection"),
     Toast: same("Frame.Toast"),
     Question: column.wide(444).over("My account").at("middle")({

@@ -1,6 +1,7 @@
 // The library of the quickdraw-ui app: every part and every page of it, in all its looks.
 
 import type { Locator, Page } from "playwright/test";
+import { EACH_LOOK, LOOKS } from "../../web-experimental/src/looks/names.js";
 import { addressOf, expect, test } from "../fixtures.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has the lab");
@@ -38,10 +39,14 @@ test("the lab has all looks of each part and page, and one of them alone works",
   await field.fill("your chats");
   await field.press("Enter");
   await expect(titleOf(page, "Your chats")).toBeVisible();
-  const glass = page.getByRole("link", { name: "Quickdraw", exact: true });
-  await reach(page, glass, "How one looks at it");
-  await glass.click();
-  await expect(page).toHaveURL(/skin=Quickdraw/u);
+  // It wears the first look by itself, and has all others. The light has a "Day", too
+  const skins = page.getByRole("listitem").filter({ hasText: /^Skin/u });
+  await reach(page, skins, "How one looks at it");
+  for (const { name } of EACH_LOOK.slice(1).map((look) => LOOKS[look])) {
+    await skins.getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`skin=${name}`, "u"));
+    await expect(looks).not.toHaveCount(0);
+  }
   // On a phone, the switches stay open for the next one
   await page.keyboard.press("Escape");
   await lookOf(page, "Name the chat").click();

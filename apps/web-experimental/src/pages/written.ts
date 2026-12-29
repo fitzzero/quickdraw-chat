@@ -3,10 +3,12 @@
 import { write } from "@fitzzero/quickdraw-ui/twin";
 import { SITE_NAME, SITE_TAGLINE_LONG, SITE_TITLE, siteUrl } from "../../../web/src/lib/site";
 import { connect } from "../app";
-import { EVERY_LOOK } from "../looks/every";
+import { type Chosen, EACH_CHOICE, USUAL_CHOICE, lettersIn, unnamed } from "../looks/choices";
+import type { Light } from "../looks/light";
 import { OURS } from "./addresses";
 import { firstOf } from "./first";
 import { Frame, LATEST } from "./frame";
+import { type Both, type Rules, apart, inBoth, rulesFor } from "./rules";
 import { WINDOWS, mediaOf } from "./windows";
 
 export interface Written {
@@ -19,7 +21,7 @@ export interface Written {
   readonly title: string;
   /** What a search engine reads, and whoever gets a link to it. */
   readonly about: readonly string[];
-  /** The page for a phone, and its style sheets in the usual look and ink. */
+  /** The page for a phone, and its style sheets in the usual look. */
   readonly head: string;
   readonly body: string;
   /**
@@ -30,57 +32,39 @@ export interface Written {
   readonly wider: string;
   /** The windows that have the same sheets, as media queries. */
   readonly windows: readonly string[];
-  /**
-   * The style sheets for whoever has chosen something, by its name: an ink or the glass, such as "blue", or
-   * an ink in one light, such as "blue.night". Nobody else asks for them.
-   */
-  readonly others: Readonly<Record<string, Other>>;
-}
-interface Other {
-  /** For each of the `windows`. */
-  readonly rules: readonly string[];
-  /** The color of the bar that a phone's browser has, by day and at night. */
-  readonly bars: readonly [day: string, night: string];
+  /** What each choice (choices.ts) has in the place of the usual look, by its name and for each of the `windows`. */
+  readonly others: Readonly<Record<string, readonly string[]>>;
 }
 
-/** A style sheet as quickdraw-ui writes it. */
-interface Sheet {
-  readonly about: string;
-  readonly media: string;
-  readonly rules: string;
-}
-const SHEET =
-  /<style (?<about>data-qd[^>]*?)(?: media="(?<media>[^"]*)")?>\n(?<rules>[^]*?)\n<\/style>/gu;
-const sheetsIn = (head: string): readonly Sheet[] =>
-  [...head.matchAll(SHEET)].map(({ groups: { about = "", media = "", rules = "" } = {} }) => ({
-    ...{ about, media, rules },
-  }));
-const [DAY, NIGHT] = ["(prefers-color-scheme:light)", "(prefers-color-scheme:dark)"];
-/** By day or at night, or both. quickdraw-ui says "not at night" for the day, which can't stand behind an "and". */
-const sideOf = ({ media }: Sheet): string => (media === "" || media === NIGHT ? media : DAY);
-
-/** All that these sheets say, by day and at night. */
-const inBoth = (sheets: readonly Sheet[]): string =>
-  sheets.map((sheet) => `@media ${sideOf(sheet) || "all"}{${sheet.rules}}`).join("\n");
-/** And for whoever has chosen one of both. */
-const inOne = (sheets: readonly Sheet[], light: string): string =>
-  sheets.flatMap((sheet) => (["", light].includes(sideOf(sheet)) ? sheet.rules : [])).join("\n");
-
-/** A page in all looks, for one window. */
-interface Shown {
-  /** By the looks' numbers. */
-  readonly heads: readonly string[];
+/** A picture of a page in one light. */
+interface Picture {
   readonly body: string;
+  readonly rules: Rules;
 }
-/**
- * All that the HTML of a page says about its look is which one is chosen in the switch. A script in there
- * does the same for whoever has chosen this one (pages.html).
- */
-const inGlass = (body: string): string =>
-  body
-    .replaceAll(' aria-pressed="true">Bones<', ">Bones<")
-    .replaceAll(">Quickdraw</button>", ' aria-pressed="true">Quickdraw</button>');
-
+/** The same page in all looks, for one window. */
+interface Shown {
+  readonly body: string;
+  /** Without a name, it's the usual look. */
+  readonly looks: ReadonlyMap<string | undefined, Both<Rules>>;
+}
+function shownWith(address: string, draw: (look: Chosen, light: Light) => Picture): Shown {
+  const known = new Map<string, string>();
+  const rulesOf = (choice: Chosen, light: Light): Rules => {
+    const { body, rules } = draw(choice, light);
+    known.set(unnamed(body, choice.look), body);
+    return [...lettersIn(choice), ...rules];
+  };
+  const looks = new Map<string | undefined, Both<Rules>>([
+    [undefined, [rulesOf(USUAL_CHOICE.day, "day"), rulesOf(USUAL_CHOICE.night, "night")]],
+  ]);
+  const [[, body] = ["", ""]] = known;
+  for (const choice of EACH_CHOICE) {
+    const { name, light } = choice;
+    looks.set(name, [rulesOf(choice, light ?? "day"), rulesOf(choice, light ?? "night")]);
+  }
+  if (known.size > 1) throw new Error(`${address} doesn't say the same in all looks`);
+  return { body, looks };
+}
 async function shownIn(address: string, window: (typeof WINDOWS)[number]): Promise<Shown> {
   const { isPhone, across } = window;
   const { chat, load } = OURS[address] ?? {};
@@ -89,18 +73,12 @@ async function shownIn(address: string, window: (typeof WINDOWS)[number]): Promi
   const stand = { path: address, connection, frame: new Frame(connection), go: () => undefined };
   let shown: Shown | undefined;
   own?.open(stand)((screen) => {
-    const all = EVERY_LOOK.map(({ look, puts }) =>
+    shown = shownWith(address, ({ look, wears }, light) => {
       // The most chats that can stand there. A script takes away those that aren't awaited
-      write(
-        firstOf(screen, { path: address, isPhone, across, look, awaited: LATEST, chat }),
-        puts(own.look),
-      ),
-    );
-    const [body = "", ...others] = all.map((one) => one.body);
-    if (others.some((other, k) => other !== (k === others.length - 1 ? inGlass(body) : body))) {
-      throw new Error(`${address} doesn't say the same in all looks`);
-    }
-    shown = { heads: all.map(({ head }) => head), body };
+      const known = { path: address, isPhone, across, look, awaited: LATEST, chat };
+      const { body, head } = write(firstOf(screen, known), wears(own.look, light));
+      return { body, rules: rulesFor(body, head) };
+    });
   });
   if (shown === undefined) throw new Error(`${address} shows nothing`);
   return shown;
@@ -115,13 +93,6 @@ function runsOf(all: readonly string[]) {
     else runs.push({ says, first: k, last: k });
   }
   return runs.map((run) => ({ ...run, media: mediaOf(run.first, run.last) }));
-}
-
-/** `data-in` says in which windows a sheet holds, and `data-media` what it is besides. */
-function sheetIn(windows: string, sheet: Sheet): string {
-  const media = [windows, sideOf(sheet)].filter(Boolean).join(" and ");
-  const about = `data-in="${windows}" data-media="${sheet.media}" media="${media}"`;
-  return `<style ${sheet.about} ${about}>${sheet.rules}</style>`;
 }
 
 /** The same as in the standard app (its app/layout.tsx). */
@@ -143,16 +114,30 @@ function aboutOf(address: string): readonly string[] {
   ];
 }
 
+const sheet = (rules: string, about = ""): string => `<style data-first${about}>${rules}</style>`;
+
 async function pageAt(address: string): Promise<Written> {
   const { file = "", title = "", isPrivate } = OURS[address] ?? {};
   const all = await Promise.all(WINDOWS.map((window) => shownIn(address, window)));
-  const runs = runsOf(all.map(({ heads }) => heads.join("\n")));
-  /** Its sheets in this look, in each of the windows. */
-  const sheetsOf = (look: number) =>
-    runs.map(({ first }) => sheetsIn(all[first]?.heads[look] ?? ""));
-  const heads = sheetsOf(0).map((sheets, k) => {
-    const media = runs[k]?.media ?? "all";
-    return { media, html: sheets.map((sheet) => sheetIn(media, sheet)).join("\n") };
+  // Most rules are about how large something is, and that's the same in all looks
+  const { same: everywhere } = apart(all.flatMap(({ looks }) => [...looks.values()].flat()));
+  const isOwn = (rule: string): boolean => !everywhere.includes(rule);
+  const windows = all.map(({ looks }) => {
+    const { same, others } = apart([...looks.values()].flat().map((rules) => rules.filter(isOwn)));
+    const own = [...looks.keys()].map((name, k) => {
+      const [day = [], night = []] = others.slice(2 * k, 2 * k + 2);
+      return [name, inBoth([day, night])] as const;
+    });
+    return { sizes: same.join("\n"), own: new Map(own) };
+  });
+  const runs = runsOf(windows.map(({ sizes, own }) => [sizes, ...own.values()].join("\n")));
+  const heads = runs.map(({ first, media }) => {
+    const { sizes = "", own } = windows[first] ?? {};
+    const about = ` data-in="${media}" media="${media}"`;
+    return {
+      media,
+      html: sheet(sizes, about) + sheet(own?.get(undefined) ?? "", ` data-usual${about}`),
+    };
   });
   const pages = runsOf(all.map(({ body }) => body)).map(({ says, media }, k) => ({
     media,
@@ -165,28 +150,20 @@ async function pageAt(address: string): Promise<Written> {
     screens: isPrivate ? [file, "nowhere"] : [file],
     // Nobody finds a page in a search that's only for whoever is signed in
     about: isPrivate ? ['<meta name="robots" content="noindex" />'] : aboutOf(address),
-    head: `<style id="windows">[data-for]{display:none}${shows}</style>\n${heads[0]?.html ?? ""}`,
+    head: [
+      `<style id="windows">[data-for]{display:none}${shows}</style>`,
+      ...[sheet(everywhere.join("\n")), heads[0]?.html ?? ""],
+    ].join("\n"),
     body: pages[0]?.html ?? "",
     // The pages are much alike, so they weigh less right behind each other
     wider: [...pages.slice(1), ...heads.slice(1)]
       .map(({ media, html }) => `<noscript data-in="${media}">${html}</noscript>`)
       .join(""),
     others: Object.fromEntries(
-      EVERY_LOOK.flatMap(({ name, look, bars: [day, night] }, k): [string, Other][] => {
-        const sheets = sheetsOf(k);
-        const own: [string, Other] = [name, { bars: [day, night], rules: sheets.map(inBoth) }];
-        // The glass has only a night
-        if (look !== "bones") return [own];
-        const lights: [string, Other][] = [
-          [`${name}.day`, { bars: [day, day], rules: sheets.map((one) => inOne(one, DAY)) }],
-          [
-            `${name}.night`,
-            { bars: [night, night], rules: sheets.map((one) => inOne(one, NIGHT)) },
-          ],
-        ];
-        // The usual one stands in the HTML
-        return k === 0 ? lights : [own, ...lights];
-      }),
+      EACH_CHOICE.map(({ name }) => [
+        name,
+        runs.map(({ first }) => windows[first]?.own.get(name) ?? ""),
+      ]),
     ),
   };
 }
@@ -196,3 +173,4 @@ export function written(): Promise<readonly Written[]> {
   Object.assign(globalThis, { location: new URL("http://localhost/") });
   return Promise.all(Object.keys(OURS).map(pageAt));
 }
+export { INK_GROUNDS } from "../looks/choices";

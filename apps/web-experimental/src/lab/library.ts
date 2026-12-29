@@ -19,8 +19,8 @@ const page = (look: PageLook): Drawn => ({
   drawing: look.drawing,
   wears: (puts) => puts(look),
 });
-/** What stands around the pages adds nothing: both looks know it. */
-const frame = lookOf(Frame, "Frame", { sizes: {}, bones: () => ({}), glass: () => ({}) });
+/** What stands around the pages adds nothing: all looks know it. */
+const frame = lookOf(Frame, "Frame", {});
 
 /** A box that several of them have, such as the sidebar, is in the first one's place. */
 export async function library(): Promise<Readonly<Record<string, Drawn>>> {

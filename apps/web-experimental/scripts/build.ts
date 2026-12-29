@@ -1,6 +1,7 @@
 // Makes the app that quickdraw-ui draws: plain files in a folder of the standard app's
 // `public`, whose web server sends them (src/ours.ts). `--watch` makes them again after
 // every change, for `bun run dev`.
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -13,6 +14,7 @@ import {
 import { relative, resolve } from "node:path";
 import { type BuildOptions, type Plugin, build, context } from "esbuild";
 import messages from "../../web/src/messages/en.json" with { type: "json" };
+import { LOOKS } from "../src/looks/names.ts";
 import { DOCUMENTS, FILES, PAGES } from "../src/ours.ts";
 import { STANDARD } from "./standard.ts";
 import { writePages } from "./written.ts";
@@ -157,6 +159,18 @@ if (!watching && whichUi().linked) {
     "A build takes the pinned quickdraw-ui, but it's linked here: `bun install` first.",
   );
 }
+/** The letters that looks bring along. A browser never asks again for what is in `chunks`, so their names have to be right. */
+function lettersOfLooks(): { readonly in: string; readonly out: string }[] {
+  const all = Object.values(LOOKS).flatMap(({ letters = {} }) => Object.values(letters));
+  return all.map((file) => {
+    const source = file.replace("chunks/", "src/looks/");
+    const is = createHash("sha256").update(readFileSync(source)).digest("hex").slice(0, 8);
+    if (!file.endsWith(`-${is}.woff2`)) {
+      throw new Error(`There are other letters in ${source}. Its name has to end with ${is}`);
+    }
+    return { in: source, out: file.replace(".woff2", "") };
+  });
+}
 /** What the build writes into the code. */
 const define = {
   API_URL: JSON.stringify(api),
@@ -185,8 +199,9 @@ const options: BuildOptions = {
     { in: "src/lab/lab-page.ts", out: "lab" },
     // For the standard app's router, which asks for a page that isn't its own (its next.config.mjs)
     { in: "elsewhere.txt", out: "elsewhere" },
+    ...lettersOfLooks(),
   ],
-  loader: { ".txt": "copy" },
+  loader: { ".txt": "copy", ".woff2": "copy" },
   outdir: out,
   bundle: true,
   splitting: true,
