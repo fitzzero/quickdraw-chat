@@ -219,13 +219,14 @@ const nextConfig = {
         ...pages,
       ],
       afterFiles: [],
-      // What no page has is "Not Found". But a file that isn't there is a 404: a
-      // page in the place of a script stays in the browser's cache. And without
-      // "/" in the pattern, or one long address would hold the server for minutes
+      // What no page has is our "Not Found" (src/app/%5Fui/nowhere). But for a file
+      // that isn't there, nobody gets a page: it would be a script that doesn't run.
+      // And without "/" in the pattern, or one long address would hold the server
+      // for minutes
       fallback: [
         {
           source: "/:path([^./]+)*",
-          destination: `${FILES}/pages.html`,
+          destination: `${FILES}/nowhere`,
           missing: [isChosen],
         },
       ],

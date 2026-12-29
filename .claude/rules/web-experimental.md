@@ -82,8 +82,9 @@ the time when it was an experiment.
   sends anything. Whoever sends a link around sends it for both apps.
 - **A page that only one app has is there for everybody.** The game, the admin's pages, `/discord`
   and `/auth/callback` are the standard app's, and the boards and the lab are ours. An address that
-  no page has is our "Not Found". The web server answers 200 there, as for each file that it sends,
-  so the HTML says `noindex`.
+  no page has is our "Not Found", with status 404. A rewrite answers 200 with each file that it sends,
+  so a route of Next's sends this one (`apps/web/src/app/%5Fui/nowhere`). And a page of ours that waits
+  for the web server takes a 404 for an answer, too.
 - **The switch stands in the bar of both apps** (`toStandard` in `src/app.ts`, and
   `ExperimentalSwitch.tsx` in the standard one). It changes the cookie and loads the same address
   again. From a page that only one app has, the other one begins at its home page.

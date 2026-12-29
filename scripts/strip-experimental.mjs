@@ -40,6 +40,7 @@ for (const path of [
   "apps/web-experimental",
   // what the web app's build makes from it
   "apps/web/public/_ui",
+  "apps/web/src/app/%5Fui",
   "apps/web/src/components/layout/ExperimentalSwitch.tsx",
   "apps/web/src/components/layout/ExperimentalSwitch.test.tsx",
   "apps/browser-tests/tests/both-apps.spec.ts",

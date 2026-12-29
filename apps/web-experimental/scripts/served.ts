@@ -20,6 +20,8 @@ interface Served {
   readonly script: string;
   /** What the build has written there for it (written.ts). */
   readonly file?: string;
+  /** What the server says, if that isn't 200. */
+  readonly status?: number;
 }
 /** An address for this page: a chat that nobody has is there, too, before its script. */
 const pathOf = (address: string): string => address.replaceAll(/\[\w+\]/gu, "any");
@@ -27,17 +29,24 @@ const SERVED: readonly Served[] = [
   ...Object.entries(PAGES).map(([address, file]) => ({
     ...{ path: pathOf(address), script: "pages.js", file },
   })),
-  { path: "/anywhere", script: "pages.js" },
+  { path: "/anywhere", script: "pages.js", status: 404 },
   ...Object.entries(DOCUMENTS).map(([address, file]) => ({
     ...{ path: pathOf(address), script: `${file}.js` },
   })),
 ];
 
+interface Asked extends RequestInit {
+  readonly status?: number;
+}
 /** What a server answers, which has to be of this type. */
-async function ask(address: string, type: string, init: RequestInit = {}): Promise<Response> {
+async function ask(
+  address: string,
+  type: string,
+  { status = 200, ...init }: Asked = {},
+): Promise<Response> {
   const response = await fetch(address, init);
   const served = response.headers.get("content-type") ?? "no type";
-  if (!response.ok || !served.includes(type)) {
+  if (response.status !== status || !served.includes(type)) {
     throw new Error(`${address}: ${type} is missing. It answers ${response.status}, ${served}`);
   }
   return response;
@@ -108,9 +117,9 @@ await fetch(long, { signal: AbortSignal.timeout(1000) }).catch(() => {
   throw new Error(`${long} isn't answered within a second`);
 });
 
-for (const { path, script, file } of SERVED) {
+for (const { path, script, file, status } of SERVED) {
   const address = web + path;
-  const answer = await ask(address, "html");
+  const answer = await ask(address, "html", { status });
   const html = await answer.text();
   const named = [...html.matchAll(/(?:src|href)="(\/_ui\/[^"]+\.(js|css)\?[^"]+)"/g)];
   const scripts = new Map<string, string>();

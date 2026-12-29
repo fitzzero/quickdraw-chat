@@ -118,7 +118,8 @@ export class Router<Place> {
     while (wanted === this.wanted) {
       const signal = AbortSignal.timeout(PATIENCE);
       const isThere = await fetch(address, { cache: "reload", signal }).then(
-        ({ ok }) => ok,
+        // An address that no page has is there, too
+        ({ ok, status }) => ok || status === 404,
         () => false,
       );
       if (wanted !== this.wanted) return;

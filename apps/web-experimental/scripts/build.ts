@@ -51,8 +51,9 @@ function whichUi(): { readonly linked: boolean; readonly name: string } {
  * During a deploy the web server is away for a moment, and just before that it doesn't know the new
  * files yet. A page that comes then lacks a script, so nothing on it would ever run. It stays as it
  * is until the server answers, and then it loads again. A reload any sooner would put an error page
- * in its place, for good. The browser may have kept a wrong answer for a file, so the page first
- * asks for all of them again, past the browser's cache.
+ * in its place, for good. A 404 is an answer, too: the page can be the one for an address that no page has.
+ * The browser may have kept a wrong answer for a file, so the page first asks for all of them again, past
+ * the browser's cache.
  */
 const comeAgain = `<script>
       let isWaiting = false;
@@ -63,7 +64,7 @@ const comeAgain = `<script>
           const signal = AbortSignal.timeout(8000);
           const answer = await fetch(address, { cache: "reload", signal });
           await answer.blob();
-          return answer.ok;
+          return answer.ok || answer.status === 404;
         };
         let isBack = false;
         while (!isBack) {
