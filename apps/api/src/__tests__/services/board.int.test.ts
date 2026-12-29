@@ -39,8 +39,6 @@ import { takeATurn } from "../utils/board-turn.js";
 import { Line } from "../utils/line.js";
 import { withoutTable } from "../utils/table-away.js";
 
-vi.setConfig({ testTimeout: 20_000 });
-
 const HOME: Change = { do: "add", box: { name: "Home", kind: "screen", wide: 390, high: 844 } };
 const inHome = (name: string): Change => ({ do: "add", into: "Home", box: { name } });
 
