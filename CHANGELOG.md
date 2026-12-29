@@ -27,6 +27,40 @@ have a look at what they keep in their state: see "While one develops" in
   `apps/web/public/_ui` is only for a finished build, and `scripts/build.ts` has no `--watch` any more.
 - **A finished build has nothing of all this in it,** and `scripts/served.ts` says so.
 
+## The web app runs on Cloud Run beside the API, and only what you switch on deploys (2026-12-29)
+
+No migration. Every app that deploys with `.github/workflows/deploy.yml` takes over that file,
+`scripts/deploy-places.sh`, `scripts/deploy-addresses.sh` and their test
+(`apps/api/src/__tests__/deploy.test.ts`).
+
+**After you took this over, nothing deploys until you set two repository variables:** `DEPLOY_API` and
+`DEPLOY_WEB`, each to `cloud-run`. For the web app that's a new service, so its domain has to lead there:
+`DEPLOYMENT.md`, "Custom domains". An app whose web runs on Vercel and stays there keeps its old `deploy-web` job and
+`apps/web/vercel.json`, and builds with `NEXT_PUBLIC_SITE_URL` set: `site.ts` no longer reads Vercel's own variable.
+
+### Added
+
+- **The web app's image goes to Cloud Run,** as the API's does. It is built with `API_URL` and `CLIENT_URL` from
+  `apps/api/env.cloudrun.yaml`, and the deploy stops while one of them is missing or a placeholder.
+- **The deploy looks at production in the end:** each page of both web apps with all of its scripts. That's only for
+  an app that has the quickdraw-ui one.
+- **`pm2.config.cjs` has production as well,** from `.env.prod`, for a server of one's own that fetches `main`.
+- **`DEPLOYMENT.md` says how to go back to the version before.**
+
+### Changed
+
+- **The web app goes live after the API,** and not at all when the API's deploy or a migration has failed. It was
+  live some minutes before, and asked the old API for what only the new one has.
+- **A new app's first push deploys nothing, and is green.** The run's summary says what switches a deploy on.
+
+### Removed
+
+- **Everything for Vercel:** `apps/web/vercel.json`, the job, its three secrets and its variable in `site.ts`.
+
+### Fixed
+
+- **A shared link has its picture in production.** Its address said `http://localhost:3000`.
+
 ## The admin's home runs on quickdraw-ui (2026-12-29)
 
 No migration. It's only for an app that has the quickdraw-ui one. Such an app takes over

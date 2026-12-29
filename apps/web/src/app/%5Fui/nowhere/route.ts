@@ -5,8 +5,8 @@ const PAGE = `${FILES}/pages.html`;
 
 /**
  * The page as a file of this server. It is made after this app's build, so a
- * host that packs up each route by itself (Vercel) doesn't have it in here, and
- * asks its own site for it.
+ * host that packs up each route by itself doesn't have it in here, and asks its
+ * own site for it.
  */
 async function pageFor(request: Request): Promise<string> {
   try {

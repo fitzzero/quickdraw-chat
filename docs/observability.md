@@ -84,7 +84,7 @@ Use the app, wait 5 seconds, and open <http://localhost:16686>. The service is
   `trace_sampled`. With `trace_sampled: true`, search for the id. With `false`,
   the call was not picked, and there is no trace.
 - **Cloud Run and pm2:** set `OTEL_EXPORTER_OTLP_ENDPOINT` to your backend, in
-  `apps/api/env.cloudrun.yaml` or in `.env.dev`. A backend that wants a key
+  `apps/api/env.cloudrun.yaml`, or in `.env.prod` or `.env.dev`. A backend that wants a key
   takes it in `OTEL_EXPORTER_OTLP_HEADERS`, which is a secret: keep it in
   Secret Manager, not in the file.
 - **How many:** `OTEL_TRACES_SAMPLER_ARG` is the share of calls to trace, from

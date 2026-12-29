@@ -244,8 +244,10 @@ jobs:
           target: runner
           load: true
           tags: quickdraw-web:ci
-          # baked into the bundle; the image refuses to build without it
-          build-args: NEXT_PUBLIC_API_URL=http://localhost:4000
+          # baked into the bundle; the image refuses to build without the first
+          build-args: |
+            NEXT_PUBLIC_API_URL=http://localhost:4000
+            NEXT_PUBLIC_SITE_URL=https://site.example.com
           cache-from: type=gha,scope=ci-web
           cache-to: type=gha,mode=max,scope=ci-web
 
@@ -289,6 +291,16 @@ jobs:
           done
           docker logs web
           exit 1
+
+      # Without the site's address in the build, it would be at http://localhost:3000
+      - name: A shared link has its picture
+        run: |
+          picture='property="og:image" content="https://site.example.com/opengraph-image'
+          curl -fsS http://localhost:3000/ | grep -oF "$picture"
+          # ── quickdraw-experimental:start ──
+          # and in the standard app, for whoever has chosen that one
+          curl -fsS -H 'cookie: app=standard' http://localhost:3000/ | grep -oF "$picture"
+          # ── quickdraw-experimental:end ──
 
       # ── quickdraw-experimental:start ──
       # each page, and every script that it loads. They have the right API's address.
