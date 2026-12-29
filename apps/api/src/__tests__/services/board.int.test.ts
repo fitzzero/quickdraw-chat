@@ -868,6 +868,20 @@ describe("nothing that was drawn gets lost", () => {
         await newerStarts(row);
       });
 
+      it("says so to whoever has begun a thread, also when they may only look", async () => {
+        const { id, cleo } = await together();
+        const word = { id: "w", thread: "t", says: "Too small", on: ["Home"] };
+        await app.as(user(cleo)).boardService.say({ id, word });
+        await app.close();
+        const newer = await otherServer(id, { isNewer: true });
+        await newer.draw(inHome("Theirs"));
+        await start();
+        const done = app
+          .as(user(cleo))
+          .boardService.changeThread({ id, thread: "t", isDone: true });
+        await expect(done).rejects.toMatchObject({ code: "CONFLICT" });
+      });
+
       it("stores nothing about its threads, and takes no word there", async () => {
         await app.close();
         await start({ boards: { rest: 60_000, latest: 60_000 } });

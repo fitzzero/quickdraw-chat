@@ -191,7 +191,8 @@ export const boardService = qd.defineService(boardContract, {
       access: custom(async ({ access, principal }, { id, thread }) => {
         if (await access.can(boardContract, id, "Moderate")) return true;
         if (!(await access.can(boardContract, id, "Read"))) return false;
-        return (await boards().load(id)).talk.beganBy(thread) === principal.userId;
+        await boards().load(id);
+        return boardAt(id).talk.beganBy(thread) === principal.userId;
       }),
       // the form asks for their level on this board
       rowless: true,
