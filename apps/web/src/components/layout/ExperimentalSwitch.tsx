@@ -39,10 +39,14 @@ export function ExperimentalSwitch(): React.ReactElement {
   return (
     <Button
       color="inherit"
-      startIcon={<SwapHorizIcon sx={{ fontSize: { xs: 24, md: 20 } }} />}
+      startIcon={<SwapHorizIcon />}
       onClick={handleSwitch}
       aria-label={t("otherApp")}
-      sx={{ minWidth: 40, "& .MuiButton-startIcon": { mx: { xs: 0, md: 0.5 } } }}
+      sx={{
+        minWidth: 40,
+        "& .MuiButton-startIcon": { mx: { xs: 0, md: 0.5 } },
+        "& .MuiButton-startIcon svg": { fontSize: { xs: 24, md: 20 } },
+      }}
     >
       {/* A phone's bar has no room for the words */}
       <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>
