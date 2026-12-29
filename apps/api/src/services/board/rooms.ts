@@ -88,6 +88,7 @@ class Boards {
     const start = await readBoard(this.db, id);
     if (start === undefined) throw new QuickdrawError("NOT_FOUND", "This board is gone");
     const board = new OpenBoard(id, this.db, this.times, start);
+    // Without the boxes of a board that it can't read, each pin would seem to have lost its own
     if (!board.isLetGo) await board.talk.load();
     this.open.set(id, board);
     return board;
