@@ -48,8 +48,8 @@ export const quickdraw = putsOn(
     goingEdge: [0xa58cff4d, 0x7c4dff1a],
     code: { fill: 0x0c0d17d9, edge: 0x7aa2f738 },
     ...{ gray: 0x7aa2f71a, danger: 0xff9d9480 },
-    // One light: at its edge, a glow begins with half its strength
-    light: { fill: 0x7c4dff29, light: VIOLET, glow: { soft: 300, strong: 0.4 } },
+    // One light: a glow begins with half its strength at an edge, and with less around a corner
+    light: { fill: 0x7c4dff26, light: VIOLET, glow: { soft: 300, strong: 0.4 } },
     inks: {
       ...{
         name: 0xd9deffff,

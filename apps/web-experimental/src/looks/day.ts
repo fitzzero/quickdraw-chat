@@ -47,7 +47,7 @@ export const day = putsOn(
     goingEdge: [0xd5c8ffff, 0xc5b4fbff],
     code: { fill: 0xf4f6ffff, edge: 0x7f93f059 },
     ...{ gray: 0x5c6bd91f, danger: 0xd0455f99 },
-    light: { fill: 0xffffff73, light: 0xffffffff, glow: { soft: 260, strong: 0.9 } },
+    light: { fill: 0xffffff59, light: 0xffffffff, glow: { soft: 260, strong: 0.95 } },
     inks: {
       ...{
         name: 0x4a35c9ff,
