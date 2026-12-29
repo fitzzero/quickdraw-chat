@@ -10,7 +10,6 @@
  *   A new name for a page with deep addresses takes several megabytes.
  */
 
-import { getHeapStatistics } from "node:v8";
 import { entries, type Tree, writeText } from "@fitzzero/quickdraw-ui/bones";
 import type { Room, Start } from "@fitzzero/quickdraw-ui/board";
 
@@ -20,9 +19,6 @@ import type { Room, Start } from "@fitzzero/quickdraw-ui/board";
  * 25,000.
  */
 export const MOST_LETTERS = 2_000_000;
-
-/** So much of the server's memory is for open boards, in bytes: a third of what Node lets it have. */
-export const memoryForBoards = (): number => getHeapStatistics().heap_size_limit / 3;
 
 /** What a drawing has, and what stands beside it: its places and its remarks. */
 export const lettersOf = ({ text, beside }: Pick<Start, "text" | "beside">): number =>

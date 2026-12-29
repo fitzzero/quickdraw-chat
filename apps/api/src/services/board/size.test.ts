@@ -1,4 +1,5 @@
 // What a board takes, in its row and in memory.
+import type { Change } from "@fitzzero/quickdraw-ui/bones";
 import { Room, type Start } from "@fitzzero/quickdraw-ui/board";
 import { expect, it } from "vitest";
 import { fitting, lettersIn, lettersOf, weightsSince } from "./size.js";
@@ -29,8 +30,8 @@ it("lets go of what was moved first, when there's no room for all of it", () => 
 it("counts each stroke with the page that it has changed", () => {
   const boxes = Array.from({ length: 500 }, (_, k) => `  Box ${String(k)}`);
   const room = new Room({ n: 0, text: ["Home: screen", ...boxes, "Shop"].join("\n"), beside: {} });
-  const draws = (id: string, change: object): void => {
-    room.take({ id, page: "p", at: room.n, changes: [change as never] }, ADA);
+  const draws = (id: string, change: Change): void => {
+    room.take({ id, page: "p", at: room.n, changes: [change] }, ADA);
   };
   draws("a", { do: "set", box: "Shop", facts: { wide: 10 } });
   draws("b", { do: "set", box: "Home", facts: { wide: 10 } });

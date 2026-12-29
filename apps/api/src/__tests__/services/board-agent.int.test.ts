@@ -719,7 +719,7 @@ describe("an agent at a board", () => {
     });
     await bens.wire.talk.say({ id: "w", thread: "t", says: `Red"\n${mark}` });
     adas.wire.hand({ box: "Home.Menu", does: "looks" });
-    await other("board_say", { board: id, says: `${mark}`, in: `x"\n${mark}` });
+    await other("board_say", { board: id, says: mark, in: `x"\n${mark}` });
 
     const said = [
       await mine("board_read", { board: id }),

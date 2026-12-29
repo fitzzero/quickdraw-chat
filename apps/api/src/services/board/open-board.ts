@@ -20,14 +20,13 @@
 
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { type Hand, Room, type Sent, type Start, type Who } from "@fitzzero/quickdraw-ui/board";
-import { boardContract, boardStartSchema } from "@project/shared";
-import { qd } from "../../quickdraw.js";
 import { createServiceLogger, errorMeta } from "../../utils/logger.js";
 import { again } from "./again.js";
 import { Agents } from "./agents.js";
-import { type Db, newQueue } from "./database.js";
+import { type Db, newQueue, readBoard, writeBoard } from "./database.js";
 import { Listeners, type Patience } from "./listeners.js";
 import { fitting, lettersIn, lettersOf, MOST_LETTERS, weightOf, weightsSince } from "./size.js";
+import { hands, strokes } from "./streams.js";
 import { Talk } from "./talk.js";
 
 export type { Db };
@@ -73,21 +72,6 @@ export interface House {
 const FULL = "This board is full. Take something away first, or begin a new one.";
 
 const logger = createServiceLogger("boardService");
-const strokes = qd.stream(boardContract, "strokes");
-const hands = qd.stream(boardContract, "hands");
-
-/** Reads a board from its row, or answers undefined when it's gone. */
-export async function readBoard(db: Db, id: string): Promise<Start | undefined> {
-  const row = await db.board.findUnique({
-    where: { id },
-    select: { n: true, drawing: true, beside: true },
-  });
-  if (row === null) return undefined;
-  const others: unknown = JSON.parse(row.beside);
-  return boardStartSchema.parse(
-    Object.assign({ beside: {} }, others, { n: row.n, text: row.drawing }),
-  );
-}
 
 /** What the hand of somebody shows who may only look: where they are, and nothing they do. */
 function onlyLooks({ at, box, does }: Hand): Hand {
@@ -138,7 +122,7 @@ export class OpenBoard {
   /** Who has asked for it, or has been here last. */
   private last: string | undefined;
 
-  constructor(
+  private constructor(
     public readonly id: string,
     private readonly db: Db,
     private readonly times: Times,
@@ -172,6 +156,20 @@ export class OpenBoard {
       talk: () => this.talk,
     };
     this.agents = new Agents(board, this.listeners, times.visit);
+  }
+
+  /** Opens the board that is in this row, or answers undefined when it's gone. */
+  public static async read(
+    id: string,
+    db: Db,
+    times: Times,
+    house: House,
+  ): Promise<OpenBoard | undefined> {
+    const start = await readBoard(db, id);
+    if (start === undefined) return undefined;
+    const board = new OpenBoard(id, db, times, start, house);
+    await board.talk.load();
+    return board;
   }
 
   /** The whole board. Writing it down costs as much as the board, so that's done once for each stroke. */
@@ -409,23 +407,15 @@ export class OpenBoard {
 
   private async write(): Promise<void> {
     this.waiting = undefined;
-    const { n, text: drawing, ...others } = this.start();
+    const start = this.start();
+    const { n } = start;
     if (n === this.kept) {
       await this.talk.store();
       return;
     }
-    const beside = JSON.stringify(others);
-    this.letters = lettersOf(this.start());
+    this.letters = lettersOf(start);
     this.bytes = weightOf(this.room, this.letters);
-    const { count } = await qd.run(
-      () =>
-        this.db.board.updateMany({
-          where: { id: this.id, n: this.kept },
-          data: { n, drawing, beside },
-        }),
-      { detached: true },
-    );
-    if (count > 0) {
+    if (await writeBoard(this.db, this.id, this.kept, start)) {
       this.kept = n;
       await this.talk.store();
       if (this.house.isTooMuch(this.pastWeight)) this.beginAnew();

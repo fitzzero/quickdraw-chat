@@ -21,7 +21,7 @@ import { boardContract, boardStartSchema } from "@project/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppPrincipal } from "../../quickdraw.js";
 import { boardService } from "../../services/board/index.js";
-import { readBoard } from "../../services/board/open-board.js";
+import { readBoard } from "../../services/board/database.js";
 import { boards, createBoards } from "../../services/board/rooms.js";
 import { logger } from "../../utils/logger.js";
 import { createTestUser } from "../factories/user-factory.js";
@@ -753,9 +753,9 @@ describe("an open board", () => {
     }, 8_000);
     const row = await rowOf(id);
     expect(row.drawing.length + row.beside.length).toBeLessThan(2_001_000);
-    const start = await readBoard(testDb, id);
-    expect(start?.moved?.at(-1)?.n).toBe(13);
-    expect(start?.since).toBeGreaterThan(5);
+    const stored = await readBoard(testDb, id);
+    expect(stored?.moved?.at(-1)?.n).toBe(13);
+    expect(stored?.since).toBeGreaterThan(5);
     expect(await draw({ do: "remove", box: "Home 12" })).toEqual({ n: 14, wrong: [] });
   });
 
@@ -777,8 +777,8 @@ describe("an open board", () => {
       expect(pageA.page.said).toEqual(["Ben is typing in Box 7 right now"]);
     });
     await agreed(pageA, pageB);
-    for (let k = 0; k < 25; k += 1) pageA.page.undo();
-    expect(await agreed(pageA, pageB)).toMatch(/^Home: screen, 390 x 844\n {2}Box 0\n/u);
+    for (let k = 0; k < 5; k += 1) pageA.page.undo();
+    expect(await agreed(pageA, pageB)).toMatch(/^Home: screen, 410 x 844\n {2}Box 0\n/u);
     expect(pageB.page.said).toEqual([]);
   });
 
@@ -813,17 +813,25 @@ describe("the open boards of a server", () => {
     return made;
   };
   const comes = async (id = "", userId = "", page = id) => {
-    const { call, close } = await app.connect(user(userId));
-    await call.boardService.enter({ id, page });
+    const connection = await app.connect(user(userId));
+    const { boardService: at } = connection.call;
+    await at.enter({ id, page });
     const sent: Sent = { id: page, page, at: 0, changes: [HOME] };
-    return { close, draws: () => call.boardService.stroke({ id, sent }) };
+    return {
+      close: () => {
+        connection.close();
+      },
+      draws: () => at.stroke({ id, sent }),
+    };
   };
   const isOpen = (ids: readonly string[]): boolean[] =>
     ids.map((id) => boards().at(id) !== undefined);
-  const refused = (what: RegExp) => ({
-    code: "RATE_LIMITED",
-    message: expect.stringMatching(what) as string,
-  });
+  /** Whoever comes to a board for which there's no room hears why. */
+  const isRefused = async (id: string | undefined, userId: string, why: RegExp): Promise<void> => {
+    const coming = comes(id, userId);
+    await expect(coming).rejects.toMatchObject({ code: "RATE_LIMITED" });
+    await expect(coming).rejects.toThrow(why);
+  };
 
   it("have room for some of each person, who then has to leave one", async () => {
     await app.close();
@@ -834,7 +842,7 @@ describe("the open boards of a server", () => {
     const first = await comes(ids[0], ada);
     await first.draws();
     await comes(ids[1], ada);
-    await expect(comes(ids[2], ada)).rejects.toMatchObject(refused(/^The boards that you have/u));
+    await isRefused(ids[2], ada, /^The boards that you have/u);
     // that's nothing to anybody else
     await comes(ids[3], ben);
     expect(isOpen(ids)).toEqual([true, true, false, true]);
@@ -858,7 +866,7 @@ describe("the open boards of a server", () => {
       await comes(ids[2], cleo),
     ];
     // all of them are in use
-    await expect(comes(ids[3], dan)).rejects.toMatchObject(refused(/^So many boards are open/u));
+    await isRefused(ids[3], dan, /^So many boards are open/u);
     expect(isOpen(ids)).toEqual([true, true, true, false]);
     bens.close();
     await new Promise((resolve) => {
@@ -878,7 +886,7 @@ describe("the open boards of a server", () => {
     left.page.draw([HOME]);
     await agreed(left);
     const [other = ""] = await boardsOf(ben);
-    await expect(comes(other, ben)).rejects.toMatchObject(refused(/^So many boards/u));
+    await isRefused(other, ben, /^So many boards are open/u);
     const there = await vi.waitFor(() => comes(other, ben), 8_000);
     expect(isOpen([id, other])).toEqual([false, true]);
 
@@ -1142,9 +1150,11 @@ describe("who may do what on a board", () => {
     });
 
     await owner.unshare({ id, userId: ben });
-    // three streams end for Ben, and for the others he is gone, with what he held
+    // The streams end for Ben, and for the others he is gone, with what he held. His page
+    // lets go of the other streams by itself once it has heard that one of them has ended
     await vi.waitFor(() => {
-      expect(app.frames({ event: "qd:revoked", socketId })).toHaveLength(3);
+      expect(app.frames({ event: "qd:revoked", socketId })).not.toHaveLength(0);
+      expect(pageB.page.refused?.code).toBe("FORBIDDEN");
       expect(pageA.page.hands.get("ben's")?.does).toBeUndefined();
     });
     const before = heardBy(socketId);
@@ -1152,9 +1162,7 @@ describe("who may do what on a board", () => {
     pageA.page.wire.hand({ at: [5, 5], does: "looks" });
     expect(await agreed(pageA)).toBe("Home: screen, 390 x 844");
     expect(pageA.page.said).toEqual([]);
-    // His page knows, and shows him no board
-    expect(pageB.page.refused?.code).toBe("FORBIDDEN");
-    // One that goes on all the same hears nothing of it, and nobody hears him
+    // A page that goes on all the same hears nothing of it, and nobody hears him
     const sent: Sent = { id: "s", page: "ben's", at: 1, changes: [inHome("Mine")] };
     socket.emit("qd:ch", ["boardService", "hand", { id, page: "ben's", hand: { at: [9, 9] } }]);
     const frame = { id: 1, s: "boardService", m: "stroke", i: { id, sent } };

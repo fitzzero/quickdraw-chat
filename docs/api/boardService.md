@@ -139,7 +139,7 @@ Output: `null`.
 
 ### `enter`
 
-Brings a page to a board, over a socket: its strokes are taken and its hand is seen until that socket goes. A page enters on every new connection, before it follows the streams and sends anything, since it may come from another server with strokes that this one has to fetch first. Answers who the caller is to the others there, and whether they may draw. That can change with their level on the board, and entering again tells.
+Brings a page to a board, over a socket: its strokes are taken and its hand is seen until that socket goes. A page enters on every new connection, before it follows the streams and sends anything, since it may come from another server with strokes that this one has to fetch first. Answers who the caller is to the others there, and whether they may draw. That can change with their level on the board, and entering again tells. When too many boards are open for the server's memory, or too many of this person's, it says so (RATE_LIMITED), and the page can try again in a moment.
 
 A mutation.
 

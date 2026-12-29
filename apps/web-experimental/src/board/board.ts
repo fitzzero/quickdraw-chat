@@ -76,6 +76,12 @@ export function openOne(
   const call = (method: string, kind: "query" | "mutation", input: object): Promise<unknown> =>
     callData(connection, { service, method, kind, input });
 
+  /** The board isn't there yet. Once it was, `canDraw` is known, and it isn't the server that has no room. */
+  function notYet(): Seen {
+    if (canDraw !== undefined || waits === undefined) return { is: "connecting" };
+    return { is: "waiting", why: waits };
+  }
+
   function seen(): Seen {
     const session = sessionOf(connection.getState());
     if (session.is !== "signed in") return session;
@@ -84,8 +90,7 @@ export function openOne(
     const { data, isLoading, isRemoved } = row.current();
     if (isRemoved) return { is: "deleted" };
     if (isRefused) return { is: "not here" };
-    if (canDraw === undefined && waits !== undefined) return { is: "waiting", why: waits };
-    if (canDraw === undefined || isLoading) return { is: "connecting" };
+    if (canDraw === undefined || isLoading) return notYet();
     const { userId } = session;
     const mine = data?.acl?.find((one) => one.userId === userId);
     const canShare = data?.ownerId === userId || mine?.level === "Admin";

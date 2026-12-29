@@ -9,13 +9,21 @@ describe("a name", () => {
     ["several of them", "\r\nAda\r\n\r\n  Ben\u2028", "Ada Ben"],
     ["a tab", "Ada\tBen", "Ada Ben"],
     ["other signs for a machine", "Ada\u0000\u001B\u0085Ben", "Ada Ben"],
-    ...[..."\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069"].map(
-      (sign): [string, string, string] => [
-        `U+${(sign.codePointAt(0) ?? 0).toString(16).toUpperCase()}`,
-        `Ada${sign}Ben`,
-        "Ada Ben",
-      ],
-    ),
+    ...[
+      "\u202A",
+      "\u202B",
+      "\u202C",
+      "\u202D",
+      "\u202E",
+      "\u2066",
+      "\u2067",
+      "\u2068",
+      "\u2069",
+    ].map((sign): [string, string, string] => [
+      `U+${(sign.codePointAt(0) ?? 0).toString(16).toUpperCase()}`,
+      `Ada${sign}Ben`,
+      "Ada Ben",
+    ]),
     ["signs without a width", "Ada\u200B\u2060\uFEFF\u00ADBen", "Ada Ben"],
     ["a joiner between Latin letters", "A\u200Dda", "A da"],
     ["letters that only machines read", "Ada\u{E0052}\u{E0075}\u{E006E}", "Ada"],

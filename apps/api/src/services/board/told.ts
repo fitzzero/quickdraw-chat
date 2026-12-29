@@ -133,6 +133,10 @@ export function saidIn(
   }[how];
 }
 
+/** What an agent hears once it has brought an answer to the board, from its person. */
+export const broughtIn = (person: string, title: string): string =>
+  `The answer of ${whose(person)} stands in ${quoted(title)} now.`;
+
 /** The boxes that these words are about. */
 export const boxesIn = (news: readonly News[]): string[] =>
   news.flatMap(({ matter, word }) => {

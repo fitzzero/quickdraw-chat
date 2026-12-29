@@ -97,13 +97,16 @@ it("says that the server has no room for it yet, and is there as soon as it has"
   const first = open(ben, other.id);
   await says(first, { is: "there", title: "Mine", canDraw: true, canShare: true });
   const page = open(ada);
-  const why = expect.stringMatching(/^So many boards are open right now/u) as string;
-  await says(page, { is: "waiting", why });
-  first.close();
+  await vi.waitFor(() => {
+    const last = page.all.at(-1);
+    expect(last?.is === "waiting" && last.why).toMatch(/^So many boards are open right now/u);
+  });
+  first.connection.close();
+  // by itself, although it asks less and less often
   await vi.waitFor(() => {
     expect(page.all.at(-1)).toEqual({ is: "there", title: "Shop", canDraw: true, canShare: true });
-  }, 8_000);
-});
+  }, 12_000);
+}, 20_000);
 
 it("is there once all of the board has come, and follows its title and one's level", async () => {
   const page = open(ben);

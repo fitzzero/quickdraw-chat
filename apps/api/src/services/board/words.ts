@@ -244,6 +244,10 @@ export function turnOf(scene: Scene, before: Tree, boxes: readonly string[]): st
   ].join("\n");
 }
 
+/** These are still at it, so there's more to come. */
+export const stillAt = (names: readonly string[]): string =>
+  `Still drawing: ${[...new Set(names)].map(whose).join(", ")}. Wait again to hear all of it.`;
+
 /** Nobody has done anything while the agent waited, for so many times by now. */
 export function quietOf(scene: Scene, times: number, enough: number): string {
   const says =
