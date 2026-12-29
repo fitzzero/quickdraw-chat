@@ -156,12 +156,12 @@ describe("apiUrl and apiUrlProblem", () => {
   });
 
   it("refuses the fallback for a web app on another machine, in every NODE_ENV", () => {
-    vi.stubEnv("CLIENT_URL", "https://quickdraw-dev.techtree.gg");
+    vi.stubEnv("CLIENT_URL", "https://dev.example.com");
     vi.stubEnv("PORT", "5016");
     for (const nodeEnv of ["development", "test", "production"]) {
       vi.stubEnv("NODE_ENV", nodeEnv);
       expect(apiUrlProblem()).toBe(
-        "API_URL is required: CLIENT_URL is https://quickdraw-dev.techtree.gg, not this machine, " +
+        "API_URL is required: CLIENT_URL is https://dev.example.com, not this machine, " +
           "so sign-in redirects would point at http://localhost:5016. Set API_URL to the API's public URL",
       );
       expect(() => apiUrl()).toThrow(/API_URL is required/);
@@ -184,10 +184,10 @@ describe("apiUrl and apiUrlProblem", () => {
   });
 
   it("takes API_URL whatever the web origins, and an empty one as unset", () => {
-    vi.stubEnv("CLIENT_URL", "https://quickdraw-dev.techtree.gg");
-    vi.stubEnv("API_URL", "https://quickdraw-io-dev.techtree.gg");
+    vi.stubEnv("CLIENT_URL", "https://dev.example.com");
+    vi.stubEnv("API_URL", "https://dev-api.example.com");
     expect(apiUrlProblem()).toBeNull();
-    expect(apiUrl()).toBe("https://quickdraw-io-dev.techtree.gg");
+    expect(apiUrl()).toBe("https://dev-api.example.com");
 
     vi.stubEnv("API_URL", "");
     expect(apiUrlProblem()).toMatch(/^API_URL is required/);
@@ -210,7 +210,7 @@ describe("trustProxyFromEnv", () => {
 
   it("infers one proxy for a hosted instance outside production: an https API_URL", () => {
     vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("API_URL", "https://quickdraw-io-dev.techtree.gg");
+    vi.stubEnv("API_URL", "https://dev-api.example.com");
     expect(trustProxyFromEnv()).toEqual({ value: 1, source: "API_URL" });
   });
 
@@ -222,7 +222,7 @@ describe("trustProxyFromEnv", () => {
     expect(trustProxyFromEnv()).toEqual({ value: false, source: "TRUST_PROXY" });
 
     vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("API_URL", "https://quickdraw-io-dev.techtree.gg");
+    vi.stubEnv("API_URL", "https://dev-api.example.com");
     vi.stubEnv("TRUST_PROXY", "0");
     expect(trustProxyFromEnv()).toEqual({ value: 0, source: "TRUST_PROXY" });
     vi.stubEnv("TRUST_PROXY", " FALSE ");

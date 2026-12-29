@@ -1,7 +1,9 @@
 // What the home page says. All of it comes from the standard app's files, so a fork changes it there.
 import {
   CLONE_COMMANDS,
+  // ── quickdraw-template:start ──
   FORK_COMMAND,
+  // ── quickdraw-template:end ──
   STACK_CHIPS,
 } from "../../../web/src/components/landing/content";
 import { FEATURE_SNIPPETS, sourceUrl } from "../../../web/src/components/landing/featureSnippets";
@@ -21,7 +23,9 @@ export const WORDS = JSON.parse(LANDING) as Words;
 export { CORE_NPM_URL };
 export const BUILT_WITH: readonly string[] = STACK_CHIPS;
 export const COMMANDS: readonly string[] = CLONE_COMMANDS;
+// ── quickdraw-template:start ──
 export const FORK: string = FORK_COMMAND;
+// ── quickdraw-template:end ──
 
 /** Words of code in one color. */
 export interface Piece {
@@ -58,7 +62,9 @@ const SIGNS = [
   ["featTesting", "🧪"],
   ["featDeploy", "🚀"],
   ["featGuardrails", "🚧"],
+  // ── quickdraw-template:start ──
   ["featFork", "🍴"],
+  // ── quickdraw-template:end ──
 ] as const;
 
 /** No box shows spaces at its end. So those stand at the beginning of the next one. */

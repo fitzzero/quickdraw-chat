@@ -110,49 +110,56 @@ describe("whatever both do", () => {
   it.each([
     ["with few names", 0],
     ["with boxes that are carried around", 0.2],
-  ])("every box stays, %s", (_what, carries) => {
-    for (let round = 1; round <= 300; round++) {
-      const { next, pick } = dice(round * 7_919);
-      let high = 0;
-      const something = (tree: Tree): Change => {
-        const [box, name] = [pick(pathsIn(tree)) ?? "Home", pick(NAMES) ?? "Box"];
-        const what = next();
-        high += 1;
-        if (box === "Home" || what < 0.5) return add(name, high, box);
-        return what < 1 - carries ? rename(box, name) : move(box, pick(pathsIn(tree)) ?? "Home");
-      };
-      /** One stroke by chance. Gives back the boxes that it has carried. */
-      const drawSomething = (room: Room, page: string): number[] => {
-        let { tree } = room;
-        return draw(room, page, ...fit(tree, [something(tree)]).changes).flatMap((done) => {
-          const was = entries(tree).find((entry) => done.do === "move" && entry.path === done.box);
-          ({ tree } = change(tree, [done]));
-          return was?.box.high ?? [];
-        });
-      };
+  ])(
+    "every box stays, %s",
+    (_what, carries) => {
+      for (let round = 1; round <= 300; round++) {
+        const { next, pick } = dice(round * 7_919);
+        let high = 0;
+        const something = (tree: Tree): Change => {
+          const [box, name] = [pick(pathsIn(tree)) ?? "Home", pick(NAMES) ?? "Box"];
+          const what = next();
+          high += 1;
+          if (box === "Home" || what < 0.5) return add(name, high, box);
+          return what < 1 - carries ? rename(box, name) : move(box, pick(pathsIn(tree)) ?? "Home");
+        };
+        /** One stroke by chance. Gives back the boxes that it has carried. */
+        const drawSomething = (room: Room, page: string): number[] => {
+          let { tree } = room;
+          return draw(room, page, ...fit(tree, [something(tree)]).changes).flatMap((done) => {
+            const was = entries(tree).find(
+              (entry) => done.do === "move" && entry.path === done.box,
+            );
+            ({ tree } = change(tree, [done]));
+            return was?.box.high ?? [];
+          });
+        };
 
-      const both = new Room();
-      draw(both, "both", HOME);
-      for (let k = 0; k < 4; k++) drawSomething(both, "both");
-      const { here, there, meet } = twoServers(both);
-      const carried = new Set<number>();
-      for (let k = 0; k < 6; k++) {
-        drawSomething(there, "there");
-        for (const one of drawSomething(here, "here")) carried.add(one);
+        const both = new Room();
+        draw(both, "both", HOME);
+        for (let k = 0; k < 4; k++) drawSomething(both, "both");
+        const { here, there, meet } = twoServers(both);
+        const carried = new Set<number>();
+        for (let k = 0; k < 6; k++) {
+          drawSomething(there, "there");
+          for (const one of drawSomething(here, "here")) carried.add(one);
+        }
+        const { room, lost } = meet();
+
+        // Each box is where the other server has it. This one's own boxes are where they are here,
+        // and so is what was carried here, because that came later
+        const [before, ours, theirs] = [homes(both.tree), homes(here.tree), homes(there.tree)];
+        const wanted = new Map([...ours, ...theirs]);
+        for (const one of carried) if (before.has(one)) wanted.set(one, ours.get(one) ?? 0);
+        const together = homes(room.tree);
+        expect(together.size).toBe(wanted.size);
+        // Two boxes that were carried into each other can't both be there
+        const isImpossible = lost.some(({ why }) => why.join().includes("into itself"));
+        expect([round, isImpossible ? [] : lost]).toEqual([round, []]);
+        if (!isImpossible) expect([round, together]).toEqual([round, wanted]);
       }
-      const { room, lost } = meet();
-
-      // Each box is where the other server has it. This one's own boxes are where they are here,
-      // and so is what was carried here, because that came later
-      const [before, ours, theirs] = [homes(both.tree), homes(here.tree), homes(there.tree)];
-      const wanted = new Map([...ours, ...theirs]);
-      for (const one of carried) if (before.has(one)) wanted.set(one, ours.get(one) ?? 0);
-      const together = homes(room.tree);
-      expect(together.size).toBe(wanted.size);
-      // Two boxes that were carried into each other can't both be there
-      const isImpossible = lost.some(({ why }) => why.join().includes("into itself"));
-      expect([round, isImpossible ? [] : lost]).toEqual([round, []]);
-      if (!isImpossible) expect([round, together]).toEqual([round, wanted]);
-    }
-  });
+      // 300 rounds take three seconds, and longer on a machine that has other things to do
+    },
+    30_000,
+  );
 });

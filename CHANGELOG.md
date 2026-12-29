@@ -28,6 +28,78 @@ No migration. It's only for an app that has the quickdraw-ui one. Such an app ta
 - **On paper, a page has the whole width.** The menu and the members of a chat stood beside it, and a
   chat was one word wide.
 
+## A new app works at once, and CI tries it (2026-12-29)
+
+No migration. Most of it is about new apps. One that was made before and has the quickdraw-ui app takes over
+`apps/web-experimental/scripts/build.ts` and `src/pages/home-*.ts`, for the last two points below. Every app can
+take over the time limits in its `vitest*.config.ts`. If its `.github/workflows/conveyor-prebake.yml` and
+`.devcontainer/conveyor/docker-compose.yml` name another repository than its own, it can delete both.
+
+### Added
+
+- **`scripts/try-fork.sh <folder>` makes a new app and tries it,** with the options of `init-fork.sh`: the
+  install, all checks, the build, the unit tests, the web server and the first commit. It says how long
+  each of them took.
+- **CI does that for four kinds of app** (`.github/workflows/new-app.yml`): with everything, without the
+  game, with the standard app and nothing but the basics, and with a name, a port and packages of its
+  own. It does so on a pull request that changes what makes a new app, and once a day on `dev`.
+- **`scripts/left-behind.mjs` finds what a new app still has of the template:** one of its names, a
+  sentence about a file or a script that isn't there, a marker, a link that leads nowhere, an empty folder.
+- **What is only about this template has markers of its own, `quickdraw-template`.** `init-fork.sh` takes
+  it out of every new app.
+
+### Changed
+
+- **A new app has its own address on GitHub,** in its README and on its home page, once `origin` names it.
+  So one sets that first. Before, both led to a repository that doesn't exist, in the account of the
+  template's owner.
+- **A new app begins a changelog of its own,** and says in there and in its README how it was made. The
+  template's history stays in the template.
+- **Its home page no longer says how to make an app of it,** and no text in it speaks of `init-fork.sh`,
+  which is gone by then.
+- **The two files that Conveyor wrote for the template's repository stay out of a new app.** Conveyor
+  writes them for the one that is connected to it.
+- **The README's Quick Start says what one had to guess:** which tools it takes, where to press, and where
+  the chat is. Somebody who knew nothing of the app had followed the old one.
+- **`docker compose` in the place of `docker-compose`,** which new installations of Docker don't have. And
+  it waits until the database answers.
+- **Prisma no longer tells you to run `npm` for its next version** (`PRISMA_HIDE_UPDATE_MESSAGE` in
+  `.env.infra`). Upgrades come as pull requests.
+
+### Fixed
+
+- **The unit tests pass in a new app before its first commit.** One of them looked for `init-fork.sh`.
+- **With a port of its own,** a pod's start script and a preview during development no longer name 4000.
+- **A sound app no longer counts as broken on a small or busy computer.** `init-fork.sh` runs the tests of one
+  package after the other, and a test has a minute, no longer five seconds.
+- **CI also tests the shared package in an app without the game.**
+- **Right after `bun run dev` says "Ready", the page is there.** For a few seconds it was "Not Found", on
+  every start. Now it says "One moment…", and becomes the page by itself.
+- **On the home page, the last cards are as wide as all others,** also in a row that isn't full, as a new
+  app has one. They were narrower there, beside a wide gray box.
+
+## What people write on a board is only something to read, and a full board can get smaller again (2026-12-29)
+
+No migration. A fork with boards takes over `apps/api/src/services/board`, `apps/api/src/board-tools.ts`,
+`packages/shared/src` (`names.ts`, `index.ts` and `contracts/user.ts`). One without them takes only the last three.
+`DEPLOYMENT.md` says what to know before boards are there for everybody.
+
+### Changed
+
+- **A name takes one line.** In `updateUser`, a space takes the place of a line break or a tab, and other signs that
+  nobody sees leave nothing behind. A name in any language stays as it is, with its accents and emoji. A board
+  does the same with names that came from Google, Discord or GitHub, and cuts them after 60 letters.
+- **An agent hears what a board is for, and whose words it reads.** Each tool and each answer says that a
+  board is about the drawing. Names have a mark that only the server writes: `@"Ada" tells you in "Menu"`.
+  An agent also hears who its own person is, and who may only look. It draws for whoever may draw, and
+  answers the others in words. Signs that nobody sees are written out for it, such as `\u200b`. Whoever reads
+  these answers with a program of their own has to know the new form.
+- **A full board can get smaller again.** Only the drawing and what stands beside it count, and a stroke that
+  makes that smaller is taken. A remark at a box that is gone still counts. When very much was just renamed or
+  moved, renaming and moving wait for a while.
+- **A stroke that a page sends again after a restart is drawn once,** also when others have drawn up to 400
+  strokes meanwhile.
+
 ## The browser tests are only red for a reason, and leave no server behind (2026-12-29)
 
 No migration. A fork takes over `apps/browser-tests`, the script `test:browser` in the root's

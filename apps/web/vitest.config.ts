@@ -11,6 +11,8 @@ export default defineConfig({
     // Components against the real server: vitest.int.config.ts
     exclude: ["**/node_modules/**", "**/.next/**", "src/**/*.int.test.ts", "src/**/*.int.test.tsx"],
     setupFiles: ["./src/__tests__/dom-setup.ts"],
+    // Only there to end what hangs (.claude/rules/testing-patterns.md)
+    testTimeout: 60_000,
     coverage: {
       provider: "v8",
       reporter: ["text", "json", "html"],

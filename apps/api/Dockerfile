@@ -1,4 +1,4 @@
-# The quickdraw-chat API image. The template's two Dockerfiles share one
+# The API's image. This Dockerfile and the web app's share one
 # chassis: turbo prune carves out the app's workspaces with a pruned
 # lockfile, bun installs and builds them, and the runtime stage is a clean
 # node:24-alpine (no bun, no build tools) running as its built-in `node`

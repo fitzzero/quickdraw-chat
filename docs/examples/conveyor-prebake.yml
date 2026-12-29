@@ -7,10 +7,11 @@
 # generates and commits when the project's bake runner is set to GitHub
 # Actions. It is roughly ten times this size and differs in substance:
 # Conveyor's own base image and tool versions, a compose stack with a
-# PostgreSQL sidecar, and secret plumbing. This repo's workflow also bakes
-# locally: it imports the images into the runner machine's cluster instead of
-# pushing them. Read that file, not this one, when you need to know what
-# actually runs.
+# PostgreSQL sidecar, and secret plumbing. With "Bake Locally" on, it imports
+# the images into the runner machine's cluster instead of pushing them. Read
+# that file, not this one, when you need to know what actually runs.
+#
+# OWNER/REPO stands for your repository.
 #
 # See docs/conveyor-prebake.md for what is generated vs what you configure,
 # and docs/conveyor-setup.md for the whole fork-connection journey.
@@ -39,17 +40,17 @@ jobs:
         run: |
           cat > /tmp/conveyor-prebake.Dockerfile <<'CONVEYOR_DOCKERFILE'
           FROM node:24-slim
-          LABEL org.opencontainers.image.source=https://github.com/fitzzero/quickdraw-chat
+          LABEL org.opencontainers.image.source=https://github.com/OWNER/REPO
           ENV CONVEYOR_PREBAKED=1
           RUN npm install -g bun@1.3.10 @rallycry/conveyor-agent@latest @anthropic-ai/claude-code@latest
-          COPY . /workspaces/quickdraw-chat
-          RUN cd /workspaces/quickdraw-chat && bash scripts/bake-setup.sh
+          COPY . /workspaces/repo
+          RUN cd /workspaces/repo && bash scripts/bake-setup.sh
           CONVEYOR_DOCKERFILE
-          docker build -f /tmp/conveyor-prebake.Dockerfile -t ghcr.io/fitzzero/quickdraw-chat/conveyor/agent:current .
+          docker build -f /tmp/conveyor-prebake.Dockerfile -t ghcr.io/OWNER/REPO/conveyor/agent:current .
       - name: Push agent image
-        run: docker push ghcr.io/fitzzero/quickdraw-chat/conveyor/agent:current
+        run: docker push ghcr.io/OWNER/REPO/conveyor/agent:current
       - name: Mirror postgresql
         run: |
           docker pull postgres:16-alpine
-          docker tag postgres:16-alpine ghcr.io/fitzzero/quickdraw-chat/conveyor/postgresql:current
-          docker push ghcr.io/fitzzero/quickdraw-chat/conveyor/postgresql:current
+          docker tag postgres:16-alpine ghcr.io/OWNER/REPO/conveyor/postgresql:current
+          docker push ghcr.io/OWNER/REPO/conveyor/postgresql:current

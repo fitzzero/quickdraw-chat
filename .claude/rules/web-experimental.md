@@ -43,9 +43,9 @@ the time when it was an experiment.
   window, is an HTML file with a script of its own: both are entries in `scripts/build.ts`,
   and its address is in `src/ours.ts`, too (`DOCUMENTS`). What several scripts have in common
   ends up in files that they share.
-- **A page that quickdraw-ui draws has a file for each of these,** as High Scores in
-  `src/pages/`: the drawing (`scores-drawing.ts`), what it shows for which state
-  (`scores-screen.ts`), its live data (`scores.ts`), and its look (`scores-look.ts`).
+- **A page that quickdraw-ui draws has a file for each of these,** as a chat in
+  `src/pages/`: the drawing (`chat-drawing.ts`), what it shows for which state
+  (`chat-screen.ts`), its live data (`chat.ts`), and its look (`chat-look.ts`).
   The live data knows no page, so a test runs it against the real server.
 - **Words that only show what can stand there are an `.example`** in the drawing, such as
   a name in a list. Then the compiler asks the screen for the real ones.
@@ -73,6 +73,9 @@ the time when it was an experiment.
   answers, asks for its files past the browser's cache, and then loads again
   (`scripts/build.ts`). And a server that takes a connection and says nothing is asked again
   after eight seconds (`src/app.ts`).
+- **So does one that is opened before the first build of `bun run dev` is there.** Next.js is ready
+  a few seconds earlier. Until then, each page says "One moment…" and looks again
+  (`comeSoon` in `scripts/build.ts`).
 
 ## Two apps at the same addresses
 
@@ -167,15 +170,17 @@ the time when it was an experiment.
 - **What quickdraw-ui can't do yet** is marked with `quickdraw-ui, to go with a later version`,
   beside the smallest thing that does it here. A new pin takes both away. Right now: cards are cut
   into rows (`inRows` in `home-screen.ts`), as many as have room (`across`).
+  <!-- ── quickdraw-game:start ── -->
 - **A query that somebody watches** is `watchQuery` (`watched.ts`): it asks again when its
   models have changed, and after a lost connection.
+  <!-- ── quickdraw-game:end ── -->
 - **There are two looks** (`src/looks/`): the bones in the chosen ink, and dark glass from
   the garden of quickdraw-ui. Its file comes only when somebody wants it. No page, no
   drawing and no screen knows which one is there.
 - **Both looks share one list of sizes** (`look.ts`): room, gaps, corners and letters. A look
   only adds colors and light, so nothing moves when somebody takes the other one, and
   `looks.spec.ts` compares the place of everything on a page. A page says its own sizes, and
-  then its colors for each look, in one file (`scores-look.ts`). The compiler knows the
+  then its colors for each look, in one file (`chat-look.ts`). The compiler knows the
   addresses in there.
 - **In the glass, what one can press on a page is a thing:** a button, or a `thing` such as a chat in
   the list. It has a side, comes toward the mouse, leans a little, and goes in when pressed. Its side
@@ -349,6 +354,13 @@ server is `boardService`.
   process has boards: the MCP server doesn't serve them. A server root makes
   them with `createBoards`, and closes them before its server, as `index.ts` does.
   From then on it takes no stroke, so everything that was answered is stored.
+- **A full board can get smaller again.** Only the drawing and what stands beside it
+  count, and a stroke that makes that smaller is still taken (`isFull`). A remark at a box that is gone
+  counts, too. On a large board, a stroke that moves something is tried first, since many remarks can
+  have its address in them. What the last strokes have moved goes out of the row first, the oldest
+  before the others (`fitting` in `database.ts`).
+- **A stroke that comes again is known among the last 400,** also after a restart, since a row has
+  their ids (`drawn` in `open-board.ts`).
 - **Two servers can have a board open, during a deploy.** Whoever finds the row
   written by the other one takes it, and does its own strokes again on it
   (`again.ts`). What can't be done again is in the log.
@@ -412,6 +424,10 @@ server is `boardService`.
 - **An agent's question is a word with `asks`,** and the next word of a person in that thread
   is the answer. An agent has one open there at a time. When its person answers in the chat,
   it brings that to the board (`answer`), in their words.
+- **An agent always hears whose words it reads,** by a mark that only the server writes, and above
+  each answer what a board is for (`whose.ts`). So a name goes to an agent by `named` (`told.ts`), which
+  also says who its own person is and who may only look. What somebody wrote goes by `quoted`, a line of
+  the drawing by `unmarked`, and an address by `addressIn`.
 - **`fits.ts` tells an agent what it can't see:** what sticks out, and words that
   don't fit. quickdraw-ui does the layout, with the widths of one font. It looks at a page as
   one sees it at first, and then at each other state of each box. And `states.ts` says when the

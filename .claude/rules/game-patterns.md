@@ -34,8 +34,8 @@ paths:
 # Game Patterns
 
 The game foundation (gameService + the web's game client) extends the service
-architecture with quickdraw 5.0's realtime kit. Everything here can be carved
-out of a fork with `./scripts/init-fork.sh <name> --without-game`.
+architecture with quickdraw 5.0's realtime kit. `node scripts/strip-game.mjs`
+takes everything here out of an app that has no use for it.
 
 ## Methods, the channel, the stream and the events
 

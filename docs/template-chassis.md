@@ -34,18 +34,25 @@ git diff --stat template/dev..HEAD -- package.json 'apps/*/package.json' \
 git diff template/dev..HEAD -- <path>
 ```
 
-Then read the template's `CHANGELOG.md` entries since the last sync: they
-also name what changed outside the chassis (a migration, a service's new
-behavior, a page's fix), which a fork brings over too where it kept that
-code.
+Then read the template's `CHANGELOG.md` entries since the last sync
+(`git show template/dev:CHANGELOG.md`): they also name what changed outside the
+chassis (a migration, a service's new behavior, a page's fix), which a fork
+brings over too where it kept that code. For the first sync, that's since the day
+the fork was made, which is the first entry in its own `CHANGELOG.md`.
 
 Read each difference against the table below. A difference in a
 must-match part is a change to bring over; a difference in a part the
-fork owns is the fork's own. Three kinds of difference are in every fork:
+fork owns is the fork's own. These differences are in every fork:
 
 - `init-fork.sh` renamed the app, its databases and, when asked, its
   package scope (`@project`) and the API's port. Keep the fork's names
   when you bring a change over.
+- It also leaves out what is only the template's own: the blocks marked
+  `quickdraw-template`, what tries new apps (`scripts/try-fork.sh`,
+  `scripts/left-behind.mjs`, `.github/workflows/new-app.yml`), and the two files
+  that Conveyor wrote for the template's repository. A fork from before 29
+  December 2026 still has the last two and can delete them, unless Conveyor has
+  written them anew for it.
 - A fork made with one of `init-fork.sh`'s carve-out options lacks the
   blocks it removed: in the diff they are lines of the template the fork
   does not have. Leave them out. The web app that quickdraw-ui draws

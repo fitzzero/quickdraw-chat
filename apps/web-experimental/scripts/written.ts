@@ -91,7 +91,7 @@ const HERE_NOW = `<script>
         }
         let awaited;
         try {
-          awaited = /^[0-3]$/.exec(localStorage.getItem("quickdraw-chats"))?.[0];
+          awaited = /^[0-3]$/.exec(localStorage.getItem("quickdraw-awaited"))?.[0];
         } catch {}
         const link = document.querySelector('#page [aria-label=Menu] a[href="/chats"]');
         const chats = link?.parentElement.parentElement;

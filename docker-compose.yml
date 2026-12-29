@@ -1,5 +1,5 @@
-# Local development docker-compose
-# Run: docker-compose up -d
+# Local development with Docker Compose
+# Run: docker compose up -d
 # See DEPLOYMENT.md for production configurations
 
 services:

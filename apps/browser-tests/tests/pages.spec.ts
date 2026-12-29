@@ -182,6 +182,30 @@ test("on a small phone, nothing in the bar lies over anything else, however wide
   }
 });
 
+test("on the home page, all cards are equally wide, also those in a row that isn't full", async ({
+  isMobile,
+  open,
+}) => {
+  test.skip(isMobile, "a phone has them below each other");
+  const page = await open("user", "/");
+  const cards = main(page).getByRole("button").filter({ hasText: "View the code" });
+  // Two in a row, and then three. The template's nine cards fill each row of three, and a new
+  // app has fewer
+  for (const [width, across] of [
+    [1000, 2],
+    [1280, 3],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(async () => {
+      const boxes = await Promise.all((await cards.all()).map((card) => card.boundingBox()));
+      const [widths, lefts] = [boxes.map((box) => box?.width), boxes.map((box) => box?.x)].map(
+        (all) => new Set(all.map((one) => Math.round(one ?? 0))),
+      );
+      expect([widths?.size, lefts?.size]).toEqual([1, across]);
+    }).toPass();
+  }
+});
+
 test.describe("the frame", () => {
   test("leads back to the page after signing in, and has the latest chats", async ({ open }) => {
     const page = await open(null, "/nowhere/at-all");

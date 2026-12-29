@@ -4,8 +4,8 @@ Project-local lint rules, loaded by the root `.oxlintrc.json` via `jsPlugins`
 under the `project` namespace. Framework-wide rules live upstream in
 `@fitzzero/quickdraw-lint` (the root config extends its
 `oxlint.template.jsonc`, which extends `oxlint.base.jsonc`); this plugin is for
-patterns specific to _this_ codebase — it survives `scripts/init-fork.sh`
-unchanged, so forks keep and extend it.
+patterns specific to _this_ codebase. An app made from the template keeps it
+and adds its own.
 
 ## Rules
 

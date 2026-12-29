@@ -1,22 +1,26 @@
-// PM2 process definitions for the hosted DEV instance, built like production
-// (which deploys through .github/workflows/deploy.yml: the API to Cloud Run,
-// the web app to Vercel). It runs on the maintainer's home server, and no
-// workflow deploys it: telariel's deploy-dev@quickdraw-chat.timer looks for a
-// new commit on dev every minute, builds it in the clone
-// ~app-quickdraw-chat/apps/quickdraw-chat-dev, and runs
+// PM2 process definitions for a hosted DEV instance (DEPLOYMENT.md, "Hosted dev
+// instance"), built like production, which deploys through
+// .github/workflows/deploy.yml: the API to Cloud Run, the web app to Vercel.
+// In the clone that it runs from, after a build:
 //   pm2 startOrReload pm2.config.cjs --only quickdraw-chat-dev-api,quickdraw-chat-dev-web
 //
-// Ports come from .env.dev (scaffolded by tel server enable; matches
-// telariel projects.json dev_prod_* — 5015 web / 5016 api).
+// Its ports and addresses come from .env.dev.
+// ── quickdraw-template:start ──
+//
+// The template's own runs on the maintainer's home server, and no workflow
+// deploys it: telariel's deploy-dev@quickdraw-chat.timer looks for a new commit
+// on dev every minute, and builds it in the clone
+// ~app-quickdraw-chat/apps/quickdraw-chat-dev. `tel server enable` wrote the
+// .env.dev there (telariel projects.json dev_prod_* — 5015 web / 5016 api).
+// ── quickdraw-template:end ──
 //
 // There is deliberately no plain quickdraw-chat-dev app: interactive dev is
-// `bun run dev`, and a pm2-supervised watcher would fight it over the
-// 3000/4000 ports.
+// `bun run dev`, and a pm2-supervised watcher would fight it over its ports.
 const fs = require("node:fs");
 const path = require("node:path");
 
-// .env.dev lives next to this file in the dev-hosted clone (gitignored;
-// scaffolded by tel server enable). Absent in interactive checkouts.
+// .env.dev lives next to this file in the dev-hosted clone (gitignored).
+// Absent in interactive checkouts.
 function loadEnvFile(name) {
   const file = path.join(__dirname, name);
   if (!fs.existsSync(file)) return {};

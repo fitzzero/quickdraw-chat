@@ -216,12 +216,6 @@ editJson("apps/web/src/messages/en.json", (data) => {
       "Every service gets an admin CRUD surface for free — no per-service admin pages to build.";
     data.Landing.featAdminDetail =
       "The admin kit adds list/get/create/update/delete to a service in one spread, and the generic /admin UI renders tables and editors from each service's metadata — no per-service admin pages to build. Grants are edited there too.";
-    // init-fork.sh self-deletes after it runs, so its copy has to stop
-    // describing options the reader no longer has.
-    data.Landing.featForkDesc =
-      "init-fork.sh renamed the whole identity for this project — app, database and deploy targets — then deleted itself.";
-    data.Landing.featForkDetail =
-      "One script rewrote databases, display names, deploy service names, the devcontainer, and optionally the backend port and package scope. It verified the result built before it finished.";
   }
   if (data.ProfilePage) {
     data.ProfilePage.displayNameHint = "Your display name is shown to other people in chats.";
