@@ -22,7 +22,7 @@ import { type Hand, Room, type Sent, type Start, type Who } from "@fitzzero/quic
 import { boardContract, boardStartSchema } from "@project/shared";
 import { qd } from "../../quickdraw.js";
 import { createServiceLogger, errorMeta } from "../../utils/logger.js";
-import { again } from "./again.js";
+import { again, type Row } from "./again.js";
 import { Agents } from "./agents.js";
 import {
   type Db,
@@ -126,8 +126,7 @@ export class OpenBoard {
   private readonly pages = new Map<string, Page & { readonly hand: Hand }>();
   /** The people who may draw here, as far as the server knows right now. */
   private drawers = new Set<string>();
-  /** The last stroke that the row has. */
-  private kept: number;
+  private row: Row;
   /** The board as it was written down last, for the row or for a page that came. */
   private written: Start | undefined;
   /** How many letters the drawing and what stands beside it have at most. */
@@ -148,14 +147,14 @@ export class OpenBoard {
     private readonly times: Times,
     start: Start,
   ) {
-    this.room = new Room(start);
-    this.kept = start.n;
+    this.room = new Room(start, Date.now);
+    this.row = { n: this.room.n, tree: this.room.tree };
     this.letters = lettersOf(start);
     this.drawn = start.done ?? [];
     this.listeners = new Listeners(times);
     this.talk = new Talk(id, db, {
       room: () => this.room,
-      kept: () => this.kept,
+      row: () => this.row,
       agents: () => this.agents.here(),
       patience: times.hears,
       heard: () => {
@@ -257,7 +256,7 @@ export class OpenBoard {
 
   private show(name: string, page: Page, hand: Hand): void {
     this.pages.set(name, { ...page, hand });
-    this.room.hold(hand, page.who, name, Date.now());
+    this.room.hold(hand, page.who, name);
     if (page.who.isAgent !== true) this.listeners.moves(name, hand);
     hands.push(this.id, { ...hand, by: page.who, page: name });
   }
@@ -276,7 +275,7 @@ export class OpenBoard {
     if (this.isFull(sent, who, moves)) return { wrong: [FULL] };
     if (moves && movedIn(this.room) > MOST_MOVED) return { wrong: [MOVED] };
     const before = this.room.n;
-    const { stroke, isTaken, wrong } = this.room.take(sent, who, Date.now());
+    const { stroke, isTaken, wrong } = this.room.take(sent, who);
     if (stroke !== undefined && stroke.n > before) {
       strokes.push(this.id, stroke);
       this.letters += JSON.stringify(stroke).length;
@@ -306,8 +305,8 @@ export class OpenBoard {
     this.letters = lettersIn(this.room);
     if (!isLarge && this.letters + adds <= MOST_LETTERS) return false;
     if (this.drawn.includes(sent.id)) return false;
-    const tried = new Room(this.room.start());
-    const { stroke } = tried.take(sent, who, Date.now());
+    const tried = new Room(this.room.start(), Date.now);
+    const { stroke } = tried.take(sent, who);
     if (stroke === undefined) return false;
     const then = lettersIn(tried);
     if (then > MOST_LETTERS && then > this.letters) return true;
@@ -340,7 +339,7 @@ export class OpenBoard {
   public async look(): Promise<void> {
     await this.inOrder(async () => {
       const row = await this.db.board.findUnique({ where: { id: this.id }, select: { n: true } });
-      if (row !== null && row.n !== this.kept) await this.catchUp();
+      if (row !== null && row.n !== this.row.n) await this.catchUp();
     });
     await this.talk.look();
   }
@@ -348,7 +347,8 @@ export class OpenBoard {
   private async write(): Promise<void> {
     this.waiting = undefined;
     const { n, text: drawing, ...others } = this.start();
-    if (n === this.kept) {
+    const { tree } = this.room;
+    if (n === this.row.n) {
       await this.talk.store();
       return;
     }
@@ -357,13 +357,13 @@ export class OpenBoard {
     const { count } = await qd.run(
       () =>
         this.db.board.updateMany({
-          where: { id: this.id, n: this.kept },
+          where: { id: this.id, n: this.row.n },
           data: { n, drawing, beside },
         }),
       { detached: true },
     );
     if (count > 0) {
-      this.kept = n;
+      this.row = { n, tree };
       await this.talk.store();
       return;
     }
@@ -378,19 +378,18 @@ export class OpenBoard {
   private async catchUp(): Promise<void> {
     const start = await readBoard(this.db, this.id);
     if (start === undefined) {
-      this.kept = this.room.n;
+      this.row = { n: this.room.n, tree: this.room.tree };
       return;
     }
     logger.warn("Another server has this board open too", { board: this.id });
-    const { room, lost } = again(this.room, this.kept, start);
+    const { room, row, lost } = again(this.room, this.row, start);
     for (const one of lost) {
       logger.warn("A stroke got lost between two servers", { board: this.id, ...one });
     }
-    this.room = room;
+    [this.room, this.row] = [room, row];
     this.drawn = [...(start.done ?? []), ...room.since(start.n).map(({ stroke }) => stroke.id)];
     this.letters = lettersIn(room);
     this.written = undefined;
-    this.kept = start.n;
     strokes.push(this.id, this.start());
     await this.talk.load();
     this.listeners.look();
@@ -398,7 +397,7 @@ export class OpenBoard {
 
   /** Whether nobody has been here for a while, and the row has everything. */
   public isOver(): boolean {
-    const isKept = this.room.n === this.kept && this.talk.isStored;
+    const isKept = this.room.n === this.row.n && this.talk.isStored;
     return this.pages.size === 0 && isKept && Date.now() - this.used > this.times.open;
   }
 }

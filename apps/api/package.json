@@ -43,7 +43,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.17",
-    "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/f0e4648a75d76274082af7cdb613b93e7ba655c7.tar.gz",
+    "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/ffc378632b7440da5247f603d499c7e5c22d9252.tar.gz",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.21",

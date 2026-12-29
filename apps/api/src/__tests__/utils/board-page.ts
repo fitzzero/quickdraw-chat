@@ -9,7 +9,8 @@ import {
   createQuickdrawConnection,
   type QuickdrawConnection,
 } from "@fitzzero/quickdraw-core/client/core";
-import { Copy, type Start, type Stroke } from "@fitzzero/quickdraw-ui/board";
+import type { Start, Stroke } from "@fitzzero/quickdraw-ui/board";
+import { Copy } from "@fitzzero/quickdraw-ui/unstable";
 import { BoardWire, type PageHand } from "@project/shared/board-wire";
 
 export class BoardPage {

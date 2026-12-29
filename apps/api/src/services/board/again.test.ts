@@ -2,11 +2,13 @@
 // one of them does its strokes again on the other one's board.
 
 import { change, type Change, entries, writeText } from "@fitzzero/quickdraw-ui/bones";
-import { fit, Room } from "@fitzzero/quickdraw-ui/board";
+import { Room, type Start } from "@fitzzero/quickdraw-ui/board";
+import { fit } from "@fitzzero/quickdraw-ui/unstable";
 import { describe, expect, it } from "vitest";
 import { again } from "./again.js";
 
 type Tree = Room["tree"];
+const newRoom = (start?: Start): Room => new Room(start, Date.now);
 
 const HOME: Change = { do: "add", box: { name: "Home", kind: "screen", wide: 390, high: 844 } };
 const add = (name: string, high: number, into = "Home"): Change => ({
@@ -25,9 +27,9 @@ function draw(room: Room, page: string, ...changes: Change[]): readonly Change[]
 
 /** Two servers that have read the same board. */
 function twoServers(both: Room) {
-  const { n: kept } = both;
-  const [here, there] = [new Room(both.start()), new Room(both.start())];
-  return { kept, here, there, meet: () => again(here, kept, structuredClone(there.start())) };
+  const row = { n: both.n, tree: both.tree };
+  const [here, there] = [newRoom(both.start()), newRoom(both.start())];
+  return { here, there, meet: () => again(here, row, structuredClone(there.start())) };
 }
 
 it.each<[what: string, there: Change[], here: Change[], after: string]>([
@@ -68,7 +70,7 @@ it.each<[what: string, there: Change[], here: Change[], after: string]>([
     "List: 1 high\n    Box: 5 high\n    Box 2: 6 high\n      Save: 7 high\n  Card: 2 high",
   ],
 ])("%s", (_what, theirs, ours, after) => {
-  const both = new Room();
+  const both = newRoom();
   draw(both, "both", HOME, add("Menu", 1), add("Card", 2));
   const { here, there, meet } = twoServers(both);
   for (const one of theirs) draw(there, "there", one);
@@ -79,7 +81,7 @@ it.each<[what: string, there: Change[], here: Change[], after: string]>([
 });
 
 it("says what can't be done again", () => {
-  const both = new Room();
+  const both = newRoom();
   draw(both, "both", HOME, add("Menu", 1));
   const { here, there, meet } = twoServers(both);
   draw(there, "there", { do: "remove", box: "Home.Menu" });
@@ -135,7 +137,7 @@ describe("whatever both do", () => {
           });
         };
 
-        const both = new Room();
+        const both = newRoom();
         draw(both, "both", HOME);
         for (let k = 0; k < 4; k++) drawSomething(both, "both");
         const { here, there, meet } = twoServers(both);

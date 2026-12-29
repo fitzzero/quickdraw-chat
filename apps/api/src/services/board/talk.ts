@@ -18,6 +18,7 @@ import type { Room, Thread, Who } from "@fitzzero/quickdraw-ui/board";
 import { boardContract } from "@project/shared";
 import { qd } from "../../quickdraw.js";
 import { createServiceLogger, errorMeta } from "../../utils/logger.js";
+import type { Row } from "./again.js";
 import { type Db, newQueue } from "./database.js";
 import { helperFor, type Here } from "./helper.js";
 import {
@@ -65,8 +66,8 @@ export type Piece = string | { readonly on: string };
 /** What a talk has to know about its board. */
 interface Around {
   readonly room: () => Room;
-  /** The last stroke that the board's row has. */
-  readonly kept: () => number;
+  /** What the board's row has. */
+  readonly row: () => Row;
   /** The agents who are there. */
   readonly agents: () => readonly Here[];
   /** Somebody may have been told something. */
@@ -213,7 +214,7 @@ export class Talk {
   private async read(known: () => ReadonlyMap<string, Matter>): Promise<void> {
     const stored = await readMatters(this.db, this.board);
     const [before, better] = [this.matters, known()];
-    const spotOf = finderIn(this.around.room(), this.around.kept());
+    const spotOf = finderIn(this.around.room(), this.around.row());
     this.matters = new Map(
       stored.map((one) => [one.id, this.merged(one, better.get(one.id), spotOf)]),
     );

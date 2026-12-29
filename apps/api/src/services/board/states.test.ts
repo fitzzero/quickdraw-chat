@@ -1,8 +1,8 @@
 // What an agent hears that draws what a list can look like, and forgets its rows.
 
 import { change, readText, type Tree } from "@fitzzero/quickdraw-ui/bones";
-import { layPage, newRuler, numberOf } from "@fitzzero/quickdraw-ui/board";
 import { bones } from "@fitzzero/quickdraw-ui/skin";
+import { layPage, newRuler, numberOf } from "@fitzzero/quickdraw-ui/unstable";
 import { expect, it } from "vitest";
 import { rowsLeftIn } from "./states.js";
 

@@ -6,6 +6,7 @@
 
 import { type Did, entries, type Tree } from "@fitzzero/quickdraw-ui/bones";
 import type { Kept, Room, Spot } from "@fitzzero/quickdraw-ui/board";
+import type { Row } from "./again.js";
 
 export type { Spot };
 
@@ -71,7 +72,7 @@ export function nowAt(room: Room, on: string): string | undefined {
   if (isThere(room.tree, on)) return on;
   // The last drawing that had it
   const missed = [...room.since(room.n - BEHIND)].reverse();
-  const last = missed.find((kept) => isThere(kept.before, on));
+  const last = missed.find((kept) => kept.before !== undefined && isThere(kept.before, on));
   return last && whereIs(room.follow(on, last.stroke.n - 1));
 }
 
@@ -79,12 +80,12 @@ export function nowAt(room: Room, on: string): string | undefined {
  * Finds the boxes of pins that are stored with a board, by the address in their row. That's
  * the one after the last stroke in the board's row, or a later one if the pin is newer.
  */
-export function finderIn(room: Room, stored: number): (on: string | null) => Spot {
+export function finderIn(room: Room, row: Row): (on: string | null) => Spot {
   const pathsIn = (tree: Tree): Set<string> => new Set(entries(tree).map(({ path }) => path));
   const now = pathsIn(room.tree);
-  const then = pathsIn(room.treeAt(stored) ?? room.tree);
+  const then = pathsIn(row.tree);
   return (on) => {
-    if (on !== null && then.has(on)) return room.follow(on, stored);
+    if (on !== null && then.has(on)) return room.follow(on, row.n);
     return on !== null && now.has(on) ? { on } : NOWHERE;
   };
 }

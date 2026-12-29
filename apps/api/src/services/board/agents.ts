@@ -7,14 +7,8 @@
 
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { change, find, type Tree } from "@fitzzero/quickdraw-ui/bones";
-import {
-  type Hand,
-  type Kept,
-  now,
-  type Room,
-  type Sent,
-  type Who,
-} from "@fitzzero/quickdraw-ui/board";
+import type { Hand, Kept, Room, Sent, Who } from "@fitzzero/quickdraw-ui/board";
+import { now } from "@fitzzero/quickdraw-ui/unstable";
 import type { Here } from "./helper.js";
 import type { End, Listeners } from "./listeners.js";
 import { drawLines, type Pen, takeBack } from "./pen.js";

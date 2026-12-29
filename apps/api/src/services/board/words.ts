@@ -5,7 +5,7 @@
  * What they say to it is in `told.ts`.
  */
 
-import { entries, type Tree, writeText } from "@fitzzero/quickdraw-ui/bones";
+import { entries, type Tree, type WrongLine, writeText } from "@fitzzero/quickdraw-ui/bones";
 import {
   type ActiveNote,
   type BoardRow,
@@ -15,7 +15,6 @@ import {
   type Room,
   sayRows,
   type Who,
-  type Wrong,
 } from "@fitzzero/quickdraw-ui/board";
 import { isThere } from "./pins.js";
 import { rowsOn } from "./rows.js";
@@ -171,7 +170,7 @@ export function lookAt(
 }
 
 /** What was wrong with which line of an agent's, in their order. */
-export function wrongIn(wrong: readonly Wrong[]): string[] {
+export function wrongIn(wrong: readonly WrongLine[]): string[] {
   return [...wrong]
     .sort((one, other) => one.line - other.line)
     .map(({ line, what }) => {

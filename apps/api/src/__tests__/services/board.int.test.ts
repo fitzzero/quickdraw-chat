@@ -542,7 +542,7 @@ describe("nothing that was drawn gets lost", () => {
       await vi.waitFor(async () => {
         expect((await rowOf(id)).n).toBeGreaterThan(0);
       }, 3_000);
-      const room = new Room(await readBoard(testDb, id));
+      const room = new Room(await readBoard(testDb, id), Date.now);
       const draw = async (...changes: Change[]): Promise<void> => {
         const sent: Sent = { id: `there ${String(room.n)}`, page: "there", at: room.n, changes };
         expect(room.take(sent, { id: "dan", name: "Dan" }).wrong).toEqual([]);

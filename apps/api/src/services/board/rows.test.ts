@@ -30,11 +30,12 @@ it.each<[what: string, renames: (readonly [box: string, name: string])[], home: 
   const text = "Home: screen, 390 x 844\n\nCart: screen, 390 x 844\n  Pay: same as Home.Menu\n";
   const places = { Home: [0, 0], Cart: [480, 0] } as const;
   const said = { id: "n", says: "Is that all?", by: "Ben" };
-  const room = new Room({
+  const start = {
     n: 1,
     text: text.replace("844", "844\n  Menu: 900 high"),
     beside: { places, notes: [{ ...said, on: "Home.Menu" }] },
-  });
+  };
+  const room = new Room(start, Date.now);
   const seen = room.tree;
   const from = room.n;
   for (const [k, [box, name]] of renames.entries()) {

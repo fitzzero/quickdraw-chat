@@ -24,12 +24,12 @@ it("lets go of what was moved first, when there's no room for all of it", () => 
   expect(fitting(start, 10, oneMove)).toEqual({ ...start, since: 7, moved: start.moved?.slice(2) });
 
   // A page that was there at stroke 5 has missed something that nobody knows any more
-  const { wrong } = new Room(some).take({ id: "s", page: "q", at: 5, changes: [] }, ADA);
+  const { wrong } = new Room(some, Date.now).take({ id: "s", page: "q", at: 5, changes: [] }, ADA);
   expect(wrong).toEqual([expect.stringContaining("Too much has changed")]);
 });
 
 it("counts where each box was that has moved, and where it is", () => {
-  const room = new Room({ n: 0, text: "Home\n  Menu\n", beside: {} });
+  const room = new Room({ n: 0, text: "Home\n  Menu\n", beside: {} }, Date.now);
   room.take(
     { id: "s", page: "p", at: 0, changes: [{ do: "rename", box: "Home", name: "Shop" }] },
     ADA,
