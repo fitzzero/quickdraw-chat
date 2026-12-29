@@ -4,6 +4,7 @@
 
 No migration. A fork takes over `apps/browser-tests`, the script `test:browser` in the root's
 `package.json`, the entries in `knip.json`, and the jobs `browser-shards` and `browser-tests` in `ci.yml`.
+With the game, also `apps/web/src/hooks/useHasScript.ts` and `PreGameDialog.tsx`.
 
 ### Changed
 
@@ -18,6 +19,10 @@ No migration. A fork takes over `apps/browser-tests`, the script `test:browser` 
   their browsers, and the web server. Before, the server went on until somebody noticed.
 - **On a slow computer, a test no longer holds back or refuses files that the page before it still needs,**
   and starting a worker's server and database has a time of its own.
+- **At the game, "Log in" and the name can only be used once the page's script is there.** Before, on a slow
+  phone, a press or a name went nowhere, and nothing said so.
+- **What a test tries again has more patience each time,** and a player in the game's tests who has died
+  comes back, also on a slow page.
 - **The pictures before and after a page's script are the same with any font.** Where a button began between
   two pixels, its edge could be on either of them.
 

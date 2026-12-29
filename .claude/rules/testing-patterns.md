@@ -171,6 +171,9 @@ builds the web app into `.next-browser` first. Its Chromium comes with
   carve-out's part has fewer. A test that counts or scrolls brings its own.
 - **Wait for what the page shows,** never by the clock, also between a click that
   leads elsewhere and the next step.
+- **What is done until it goes well** goes through `again` (`steps.ts`), which has more
+  patience each time: with the same short limit each time, a slow computer never gets there.
+  It looks first whether it's done already. A press that changes something is made once.
 - **What a test holds back or refuses is for one page,** and `open` answers before that
   page's own code has come. So whoever holds the code of the next page waits for this one
   first, and whoever changes what the next page gets leaves this one before that.

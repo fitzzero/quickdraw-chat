@@ -53,6 +53,7 @@ export class WebClient {
   private readonly waiters = new Set<() => void>();
   private timer: NodeJS.Timeout | null = null;
   private draining = false;
+  private respawning = false;
 
   constructor(
     public readonly name: string,
@@ -227,11 +228,16 @@ export class WebClient {
   }
 
   private respawnLater(): void {
+    // One press that waits for its button: the player has to come back, however slow the page is
+    if (this.respawning) return;
+    this.respawning = true;
     setTimeout(() => {
-      this.page
-        ?.getByRole("button", { name: /respawn|try again/i })
-        .click({ timeout: 5_000 })
-        .catch(() => undefined);
+      const button = this.page?.getByRole("button", { name: /respawn|try again/i });
+      void Promise.resolve(button?.click({ timeout: STEP_TIMEOUT_MS }))
+        .catch(() => undefined)
+        .finally(() => {
+          this.respawning = false;
+        });
     }, RESPAWN_AFTER_MS);
   }
 }

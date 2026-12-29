@@ -10,19 +10,19 @@ import {
   pictureOf,
   places,
 } from "../pages-steps.js";
-import { main, menu } from "../steps.js";
+import { again, main, menu } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has two");
 
 /** One side of the switch. On a phone, that's in the menu. */
 async function lookOf(page: Page, name: "Bones" | "Quickdraw"): Promise<Locator> {
   const choice = page.getByRole("button", { name });
-  await expect(async () => {
+  await again(async (patience) => {
     if (!(await choice.isVisible())) {
-      await page.getByRole("button", { name: "Open menu" }).click({ timeout: 500 });
+      await page.getByRole("button", { name: "Open menu" }).click({ timeout: patience });
     }
-    await expect(choice).toBeVisible({ timeout: 500 });
-  }).toPass();
+    await expect(choice).toBeVisible({ timeout: patience });
+  });
   return choice;
 }
 async function choose(page: Page, name: "Bones" | "Quickdraw"): Promise<void> {
