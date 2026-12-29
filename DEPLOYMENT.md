@@ -456,6 +456,9 @@ without it. The first version of this app that is safe has 0.3.0 (2026.12.3) or 
 4. **Don't go back to an older version** once somebody has drawn on a board with the new one. If you have to,
    take the copy of the boards with you.
 
+Whoever still has a board open from before loads it again. Until then, their page doesn't show a box with such
+a name. The board itself has it all the same.
+
 With Docker Compose or PM2, as on a [test site](#hosted-dev-instance-not-production-behind-a-proxy), one
 server ends before the next one starts. So there's nothing to stop, and only the first and the last step are
 left.
