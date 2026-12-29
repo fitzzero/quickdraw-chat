@@ -76,7 +76,8 @@ export class LiveMembers {
         news.release();
       },
       // Whoever asks hears of every change from then on, on this connection. It says so at once when
-      // there is one
+      // there is one.
+      // `holdJoin` does this too. Until core has a file for each function, all pages would load 0.8 KB for it
       this.connection.onHello(this.again),
     ];
     this.tell();
