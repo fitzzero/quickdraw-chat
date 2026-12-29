@@ -6,7 +6,7 @@ import type { Route } from "playwright/test";
 import { webUrl } from "../apps.js";
 import { drawPage, hasInTheMiddle } from "../board-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
-import { isOfWebServer } from "../pages-steps.js";
+import { isOfWebServer, leave } from "../pages-steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has boards");
 
@@ -33,6 +33,7 @@ test("a stroke of somebody else that got lost is there after the next one", asyn
 }) => {
   const board = await rows.board("Shop", { user: "Moderate" });
   const page = await open("user", "/board");
+  await leave(page);
   const next = { isLost: false };
   await page.routeWebSocket(/\/socket\.io\//u, (socket) => {
     const server = socket.connectToServer();
@@ -61,6 +62,7 @@ const badGateway = (route: Route): Promise<void> =>
 
 test("a page that lacks only what its scripts share loads again by itself", async ({ open }) => {
   const page = await open(null, "/");
+  await leave(page);
   const server = { isWhole: false };
   await page.route(/\/_ui\/chunks\//u, (route) =>
     server.isWhole ? route.continue() : badGateway(route),
@@ -78,6 +80,7 @@ for (const [path, how, refuse, there] of [
 ] as const) {
   test(`while the web server ${how}, a page keeps what it has`, async ({ open }) => {
     const page = await open(null, "/");
+    await leave(page);
     const address = addressOf(path);
     /** The server goes away once the page has come from it. */
     const server = { isBack: false, wasAsked: [] as number[] };
@@ -127,6 +130,7 @@ test("a file that the browser remembers as missing is asked for again", async ({
 
 test("a server that takes a connection and says nothing is asked again soon", async ({ open }) => {
   const page = await open(null, "/");
+  await leave(page);
   const tries: number[] = [];
   await page.routeWebSocket(/\/socket\.io\//u, (socket) => {
     tries.push(Date.now());

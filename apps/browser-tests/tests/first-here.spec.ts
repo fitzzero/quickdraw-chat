@@ -3,7 +3,7 @@
 
 import type { Locator, Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
-import { barsOf, places } from "../pages-steps.js";
+import { barsOf, drawnBy, isTaken, leave, places } from "../pages-steps.js";
 import { main, openMine, staysPut, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does all of this");
@@ -81,11 +81,6 @@ function gate(): { readonly held: Promise<void>; readonly letGo: () => void } {
     },
   };
 }
-/** What the build has written has a mark, until the script takes it over or writes the page itself. */
-const drawnBy = (page: Page, by: "the build" | "the script"): Locator =>
-  // oxlint-disable-next-line project/by-role-and-name -- nobody can see or hear of it
-  page.locator(by === "the build" ? ".qd[data-in]" : ".qd:not([data-in])");
-const isTaken = (page: Page): Promise<void> => expect(drawnBy(page, "the script")).toHaveCount(1);
 /** No script of this page comes until somebody calls `letGo`, and then that waits until it has the page. */
 async function holdScripts(page: Page): Promise<{ readonly letGo: () => Promise<void> }> {
   const { held, letGo } = gate();
@@ -370,6 +365,7 @@ test("a browser that keeps nothing promises no chats", async ({ context }) => {
 
 /** Opens a page. Its own code, which has these words in it, only comes once the server has said this. */
 async function openLate(page: Page, address: string, words: string, said: string): Promise<void> {
+  await leave(page);
   const { held, letGo } = gate();
   await page.route(/\/chunks\//u, async (route) => {
     const response = await route.fetch();

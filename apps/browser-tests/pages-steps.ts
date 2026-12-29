@@ -67,8 +67,27 @@ export async function places(page: Page): Promise<string[]> {
   return all;
 }
 
+/** What the build has written has a mark, until the script takes it over or writes the page itself. */
+export const drawnBy = (page: Page, by: "the build" | "the script"): Locator =>
+  // oxlint-disable-next-line project/by-role-and-name -- nobody can see or hear of it
+  page.locator(by === "the build" ? ".qd[data-in]" : ".qd:not([data-in])");
+/** The script has the page by now, so the page's code and its look have come, too. */
+export const isTaken = (page: Page): Promise<void> =>
+  expect(drawnBy(page, "the script")).toHaveCount(1);
+
+/**
+ * Leaves the page that is there. Its files and its line to the server can still be on their way, and
+ * whatever a test does to those of the next page isn't meant for them.
+ */
+export async function leave(page: Page): Promise<void> {
+  await page.goto("about:blank");
+}
+
 // ── quickdraw-game:start ──
-/** Holds the code of pages and looks that somebody asks for from now on. */
+/**
+ * Holds the code of pages and looks that somebody asks for from now on. What the page that is there
+ * needs itself has to come first: held as well, it would never run.
+ */
 export async function holdCode(page: Page): Promise<{
   /** Something is on its way by now. */
   readonly isAsked: () => Promise<void>;
@@ -77,6 +96,7 @@ export async function holdCode(page: Page): Promise<{
   /** And so does what was held. */
   readonly letGo: () => void;
 }> {
+  await isTaken(page);
   const line = { isSlow: true, held: [] as (() => void)[] };
   await page.route(/\/_ui\/chunks\//u, async (route) => {
     const wait = (go: () => void): void => void line.held.push(go);
