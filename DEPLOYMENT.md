@@ -568,6 +568,8 @@ Whoever opens or loads a page comes to the new one.
   page again.", and with that they come to the new server. If something that they have drawn didn't get
   through, they read to leave the page open instead: it goes to the new server as soon as their connection to
   the older one has ended. An agent is told to call again in a minute.
+- **A page can be older than its server, too,** because the web app deploys after the API. What was drawn there
+  still arrives. Then the page says the same, also when it was loaded again, until the new web app is there.
 - **At most five seconds can get lost,** when both draw on the same board right then: what the older server
   had taken and not stored yet. Its log says which strokes these were ("A newer server has this board").
 

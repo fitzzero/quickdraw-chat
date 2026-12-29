@@ -616,6 +616,34 @@ describe("nothing that was drawn gets lost", () => {
     });
   });
 
+  it("nor what somebody has drawn on a page that is older than its server", async () => {
+    const { id, pageA, pageB } = await together();
+    pageB.line.lead("http://127.0.0.1:1");
+    pageB.line.cut();
+    await vi.waitFor(() => {
+      expect(pageB.page.isDone).toBe(false);
+    });
+    pageB.page.draw([inHome("Mine")]);
+    // The API deploys before the web app does. It knows a word more, and one stands on the board
+    const server = boards().at(id);
+    if (server === undefined) throw new Error("Nobody has opened this board");
+    const today = server.start.bind(server);
+    vi.spyOn(server, "start").mockImplementation(() => {
+      const { text, ...others } = today();
+      return { ...others, text: text.replace("844", "844, shines"), words: WORDS + 1 };
+    });
+    pageA.page.draw([inHome("Theirs")]);
+    pageB.line.lead(app.url);
+    await vi.waitFor(() => {
+      expect(pageB.page.isOld).toBe(true);
+    });
+    expect(boxesIn(await agreed(pageA, pageB))).toEqual(["Mine", "Theirs"]);
+    // From then on, one only looks there
+    pageB.page.draw([inHome("Late")]);
+    expect(pageB.page.copy.mine).toEqual([]);
+    expect([...pageA.page.said, ...pageB.page.said]).toEqual([]);
+  });
+
   describe("during a deploy, when another server has the board open too", () => {
     beforeEach(async () => {
       await app.close();
