@@ -110,9 +110,9 @@ http://localhost:3000, the API at http://localhost:4000, and PostgreSQL at port 
 git clone https://github.com/fitzzero/quickdraw-starter quickdraw-starter && cd quickdraw-starter
 
 # PostgreSQL. To use one of your own, put its address into .env.local instead:
-# DATABASE_URL=postgresql://user:password@localhost:5432/quickdraw_starter
+# DATABASE_URL=postgresql://user:password@localhost:5432/quickdraw_chat
 # And make the database there in which Prisma tries each migration first:
-# psql postgresql://user:password@localhost:5432/postgres -c "CREATE DATABASE quickdraw_starter_shadow"
+# psql postgresql://user:password@localhost:5432/postgres -c "CREATE DATABASE quickdraw_chat_shadow"
 docker compose up -d --wait
 
 bun install
