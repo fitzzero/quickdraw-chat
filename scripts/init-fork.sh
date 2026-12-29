@@ -195,15 +195,19 @@ echo "$FILES" | xargs "${SED_I[@]}" \
 # (QuickdrawProvider, useQuickdraw, renderWithQuickdraw, quickdraw-core)
 # never match. The middle pattern runs twice, since one match takes the
 # character the next would start with ("Quickdraw/Quickdraw").
+# The new name can have that word in it, too ("Quickdraw Notes"), so
+# @@BRAND@@ stands in its place until all are renamed.
 BRAND_FILES="apps/web/src/messages/en.json apps/web/src/lib/site.ts apps/web/public/site.webmanifest README.md"
 for f in $BRAND_FILES; do
   [ -f "$f" ] || continue
   "${SED_I[@]}" \
-    -e "s/^Quickdraw\([^A-Za-z]\)/${DISPLAY}\1/" \
-    -e "s/\([^A-Za-z]\)Quickdraw\([^A-Za-z]\)/\1${DISPLAY}\2/g" \
-    -e "s/\([^A-Za-z]\)Quickdraw\([^A-Za-z]\)/\1${DISPLAY}\2/g" \
-    -e "s/\([^A-Za-z]\)Quickdraw\$/\1${DISPLAY}/" \
-    -e "s/^Quickdraw\$/${DISPLAY}/" \
+    -e "s/${DISPLAY}/@@BRAND@@/g" \
+    -e "s/^Quickdraw\([^A-Za-z]\)/@@BRAND@@\1/" \
+    -e "s/\([^A-Za-z]\)Quickdraw\([^A-Za-z]\)/\1@@BRAND@@\2/g" \
+    -e "s/\([^A-Za-z]\)Quickdraw\([^A-Za-z]\)/\1@@BRAND@@\2/g" \
+    -e "s/\([^A-Za-z]\)Quickdraw\$/\1@@BRAND@@/" \
+    -e "s/^Quickdraw\$/@@BRAND@@/" \
+    -e "s/@@BRAND@@/${DISPLAY}/g" \
     -e "s/\"appName\": \"quickdraw\"/\"appName\": \"${NAME}\"/" \
     -e "s/\"title\": \"quickdraw\"/\"title\": \"${NAME}\"/" \
     "$f"
