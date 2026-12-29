@@ -4,7 +4,7 @@ import type { Page } from "playwright/test";
 import { hasInTheMiddle, tryTheMiddle } from "../board-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 
-test.skip(({ app }) => app.name !== "experimental", "only the experimental app has boards");
+test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has boards");
 
 /** Three pages, and an arrow from the one in the middle. */
 const PLANTS = [
@@ -18,7 +18,6 @@ const PLANTS = [
 
 test("a press follows its arrow, others go on drawing, and the way back leads to the board", async ({
   api,
-  app,
   demo,
   open,
   rows,
@@ -42,7 +41,7 @@ test("a press follows its arrow, others go on drawing, and the way back leads to
   await page.goBack();
   await expect(whole).toBeVisible();
   await expect(done).toBeHidden();
-  await expect(page).toHaveURL(addressOf(app, `/board/${board}`));
+  await expect(page).toHaveURL(addressOf(`/board/${board}`));
   expect(await agent("board_read", { board })).toBe(drawn);
 });
 
@@ -64,7 +63,7 @@ test("whoever may only look tries it as well, also after a deploy", async ({
   const board = await rows.board("Plants", { user: "Read" });
   await api.agentOf(demo.adminId)("board_change", { board, lines: PLANTS });
   const page = await open("user", `/board/${board}`);
-  const isCode = /\/experimental\/chunks\//u;
+  const isCode = /\/_ui\/chunks\//u;
   const have = new Set<string>();
   page.on("requestfinished", (request) => {
     if (isCode.test(request.url())) have.add(request.url());

@@ -1,18 +1,19 @@
-// Every address of the app, and what stands there: a page of this app, one that only the standard
-// app has so far, or nothing.
+// Every address of the app, and what stands there: a page of this app, something else that comes from
+// the server, such as a page that only the standard app has, or nothing.
 import type { QuickdrawConnection } from "@fitzzero/quickdraw-core/client/core";
 import type { Screen } from "@fitzzero/quickdraw-ui/engine";
-import { APP } from "../standard";
+import { DOCUMENTS, type PAGES, isLike } from "../ours";
+import { TITLE } from "../standard";
 import type { Around, Frame } from "./frame";
 import type { PageLook } from "../looks/look";
 
 /** What a page is made with. */
 export interface Stand {
-  /** Where it is, by the standard app's address: a page such as a chat finds its id in there. */
+  /** Where it is: a page such as a chat finds its id in there. */
   readonly path: string;
   readonly connection: QuickdrawConnection;
   readonly frame: Frame;
-  /** Goes to a page of this app, by the standard app's address, as a press on a link does. */
+  /** Goes to a page of this app, as a press on a link does. */
   readonly go: (path: string) => void;
 }
 /** What the state of each page has: what the frame around it knows. */
@@ -38,20 +39,21 @@ export interface Page {
 }
 /** A page that this app has. */
 interface Own extends Page {
-  /**
-   * The name of its HTML, which the standard app sends for this address (its next.config.mjs). The build
-   * looks for the code of that page in `<file>-screen.ts`.
-   */
+  /** The name of its HTML (ours.ts). The build looks for the code of that page in `<file>-screen.ts`. */
   readonly file: string;
   /** What it shows at first depends on the question behind its address, which the build doesn't know. */
   readonly readsQuestion?: true;
 }
 
-/** The pages that this app has, by the standard app's addresses. */
+/** Every page of `PAGES` stands here with its file, or this doesn't compile. */
+type Table = {
+  readonly [Address in keyof typeof PAGES]: Own & { readonly file: (typeof PAGES)[Address] };
+};
+/** The pages that this app has, by their addresses. */
 export const OURS: Readonly<Record<string, Own>> = {
   "/": {
     file: "home",
-    title: APP,
+    title: TITLE,
     load: async () => (await import("./home-screen")).home,
   },
   "/chats": {
@@ -93,11 +95,7 @@ export const OURS: Readonly<Record<string, Own>> = {
     load: async () => (await import("./scores-screen")).scores,
   },
   // ── quickdraw-game:end ──
-};
-const NOT_YET: Page = {
-  title: "Not here yet",
-  load: async () => (await import("./nowhere-screen")).notYet,
-};
+} satisfies Table;
 /** In the place of each private page, for whoever isn't signed in. */
 export const SIGNED_OUT = async (): Promise<Code> => (await import("./nowhere-screen")).signedOut;
 const NOWHERE: Page = {
@@ -105,21 +103,18 @@ const NOWHERE: Page = {
   load: async () => (await import("./nowhere-screen")).nowhere,
 };
 
-/** Whether an address is one of these: `/chats/[chatId]` stands for any chat. */
-const isLike = (path: string, address: string): boolean => {
-  const [names, own] = [path.split("/"), address.split("/")];
-  return (
-    names.length === own.length &&
-    own.every((name, k) => name === names[k] || (name.startsWith("[") && names[k] !== ""))
-  );
-};
-
 /** Our own page for this path, if there's one. */
 export const ownAt = (path: string): Own | undefined =>
   Object.entries(OURS).find(([address]) => isLike(path, address))?.[1];
 
-/** `standard` are the addresses of the standard app. */
-export function pageAt(path: string, standard: readonly string[]): Page {
-  const address = standard.find((one) => isLike(path, one));
-  return address === undefined ? NOWHERE : (OURS[address] ?? NOT_YET);
-}
+export const pageAt = (path: string): Page => ownAt(path) ?? NOWHERE;
+/**
+ * Whether the script of our pages draws what stands there, which can also be that there's nothing. All
+ * the rest comes from the server, so it has to be loaded: a document of its own, a file, and a page that
+ * only the standard app has. `standard` are the addresses of that one.
+ */
+export const isDrawn = (path: string, standard: readonly string[]): boolean =>
+  ownAt(path) !== undefined ||
+  !(
+    path.includes(".") || [...standard, ...Object.keys(DOCUMENTS)].some((one) => isLike(path, one))
+  );

@@ -1,7 +1,11 @@
-/** What the tests of the experimental app's pages have in common: how things look, and their code. */
+/** What the tests of the quickdraw-ui app's pages have in common: how things look, and their code. */
 
 import type { Locator, Page } from "playwright/test";
+import { webUrl } from "./apps.js";
 import { expect } from "./fixtures.js";
+
+/** Pages and their files, but nothing of the API. */
+export const isOfWebServer = ({ origin }: URL): boolean => origin === webUrl();
 
 /** A picture of it, once nothing moves in there any more. */
 export async function pictureOf(what: Locator): Promise<string> {
@@ -74,7 +78,7 @@ export async function holdCode(page: Page): Promise<{
   readonly letGo: () => void;
 }> {
   const line = { isSlow: true, held: [] as (() => void)[] };
-  await page.route(/\/experimental\/chunks\//u, async (route) => {
+  await page.route(/\/_ui\/chunks\//u, async (route) => {
     const wait = (go: () => void): void => void line.held.push(go);
     if (line.isSlow) await new Promise<void>(wait);
     await route.continue();

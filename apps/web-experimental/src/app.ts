@@ -7,6 +7,7 @@ import {
   signOutEverywhere,
 } from "@fitzzero/quickdraw-core/client/core";
 import { previewApiUrl } from "../../web/src/lib/preview";
+import { chooseStandard } from "./ours";
 import { inTab } from "./storage";
 
 /** scripts/build.ts writes in here the API's address, and whether `bun run dev` made this. */
@@ -20,10 +21,7 @@ const beside =
 /** The API's address, as in the standard app's `lib/api.ts`. */
 export const API = beside ?? API_URL;
 
-/** Where the standard app serves this one (its next.config.mjs). */
-export const HERE = "/experimental";
-/** Where a page of this app is, by the standard app's address. */
-export const here = (path: string): string => (path === "/" ? HERE : HERE + path);
+export const HOME = "/";
 
 /**
  * A server that has just started can take a connection and say nothing for a while. Socket.IO would
@@ -34,15 +32,15 @@ const PATIENCE = { timeout: 8_000, reconnectionDelayMax: 3_000 };
 export const connect = (): QuickdrawConnection =>
   createQuickdrawConnection({ url: API, socketOptions: PATIENCE });
 
-/** Where one signs in, in this app as in the standard one. */
+/** Where one signs in, in both apps. The API sends whoever couldn't sign in there, too. */
 export const SIGN_IN_AT = "/auth/login";
-/** Whoever signs in now comes back to this page. The standard app's `/auth/callback` reads that. */
+/** Whoever signs in now comes back to this page: `/auth/callback` reads that, which the standard app has for both. */
 export function comeBackHere(): void {
   inTab.set("returnTo", location.pathname + location.search);
 }
 export function signIn(): void {
   comeBackHere();
-  location.assign(HERE + SIGN_IN_AT);
+  location.assign(SIGN_IN_AT);
 }
 /**
  * Where somebody wanted to go when they came to sign in, or else our home page. It's a path of this
@@ -50,7 +48,7 @@ export function signIn(): void {
  */
 function wanted(): string {
   const address = inTab.get("returnTo") ?? "";
-  return /^\/(?![/\\\t\n\r])/u.test(address) ? address : HERE;
+  return /^\/(?![/\\\t\n\r])/u.test(address) ? address : HOME;
 }
 /** Goes there now, for somebody who is signed in already. The next time counts anew. */
 export function goOn(): void {
@@ -67,11 +65,18 @@ export function signInWith(provider: string): void {
 /** Signs out on all devices, here too. When that fails, the sessions may still be there, so one stays. */
 export async function leaveEverywhere(): Promise<void> {
   await signOutEverywhere({ apiUrl: API });
-  location.assign(here(SIGN_IN_AT));
+  location.assign(SIGN_IN_AT);
 }
 
 export function reload(): void {
   location.reload();
+}
+
+/** Changes over to the standard app. It has the same address for this page, or it begins at another one. */
+export function toStandard(address = location.href): void {
+  chooseStandard(true);
+  if (address === location.href) location.reload();
+  else location.assign(address);
 }
 
 /** It rejects where a browser gives no page the clipboard: anywhere but at https and on localhost. */

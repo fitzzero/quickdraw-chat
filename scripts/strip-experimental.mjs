@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Remove the experimental web app (apps/web-experimental, drawn by
- * quickdraw-ui), the switch to it, and the boards that only it shows.
+ * Remove the web app that quickdraw-ui draws (apps/web-experimental), the
+ * switch to it, and the boards that only it shows. Then everybody gets the
+ * standard app, at the same addresses.
  *
- * Called by `init-fork.sh <name>` unless it is given `--with-experimental`,
- * or run standalone:
+ * Called by `init-fork.sh <name> --standard-only`, or run standalone:
  *
  *   node scripts/strip-experimental.mjs
  *
@@ -39,11 +39,10 @@ const END = "── quickdraw-experimental:end ──";
 for (const path of [
   "apps/web-experimental",
   // what the web app's build makes from it
-  "apps/web/public/experimental",
+  "apps/web/public/_ui",
   "apps/web/src/components/layout/ExperimentalSwitch.tsx",
   "apps/web/src/components/layout/ExperimentalSwitch.test.tsx",
-  "apps/web/src/lib/experimental-sign-in.ts",
-  "apps/web/src/lib/experimental-sign-in.test.ts",
+  "apps/browser-tests/tests/both-apps.spec.ts",
   "apps/browser-tests/tests/lab.spec.ts",
   "apps/browser-tests/tests/board.spec.ts",
   "apps/browser-tests/tests/board-talk.spec.ts",
@@ -143,21 +142,18 @@ editJson("apps/web/vercel.json", (data) => {
   data.buildCommand = "next build";
 });
 editJson("apps/web/src/messages/en.json", (data) => {
-  delete data.Common.openExperimental;
+  delete data.Common.otherApp;
 });
 editJson("turbo.json", (data) => {
   for (const name of ["@project/web#build", "@project/web#build:browser"]) {
     const build = data.tasks[name];
     for (const key of ["inputs", "outputs"]) {
-      build[key] = build[key].filter((glob) => !glob.includes("public/experimental"));
+      build[key] = build[key].filter((glob) => !glob.includes("public/_ui"));
     }
   }
 });
 editJson("knip.json", (data) => {
   delete data.workspaces["apps/web-experimental"];
-  const web = data.workspaces["apps/web"];
-  web.ignoreDependencies = web.ignoreDependencies.filter((name) => !name.includes("experimental"));
-  if (web.ignoreDependencies.length === 0) delete web.ignoreDependencies;
   // the last strip script to run takes the root's script entry with it
   const others = readdirSync("scripts").filter(
     (name) => /^strip-.*\.mjs$/.test(name) && name !== "strip-experimental.mjs",
@@ -174,7 +170,7 @@ const WORDS = [
   "web-experimental",
   "quickdraw-experimental",
   "quickdraw-ui",
-  "public/experimental",
+  "public/_ui",
   "ExperimentalSwitch",
   "boardService",
   "boardContract",
@@ -204,11 +200,11 @@ const leftovers = execSync(
   .filter((file) => file !== "" && existsSync(file));
 if (leftovers.length > 0) {
   console.error(
-    `\n⚠️  references to the experimental app remain in:\n   ${leftovers.join("\n   ")}`,
+    `\n⚠️  references to the quickdraw-ui app remain in:\n   ${leftovers.join("\n   ")}`,
   );
   process.exit(1);
 }
-console.log("\n✅ Experimental web app and its boards removed.");
+console.log("\n✅ The quickdraw-ui app and its boards removed. The standard app is what one gets.");
 
 // Self-delete (one-shot by design)
 rmSync(fileURLToPath(import.meta.url));

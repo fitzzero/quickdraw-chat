@@ -3,7 +3,7 @@
 import { hasInTheMiddle, pressInBar, pressTheMiddle } from "../board-steps.js";
 import { expect, test } from "../fixtures.js";
 
-test.skip(({ app }) => app.name !== "experimental", "only the experimental app has boards");
+test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has boards");
 
 test("a word reaches the agent at once, with the box that it's about", async ({
   api,

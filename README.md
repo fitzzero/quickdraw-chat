@@ -72,6 +72,9 @@ The template shows both scope shapes end to end:
 ## What you get
 
 - **Typed realtime services** — a contract per service in `packages/shared` (Zod schemas, methods, collections, events), implemented once with `qd.defineService` and consumed through a typed client (`qd.chatService.createChat.useMutation()`) on TanStack Query. One server answers over Socket.IO, HTTP and MCP.
+<!-- ── quickdraw-experimental:start ── -->
+- **Two web apps at the same addresses** — everybody gets the one that [quickdraw-ui](https://github.com/fitzzero/quickdraw-ui) draws, which needs no React. One press changes to the standard one, with Next.js and Material UI, and one press changes back. Both run on the same server, session and live data.
+<!-- ── quickdraw-experimental:end ── -->
 - **Live data from tracked writes** — handlers write through the tracked Prisma client, and quickdraw sends entity frames and collection deltas to whoever may see them: no emits, no invalidation by hand.
 - **Access on every row** — each method declares who may call it (`"authenticated"`, `{ entry: "Moderate" }`, a service-wide grant, ...) and each service a row policy, shown in all three shapes: an owner column (`pushService`), a JSON access list (`documentService`) and a membership table (`chatService`), plus public profiles (`everyone("Read")`). The same policy decides calls, subscriptions, collections and lists, and fails closed.
 - **Kits instead of boilerplate** — the read/write, sharing and admin kits implement documents entirely; every service gets a generic admin screen at `/admin` (grants included) for free.
@@ -124,7 +127,7 @@ cd my-new-project
 #          [--without-storybook]
 # ── quickdraw-storybook:end ──
 # ── quickdraw-experimental:start ──
-#          [--with-experimental]
+#          [--standard-only]
 # ── quickdraw-experimental:end ──
 
 # 3. Push it to a repository of your own, and to the branch `dev` there, also
@@ -176,10 +179,10 @@ stories, docs, the CI step) the same way.
 
 <!-- ── quickdraw-experimental:start ── -->
 
-**Curious about quickdraw-ui?** It draws a second web app in this template,
-`apps/web-experimental`, at `/experimental`. That one is an experiment, so a
-new app starts without it. `--with-experimental` keeps it, with the switch
-between the two.
+**Only one web app?** A new app starts with both: `apps/web-experimental`, which
+quickdraw-ui draws and everybody gets, and `apps/web`, the standard one, one press
+away. `--standard-only` removes the first one and its boards the same way. Later,
+`node scripts/strip-experimental.mjs` still does.
 
 <!-- ── quickdraw-experimental:end ── -->
 
@@ -236,7 +239,7 @@ vs configured, plus a minimal shape illustration of the workflow.
 │   ├── bench-web/        # The netcode bench's browser tier, and bench:play
 <!-- ── quickdraw-game:end ── -->
 <!-- ── quickdraw-experimental:start ── -->
-│   ├── web-experimental/ # A second frontend, drawn by quickdraw-ui; web serves it at /experimental
+│   ├── web-experimental/ # The web app that everybody gets, drawn by quickdraw-ui; web sends its files
 <!-- ── quickdraw-experimental:end ── -->
 │   └── web/              # Next.js frontend (MUI, dark-tokyo theme)
 <!-- ── quickdraw-storybook:start ── -->
@@ -277,9 +280,9 @@ each method, the row policies, the field levels), is
 
 <!-- ── quickdraw-experimental:start ── -->
 
-The experimental web app brings one more: `boardService`, drawings that people
+The app that quickdraw-ui draws brings one more: `boardService`, drawings that people
 and agents change together, live. A board is shared like a document. The list of
-one's boards is at `/experimental/board`, and each board has an address of its own.
+one's boards is at `/board`, and each board has an address of its own.
 
 <!-- ── quickdraw-experimental:end ── -->
 
@@ -368,7 +371,7 @@ bun run build-storybook  # Static build (also a CI gate)
 # ── quickdraw-storybook:end ──
 
 # ── quickdraw-experimental:start ──
-# The experimental app has its own catalog, at /experimental/lab: every part and page in
+# The app that quickdraw-ui draws has its own catalog, at /lab: every part and page in
 # all its looks, made of its drawings. A new state in a drawing is one more look there
 # ── quickdraw-experimental:end ──
 

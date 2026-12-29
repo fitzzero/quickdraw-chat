@@ -2,7 +2,7 @@
 // comes from the drawings, so whoever draws one more state sees one more look here, and writes no story.
 import type { Drawing } from "@fitzzero/quickdraw-ui/draw";
 import { type LabSkin, openLab } from "@fitzzero/quickdraw-ui/web/lab";
-import { HERE } from "../app";
+import { HOME } from "../app";
 import { keptInk } from "../ink";
 import { bones } from "../looks/bones";
 import type { Puts } from "../looks/look";
@@ -19,5 +19,5 @@ openLab(document.body, {
     Object.entries(all).map(([name, { drawing }]): [string, Drawing] => [name, drawing]),
   ),
   skins: { Bones: inLook(bones(keptInk())), Quickdraw: inLook(quickdraw) },
-  home: HERE,
+  home: HOME,
 });

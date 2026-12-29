@@ -1,6 +1,6 @@
 /**
  * A page at a board, without a picture: quickdraw-ui's `Copy` at the end of the
- * line that the experimental app's page has (`BoardWire`). It draws at once, and
+ * line that the quickdraw-ui app's page has (`BoardWire`). It draws at once, and
  * sends one stroke at a time.
  */
 

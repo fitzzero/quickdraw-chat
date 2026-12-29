@@ -291,8 +291,9 @@ jobs:
           exit 1
 
       # ── quickdraw-experimental:start ──
-      # each page, and every script that it loads. They have the right API's address
-      - name: The image has the experimental app
+      # each page, and every script that it loads. They have the right API's address.
+      # And at the same addresses the standard app, for whoever has chosen that one
+      - name: The image has both web apps
         run: bun run apps/web-experimental/scripts/served.ts http://localhost:3000 http://localhost:4000
       # ── quickdraw-experimental:end ──
 
@@ -389,7 +390,7 @@ jobs:
           JWT_SECRET: test-secret-for-ci
 
       # ── quickdraw-experimental:start ──
-      - name: Test the experimental web app
+      - name: Test the web app that quickdraw-ui draws
         if: matrix.shard == 1
         run: cd apps/web-experimental && bun run test
       # ── quickdraw-experimental:end ──

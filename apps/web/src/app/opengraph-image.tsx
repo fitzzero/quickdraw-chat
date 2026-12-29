@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { SITE_TAGLINE } from "../lib/site";
+import { SITE_NAME, SITE_TAGLINE, SITE_TITLE } from "../lib/site";
 
 // Social share card (1200x630), rendered by Next's built-in ImageResponse —
 // no design tooling needed, the card is code like everything else here.
-export const alt = "Quickdraw — Realtime Fullstack Starter";
+export const alt = SITE_TITLE;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -32,7 +32,7 @@ export default async function OpengraphImage(): Promise<ImageResponse> {
       <img src={logoSrc} width={280} height={280} alt="" />
       <div style={{ display: "flex", flexDirection: "column", maxWidth: 640 }}>
         <div style={{ fontSize: 96, fontWeight: 700, color: "#c0caf5", letterSpacing: -2 }}>
-          Quickdraw
+          {SITE_NAME}
         </div>
         <div style={{ fontSize: 34, color: "#9aa5ce", lineHeight: 1.4, marginTop: 12 }}>
           {SITE_TAGLINE}

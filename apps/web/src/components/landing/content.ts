@@ -1,5 +1,5 @@
-// What the landing page lists, as plain data: the experimental app's home page
-// shows the same.
+// What the landing page lists, as plain data, so that every web app of this
+// template can show the same.
 
 /** What the template is built with. */
 export const STACK_CHIPS = [

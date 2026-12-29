@@ -3,11 +3,11 @@ import { addressOf, describePage, expect, test } from "../fixtures.js";
 import { staysPut } from "../steps.js";
 
 describePage("/admin", "who may enter", () => {
-  test("nobody without a right", async ({ app, open }) => {
+  test("nobody without a right", async ({ open }) => {
     const page = await open("user", "/admin");
     await expect(page.getByRole("heading", { name: "Access Denied" })).toBeVisible();
     await page.getByRole("link", { name: "Go Home" }).click();
-    await expect(page).toHaveURL(addressOf(app, "/"));
+    await expect(page).toHaveURL(addressOf("/"));
   });
 });
 
@@ -102,7 +102,7 @@ describePage("/admin/[serviceName]", "a table of rows", () => {
     );
   });
 
-  test("a new entry shows in the table; chats offer none", async ({ app, open }) => {
+  test("a new entry shows in the table; chats offer none", async ({ open }) => {
     const page = await open("admin", "/admin/userService");
     await page.getByRole("button", { name: "Add New" }).click();
     const form = page.getByRole("dialog", { name: "Create New Entry" });
@@ -110,7 +110,7 @@ describePage("/admin/[serviceName]", "a table of rows", () => {
     await form.getByRole("textbox", { name: "Name" }).fill("New Person");
     await form.getByRole("button", { name: "Create" }).click();
     await expect(page.getByRole("row", { name: "New Person" })).toBeVisible();
-    await page.goto(addressOf(app, "/admin/chatService"));
+    await page.goto(addressOf("/admin/chatService"));
     await expect(page.getByRole("row", { name: "Welcome 👋" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Add New" })).toHaveCount(0);
   });

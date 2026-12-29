@@ -1,11 +1,11 @@
-// What only the experimental app's pages about oneself do: day and night, and what one can press there.
+// What only the quickdraw-ui app's pages about oneself do: day and night, and what one can press there.
 
 import type { Page } from "playwright/test";
 import { expect, test } from "../fixtures.js";
 import { barsOf } from "../pages-steps.js";
 import { main, menu } from "../steps.js";
 
-test.skip(({ app }) => app.name !== "experimental", "only the experimental app does this");
+test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does this");
 
 /** By day or at night, as the page itself has it. */
 const isDark = (page: Page): Promise<boolean> =>

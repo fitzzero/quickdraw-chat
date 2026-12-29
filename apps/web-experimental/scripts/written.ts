@@ -3,6 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { type Metafile, build } from "esbuild";
+import { FILES } from "../src/ours.ts";
 import type { Written } from "../src/pages/written.ts";
 
 interface Made {
@@ -12,7 +13,6 @@ interface Made {
   readonly define: Readonly<Record<string, string>>;
   readonly metafile: Metafile;
 }
-const HERE = "/experimental";
 
 type Pages = typeof import("../src/pages/written.ts");
 const arePages = (one: unknown): one is Pages =>
@@ -52,7 +52,7 @@ function scriptsFor(sources: readonly string[], { out, metafile }: Made): readon
   if (depth !== undefined) {
     throw new Error(`All pages would load ${depth}. Only src/looks/quickdraw.ts imports /solid`);
   }
-  return [...all].map((path) => path.replace(out, HERE));
+  return [...all].map((path) => path.replace(out, FILES));
 }
 
 /** For whoever has chosen another look, ink or light: its style sheets in the place of the usual ones, and the color of a phone's bar. */
@@ -68,23 +68,20 @@ function inLook({ file, windows, others }: Written, version: string): string {
           document.querySelectorAll("meta[name=theme-color]").forEach((bar, k) => (bar.content = bars[k]));
           for (const sheet of document.querySelectorAll("style[data-qd]")) sheet.remove();
           const window = ${JSON.stringify(windows)}.findIndex((one) => matchMedia(one).matches);
-          const href = \`${HERE}/first/${file}.\${name}.\${window}.css?${version}\`;
+          const href = \`${FILES}/first/${file}.\${name}.\${window}.css?${version}\`;
           document.write(\`<link id="look" rel="stylesheet" onerror="comeAgain()" href="\${href}" />\`);
         }
       }
     </script>`;
 }
 /**
- * What the build can't know about the page that is there: the address of this very chat, that the other
- * look is chosen in the switch, how many chats will stand in the menu, if any (src/pages/awaited.ts), and
- * how far somebody had scrolled who comes back now (src/places.ts). This stands right behind the page for
- * a phone, which one sees before the rest of the HTML has come.
+ * What the build can't know about the page that is there: that the other look is chosen in the switch,
+ * how many chats will stand in the menu, if any (src/pages/awaited.ts), and how far somebody had scrolled
+ * who comes back now (src/places.ts). This stands right behind the page for a phone, which one sees before
+ * the rest of the HTML has come.
  */
 const HERE_NOW = `<script>
       function hereNow() {
-        for (const link of document.querySelectorAll('#page a[href*="["]')) {
-          link.href = location.pathname.slice(${String(HERE.length)}).replace(/\\/$/, "");
-        }
         if (document.documentElement.classList.contains("glass")) {
           for (const bones of document.querySelectorAll("#page [aria-pressed=true]")) {
             bones.removeAttribute("aria-pressed");
@@ -96,7 +93,7 @@ const HERE_NOW = `<script>
         try {
           awaited = /^[0-3]$/.exec(localStorage.getItem("quickdraw-chats"))?.[0];
         } catch {}
-        const link = document.querySelector('#page [aria-label=Menu] a[href="${HERE}/chats"]');
+        const link = document.querySelector('#page [aria-label=Menu] a[href="/chats"]');
         const chats = link?.parentElement.parentElement;
         if (chats) {
           chats.hidden = awaited === undefined;
@@ -168,6 +165,7 @@ export async function writePages(made: Made): Promise<void> {
     const body = [page.body, HERE_NOW, page.wider].join("");
     const parts: readonly (readonly [RegExp, string])[] = [
       [/<title>.*<\/title>/, `<title>${page.title}</title>`],
+      [/<meta name="robots"[^>]*>/, page.about.join("\n    ")],
       // One question less before one sees something
       [/<link rel="stylesheet"[^>]*pages\.css[^>]*>/, `<style>${css}</style>`],
       [/(?=\n *<\/head>)/, `\n    ${head}`],

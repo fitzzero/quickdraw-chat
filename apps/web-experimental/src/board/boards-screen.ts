@@ -1,14 +1,13 @@
 // What the list of somebody's boards shows, and what each press does.
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
 import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
+import { HOME, toStandard } from "../app";
 import type { Boards, Row, Seen } from "./boards";
 import Drawing from "./boards-drawing";
 import { lossOf } from "./words";
 
 export interface Around {
   readonly boards: Boards;
-  /** Where this app is, for the links. */
-  readonly here: string;
   /** Goes to a board. */
   readonly open: (id: string) => void;
   readonly signIn: () => void;
@@ -27,13 +26,12 @@ interface State {
 
 /** What all rows share. */
 interface Rows {
-  readonly here: string;
   readonly ask: (row: Row) => void;
 }
-const BoardRow = (row: Row, { here, ask }: Rows): Fill<typeof Drawing, "Board"> => {
+const BoardRow = (row: Row, { ask }: Rows): Fill<typeof Drawing, "Board"> => {
   const { id, title, about, owner } = row;
   return {
-    Open: { to: `${here}/board/${id}`, says: `${title}, ${about}` },
+    Open: { to: `/board/${id}`, says: `${title}, ${about}` },
     Name: title,
     About: about,
     More: {
@@ -135,7 +133,6 @@ export function boardsScreen(around: Around): Screen<State> {
     }),
     follow: (set) => {
       rows = {
-        here: around.here,
         ask: (row) => {
           set(() => ({ going: row, isGoing: "not yet" }));
         },
@@ -148,7 +145,7 @@ export function boardsScreen(around: Around): Screen<State> {
       const { seen } = now;
       const isThere = seen.is === "there";
       return fill(Drawing, "Boards", {
-        Home: around.here,
+        Home: HOME,
         New: isThere
           ? () => {
               set(() => ({ title: "", making: "not yet" }));
@@ -161,7 +158,10 @@ export function boardsScreen(around: Around): Screen<State> {
         },
         "Sign in": around.signIn,
         Again: around.reload,
-        Standard: "/",
+        // Only this app has boards
+        Standard: () => {
+          toStandard(HOME);
+        },
         "New board": askFor(now, set, around),
         Goodbye: isThere ? goodbye(now, set, around) : null,
       });

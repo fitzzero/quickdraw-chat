@@ -22,8 +22,10 @@ turns the notification features on.
 
 <!-- ── quickdraw-experimental:start ── -->
 
-The experimental app's account page switches push with the same `lib/push.ts`, and needs
-nothing else.
+The quickdraw-ui app names the same manifest on its pages (`apps/web-experimental/pages.html`),
+and its account page switches push with the same `lib/push.ts`. A notification opens a plain
+address, and an app on a home screen begins at `/`. Both apps are there, so one gets the one
+that is chosen in this browser.
 
 <!-- ── quickdraw-experimental:end ── -->
 
@@ -57,6 +59,14 @@ Manager for the Cloud Run deploy); the public key and subject are non-secret
   live connection. The sender is always skipped.
 - **Stale endpoints self-clean.** A 410/404 from the push service deletes
   the subscription row (a tracked write, in the push's own unit of work).
+- **A send takes 10 seconds at most,** from the connection to the answer. A
+  push service that hasn't answered by then counts as failed, and the user's
+  other devices get theirs regardless.
+- **Pushes go only to the browsers' push services:** `PUSH_SERVICE_HOSTS` in
+  `packages/shared/src/contracts/helpers.ts`, over https. `subscribePush`
+  refuses another address with `VALIDATION` and logs its host. A stored row
+  whose host isn't in the list is removed at the next send. If a browser's
+  users get no notifications, look for that log line and add the host.
 - **The transport is injectable** (`configurePush({ transport,
 isUserOnline })`, which the server calls at start-up), which is how the
   integration tests capture deliveries without real push services — and how
@@ -75,7 +85,7 @@ isUserOnline })`, which the server calls at start-up), which is how the
 
 ## Fork notes
 
-- Brand strings in `site.webmanifest` / `layout.tsx` are rewritten by
+- Brand strings in `site.webmanifest` / `lib/site.ts` are rewritten by
   `init-fork.sh` like the rest of the app.
 - Generate a **fresh** VAPID keypair per deployment — never reuse another
   deploy's keys.

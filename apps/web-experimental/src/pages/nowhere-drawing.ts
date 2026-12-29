@@ -19,10 +19,6 @@ export default drawing({
               Sorry: text("The page you're looking for doesn't exist").at("top middle"),
               "Go Home": link("Go Home").at("top middle"),
             },
-            "not yet": {
-              "Not yet": title("This page isn't here yet.").at("top middle"),
-              There: link("Open it in the standard app").at("top middle"),
-            },
             "signed out": {
               Lock: text("🔒").at("top middle"),
               "Sign In Required": title("Sign In Required").at("top middle"),

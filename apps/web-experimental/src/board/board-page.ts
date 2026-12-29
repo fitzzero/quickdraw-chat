@@ -1,9 +1,9 @@
-// The page of one board, at /experimental/board/<id>. quickdraw-ui draws the
-// board in the whole window, and puts our title, "Share" and "Agents" into its
-// upper corners. Where there's no board, a few words stand there (board.html).
+// The page of one board, at /board/<id>. quickdraw-ui draws the board in the
+// whole window, and puts our title, "Share" and "Agents" into its upper corners.
+// Where there's no board, a few words stand there (board.html).
 import { bones } from "@fitzzero/quickdraw-ui/skin";
 import { type Board, openBoard } from "@fitzzero/quickdraw-ui/web/board";
-import { HERE, connect, find, reload, signIn } from "../app";
+import { connect, find, reload, signIn } from "../app";
 import { dye, keepInk, keptInk } from "../ink";
 import { offerAgents } from "./agents";
 import { type OneBoard, type Seen, openOne } from "./board";
@@ -26,7 +26,7 @@ const WORDS: Readonly<
     "This board was deleted.",
     "Your boards",
     () => {
-      location.assign(`${HERE}/board`);
+      location.assign("/board");
     },
   ],
   closed: ["This board isn't shared with you, or there's none here.", "Knock", knock],

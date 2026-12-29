@@ -47,7 +47,7 @@ export default drawing({
         Again: button("Try again").at("middle"),
       },
     }),
-    Standard: link("Standard app").at("right"),
+    Standard: button("Standard app").at("right"),
     "New board": column.wide(300).over("Boards").at("middle")({
       Title: field("Title"),
       Create: button("Create"),

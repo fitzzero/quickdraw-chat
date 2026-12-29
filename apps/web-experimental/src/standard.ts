@@ -1,12 +1,14 @@
 // What is as in the standard app. A fork changes it only there: the app's name, its words for what
 // went wrong, and where its code is.
-import { GITHUB_URL } from "../../web/src/lib/site";
+import { GITHUB_URL, SITE_TITLE } from "../../web/src/lib/site";
 import { Errors, LoginPage, Sidebar } from "../../web/src/messages/en.json";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { isUnknownOutcome } from "@fitzzero/quickdraw-core/client/core";
 
 export const APP = Sidebar.appName;
 export const CODE = GITHUB_URL;
+/** The home page's title, in the browser's tab and in a search. */
+export const TITLE = SITE_TITLE;
 
 /** What one reads where one signs in. */
 export const SIGN_IN = {
