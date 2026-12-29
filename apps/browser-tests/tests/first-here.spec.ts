@@ -108,7 +108,7 @@ async function comesFromAnother(
     await route.fulfill({ response, body: as(html) });
   });
 }
-/** Lays a patch over each word and each field's hint, or takes them away again. */
+/** Lays a patch over each word, each field's hint and each edge between two pixels, or takes them away again. */
 const coverWords = (page: Page, isCovered: boolean): Promise<void> =>
   // oxlint-disable-next-line project/by-role-and-name -- for a picture of all the rest
   page.evaluate((covers) => {
@@ -124,6 +124,13 @@ const coverWords = (page: Page, isCovered: boolean): Promise<void> =>
       const range = document.createRange();
       range.selectNodeContents(words.currentNode);
       all.push(...range.getClientRects());
+    }
+    // How wide a button is depends on its words, so where one begins between two pixels, its edge can
+    // be on either of them, too
+    for (const button of root.querySelectorAll("a, button")) {
+      const { left, right, top, height } = button.getBoundingClientRect();
+      const between = [left, right].filter((x) => !Number.isInteger(x));
+      all.push(...between.map((x) => new DOMRect(x, top, 0, height)));
     }
     const patches = document.createElement("div");
     patches.id = "patches";

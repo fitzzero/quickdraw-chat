@@ -53,16 +53,15 @@ export async function places(page: Page): Promise<string[]> {
     "listitem",
     "paragraph",
   ] as const) {
-    for (const one of await page.getByRole(role).all()) {
-      const { x, y, width, height } = (await one.boundingBox()) ?? {
-        x: 0,
-        y: 0,
-        width: 0,
-        height: 0,
-      };
-      const at = [x, y, width, height].map((n) => Math.round(n)).join(" ");
-      all.push(`${role} ${(await one.textContent()) ?? ""}: ${at}`);
-    }
+    // All at once: one by one, a long page takes a slow computer half a minute
+    const those = await page.getByRole(role).evaluateAll((ones) =>
+      ones.map((one) => {
+        const { x, y, width, height } = one.getBoundingClientRect();
+        const at = [x, y, width, height].map((n) => Math.round(n)).join(" ");
+        return `${one.textContent}: ${at}`;
+      }),
+    );
+    all.push(...those.map((one) => `${role} ${one}`));
   }
   return all;
 }
