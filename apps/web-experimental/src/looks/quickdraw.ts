@@ -52,7 +52,14 @@ export const quickdraw = putsOn(
     // One light: at its edge, a glow begins with half its strength
     light: { fill: 0x7c4dff29, light: VIOLET, glow: { soft: 300, strong: 0.4 } },
     inks: {
-      ...{ name: 0xd9deffff, title: BRIGHT, strong: BRIGHT, soft: DIM, over: 0xc3a6ffff },
+      ...{
+        name: 0xd9deffff,
+        headline: BRIGHT,
+        title: BRIGHT,
+        strong: BRIGHT,
+        soft: DIM,
+        over: 0xc3a6ffff,
+      },
       ...{ wrong: 0xff9d94ff, onFirst: 0xffffffff, pale: 0x8790b8ff },
       ...{ onMine: 0xffffffff, onMineSoft: 0xd3c8ffff },
       ...{ plain: 0xc0caf5ff, comment: 0x8a94c4ff, string: 0x9ece6aff, keyword: 0xbb9af7ff },

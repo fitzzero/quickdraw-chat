@@ -83,8 +83,8 @@ export default drawing({
     "User menu": same("Frame.User menu"),
     "Page menu": same("Frame.Page menu"),
     "Look menu": same("Frame.Look menu"),
-    "Lost connection": same("Frame.Lost connection"),
-    Toast: same("Frame.Toast"),
+    "Lost connection": same("Frame.Lost connection").above("Home.Looks").at("middle"),
+    Toast: same("Frame.Toast").above("Home.Looks").at("middle"),
     "One feature": column.wide(884).over("Home").at("middle")({
       Story: column.scrolls({
         Head: row({
@@ -120,13 +120,14 @@ export default drawing({
     Header: same("Frame phone.Header"),
     Main: same("Home.Page.Main"),
     Sidebar: same("Frame.Sidebar").over("Home phone").at("left"),
-    Looks: row.over("Home phone").at("bottom middle")({
-      All: row({ "Each look": button("Bones").example.many }),
+    Looks: column.over("Home phone").at("bottom")({
+      All: row.at("top middle").scrolls({ "Each look": button("Bones").example.many }),
+      "Below them": box.high(12),
     }),
     "User menu": same("Frame.User menu"),
     "Page menu": same("Frame phone.Page menu"),
-    "Lost connection": same("Frame.Lost connection"),
-    Toast: same("Frame.Toast"),
+    "Lost connection": same("Frame.Lost connection").above("Home phone.Looks").at("middle"),
+    Toast: same("Frame.Toast").above("Home phone.Looks").at("middle"),
     "One feature": same("Home.One feature"),
   }),
 });

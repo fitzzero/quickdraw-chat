@@ -166,8 +166,11 @@ const options: BuildOptions = {
     { in: "src/lab/lab-page.ts", out: "lab" },
     // For the standard app's router, which asks for a page that isn't its own (its next.config.mjs)
     { in: "elsewhere.txt", out: "elsewhere" },
+    // The letters that a look brings along (src/looks/names.ts)
+    { in: "src/looks/book-large.woff2", out: "book-large" },
+    { in: "src/looks/book-small.woff2", out: "book-small" },
   ],
-  loader: { ".txt": "copy" },
+  loader: { ".txt": "copy", ".woff2": "copy" },
   outdir: out,
   bundle: true,
   splitting: true,

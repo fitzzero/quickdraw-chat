@@ -1,15 +1,17 @@
 // The page with the list of somebody's boards, at /board.
 import { watch } from "@fitzzero/quickdraw-ui/checks";
-import { play } from "@fitzzero/quickdraw-ui/web";
+import { type Playing, play } from "@fitzzero/quickdraw-ui/web";
 import { connect, find, reload, signIn } from "../app";
-import { dye, keptInk } from "../ink";
-import { inOneLight, keptLight } from "../looks/light";
+import type { Puts } from "../looks/look";
+import { Worn } from "../looks/worn";
 import { Boards } from "./boards";
+import { look } from "./boards-look";
 import { boardsScreen } from "./boards-screen";
-import { boardsLook } from "./look";
 
 /** Whether `bun run dev` made this page. scripts/build.ts writes it in here. */
 declare const WATCHING: boolean;
+/** It writes this one into the HTML. */
+declare function comeAgain(): Promise<void>;
 
 const connection = connect();
 const boards = new Boards(connection);
@@ -27,14 +29,20 @@ const checks = WATCHING
       console.warn(what);
     })
   : undefined;
-const ink = keptInk();
-dye(ink);
-// quickdraw-ui, to go with a later version: a board itself is always as the device says
-const light = keptLight();
-if (light !== undefined) document.documentElement.dataset.light = light;
-const root = find("#page", HTMLElement);
-root.replaceChildren();
-play(root, page, { skin: inOneLight(boardsLook(ink), light), checks });
+let playing: Playing | undefined;
+const worn = new Worn((now) => {
+  const wear = (puts: Puts): void => playing?.wear(puts(look));
+  // Without the file of the other look, it stays as it is
+  worn.change(now, wear).catch(() => undefined);
+});
+worn.puts().then(
+  (puts) => {
+    const root = find("#page", HTMLElement);
+    root.replaceChildren();
+    playing = play(root, page, { skin: puts(look), checks });
+  },
+  () => comeAgain(),
+);
 connection.open();
 
 // Somebody comes back to this page, after they or their agent made a board elsewhere

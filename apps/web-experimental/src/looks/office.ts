@@ -36,7 +36,7 @@ const thing: BoxLook = {
   hover: { fill: WHITE, edge: 0x9db7e8ff, shadow: { far: 3, soft: 12, strong: 0.16 } },
   press: { fill: 0xf5f8fdff, shadow: "none" },
 };
-const loud: BoxLook = { fill: INK, ink: WHITE, shadow: { far: 6, soft: 20, strong: 0.28 } };
+const loud: BoxLook = { fill: INK, ink: WHITE, shadow: { far: 3, soft: 8, strong: 0.3 } };
 
 export const office = putsOn(dress, {
   name: "Office",
@@ -66,9 +66,10 @@ export const office = putsOn(dress, {
     ...{ first, second: button, thing, can, button: { line: 1 }, still: {} },
     away: { ink: 0xb3261eff, edge: 0xe7b3aeff, hover: { fill: 0xfdf3f2ff, edge: 0xd98a83ff } },
     me: { ...sheet, ...{ hover: { fill: 0xf5f7faff, edge: EDGE }, press } },
-    ...{ looks: menu, look: { ...can, on: pale } },
+    looks: { ...sheet, shadow: { far: 4, soft: 14, strong: 0.2 } },
+    look: { ...can, on: pale },
     ...{ sign: pale, face: { fill: BLUE, ink: WHITE }, chip: { ...sheet, ink: SOFT } },
-    ...{ loud, logo: { fill: NONE } },
+    ...{ loud, logo: { fill: NONE, edge: NONE } },
     // ── quickdraw-game:start ──
     gold: { fill: 0xf7d57aff, ink: 0x4d3700ff },
     silver: { fill: 0xd9dee6ff, ink: INK },
@@ -76,7 +77,15 @@ export const office = putsOn(dress, {
     you: first,
     // ── quickdraw-game:end ──
     ...inks({
-      ...{ name: INK, title: INK, strong: INK, soft: SOFT, over: BLUE, wrong: 0xb3261eff },
+      ...{
+        name: INK,
+        headline: INK,
+        title: INK,
+        strong: INK,
+        soft: SOFT,
+        over: BLUE,
+        wrong: 0xb3261eff,
+      },
       ...{ onFirst: WHITE, pale: 0x69737fff, onMine: INK, onMineSoft: 0x4a5870ff },
       ...{ plain: 0x26303dff, comment: 0x616b79ff, string: 0x256b3aff, keyword: 0x8a2c8fff },
       ...{ number: 0x9a4a07ff, type: 0x1b5f86ff, call: 0x1f55b8ff },

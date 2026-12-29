@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { type Metafile, build } from "esbuild";
-import { EACH_LOOK } from "../src/looks/names.ts";
+import { EACH_LOOK, LOOKS, type LookName } from "../src/looks/names.ts";
 import { FILES } from "../src/ours.ts";
 import { NAMED, itsFiles, withLook } from "./looks.ts";
 
@@ -142,10 +142,12 @@ export async function writePages(made: Made): Promise<void> {
     const sources = ["src/pages/pages-page.ts", `src/pages/${page.file}-screen.ts`];
     const scripts = scriptsFor(sources, made).filter((path) => !path.endsWith("/pages.js"));
     checkLooks(scripts, made);
-    const ofLook = (look: string): string[] =>
-      scriptsFor([`src/looks/${look}.ts`], made)
+    const ofLook = (look: LookName): string[] => [
+      ...scriptsFor([`src/looks/${look}.ts`], made)
         .filter((path) => !scripts.includes(path))
-        .map((path) => path.slice(FILES.length + 1));
+        .map((path) => path.slice(FILES.length + 1)),
+      ...Object.values(LOOKS[look].letters ?? {}),
+    ];
     const looks = Object.fromEntries(EACH_LOOK.map((look) => [look, ofLook(look)]));
     // One sees these at once, such as the logo, so they come before the scripts
     const pictures = new Set(page.body.match(/(?<=<img[^>]* src=")[^"]+/g));

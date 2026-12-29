@@ -43,7 +43,15 @@ function jobsOf(shades: Shades): Every<Look> {
     ...{ gold: loud, silver: sign, bronze: sign, you: loud },
     // ── quickdraw-game:end ──
     ...inks({
-      ...{ name: ink, title: ink, strong: ink, soft: names, over: names, wrong: ink },
+      ...{
+        name: ink,
+        headline: ink,
+        title: ink,
+        strong: ink,
+        soft: names,
+        over: names,
+        wrong: ink,
+      },
       ...{ onFirst: on.ink, pale: names, onMine: ink, onMineSoft: names },
       ...{ plain: ink, comment: names, string: ink, keyword: ink, number: ink, type: ink },
       call: ink,

@@ -18,29 +18,6 @@ function lookOf(ink: Ink, lines: string, first: string, second: string, pad: Ski
   };
 }
 
-/** What opens a board fills its row, up to the dots. They are quieter than what one mostly presses. */
-export function boardsLook(ink: Ink): Skin {
-  const all = inked(ink);
-  const { dark, ...light } = lookOf(ink, "Boards.List.Board.Open", "Name", "About", {
-    ...{ pad: [8, 8], line: 0, pressed: all.many?.pressed },
-  });
-  return {
-    ...light,
-    boxes: {
-      ...light.boxes,
-      "Boards.List.Board": { pad: [2, 4], gap: 0 },
-      "Boards.List.Board.More": { line: 0, fill: 0 },
-      "Boards.List.Board.More.Dots": { words: { size: 20, weight: 700 } },
-    },
-    ...(dark && {
-      dark: {
-        ...dark,
-        boxes: { ...dark.boxes, "Boards.List.Board.Open": { pressed: all.dark?.many?.pressed } },
-      },
-    }),
-  };
-}
-
 export const keysLook = (ink: Ink): Skin =>
   lookOf(ink, "Agents.List.Key.Column", "Called", "About", {});
 

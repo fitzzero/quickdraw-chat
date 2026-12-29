@@ -85,7 +85,11 @@ export interface Jobs<L> {
 export interface Inks {
   /** The app's name, large on its home page. */
   readonly name: Color;
-  /** What something is called, where its box is as wide as before with other letters, too. */
+  /**
+   * The titles of a page and of its parts, and what one thing in there is called. Their boxes don't care how wide
+   * these words are, so a look can have letters of its own for them.
+   */
+  readonly headline: Color;
   readonly title: Color;
   /** Words that count more, or less. */
   readonly strong: Color;
@@ -171,7 +175,7 @@ export const wrongWords = { middle: true, words: { weight: 600 }, job: "wrong" }
 /** A button that is only a sign. One sees its corners under the hand. */
 export const only = { round: 12, job: "can" } as const;
 /** The title of a page, and what asks something over it. */
-export const pageTitle = { words: { size: 28, line: 36, track: -0.6 } } as const;
+export const pageTitle = { words: { size: 28, line: 36, track: -0.6 }, job: "headline" } as const;
 export const dialog = { pad: 24, gap: 16, round: 24, job: "top" } as const;
 
 const KINDS = {
@@ -206,7 +210,7 @@ export const LIGHT = 12;
 export const APART = 14;
 
 const menu = { pad: 8, gap: 2, round: 18, job: "menu" } as const;
-const pill = { pad: [10, 18], pill: 21, job: "loud" } as const;
+const pill = { pad: [10, 18], pill: 21, middle: true, job: "loud" } as const;
 const entry = { middle: false, pad: [8, 12], words: { weight: 400 }, job: "can" } as const;
 /** The page where somebody is. It opens the menu with the others. */
 const place = { pad: [6, 12], gap: 8, round: 12, job: "can" } as const;

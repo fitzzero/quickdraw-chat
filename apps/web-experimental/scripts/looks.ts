@@ -54,13 +54,14 @@ export function withLook(html: string, inks: Grounds): string {
  */
 export const itsFiles = (
   { file, windows }: { readonly file: string; readonly windows: readonly string[] },
-  scripts: Readonly<Record<string, readonly string[]>>,
+  files: Readonly<Record<string, readonly string[]>>,
   version: string,
 ): string => `<script>
       {
         const { look, first } = document.documentElement.dataset;
-        for (const href of ${JSON.stringify(scripts)}[look]) {
-          document.write(\`<link rel="modulepreload" href="${FILES}/\${href}" />\`);
+        for (const file of ${JSON.stringify(files)}[look]) {
+          const about = file.endsWith(".js") ? "modulepreload" : 'preload" as="font" crossorigin="';
+          document.write(\`<link rel="\${about}" href="${FILES}/\${file}" />\`);
         }
         if (first) {
           for (const usual of document.querySelectorAll("style[data-usual]")) usual.remove();

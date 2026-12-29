@@ -2,7 +2,10 @@
 // that somebody wears (kept.ts).
 import { INKS, type Ink, type Skin } from "@fitzzero/quickdraw-ui/skin";
 import { groundsOf, keptInk } from "../ink";
+import { FILES } from "../ours";
 import { bones } from "./bones";
+import { book } from "./book";
+import { day } from "./day";
 import type { Around } from "./kept";
 import { type Light, inOneLight } from "./light";
 import type { PageLook, Puts } from "./look";
@@ -14,6 +17,8 @@ export const PUTS: Readonly<Record<LookName, Puts>> = {
   bones: bones(keptInk()),
   office,
   quickdraw,
+  day,
+  book,
 };
 
 /** A look, or the bones in one ink, as somebody has chosen it. */
@@ -47,6 +52,12 @@ export const USUAL_CHOICE: Readonly<Record<Light, Chosen>> = {
   day: chosen(USUAL.day),
   night: chosen(USUAL.night),
 };
+/** The letters that a look brings along, for a first picture. */
+export const lettersIn = ({ look }: Chosen): readonly string[] =>
+  Object.entries(LOOKS[look].letters ?? {}).map(
+    ([name, file]) =>
+      `@font-face{font-family:"${name}";src:url(${FILES}/${file}) format("woff2");font-weight:1 1000;font-display:block}`,
+  );
 /** The colors around a page in each ink, for the script that is in all HTML (scripts/looks.ts). */
 export const INK_GROUNDS: Readonly<Record<string, Around>> = Object.fromEntries(
   INKS.map((ink) => [ink.name, groundsOf(ink)]),

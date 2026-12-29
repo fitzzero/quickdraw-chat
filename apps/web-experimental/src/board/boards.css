@@ -27,7 +27,7 @@ body {
   body {
     display: grid;
     place-items: center;
-    background: var(--ground, canvas);
+    background: color-mix(in oklab, var(--page, canvas) 93%, black);
   }
 
   #page {

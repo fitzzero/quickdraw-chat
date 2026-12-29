@@ -182,10 +182,14 @@ function jobsIn(light: Light, pieces: Pieces): Dress["jobs"] {
       hover: { edge: lit, glow: around(18, 0.35), ...STILL },
       press: { fill: light.press, ...STILL },
     },
-    looks: { ...top, glow: "none", shadow: below(10, 26, 0.5) },
+    looks: { ...top, glow: "none", shadow: below(5, 14, 0.5) },
     look: { ...quiet, light: light.violet, on: { ...strong, glow: around(16, 0.5) } },
     ...{ sign, face, chip: sign },
-    loud: { ...top, edge: lit, ink: inkOf.strong, glow: around(30, 0.5) },
+    // So close around it that nothing cuts it off
+    loud: {
+      ...{ ...top, edge: lit, ink: inkOf.strong },
+      ...{ shadow: below(3, 8, 0.5), glow: around(8, 0.5) },
+    },
     // One sees through it, so there's no light around its box
     logo: { fill: NONE, glow: "none" },
     // ── quickdraw-game:start ──

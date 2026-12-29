@@ -3,7 +3,7 @@
 import { write } from "@fitzzero/quickdraw-ui/twin";
 import { SITE_NAME, SITE_TAGLINE_LONG, SITE_TITLE, siteUrl } from "../../../web/src/lib/site";
 import { connect } from "../app";
-import { type Chosen, EACH_CHOICE, USUAL_CHOICE, unnamed } from "../looks/every";
+import { type Chosen, EACH_CHOICE, USUAL_CHOICE, lettersIn, unnamed } from "../looks/every";
 import type { Light } from "../looks/light";
 import { OURS } from "./addresses";
 import { firstOf } from "./first";
@@ -47,7 +47,7 @@ function shownWith(address: string, draw: (look: Chosen, light: Light) => Pictur
   const rulesOf = (choice: Chosen, light: Light): Rules => {
     const { body, rules } = draw(choice, light);
     known.set(unnamed(body, choice.look), body);
-    return rules;
+    return [...lettersIn(choice), ...rules];
   };
   const looks = new Map<string | undefined, Both<Rules>>([
     [undefined, [rulesOf(USUAL_CHOICE.day, "day"), rulesOf(USUAL_CHOICE.night, "night")]],

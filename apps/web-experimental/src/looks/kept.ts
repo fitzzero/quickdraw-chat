@@ -1,4 +1,5 @@
 // Which look somebody has chosen on this device, and its file, which comes only when somebody wears it.
+import { FILES } from "../ours";
 import { onDevice } from "../storage";
 import type { Light } from "./light";
 import type { Puts } from "./look";
@@ -28,13 +29,35 @@ const of = (look: LookName, puts: Puts): Loaded => {
   const { around = "canvas" } = LOOKS[look];
   return { puts, around: [around, around] };
 };
-const FILES: Readonly<Record<LookName, () => Promise<Loaded>>> = {
+const LOAD: Readonly<Record<LookName, () => Promise<Loaded>>> = {
   bones: async () => (await import("./bones")).keptBones(),
   office: async () => of("office", (await import("./office")).office),
   quickdraw: async () => of("quickdraw", (await import("./quickdraw")).quickdraw),
+  day: async () => of("day", (await import("./day")).day),
+  book: async () => of("book", (await import("./book")).book),
 };
-/** Rejects when its file doesn't come. */
-export const loadLook = (look: LookName): Promise<Loaded> => FILES[look]();
+const there = new Map<LookName, Promise<unknown>>();
+/** The letters of a look, once. Whoever doesn't get them sees others of their device in their place. */
+function lettersOf(look: LookName): Promise<unknown> {
+  const faces = Object.entries(LOOKS[look].letters ?? {}).map(
+    ([name, file]) => new FontFace(name, `url(${FILES}/${file})`, { weight: "1 1000" }),
+  );
+  const coming =
+    there.get(look) ??
+    Promise.allSettled(
+      faces.map((face) => {
+        document.fonts.add(face);
+        return face.load();
+      }),
+    );
+  there.set(look, coming);
+  return coming;
+}
+/** Rejects when its file doesn't come. Its letters come along, or one would see others first. */
+export async function loadLook(look: LookName): Promise<Loaded> {
+  const [loaded] = await Promise.all([LOAD[look](), lettersOf(look)]);
+  return loaded;
+}
 
 /** What lies around the page, and what belongs to the browser: its scroll bars, and on a phone its bar. */
 export function surround(look: LookName, light: Light | undefined, [day, night]: Around): void {

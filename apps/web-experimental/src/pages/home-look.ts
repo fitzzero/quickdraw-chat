@@ -13,7 +13,11 @@ const over = {
   words: { size: 12, weight: 600, line: 18, track: 1, caps: true },
   job: "over",
 } as const;
-const heading = { pad: [4, 0], words: { size: 26, line: 34, track: -0.5 } } as const;
+const heading = {
+  pad: [4, 0],
+  words: { size: 26, line: 34, track: -0.5 },
+  job: "headline",
+} as const;
 const way = { pad: [12, 22], middle: true, words: { weight: 600 } } as const;
 const shell = { pad: 20, round: 16, job: "code" } as const;
 const [plain, prompt] = [
@@ -72,13 +76,17 @@ export const look = lookOf(Drawing, "Home", {
   "Home.Page.Main.Quick start.Links": { pad: [16, 0], gap: 8 },
   "Home.Page.Main.Quick start.License": { words: small, ...soft },
   "Home.Page.Main.Below the looks": { job: "room" },
-  "Home.Looks": { pad: 12 },
+  // It cuts off the shadow around them, so there's room for that
+  "Home.Looks": { pad: [12, 24] },
   "Home.Looks.All": { pad: 5, gap: 2, pill: 27, job: "looks" },
   "Home.Looks.All.Each look": { pad: [8, 18], pill: 22, job: "look" },
   // So close to each other that a window 320 wide has room for all of them
-  "Home phone.Looks": { pad: [12, 0] },
+  "Home phone.Looks": { pad: [0, 4] },
+  "Home phone.Looks.Below them": { job: "room" },
   "Home phone.Looks.All": { pad: 4, gap: 0, pill: 26, job: "looks" },
-  "Home phone.Looks.All.Each look": { pad: [8, 9], pill: 22, job: "look" },
+  "Home phone.Looks.All.Each look": {
+    ...{ pad: [8, 8], pill: 22, words: { size: 14, weight: 600 }, job: "look" },
+  },
   "Home.One feature.Story": { pad: 24, gap: 16, round: 24, job: "top" },
   "Home.One feature.Story.Head.Its sign": { words: { size: 24, line: 32 } },
   "Home.One feature.Story.Its story": soft,
