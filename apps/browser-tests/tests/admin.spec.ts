@@ -1,12 +1,35 @@
 import type { Page } from "playwright/test";
 import { addressOf, describePage, expect, test } from "../fixtures.js";
-import { staysPut } from "../steps.js";
+import { main, menu, staysPut } from "../steps.js";
 
 describePage("/admin", "who may enter", () => {
   test("nobody without a right", async ({ open }) => {
     const page = await open("user", "/admin");
     await expect(page.getByRole("heading", { name: "Access Denied" })).toBeVisible();
     await page.getByRole("link", { name: "Go Home" }).click();
+    await expect(page).toHaveURL(addressOf("/"));
+  });
+});
+
+describePage("/admin", "its home", () => {
+  test("has a card for each service, which leads to its page", async ({ open }) => {
+    const page = await open("admin", "/admin");
+    await expect(page.getByRole("heading", { name: "Admin Dashboard" })).toBeVisible();
+    const cards = main(page).getByRole("link", { name: "Manage entries" });
+    for (const name of ["Chats", "Documents", "Messages", "Push Subscriptions", "Users"]) {
+      await expect(cards.filter({ hasText: name })).toHaveCount(1);
+    }
+    await cards.filter({ hasText: "Users" }).click();
+    await expect(page).toHaveURL(addressOf("/admin/userService"));
+  });
+
+  test("has the services in its menu, and a way back to the app", async ({ open }) => {
+    const page = await open("admin", "/admin");
+    await menu(page, "Documents");
+    await expect(page).toHaveURL(addressOf("/admin/documentService"));
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "Admin Dashboard" })).toBeVisible();
+    await menu(page, "Back to App");
     await expect(page).toHaveURL(addressOf("/"));
   });
 });

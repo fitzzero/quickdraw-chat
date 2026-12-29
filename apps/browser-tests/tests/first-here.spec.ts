@@ -30,6 +30,7 @@ const PAGES = [
   ["/auth/login", "Welcome"],
   ["/profile", "Profile"],
   ["/account", "Account Settings"],
+  ["/admin", "Admin Dashboard"],
   // ── quickdraw-game:start ──
   ["/scores", "High Scores"],
   // ── quickdraw-game:end ──
@@ -93,7 +94,31 @@ test("whoever has chosen no look has the usual one from the first picture on, by
   }
 });
 
-for (const path of ["/chats", CHAT, "/profile"]) {
+test("a browser that paints before it knows the look lets nothing glide to it", async ({
+  context,
+}) => {
+  const page = await context.newPage();
+  await keeps(page, { look: "day" });
+  await watchLoads(page);
+  // A slow line can end anywhere, also right before the lines that say which look is on
+  await page.route(addressOf("/"), async (route) => {
+    const response = await route.fetch();
+    const paints = `<script>
+      for (const one of document.querySelectorAll("#page button")) getComputedStyle(one).color;
+    </script>`;
+    const html = await response.text();
+    const body = html.replace(/(?=<script>\s*function hereNow)/u, paints);
+    expect(body).not.toBe(html);
+    await route.fulfill({ response, body });
+  });
+  const { letGo } = await holdScripts(page);
+  await openSilent(page, "/");
+  await expect(page.getByRole("button", { name: LOOKS.day.name, pressed: true })).toBeVisible();
+  await letGo();
+  expect(await seenOn(page)).toEqual({ glides: [], hasLogo: true, hasLost: false });
+});
+
+for (const path of ["/chats", CHAT, "/profile", "/admin"]) {
   test(`${path} says that the server takes long, and nothing moves for that`, async ({
     context,
   }) => {

@@ -12,6 +12,7 @@ paths:
   - "apps/browser-tests/tests/both-apps.spec.ts"
   - "apps/browser-tests/tests/board.spec.ts"
   - "apps/browser-tests/tests/pages.spec.ts"
+  - "apps/browser-tests/tests/admin-here.spec.ts"
   - "apps/browser-tests/tests/looks.spec.ts"
   - "apps/browser-tests/tests/files-here.spec.ts"
   - "apps/browser-tests/tests/first-here.spec.ts"
@@ -83,9 +84,9 @@ the time when it was an experiment.
   gets this one. `apps/web/next.config.mjs` sends our HTML before Next.js looks for a page of its
   own, unless the cookie is there. It has to be a cookie, because the server decides before it
   sends anything. Whoever sends a link around sends it for both apps.
-- **A page that only one app has is there for everybody.** The game, the admin's pages, `/discord`
-  and `/auth/callback` are the standard app's, and the boards and the lab are ours. An address that
-  no page has is our "Not Found", with status 404. A rewrite answers 200 with each file that it sends,
+- **A page that only one app has is there for everybody.** The game, the page of each of the
+  admin's services (`/admin/<service>`), `/discord` and `/auth/callback` are the standard app's, and
+  the boards and the lab are ours. An address that no page has is our "Not Found", with status 404. A rewrite answers 200 with each file that it sends,
   so a route of Next's sends this one (`apps/web/src/app/%5Fui/nowhere`). And a page of ours that waits
   for the web server takes a 404 for an answer, too.
 - **The switch stands in the bar of both apps** (`toStandard` in `src/app.ts`, and
@@ -169,7 +170,7 @@ the time when it was an experiment.
   come from `components/landing/` (`home-words.ts`).
 - **What quickdraw-ui can't do yet** is marked with `quickdraw-ui, to go with a later version`,
   beside the smallest thing that does it here. A new pin takes both away. Right now: cards are cut
-  into rows (`inRows` in `home-screen.ts`), as many as have room (`across`).
+  into rows (`rows.ts`), as many as have room (`across`).
   <!-- ── quickdraw-game:start ── -->
 - **A query that somebody watches** is `watchQuery` (`watched.ts`): it asks again when its
   models have changed, and after a lost connection.
@@ -184,6 +185,13 @@ the time when it was an experiment.
   (`SIGNED_OUT`), and changes them when a session begins or ends.
 - **`me` is known before `who`** (`frame.ts`): whose session it is, before what they're called. A page
   asks for its data with `me`, so it waits for no name, and it's there when that never comes.
+- **At `/admin` and below, the menu has the services in the place of the pages** (`Admin menu` beside `Menu` in
+  `frame-drawing.ts`), with "Back to App" at its lower end. All else of the frame stays. Whoever has nothing to
+  look after, or isn't signed in, keeps the menu of the pages (`hasServices` in `frame-screen.ts`).
+- **What somebody may look after** is `watchServices` (`admin.ts`): it asks `adminMeta` of each service that they have
+  a right to, once, and again when that right comes back. The admin's page asks for it on the first visit and hands
+  it to the frame (`services`), and from then on it stays live. With only one service, the page goes on to that by a
+  real load that takes its own place in the history (`goInstead`), because the standard app has the tables.
 - **When the server takes long to wake up, the page itself says so** (`isSlow`), as the sidebar does,
   which nobody sees on a phone. The words come below the gray places, so nothing moves for them.
 - **On paper, nothing stands beside the page** (`pages.css`): neither the menu nor a chat's members.

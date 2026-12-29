@@ -38,24 +38,24 @@ describe("ExperimentalSwitch", () => {
     chooseStandard(false);
   });
 
-  it.each(["/", "/chats", "/chats/abc"])("loads %s again, which both apps have", (pathname) => {
-    show(pathname);
-    press();
-    expect(isStandardChosen()).toBe(false);
-    expect(reload).toHaveBeenCalledOnce();
-    expect(assign).not.toHaveBeenCalled();
-  });
-
-  it.each(["/admin", "/admin/userService"])(
-    "goes home from %s, which only this app has",
+  it.each(["/", "/chats", "/chats/abc", "/admin"])(
+    "loads %s again, which both apps have",
     (pathname) => {
       show(pathname);
       press();
       expect(isStandardChosen()).toBe(false);
-      expect(assign).toHaveBeenCalledExactlyOnceWith("/");
-      expect(reload).not.toHaveBeenCalled();
+      expect(reload).toHaveBeenCalledOnce();
+      expect(assign).not.toHaveBeenCalled();
     },
   );
+
+  it("goes home from a page that only this app has", () => {
+    show("/admin/userService");
+    press();
+    expect(isStandardChosen()).toBe(false);
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/");
+    expect(reload).not.toHaveBeenCalled();
+  });
 
   it("loads a page again that the browser has kept, once somebody has chosen the other app", () => {
     show("/chats");
@@ -67,7 +67,7 @@ describe("ExperimentalSwitch", () => {
   });
 
   it("keeps a page that only this app has", () => {
-    show("/admin");
+    show("/admin/userService");
     chooseStandard(false);
     comeBack();
     expect(reload).not.toHaveBeenCalled();
