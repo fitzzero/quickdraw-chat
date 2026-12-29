@@ -8,7 +8,6 @@ import { useTranslations } from "next-intl";
 import { ChatWindow, ChatSidebar } from "../../../components/chat";
 import { usePageTitle, useRightSidebar } from "../../../providers";
 import { qd } from "../../../lib/quickdraw";
-import { reloadPage } from "../../../lib/reload";
 import { FeedbackPanel, LoadFailed, NotFound } from "../../../components/feedback";
 
 export default function ChatPage(): React.ReactElement {
@@ -18,7 +17,8 @@ export default function ChatPage(): React.ReactElement {
 
   // The chat, live: renamed by anyone, it updates; deleted, it is removed. One
   // on screen stays there when a later read fails (after a reconnect, say)
-  const { data: chat, error, isRemoved } = qd.chatService.useEntity(chatId);
+  const row = qd.chatService.useEntity(chatId);
+  const { data: chat, error, isRemoved } = row;
   const isMissing = isRemoved || (error !== null && chat === undefined);
 
   // Set page title from chat data
@@ -51,7 +51,7 @@ export default function ChatPage(): React.ReactElement {
     return <NotFound message={t("notFound")} backHref="/chats" backLabel={t("backToChats")} />;
   }
   if (isMissing) {
-    return <LoadFailed title={t("loadFailed")} error={error} onRetry={reloadPage} />;
+    return <LoadFailed title={t("loadFailed")} error={error} onRetry={() => row.refresh()} />;
   }
 
   // Loading state handled by ChatWindow

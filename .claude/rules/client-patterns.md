@@ -133,13 +133,13 @@ how the web app uses it.
   are right in the first frame; `useIsMobile()` decides behavior only, since
   the server's HTML always holds its answer for a desk.
 - **Errors** shown to people: `useErrorText()` maps a `QuickdrawError`'s
-  code to a translated message. A list that failed to load shows
+  code to a translated message. A list or a row that failed to load shows
   `LoadFailed` (`components/feedback/`) in its place, with the read's
-  `refresh` or `refetch` behind its "Try again". Ask for the `error` before
-  saying that there is nothing: a failed `useCollection` hands back an empty
-  list with `isLoading` false. A row that failed to load (`useEntity`) has no
-  way to ask again: its "Try again" reloads the page (`reloadPage` in `lib/reload.ts`), and a row on the screen
-  stays there whatever a later read says (`app/chats/[chatId]/page.tsx`).
+  `refresh` or `refetch` behind its "Try again". So the page isn't loaded
+  anew, and what somebody has typed elsewhere on it stays. Ask for the
+  `error` before saying that there is nothing: a failed `useCollection` hands
+  back an empty list with `isLoading` false. A row on the screen stays there
+  whatever a later read says (`app/chats/[chatId]/page.tsx`).
 
 <!-- ── quickdraw-game:start ── -->
 

@@ -150,6 +150,25 @@ describePage("/admin/[serviceName]", "a table of rows", () => {
     await expect(title).toHaveValue("Lobby");
   });
 
+  test("rights that didn't load come with Try again, and what I typed stays", async ({
+    api,
+    open,
+  }) => {
+    const page = await open("admin", "/admin/userService");
+    const row = page.getByRole("row", { name: "user@demo.local" });
+    await expect(row).toBeVisible();
+    const mend = api.failRows();
+    await row.click();
+    await expect(page.getByText("Couldn't load this user's rights")).toBeVisible();
+    await page.getByRole("button", { name: "Edit" }).click();
+    const name = page.getByRole("textbox", { name: "Name" });
+    await name.fill("Robin");
+    mend();
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("switch", { name: "Chats" })).toBeVisible();
+    await expect(name).toHaveValue("Robin");
+  });
+
   test("a service that doesn't exist says so", async ({ open }) => {
     const page = await open("admin", "/admin/nothingService");
     await expect(page.getByText("Service not found")).toBeVisible();
