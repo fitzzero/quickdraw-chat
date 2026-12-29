@@ -5,7 +5,7 @@
  * What they say to it is in `told.ts`.
  */
 
-import { entries, short, type Tree, writeText } from "@fitzzero/quickdraw-ui/bones";
+import { entries, type Tree, writeText } from "@fitzzero/quickdraw-ui/bones";
 import {
   type ActiveNote,
   type BoardRow,
@@ -19,10 +19,12 @@ import {
 } from "@fitzzero/quickdraw-ui/board";
 import { isThere } from "./pins.js";
 import { rowsOn } from "./rows.js";
+import { addressIn, type Named, namesOf } from "./told.js";
 import { quoted, unmarked, whose } from "./whose.js";
 
 /** What an agent is told from. */
 export interface Scene {
+  readonly named: Named;
   readonly room: Room;
   /** The others who are there, and what their hands do. */
   readonly others: readonly (Hand & { readonly by: Who })[];
@@ -44,7 +46,7 @@ const part = (heading: string, lines: readonly string[]): string[] =>
 
 /** Where a remark is. */
 const at = (tree: Tree, on: string | undefined): string =>
-  on === undefined ? "" : ` at ${short(tree, on)}`;
+  on === undefined ? "" : ` at ${addressIn(tree, on)}`;
 
 /** The remarks that a stroke brings, changes or takes away. One that it only moves says nothing new. */
 export function wordsIn({ stroke, besideBack }: Kept): readonly Note[] {
@@ -78,7 +80,7 @@ export const drawnIn = ({ did, says }: Kept): readonly string[] =>
 /** What somebody has done in one go, in a line. */
 function told(kept: Kept, scene: Scene): string {
   const all = [...mostOf(drawnIn(kept)), ...remarksIn(kept, scene)];
-  return `${whose(kept.stroke.by.name)}: ${all.join("; ")}`;
+  return scene.named(kept.stroke.by, `: ${all.join("; ")}`);
 }
 
 /** What the others have done since the agent was told last. */
@@ -89,12 +91,18 @@ function newsIn(scene: Scene): string[] {
 }
 
 /** Who else is there, and what they have selected. */
-function hereIn({ room, others }: Scene): string[] {
-  const names = new Set(others.map(({ by }) => by.name));
+function hereIn({ room: { tree }, others, named }: Scene): string[] {
+  const names = namesOf(
+    named,
+    others.map(({ by }) => by),
+  );
   return [
-    names.size === 0 ? "Nobody else is here." : `Here: ${[...names].map(whose).join(", ")}`,
+    names === "" ? "Nobody else is here." : `Here: ${names}`,
+    // A hand can still be at a box that has just gone, or at one that nobody has
     ...others.flatMap(({ by, box }) =>
-      box === undefined ? [] : [`${whose(by.name)} has selected ${short(room.tree, box)}`],
+      box === undefined || !isThere(tree, box)
+        ? []
+        : [named(by, ` has selected ${addressIn(tree, box)}`)],
     ),
   ];
 }
@@ -121,15 +129,15 @@ function textOf(tree: Tree, pages: ReadonlySet<string>): string {
   // First a line for each box, then one for each arrow
   const lines = writeText(tree)
     .split("\n")
-    .filter((line) => line !== "");
+    .filter((line) => line !== "")
+    .map(unmarked);
   const boxes = spots.flatMap(({ path, box }, k) => {
     if (!isHere(path)) return [];
     return box.kind === "screen" ? ["", lines[k]] : [lines[k]];
   });
   const arrows = lines
     .slice(spots.length)
-    .filter((_, k) => [tree.arrows[k]?.from, tree.arrows[k]?.to].some((end = "") => isHere(end)))
-    .map(unmarked);
+    .filter((_, k) => [tree.arrows[k]?.from, tree.arrows[k]?.to].some((end = "") => isHere(end)));
   return [...boxes, ...(arrows.length > 0 ? ["", ...arrows] : [])].join("\n").trim();
 }
 
@@ -146,7 +154,8 @@ export function lookAt(
   }
   const text = textOf(tree, new Set(page === undefined ? names : [page]));
   const rows = rowsOn(scene.room);
-  const lines = page !== undefined || rows.length === 0 ? [] : sayRows(rows).split("\n");
+  const lines =
+    page !== undefined || rows.length === 0 ? [] : sayRows(rows).split("\n").map(unmarked);
   // Nobody knows any more what has happened since, such as after a deploy. But all of it stands below
   const news = scene.isMissed && page === undefined ? [] : newsIn(scene);
   return [
@@ -186,9 +195,9 @@ interface Came {
 export function answerOf(scene: Scene, { did, wrong, left, misfits }: Came): string {
   return [
     ...(did.length === 0 ? ["Nothing was done."] : part("Done:", did)),
-    ...part("Not done:", wrong),
-    ...left,
-    ...part("Doesn't fit:", misfits),
+    ...part("Not done:", wrong.map(unmarked)),
+    ...left.map(unmarked),
+    ...part("Doesn't fit:", misfits.map(unmarked)),
     ...part("Since you looked last:", newsIn(scene)),
   ].join("\n");
 }
@@ -245,8 +254,12 @@ export function turnOf(scene: Scene, before: Tree, boxes: readonly string[]): st
 }
 
 /** These are still at it, so there's more to come. */
-export const stillAt = (names: readonly string[]): string =>
-  `Still drawing: ${[...new Set(names)].map(whose).join(", ")}. Wait again to hear all of it.`;
+export const stillAt = (named: Named, people: readonly Who[]): string =>
+  `Still drawing: ${namesOf(named, people)}. Wait again to hear all of it.`;
+
+/** The others see that an agent means this box. */
+export const pointsAt = (scene: Scene, box: string): string =>
+  sayTo(scene, `Everybody sees you at ${addressIn(scene.room.tree, box)}.`);
 
 /** Nobody has done anything while the agent waited, for so many times by now. */
 export function quietOf(scene: Scene, times: number, enough: number): string {

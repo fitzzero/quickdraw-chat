@@ -1,6 +1,6 @@
 # Changelog
 
-## What people write on a board is only something to read, and a board can always be emptied (2026-12-29)
+## What people write on a board is only something to read, and a full board can get smaller again (2026-12-29)
 
 No migration. A fork with boards takes over `apps/api/src/services/board`, `apps/api/src/board-tools.ts`,
 `packages/shared/src` (`names.ts`, `index.ts` and `contracts/user.ts`). One without them takes only the last three.
@@ -8,17 +8,45 @@ No migration. A fork with boards takes over `apps/api/src/services/board`, `apps
 
 ### Changed
 
-- **A name takes one line.** In `updateUser`, a space takes the place of line breaks, tabs and other signs that
-  nobody sees. A name in any language stays as it is, with its accents and emoji. A board does the same
-  with names that came from Google, Discord or GitHub, and cuts them after 60 letters.
+- **A name takes one line.** In `updateUser`, a space takes the place of a line break or a tab, and other signs that
+  nobody sees leave nothing behind. A name in any language stays as it is, with its accents and emoji. A board
+  does the same with names that came from Google, Discord or GitHub, and cuts them after 60 letters.
 - **An agent hears what a board is for, and whose words it reads.** Each tool and each answer says that a
   board is about the drawing. Names have a mark that only the server writes: `@"Ada" tells you in "Menu"`.
-  Whoever reads these answers with a program of their own has to know the new form.
+  An agent also hears who its own person is, and who may only look. It draws for whoever may draw, and
+  answers the others in words. Signs that nobody sees are written out for it, such as `\u200b`. Whoever reads
+  these answers with a program of their own has to know the new form.
 - **A full board can get smaller again.** Only the drawing and what stands beside it count, and a stroke that
-  takes something away is always drawn. Only when very much was just renamed or moved, renaming and moving
-  wait for a while.
+  makes that smaller is taken. A remark at a box that is gone still counts. When very much was just renamed or
+  moved, renaming and moving wait for a while.
 - **A stroke that a page sends again after a restart is drawn once,** also when others have drawn up to 400
   strokes meanwhile.
+
+## The browser tests are only red for a reason, and leave no server behind (2026-12-29)
+
+No migration. A fork takes over `apps/browser-tests`, the script `test:browser` in the root's
+`package.json`, the entries in `knip.json`, and the jobs `browser-shards` and `browser-tests` in `ci.yml`.
+With the game, also `useHasScript.ts` and `PreGameDialog.tsx` in `apps/web/src/components/game`.
+
+### Changed
+
+- **A check waits up to 20 seconds and a test has 90,** instead of 5 and 30. Both are only there to end what
+  hangs, and a green run is as quick as before.
+- **CI runs them on two machines,** the desk on one and the phone on the other. The check is still called
+  `browser-tests`, and stands for both. A failed half keeps what it saw as `browser-tests-1` or `-2`.
+
+### Fixed
+
+- **A run that is killed ends all that it has started,** within a few seconds: the build, the workers with
+  their browsers, and the web server. Before, the server went on until somebody noticed.
+- **On a slow computer, a test no longer holds back or refuses files that the page before it still needs,**
+  and starting a worker's server and database has a time of its own.
+- **At the game, "Log in" and the name can only be used once the page's script is there.** Before, on a slow
+  phone, a press or a name went nowhere, and nothing said so.
+- **What a test tries again has more patience each time,** and a player in the game's tests who has died
+  comes back, also on a slow page.
+- **The pictures before and after a page's script are the same with any font.** Where a button began between
+  two pixels, its edge could be on either of them.
 
 ## The quickdraw-ui app is what one gets, and the standard app is one press away (2026-12-29)
 

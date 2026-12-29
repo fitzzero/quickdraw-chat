@@ -13,8 +13,8 @@
  *   counts, and the strokes that only this server has are done again on it. A
  *   board also looks at its row whenever a page comes, since the page may come
  *   from the other server.
- * - **A board can always be emptied.** Only the drawing and what stands beside it count
- *   when it's full, and then a stroke that makes it smaller is still taken.
+ * - **A full board can get smaller again.** Only the drawing and what stands beside it
+ *   count, and a stroke that makes that smaller is still taken.
  */
 
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
@@ -72,6 +72,8 @@ interface Answer {
  * `Start` has the ids of the last 48.
  */
 const KNOWN = 400;
+/** On a board with so many letters, a stroke that moves something is tried first. */
+const LARGE = 100_000;
 const FULL = "This board is full. Take something away first, or begin a new one.";
 const MOVED =
   "So much has just been moved or renamed on this board that it can't be done again yet. You can still draw, and take things away.";
@@ -122,6 +124,8 @@ export class OpenBoard {
   private room: Room;
   /** By the name that a page gives itself: its strokes, its hand and its undo go by it. */
   private readonly pages = new Map<string, Page & { readonly hand: Hand }>();
+  /** The people who may draw here, as far as the server knows right now. */
+  private drawers = new Set<string>();
   /** The last stroke that the row has. */
   private kept: number;
   /** The board as it was written down last, for the row or for a page that came. */
@@ -167,6 +171,7 @@ export class OpenBoard {
       },
       goes: (name: string) => this.goes(name),
       take: (sent: Sent, who: Who) => this.take(sent, who),
+      mayDraw: (userId: string) => this.drawers.has(userId),
       talk: () => this.talk,
     };
     this.agents = new Agents(board, this.listeners, times.visit);
@@ -193,6 +198,7 @@ export class OpenBoard {
     }
     // One page for each connection, so nobody can fill the board with hands
     if (there?.socketId !== page.socketId) this.forget(this.pageOf(page.socketId));
+    this.levels(page.who.id, page.canDraw);
     this.show(name, page, { does: "looks" });
   }
 
@@ -223,11 +229,23 @@ export class OpenBoard {
 
   /** Somebody's level on the board has changed. Whoever may not draw any more holds nothing. */
   public allow(userId: string, canDraw: boolean): void {
+    this.levels(userId, canDraw);
     for (const [name, page] of this.pages) {
       if (page.who.id !== userId) continue;
       this.pages.set(name, { ...page, canDraw });
       if (!canDraw) this.room.leave(name);
     }
+  }
+
+  private levels(userId: string, canDraw: boolean): void {
+    if (canDraw) this.drawers.add(userId);
+    else this.drawers.delete(userId);
+  }
+
+  /** Who may draw here, as the board's row says. Others can too, such as an administrator who is here. */
+  public knows(drawers: readonly string[]): void {
+    const here = [...this.pages.values()].filter(({ who, canDraw }) => canDraw && !who.isAgent);
+    this.drawers = new Set([...drawers, ...here.map(({ who }) => who.id)]);
   }
 
   /** What a page's hand does. Whoever may only look is seen where they point, and holds nothing. */
@@ -254,8 +272,8 @@ export class OpenBoard {
   }
 
   private take(sent: Sent, who: Who): Answer {
-    if (this.isFull(sent, who)) return { wrong: [FULL] };
     const moves = sent.changes.some((one) => one.do === "rename" || one.do === "move");
+    if (this.isFull(sent, who, moves)) return { wrong: [FULL] };
     if (moves && movedIn(this.room) > MOST_MOVED) return { wrong: [MOVED] };
     const before = this.room.n;
     const { stroke, isTaken, wrong } = this.room.take(sent, who, Date.now());
@@ -278,18 +296,23 @@ export class OpenBoard {
   /**
    * Whether there's no room for a stroke. One that makes a full board smaller always has it, and so
    * has one that comes a second time. What a stroke makes of the board is known once it's drawn, so
-   * that's tried first, on another one. That takes a while, but only on a board that is nearly full.
+   * that's tried first, on another one. That takes a while, but only on a board that is nearly full,
+   * or on a large one when something gets another address: many remarks and arrows can have that in them.
    */
-  private isFull(sent: Sent, who: Who): boolean {
+  private isFull(sent: Sent, who: Who, moves: boolean): boolean {
     const adds = JSON.stringify(sent).length;
-    if (this.letters + adds <= MOST_LETTERS) return false;
+    const isLarge = moves && this.letters > LARGE;
+    if (!isLarge && this.letters + adds <= MOST_LETTERS) return false;
     this.letters = lettersIn(this.room);
-    if (this.letters + adds <= MOST_LETTERS || this.drawn.includes(sent.id)) return false;
+    if (!isLarge && this.letters + adds <= MOST_LETTERS) return false;
+    if (this.drawn.includes(sent.id)) return false;
     const tried = new Room(this.room.start());
     const { stroke } = tried.take(sent, who, Date.now());
     if (stroke === undefined) return false;
     const then = lettersIn(tried);
-    return then > MOST_LETTERS && then > this.letters;
+    if (then > MOST_LETTERS && then > this.letters) return true;
+    this.letters = then;
+    return false;
   }
 
   /** Stores the board after a moment of rest, but doesn't wait for one forever. */

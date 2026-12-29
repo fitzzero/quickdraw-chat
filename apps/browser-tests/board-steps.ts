@@ -2,6 +2,7 @@
 
 import type { Locator, Page } from "playwright/test";
 import { expect } from "./fixtures.js";
+import { again } from "./steps.js";
 
 /** One of the bars of a board: its tools, what is about the whole board, or about the selected box. */
 const barOf = (page: Page, name: "Tools" | "Board" | "Selected"): Locator =>
@@ -90,12 +91,12 @@ export async function tryTheMiddle(page: Page): Promise<void> {
 
 /** Waits until this lies in the middle of the board: a press there selects it. */
 export async function hasInTheMiddle(page: Page, name: string): Promise<void> {
-  await expect(async () => {
+  await again(async (patience) => {
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Whole board" }).click({ timeout: 500 });
+    await page.getByRole("button", { name: "Whole board" }).click({ timeout: patience });
     await pressTheMiddle(page);
-    await expect(selected(page, name)).toBeVisible({ timeout: 500 });
-  }).toPass();
+    await expect(selected(page, name)).toBeVisible({ timeout: patience });
+  });
   await page.keyboard.press("Escape");
 }
 
@@ -128,8 +129,10 @@ export async function pressInBar(
   const place = bar === "Board" ? barOf(page, bar) : barOf(page, bar).or(editorOf(page));
   const button = place.getByRole("button", { name, exact: true });
   const more = place.getByRole("button", { name: bar === "Board" ? "Menu" : "More" });
-  await expect(async () => {
-    if (!(await button.isVisible())) await more.click({ timeout: 500 });
-    await button.click({ timeout: 500 });
-  }).toPass();
+  await again(async (patience) => {
+    if (!(await button.isVisible())) await more.click({ timeout: patience });
+    await expect(button).toBeVisible({ timeout: patience });
+  });
+  // Only once: after a press that took long, the button may be gone
+  await button.click();
 }

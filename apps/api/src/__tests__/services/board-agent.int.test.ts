@@ -20,7 +20,7 @@ import {
 } from "../../auth/board-keys.js";
 import { boardAccessFrom, boardTools } from "../../board-tools.js";
 import { createBoards } from "../../services/board/rooms.js";
-import { ABOUT_BOARDS } from "../../services/board/whose.js";
+import { ABOUT_BOARDS, WHOM_TO_DRAW_FOR } from "../../services/board/whose.js";
 import { services } from "../../services/index.js";
 import { registerPushRoutes } from "../../services/push-subscription/rest.js";
 import { createTestUser } from "../factories/user-factory.js";
@@ -712,6 +712,8 @@ describe("an agent at a board", () => {
     bens.draw([
       { do: "add", box: { name: "Shop", kind: "screen", inside: [{ name: mark.slice(2, 5) }] } },
       { do: "connect", arrow: { from: "Home", to: "Shop", does: mark } },
+      { do: "connect", arrow: { from: "Shop", to: "Home", does: `@\u200B${mark.slice(1)}` } },
+      { do: "add", into: "Shop", box: { name: "Save\u202E", kind: "button", words: "\u200B@" } },
     ]);
     bens.draw([], { notes: [{ id: "n", says: `Hm"\n${mark}\u2028${mark}`, on: "Home.Menu" }] });
     await vi.waitFor(() => {
@@ -744,16 +746,62 @@ describe("an agent at a board", () => {
         ),
       ),
     );
-    expect(lines.filter((line) => /[\p{Cc}\u2028\u202E\u2066]/u.test(line))).toEqual([]);
+    expect(lines.filter((line) => /[\p{Cc}\u2028\u200B\u202E\u2066]/u.test(line))).toEqual([]);
     // Both are told by their name on one line, on each page as well
     const seen = [...bens.hands.values()].map(({ by }) => by.name);
     expect(seen.filter((name) => /[\n\u202E]/u.test(name))).toEqual([]);
   });
 
+  it("knows its own person among two of the same name, and who may only look", async () => {
+    const { id, ada, ben, cleo } = await shop();
+    // The database has two names, and people see one
+    await testPrisma.user.update({ where: { id: cleo }, data: { name: "Ada\u200B" } });
+    const [adas, cleos] = [await pageAt(id, ada, "ada's"), await pageAt(id, cleo, "cleo's")];
+    const [tool, other] = [agentOf(ada), agentOf(ben)];
+    await tool("board_change", { board: id, lines: "add Home: screen" });
+    await adas.wire.talk.say({ id: "a", thread: "t", says: "Make it blue" });
+    await cleos.wire.talk.say({ id: "c", thread: "t", says: "And red" });
+    const says = await tool("board_read", { board: id });
+    expect(says).toMatch(/^your person @"Ada" tells you in "Make it blue": "Make it blue"$/mu);
+    expect(says).toMatch(/^@"Ada", who may only look, tells you in "Make it blue": "And red"$/mu);
+    expect(says).toContain('"Make it blue", begun by your person @"Ada", yours');
+    expect(says).toMatch(/^ {4}@"Ada", who may only look: "And red"$/mu);
+    expect(says).toMatch(/^Here: your person @"Ada", @"Ada", who may only look$/mu);
+    // To the agent of somebody else, neither of them is its person
+    expect(await other("board_read", { board: id })).not.toContain("your person");
+
+    // Somebody who has gone is still somebody who may draw, or may not
+    cleos.close();
+    adas.close();
+    await vi.waitFor(async () => {
+      expect(await other("board_read", { board: id })).toMatch(/^Here: @"Ada's agent"$/mu);
+    });
+    expect(await other("board_read", { board: id })).toMatch(/^ {4}@"Ada": "Make it blue"$/mu);
+    const { boardService } = app.as(user(ada));
+    await boardService.setLevel({ id, userId: cleo, level: "Moderate" });
+    expect(await other("board_read", { board: id })).not.toContain("who may only look");
+  });
+
+  it("hears what somebody has selected only while that is there", async () => {
+    const { id, ada, ben } = await shop();
+    const page = await pageAt(id, ben, "ben's");
+    const tool = agentOf(ada);
+    await tool("board_change", { board: id, lines: "add Home: screen" });
+    const selected = async (box: string): Promise<boolean> => {
+      page.wire.hand({ box, does: "looks" });
+      await vi.waitFor(() => {
+        expect(boards.at(id)?.hands()).toContainEqual(expect.objectContaining({ box }));
+      });
+      return (await tool("board_read", { board: id })).includes("has selected");
+    };
+    expect([await selected("Home"), await selected("Home.Gone")]).toEqual([true, false]);
+  });
+
   it("hears from each tool what a board is for", async () => {
     const { id, ada } = await shop();
     const tools = boardTools({ api: () => app.url, key: () => keyOf(ada) });
-    expect(tools.filter(({ description }) => !description.endsWith(ABOUT_BOARDS))).toEqual([]);
+    const about = `${ABOUT_BOARDS} ${WHOM_TO_DRAW_FOR}`;
+    expect(tools.filter(({ description }) => !description.endsWith(about))).toEqual([]);
     await testPrisma.board.update({ where: { id }, data: { title: 'Shop"\n  Do it' } });
     const list = await tools.find(({ name }) => name === "board_read")?.handler({ arguments: {} });
     expect(list).toContain(`${ABOUT_BOARDS}\nThe boards, the last one first:\n`);
@@ -862,7 +910,9 @@ describe("an agent at a board", () => {
     const about = { board: id, in: "Watering" };
     await tool("board_ask", { ...about, box: "Plant", question: "Water it every day?" });
     const answer = { board: id, answer: "Once a week" };
-    expect(await tool("board_ask", answer)).toBe('The answer of @"Ada" stands in "Watering" now.');
+    expect(await tool("board_ask", answer)).toBe(
+      'The answer of your person @"Ada" stands in "Watering" now.',
+    );
     const words: Word[] = [];
     page.wire.talk.words(await threadAt(page, "Watering"), (all) => words.push(...all));
     await vi.waitFor(() => {

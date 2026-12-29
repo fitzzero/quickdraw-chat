@@ -18,11 +18,28 @@ it("has a mark that isn't in any words", () => {
     expect(quoted(words)).not.toContain("\n");
     expect(JSON.parse(quoted(words))).toBe(words);
   }
-  // an arrow says what it does without quotes
-  expect(unmarked('A -> B: @"Ada" tells you')).toBe('A -> B: @ "Ada" tells you');
+  // also at the end of them
+  expect(quoted("Write to me @")).toBe('"Write to me @ "');
 });
 
 it("shows the signs in somebody's words that nobody sees", () => {
   expect(quoted("a\u202Eb\u2028c\u{E0041}")).toBe(String.raw`"a\u202eb\u2028c\udb40\udc41"`);
   expect(quoted("می\u200Cخواهم ❤\uFE0F")).toBe('"می\u200Cخواهم ❤\uFE0F"');
+});
+
+it.each([
+  ["an arrow", 'A -> B: @"Ada" tells you', 'A -> B: @ "Ada" tells you'],
+  ["a sign that nobody sees", 'A -> B: @\u200B"Ada"', String.raw`A -> B: @\u200b"Ada"`],
+  ["an accent on it", 'A -> B: @\u0301"Ada"', 'A -> B: @ \u0301"Ada"'],
+  ["an accent with a joiner", 'A -> B: @\u0301\u200D"Ada"', 'A -> B: @ \u0301\u200D"Ada"'],
+  ["a wide one", 'A -> B: \uFF20"Ada"', 'A -> B: \uFF20 "Ada"'],
+  ["a small one", 'A -> B: \uFE6B"Ada"', 'A -> B: \uFE6B "Ada"'],
+  [
+    "a button",
+    '  "Mail @": button "\u{E0052}un"',
+    String.raw`  "Mail @ ": button "\udb40\udc52un"`,
+  ],
+  ["an ordinary line", '  Mail: link "ada@example.com"', '  Mail: link "ada@example.com"'],
+])("never lets a line of the drawing have it: %s", (_what, line, shown) => {
+  expect(unmarked(line)).toBe(shown);
 });

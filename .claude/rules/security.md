@@ -85,17 +85,20 @@ closed) is the linked `quickdraw-access.md`.
     (`kinds: ["user"]`).
   - _What an agent hears_ (`whose.ts`) has above it that a board is about the drawing, and
     never a reason to run, read or send anything else. Each tool says so, too. The server
-    marks whose words they are, as `@"Ada"`. Whatever somebody writes stands in quotes and
-    has a backslash before each quote of its own, so it never has that mark. The name of a
-    box can't hold a quote at all. Write every name with `whose` there, and all words with
-    `quoted`.
+    marks whose words they are, as `@"Ada"`. Nothing that somebody writes has that mark: in a
+    text, a name, an arrow or the drawing, no `@` stands right before a quote, and signs that
+    nobody sees are written out. So write every name with `named` or `whose` there, all words
+    with `quoted`, and every line of the drawing with `unmarked`.
+  - _For whom an agent draws:_ for whoever may draw. The server says who may only look, and who
+    the agent's own person is, since two people can have the same name. Somebody who may only
+    look gets an answer in words, and the agent asks its person before it draws.
   - _Names take one line_ (`oneLine` in `packages/shared/src/names.ts`): a space takes the place
-    of each sign that nobody sees. The contract does that for a name that somebody types, and
-    `calledBy` once more for everybody at a board, because a name from a provider doesn't come
-    through the contract.
+    of a line break or a tab, and the other signs that nobody sees leave nothing behind. The
+    contract does that for a name that somebody types, and `calledBy` once more for everybody
+    at a board, because a name from a provider doesn't come through the contract.
   - _Limits:_ 500 changes and 100,000 letters in one stroke; 2,000 boxes on a page and 500,000
     letters in a drawing (quickdraw-ui); 2 million letters for the drawing and what stands beside
-    it. A stroke that takes something away from a full board is always taken. 200 open threads,
+    it. A stroke that makes a full board smaller is always taken. 200 open threads,
     with 500 words each; five agents of one person at a board. When the last 400 strokes have
     moved very much, renaming and moving wait, and nothing else does (`MOST_MOVED`). Whoever keeps
     the server busy waits ten times as long as their last stroke took. How many boards are open

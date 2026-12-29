@@ -3,6 +3,7 @@
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import type { BaseContext } from "@fitzzero/quickdraw-core/server";
 import { AGENT, boardContract } from "@project/shared";
+import { z } from "zod";
 import { isStillWelcome } from "../../auth/board-keys.js";
 import type { AppPrincipal } from "../../quickdraw.js";
 import type { Agents, Visitor } from "./agents.js";
@@ -31,11 +32,21 @@ export function boardAt(id: string): OpenBoard {
 /** The board that a page has entered. A page that hasn't, or not on this server, does so now. */
 export const pageBoard = (id: string): OpenBoard => boards().at(id) ?? notEntered();
 
+const listSchema = z.array(z.object({ userId: z.string(), level: z.string() }));
+/** Whoever may draw on a board that is shared with them, by its access list. */
+const drawersIn = (acl: unknown): string[] =>
+  (listSchema.safeParse(acl).data ?? []).flatMap(({ userId, level }) =>
+    level === "Moderate" || level === "Admin" ? [userId] : [],
+  );
+
 /** An agent comes to a board: who it is there, and what the board is called. */
 export async function comes(id: string, agent: string, { principal, access }: Call, db: Db) {
-  const [user, { title }, canDraw] = await Promise.all([
+  const [user, { title, ownerId, acl }, canDraw] = await Promise.all([
     db.user.findUnique({ where: { id: principal.userId }, select: { name: true } }),
-    db.board.findUniqueOrThrow({ where: { id }, select: { title: true } }),
+    db.board.findUniqueOrThrow({
+      where: { id },
+      select: { title: true, ownerId: true, acl: true },
+    }),
     access.can(boardContract, id, "Moderate"),
     boards().load(id),
   ]);
@@ -49,7 +60,9 @@ export async function comes(id: string, agent: string, { principal, access }: Ca
     ...{ person, canDraw },
     key: typeof key === "string" ? key : undefined,
   };
-  return { board: boardAt(id), title, visitor };
+  const board = boardAt(id);
+  board.knows([ownerId, ...(canDraw ? [principal.userId] : []), ...drawersIn(acl)]);
+  return { board, title, visitor };
 }
 
 /** After a wait, somebody may have taken an agent's key back, or changed its person's level. */

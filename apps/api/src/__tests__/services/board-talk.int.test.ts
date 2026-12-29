@@ -393,7 +393,7 @@ describe("whose matter a thread is", () => {
     await bens.sees("these letters", { with: { name: "Ada's agent" } });
     // the other one can read that, and who is on it
     expect(await pencil.reads()).toContain(
-      'Threads:\n  "these letters", begun by @"Ben", @"Ada\'s agent" is on it, 1 = Magic.Spells\n    @"Ben": "these letters"\n  "make this bigger", begun by @"Ben", yours, 1 = Hoard.Dragon\n    @"Ben": "make this bigger"\n',
+      'Threads:\n  "these letters", begun by your person @"Ben", @"Ada\'s agent" is on it, 1 = Magic.Spells\n    your person @"Ben": "these letters"\n  "make this bigger", begun by your person @"Ben", yours, 1 = Hoard.Dragon\n    your person @"Ben": "make this bigger"\n',
     );
   });
 
@@ -486,7 +486,7 @@ describe("whose matter a thread is", () => {
     expect(await wait.answer).not.toContain("make this bigger");
     await bens.says("t", "and red");
     expect(await pencil.reads()).toMatch(
-      /^@"Ben" tells you in "make this bigger", 1 = Hoard\.Dragon: "and red"\n {2}Said there before: @"Ben": "make this bigger"\nThe board/u,
+      /^your person @"Ben" tells you in "make this bigger", 1 = Hoard\.Dragon: "and red"\n {2}Said there before: your person @"Ben": "make this bigger"\nThe board/u,
     );
     await bens.sees("make this bigger", { with: { name: "Ben's agent" } });
   });
@@ -780,7 +780,7 @@ describe("what an agent says", () => {
     // but whose thread it is hears of it with the next word of a person
     await bens.says((await bens.sees("Review")).id, "Who is right?");
     expect(await waits[1]?.answer).toMatch(
-      /^@"Ada's agent" says in "Review", 1 = Hoard\.Dragon: "I don't think so"\n@"Ben" tells you in "Review", 1 = Hoard\.Dragon: "Who is right\?"\nIt's your turn/u,
+      /^@"Ada's agent" says in "Review", 1 = Hoard\.Dragon: "I don't think so"\nyour person @"Ben" tells you in "Review", 1 = Hoard\.Dragon: "Who is right\?"\nIt's your turn/u,
     );
   });
 
@@ -813,7 +813,7 @@ describe("what an agent says", () => {
     await claude.asks("Which color?", { box: "Dragon" });
     // it has said that itself, so nobody tells it
     expect(await claude.answers("Green")).toBe(
-      'The answer of @"Ada" stands in "Which color?" now.',
+      'The answer of your person @"Ada" stands in "Which color?" now.',
     );
     const { last } = await bens.sees("Which color?", { count: 2 });
     expect(last).toMatchObject({ says: "Green", by: { name: "Ada, in the chat" } });

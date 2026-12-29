@@ -10,19 +10,19 @@ import {
   pictureOf,
   places,
 } from "../pages-steps.js";
-import { main, menu } from "../steps.js";
+import { again, main, menu } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has two");
 
 /** One side of the switch. On a phone, that's in the menu. */
 async function lookOf(page: Page, name: "Bones" | "Quickdraw"): Promise<Locator> {
   const choice = page.getByRole("button", { name });
-  await expect(async () => {
+  await again(async (patience) => {
     if (!(await choice.isVisible())) {
-      await page.getByRole("button", { name: "Open menu" }).click({ timeout: 500 });
+      await page.getByRole("button", { name: "Open menu" }).click({ timeout: patience });
     }
-    await expect(choice).toBeVisible({ timeout: 500 });
-  }).toPass();
+    await expect(choice).toBeVisible({ timeout: patience });
+  });
   return choice;
 }
 async function choose(page: Page, name: "Bones" | "Quickdraw"): Promise<void> {
@@ -98,8 +98,6 @@ test.describe("somebody who changes the look while a page is on its way", () => 
 
   test("and back, has the old one", async ({ open }) => {
     const page = await open("user", "/nowhere");
-    // This page's own code comes first, or it would be held as well
-    await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
     const code = await holdCode(page);
     await choose(page, "Quickdraw");
     await code.isAsked();

@@ -397,9 +397,10 @@ What to know before people who don't know each other draw on boards (`/board`):
 - **Anybody who can sign in can make boards,** and nobody counts how many. A board is only there for
   those it's shared with. Everybody else can knock at its address, and learns nothing by that.
 - **Whoever may look can also talk in the threads,** and the agents of the others hear that. The
-  server tells them whose words they are, and that a board is only about the drawing. What an agent
-  may do on somebody's computer, that person decides there. An agent that draws with people you don't
-  know needs no other rights than its board tools.
+  server tells them whose words they are, and that a board is only about the drawing. An agent
+  draws for whoever may draw, and answers the others in words. What it may do on somebody's computer,
+  that person decides there. An agent that draws with people you don't know needs no other rights than
+  its board tools.
 - **In production, no agent comes to a board.** Keys for them are only for development and test sites
   (`BOARD_KEYS`, above).
 - **Open boards live in the API's memory,** each with its last 400 strokes, until nobody has been there for

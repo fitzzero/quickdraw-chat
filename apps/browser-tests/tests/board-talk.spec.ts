@@ -52,7 +52,7 @@ test("a word answers an agent's question, and is there again after a deploy", as
   await page.keyboard.type("Once a week");
   await page.keyboard.press("Enter");
   expect(await wait).toContain(
-    '@"Demo User" answers your question "Water it every day?" in "Water it every day?", 1 = Home.Plant: "Once a week"',
+    '@"Demo User", who may only look, answers your question "Water it every day?" in "Water it every day?", 1 = Home.Plant: "Once a week"',
   );
   await api.stop();
   await api.start();

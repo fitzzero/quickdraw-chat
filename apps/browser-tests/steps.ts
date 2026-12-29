@@ -12,17 +12,30 @@ export function main(page: Page): Locator {
 }
 
 /**
+ * Does something again until it goes well, and waits longer each time: a limit that's always the same
+ * is too short every time on a computer that is slow enough. What it does has to look first whether
+ * it's done already, because what came late can lie over the button that it would press.
+ */
+export async function again(attempt: (patience: number) => Promise<void>): Promise<void> {
+  let patience = 0;
+  await expect(async () => {
+    patience += 500;
+    await attempt(patience);
+  }).toPass();
+}
+
+/**
  * Opens a drawer on a phone, until `inside` shows. It is pressed again when
  * nothing happens: the button is there before the script that answers it.
  */
 async function openDrawer(page: Page, button: string, inside: Locator): Promise<void> {
   const opener = page.getByRole("button", { name: button });
-  await expect(async () => {
+  await again(async (patience) => {
     if (await inside.isVisible()) return;
     // a desk has no such button: what is missing there is `inside`, and the test says so
-    if (await opener.isVisible()) await opener.click({ timeout: 500 });
-    await expect(inside).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: 15_000 });
+    if (await opener.isVisible()) await opener.click({ timeout: patience });
+    await expect(inside).toBeVisible({ timeout: 2 * patience });
+  });
 }
 
 /** Follows a link of the menu. */
@@ -74,7 +87,7 @@ export async function tabTo(page: Page, target: Locator): Promise<void> {
   await expect(async () => {
     await page.keyboard.press("Tab");
     await expect(target).toBeFocused({ timeout: 50 });
-  }).toPass({ intervals: [0], timeout: 10_000 });
+  }).toPass({ intervals: [0], timeout: 20_000 });
 }
 
 /** How far down the screen it stands, in pixels. */

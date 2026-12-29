@@ -26,11 +26,18 @@ export default {
     messages: {
       notShared:
         "`{{name}}()` works for one app only: find it by role and name, within `main(page)` when a name is there twice, and wait for what the page shows.",
+      guessed:
+        "How long something takes, nobody knows on a busy computer: wait for what the page shows, with `expect` or `expect.poll`.",
     },
     schema: [],
   },
   create(context) {
     return {
+      ImportDeclaration({ source }) {
+        if (/^(?:node:)?timers\/promises$/u.test(source.value)) {
+          context.report({ node: source, messageId: "guessed" });
+        }
+      },
       CallExpression({ callee }) {
         if (callee.type !== "MemberExpression" || callee.computed) return;
         const { name } = callee.property;

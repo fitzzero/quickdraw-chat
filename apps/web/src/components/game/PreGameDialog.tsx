@@ -20,6 +20,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { HighScoreEntry } from "@project/shared";
 import { isComposing } from "../../lib/keys";
+import { useHasScript } from "./useHasScript";
 
 export interface PreGameDialogProps {
   /** "start" before the first spawn, "dead" after a death. */
@@ -92,6 +93,7 @@ function startButtonContent(
 export function PreGameDialog(props: PreGameDialogProps): React.ReactElement {
   const t = useTranslations("GameDialog");
   const [guestName, setGuestName] = React.useState("");
+  const hasScript = useHasScript();
 
   const canSubmit =
     props.canStart && !props.starting && (!props.needsGuest || guestName.trim().length > 0);
@@ -168,6 +170,7 @@ export function PreGameDialog(props: PreGameDialogProps): React.ReactElement {
             helperText={props.guestError}
             slotProps={{ htmlInput: { maxLength: 24, "aria-label": t("guestNameLabel") } }}
             sx={{ my: 1.5 }}
+            disabled={!hasScript}
             autoFocus
           />
         )}
@@ -195,7 +198,7 @@ export function PreGameDialog(props: PreGameDialogProps): React.ReactElement {
         {props.needsGuest && (
           <>
             <Divider sx={{ my: 2 }} />
-            <Button fullWidth variant="outlined" onClick={props.onLogin}>
+            <Button fullWidth variant="outlined" disabled={!hasScript} onClick={props.onLogin}>
               {t("logIn")}
             </Button>
             <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>

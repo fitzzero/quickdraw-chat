@@ -2,6 +2,7 @@
 
 import type { Page } from "playwright/test";
 import { hasInTheMiddle, tryTheMiddle } from "../board-steps.js";
+import { again } from "../steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has boards");
@@ -47,11 +48,13 @@ test("a press follows its arrow, others go on drawing, and the way back leads to
 
 /** Presses "Try" and then the page in the middle, until it's there. */
 async function tryHome(page: Page): Promise<void> {
-  await expect(async () => {
-    await page.getByRole("button", { name: "Whole board" }).click({ timeout: 500 });
+  const water = page.getByRole("button", { name: "Water them" });
+  await again(async (patience) => {
+    if (await water.isVisible()) return;
+    await page.getByRole("button", { name: "Whole board" }).click({ timeout: patience });
     await tryTheMiddle(page);
-    await expect(page.getByRole("button", { name: "Water them" })).toBeVisible({ timeout: 500 });
-  }).toPass();
+    await expect(water).toBeVisible({ timeout: patience });
+  });
 }
 
 test("whoever may only look tries it as well, also after a deploy", async ({

@@ -5,12 +5,39 @@
  */
 
 import { find, short, type Tree } from "@fitzzero/quickdraw-ui/bones";
+import type { Who } from "@fitzzero/quickdraw-ui/board";
 import type { Matter, Said } from "./matters.js";
 import { isIn, whereIs } from "./pins.js";
-import { quoted, whose } from "./whose.js";
+import { quoted, unmarked, whose } from "./whose.js";
+
+/** Says who somebody is, and what they do: `@"Ada" tells you`. */
+export type Named = (who: Who, does?: string) => string;
+
+/**
+ * Says it to an agent that works for this person. Two people can have the same name, so it
+ * hears which one is its own. And it hears who may only look, because it draws for the others.
+ */
+export const namesFor =
+  (person: string, mayDraw: (userId: string) => boolean): Named =>
+  ({ id, name, isAgent }, does = "") => {
+    const mark = `${id === person && isAgent !== true ? "your person " : ""}${whose(name)}`;
+    if (mayDraw(id)) return `${mark}${does}`;
+    return `${mark}, who may only look${does.startsWith(" ") ? "," : ""}${does}`;
+  };
+
+/** These people, each of them once. */
+export function namesOf(named: Named, all: readonly Who[]): string {
+  const once = new Map(all.map((who) => [`${who.id} ${who.name}`, who]));
+  return [...once.values()].map((who) => named(who)).join(", ");
+}
+
+/** The address of a box, as short as it can be. */
+export const addressIn = (tree: Tree, path: string, withScreen = false): string =>
+  unmarked(short(tree, path, withScreen));
 
 /** Whose ears these are. */
 export interface Ear {
+  readonly named: Named;
   readonly tree: Tree;
   /** All threads, the one with the newest word first. */
   readonly matters: readonly Matter[];
@@ -43,7 +70,7 @@ function pinsIn(tree: Tree, { pins }: Matter, only: readonly number[] = []): str
   const some = pins.filter(({ n }) => only.includes(n));
   return (some.length > 0 ? some : pins)
     .map(({ n, spot }) => {
-      const what = "on" in spot ? `= ${short(tree, spot.on, true)}` : "is gone";
+      const what = "on" in spot ? `= ${addressIn(tree, spot.on, true)}` : "is gone";
       return `, ${String(n)} ${what}`;
     })
     .join("");
@@ -53,7 +80,7 @@ function pinsIn(tree: Tree, { pins }: Matter, only: readonly number[] = []): str
 const isNewTo = ({ given }: Matter, { known = 0 }: Pick<Ear, "known">): boolean => given > known;
 
 /** What the others have said to this agent since it was told something last: in its own threads. */
-export function newsFor(ear: Omit<Ear, "tree">): News[] {
+export function newsFor(ear: Omit<Ear, "tree" | "named">): News[] {
   const { matters, name, known = 0, brought } = ear;
   return matters
     .filter(({ helper, isDone }) => helper?.page === name && !isDone)
@@ -84,18 +111,20 @@ export function openQuestion({ words }: Matter, name: string, before = Infinity)
 }
 
 /** One word, as an agent is told. */
-function told({ matter, word }: News, { tree, name }: Ear): string {
+function told({ matter, word }: News, { tree, name, named }: Ear): string {
   const { by, says, pins, when } = word;
   const where = ` in ${quoted(matter.title)}${pinsIn(tree, matter, [...pins, ...meantIn(says)])}`;
-  if (by.isAgent === true) return `${whose(by.name)} says${where}: ${quoted(says)}`;
+  if (by.isAgent === true) return `${named(by, " says")}${where}: ${quoted(says)}`;
   const question = openQuestion(matter, name, when);
   const what =
     question === undefined ? "tells you" : `answers your question ${quoted(question.says)}`;
-  return `${whose(by.name)} ${what}${where}: ${quoted(says)}`;
+  return `${named(by, ` ${what}`)}${where}: ${quoted(says)}`;
 }
 
-const spoken = (name: string, { by, page, says, asks }: Said): string =>
-  `${page === name ? "You" : whose(by.name)}${asks === true ? " asked" : ""}: ${quoted(says)}`;
+function spoken({ name, named }: Ear, { by, page, says, asks }: Said): string {
+  const does = `${asks === true ? " asked" : ""}: ${quoted(says)}`;
+  return page === name ? `You${does}` : named(by, does);
+}
 
 /** What stands in front of an answer. An agent that has just got a thread also hears what was said there before. */
 export function toldTo(ear: Ear): string[] {
@@ -107,14 +136,14 @@ export function toldTo(ear: Ear): string[] {
     const before = matter.words.filter(({ when }) => when < word.when).slice(-LAST);
     const line = told(one, ear);
     if (!isFirst || !isNewTo(matter, ear) || before.length === 0) return line;
-    return `${line}\n  Said there before: ${before.map((last) => spoken(ear.name, last)).join(" / ")}`;
+    return `${line}\n  Said there before: ${before.map((last) => spoken(ear, last)).join(" / ")}`;
   });
   const rest = news.length - some.length;
   return [...(rest > 0 ? [`${String(rest)} more words were said before these.`] : []), ...lines];
 }
 
 /** Whether a person has told this agent something. */
-export const isTold = (ear: Omit<Ear, "tree">): boolean =>
+export const isTold = (ear: Omit<Ear, "tree" | "named">): boolean =>
   newsFor(ear).some(({ word }) => word.by.isAgent !== true);
 
 /** What an agent hears once it has said something, or asked it, in this thread. */
@@ -135,7 +164,7 @@ export function saidIn(
 
 /** What an agent hears once it has brought an answer to the board, from its person. */
 export const broughtIn = (person: string, title: string): string =>
-  `The answer of ${whose(person)} stands in ${quoted(title)} now.`;
+  `The answer of your person ${whose(person)} stands in ${quoted(title)} now.`;
 
 /** The boxes that these words are about. */
 export const boxesIn = (news: readonly News[]): string[] =>
@@ -146,18 +175,18 @@ export const boxesIn = (news: readonly News[]): string[] =>
   });
 
 /** The open threads, for an agent that looks at a board. */
-export function threadsIn({ tree, matters, name }: Ear): string[] {
+export function threadsIn(ear: Ear): string[] {
+  const { tree, matters, name, named } = ear;
   const open = matters.filter(({ isDone }) => !isDone);
   const rest = open.length - MOST_THREADS;
   return [
     ...open.slice(0, MOST_THREADS).flatMap((matter) => {
       const { title, by, helper, words } = matter;
-      const others =
-        helper === undefined ? "nobody is on it" : `${whose(helper.who.name)} is on it`;
+      const others = helper === undefined ? "nobody is on it" : named(helper.who, " is on it");
       const taken = helper?.page === name ? "yours" : others;
       return [
-        `${quoted(title)}, begun by ${whose(by.name)}, ${taken}${pinsIn(tree, matter)}`,
-        ...words.slice(-LAST).map((word) => `  ${spoken(name, word)}`),
+        `${quoted(title)}, begun by ${named(by)}, ${taken}${pinsIn(tree, matter)}`,
+        ...words.slice(-LAST).map((word) => `  ${spoken(ear, word)}`),
       ];
     }),
     ...(rest > 0 ? [`and ${String(rest)} more`] : []),

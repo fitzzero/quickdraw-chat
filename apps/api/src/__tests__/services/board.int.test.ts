@@ -804,6 +804,28 @@ describe("an open board", () => {
     expect(await draw("g", { changes: [HOME] })).toEqual({ n: 6, wrong: [] });
   });
 
+  it("is tried first on a large board, when a new name would stand in many remarks", async () => {
+    const { id, ada } = await shop();
+    const names = "A B C D E F G H I J".split(" ");
+    const on = names.join(".");
+    const notes = Array.from({ length: 2_500 }, (_, k) => ({ id: String(k), says: "x", on }));
+    const drawing = names.map((name, k) => `${"  ".repeat(k)}${name}\n`).join("");
+    const beside = JSON.stringify({ beside: { notes } });
+    await testPrisma.board.update({ where: { id }, data: { beside, drawing, n: 1 } });
+    const draw = await atBoard(id, ada, "ada's");
+    /** New names for all ten boxes, the innermost one first. */
+    const renames = (letters: number): Change[] =>
+      names
+        .map((name, k): Change => {
+          const box = names.slice(0, k + 1).join(".");
+          return { do: "rename", box, name: name.repeat(letters) };
+        })
+        .reverse();
+    // With 120 letters each, the remarks alone would have three million
+    expect(await draw(...renames(120))).toEqual({ wrong: [FULL] });
+    expect(await draw(...renames(20))).toEqual({ n: 2, wrong: [] });
+  });
+
   it("isn't full because of what its last strokes have moved", async () => {
     const { id, ada } = await shop();
     const deep = Array.from({ length: 12 }, (_, k) => `${"  ".repeat(k + 1)}${"n".repeat(60)}`);

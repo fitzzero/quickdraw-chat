@@ -20,7 +20,7 @@ import { BOARD_PAGE } from "@fitzzero/quickdraw-ui/board";
 import { PAGE } from "@fitzzero/quickdraw-ui/bones";
 import { z } from "zod";
 import { AGENTS_PATH } from "./auth/board-keys.js";
-import { ABOUT_BOARDS, quoted } from "./services/board/whose.js";
+import { ABOUT_BOARDS, quoted, WHOM_TO_DRAW_FOR } from "./services/board/whose.js";
 
 /** Where the boards are, and as whom. */
 export interface BoardAccess {
@@ -412,5 +412,6 @@ export function boardTools(access: BoardAccess): Tool[] {
       handler: (call) => boards.make(newSchema.parse(call.arguments).title),
     },
   ];
-  return tools.map((tool) => ({ ...tool, description: `${tool.description} ${ABOUT_BOARDS}` }));
+  const about = `${ABOUT_BOARDS} ${WHOM_TO_DRAW_FOR}`;
+  return tools.map((tool) => ({ ...tool, description: `${tool.description} ${about}` }));
 }
