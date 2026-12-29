@@ -122,6 +122,8 @@ test("each page has exactly one main title, for whoever listens to it", async ({
     [`/chats/${demo.chatId}`, "Welcome 👋"],
     ["/profile", "Profile"],
     ["/account", "Account Settings"],
+    // Whoever has nothing to look after
+    ["/admin", "Access Denied"],
     // ── quickdraw-game:start ──
     ["/scores", "High Scores"],
     // ── quickdraw-game:end ──

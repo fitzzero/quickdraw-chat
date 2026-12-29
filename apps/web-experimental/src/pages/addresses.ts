@@ -88,6 +88,12 @@ export const OURS: Readonly<Record<string, Own>> = {
     load: async () => (await import("./profile-screen")).profile,
     isPrivate: true,
   },
+  "/admin": {
+    file: "admin",
+    title: "Admin Dashboard",
+    load: async () => (await import("./admin-screen")).admin,
+    isPrivate: true,
+  },
   // ── quickdraw-game:start ──
   "/scores": {
     file: "scores",

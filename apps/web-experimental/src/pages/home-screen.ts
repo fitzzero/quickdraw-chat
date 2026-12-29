@@ -20,38 +20,18 @@ import {
   type Piece,
   WORDS,
 } from "./home-words";
+import { type Place, type Some, inRows, placesIn } from "./rows";
 
 interface State {
   readonly around: Around;
   /** The one whose code somebody reads, by its id. */
   readonly open: string | undefined;
 }
-/** Some that stand beside each other. */
-interface Some<T> {
-  readonly id: number;
-  readonly all: readonly T[];
-  /** So many more would fit. */
-  readonly free: number;
-}
-/** quickdraw-ui, to go with a later version: no row goes on in the next line by itself. */
-function inRows<T>(all: readonly T[], size: number): Some<T>[] {
-  const rows: Some<T>[] = [];
-  for (let from = 0; from < all.length; from += size) {
-    const some = all.slice(from, from + size);
-    rows.push({ id: from, all: some, free: size - some.length });
-  }
-  return rows;
-}
 
 const Part = (name: string): Fill<typeof Drawing, "Part"> => name;
 const Parts = ({ all }: Some<string>): Fill<typeof Drawing, "Parts"> => ({ Part: each(all, Part) });
-/** Where a card can stand. In the last row, some stay free. */
-interface Place {
-  readonly id: string;
-  readonly feature: Feature | undefined;
-}
 const PlaceOf = (
-  { feature }: Place,
+  { card: feature }: Place<Feature>,
   open: (feature: Feature) => void,
 ): Fill<typeof Drawing, "Place"> => ({
   is: feature === undefined ? null : "taken",
@@ -67,20 +47,10 @@ const PlaceOf = (
   "View the code": WORDS.viewCode,
 });
 const Shelf = (
-  { all, free }: Some<Feature>,
+  some: Some<Feature>,
   open: (feature: Feature) => void,
 ): Fill<typeof Drawing, "Shelf"> => ({
-  Place: each(
-    [
-      ...all.map((feature): Place => ({ id: feature.id, feature })),
-      ...Array.from(
-        { length: free },
-        (_, k): Place => ({ id: `free ${String(k)}`, feature: undefined }),
-      ),
-    ],
-    PlaceOf,
-    open,
-  ),
+  Place: each(placesIn(some), PlaceOf, open),
 });
 const Command = (words: string): Fill<typeof Drawing, "Command"> => ({ Types: words });
 

@@ -10,6 +10,7 @@ import {
 import { chatContract, userContract } from "@project/shared";
 import { type LookName, USUAL } from "../looks/names";
 import { type Session, sessionOf } from "../session";
+import type { Services } from "./admin";
 
 export interface Chat {
   readonly id: string;
@@ -46,7 +47,9 @@ export interface Around {
    */
   readonly who: "connecting" | "nobody" | "too old" | Person;
   readonly chats: "loading" | "failed" | readonly Chat[];
-  /** So many of them stood in the menu when somebody was signed in on this device the last time. */
+  /** What somebody may look after. Only the admin's page asks for it, and then it stays. */
+  readonly services: Services;
+  /** So many chats stood in the menu when somebody was signed in on this device the last time. */
   readonly awaited: number | undefined;
   /** It has taken so long that somebody wonders. */
   readonly isSlow: boolean;
@@ -82,6 +85,7 @@ export const NOTHING_YET: Around = {
   ...{ path: "/", chat: undefined, isPhone: false, across: 3 },
   ...{ look: USUAL.day, isNight: false, isNightOutside: false },
   ...{ me: undefined, who: "connecting", chats: "loading", awaited: undefined },
+  services: { isAsking: true },
   ...{ isSlow: false, isLost: false, isWaiting: false, isFolded: false, open: null, says: null },
 };
 

@@ -56,6 +56,10 @@ export function goOn(): void {
   inTab.remove("returnTo");
   location.replace(address);
 }
+/** Loads another page in the place of this one, so Back doesn't lead here again. Either app can have it. */
+export function goInstead(path: string): void {
+  location.replace(path);
+}
 /** Signs in with this provider of the server, such as Google, and comes back to where one wanted to go. */
 export function signInWith(provider: string): void {
   inTab.set("returnTo", wanted());

@@ -35,6 +35,7 @@ export const PAGES = {
   "/auth/login": "signin",
   "/account": "account",
   "/profile": "profile",
+  "/admin": "admin",
   // ── quickdraw-game:start ──
   "/scores": "scores",
   // ── quickdraw-game:end ──
