@@ -4,6 +4,7 @@
 // without the canvas.
 
 import * as React from "react";
+import { renderToString } from "react-dom/server";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IntlProvider } from "../../providers/IntlProvider";
@@ -80,6 +81,26 @@ describe("a guest the server does not make", () => {
     await waitFor(() => {
       expect(screen.queryByText(sentence)).toBeNull();
     });
+  });
+});
+
+describe("the dialog in the server's HTML", () => {
+  it("takes neither a name nor a press, which would be lost, until the script is there", () => {
+    const surface = (
+      <Providers>
+        <GameSurface guestFlow guestAuthUrl={GUEST_URL} />
+      </Providers>
+    );
+    const areDisabled = (): boolean[] => [
+      screen.getByRole<HTMLInputElement>("textbox", { name: "Snake name" }).disabled,
+      screen.getByRole<HTMLButtonElement>("button", { name: "Log in" }).disabled,
+    ];
+    const container = document.createElement("div");
+    document.body.append(container);
+    container.innerHTML = renderToString(surface);
+    expect(areDisabled()).toEqual([true, true]);
+    render(surface, { container, hydrate: true });
+    expect(areDisabled()).toEqual([false, false]);
   });
 });
 
