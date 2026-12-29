@@ -15,6 +15,7 @@
     "apps/web-experimental": {
       "entry": [
         "src/board/*-page.ts",
+        "src/dev/changes.ts",
         "src/lab/*-page.ts",
         "src/pages/*-page.ts",
         "src/pages/written.ts"

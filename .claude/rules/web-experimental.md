@@ -15,6 +15,8 @@ paths:
   - "apps/browser-tests/tests/admin-here.spec.ts"
   - "apps/browser-tests/tests/looks.spec.ts"
   - "apps/browser-tests/tests/files-here.spec.ts"
+  - "apps/browser-tests/tests/develop-here.spec.ts"
+  - "apps/browser-tests/develop-steps.ts"
   - "apps/browser-tests/tests/first-here.spec.ts"
   - "apps/browser-tests/tests/lab.spec.ts"
   - "apps/browser-tests/tests/mine-here.spec.ts"
@@ -29,8 +31,8 @@ the time when it was an experiment.
 
 - **No React, no Next.js, no Material UI.** quickdraw-core comes from
   `@fitzzero/quickdraw-core/client/core`. Its `/client` entry brings React
-  along, and then `scripts/build.ts` refuses.
-- **It has no server of its own.** The standard app's build ends with `bundle`
+  along, and then the build refuses.
+- **It has no server of its own once it's finished.** The standard app's build ends with `bundle`
   here, which puts plain files into `apps/web/public/_ui/`, and Next.js sends them
   (`apps/web/next.config.mjs`). No page can have that address, because Next.js makes none
   of a folder whose name begins with an underscore. Bundling comes last, because a server
@@ -41,8 +43,8 @@ the time when it was an experiment.
   entry in `src/pages/addresses.ts`, the build writes its HTML, the web server sends it, and
   the browser tests of the standard app's page run against it. Its code comes only when
   somebody goes there. Only what isn't a page of the app, such as a board in the whole
-  window, is an HTML file with a script of its own: both are entries in `scripts/build.ts`,
-  and its address is in `src/ours.ts`, too (`DOCUMENTS`). What several scripts have in common
+  window, is an HTML file with a script of its own: both are in `scripts/parts.ts`, and its
+  address is in `src/ours.ts` (`DOCUMENTS` in each). What several scripts have in common
   ends up in files that they share.
 - **A page that quickdraw-ui draws has a file for each of these,** as a chat in
   `src/pages/`: the drawing (`chat-drawing.ts`), what it shows for which state
@@ -72,11 +74,36 @@ the time when it was an experiment.
 - **A page that is opened during a deploy gets well by itself.** Without its scripts nothing
   on it would run. So it asks for itself every two seconds, stays as it is until the web server
   answers, asks for its files past the browser's cache, and then loads again
-  (`scripts/build.ts`). And a server that takes a connection and says nothing is asked again
-  after eight seconds (`src/app.ts`).
-- **So does one that is opened before the first build of `bun run dev` is there.** Next.js is ready
-  a few seconds earlier. Until then, each page says "One moment…" and looks again
-  (`comeSoon` in `scripts/build.ts`).
+  (`comeAgain` in `scripts/parts.ts`). And a server that takes a connection and says nothing is asked
+  again after eight seconds (`src/app.ts`).
+
+## While one develops
+
+`bun run dev` runs `scripts/dev.ts`. It makes each file when a browser asks for it, and after a change only what is
+another one, all in memory. It listens 10,000 above the web server's port, where only this computer reaches it, and
+Next.js passes on what is ours (`from` in `apps/web/next.config.mjs`). So a phone in the same network and a
+preview have it at the same address, and hear of changes, too.
+
+- **A change in a drawing, a look or a screen comes into the page that is open,** in about a quarter of a
+  second. Everything stays: the text in a field with its cursor, dialogs and menus, and how far one had scrolled.
+- **Any other change loads the page, by itself:** in what all pages begin with, such as `frame.ts`, in the HTML and
+  the CSS, in quickdraw-ui or the contracts, and also in the list of boards, a board or the lab. After about half a
+  second, the page goes on with what was typed and open, and where one was. Two things begin anew: a list has its
+  newest rows, without older ones that somebody had loaded, and a board has its own zoom.
+- **What is open or typed stands in the state of its screen, as a word:** `question: "delete"`, or the id of what a
+  dialog is about. The next code begins with that (`src/dev/going-on.ts`). Whatever is on its way is a `true`, such as
+  `isSaving`, and never goes over, because only the old code would hear the answer. What is open and stands anywhere
+  else closes with each change.
+- **A mistake is one line at the top of the page,** with the file and the line, and the page stays as it was. When
+  the code only fails as it runs, there's just the file, and the browser's console says more.
+- **A new page needs `bun run dev` anew,** because the web server reads `src/ours.ts` only when it starts. So does a
+  change in `scripts/`.
+- **A script is called by what is in it** (`scripts/named.ts`), so the old code and the new one share whatever hasn't
+  changed, such as the frame and the line to the server. Whoever takes a change back gets the first file again, as it
+  was left. So no code may write into what a file exports.
+- **A finished build has nothing of this.** The build writes `WATCHING` into the code, and whoever uses `src/dev`
+  asks for that first. `scripts/served.ts` looks for its names (`DEV` in `src/ours.ts`) in all that a server sends.
+  And `develop-here.spec.ts` changes a copy of the app, never the repository.
 
 ## Two apps at the same addresses
 
@@ -306,8 +333,8 @@ the time when it was an experiment.
   tests, which run the API from its source, read it through a hook
   (`apps/browser-tests/fixtures.ts`).
 - **From disk:** with `QUICKDRAW_UI=../quickdraw-ui` in `.env.local`,
-  `bun run dev` links that folder instead, and a change there is on the page
-  after a reload. Its types count too: when they are red, the folder may be
+  `bun run dev` links that folder instead, and each change there loads the page
+  by itself. Its types count too: when they are red, the folder may be
   half-finished. `bun install` brings the commit back, and a build takes
   nothing else. The API keeps the pinned commit, also then.
 

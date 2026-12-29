@@ -7,7 +7,7 @@
     "./ours": "./src/ours.ts"
   },
   "scripts": {
-    "dev": "node scripts/build.ts --watch",
+    "dev": "node scripts/dev.ts",
     "bundle": "node scripts/build.ts",
     "served": "node scripts/served.ts",
     "ui:update": "node scripts/update-ui.ts",

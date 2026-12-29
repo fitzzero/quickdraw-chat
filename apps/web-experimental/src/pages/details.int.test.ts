@@ -36,6 +36,11 @@ async function open() {
   return {
     ...{ ada, ben, id, beside, went, come },
     now: () => beside.show(beside.now, page.now().title),
+    /** Somebody goes to another page (chat-screen.ts). */
+    leave: (): void => {
+      beside.close();
+      beside.rest();
+    },
     /** What was asked gets there, and all that comes after it. */
     letGo: async (count: number): Promise<void> => {
       await vi.waitFor(() => {
@@ -48,13 +53,13 @@ async function open() {
 }
 
 it("tells whoever comes back what became of a name and of an invitation", async () => {
-  const { id, beside, now, come, letGo } = await open();
+  const { id, beside, now, come, leave, letGo } = await open();
   now().Details.Username.onType("Nobody at all");
   now().Details["Let in"].onPress?.();
   now().Details.Rename.onPress();
   now().Details["New title"].onType(" Lake ");
   now().Details["New title"].onEnter();
-  beside.rest();
+  leave();
   await letGo(2);
   await vi.waitFor(() => {
     expect(beside.now).toMatchObject({ isInviting: false, whyNot: { invited: "User not found" } });
@@ -88,10 +93,10 @@ it("goes to the list with whoever has deleted the chat, and asks them nothing me
 });
 
 it("takes nobody along who has gone on before the chat was deleted", async () => {
-  const { id, beside, now, went, letGo } = await open();
+  const { id, now, went, leave, letGo } = await open();
   now().Details["Delete Chat"]();
   now().Question?.["Do it"].onPress?.();
-  beside.rest();
+  leave();
   await letGo(1);
   await aMoment();
   expect(await testPrisma.chat.findUnique({ where: { id } })).toBeNull();
@@ -99,10 +104,10 @@ it("takes nobody along who has gone on before the chat was deleted", async () =>
 });
 
 it("closes only the question that was answered", async () => {
-  const { beside, now, come, letGo } = await open();
+  const { now, come, leave, letGo } = await open();
   now().Details["Delete Chat"]();
   now().Question?.["Do it"].onPress?.();
-  beside.rest();
+  leave();
   expect(now().Question).toBeNull();
   come();
   now().Details["Delete Chat"]();

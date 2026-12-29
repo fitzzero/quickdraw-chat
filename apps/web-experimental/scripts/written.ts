@@ -1,56 +1,68 @@
-// Writes the HTML of each page: what somebody sees there before any script, in the place of the
-// "Connecting…" of pages.html, and which files the page needs, so a browser asks for all of them at once.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// The HTML of each page: what somebody sees there before any script, in the place of the "Connecting…" of
+// pages.html, and which files the page needs, so a browser asks for all of them at once.
+import { rmSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { type Metafile, build } from "esbuild";
 import { EACH_LOOK, LOOKS, type LookName } from "../src/looks/names.ts";
 import { FILES } from "../src/ours.ts";
-import { NAMED, itsFiles, withLook } from "./looks.ts";
+import type { Written } from "../src/pages/written.ts";
+import { NAMED, itsFiles } from "./looks.ts";
 
+/** The scripts that a build has made, by their addresses. */
+export type Outputs = Readonly<
+  Record<string, Pick<Metafile["outputs"][string], "entryPoint" | "imports" | "inputs">>
+>;
+/** What a build has made for all pages. */
 interface Made {
-  /** Where the build has put its files, and their address. */
-  readonly out: string;
-  /** What it has written into the code. */
-  readonly define: Readonly<Record<string, string>>;
-  readonly metafile: Metafile;
+  /** The HTML of an address that no page has. That of each page is made of it. */
+  readonly html: string;
+  readonly css: string;
+  readonly outputs: Outputs;
+  /** What stands behind the `?` in the addresses of its style sheets. */
+  readonly version: string;
+  /** Which build it is, as in the code. */
+  readonly built: string;
 }
 
 type Pages = typeof import("../src/pages/written.ts");
 const arePages = (one: unknown): one is Pages =>
   typeof one === "object" && one !== null && "written" in one;
-/** Runs the pages' own code in Node. */
-async function writtenPages({ define }: Pick<Made, "define">): Promise<Pages> {
-  const file = "node_modules/.cache/written.mjs";
+let count = 0;
+/** Runs the pages' own code in Node. `define` is what the build writes into it. */
+export async function pagesIn(define: Readonly<Record<string, string>>): Promise<Pages> {
+  // Each time under another name, or Node would take the one that it knows already. And a build can run beside this one
+  const file = `node_modules/.cache/written-${String(process.pid)}-${String((count += 1))}.mjs`;
   await build({
     ...{ entryPoints: ["src/pages/written.ts"], outfile: file, bundle: true, format: "esm" },
     ...{ target: "es2022", define: { ...define }, logLevel: "warning" },
   });
-  // Each time under another name, or Node would take the one that it knows already
-  const address = `${pathToFileURL(file).href}?v=${String(Date.now())}`;
-  const pages: unknown = await import(address);
+  const pages: unknown = await import(pathToFileURL(file).href).finally(() => {
+    rmSync(file);
+  });
   if (!arePages(pages)) throw new Error(`${file} has nothing written`);
   return pages;
 }
 
+/** The script that all pages have. */
+const ROOT = "src/pages/pages-page.ts";
 /** The scripts that a page can't run without, by their addresses: all that these files of the code import. */
-function scriptsFor(sources: readonly string[], { out, metafile }: Made): readonly string[] {
+function scriptsFor(sources: readonly string[], outputs: Outputs): readonly string[] {
   const all = new Set<string>();
-  const add = (path: string): void => {
-    if (all.has(path)) return;
-    all.add(path);
-    for (const { kind, path: next } of metafile.outputs[path]?.imports ?? []) {
-      if (kind === "import-statement") add(next);
+  const add = (address: string): void => {
+    if (all.has(address)) return;
+    all.add(address);
+    for (const { kind, path, external } of outputs[address]?.imports ?? []) {
+      if (kind === "import-statement" && external !== true) add(path);
     }
   };
-  for (const [path, { entryPoint }] of Object.entries(metafile.outputs)) {
-    if (entryPoint !== undefined && sources.includes(entryPoint)) add(path);
+  for (const [address, { entryPoint }] of Object.entries(outputs)) {
+    if (entryPoint !== undefined && sources.includes(entryPoint)) add(address);
   }
-  return [...all].map((path) => path.replace(out, FILES));
+  return [...all];
 }
 /** Nobody loads a look that they don't wear, nor what only that one needs. */
-function checkLooks(scripts: readonly string[], { out, metafile }: Made): void {
-  const outputs = scripts.map((path) => metafile.outputs[path.replace(FILES, out)]);
-  const inputs = outputs.flatMap((output) => Object.keys(output?.inputs ?? {}));
+function checkLooks(scripts: readonly string[], outputs: Outputs): void {
+  const inputs = scripts.flatMap((address) => Object.keys(outputs[address]?.inputs ?? {}));
   const look = inputs.find(
     (input) =>
       /\/quickdraw-ui\/src\/(?:solid|flesh)\//u.test(input) ||
@@ -141,58 +153,48 @@ const LAST = `<script>
 /** Nobody who gets the page reads what stands in its scripts about them. */
 const withoutWords = (script: string): string => script.replace(/\n *\/\/.*/g, "");
 
-export async function writePages(made: Made): Promise<void> {
-  const { out } = made;
-  const read = (file: string): string => readFileSync(`${out}/${file}`, "utf8");
-  const { written, INK_GROUNDS } = await writtenPages(made);
-  for (const file of ["pages.html", "boards.html"]) {
-    writeFileSync(`${out}/${file}`, withLook(read(file), INK_GROUNDS));
+export function pageHtml(page: Written, { html, css, outputs, version, built }: Made): string {
+  const sources = [ROOT, ...page.screens.map((name) => `src/pages/${name}-screen.ts`)];
+  // The HTML asks for that one itself
+  const isRoot = (address: string): boolean => outputs[address]?.entryPoint === ROOT;
+  const scripts = scriptsFor(sources, outputs).filter((address) => !isRoot(address));
+  checkLooks(scripts, outputs);
+  const ofLook = (look: LookName): string[] => [
+    ...scriptsFor([`src/looks/${look}.ts`], outputs)
+      .filter((address) => !scripts.includes(address))
+      .map((address) => address.slice(FILES.length + 1)),
+    ...Object.values(LOOKS[look].letters ?? {}),
+  ];
+  const looks = Object.fromEntries(EACH_LOOK.map((look) => [look, ofLook(look)]));
+  // One sees these at once, such as the logo, so they come before the scripts
+  const pictures = new Set(page.body.match(/(?<=<img[^>]* src=")[^"]+/g));
+  const first = 'rel="preload" as="image" crossorigin="anonymous" fetchpriority="high"';
+  const head = [
+    ...[...pictures].map((src) => `<link ${first} href="${src}" />`),
+    ...scripts.map((address) => `<link rel="modulepreload" href="${address}" />`),
+    ...[page.head, itsFiles(page, looks, version)],
+  ].join("\n    ");
+  const body = [page.body, withoutWords(HERE_NOW), page.wider].join("");
+  const parts: readonly (readonly [RegExp, string])[] = [
+    [/<title>.*<\/title>/, `<title>${page.title}</title>`],
+    [/<meta name="robots"[^>]*>/, page.about.join("\n    ")],
+    // One question less before one sees something
+    [/<link rel="stylesheet"[^>]*>/, `<style>${css}</style>`],
+    [/(?=\n *<\/head>)/, `\n    ${head}`],
+    [
+      /<div id="page">.*<\/div>/,
+      `<div id="page" data-file="${page.file}" data-built=${JSON.stringify(built)}>${body}</div>\n    ${withoutWords(LAST)}`,
+    ],
+  ];
+  let own = html;
+  for (const [place, words] of parts) {
+    if (!place.test(own)) throw new Error(`pages.html has no place for ${words.slice(0, 40)}`);
+    own = own.replace(place, () => words);
   }
-  const [usual, css] = [read("pages.html"), read("pages.css")];
-  const version = /pages\.js\?(v=[\d.]+)/.exec(usual)?.[1] ?? "";
-  mkdirSync(`${out}/first`, { recursive: true });
-  for (const page of await written()) {
-    const screens = page.screens.map((name) => `src/pages/${name}-screen.ts`);
-    const sources = ["src/pages/pages-page.ts", ...screens];
-    const scripts = scriptsFor(sources, made).filter((path) => !path.endsWith("/pages.js"));
-    checkLooks(scripts, made);
-    const ofLook = (look: LookName): string[] => [
-      ...scriptsFor([`src/looks/${look}.ts`], made)
-        .filter((path) => !scripts.includes(path))
-        .map((path) => path.slice(FILES.length + 1)),
-      ...Object.values(LOOKS[look].letters ?? {}),
-    ];
-    const looks = Object.fromEntries(EACH_LOOK.map((look) => [look, ofLook(look)]));
-    // One sees these at once, such as the logo, so they come before the scripts
-    const pictures = new Set(page.body.match(/(?<=<img[^>]* src=")[^"]+/g));
-    const first = 'rel="preload" as="image" crossorigin="anonymous" fetchpriority="high"';
-    const head = [
-      ...[...pictures].map((src) => `<link ${first} href="${src}" />`),
-      ...scripts.map((path) => `<link rel="modulepreload" href="${path}" />`),
-      ...[page.head, itsFiles(page, looks, version)],
-    ].join("\n    ");
-    const body = [page.body, withoutWords(HERE_NOW), page.wider].join("");
-    const parts: readonly (readonly [RegExp, string])[] = [
-      [/<title>.*<\/title>/, `<title>${page.title}</title>`],
-      [/<meta name="robots"[^>]*>/, page.about.join("\n    ")],
-      // One question less before one sees something
-      [/<link rel="stylesheet"[^>]*pages\.css[^>]*>/, `<style>${css}</style>`],
-      [/(?=\n *<\/head>)/, `\n    ${head}`],
-      [
-        /<div id="page">.*<\/div>/,
-        `<div id="page" data-file="${page.file}" data-built=${made.define.BUILT ?? ""}>${body}</div>\n    ${withoutWords(LAST)}`,
-      ],
-    ];
-    let html = usual;
-    for (const [place, words] of parts) {
-      if (!place.test(html)) throw new Error(`pages.html has no place for ${words.slice(0, 40)}`);
-      html = html.replace(place, () => words);
-    }
-    writeFileSync(`${out}/${page.file}.html`, html);
-    for (const [name, rules] of Object.entries(page.others)) {
-      for (const [window, some] of rules.entries()) {
-        writeFileSync(`${out}/first/${page.file}.${name}.${String(window)}.css`, some);
-      }
-    }
-  }
+  return own;
 }
+/** The style sheets for whoever has chosen something, for each window, by the names of their files. */
+export const sheetsOf = ({ file, others }: Written): (readonly [file: string, rules: string])[] =>
+  Object.entries(others).flatMap(([name, sheets]) =>
+    sheets.map((rules, k) => [`first/${file}.${name}.${String(k)}.css`, rules] as const),
+  );

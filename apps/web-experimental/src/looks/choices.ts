@@ -23,22 +23,24 @@ const wornIn =
   (puts: Puts): Chosen["wears"] =>
   (page, light) =>
     inOneLight(puts(page), light);
-const boned = (ink: Ink, light: Light | undefined): Chosen => ({
-  ...{ name: light === undefined ? ink.name : `${ink.name}.${light}`, look: "bones", light },
-  wears: wornIn(bones(ink)),
-});
-const chosen = (look: LookName): Chosen => ({
+/** An ink has both sides, and somebody can have chosen one of them. All three wear the same. */
+function boned(ink: Ink): readonly Chosen[] {
+  const wears = wornIn(bones(ink));
+  return ([undefined, "day", "night"] as const).map((light) => ({
+    ...{ name: light === undefined ? ink.name : `${ink.name}.${light}`, look: "bones", light },
+    wears,
+  }));
+}
+const DRESSED: readonly Chosen[] = EACH_LOOK.filter((look) => look !== "bones").map((look) => ({
   ...{ name: look, look, light: LOOKS[look].side, wears: wornIn(PUTS[look]) },
-});
-export const EACH_CHOICE: readonly Chosen[] = [
-  ...INKS.flatMap((ink) => [boned(ink, undefined), boned(ink, "day"), boned(ink, "night")]),
-  ...EACH_LOOK.filter((look) => look !== "bones").map(chosen),
-];
-/** What everybody else sees. */
-export const USUAL_CHOICE: Readonly<Record<Light, Chosen>> = {
-  day: chosen(USUAL.day),
-  night: chosen(USUAL.night),
-};
+}));
+export const EACH_CHOICE: readonly Chosen[] = [...INKS.flatMap(boned), ...DRESSED];
+/** What everybody else sees in this light. */
+export function usualIn(light: Light): Chosen {
+  const usual = DRESSED.find(({ look }) => look === USUAL[light]);
+  if (usual === undefined) throw new Error("The usual look can't be the bones, which have an ink");
+  return usual;
+}
 /** The letters that a look brings along, for a first picture. */
 export const lettersIn = ({ look }: Chosen): readonly string[] =>
   Object.entries(LOOKS[look].letters ?? {}).map(

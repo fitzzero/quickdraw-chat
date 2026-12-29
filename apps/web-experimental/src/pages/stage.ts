@@ -9,7 +9,7 @@ import { type Framed, ownAt } from "./addresses";
 import { firstOf } from "./first";
 import type { Frame } from "./frame";
 
-/** scripts/build.ts writes in here whether `bun run dev` made this, and which build it is. */
+/** scripts/parts.ts writes in here whether `bun run dev` made this, and which build it is. */
 declare const WATCHING: boolean;
 declare const BUILT: string;
 const checks = WATCHING
@@ -22,7 +22,8 @@ const checks = WATCHING
 /** How a page comes: in which look, and where somebody was on it when they went on. */
 export interface Coming {
   readonly puts: Puts;
-  readonly at: PagePlace | undefined;
+  /** "here": while one develops, the page that is there gets new code, and stays as it is (../dev/going-on.ts). */
+  readonly at: PagePlace | "here" | undefined;
 }
 /** Which page it is. Without a path, it's one that stands in the place of another one. */
 export interface Shown {
@@ -67,9 +68,14 @@ export class Stage {
     return this.playing !== undefined;
   }
 
-  public show<S extends Framed>(screen: Screen<S>, shown: Shown, { puts, at }: Coming): void {
-    const skin = puts(shown.own);
+  public show<S extends Framed>(screen: Screen<S>, shown: Shown, coming: Coming): void {
+    const skin = coming.puts(shown.own);
     this.page = shown.own;
+    if (WATCHING && this.playing && coming.at === "here") {
+      this.playing.show(screen, { skin, to: (path) => path });
+      return;
+    }
+    const at = coming.at === "here" ? undefined : coming.at;
     if (this.playing) {
       this.playing.show(screen, { skin, at: at ?? "start" });
       return;
