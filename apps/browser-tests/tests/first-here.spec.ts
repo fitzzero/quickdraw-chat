@@ -3,7 +3,7 @@
 
 import type { Locator, Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
-import { barsOf, drawnBy, isTaken, leave, places } from "../pages-steps.js";
+import { barsOf, drawnBy, isTaken, leave, openSilent, places } from "../pages-steps.js";
 import { main, openMine, staysPut, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does all of this");
@@ -56,18 +56,6 @@ const seenOn = (page: Page): Promise<unknown> =>
   // oxlint-disable-next-line project/by-role-and-name -- what comes and goes within a few frames
   page.evaluate(() => Reflect.get(globalThis, "seen") as unknown);
 
-/** Opens a page whose server says nothing, so it only knows what it brings along. */
-async function openSilent(page: Page, path: string): Promise<void> {
-  // However long this takes on a busy computer, nothing says so (`SLOW` in src/pages/frame.ts)
-  await page.addInitScript(() => {
-    const later = globalThis.setTimeout.bind(globalThis);
-    const soon = (what: () => void, wait = 0) => (wait === 2500 ? 0 : later(what, wait));
-    Object.assign(globalThis, { setTimeout: soon });
-  });
-  await page.routeWebSocket(/\/socket\.io\//u, () => undefined);
-  await page.route(/\/auth\/providers/u, () => undefined);
-  await page.goto(addressOf(path), { waitUntil: "commit" });
-}
 /** What waits for `held` goes on when somebody says so. */
 function gate(): { readonly held: Promise<void>; readonly letGo: () => void } {
   const line = { letGo: (): void => undefined };

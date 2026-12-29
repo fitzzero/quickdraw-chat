@@ -3,7 +3,7 @@
 
 import type { Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
-import { isTaken, leave } from "../pages-steps.js";
+import { isTaken, leave, openSilent } from "../pages-steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has these files");
 
@@ -37,6 +37,34 @@ async function versionsAskedFor(page: Page): Promise<string[]> {
   const asked = (await filesOf(page)).filter(({ isAsked }) => isAsked);
   return asked.map(({ name }) => name).filter((name) => isChunk(name) || name.includes("?v="));
 }
+
+test("each page names in its HTML all of the code that it waits for", async ({
+  demo,
+  look,
+  open,
+}) => {
+  test.skip(look === "quickdraw", "the HTML can't know which look somebody has chosen");
+  const page = await open(null, "/nowhere");
+  // Once the server has said who is here, quickdraw-core gets some more for itself
+  await openSilent(page, "/nowhere");
+  for (const path of pagesFor(null, demo.chatId)) {
+    await page.goto(addressOf(path));
+    await isTaken(page);
+    // oxlint-disable-next-line project/by-role-and-name -- only the browser reads them
+    const named = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLLinkElement>("link[rel=modulepreload]")].map(
+        ({ href }) => href,
+      ),
+    );
+    const code = (await filesOf(page)).map(({ name }) => name).filter((name) => isChunk(name));
+    expect(code.length, path).toBeGreaterThan(0);
+    // Whatever isn't there would come only after a script that has to come first
+    expect(
+      code.filter((name) => !named.includes(name)),
+      path,
+    ).toEqual([]);
+  }
+});
 
 for (const [visitor, who] of VISITORS) {
   test(`a second visit asks for no file that has its version in its address, for ${visitor}`, async ({

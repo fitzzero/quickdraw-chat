@@ -131,8 +131,9 @@ the time when it was an experiment.
   server has said who they are.
 - **`first-here.spec.ts` compares the picture of a page before its script with the one after it,** and
   `scripts/served.ts` what a server sends: each address its own HTML, which asks for its scripts at
-  once and has at most 20 KB. Only an address that no page has gets `pages.html`, which is empty until
-  the script comes. A page whose first state depends on the question behind its address
+  once and has at most 20 KB. A private page also names the code of what stands there for everybody else
+  (`screens` in `written.ts`), because it waits for both. Only an address that no page has gets
+  `pages.html`, which is empty until the script comes. A page whose first state depends on the question behind its address
   (`readsQuestion`) is written anew when there's one.
 - **The first title that is there right now is the page's main one.** While a page runs, quickdraw-ui hands
   that on in `aria-level`, which Playwright's `level` doesn't read. A test asks `mainTitles(page)`

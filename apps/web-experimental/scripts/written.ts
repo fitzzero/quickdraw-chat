@@ -152,7 +152,8 @@ export async function writePages(made: Made): Promise<void> {
   const version = /pages\.js\?(v=[\d.]+)/.exec(usual)?.[1] ?? "";
   mkdirSync(`${out}/first`, { recursive: true });
   for (const page of await writtenPages(made)) {
-    const sources = ["src/pages/pages-page.ts", `src/pages/${page.file}-screen.ts`];
+    const screens = page.screens.map((name) => `src/pages/${name}-screen.ts`);
+    const sources = ["src/pages/pages-page.ts", ...screens];
     const scripts = scriptsFor(sources, made).filter((path) => !path.endsWith("/pages.js"));
     // One sees these at once, such as the logo, so they come before the scripts
     const pictures = new Set(page.body.match(/(?<=<img[^>]* src=")[^"]+/g));
