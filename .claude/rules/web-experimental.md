@@ -196,6 +196,9 @@ the time when it was an experiment.
   (`SIGNED_OUT`), and changes them when a session begins or ends.
 - **`me` is known before `who`** (`frame.ts`): whose session it is, before what they're called. A page
   asks for its data with `me`, so it waits for no name, and it's there when that never comes.
+- **When the server takes long to wake up, the page itself says so** (`isSlow`), as the sidebar does,
+  which nobody sees on a phone. The words come below the gray places, so nothing moves for them.
+- **On paper, nothing stands beside the page** (`pages.css`): neither the menu nor a chat's members.
 - **What the chat is called that somebody is in** stands in the bar and in the browser's tab: its page
   says it to the frame (`chat`), and whoever goes on takes it away. Until somebody knows it, that's
   `null`, and its place is gray. The table of addresses says so too (`chat: null`), for the first picture.

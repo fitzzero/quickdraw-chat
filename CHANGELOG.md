@@ -1,5 +1,33 @@
 # Changelog
 
+## The quickdraw-ui app is quicker on every visit, and says when the server is slow (2026-12-29)
+
+No migration. It's only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web/next.config.mjs`, the new route `apps/web/src/app/%5Fui`, `apps/web-experimental` and
+`scripts/strip-experimental.mjs`.
+
+### Changed
+
+- **A browser keeps our files for a year and doesn't ask for them again:** the scripts in `/_ui/chunks`,
+  and each file with this build behind `?v=`. Before, every visit asked for all thirty of them. The server
+  gives that year only to files of its own build, because during a deploy a new page can ask an old server.
+  If you have a CDN in front, it has to go by what the web server says.
+- **The build has a number of its own** (`generateBuildId` in `next.config.mjs`), and it stands in the
+  addresses of our files.
+- **A private page asks for all of its code at once,** also for "Sign In Required", which it waited for
+  after everything else. That's one or two answers less to wait for on a first visit.
+- **An address that no page has answers 404,** with our "Not Found" as before. It was 200.
+
+### Fixed
+
+- **Enter in a chat is never forgotten.** Until the messages were there it did nothing, and before the
+  page's script it began a new line. Now the page sends what stands in the field as soon as it can, once.
+  So it does when the last message is still on its way, and when somebody has gone on to another page.
+- **A chat and the profile say "Warming up the server…"** when it takes long, as the list of chats does. On
+  a phone, both had gray places for ever.
+- **On paper, a page has the whole width.** The menu and the members of a chat stood beside it, and a
+  chat was one word wide.
+
 ## The browser tests are only red for a reason, and leave no server behind (2026-12-29)
 
 No migration. A fork takes over `apps/browser-tests`, the script `test:browser` in the root's
