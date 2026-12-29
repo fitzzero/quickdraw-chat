@@ -182,7 +182,9 @@ Conveyor does not own. `start.sh` is this repo's: the generated
 - Pull requests target **`dev`**, the integration branch. CI runs on every
   push and pull request against it.
 - **`main`** is the deploy branch. Merging into it deploys to production
-  through `.github/workflows/deploy.yml`. No workflow deploys from `dev`.
+  through `.github/workflows/deploy.yml`, once the repository variables
+  `DEPLOY_API` and `DEPLOY_WEB` say where ([DEPLOYMENT.md](../DEPLOYMENT.md)).
+  No workflow deploys from `dev`.
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for the human-facing version.
 

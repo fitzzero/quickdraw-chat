@@ -5,7 +5,8 @@
 - Open pull requests against **`dev`**. It is the integration branch, and CI
   runs on every push and pull request that targets it.
 - **`main`** is the deploy branch. A merge into `main` deploys to production
-  through `.github/workflows/deploy.yml`. Never target it directly.
+  through `.github/workflows/deploy.yml`, as soon as the project has switched that
+  on ([DEPLOYMENT.md](DEPLOYMENT.md)). Never target it directly.
 - Conveyor agents work on branches named `conveyor/<card-slug>` and follow the
   same rule.
 
