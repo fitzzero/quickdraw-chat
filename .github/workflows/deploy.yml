@@ -1,15 +1,22 @@
 name: Deploy
 
 # ============================================================================
-# TEMPLATE: parameterized deploy to GCP Cloud Run (API) + Vercel (Web).
+# TEMPLATE: parameterized deploy of the API and the web app to GCP Cloud Run.
 #
-# Before first use:
+# Each merge into main starts it, and it deploys only what the project has
+# switched on, with two GitHub Actions variables that name the place:
+#   DEPLOY_API = cloud-run            - the API, and its database's migrations
+#   DEPLOY_WEB = cloud-run            - the web app, once the API is live
+# Without one of them, that part is left out, and the run's summary says so.
+# scripts/deploy-places.sh knows the names, and which job runs when.
+#
+# Before you switch them on (DEPLOYMENT.md, "Option 1"):
 #   1. Rename SERVICE_NAME below and the Artifact Registry path to your app.
-#   2. Create the GitHub Secrets listed here.
-#   3. Create the GCP Secret Manager secrets consumed by deploy-api.
-#   4. Deploy-on-merge is already live: the `push: branches: [main]` trigger
-#      below deploys every merge into main. Remove it if you want manual-only
-#      deploys through `workflow_dispatch`.
+#   2. Set CLIENT_URL, API_URL and ADMIN_EMAILS in apps/api/env.cloudrun.yaml.
+#   3. Create the GitHub Secrets listed here.
+#   4. Create the GCP Secret Manager secrets consumed by deploy-api.
+# Remove the `push` trigger below if you want manual-only deploys through
+# `workflow_dispatch`.
 #
 # This workflow deploys from `main` only. CI (.github/workflows/ci.yml) runs on
 # both `main` and `dev`; `dev` is the integration branch and has no deploy
@@ -25,9 +32,12 @@ name: Deploy
 #                                       direct TCP URL (postgres://...?sslmode=require).
 #                                       Cloud SQL: proxy URL (postgresql://user:pass@127.0.0.1:5432/db)
 #                                       + re-enable the "Cloud SQL only" bits below.
-#   VERCEL_TOKEN                      - Vercel API token
-#   VERCEL_ORG_ID                     - Vercel organization ID
-#   VERCEL_PROJECT_ID                 - Vercel project ID
+#
+# Optional GitHub Actions variables, no secrets: browsers get them with the web app
+#   NEXT_PUBLIC_VAPID_PUBLIC_KEY      - Web Push (docs/pwa.md)
+# ── quickdraw-game:start ──
+#   NEXT_PUBLIC_DISCORD_CLIENT_ID     - the game inside of Discord
+# ── quickdraw-game:end ──
 #
 # GCP Secret Manager secrets (referenced by deploy-api):
 #   DATABASE_URL                      - PostgreSQL connection string (Cloud SQL socket)
@@ -41,6 +51,7 @@ name: Deploy
 # Also remember (see apps/api/env.cloudrun.yaml): CLIENT_URL must point at the
 # deployed web origin or CORS/cookies will reject it; add extra origins via
 # EXTRA_ALLOWED_ORIGINS and set COOKIE_DOMAIN for cross-subdomain sessions.
+# The web app is built with CLIENT_URL and API_URL from there, too.
 # ============================================================================
 
 on:
@@ -81,6 +92,28 @@ env:
   # CLOUD_SQL_INSTANCE: <GCP_PROJECT_ID>:us-central1:<INSTANCE_NAME>
 
 jobs:
+  # What this run deploys, and where to. Each job below asks for its own output,
+  # and an empty one leaves that job out. With a name that nobody knows, this one
+  # fails without any output, and nothing deploys.
+  places:
+    name: What to deploy
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.places.outputs.api }}
+      web: ${{ steps.places.outputs.web }}
+      migrate: ${{ steps.places.outputs.migrate }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: places
+        run: scripts/deploy-places.sh >>"$GITHUB_OUTPUT"
+        env:
+          DEPLOY_API: ${{ vars.DEPLOY_API }}
+          DEPLOY_WEB: ${{ vars.DEPLOY_WEB }}
+          EVENT: ${{ github.event_name }}
+          DB_MIGRATIONS: ${{ inputs.db_migrations }}
+          CHOSEN_API: ${{ inputs.deploy_api }}
+          CHOSEN_WEB: ${{ inputs.deploy_web }}
+
   # Every deploy runs the scan, a manual one included, and nothing deploys
   # unless it passes.
   security-scan:
@@ -96,11 +129,11 @@ jobs:
           extra_args: --only-verified
 
   db-migrate:
-    needs: security-scan
+    needs: [places, security-scan]
     if: >-
       ${{
-        always()
-        && (github.event_name == 'push' || inputs.db_migrations != 'skip')
+        !cancelled()
+        && needs.places.outputs.migrate == 'true'
         && needs['security-scan'].result == 'success'
       }}
     name: DB Migrate
@@ -144,12 +177,11 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_MIGRATE_URL }}
 
   deploy-api:
-    needs: [security-scan, db-migrate]
+    needs: [places, security-scan, db-migrate]
     if: >-
       ${{
-        always()
-        && (github.event_name == 'push' || inputs.deploy_api)
-        && (github.event_name == 'push' || inputs.db_migrations != 'only')
+        !cancelled()
+        && needs.places.outputs.api == 'cloud-run'
         && needs['security-scan'].result == 'success'
         && (needs['db-migrate'].result == 'success' || needs['db-migrate'].result == 'skipped')
       }}
@@ -225,18 +257,100 @@ jobs:
             --startup-probe=tcpSocket.port=8080,periodSeconds=5,timeoutSeconds=5
             --allow-unauthenticated
 
-  # Runs in parallel with db-migrate → deploy-api (web never touches the DB)
+  # After the API, never before it: a new page can ask for what only the new API
+  # has. So it runs when deploy-api went well, or when nobody wanted that one,
+  # and not when it or db-migrate has failed.
   deploy-web:
-    needs: security-scan
+    needs: [places, security-scan, db-migrate, deploy-api]
     if: >-
       ${{
-        always()
-        && (github.event_name == 'push' || inputs.deploy_web)
-        && (github.event_name == 'push' || inputs.db_migrations != 'only')
+        !cancelled()
+        && needs.places.outputs.web == 'cloud-run'
         && needs['security-scan'].result == 'success'
+        && (needs['db-migrate'].result == 'success' || needs['db-migrate'].result == 'skipped')
+        && (needs['deploy-api'].result == 'success' || needs.places.outputs.api == '')
       }}
     name: Deploy Web
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      # Browsers load these with the app, and nothing changes them there later.
+      # The addresses are those of the API's settings. It stops without them
+      - name: What the web app is built with
+        id: web
+        run: |
+          {
+            echo "args<<END_OF_ARGS"
+            scripts/deploy-addresses.sh
+            echo "NEXT_PUBLIC_VAPID_PUBLIC_KEY=$VAPID_PUBLIC_KEY"
+            # ── quickdraw-game:start ──
+            echo "NEXT_PUBLIC_DISCORD_CLIENT_ID=$DISCORD_CLIENT_ID"
+            # ── quickdraw-game:end ──
+            echo "END_OF_ARGS"
+          } >>"$GITHUB_OUTPUT"
+        env:
+          VAPID_PUBLIC_KEY: ${{ vars.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}
+          # ── quickdraw-game:start ──
+          DISCORD_CLIENT_ID: ${{ vars.NEXT_PUBLIC_DISCORD_CLIENT_ID }}
+          # ── quickdraw-game:end ──
+      - uses: google-github-actions/auth@v3
+        id: auth
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: oauth2accesstoken
+          password: ${{ steps.auth.outputs.access_token }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          tags: >-
+            ${{ env.REGISTRY }}/${{ secrets.GCP_PROJECT_ID }}/${{ env.SERVICE_NAME }}/web:${{ github.sha }},
+            ${{ env.REGISTRY }}/${{ secrets.GCP_PROJECT_ID }}/${{ env.SERVICE_NAME }}/web:latest
+          build-args: ${{ steps.web.outputs.args }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Deploy to Cloud Run
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ env.SERVICE_NAME }}-web
+          image: ${{ env.REGISTRY }}/${{ secrets.GCP_PROJECT_ID }}/${{ env.SERVICE_NAME }}/web:${{ github.sha }}
+          region: ${{ env.REGION }}
+          # It has no database, no secret and no state, so several of it can run
+          # beside each other (max-instances).
+          # min-instances=0: after a quiet hour none runs, which costs nothing.
+          # The first visitor then waits with an empty window until one has
+          # started. The page's own words about a slow server can't help there,
+          # because the page isn't there yet. 1 ends that, and costs money.
+          flags: >-
+            --port=3000
+            --cpu=1
+            --memory=512Mi
+            --min-instances=0
+            --max-instances=4
+            --cpu-boost
+            --execution-environment=gen2
+            --allow-unauthenticated
+  # ── quickdraw-experimental:start ──
+  # Asks production itself: each page of both web apps, every script that they
+  # load, and whether they call the right API. It only reads. A new version can
+  # take a moment to be at its address, so it tries for a minute.
+  look:
+    needs: deploy-web
+    if: ${{ !cancelled() && needs.deploy-web.result == 'success' }}
+    name: Look at production
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
@@ -245,34 +359,17 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version-file: ".nvmrc"
-      - name: Restore dependencies cache
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.bun/install/cache
-            node_modules
-            apps/*/node_modules
-            packages/*/node_modules
-          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock', 'package.json', 'apps/**/package.json', 'packages/**/package.json') }}
-      - run: bun install --frozen-lockfile --ignore-scripts
-      # vercel build runs next outside turbo, so the workspace dependencies must
-      # be built here. @project/db#build runs prisma generate for us.
-      - name: Build dependencies
-        run: bunx turbo build --filter='@project/web^...'
-        env:
-          DATABASE_URL: "postgresql://dummy:dummy@localhost:5432/dummy"
-      - name: Pull Vercel config
-        run: bunx vercel pull --yes --environment=production --token="${{ secrets.VERCEL_TOKEN }}"
-        env:
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-      - name: Build locally
-        run: bunx vercel build --prod --token="${{ secrets.VERCEL_TOKEN }}"
-        env:
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-      - name: Deploy prebuilt
-        run: bunx vercel deploy --prebuilt --prod --token="${{ secrets.VERCEL_TOKEN }}"
-        env:
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      # Asked for once more, and no output of deploy-web: GitHub drops an output
+      # that has a secret in it, as an address with the project's id does
+      - name: Load all pages
+        run: |
+          scripts/deploy-addresses.sh >>addresses
+          . ./addresses
+          until bun run --cwd apps/web-experimental served "$NEXT_PUBLIC_SITE_URL" "$NEXT_PUBLIC_API_URL"; do
+            if [ "$SECONDS" -ge 60 ]; then
+              echo "::error::$NEXT_PUBLIC_SITE_URL isn't as it should be. DEPLOYMENT.md says how to go back to the version before"
+              exit 1
+            fi
+            sleep 10
+          done
+  # ── quickdraw-experimental:end ──

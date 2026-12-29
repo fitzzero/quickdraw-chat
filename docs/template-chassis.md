@@ -30,7 +30,8 @@ git diff --stat template/dev..HEAD -- package.json 'apps/*/package.json' \
   apps/web-experimental/scripts apps/browser-tests eslint-plugin-project \
   apps/api/src/__tests__/utils/browser-server.ts \
   .github/workflows/ci.yml .github/workflows/advisories.yml \
-  .github/workflows/deploy.yml .github/workflows/quickdraw-upgrade.yml .claude
+  .github/workflows/deploy.yml scripts/deploy-places.sh scripts/deploy-addresses.sh \
+  pm2.config.cjs .github/workflows/quickdraw-upgrade.yml .claude
 git diff template/dev..HEAD -- <path>
 ```
 
@@ -90,7 +91,8 @@ fork owns is the fork's own. These differences are in every fork:
 | `.github/workflows/ci.yml`                                    | every gate: the secret scan, the audit (on pull requests, and on runs started for a branch), migration drift, format, lint, typecheck, the link checks, knip, `docs:check`, the build, the images, the tests and the browser tests                    | the jobs it adds                                                         |
 | `.github/workflows/advisories.yml`                            | the daily audit of `dev` and the issue it keeps                                                                                                                                                                                                       | the hour it runs                                                         |
 | `.github/workflows/quickdraw-upgrade.yml`                     | the call of quickdraw's own workflow, every day                                                                                                                                                                                                       | the hour it runs, and whether a patch merges by itself (`merge-patches`) |
-| `.github/workflows/deploy.yml`                                | the `security-scan` job, and every deploy job's `needs` on it                                                                                                                                                                                         | its targets: the service names, regions, secrets and the database        |
+| `.github/workflows/deploy.yml`                                | the `security-scan` job, and every deploy job's `needs` on it and on `places`; the web app after the API                                                                                                                                              | its targets: the service names, regions, secrets and the database        |
+| `scripts/deploy-*.sh`, `pm2.config.cjs`                       | that nothing deploys without a name of its place, the refusal of addresses that nobody finds, production under `NODE_ENV=production`                                                                                                                  | the places it adds, its ports                                            |
 | `.claude/`                                                    | the linked rules and skills (`quickdraw-skills link`, `conveyor-skills link`), and `paths:` frontmatter on every rules file                                                                                                                           | its own rules and skills                                                 |
 
 The fork owns the rest: the services (`apps/api/src/services/`), the

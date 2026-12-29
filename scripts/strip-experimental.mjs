@@ -143,9 +143,6 @@ editJson("apps/api/src/__tests__/services/__access__/access-snapshot.int.test.ts
   };
   drop(data);
 });
-editJson("apps/web/vercel.json", (data) => {
-  data.buildCommand = "next build";
-});
 editJson("apps/web/src/messages/en.json", (data) => {
   delete data.Common.otherApp;
 });
