@@ -46,7 +46,9 @@ notifications aren't set up, because the client sees no
 In production the private key belongs in your secret store (GCP Secret
 Manager for the Cloud Run deploy); the public key and subject are non-secret
 (`apps/api/env.cloudrun.yaml`). The web build needs
-`NEXT_PUBLIC_VAPID_PUBLIC_KEY` at build time (Vercel env var).
+`NEXT_PUBLIC_VAPID_PUBLIC_KEY` at build time: a repository variable of that name
+for the deploy workflow (**Settings → Secrets and variables → Actions →
+Variables**).
 
 ## Design notes
 

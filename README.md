@@ -97,7 +97,7 @@ Both scope shapes are in here, end to end:
 <!-- ── quickdraw-game:end ── -->
 - **MCP server** — every service method served as an MCP tool over stdio (`.mcp.json` wired for Claude Code), with the same access checks as the web app.
 - **Tests that pin behavior** — the integration suites run on in-memory PGlite locally (no PostgreSQL, seconds) and real PostgreSQL in CI, with an access matrix per service, a committed snapshot of who may call each method and open each row and list, live-delta tests over real sockets, component tests against the real server, and committed query budgets for the hot paths.
-- **CI/CD included** — migration drift checks, lint/typecheck/build, sharded tests, the API reference checked against the contracts, and a parameterized deploy workflow (TruffleHog → migrate → Cloud Run → Vercel).
+- **CI/CD included** — migration drift checks, lint/typecheck/build, sharded tests, the API reference checked against the contracts, and a parameterized deploy workflow (TruffleHog → migrate → API and web app on Cloud Run) that deploys only what you switch on.
 - **Guardrails for humans & agents** — oxlint on `@fitzzero/quickdraw-lint`'s template config (untracked writes, unbounded reads, raw sockets, removed APIs, ...), oxfmt, tsgo, turbo, bun; quickdraw's agent rules and skills linked into `.claude/` beside this app's own path-scoped rules.
 
 ## Quick Start
@@ -222,7 +222,7 @@ either way — the rename just fixes package/database/display names.
 
 **What's already configured:** strict linting (quickdraw-lint's template
 config plus a local custom-rule plugin), unit/integration test lanes, CI with
-migration drift checks, a parameterized deploy workflow (Cloud Run + Vercel),
+migration drift checks, a parameterized deploy workflow (Cloud Run),
 Dockerfiles, mock OAuth dev login, Claude Code rules + hooks, quickdraw's
 agent rules and skills (`@fitzzero/quickdraw-skills`) and the shared
 Conveyor workflow skills (`@rallycry/conveyor-skills`), both symlinked into
@@ -518,9 +518,12 @@ integration test renders real pages against the same server
 See [DEPLOYMENT.md](DEPLOYMENT.md). The short version: fill in the
 placeholders in `.github/workflows/deploy.yml` + `apps/api/env.cloudrun.yaml`
 (`CLIENT_URL`, `API_URL` and `ADMIN_EMAILS` there), create the GitHub/GCP
-secrets it lists, and run the Deploy workflow
-(TruffleHog scan → prisma migrate → Cloud Run API → Vercel web). Prefer
-self-hosting? The Dockerfiles + `docker-compose.yml` cover that path too.
+secrets it lists, and set the repository variables `DEPLOY_API` and
+`DEPLOY_WEB` to `cloud-run`. Until then, a merge into `main` deploys nothing.
+From then on each one does: TruffleHog scan → prisma migrate → the API → the
+web app, both on Cloud Run. Prefer self-hosting? The Dockerfiles +
+`docker-compose.yml` cover that path too, and `pm2.config.cjs` a server of your
+own that fetches `main`.
 
 ## License
 
