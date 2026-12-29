@@ -17,7 +17,8 @@ export interface Own {
 /** What somebody can do there. It stays the same object, or a page would make all of its rows anew. */
 export interface Does {
   readonly type: (draft: string) => void;
-  readonly send: (words: string) => void;
+  /** Sends what stands in the field, as soon as that's possible. */
+  readonly send: () => void;
   readonly retry: (id: string) => void;
   readonly dismiss: (id: string) => void;
   readonly older: () => void;
@@ -88,14 +89,13 @@ function besides({ messages, coming = [], refused = [], older }: Talk) {
   ];
 }
 
+/** Whether what stands in the field can go right now. */
+export const canSend = ({ around, talk, draft }: Own): boolean =>
+  draft.trim() !== "" && !talk.isSending && !around.isLost && talk.messages !== undefined;
 /** The field below them, and its button. Without a connection, it keeps what somebody has written. */
-function write({ around, talk, draft }: Own, { type, send }: Does) {
-  const words = draft.trim();
-  const canSend = words !== "" && !talk.isSending && !around.isLost && talk.messages !== undefined;
-  const go = (): void => {
-    type("");
-    send(words);
-  };
+function write(now: Own, { type, send }: Does) {
+  const { around, draft } = now;
+  const isReady = canSend(now);
   return {
     Draft: {
       value: draft,
@@ -104,14 +104,13 @@ function write({ around, talk, draft }: Own, { type, send }: Does) {
         : (typed: string) => {
             type(typed.slice(0, LONGEST));
           },
-      onEnter: () => {
-        if (canSend) go();
-      },
+      // When it can't go yet, it goes later
+      onEnter: send,
     },
     Send: {
-      is: canSend ? "ready" : "nothing to send",
+      is: isReady ? "ready" : "nothing to send",
       says: "Send message",
-      onPress: canSend ? go : null,
+      onPress: isReady ? send : null,
     },
   } as const;
 }
@@ -123,6 +122,7 @@ export function own(now: Own, does: Does) {
   return {
     Main: closed ? "closed" : hasFailed ? "failed" : "open",
     Talk: besides(talk),
+    Loading: around.isSlow ? "slow" : null,
     "Load older messages": older === "there" ? does.older : null,
     Message: each(messages, Row, around.me),
     Coming: each(coming, Coming),

@@ -3,7 +3,7 @@
 
 import type { Locator } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
-import { holdAnswers } from "../pages-steps.js";
+import { holdAnswers, isTaken } from "../pages-steps.js";
 import { main, menu, say, staysPut, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does all of this");
@@ -27,6 +27,25 @@ test("the bar and the tab say what it's called, also when somebody gives it anot
   await expect(page.getByRole("heading", { name: "Your Chats" })).toBeVisible();
   await expect(page).toHaveTitle("Your Chats");
   await expect(inBar("Release day")).toBeHidden();
+});
+
+test("on paper, a chat has the whole width", async ({ demo, isMobile, open, viewport }) => {
+  const page = await open("user", `/chats/${demo.chatId}`);
+  await expect(page.getByText("Open two browsers with different demo users")).toBeVisible();
+  const [menuLink, members] = [
+    page.getByRole("link", { name: "Home", exact: true }),
+    page.getByText("Members", { exact: true }),
+  ];
+  await expect(menuLink).toBeVisible({ visible: !isMobile });
+  await expect(members).toBeVisible({ visible: !isMobile });
+  await page.emulateMedia({ media: "print" });
+  await expect(menuLink).toBeHidden();
+  await expect(members).toBeHidden();
+  const { x = 0, width = 0 } = (await main(page).boundingBox()) ?? {};
+  expect(x).toBeLessThan(30);
+  expect((viewport?.width ?? 0) - x - width).toBeLessThan(30);
+  // And it still says which chat that is
+  await expect(page.getByRole("banner").getByRole("heading", { name: "Welcome 👋" })).toBeVisible();
 });
 
 test("signed out, one reads that, signs in, and is in the chat", async ({ demo, open }) => {
@@ -78,6 +97,90 @@ test("what I send is there at once, and nothing moves when the server has it", a
   await expect(words).toHaveCount(1);
   await field.press("Enter");
   await expect(page.getByText("And a cake")).toBeVisible();
+});
+
+test.describe("Enter before the messages are there", () => {
+  /** A chat whose messages only come with `letGo`, and the field in it. */
+  async function openEarly({
+    open,
+    rows,
+  }: Pick<Parameters<Parameters<typeof test>[2]>[0], "open" | "rows">) {
+    const path = `/chats/${await rows.chat("Weekend", { admin: "Admin", user: "Read" })}`;
+    const page = await open("user", "/nowhere");
+    const { letGo } = await holdAnswers(page, "byChat");
+    await page.goto(addressOf(path));
+    await isTaken(page);
+    return { page, path, letGo, field: page.getByRole("textbox", { name: "Message" }) };
+  }
+  test("sends what stands in the field once they are, and only once", async ({ open, rows }) => {
+    const { page, field, letGo } = await openEarly({ open, rows });
+    await field.fill("I'll bring the lamps");
+    await field.press("Enter");
+    await field.press("Enter");
+    await expect(field).toHaveValue("I'll bring the lamps");
+    // Until then, one can still change it
+    await field.fill("I'll bring the cake");
+    letGo();
+    await expect(page.getByText("I'll bring the cake")).toBeVisible();
+    await expect(page.getByText("Sending…")).toBeHidden();
+    await expect(page.getByText("I'll bring")).toHaveCount(1);
+    await expect(field).toHaveValue("");
+  });
+
+  test("sends nothing when somebody has emptied the field since then", async ({ open, rows }) => {
+    const { page, field, letGo } = await openEarly({ open, rows });
+    await field.fill("I'll bring the lamps");
+    await field.press("Enter");
+    await field.fill("");
+    await field.fill("Who has the");
+    letGo();
+    await expect(page.getByText("No messages yet. Start the conversation!")).toBeVisible();
+    await expect(field).toHaveValue("Who has the");
+    await field.fill("Who has the key?");
+    await field.press("Enter");
+    await expect(page.getByText("Who has the key?")).toBeVisible();
+    await expect(page.getByText("Sending…")).toBeHidden();
+    await expect(page.getByText("I'll bring the lamps")).toHaveCount(0);
+  });
+
+  test("sends it as well for whoever has gone on by then", async ({ open, rows }) => {
+    const { page, path, field, letGo } = await openEarly({ open, rows });
+    await field.fill("I'll bring the lamps");
+    await field.press("Enter");
+    await menu(page, "Home");
+    await expect(field).toBeHidden();
+    letGo();
+    const other = await open("admin", path);
+    await expect(other.getByText("I'll bring the lamps")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByText("I'll bring the lamps")).toHaveCount(1);
+    await expect(field).toHaveValue("");
+  });
+});
+
+test("Enter while the last message is still on its way sends the next one after it", async ({
+  open,
+  rows,
+}) => {
+  const id = await rows.chat("Weekend", { user: "Read" });
+  const page = await open("user", "/nowhere");
+  const { letGo } = await holdAnswers(page, "postMessage");
+  await page.goto(addressOf(`/chats/${id}`));
+  const field = page.getByRole("textbox", { name: "Message" });
+  await field.fill("I'll bring the lamps");
+  await field.press("Enter");
+  await expect(page.getByText("Sending…")).toBeVisible();
+  await field.fill("And a cake");
+  await field.press("Enter");
+  await expect(field).toHaveValue("And a cake");
+  letGo();
+  const [lamps, cake] = [page.getByText("I'll bring the lamps"), page.getByText("And a cake")];
+  await expect(cake).toBeVisible();
+  await expect(page.getByText("Sending…")).toBeHidden();
+  expect(await topOf(lamps)).toBeLessThan(await topOf(cake));
+  await expect(lamps).toHaveCount(1);
+  await expect(cake).toHaveCount(1);
+  await expect(field).toHaveValue("");
 });
 
 test("whoever has sent something writes the next one, with the mouse, the keys or a finger", async ({

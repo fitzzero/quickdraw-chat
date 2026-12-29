@@ -13,6 +13,7 @@ paths:
   - "apps/browser-tests/tests/board.spec.ts"
   - "apps/browser-tests/tests/pages.spec.ts"
   - "apps/browser-tests/tests/looks.spec.ts"
+  - "apps/browser-tests/tests/files-here.spec.ts"
   - "apps/browser-tests/tests/first-here.spec.ts"
   - "apps/browser-tests/tests/lab.spec.ts"
   - "apps/browser-tests/tests/mine-here.spec.ts"
@@ -60,6 +61,13 @@ the time when it was an experiment.
   address that the API knows, and there one gets the app that one has chosen.
 - **What the browser keeps goes through `src/storage.ts`.** Some browsers keep nothing for
   some pages, and throw when they're only asked.
+- **What has its version in its address stays in the browser for a year** (`KEPT` in
+  `apps/web/next.config.mjs`), so a second visit asks for none of it: the scripts in `chunks`, whose
+  names come from what is in them, and each file with this build behind `?v=`. The server gives that
+  year to its own build alone. During a deploy, a new page can ask an old server for
+  `pages.js?v=<new>`, and that one has another file of this name. What isn't there is a 404, and nobody
+  keeps that. `scripts/served.ts` looks at all of it on the finished image, and `files-here.spec.ts` at
+  what a browser makes of it.
 - **A page that is opened during a deploy gets well by itself.** Without its scripts nothing
   on it would run. So it asks for itself every two seconds, stays as it is until the web server
   answers, asks for its files past the browser's cache, and then loads again
@@ -77,8 +85,9 @@ the time when it was an experiment.
   sends anything. Whoever sends a link around sends it for both apps.
 - **A page that only one app has is there for everybody.** The game, the admin's pages, `/discord`
   and `/auth/callback` are the standard app's, and the boards and the lab are ours. An address that
-  no page has is our "Not Found". The web server answers 200 there, as for each file that it sends,
-  so the HTML says `noindex`.
+  no page has is our "Not Found", with status 404. A rewrite answers 200 with each file that it sends,
+  so a route of Next's sends this one (`apps/web/src/app/%5Fui/nowhere`). And a page of ours that waits
+  for the web server takes a 404 for an answer, too.
 - **The switch stands in the bar of both apps** (`toStandard` in `src/app.ts`, and
   `ExperimentalSwitch.tsx` in the standard one). It changes the cookie and loads the same address
   again. From a page that only one app has, the other one begins at its home page.
@@ -120,14 +129,15 @@ the time when it was an experiment.
   is, which look and ink somebody has chosen, and how far somebody had scrolled who comes back. The page
   for a phone stands in there, and those for wider windows in a `<noscript>` each, so nobody finds
   anything twice. Every other look has style sheets in files of its own (`first/`). And what somebody has
-  typed or pressed before the script came isn't lost.
+  typed or pressed before the script came isn't lost, nor is Enter in a field that does something with it.
 - **What the device remembers for the first picture is no secret** (`awaited.ts`): how many chats stood
   in the menu. No name, no title and no id, because the next person here would see that before the
   server has said who they are.
 - **`first-here.spec.ts` compares the picture of a page before its script with the one after it,** and
   `scripts/served.ts` what a server sends: each address its own HTML, which asks for its scripts at
-  once and has at most 20 KB. Only an address that no page has gets `pages.html`, which is empty until
-  the script comes. A page whose first state depends on the question behind its address
+  once and has at most 20 KB. A private page also names the code of what stands there for everybody else
+  (`screens` in `written.ts`), because it waits for both. Only an address that no page has gets
+  `pages.html`, which is empty until the script comes. A page whose first state depends on the question behind its address
   (`readsQuestion`) is written anew when there's one.
 - **The first title that is there right now is the page's main one.** While a page runs, quickdraw-ui hands
   that on in `aria-level`, which Playwright's `level` doesn't read. A test asks `mainTitles(page)`
@@ -191,6 +201,9 @@ the time when it was an experiment.
   (`SIGNED_OUT`), and changes them when a session begins or ends.
 - **`me` is known before `who`** (`frame.ts`): whose session it is, before what they're called. A page
   asks for its data with `me`, so it waits for no name, and it's there when that never comes.
+- **When the server takes long to wake up, the page itself says so** (`isSlow`), as the sidebar does,
+  which nobody sees on a phone. The words come below the gray places, so nothing moves for them.
+- **On paper, nothing stands beside the page** (`pages.css`): neither the menu nor a chat's members.
 - **What the chat is called that somebody is in** stands in the bar and in the browser's tab: its page
   says it to the frame (`chat`), and whoever goes on takes it away. Until somebody knows it, that's
   `null`, and its place is gray. The table of addresses says so too (`chat: null`), for the first picture.
@@ -199,6 +212,10 @@ the time when it was an experiment.
 - **A message is the same object as long as nothing in it changes** (`chat.ts`), so a new one costs one
   row and not a thousand. What is on its way and what was refused stand in lists of their own below
   the others, because a row has the boxes of all its states in the page, also those that aren't there.
+- **Enter in a chat is never forgotten** (`Writing` in `chat-screen.ts`). While the messages aren't there, or
+  the last one is still on its way, nothing can go. So it goes as soon as it can: once, and what stands in
+  the field by then. Whoever has emptied the field sends nothing, and whoever has gone on doesn't have to
+  come back for it.
 - **A late answer changes nothing on the page after that.** What somebody has done outlives the page
   where they did it: a message that is refused meanwhile is still there for whoever comes back
   (`outbox.ts`), and so is what became of an invitation (`details-screen.ts`). And what says its

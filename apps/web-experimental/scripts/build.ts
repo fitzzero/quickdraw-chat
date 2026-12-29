@@ -59,8 +59,9 @@ function whichUi(): { readonly linked: boolean; readonly name: string } {
  * During a deploy the web server is away for a moment, and just before that it doesn't know the new
  * files yet. A page that comes then lacks a script, so nothing on it would ever run. It stays as it
  * is until the server answers, and then it loads again. A reload any sooner would put an error page
- * in its place, for good. The browser may have kept a wrong answer for a file, so the page first
- * asks for all of them again, past the browser's cache.
+ * in its place, for good. A 404 is an answer, too: the page can be the one for an address that no page has.
+ * The browser may have kept a wrong answer for a file, so the page first asks for all of them again, past
+ * the browser's cache.
  */
 const comeAgain = `<script>
       let isWaiting = false;
@@ -71,7 +72,7 @@ const comeAgain = `<script>
           const signal = AbortSignal.timeout(8000);
           const answer = await fetch(address, { cache: "reload", signal });
           await answer.blob();
-          return answer.ok;
+          return answer.ok || answer.status === 404;
         };
         let isBack = false;
         while (!isBack) {
@@ -91,9 +92,19 @@ const untilItsWhole = (html: string): string =>
     .replace(/<script type="module"|<link rel="stylesheet"/g, `$& onerror="comeAgain()"`);
 
 /**
- * A page asks for its script and style as they are now: `app.js?v=<time>`. The
+ * Which build of the web server these files belong to. `bun run dev` has none, and neither has whoever
+ * runs this script before the first one.
+ */
+function serversBuild(): string {
+  const file = `../web/${setting("NEXT_DIST_DIR") ?? ".next"}/BUILD_ID`;
+  return !watching && existsSync(file) ? `${readFileSync(file, "utf8")}.` : "";
+}
+/**
+ * A page asks for its script and style as they are now: `app.js?v=<build>.<time>`. The
  * files keep their names, and a CDN may let a browser hold on to one for minutes
- * after a deploy, whatever its header says. What several scripts share is in
+ * after a deploy, whatever its header says. The web server lets a browser keep those of
+ * its own build for a year (its next.config.mjs), and the time makes another address of
+ * whatever is bundled once more for the same one. What several scripts share is in
  * `chunks`, where a file with something else in it has another name.
  */
 const pages: Plugin = {
@@ -103,7 +114,7 @@ const pages: Plugin = {
       const html = readFileSync(path, "utf8")
         // Nobody who gets the page reads what stands there about it
         .replace(/\n *<!--.*?-->/gsu, "")
-        .replace(/\.(?:css|js)(?=")/g, `$&?v=${Date.now()}`);
+        .replace(/\.(?:css|js)(?=")/g, `$&?v=${serversBuild()}${Date.now()}`);
       return { contents: untilItsWhole(html), loader: "copy" };
     });
   },

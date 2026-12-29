@@ -1,5 +1,5 @@
 // What the page about oneself looks like, beside the frame.
-import { lookOf, only, wrongWords } from "../looks/look";
+import { lookOf, only, small, wrongWords } from "../looks/look";
 import Drawing from "./profile-drawing";
 
 export const look = lookOf(Drawing, "My profile", {
@@ -17,6 +17,7 @@ export const look = lookOf(Drawing, "My profile", {
     "My profile.Page.Main.Mine.Card.Beside.Gray name": { round: 8 },
     "My profile.Page.Main.Mine.Card.Beside.Gray email": { round: 8 },
     "My profile.Page.Main.Mine.Others": { pad: 20, gap: 8, round: 18 },
+    "My profile.Page.Main.Mine.Slow": { pad: [10, 0], words: small },
     "My profile.Page.Main.Mine.Failed": { pad: [32, 0], gap: 12 },
   },
   bones: ({ surface, mine, quiet, sign, loud, wrong, can }) => ({
@@ -35,6 +36,7 @@ export const look = lookOf(Drawing, "My profile", {
     // ── quickdraw-game:start ──
     "My profile.Page.Main.Mine.Others.In the game": quiet,
     // ── quickdraw-game:end ──
+    "My profile.Page.Main.Mine.Slow": quiet,
     "My profile.Page.Main.Mine.Failed.Why": quiet,
   }),
   glass: ({ surface, soft, first, wrong, can }) => ({
@@ -50,6 +52,7 @@ export const look = lookOf(Drawing, "My profile", {
     // ── quickdraw-game:start ──
     "My profile.Page.Main.Mine.Others.In the game": soft,
     // ── quickdraw-game:end ──
+    "My profile.Page.Main.Mine.Slow": soft,
     "My profile.Page.Main.Mine.Failed.Why": soft,
   }),
 });

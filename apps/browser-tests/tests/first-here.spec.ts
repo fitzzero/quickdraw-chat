@@ -3,7 +3,7 @@
 
 import type { Locator, Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
-import { barsOf, drawnBy, isTaken, leave, places } from "../pages-steps.js";
+import { barsOf, drawnBy, isTaken, leave, openSilent, places, tookLong } from "../pages-steps.js";
 import { main, openMine, staysPut, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does all of this");
@@ -56,18 +56,6 @@ const seenOn = (page: Page): Promise<unknown> =>
   // oxlint-disable-next-line project/by-role-and-name -- what comes and goes within a few frames
   page.evaluate(() => Reflect.get(globalThis, "seen") as unknown);
 
-/** Opens a page whose server says nothing, so it only knows what it brings along. */
-async function openSilent(page: Page, path: string): Promise<void> {
-  // However long this takes on a busy computer, nothing says so (`SLOW` in src/pages/frame.ts)
-  await page.addInitScript(() => {
-    const later = globalThis.setTimeout.bind(globalThis);
-    const soon = (what: () => void, wait = 0) => (wait === 2500 ? 0 : later(what, wait));
-    Object.assign(globalThis, { setTimeout: soon });
-  });
-  await page.routeWebSocket(/\/socket\.io\//u, () => undefined);
-  await page.route(/\/auth\/providers/u, () => undefined);
-  await page.goto(addressOf(path), { waitUntil: "commit" });
-}
 /** What waits for `held` goes on when somebody says so. */
 function gate(): { readonly held: Promise<void>; readonly letGo: () => void } {
   const line = { letGo: (): void => undefined };
@@ -201,6 +189,23 @@ for (const [path, name] of PAGES) {
     await openSilent(page, path);
     await isTaken(page);
     await isAsBefore();
+  });
+}
+
+for (const path of ["/chats", CHAT, "/profile"]) {
+  test(`${path} says that the server takes long, and nothing moves for that`, async ({
+    context,
+  }) => {
+    const page = await context.newPage();
+    await openSilent(page, path);
+    await isTaken(page);
+    const words = main(page).getByText(/^Warming up the server/u);
+    await expect(words).toBeHidden();
+    const before = await places(page);
+    await tookLong(page);
+    await expect(words).toBeInViewport({ ratio: 1 });
+    // All that was there is where it was. On a desk, the sidebar says it as well
+    expect(await places(page)).toEqual(expect.arrayContaining(before));
   });
 }
 
@@ -523,6 +528,22 @@ for (const [way, comeTo] of Object.entries(WAYS)) {
       await expect(field).toBeFocused();
       await page.getByRole("button", { name: "Send message" }).click();
       await expect(page.getByText("I was quicker")).toBeVisible();
+      await expect(field).toHaveValue("");
+    });
+
+    test("has sent what they have written with Enter, and only once", async ({ demo, open }) => {
+      const page = await open("user", "/nowhere");
+      const { letGo } = await comeTo(page, addressOf(`/chats/${demo.chatId}`));
+      const field = page.getByRole("textbox", { name: "Message" });
+      await field.pressSequentially("I was quicker");
+      await field.press("Enter");
+      await field.press("Enter");
+      // No new line has begun
+      await expect(field).toHaveValue("I was quicker");
+      await letGo();
+      await expect(page.getByText("I was quicker")).toBeVisible();
+      await expect(page.getByText("Sending…")).toBeHidden();
+      await expect(page.getByText("I was quicker")).toHaveCount(1);
       await expect(field).toHaveValue("");
     });
 

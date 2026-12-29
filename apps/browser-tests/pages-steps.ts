@@ -2,7 +2,7 @@
 
 import type { Locator, Page } from "playwright/test";
 import { webUrl } from "./apps.js";
-import { expect } from "./fixtures.js";
+import { addressOf, expect } from "./fixtures.js";
 
 /** Pages and their files, but nothing of the API. */
 export const isOfWebServer = ({ origin }: URL): boolean => origin === webUrl();
@@ -73,6 +73,29 @@ export const drawnBy = (page: Page, by: "the build" | "the script"): Locator =>
 /** The script has the page by now, so the page's code and its look have come, too. */
 export const isTaken = (page: Page): Promise<void> =>
   expect(drawnBy(page, "the script")).toHaveCount(1);
+
+/**
+ * Opens a page whose server says nothing, so it only knows what it brings along. However long this takes on a
+ * busy computer, the page doesn't find that slow (`SLOW` in src/pages/frame.ts) before `tookLong`.
+ */
+export async function openSilent(page: Page, path: string): Promise<void> {
+  await page.addInitScript(() => {
+    const later = globalThis.setTimeout.bind(globalThis);
+    const soon = (what: () => void, wait = 0) => {
+      if (wait !== 2500) return later(what, wait);
+      addEventListener("tooklong", what);
+      return 0;
+    };
+    Object.assign(globalThis, { setTimeout: soon });
+  });
+  await page.routeWebSocket(/\/socket\.io\//u, () => undefined);
+  await page.route(/\/auth\/providers/u, () => undefined);
+  await page.goto(addressOf(path), { waitUntil: "commit" });
+}
+/** Now it does. */
+export const tookLong = (page: Page): Promise<boolean> =>
+  // oxlint-disable-next-line project/by-role-and-name -- only the page's own clock says so
+  page.evaluate(() => dispatchEvent(new Event("tooklong")));
 
 /**
  * Leaves the page that is there. Its files and its line to the server can still be on their way, and
