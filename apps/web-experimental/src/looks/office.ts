@@ -1,0 +1,85 @@
+// The look "Office": bright, flat and calm. White sheets with a thin line around them lie on light gray, and one
+// blue says what matters. Any company could have it.
+import { dress } from "@fitzzero/quickdraw-ui/flesh";
+import { type BoxLook, inks, putsOn } from "./look";
+
+const [NONE, WHITE] = [0, 0xffffffff];
+const [INK, SOFT, QUIET] = [0x1b2432ff, 0x55606fff, 0x3b4656ff];
+/** The thin line around a sheet, and a stronger one around what somebody can press. */
+const [LINE, EDGE] = [0xdfe3e9ff, 0xcfd5ddff];
+const [BLUE, DARKER, DARKEST] = [0x1f5fd0ff, 0x184fb3ff, 0x123f92ff];
+/** Where somebody is, and what is as quiet as that. */
+const pale: BoxLook = { fill: 0xe9effbff, edge: 0xc5d5f3ff, ink: 0x1a4fadff };
+
+const sheet: BoxLook = { line: 1, fill: WHITE, edge: LINE };
+const top: BoxLook = { ...sheet, shadow: { far: 12, soft: 40, strong: 0.24 } };
+const menu: BoxLook = { ...sheet, shadow: { far: 6, soft: 20, strong: 0.18 } };
+const first: BoxLook = {
+  ...{ line: 1, fill: BLUE, edge: BLUE, ink: WHITE },
+  hover: { fill: DARKER, edge: DARKER, ink: WHITE },
+  press: { fill: DARKEST, edge: DARKEST },
+};
+const hover = { fill: 0xeceff4ff, ink: INK } as const;
+const press = { fill: 0xe1e6eeff } as const;
+const can: BoxLook = {
+  ...{ line: 1, fill: NONE, edge: NONE, ink: QUIET },
+  ...{ hover: { ...hover, edge: NONE }, press: { ...press, edge: NONE } },
+  on: { ...pale, edge: NONE },
+};
+const button: BoxLook = {
+  ...{ line: 1, fill: WHITE, edge: EDGE, ink: INK },
+  ...{ hover: { fill: 0xf1f4f9ff, edge: 0xb9c2ceff }, press: { fill: 0xe4e9f1ff } },
+  off: { fill: 0xf4f6f8ff, edge: LINE, ink: 0x69737fff },
+};
+const thing: BoxLook = {
+  ...{ ...sheet, shadow: { far: 1, soft: 2, strong: 0.06 } },
+  hover: { fill: WHITE, edge: 0x9db7e8ff, shadow: { far: 3, soft: 12, strong: 0.16 } },
+  press: { fill: 0xf5f8fdff, shadow: "none" },
+};
+const loud: BoxLook = { fill: INK, ink: WHITE, shadow: { far: 6, soft: 20, strong: 0.28 } };
+
+export const office = putsOn(dress, {
+  name: "Office",
+  behind: { fill: 0xf4f5f7ff },
+  paper: {
+    ...{ shade: 0x1b243252, shadow: 0x1b2f55ff, ink: INK, hint: 0x626d7bff },
+    ...{ ring: BLUE, mark: 0x1f5fd040 },
+  },
+  corners: { round: 8, pill: Infinity },
+  kinds: {
+    title: { ink: INK },
+    picture: pale,
+    box: { fill: 0xe6e9eeff },
+    ...{ button, link: { ink: QUIET, hover, press, on: { fill: pale.fill, ink: pale.ink } } },
+    field: { line: 1, fill: WHITE, edge: 0x8792a2ff, hover: { edge: QUIET } },
+    toggle: {
+      ...{ fill: WHITE, edge: 0x5d6878ff, on: { fill: BLUE, edge: WHITE } },
+      off: { fill: 0xf4f6f8ff, edge: 0xb4bcc7ff, ink: 0x69737fff },
+    },
+  },
+  jobs: {
+    ...{ main: {}, bar: sheet, side: sheet, top, menu, card: menu, surface: sheet },
+    danger: { ...sheet, edge: 0xe7b3aeff },
+    ...{ mine: { ...pale, line: 1 }, going: { ...pale, line: 1, fill: 0xf2f6fdff } },
+    code: { ...sheet, fill: 0xf7f8faff },
+    ...{ gray: { fill: 0xe6e9eeff }, room: { fill: NONE }, light: {} },
+    ...{ first, second: button, thing, can, button: { line: 1 }, still: {} },
+    away: { ink: 0xb3261eff, edge: 0xe7b3aeff, hover: { fill: 0xfdf3f2ff, edge: 0xd98a83ff } },
+    me: { ...sheet, ...{ hover: { fill: 0xf5f7faff, edge: EDGE }, press } },
+    ...{ looks: menu, look: { ...can, on: pale } },
+    ...{ sign: pale, face: { fill: BLUE, ink: WHITE }, chip: { ...sheet, ink: SOFT } },
+    ...{ loud, logo: { fill: NONE } },
+    // ── quickdraw-game:start ──
+    gold: { fill: 0xf7d57aff, ink: 0x4d3700ff },
+    silver: { fill: 0xd9dee6ff, ink: INK },
+    bronze: { fill: 0xeec7a6ff, ink: 0x5a3010ff },
+    you: first,
+    // ── quickdraw-game:end ──
+    ...inks({
+      ...{ name: INK, title: INK, strong: INK, soft: SOFT, over: BLUE, wrong: 0xb3261eff },
+      ...{ onFirst: WHITE, pale: 0x69737fff, onMine: INK, onMineSoft: 0x4a5870ff },
+      ...{ plain: 0x26303dff, comment: 0x616b79ff, string: 0x256b3aff, keyword: 0x8a2c8fff },
+      ...{ number: 0x9a4a07ff, type: 0x1b5f86ff, call: 0x1f55b8ff },
+    }),
+  },
+});

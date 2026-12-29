@@ -55,7 +55,10 @@ export const frame = {
         // Where the bar has no room for it
         Code: link("GitHub").onlyIn("with the code"),
       }),
-      Looks: same("Frame.Page.Header.Looks").at("top middle").onlyIn("with the looks"),
+      // On a phone, the bar has no room for their button
+      Looks: column.onlyIn("with the looks")({
+        "Some looks": row.many({ "One look": button("Bones").example.many }),
+      }),
       User: column.states({
         "signed in": {
           Me: button.row({
@@ -88,7 +91,11 @@ export const frame = {
           "This chat": title("Weekend trip").example.rest.onlyIn("in a chat"),
           "Gray name": box.wide(140).high(20).at("left middle").onlyIn("in some chat"),
         }),
-        Looks: row.at("right middle").onlyIn("with room")({ Look: button("Bones").example.many }),
+        Look: button.row.high(44).at("right middle").onlyIn("with the look")({
+          Half: text("◐").at("middle"),
+          // As wide as the longest name, so nothing beside it moves
+          "Its name": text("Quickdraw").example.wide(96).onlyIn("with its name"),
+        }),
         Standard: button.row
           .high(44)
           .at("right middle")
@@ -113,6 +120,9 @@ export const frame = {
     }),
     "Page menu": column.wide(220).over("Frame").below("Frame.Page.Header.Where.Here")({
       "Other page": link("Game").example.many,
+    }),
+    "Look menu": column.wide(180).over("Frame").below("Frame.Page.Header.Look")({
+      "Each look": button("Bones").example.many,
     }),
     "Lost connection": column.over("Frame").at("bottom middle")({
       Reconnecting: text("Reconnecting…"),

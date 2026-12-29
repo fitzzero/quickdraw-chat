@@ -1,27 +1,62 @@
-// Every look, and the bones in every ink. Only the build takes all of them (written.ts): a browser loads
-// the one that somebody has chosen (kept.ts).
-import { INKS, ink as inkOf } from "@fitzzero/quickdraw-ui/skin";
+// Every look at once. Only the build takes this (written.ts), and the lab: any other page loads the one look
+// that somebody wears (kept.ts).
+import { INKS, type Ink, type Skin } from "@fitzzero/quickdraw-ui/skin";
+import { groundsOf, keptInk } from "../ink";
 import { bones } from "./bones";
-import { type LookName, barsIn } from "./kept";
-import type { Puts } from "./look";
+import type { Around } from "./kept";
+import { type Light, inOneLight } from "./light";
+import type { PageLook, Puts } from "./look";
+import { EACH_LOOK, LOOKS, type LookName, USUAL } from "./names";
+import { office } from "./office";
 import { quickdraw } from "./quickdraw";
 
-interface Dressed {
-  /** The name of the ink, or of the class that the page's HTML has in the other look (pages.html). */
+export const PUTS: Readonly<Record<LookName, Puts>> = {
+  bones: bones(keptInk()),
+  office,
+  quickdraw,
+};
+
+/** A look, or the bones in one ink, as somebody has chosen it. */
+export interface Chosen {
+  /** So the style sheets of its first picture are called, such as "office", "blue" or "blue.night". */
   readonly name: string;
   readonly look: LookName;
-  readonly puts: Puts;
-  /** The color of the bar that a phone's browser has, by day and at night. */
-  readonly bars: readonly [day: string, night: string];
+  /** The side that it has, or that somebody has chosen for it. */
+  readonly light: Light | undefined;
+  /** What a page wears in this light. */
+  readonly wears: (page: PageLook, light: Light) => Skin;
 }
-/** The first one is what everybody sees who has chosen nothing. */
-export const EVERY_LOOK: readonly Dressed[] = [
-  ...INKS.map((ink) => ({
-    ...({ name: ink.name, look: "bones" } as const),
-    ...{ puts: bones(ink), bars: barsIn("bones", ink) },
-  })),
-  {
-    ...({ name: "glass", look: "quickdraw" } as const),
-    ...{ puts: quickdraw, bars: barsIn("quickdraw", inkOf("bone")) },
-  },
+const wornIn =
+  (puts: Puts): Chosen["wears"] =>
+  (page, light) =>
+    inOneLight(puts(page), light);
+const boned = (ink: Ink, light: Light | undefined): Chosen => ({
+  ...{ name: light === undefined ? ink.name : `${ink.name}.${light}`, look: "bones", light },
+  wears: wornIn(bones(ink)),
+});
+const chosen = (look: LookName): Chosen => ({
+  ...{ name: look, look, light: LOOKS[look].side, wears: wornIn(PUTS[look]) },
+});
+/** All that somebody can have chosen. */
+export const EACH_CHOICE: readonly Chosen[] = [
+  ...INKS.flatMap((ink) => [boned(ink, undefined), boned(ink, "day"), boned(ink, "night")]),
+  ...EACH_LOOK.filter((look) => look !== "bones").map(chosen),
 ];
+/** What everybody else sees. */
+export const USUAL_CHOICE: Readonly<Record<Light, Chosen>> = {
+  day: chosen(USUAL.day),
+  night: chosen(USUAL.night),
+};
+/** The colors around a page in each ink, for the script that is in all HTML (scripts/looks.ts). */
+export const INK_GROUNDS: Readonly<Record<string, Around>> = Object.fromEntries(
+  INKS.map((ink) => [ink.name, groundsOf(ink)]),
+);
+/**
+ * All that the HTML of a page says about its look is which one is on. A script in there does the same for
+ * whoever has another one (scripts/looks.ts).
+ */
+export const unnamed = (body: string, look: LookName): string =>
+  body
+    .replaceAll(' aria-pressed="true"', "")
+    .replaceAll(`"Look: ${LOOKS[look].name}"`, '"Look"')
+    .replaceAll(`>${LOOKS[look].name}</p>`, "></p>");

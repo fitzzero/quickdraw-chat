@@ -1,5 +1,6 @@
 // The look "Bones": the chosen ink without the names of the boxes, and with few lines. The sidebar and
-// the bar are quiet surfaces, and what one can press only shows itself under the hand.
+// the bar are quiet surfaces, and what one can press only shows itself under the hand. It's the only look
+// with two sides: an ink has colors for the day and for the night.
 import {
   type Colors,
   type Ink,
@@ -9,106 +10,86 @@ import {
   inked,
   withoutNames,
 } from "@fitzzero/quickdraw-ui/skin";
-import {
-  KINDS,
-  type Looks,
-  MANY,
-  OVER,
-  type Own,
-  type Puts,
-  type Tones,
-  aroundOf,
-  merged,
-} from "./look";
-import type Frame from "../pages/frame-drawing";
+import { groundsOf, keptInk } from "../ink";
+import type { Loaded } from "./kept";
+import { type Every, LETTERS, OVER, type Puts, boxesIn, inks, jobsIn } from "./look";
 
 const NONE = 0;
 /** The same color, but one sees less than half of it. */
 const pale = (color: number): number => ((color & 0xffffff00) | 0x60) >>> 0;
 
-function tonesOf({ depths, line, names, ink, press, on, top }: Shades): Tones {
-  const sign = { fill: pale(line) };
-  const here = { ...sign, edge: NONE, ink };
+/** What one can press beside the text, and the one that somebody has chosen. */
+const canIn = ({ ink, line, press }: Shades): Colors => ({
+  ...{ fill: NONE, edge: NONE, ink: press.ink, pressed: press.pressed },
+  on: { fill: pale(line), edge: NONE, ink },
+});
+function jobsOf(shades: Shades): Every<Look> {
+  const { depths, line, names, ink, on, top } = shades;
+  const [can, sign] = [canIn(shades), { fill: pale(line) }];
+  const surface = { fill: depths[1] ?? NONE };
+  /** The same, a little stronger. */
+  const mine = { fill: depths[2] ?? NONE };
+  const loud = { fill: on.fill, edge: on.fill, ink: on.ink };
+  // Where an edge is all that says so
+  const menu = { fill: top.fill, edge: top.edge, line: 1 };
   return {
-    surface: { fill: depths[1] ?? NONE },
-    mine: { fill: depths[2] ?? NONE },
-    top: { fill: top.fill },
-    quiet: { ink: names },
-    sign,
-    loud: { fill: on.fill, edge: on.fill, ink: on.ink },
-    wrong: { ink },
-    can: { fill: NONE, edge: NONE, ink: press.ink, pressed: press.pressed, on: here },
+    ...{ main: {}, bar: surface, side: surface, top: { fill: top.fill }, menu, card: surface },
+    ...{ surface, danger: { ...surface, edge: ink, line: 1 }, mine, going: surface },
+    ...{ code: surface, gray: mine, room: { fill: NONE }, light: {} },
+    ...{ first: loud, second: sign, thing: { ...surface, edge: NONE }, can, button: can },
+    ...{ still: {}, away: {}, me: can, looks: menu, look: { ...can, on: loud } },
+    ...{ sign, face: sign, chip: surface, loud, logo: { fill: NONE } },
+    // ── quickdraw-game:start ──
+    ...{ gold: loud, silver: sign, bronze: sign, you: loud },
+    // ── quickdraw-game:end ──
+    ...inks({
+      ...{ name: ink, title: ink, strong: ink, soft: names, over: names, wrong: ink },
+      ...{ onFirst: on.ink, pale: names, onMine: ink, onMineSoft: names },
+      ...{ plain: ink, comment: names, string: ink, keyword: ink, number: ink, type: ink },
+      call: ink,
+    }),
   };
 }
 
-const frame: Own<typeof Frame>["bones"] = ({ surface, mine, top, quiet, sign, loud, can }) => ({
-  "Frame.Sidebar": surface,
-  // One sees through the logo, so nothing stands in its place until it has come
-  "Frame.Sidebar.Head.Logo": { fill: NONE },
-  "Frame.Sidebar.Menu.Chats.Head.Fold": can,
-  // On a surface, what is gray has to be a little stronger
-  "Frame.Sidebar.Menu.Chats.Latest.Gray chat.Gray line": mine,
-  "Frame.Sidebar.User.Gray me": mine,
-  "Frame.Sidebar.User.Me": can,
-  "Frame.Sidebar.User.Me.Face": sign,
-  "Frame.Sidebar.User.Me.Called.Email": quiet,
-  "Frame.Sidebar.User.Slow": quiet,
-  "Frame.Sidebar.User.Old": quiet,
-  "Frame.Page.Header": surface,
-  "Frame.Page.Header.Where.Here": can,
-  "Frame.Page.Header.Where.Gray name": mine,
-  "Frame.Page.Header.Standard": can,
-  "Frame.Page.Header.Details": can,
-  "Frame.Page.Header.Looks": sign,
-  "Frame.Page.Header.Looks.Look": { ...can, on: loud },
-  "Frame phone.Header": surface,
-  "Frame phone.Header.Logo": { fill: NONE },
-  "Frame phone.Header.Open": can,
-  "Frame phone.Header.Where.Here": can,
-  "Frame phone.Header.Where.Gray name": mine,
-  "Frame phone.Header.Standard": can,
-  "Frame phone.Header.Details": can,
-  "Frame.User menu": top,
-  "Frame.User menu.Sign Out": can,
-  "Frame.Page menu": top,
-  "Frame.Lost connection.Reconnecting": loud,
-  "Frame.Toast.What happened": loud,
+const colorsOf = ({ fill, edge, ink, pressed, off, on }: Look = {}): Colors => ({
+  ...(fill !== undefined && { fill }),
+  ...(edge !== undefined && { edge }),
+  ...(ink !== undefined && { ink }),
+  ...(pressed !== undefined && { pressed }),
+  ...{ ...(off && { off }), ...(on && { on }) },
 });
-/** Where an edge is all that says so. */
-const LINES: Readonly<Record<string, Look>> = {
-  "Frame.User menu": { line: 1 },
-  "Frame.Page menu": { line: 1 },
-};
+/** The colors of each kind. How large it is, all looks say together. */
+function kindsOf({ kinds }: Pick<Skin, "kinds">, shades: Shades) {
+  const [button, field] = [colorsOf(kinds.button), colorsOf(kinds.field)];
+  return {
+    // What holds others only puts them in order, unless a page says that it's a surface
+    ...{ row: { fill: NONE }, column: { fill: NONE }, title: { fill: NONE }, text: { fill: NONE } },
+    ...{ button: { ...button, line: 1 }, field: { ...field, line: 1 } },
+    ...{ link: canIn(shades), toggle: colorsOf(kinds.toggle) },
+  };
+}
 
 export const bones =
   (ink: Ink): Puts =>
-  ({ name, main, own }) => {
+  (page) => {
     const { dark, ...light } = withoutNames(inked(ink));
-    const colorsBy = (shades: Shades): Looks<Colors> => {
-      const tones = tonesOf(shades);
-      return { ...(name !== undefined && frame(tones)), ...own.bones(tones) };
-    };
-    // What holds others only puts them in order, unless a line here says that it's a surface
-    const kindsBy = ({ kinds }: Pick<Skin, "kinds">, shades: Shades): Looks<Look> => ({
-      ...kinds,
-      ...{ row: { fill: NONE }, column: { fill: NONE } },
-      link: { ...kinds.link, ...tonesOf(shades).can },
-    });
+    const [byDay, atNight] = [jobsOf(ink.day), jobsOf(ink.night)];
+    const { many, ...sized } = boxesIn<Look>(page, { kinds: kindsOf(light, ink.day), jobs: byDay });
     return {
-      ...light,
-      kinds: merged(kindsBy(light, ink.day), KINDS),
-      many: { ...light.many, ...MANY },
+      ...{ ...light, words: LETTERS, ...sized, many: { ...light.many, ...many } },
       // The bar is a low row, too, and says itself how much room there is in it
       low: {},
       over: { ...light.over, ...OVER },
-      boxes: merged<Look>(aroundOf({ name, main }), own.sizes, LINES, colorsBy(ink.day)),
       ...(dark && {
         dark: {
-          ...dark,
-          kinds: merged(kindsBy(dark, ink.night)),
-          over: { ...dark.over, fill: NONE },
-          boxes: merged(colorsBy(ink.night)),
+          ...{ ...dark, kinds: kindsOf(dark, ink.night), over: { ...dark.over, fill: NONE } },
+          boxes: jobsIn(page, atNight),
         },
       }),
     };
   };
+/** In the ink that somebody has chosen. */
+export function keptBones(): Loaded {
+  const ink = keptInk();
+  return { puts: bones(ink), around: groundsOf(ink) };
+}

@@ -25,7 +25,7 @@ export default drawing({
         Top: column({
           Pitch: column.wide(640).at("top middle")({
             "Large logo": picture.wide(96).high(96).at("top middle"),
-            Name: title("quickdraw").example.at("top middle"),
+            Name: title("quickdraw").example,
             Tagline: text("The realtime fullstack starter for quickdraw-core").example,
             Subtitle: text("Typed realtime services, access policies on every row, and a full auth")
               .example,
@@ -73,10 +73,16 @@ export default drawing({
           }),
           License: text("MIT licensed. Fork it and go.").example.at("top middle"),
         }),
+        // So the looks lie on nothing at the end
+        "Below the looks": box.high(56),
       }),
+    }),
+    Looks: row.over("Home.Page").at("bottom middle")({
+      All: row({ "Each look": button("Bones").example.many }),
     }),
     "User menu": same("Frame.User menu"),
     "Page menu": same("Frame.Page menu"),
+    "Look menu": same("Frame.Look menu"),
     "Lost connection": same("Frame.Lost connection"),
     Toast: same("Frame.Toast"),
     "One feature": column.wide(884).over("Home").at("middle")({
@@ -114,6 +120,9 @@ export default drawing({
     Header: same("Frame phone.Header"),
     Main: same("Home.Page.Main"),
     Sidebar: same("Frame.Sidebar").over("Home phone").at("left"),
+    Looks: row.over("Home phone").at("bottom middle")({
+      All: row({ "Each look": button("Bones").example.many }),
+    }),
     "User menu": same("Frame.User menu"),
     "Page menu": same("Frame phone.Page menu"),
     "Lost connection": same("Frame.Lost connection"),

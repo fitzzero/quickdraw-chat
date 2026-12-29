@@ -30,6 +30,7 @@ export default drawing({
     }),
     "User menu": same("Frame.User menu"),
     "Page menu": same("Frame.Page menu"),
+    "Look menu": same("Frame.Look menu"),
     "Lost connection": same("Frame.Lost connection"),
     Toast: same("Frame.Toast"),
   }),

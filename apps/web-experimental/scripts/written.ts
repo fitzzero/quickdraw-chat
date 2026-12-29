@@ -3,8 +3,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { type Metafile, build } from "esbuild";
+import { EACH_LOOK } from "../src/looks/names.ts";
 import { FILES } from "../src/ours.ts";
-import type { Written } from "../src/pages/written.ts";
+import { NAMED, itsFiles, withLook } from "./looks.ts";
 
 interface Made {
   /** Where the build has put its files, and their address. */
@@ -18,7 +19,7 @@ type Pages = typeof import("../src/pages/written.ts");
 const arePages = (one: unknown): one is Pages =>
   typeof one === "object" && one !== null && "written" in one;
 /** Runs the pages' own code in Node. */
-async function writtenPages({ define }: Pick<Made, "define">): Promise<readonly Written[]> {
+async function writtenPages({ define }: Pick<Made, "define">): Promise<Pages> {
   const file = "node_modules/.cache/written.mjs";
   await build({
     ...{ entryPoints: ["src/pages/written.ts"], outfile: file, bundle: true, format: "esm" },
@@ -28,13 +29,10 @@ async function writtenPages({ define }: Pick<Made, "define">): Promise<readonly 
   const address = `${pathToFileURL(file).href}?v=${String(Date.now())}`;
   const pages: unknown = await import(address);
   if (!arePages(pages)) throw new Error(`${file} has nothing written`);
-  return pages.written();
+  return pages;
 }
 
-/**
- * The scripts that a page can't run without, by their addresses: all that these files of the code import.
- * Whoever stays with the bones loads nothing of what only the glass needs.
- */
+/** The scripts that a page can't run without, by their addresses: all that these files of the code import. */
 function scriptsFor(sources: readonly string[], { out, metafile }: Made): readonly string[] {
   const all = new Set<string>();
   const add = (path: string): void => {
@@ -47,48 +45,32 @@ function scriptsFor(sources: readonly string[], { out, metafile }: Made): readon
   for (const [path, { entryPoint }] of Object.entries(metafile.outputs)) {
     if (entryPoint !== undefined && sources.includes(entryPoint)) add(path);
   }
-  const inputs = [...all].flatMap((path) => Object.keys(metafile.outputs[path]?.inputs ?? {}));
-  const depth = inputs.find((input) => input.includes("/quickdraw-ui/src/solid/"));
-  if (depth !== undefined) {
-    throw new Error(`All pages would load ${depth}. Only src/looks/quickdraw.ts imports /solid`);
-  }
   return [...all].map((path) => path.replace(out, FILES));
 }
-
-/** For whoever has chosen another look, ink or light: its style sheets in the place of the usual ones, and the color of a phone's bar. */
-function inLook({ file, windows, others }: Written, version: string): string {
-  const bars = Object.fromEntries(Object.entries(others).map(([name, one]) => [name, one.bars]));
-  return `<script>
-      {
-        const { classList, dataset } = document.documentElement;
-        const { ink, light } = dataset;
-        const name = classList.contains("glass") ? "glass" : (ink || "bone") + (light ? "." + light : "");
-        const bars = ${JSON.stringify(bars)}[name];
-        if (bars) {
-          document.querySelectorAll("meta[name=theme-color]").forEach((bar, k) => (bar.content = bars[k]));
-          for (const sheet of document.querySelectorAll("style[data-qd]")) sheet.remove();
-          const window = ${JSON.stringify(windows)}.findIndex((one) => matchMedia(one).matches);
-          const href = \`${FILES}/first/${file}.\${name}.\${window}.css?${version}\`;
-          document.write(\`<link id="look" rel="stylesheet" onerror="comeAgain()" href="\${href}" />\`);
-        }
-      }
-    </script>`;
+/** Nobody loads a look that they don't wear, nor what only that one needs. */
+function checkLooks(scripts: readonly string[], { out, metafile }: Made): void {
+  const outputs = scripts.map((path) => metafile.outputs[path.replace(FILES, out)]);
+  const inputs = outputs.flatMap((output) => Object.keys(output?.inputs ?? {}));
+  const look = inputs.find(
+    (input) =>
+      /\/quickdraw-ui\/src\/(?:solid|flesh)\//u.test(input) ||
+      EACH_LOOK.some((name) => input === `src/looks/${name}.ts`),
+  );
+  if (look !== undefined) {
+    throw new Error(
+      `All pages would load ${look}. Only src/looks/kept.ts imports a look, by import()`,
+    );
+  }
 }
+
 /**
- * What the build can't know about the page that is there: that the other look is chosen in the switch,
- * how many chats will stand in the menu, if any (src/pages/awaited.ts), and how far somebody had scrolled
- * who comes back now (src/places.ts). This stands right behind the page for a phone, which one sees before
- * the rest of the HTML has come.
+ * What the build can't know about the page that is there: which look is on, how many chats will stand in the
+ * menu, if any (src/pages/awaited.ts), and how far somebody had scrolled who comes back now (src/places.ts).
+ * This stands right behind the page for a phone, which one sees before the rest of the HTML has come.
  */
 const HERE_NOW = `<script>
       function hereNow() {
-        if (document.documentElement.classList.contains("glass")) {
-          for (const bones of document.querySelectorAll("#page [aria-pressed=true]")) {
-            bones.removeAttribute("aria-pressed");
-            const next = bones.closest("[role=listitem]").nextElementSibling;
-            next.querySelector("button").setAttribute("aria-pressed", "true");
-          }
-        }
+        ${NAMED}
         let awaited;
         try {
           awaited = /^[0-3]$/.exec(localStorage.getItem("quickdraw-chats"))?.[0];
@@ -129,10 +111,11 @@ const LAST = `<script>
         for (const one of wider) one.remove();
         if (right.length > 0) page.innerHTML = right.map((one) => one.textContent).join("");
         // Whatever asks how large something is comes after this, or colors would glide to where they belong
-        const isOther = document.querySelector("#look") !== null;
+        const isOther = document.documentElement.dataset.first !== "";
         for (const sheet of document.querySelectorAll("style[data-in]")) {
-          if (isOther || !matchMedia(sheet.dataset.in).matches) sheet.remove();
-          else sheet.media = sheet.dataset.media;
+          const isIts = matchMedia(sheet.dataset.in).matches && !(isOther && "usual" in sheet.dataset);
+          if (!isIts) sheet.remove();
+          else sheet.media = "all";
         }
         document.querySelector("#windows").remove();
         if (right.length > 0) hereNow();
@@ -148,19 +131,29 @@ const LAST = `<script>
 export async function writePages(made: Made): Promise<void> {
   const { out } = made;
   const read = (file: string): string => readFileSync(`${out}/${file}`, "utf8");
+  const { written, INK_GROUNDS } = await writtenPages(made);
+  for (const file of ["pages.html", "boards.html"]) {
+    writeFileSync(`${out}/${file}`, withLook(read(file), INK_GROUNDS));
+  }
   const [usual, css] = [read("pages.html"), read("pages.css")];
   const version = /pages\.js\?(v=\d+)/.exec(usual)?.[1] ?? "";
   mkdirSync(`${out}/first`, { recursive: true });
-  for (const page of await writtenPages(made)) {
+  for (const page of await written()) {
     const sources = ["src/pages/pages-page.ts", `src/pages/${page.file}-screen.ts`];
     const scripts = scriptsFor(sources, made).filter((path) => !path.endsWith("/pages.js"));
+    checkLooks(scripts, made);
+    const ofLook = (look: string): string[] =>
+      scriptsFor([`src/looks/${look}.ts`], made)
+        .filter((path) => !scripts.includes(path))
+        .map((path) => path.slice(FILES.length + 1));
+    const looks = Object.fromEntries(EACH_LOOK.map((look) => [look, ofLook(look)]));
     // One sees these at once, such as the logo, so they come before the scripts
     const pictures = new Set(page.body.match(/(?<=<img[^>]* src=")[^"]+/g));
     const first = 'rel="preload" as="image" crossorigin="anonymous" fetchpriority="high"';
     const head = [
       ...[...pictures].map((src) => `<link ${first} href="${src}" />`),
       ...scripts.map((path) => `<link rel="modulepreload" href="${path}" />`),
-      ...[page.head, inLook(page, version)],
+      ...[page.head, itsFiles(page, looks, version)],
     ].join("\n    ");
     const body = [page.body, HERE_NOW, page.wider].join("");
     const parts: readonly (readonly [RegExp, string])[] = [
@@ -180,7 +173,7 @@ export async function writePages(made: Made): Promise<void> {
       html = html.replace(place, () => words);
     }
     writeFileSync(`${out}/${page.file}.html`, html);
-    for (const [name, { rules }] of Object.entries(page.others)) {
+    for (const [name, rules] of Object.entries(page.others)) {
       for (const [window, some] of rules.entries()) {
         writeFileSync(`${out}/first/${page.file}.${name}.${String(window)}.css`, some);
       }

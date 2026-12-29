@@ -7,7 +7,7 @@ import Drawing from "./account-drawing";
 import { look } from "./account-look";
 import type { Code, Stand } from "./addresses";
 import type { Around } from "./frame";
-import { onDesk, onPhone, sorry } from "./frame-screen";
+import { onDesk, onPhone, onlySide, sorry } from "./frame-screen";
 import { Notifications, type Push } from "./notifications";
 
 /** The server's public key for notifications. scripts/build.ts writes it in here, and nothing when there's none. */
@@ -50,8 +50,8 @@ interface Does {
 }
 /** The switches, once a browser has been asked. Without `onToggle`, nobody can use one. */
 function switches({ around, push, isTesting }: State, { turn, test, toNight }: Does) {
-  // The other look has only a night. The build doesn't know which one somebody has chosen
-  const isGlass = push !== undefined && around.look === "quickdraw";
+  // The build doesn't know which look somebody has chosen
+  const isOnly = push && onlySide(around);
   const canTurn = push?.support === "supported" && !push.isBlocked;
   return {
     Notifications: {
@@ -61,10 +61,10 @@ function switches({ around, push, isTesting }: State, { turn, test, toNight }: D
     "What it does": push && lineFor(push),
     "Send test": isTesting ? null : test,
     "Dark Mode": {
-      on: isGlass || around.isNight,
-      ...(!isGlass && { onToggle: toNight }),
+      on: push !== undefined && around.isNight,
+      ...(isOnly === undefined && { onToggle: toNight }),
     },
-    "When it's dark": isGlass ? "“Quickdraw” is always dark" : lineAt(around),
+    "When it's dark": isOnly ?? lineAt(around),
     "Gray switch": each([1, 2], GraySwitch),
   } as const;
 }
