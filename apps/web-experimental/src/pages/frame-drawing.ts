@@ -94,7 +94,7 @@ export const frame = {
           .at("right middle")
           .states({
             "in words": { Words: text("Standard app").at("middle") },
-            // The name of a chat needs the room more
+            // In a narrow window, the name of a chat needs the room more
             "as a sign": { Swap: text("⇄").at("middle") },
           }),
         Code: link("GitHub").onlyIn("with room"),
@@ -134,7 +134,8 @@ export const frame = {
         "This chat": title("Weekend trip").example.rest.onlyIn("in a chat"),
         "Gray name": box.wide(140).high(20).at("left middle").onlyIn("in some chat"),
       }),
-      Standard: same("Frame.Page.Header.Standard").at("right middle"),
+      // On a small phone, a title leaves no room for the words
+      Standard: button.row.wide(44).high(44).at("right middle")({ Swap: text("⇄").at("middle") }),
       Details: button.row.wide(44).high(44).at("right middle").onlyIn("with details")({
         About: text("ⓘ").at("middle"),
       }),

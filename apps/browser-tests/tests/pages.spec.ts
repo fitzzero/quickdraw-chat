@@ -2,9 +2,7 @@
 // loading anything, so whatever a browser would do by itself has to be right here, too.
 
 import type { Locator, Page } from "playwright/test";
-// ── quickdraw-game:start ──
 import { standInARow } from "../board-steps.js";
-// ── quickdraw-game:end ──
 import { addressOf, expect, test } from "../fixtures.js";
 import {
   // ── quickdraw-game:start ──
@@ -147,6 +145,44 @@ test("each page has exactly one main title, for whoever listens to it", async ({
   await isCalled(nobodys, "Sign In Required");
   await nobodys.goto(addressOf("/auth/login"));
   await isCalled(nobodys, "Welcome");
+});
+
+test("on a small phone, nothing in the bar lies over anything else, however wide its letters are", async ({
+  isMobile,
+  open,
+  rows,
+}) => {
+  test.skip(!isMobile, "on a desk there's more room");
+  const name = "Weekend trip to the mountains with everybody";
+  const chat = await rows.chat(name, { user: "Read" });
+  const page = await open("user", "/nowhere");
+  // Wider than on any phone, whichever font this computer has. Each element needs it, because a
+  // button takes over nothing of that from the page
+  await page.addInitScript(() => {
+    const wider = new CSSStyleSheet();
+    wider.replaceSync("* { letter-spacing: 1px !important }");
+    document.adoptedStyleSheets = [wider];
+  });
+  const button = (says: string): Locator => page.getByRole("button", { name: says, exact: true });
+  const [standard, named] = [
+    button("Standard app"),
+    page.getByRole("banner").getByRole("heading", { name }),
+  ];
+  for (const [path, title, ...others] of [
+    ["/account", button("Account"), standard],
+    // ── quickdraw-game:start ──
+    // No other page has such a long name
+    ["/scores", button("High Scores"), standard],
+    // ── quickdraw-game:end ──
+    [`/chats/${chat}`, named, standard, button("Details")],
+  ] as const) {
+    await page.goto(addressOf(path));
+    await expect(title).toHaveCSS("letter-spacing", "1px");
+    for (const width of [360, 320]) {
+      await page.setViewportSize({ width, height: 640 });
+      await standInARow(page, button("Open menu"), title, ...others);
+    }
+  }
 });
 
 test.describe("the frame", () => {

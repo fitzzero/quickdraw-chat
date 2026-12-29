@@ -79,6 +79,9 @@ the time when it was an experiment.
 - **The switch stands in the bar of both apps** (`toStandard` in `src/app.ts`, and
   `ExperimentalSwitch.tsx` in the standard one). It changes the cookie and loads the same address
   again. From a page that only one app has, the other one begins at its home page.
+- **On a phone, the switch is only its sign ⇄,** in both apps: on a small one, a title leaves no room
+  for the words. Whoever listens hears them all the same. Other computers have wider letters than yours,
+  also the one in CI. So `pages.spec.ts` looks at the bar with wider ones than any phone has.
 - **From one app to the other there's always a real load.** Our router only takes what our script
   draws (`isDrawn` in `src/pages/addresses.ts`). Next's own router asks for the page of a link by
   script, gets one line instead of our HTML (`elsewhere.txt`), and then loads the page. And after a

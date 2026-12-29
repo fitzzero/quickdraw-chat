@@ -147,13 +147,13 @@ const FRAME: By<typeof Frame, Size> = {
   "Frame.Page.Header.Standard": { round: 12, pad: [8, 12] },
   "Frame.Page.Header.Standard.Words": { words: { weight: 600 } },
   "Frame.Page.Header.Details": only,
-  // So close to each other that a window 360 wide has room for all of them
+  // So close to each other that a window 320 wide has room for all of them
   "Frame phone.Header": { round: 20, pad: [0, 8], gap: 4 },
   "Frame phone.Header.Open": only,
   "Frame phone.Header.Where.Here": { ...place, pad: [6, 8], gap: 6 },
   "Frame phone.Header.Where.Here.Title": { words: { weight: 600 } },
   "Frame phone.Header.Where.This chat": { words: { size: 16, line: 20 } },
-  "Frame phone.Header.Standard": { round: 12, pad: 8 },
+  "Frame phone.Header.Standard": only,
   "Frame phone.Header.Details": only,
   "Frame.User menu": menu,
   "Frame.User menu.Sign Out": entry,

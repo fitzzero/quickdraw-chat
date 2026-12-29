@@ -18,7 +18,8 @@ No migration. It's for an app that has both web apps. One that only has the stan
   settings, the code, the check of the web image and the browser tests read it. So a new page is one line
   there, and then the compiler asks for the rest.
 - **Our files are in `public/_ui`.** The first build takes `public/experimental` away.
-- **On a phone, "GitHub" is in the menu.** The bar has the switch in its place.
+- **On a phone, "GitHub" is in the menu.** The bar has the switch in its place, as a ⇄ in both apps:
+  beside a title, a small one has no room for the words.
 - **The site's name, its title and its tagline are in `lib/site.ts`,** and both apps read them there.
 
 ### Added

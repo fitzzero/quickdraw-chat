@@ -145,11 +145,18 @@ const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
   ...user(around, frame),
 });
 
+/** Changes over to the standard app. It's called the same where there's only room for its sign. */
+const standard = {
+  says: "Standard app",
+  onPress: () => {
+    toStandard();
+  },
+};
 /** What the bar has on a desk and on a phone. */
 function bar(
   around: Around,
   frame: Frame,
-): Omit<Part<"Frame.Page.Header">, "is" | "Look" | "Code"> {
+): Omit<Part<"Frame.Page.Header">, "is" | "Look" | "Standard" | "Code"> {
   const { path, isPhone } = around;
   const chat = chatIn(around);
   const at = [...MENU, ...ABOUT_ME].find(
@@ -166,13 +173,6 @@ function bar(
     Here: page && { says: page.name, onPress: opening(frame, "pages") },
     Title: page?.name,
     "This chat": chat ?? undefined,
-    Standard: {
-      is: barIs(around) === "with room" ? "in words" : "as a sign",
-      says: "Standard app",
-      onPress: () => {
-        toStandard();
-      },
-    },
     Details: { says: "Details", onPress: opening(frame, "details") },
   };
 }
@@ -218,7 +218,16 @@ function over(around: Around, frame: Frame) {
 
 export const onDesk = (around: Around, frame: Frame) => ({
   Sidebar: sidebar(around, frame),
-  Header: { ...bar(around, frame), is: barIs(around), Look: looks(around, frame), Code: CODE },
+  Header: {
+    ...bar(around, frame),
+    is: barIs(around),
+    Look: looks(around, frame),
+    Standard: {
+      ...standard,
+      is: barIs(around) === "with room" ? ("in words" as const) : ("as a sign" as const),
+    },
+    Code: CODE,
+  },
   ...over(around, frame),
 });
 export const onPhone = (around: Around, frame: Frame) => ({
@@ -227,6 +236,7 @@ export const onPhone = (around: Around, frame: Frame) => ({
     is: barIs(around) === "with details" ? ("with details" as const) : null,
     Open: { says: "Open menu", onPress: opening(frame, "menu") },
     Logo: LOGO,
+    Standard: standard,
   },
   Sidebar:
     around.open === "menu" || around.open === "me"
