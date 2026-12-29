@@ -23,7 +23,19 @@ const HELPS = "It helps to close another one that you have open. Otherwise try a
 const NO_BOARD = `The server has no room for this board right now. ${HELPS}`;
 const NO_MORE = `The server has no room for more on this board right now. ${HELPS}`;
 
+/** For each open board, a count is good for so many milliseconds. That's ten times as long as it takes. */
+const LASTS = 0.005;
+
 export class Space {
+  /** What all boards took when they were counted last, */
+  private all = 0;
+  /** what of that was whose, */
+  private readonly own = new Map<string, number>();
+  /** how many there were, */
+  private boards = 0;
+  /** and until when that is good. */
+  private until = 0;
+
   constructor(
     private readonly open: ReadonlyMap<string, { readonly shares: Shares }>,
     /** What all open boards may take together, in bytes. */
@@ -56,12 +68,22 @@ export class Space {
     if (all > most * this.memory) throw new QuickdrawError("CONFLICT", NO_MORE, NO_ROOM);
   }
 
+  /**
+   * What all of them take, and what of that is somebody's. With thousands of boards, nobody counts that anew
+   * for each stroke. So it takes a tenth of the server's time at most, however many are open.
+   */
   private count(by: string): { readonly all: number; readonly own: number } {
-    let [all, own] = [0, 0];
-    for (const { shares } of this.open.values()) {
-      for (const bytes of shares.values()) all += bytes;
-      own += shares.get(by) ?? 0;
+    const now = performance.now();
+    if (now >= this.until || this.open.size !== this.boards) {
+      [this.all, this.boards, this.until] = [0, this.open.size, now + LASTS * this.open.size];
+      this.own.clear();
+      for (const { shares } of this.open.values()) {
+        for (const [who, bytes] of shares) {
+          this.all += bytes;
+          this.own.set(who, (this.own.get(who) ?? 0) + bytes);
+        }
+      }
     }
-    return { all, own };
+    return { all: this.all, own: this.own.get(by) ?? 0 };
   }
 }
