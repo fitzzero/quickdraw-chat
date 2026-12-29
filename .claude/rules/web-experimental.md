@@ -7,6 +7,9 @@ paths:
   - "apps/api/src/__tests__/**/board*"
   - "packages/shared/src/contracts/board.ts"
   - "packages/shared/src/board-wire.ts"
+  - "apps/web/next.config.mjs"
+  - "apps/web/src/components/layout/ExperimentalSwitch*"
+  - "apps/browser-tests/tests/both-apps.spec.ts"
   - "apps/browser-tests/tests/board.spec.ts"
   - "apps/browser-tests/tests/pages.spec.ts"
   - "apps/browser-tests/tests/looks.spec.ts"
@@ -15,29 +18,30 @@ paths:
   - "apps/browser-tests/tests/mine-here.spec.ts"
 ---
 
-# The experimental web app
+# The quickdraw-ui app
 
-A second web app, drawn on a canvas by `@fitzzero/quickdraw-ui`, beside the
-standard one in `apps/web`. Both have the same server, session and live data.
+The web app that everybody gets, drawn on a canvas by `@fitzzero/quickdraw-ui`. The
+standard one in `apps/web` (Next.js and Material UI) is one press away. Both have the same
+addresses, server, session and live data. The folder and the markers have their names from
+the time when it was an experiment.
 
 - **No React, no Next.js, no Material UI.** quickdraw-core comes from
   `@fitzzero/quickdraw-core/client/core`. Its `/client` entry brings React
   along, and then `scripts/build.ts` refuses.
 - **It has no server of its own.** The standard app's build ends with `bundle`
-  here, which puts plain files into `apps/web/public/experimental/`. Next.js
-  serves them under `/experimental` (`apps/web/next.config.mjs`). Bundling comes
-  last, because a server that is built where it runs serves the new files at once,
-  and only knows their names after its restart.
-- **Both apps have the same addresses,** this one with `/experimental` in
-  front, and the switch in each relies on it. A page that is only here has to
-  lead back to `/`.
-- **A new page** stands in the frame that all pages of the app share (below), and is
-  an entry in `src/pages/addresses.ts`. Its code comes only when somebody goes there. The
-  build writes its HTML, and `apps/web/next.config.mjs` sends that for its address.
-  Only what isn't a page of the app, such as a board in the whole window, is an HTML file
-  with a script of its own: both are entries in `scripts/build.ts`, and its address is in
-  `apps/web/next.config.mjs`. What several scripts have in common ends up in files
-  that they share.
+  here, which puts plain files into `apps/web/public/_ui/`, and Next.js sends them
+  (`apps/web/next.config.mjs`). No page can have that address, because Next.js makes none
+  of a folder whose name begins with an underscore. Bundling comes last, because a server
+  that is built where it runs serves the new files at once, and only knows their names after
+  its restart.
+- **A new page** stands in the frame that all pages of the app share (below). It's one line
+  in `src/ours.ts`, with its address and the name of its HTML. Then the compiler asks for its
+  entry in `src/pages/addresses.ts`, the build writes its HTML, the web server sends it, and
+  the browser tests of the standard app's page run against it. Its code comes only when
+  somebody goes there. Only what isn't a page of the app, such as a board in the whole
+  window, is an HTML file with a script of its own: both are entries in `scripts/build.ts`,
+  and its address is in `src/ours.ts`, too (`DOCUMENTS`). What several scripts have in common
+  ends up in files that they share.
 - **A page that quickdraw-ui draws has a file for each of these,** as High Scores in
   `src/pages/`: the drawing (`scores-drawing.ts`), what it shows for which state
   (`scores-screen.ts`), its live data (`scores.ts`), and its look (`scores-look.ts`).
@@ -45,16 +49,15 @@ standard one in `apps/web`. Both have the same server, session and live data.
 - **Words that only show what can stand there are an `.example`** in the drawing, such as
   a name in a list. Then the compiler asks the screen for the real ones.
 - **The browser tests of the standard app are this app's too**
-  (`apps/browser-tests`). A page that does what the standard one does goes into
-  the list in `apps.ts`, and its tests have to pass. They need real links,
+  (`apps/browser-tests`), and each of our pages has to pass them. One that doesn't do yet
+  what the standard one does stands in `begun` there (`apps.ts`). They need real links,
   buttons, fields, headings, rows, dialogs and a `main`, with the standard app's
   names. These may be invisible, but they lie where the thing is drawn, or a
   click goes nowhere.
 - **One signs in on a page of our own** (`src/pages/signin-screen.ts`), and `comeBackHere`
   (`src/app.ts`) leaves where from. The rest is the standard app's: every provider leads to its
-  `/auth/callback`, which reads that. A sign-in that failed lands on its `/auth/login`, the only
-  address that the API knows, and that page leads on to ours when it began here
-  (`apps/web/src/lib/experimental-sign-in.ts`).
+  `/auth/callback`, which reads that. A sign-in that failed lands on `/auth/login`, the only
+  address that the API knows, and there one gets the app that one has chosen.
 - **What the browser keeps goes through `src/storage.ts`.** Some browsers keep nothing for
   some pages, and throw when they're only asked.
 - **A page that is opened during a deploy gets well by itself.** Without its scripts nothing
@@ -63,9 +66,38 @@ standard one in `apps/web`. Both have the same server, session and live data.
   (`scripts/build.ts`). And a server that takes a connection and says nothing is asked again
   after eight seconds (`src/app.ts`).
 
+## Two apps at the same addresses
+
+- **A cookie says who wants the standard app** (`CHOICE` in `src/ours.ts`), and everybody else
+  gets this one. `apps/web/next.config.mjs` sends our HTML before Next.js looks for a page of its
+  own, unless the cookie is there. It has to be a cookie, because the server decides before it
+  sends anything. Whoever sends a link around sends it for both apps.
+- **A page that only one app has is there for everybody.** The game, the admin's pages, `/discord`
+  and `/auth/callback` are the standard app's, and the boards and the lab are ours. An address that
+  no page has is our "Not Found". The web server answers 200 there, as for each file that it sends,
+  so the HTML says `noindex`.
+- **The switch stands in the bar of both apps** (`toStandard` in `src/app.ts`, and
+  `ExperimentalSwitch.tsx` in the standard one). It changes the cookie and loads the same address
+  again. From a page that only one app has, the other one begins at its home page.
+- **From one app to the other there's always a real load.** Our router only takes what our script
+  draws (`isDrawn` in `src/pages/addresses.ts`). Next's own router asks for the page of a link by
+  script, gets one line instead of our HTML (`elsewhere.txt`), and then loads the page. And after a
+  change, Back can come to an entry that the other app has made without loading anything. Then ours
+  loads the page when it isn't its own (`go.ts`), and Next.js does so by itself.
+- **Nobody gets the other app out of a cache** (`keptAt` in `next.config.mjs`). A browser may keep our
+  page, and asks again when the cookies are others. It keeps none of the standard app's there, because
+  Next.js writes its own `Vary` over ours. A page that comes back whole with Back looks at the cookie
+  itself (`pageshow`, in both apps). `scripts/served.ts` checks what the web image says, and
+  `both-apps.spec.ts` what a browser makes of it.
+- **It was below `/experimental` until 29 December 2026.** Whatever has that in front leads to the
+  same page without it, with its question, because links to boards were sent around.
+- **The home page says the same to a search and below a link in both apps:** its words are in
+  `apps/web/src/lib/site.ts`, and `aboutOf` (`src/pages/written.ts`) writes them into the HTML of each
+  page that isn't only for whoever is signed in.
+
 ## Pages in the frame
 
-`src/pages/`, at `/experimental` and below.
+`src/pages/`, at `/` and below.
 
 - **One script for all of them** (`pages-page.ts`), one line to the server, and one `Frame`:
   who is here, their latest chats, and what is open. So nothing of that is asked for again when
@@ -79,18 +111,18 @@ standard one in `apps/web`. Both have the same server, session and live data.
   people see of it on a slow phone, and whatever would blink or move a moment later doesn't belong
   there: where "Sign in" or a name will be, there's a gray place, as high as that.
 - **What the build can't know, a few lines in the HTML do** (`scripts/written.ts`): which window this
-  is, the address of this very chat, which look and ink somebody has chosen, and how far somebody had
-  scrolled who comes back. The page for a phone stands in there, and those for wider windows in a
-  `<noscript>` each, so nobody finds anything twice. Every other look has style sheets in files of its
-  own (`first/`). And what somebody has typed or pressed before the script came isn't lost.
+  is, which look and ink somebody has chosen, and how far somebody had scrolled who comes back. The page
+  for a phone stands in there, and those for wider windows in a `<noscript>` each, so nobody finds
+  anything twice. Every other look has style sheets in files of its own (`first/`). And what somebody has
+  typed or pressed before the script came isn't lost.
 - **What the device remembers for the first picture is no secret** (`awaited.ts`): how many chats stood
   in the menu. No name, no title and no id, because the next person here would see that before the
   server has said who they are.
 - **`first-here.spec.ts` compares the picture of a page before its script with the one after it,** and
   `scripts/served.ts` what a server sends: each address its own HTML, which asks for its scripts at
-  once and has at most 20 KB. Only what has no page of its own gets `pages.html`, which is empty:
-  "Not Found", and a page that only the standard app has. A page whose first state depends on the
-  question behind its address (`readsQuestion`) is written anew when there's one.
+  once and has at most 20 KB. Only an address that no page has gets `pages.html`, which is empty until
+  the script comes. A page whose first state depends on the question behind its address
+  (`readsQuestion`) is written anew when there's one.
 - **The first title that is there right now is the page's main one.** While a page runs, quickdraw-ui hands
   that on in `aria-level`, which Playwright's `level` doesn't read. A test asks `mainTitles(page)`
   (`pages-steps.ts`), or looks for a title in the bar (`banner`).
@@ -98,9 +130,9 @@ standard one in `apps/web`. Both have the same server, session and live data.
   page again or come back to it. quickdraw-ui sees that, because the HTML says how far it has scrolled a
   list by itself (`dataset.scrolled` in `scripts/written.ts`). So a test of that also goes there with
   `reload` and `goBack`, and not only for the first time.
-- **The table knows every address of the standard app,** because the build reads them from
-  its folders. A page that only the standard one has says so and leads there. Any other
-  address is "Not Found".
+- **The script knows every address of the standard app,** because the build reads them from
+  its folders. So it leaves a page that only that one has to the browser, and any other address
+  that isn't ours is "Not Found".
 - **`go.ts` goes from page to page without loading.** So whatever a browser would do by
   itself has to be right there: a new tab with Ctrl or the middle button, Back and forward,
   the title in the tab, and that only the last press counts.
@@ -197,7 +229,7 @@ standard one in `apps/web`. Both have the same server, session and live data.
   its repository, because the page of a board and the server that keeps it have
   to agree. `bun run --cwd apps/web-experimental ui:update` takes the newest one
   in all three, checks the types, draws on a board and opens the library in a real
-  browser. Then have a look at `/experimental/lab` yourself.
+  browser. Then have a look at `/lab` yourself.
 - **It comes as TypeScript,** which Node refuses inside `node_modules`. So the
   API's build takes it in (`noExternal` in its `tsup.config.ts`), and the browser
   tests, which run the API from its source, read it through a hook
@@ -210,7 +242,7 @@ standard one in `apps/web`. Both have the same server, session and live data.
 
 ## The library
 
-`src/lab/`, at `/experimental/lab`: every part and every page of this app in all its looks, side by
+`src/lab/`, at `/lab`: every part and every page of this app in all its looks, side by
 side, by quickdraw-ui's `openLab`.
 
 - **Nobody writes a story.** All of it comes from the drawings, so a new state in a drawing is a new
@@ -226,8 +258,8 @@ side, by quickdraw-ui's `openLab`.
 ## Boards
 
 A board is a drawing that people and agents change together. Its pages are in
-`src/board/`: the list at `/experimental/board`, and one board in the whole window at
-`/experimental/board/<id>`. The server is `boardService`.
+`src/board/`: the list at `/board`, and one board in the whole window at `/board/<id>`. The
+server is `boardService`.
 
 - **What a box, a stroke or a hand is, only quickdraw-ui knows.** Its `openBoard`
   draws a board and does everything that a hand does there. Its `Room` puts strokes in

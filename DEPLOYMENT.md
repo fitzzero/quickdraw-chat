@@ -376,7 +376,7 @@ API_URL to the API's public URL — refusing to start`. quickdraw's auth
   pre-game dialog uses; the login page does not offer it.
   <!-- ── quickdraw-game:end ── -->
   <!-- ── quickdraw-experimental:start ── -->
-- **`BOARD_KEYS=on`** lets agents draw on the boards of the experimental app from
+- **`BOARD_KEYS=on`** lets agents draw on the boards of the quickdraw-ui app from
   other machines. Somebody makes a key on the page of a board, and puts it into
   `.env.local` where their agent runs. It opens their boards and nothing else
   (`.claude/rules/security.md`). Without the setting nobody can make one here. In

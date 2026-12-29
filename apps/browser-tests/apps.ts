@@ -8,23 +8,21 @@ import { CHOICE, PAGES as OURS } from "../web-experimental/src/ours.js";
 
 // ── quickdraw-experimental:end ──
 /** Every page the tests know, by its address; "[…]" stands for any id. */
-export const PAGES = [
-  "/",
-  "/auth/login",
-  "/chats",
-  "/chats/[chatId]",
-  "/profile",
-  "/account",
-  "/admin",
-  "/admin/[serviceName]",
+export type AppPage =
+  | "/"
+  | "/auth/login"
+  | "/chats"
+  | "/chats/[chatId]"
+  | "/profile"
+  | "/account"
+  | "/admin"
+  | "/admin/[serviceName]"
   // ── quickdraw-game:start ──
-  "/game",
-  "/scores",
+  | "/game"
+  | "/scores"
   // ── quickdraw-game:end ──
   /** Any address that no page has. */
-  "/nowhere",
-] as const;
-export type AppPage = (typeof PAGES)[number];
+  | "/nowhere";
 
 export interface App {
   readonly name: string;
@@ -32,9 +30,9 @@ export interface App {
    * The pages that do what the standard app's do. The tests of the others are
    * left out, and counted as "not built".
    */
-  readonly pages: "all" | readonly AppPage[];
+  readonly pages: "all" | readonly string[];
   /** Pages that are there, and don't do yet what the standard app's do. */
-  readonly begun?: readonly AppPage[];
+  readonly begun?: readonly string[];
   // ── quickdraw-experimental:start ──
   /** The cookie of whoever has chosen this app. Nobody needs one for the app that everybody gets. */
   readonly cookie?: typeof CHOICE;
@@ -49,7 +47,7 @@ export const STANDARD: App = {
   // ── quickdraw-experimental:end ──
 };
 // ── quickdraw-experimental:start ──
-const begun: readonly AppPage[] = [
+const begun: readonly string[] = [
   // ── quickdraw-game:start ──
   // a row of its list is no row of a table yet
   "/scores",
@@ -58,7 +56,7 @@ const begun: readonly AppPage[] = [
 /** Which pages it has, only its own table says (src/ours.ts). */
 export const QUICKDRAW_UI: App = {
   name: "quickdraw-ui",
-  pages: PAGES.filter((page) => page === "/nowhere" || (page in OURS && !begun.includes(page))),
+  pages: [...Object.keys(OURS).filter((page) => !begun.includes(page)), "/nowhere"],
   begun,
 };
 // ── quickdraw-experimental:end ──

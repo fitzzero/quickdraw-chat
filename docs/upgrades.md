@@ -63,8 +63,8 @@ day, and you trust whoever can push to that branch.
   version finds or formats something new, or brings a skill whose link has to be
   committed. Take them from the template: [template-chassis.md](template-chassis.md).
   <!-- ── quickdraw-experimental:start ── -->
-- **quickdraw-ui,** which draws the experimental web app and knows what a board
-  is. Three packages name it, all with the same commit.
+- **quickdraw-ui,** which draws the web app that everybody gets, and knows what a
+  board is. Three packages name it, all with the same commit.
   `bun run --cwd apps/web-experimental ui:update` takes the newest in each.
   <!-- ── quickdraw-experimental:end ── -->
 - **Versions that quickdraw or OpenTelemetry's 2.x line don't accept.**

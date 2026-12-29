@@ -1,6 +1,6 @@
 // ============================================================================
-// A deliberately tiny, dependency-free syntax highlighter, for this app's
-// CodeBlock and for the experimental app.
+// A deliberately tiny, dependency-free syntax highlighter. It knows no React, so
+// every web app of this template can use it.
 //
 // The landing dialogs show short, CURATED snippets (we control every string
 // that passes through here), so a full grammar is overkill: one ordered
