@@ -87,8 +87,7 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-  // Vercel already sends HSTS on its domains (harmless duplicate);
-  // self-hosted `next start` deployments need this copy.
+  // Not every host in front of this server sends HSTS by itself
   { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
   { key: "Content-Security-Policy", value: cspEnforced },
   { key: "Content-Security-Policy-Report-Only", value: cspReportOnly },
@@ -168,8 +167,9 @@ const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   transpilePackages: ["@project/shared"],
   output: "standalone",
-  // Monorepo: pin the workspace root explicitly — inference fails under
-  // `vercel build` (bun symlink layout) and standalone tracing needs it.
+  // Monorepo: both are its root. Next.js would guess it from the lockfiles that it
+  // finds on the way up. The standalone server's files keep their places below it,
+  // and the web image starts apps/web/server.js there.
   outputFileTracingRoot: workspaceRoot,
   turbopack: { root: workspaceRoot },
   // Next's dev server refuses pages from other hosts. In a Conveyor pod the page is also

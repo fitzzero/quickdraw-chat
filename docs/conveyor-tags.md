@@ -34,7 +34,7 @@ tables below.
 | `security`             | What the template protects, and the fork checklist.                                                                                 | `.claude/rules/security.md`             | —                      |
 | `linting`              | oxlint config, the custom rule plugin, and formatting.                                                                              | `.claude/rules/linting.md`              | —                      |
 | `pwa-push`             | Installable web app and web push notifications.                                                                                     | `docs/pwa.md`                           | —                      |
-| `deployment`           | Cloud Run and Vercel deploys, plus CI.                                                                                              | `DEPLOYMENT.md`                         | —                      |
+| `deployment`           | Deploys to Cloud Run or a server of your own, plus CI.                                                                              | `DEPLOYMENT.md`                         | —                      |
 | `conveyor-setup`       | Connecting a fork to Conveyor end to end.                                                                                           | `docs/conveyor-setup.md`                | —                      |
 
 <!-- ── quickdraw-game:start ── -->
