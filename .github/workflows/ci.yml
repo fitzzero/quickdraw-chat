@@ -309,6 +309,78 @@ jobs:
         run: bun run apps/web-experimental/scripts/served.ts http://localhost:3000 http://localhost:4000
       # ── quickdraw-experimental:end ──
 
+  # The web app as Cloudflare gets it (apps/web-cloudflare), in the server that
+  # runs there: every page and file, and the browser tests about what a server
+  # says. What only an account can show is the site's address, the token's
+  # rights and the certificate.
+  cloudflare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      NEXT_PUBLIC_SITE_URL: https://site.example.com
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Cache workspace dependencies
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.bun/install/cache
+            node_modules
+            packages/shared/dist
+            packages/db/dist
+            packages/db/prisma/generated
+          key: workspace-${{ hashFiles('bun.lock', 'packages/db/prisma/schema.prisma', 'packages/shared/src/**', 'packages/db/src/index.ts') }}
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: ".nvmrc"
+
+      - run: bun install --frozen-lockfile --ignore-scripts
+
+      # What the deploy says to a token that lacks a right
+      - run: bun run --cwd apps/web-cloudflare test:unit
+
+      - run: bun run build:cloudflare
+
+      # All that a deploy does before it asks Cloudflare for anything. It prints the
+      # Worker's size
+      - name: The Worker is ready to go
+        run: bun run --cwd apps/web-cloudflare wrangler deploy --dry-run
+
+      # ── quickdraw-experimental:start ──
+      # As in the web image: each page, and every script that it loads
+      - name: The Worker has both web apps
+        run: |
+          bun run --cwd apps/web-cloudflare start &
+          timeout 60 sh -c 'until curl -fsS -o /dev/null http://localhost:3000/; do sleep 1; done'
+          bun run --cwd apps/web-experimental served http://localhost:3000 http://localhost:4000
+      # ── quickdraw-experimental:end ──
+      - name: Cache Playwright's browser
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-shell-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+      - run: bun run --cwd apps/browser-tests playwright:install -- --with-deps
+
+      # Built above already, so without the root's script
+      - run: bun run --cwd apps/browser-tests test:cloudflare
+
+      - name: Keep what a failed test saw
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-tests-cloudflare
+          path: apps/browser-tests/test-results
+          retention-days: 7
+
   test:
     runs-on: ubuntu-latest
     services:
