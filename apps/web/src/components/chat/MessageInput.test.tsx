@@ -10,8 +10,8 @@ import { MessageInput } from "./MessageInput";
 /** Types `text` and presses a key in the message field; what was sent. */
 function pressed(text: string, key: KeyboardEventInit): string[] {
   const sent: string[] = [];
-  const onSend = vi.fn((text: string) => {
-    sent.push(text);
+  const onSend = vi.fn((words: string) => {
+    sent.push(words);
   });
   render(<MessageInput onSend={onSend} />, { wrapper: IntlProvider });
   const field = screen.getByRole("textbox", { name: "Message" });
