@@ -27,17 +27,19 @@ interface Early {
   /** The field in which they have pressed Enter. */
   readonly entered?: HTMLElement;
 }
-/** The page hears of both now. */
-function catchUp({ pressed, entered }: Early): void {
+/** The page hears of both now, and does `then` once somebody sees what came of it. */
+function catchUp({ pressed, entered }: Early, then: () => void): void {
   pressed?.click();
   entered?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  if (pressed ?? entered) requestAnimationFrame(() => setTimeout(then));
+  else then();
 }
 
 /** Where the first page begins, and what has to happen right after that. */
 interface Beginning {
   readonly element: HTMLElement;
-  /** `wear` puts its look on it once more. */
-  readonly then: (page: Pick<Playing, "measure">, wear: () => void) => void;
+  /** `hear` tells the page all that has come by now, and `wear` puts its look on it once more. */
+  readonly then: (page: Pick<Playing, "measure">, hear: () => void, wear: () => void) => void;
 }
 /** Its code has to be there by now: until then, somebody can press something, or turn their phone. */
 export function beginningIn(root: HTMLElement & Early): Beginning {
@@ -52,24 +54,30 @@ export function beginningIn(root: HTMLElement & Early): Beginning {
   if (written === undefined) {
     return {
       element: root,
-      then: (page) => {
+      then: (page, hear) => {
+        hear();
         removeFirst();
         // Some of these rules counted more than the page's own
         page.measure();
       },
     };
   }
-  // By that, quickdraw-ui knows that these belong to the page, which was written for letters of the usual size
-  for (const sheet of sheets) sheet.dataset["qd"] = "";
+  // The page was written for letters of the usual size. For any others, the HTML has asked for one more sheet
+  // (scripts/looks.ts), and quickdraw-ui has to know that all of these belong to the page. Then it takes that as it is
+  const isLarger = sheets.some((sheet) => sheet.matches('[href*=".letters-"]'));
+  if (isLarger) for (const sheet of sheets) sheet.dataset["qd"] = "";
   return {
     element: written,
-    then: (_, wear) => {
+    then: (_, hear, wear) => {
       delete written.dataset.for;
       delete written.dataset.in;
-      // By now, quickdraw-ui has told the page what somebody has typed, and all else comes behind that
-      catchUp(root);
-      // It writes others, with all that the page can ever show, and in letters as large as somebody has set them
-      wear();
+      // Whoever has pressed something did that on the page that they saw. The server may have said by now that they have
+      // to sign in, and with that, another page stands there. Or a long list has come, which takes a while to draw. So
+      // the press comes first. By now, quickdraw-ui has told the page what somebody has typed
+      catchUp(root, hear);
+      // For usual letters, quickdraw-ui has written its own sheets by now, with all that the page can ever show. For
+      // others, it does so once the page wears its look again, and in letters as large as somebody has set them
+      if (isLarger) wear();
       removeFirst();
     },
   };

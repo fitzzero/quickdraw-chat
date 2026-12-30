@@ -58,10 +58,26 @@ const PAGES = {
 
 const NOWHERE = { nowhere: () => import("./nowhere-screen") } satisfies Record<string, Load>;
 
+const known = new Map<Load, ReturnType<Load>>();
+/**
+ * Asks for the code of a page, and for none twice, unless it hasn't come. A browser takes a moment to answer that also
+ * for what is there already, and then the first page would stand that much later.
+ */
+function codeOf(load: Load): ReturnType<Load> {
+  const coming = known.get(load) ?? load();
+  known.set(load, coming);
+  coming.catch(() => known.delete(load));
+  return coming;
+}
+type Loads = Readonly<Record<string, Load>>;
 /** While one develops, each page goes on when its code is another one. */
 export const standings = WATCHING ? new Standings(frame) : undefined;
-const steady = <T extends Readonly<Record<string, Load>>>(table: T): T =>
-  WATCHING && standings ? standings.table(table) : table;
+function steady<T extends Loads>(table: T): T {
+  if (WATCHING && standings) return standings.table(table);
+  const all = Object.entries(table).map(([name, load]) => [name, () => codeOf(load)] as const);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- each of them gives the same as the one in there
+  return Object.fromEntries(all) as T;
+}
 
 export const app = pages(steady(PAGES), {
   ...steady(NOWHERE),
@@ -84,7 +100,7 @@ const files: Readonly<Record<string, string>> = FILES;
 /** Each page with its path, what it reads behind the `?`, and the name of its HTML. */
 export const EACH_PAGE = Object.entries<Load>(PAGES).map(([address, load]) => {
   const [path = "", asks] = address.split("?");
-  return { path, asks, file: files[path] ?? "", load };
+  return { path, asks, file: files[path] ?? "", load: () => codeOf(load) };
 });
 /** The one at this address, if there's one. */
 export const pageAt = (path: string) => EACH_PAGE.find((one) => isLike(path, one.path));

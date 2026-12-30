@@ -18,14 +18,15 @@ function rulesIn(sheet: string): string[] {
   }
   return rules;
 }
-/** The boxes that one sees there, by their classes. What isn't there yet is hidden, with all that is in it. */
-function seenIn(body: string): ReadonlySet<string> {
-  const seen = new Set<string>();
+/** The boxes that one sees there: their tags, by their classes. What isn't there yet is hidden, with all that is in it. */
+type Seen = ReadonlyMap<string, readonly string[]>;
+function seenIn(body: string): Seen {
+  const seen = new Map<string, string[]>();
   const [ways, hidden]: [boolean[], RegExp] = [[], / hidden[ >]/u];
   for (const [tag, end, name = ""] of body.matchAll(/<(\/?)(\w+)[^>]*>/gu)) {
     const isHidden = ways.at(-1) === true || hidden.test(tag);
     const [, box] = /class="(b\d+)"/u.exec(tag) ?? [];
-    if (box !== undefined && !isHidden) seen.add(box);
+    if (box !== undefined && !isHidden) seen.set(box, [...(seen.get(box) ?? []), tag]);
     if (end !== "") ways.pop();
     else if (name !== "img" && name !== "input") ways.push(isHidden);
   }
@@ -34,9 +35,25 @@ function seenIn(body: string): ReadonlySet<string> {
 /** All rules of a page, out of its `<style>` elements. */
 const rulesOf = (head: string): string[] =>
   [...head.matchAll(/<style[^>]*>([^]*?)<\/style>/gu)].flatMap(([, sheet = ""]) => rulesIn(sheet));
-/** Whether this is only about boxes that one sees. */
-const isFor = (seen: ReadonlySet<string>, rule: string): boolean =>
-  [...rule.matchAll(/\.(b\d+)/gu)].every(([, box = ""]) => seen.has(box));
+/** What a box can be: chosen, the place where somebody is, or out of use. A rule asks for one of them, or for any of some. */
+const STATE = String.raw`(?:\[aria-\w+(?:=\w+)?\]|:disabled)`;
+const BOX = new RegExp(
+  String.raw`\.(b\d+)(?::(?:is|where)\((${STATE}(?:,${STATE})*)\)|(${STATE}))?`,
+  "gu",
+);
+/** The same in a tag: ` aria-pressed="true"` for `[aria-pressed=true]`, and ` aria-current=` for `[aria-current]`. */
+const inTag = (state: string): string =>
+  state
+    .replace(/^\[([\w-]+=)(\w+)\]$/u, ' $1"$2"')
+    .replace(/^\[([\w-]+)\]$/u, " $1=")
+    .replace(":", " ");
+/** Whether this is only about boxes that one sees, and about what one of them is. */
+const isFor = (seen: Seen, rule: string): boolean =>
+  [...rule.matchAll(BOX)].every(([, box = "", some, one]) => {
+    const tags = seen.get(box) ?? [];
+    const states = (some ?? one)?.split(",").map(inTag);
+    return tags.some((tag) => states?.some((state) => tag.includes(state)) ?? true);
+  });
 /**
  * What follows from letters of another size than the usual one. quickdraw-ui says that once more for the whole page, in
  * blocks of its own that count in letters.

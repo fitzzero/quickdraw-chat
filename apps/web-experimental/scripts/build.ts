@@ -2,7 +2,6 @@
 // sends them (src/ours.ts). While one develops, dev.ts makes each of them when somebody asks for it.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
-import { forPages } from "@fitzzero/quickdraw-core/bundler";
 import { build, transformSync } from "esbuild";
 import { FILES } from "../src/ours.ts";
 import {
@@ -22,7 +21,7 @@ import {
 } from "./parts.ts";
 import { withLook } from "./looks.ts";
 import { BEFORE, OUT, buildIn } from "./standard.ts";
-import { tablesApart } from "./tables.ts";
+import { together } from "./together.ts";
 import { type Outputs, pageHtml, pagesIn, sheetsOf } from "./written.ts";
 
 // esbuild writes down what it has made by a path from here, and `addressOf` looks for this in it
@@ -50,12 +49,11 @@ const define = defined(false, built);
 rmSync(out, { recursive: true, force: true });
 // Whoever has built this before has its files there, too, and nothing asks for them any more
 rmSync(BEFORE, { recursive: true, force: true });
-const { metafile } = await build({
-  ...OPTIONS,
-  ...{ entryPoints: EACH_DOCUMENT.flatMap(filesOf), outdir: out, chunkNames: "chunks/[hash]" },
-  // Each page loads only the functions of quickdraw-core that it uses
-  ...{ minify: true, define, plugins: [forPages.esbuild(), ...tablesApart] },
-});
+const entryPoints = EACH_DOCUMENT.flatMap(filesOf);
+const files = { entryPoints, outdir: out, chunkNames: "chunks/[hash]" };
+const { metafile } = await build(
+  await together({ ...OPTIONS, ...files, ...{ minify: true, define } }),
+);
 checkReact(metafile);
 
 const addressOf = (path: string): string => path.replace(out, FILES);

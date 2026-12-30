@@ -45,9 +45,9 @@ export async function pagesIn(define: Readonly<Record<string, string>>): Promise
 }
 
 /** The script that all pages have. */
-const ROOT = "src/pages/pages-page.ts";
+export const ROOT = "src/pages/pages-page.ts";
 /** The scripts that a page can't run without, by their addresses: all that these files of the code import. */
-function scriptsFor(sources: readonly string[], outputs: Outputs): readonly string[] {
+export function scriptsFor(sources: readonly string[], outputs: Outputs): readonly string[] {
   const all = new Set<string>();
   const add = (address: string): void => {
     if (all.has(address)) return;
@@ -151,9 +151,7 @@ const LAST = `<script>
 
 export function pageHtml(page: Written, { html, css, outputs, version, built }: Made): string {
   const sources = [ROOT, `src/pages/${page.file}-screen.ts`];
-  // The HTML asks for that one itself
-  const isRoot = (address: string): boolean => outputs[address]?.entryPoint === ROOT;
-  const scripts = scriptsFor(sources, outputs).filter((address) => !isRoot(address));
+  const scripts = scriptsFor(sources, outputs);
   const inputs = scripts.flatMap((address) => Object.keys(outputs[address]?.inputs ?? {}));
   checkLooks(inputs);
   checkTables(inputs);
@@ -164,18 +162,22 @@ export function pageHtml(page: Written, { html, css, outputs, version, built }: 
     ...Object.values(LOOKS[look].letters ?? {}),
   ];
   const looks = Object.fromEntries(EACH_LOOK.map((look) => [look, ofLook(look)]));
-  // One sees these at once, such as the logo, so they come before the scripts
+  // A browser asks for each file as soon as it reads its name, and on a phone, an answer takes long. So these are the
+  // first lines. What draws the page comes later, and isn't among them. On a slow phone, the first press would work 0.1
+  // seconds later with it, wherever a web server doesn't send first what is urgent
+  const [, root = ""] = /<script type="module" src="([^"]+)"/u.exec(html) ?? [];
+  const others = scripts.filter((address) => outputs[address]?.entryPoint !== ROOT);
+  const asks = [root, ...others].map((address) => `<link rel="modulepreload" href="${address}" />`);
+  // One sees these at once, such as the logo
   const pictures = new Set(page.body.match(/(?<=<img[^>]* src=")[^"]+/g));
   const first = 'rel="preload" as="image" crossorigin="anonymous" fetchpriority="high"';
   const head = [
     ...[...pictures].map((src) => `<link ${first} href="${src}" />`),
-    // What draws the page comes later, and isn't among these. On a slow phone, the first press would work 0.1 seconds
-    // later with it, wherever a web server doesn't send first what is urgent
-    ...scripts.map((address) => `<link rel="modulepreload" href="${address}" />`),
     ...[page.head, itsFiles(page, looks, version)],
   ].join("\n    ");
   const body = [page.body, HERE_NOW, page.wider].join("");
   const parts: readonly (readonly [RegExp, string])[] = [
+    [/(?<=<meta charset="utf-8" \/>)/, `\n    ${asks.join("\n    ")}`],
     [/<title>.*<\/title>/, `<title>${page.title}</title>`],
     [/<meta name="robots"[^>]*>/, page.about.join("\n    ")],
     // One question less before one sees something

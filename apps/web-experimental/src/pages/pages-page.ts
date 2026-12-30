@@ -71,12 +71,9 @@ async function begin(): Promise<void> {
     : undefined;
   try {
     const page = await app.play(element, { checks });
-    then(page, () => {
+    then(page, hear, () => {
       if (skin) page.wear(skin);
     });
-    // Only now, because whoever has pressed something by then did that on the page that they saw. The server may
-    // have said already that they have to sign in, and then another one stands there
-    hear();
     frame.follow(hear);
     if (WATCHING && standings) goOnWithNewCode(standings);
   } catch (error) {
