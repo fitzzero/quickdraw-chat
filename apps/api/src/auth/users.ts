@@ -11,6 +11,7 @@ import type { AuthProfile, MockOAuthUser } from "@fitzzero/quickdraw-core/server
 import type { PrismaClient } from "@project/db";
 import { logger } from "../utils/logger.js";
 import { safeImageUrl } from "../utils/safe-image-url.js";
+import { isUniqueViolation, withFreeName } from "./free-name.js";
 
 /**
  * Encrypt an OAuth token for at-rest storage when ENCRYPTION_KEY is
@@ -47,11 +48,6 @@ function storedTokens(tokens: SignInProfile["tokens"]) {
  */
 function placeholderEmail(providerAccountId: string, provider: string): string {
   return `${providerAccountId}@${provider}.local`;
-}
-
-/** Prisma's unique-constraint violation: another user holds the address. */
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
 }
 
 interface KnownUser {
@@ -109,8 +105,27 @@ async function recordVerifiedEmail(
  *   (any address was stored before 5.0): then the sign-in is refused, as
  *   linking could hand it that account. Otherwise a user is created with
  *   the address, verified.
+ * - A new user whose name somebody has gets one of their own for the
+ *   beginning (`withFreeName`). No later sign-in touches a name.
+ * - Somebody new who signs in twice in the same moment (two tabs) is one
+ *   user: the sign-in that comes second is refused the address or the
+ *   account, begins once more, and finds what the first one stored.
  */
 export async function upsertOAuthUser(
+  client: Tracked<PrismaClient>,
+  profile: SignInProfile,
+  provider: string,
+): Promise<string | null> {
+  try {
+    return await findOrCreateUser(client, profile, provider);
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    return findOrCreateUser(client, profile, provider);
+  }
+}
+
+/** One go of `upsertOAuthUser`: a unique violation when another sign-in was faster. */
+async function findOrCreateUser(
   client: Tracked<PrismaClient>,
   profile: SignInProfile,
   provider: string,
@@ -144,15 +159,20 @@ export async function upsertOAuthUser(
   // grants of a user a tracked write creates when the unit of work flushes
   // (the grants loader's read; an ADMIN_EMAILS user's bootstrap grants are
   // stored then, not at their first connection)
-  const createUser = (email: string, emailVerified: boolean) =>
+  const createNamed = (name: string | null, email: string, emailVerified: boolean) =>
     client.$transaction(async (tx) => {
       const created = await tx.user.create({
-        data: { name: profile.name, image: safeImageUrl(profile.image), email, emailVerified },
+        data: { name, image: safeImageUrl(profile.image), email, emailVerified },
         select: { id: true },
       });
       await tx.account.create({ data: { ...account, userId: created.id }, select: { id: true } });
       return created;
     });
+  // Without a name there is none to be taken
+  const createUser = (email: string, emailVerified: boolean) =>
+    profile.name === null
+      ? createNamed(null, email, emailVerified)
+      : withFreeName(client, profile.name, (name) => createNamed(name, email, emailVerified));
 
   if (verified === null) {
     const created = await createUser(placeholder, false);
