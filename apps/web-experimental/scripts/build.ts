@@ -1,7 +1,7 @@
 // Makes the app that quickdraw-ui draws: plain files in a folder of the standard app's `public`, whose web server
 // sends them (src/ours.ts). While one develops, dev.ts makes each of them when somebody asks for it.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { build } from "esbuild";
+import { build, transformSync } from "esbuild";
 import { FILES } from "../src/ours.ts";
 import {
   COPIED,
@@ -15,6 +15,7 @@ import {
   documentOf,
   filesOf,
   oneLanguage,
+  sent,
   setting,
   whichUi,
 } from "./parts.ts";
@@ -54,7 +55,6 @@ const { metafile } = await build({
   ...{ minify: true, define, plugins: [oneLanguage] },
 });
 checkReact(metafile);
-for (const [to, from] of COPIED) copyFileSync(from, `${out}/${to}`);
 
 const addressOf = (path: string): string => path.replace(out, FILES);
 const outputs: Outputs = Object.fromEntries(
@@ -66,6 +66,14 @@ const outputs: Outputs = Object.fromEntries(
 const write = (file: string, text: string): void => {
   writeFileSync(`${out}/${file}`, text);
 };
+/** Nobody who gets a page reads the code in there, so it goes without its spaces and its remarks. */
+const small = (html: string): string =>
+  html.replaceAll(/(?<=<script>).+?(?=<\/script>)/gsu, (code) =>
+    transformSync(code, { minify: true, target: OPTIONS.target }).code.trimEnd(),
+  );
+const writePage = (name: string, html: string): void => {
+  write(`${name}.html`, sent(small(html)));
+};
 const html = (name: DocumentName): string =>
   documentOf(name, (file) => `${FILES}/${file}?${version}`);
 const pages = await pagesIn(define);
@@ -74,14 +82,18 @@ const documents = {
   pages: withLook(html("pages"), pages.INK_GROUNDS),
   boards: withLook(html("boards"), pages.INK_GROUNDS),
 } satisfies Record<keyof typeof DOCUMENTS, string>;
-for (const [name, text] of Object.entries(documents)) write(`${name}.html`, text);
+for (const [name, text] of Object.entries(documents)) writePage(name, text);
+for (const [to, from] of COPIED) {
+  if (to.endsWith(".html")) writePage(to.slice(0, -".html".length), readFileSync(from, "utf8"));
+  else copyFileSync(from, `${out}/${to}`);
+}
 const made = {
   ...{ html: documents.pages, css: readFileSync(`${out}/pages.css`, "utf8") },
   ...{ outputs, version, built },
 };
 mkdirSync(`${out}/first`);
 for (const page of await Promise.all(pages.EACH_PAGE.map(pages.written))) {
-  write(`${page.file}.html`, pageHtml(page, made));
+  writePage(page.file, pageHtml(page, made));
   for (const [file, rules] of sheetsOf(page)) write(file, rules);
 }
 console.log(`The quickdraw-ui app: made for the API at ${api}  quickdraw-ui: ${whichUi().name}`);

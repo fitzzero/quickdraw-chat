@@ -11,6 +11,7 @@ import { argv } from "node:process";
 import { gzipSync } from "node:zlib";
 import { EACH_LOOK, LOOKS } from "../src/looks/names.ts";
 import { CHOICE, DEV, DOCUMENTS, FILES, PAGES, isOurs } from "../src/ours.ts";
+import { hashesIn, scriptsIn } from "./policy.ts";
 import { STANDARD } from "./standard.ts";
 
 const [web = "http://localhost:3000", api = "http://localhost:4000"] = argv.slice(2);
@@ -81,6 +82,20 @@ function isFinished(address: string, text: string): void {
   const found = Object.values(DEV).find((one) => text.includes(one));
   if (found === undefined) return;
   throw new Error(`${address} has "${found}" in it, which is only there while one develops`);
+}
+
+/**
+ * The browser runs what is ours, and nothing else, because the page itself says what that is. So the policy has to stand
+ * before all code, and our code has to come as the build has written it. What somebody else adds is refused anyway.
+ */
+function runsOnlyOurs(address: string, html: string): void {
+  const policy = scriptsIn(html);
+  if (policy === undefined) throw new Error(`${address} has no policy, or something before it`);
+  if (policy.includes("'unsafe-")) throw new Error(`${address} runs any code at all: ${policy}`);
+  const there = hashesIn(html);
+  const named = policy.split(" ").filter((word) => word.startsWith("'sha256-"));
+  if (named.length > 0 && named.every((hash) => there.includes(hash))) return;
+  throw new Error(`${address} has other code in it than the build has written, and that's refused`);
 }
 
 /** Two apps are there. Whoever wants the one may not get the other one out of a cache. */
@@ -171,6 +186,7 @@ for (const { path, script, file, status } of SERVED) {
     // The standard app's router gets no page that it can't use
     await ask(address, "text/plain", { headers: { rsc: "1" } });
   }
+  runsOnlyOurs(address, html);
   isFinished(address, html);
   for (const [one, text] of scripts) isFinished(one, text);
   if (![...scripts.values()].some((text) => text.includes(api))) {
@@ -187,9 +203,11 @@ for (const [whose, headers, loadsNext] of [
   const address = web + BACK;
   const answer = await ask(address, "html", { headers });
   isNotKept(address, answer);
-  if ((await answer.text()).includes("/_next/") !== loadsNext) {
+  const html = await answer.text();
+  if (html.includes("/_next/") !== loadsNext) {
     throw new Error(`${address} has to be ${whose}, and it's the other app's`);
   }
+  if (!loadsNext) runsOnlyOurs(address, html);
   console.log(`${address}: ${whose}`);
 }
 

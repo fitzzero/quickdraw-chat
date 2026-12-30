@@ -6,6 +6,7 @@ import { relative, resolve } from "node:path";
 import type { BuildOptions, Metafile, Plugin } from "esbuild";
 import { LOOKS } from "../src/looks/names.ts";
 import { FILES } from "../src/ours.ts";
+import { withPolicy } from "./policy.ts";
 import { STANDARD } from "./standard.ts";
 
 /** A setting from the environment. An empty one (a Docker build argument left out) counts as none. */
@@ -78,7 +79,7 @@ export const filesOf = (name: DocumentName): { readonly in: string; readonly out
   { in: `${DOCUMENTS[name]}-page.ts`, out: name },
 ];
 
-/** The files that go to a browser just as they are, by where they go. */
+/** The files that go to a browser just as they are, by where they go. Only an HTML gets its policy, as all others do. */
 export const COPIED: ReadonlyMap<string, string> = new Map([
   // For the standard app's router, which asks for a page that isn't its own (its next.config.mjs)
   ["elsewhere.txt", "elsewhere.txt"],
@@ -159,3 +160,9 @@ export function documentOf(name: DocumentName, at: (file: string) => string): st
       .replace("<title>", `${comeAgain}\n    $&`)
   );
 }
+/**
+ * A page as it goes to a browser. Its policy names all code that stands in there, so nothing may change it after this.
+ * It may talk to its API, and to these `others`.
+ */
+export const sent = (html: string, ...others: readonly string[]): string =>
+  withPolicy(html, api, ...others);
