@@ -1,7 +1,7 @@
 // Two web apps have the same addresses: this one, and the standard one (apps/web). What both have to know
 // of each other is in here: which addresses are ours, and which app somebody has chosen. The standard app's
 // next.config.mjs reads it, its switch, the build here and the browser tests. So a new page is one line
-// here, and then the compiler asks for its code (src/pages/addresses.ts). Next.js reads this file as it is,
+// here, and then the compiler asks for its code (src/pages/pages.ts). Next.js reads this file as it is,
 // before anything is built, so it imports nothing.
 
 /**

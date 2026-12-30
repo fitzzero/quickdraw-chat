@@ -1,12 +1,11 @@
 // The HTML of each page: what somebody sees there before any script, in the place of the "Connecting…" of
 // pages.html, and which files the page needs, so a browser asks for all of them at once.
-import { rmSync } from "node:fs";
-import { pathToFileURL } from "node:url";
-import { type Metafile, build } from "esbuild";
+import type { Metafile } from "esbuild";
 import { EACH_LOOK, LOOKS, type LookName } from "../src/looks/names.ts";
 import { FILES } from "../src/ours.ts";
 import type { Written } from "../src/pages/written.ts";
 import { NAMED, itsFiles } from "./looks.ts";
+import { run } from "./run.ts";
 
 /** The scripts that a build has made, by their addresses. */
 export type Outputs = Readonly<
@@ -27,26 +26,17 @@ interface Made {
 type Pages = typeof import("../src/pages/written.ts");
 const arePages = (one: unknown): one is Pages =>
   typeof one === "object" && one !== null && "written" in one;
-let count = 0;
 /** Runs the pages' own code in Node. `define` is what the build writes into it. */
 export async function pagesIn(define: Readonly<Record<string, string>>): Promise<Pages> {
-  // Each time under another name, or Node would take the one that it knows already. And a build can run beside this one
-  const file = `node_modules/.cache/written-${String(process.pid)}-${String((count += 1))}.mjs`;
-  await build({
-    ...{ entryPoints: ["src/pages/written.ts"], outfile: file, bundle: true, format: "esm" },
-    ...{ target: "es2022", define: { ...define }, logLevel: "warning" },
-  });
-  const pages: unknown = await import(pathToFileURL(file).href).finally(() => {
-    rmSync(file);
-  });
-  if (!arePages(pages)) throw new Error(`${file} has nothing written`);
+  const pages = await run("src/pages/written.ts", define);
+  if (!arePages(pages)) throw new Error("src/pages/written.ts has nothing written");
   return pages;
 }
 
 /** The script that all pages have. */
-const ROOT = "src/pages/pages-page.ts";
+export const ROOT = "src/pages/pages-page.ts";
 /** The scripts that a page can't run without, by their addresses: all that these files of the code import. */
-function scriptsFor(sources: readonly string[], outputs: Outputs): readonly string[] {
+export function scriptsFor(sources: readonly string[], outputs: Outputs): readonly string[] {
   const all = new Set<string>();
   const add = (address: string): void => {
     if (all.has(address)) return;
@@ -61,8 +51,7 @@ function scriptsFor(sources: readonly string[], outputs: Outputs): readonly stri
   return [...all];
 }
 /** Nobody loads a look that they don't wear, nor what only that one needs. */
-function checkLooks(scripts: readonly string[], outputs: Outputs): void {
-  const inputs = scripts.flatMap((address) => Object.keys(outputs[address]?.inputs ?? {}));
+function checkLooks(inputs: readonly string[]): void {
   const look = inputs.find(
     (input) =>
       // `src` in a commit from GitHub, or in a folder that is linked
@@ -78,8 +67,9 @@ function checkLooks(scripts: readonly string[], outputs: Outputs): void {
 
 /**
  * What the build can't know about the page that is there: which look is on, how many chats will stand in the
- * menu, if any (src/pages/awaited.ts), and how far somebody had scrolled who comes back now (src/places.ts).
- * This stands right behind the page for a phone, which one sees before the rest of the HTML has come.
+ * menu, if any (src/pages/awaited.ts), and how far somebody had scrolled who comes back now, which quickdraw-ui
+ * keeps in the browser's history. This stands right behind the page for a phone, which one sees before the rest of
+ * the HTML has come.
  */
 const HERE_NOW = `<script>
       function hereNow() {
@@ -97,8 +87,7 @@ const HERE_NOW = `<script>
         }
         let by = 0;
         try {
-          const places = new Map(JSON.parse(sessionStorage.getItem("quickdraw-places")));
-          const { views = [] } = places.get(history.state?.entry) ?? {};
+          const { views } = history.state["quickdraw-page"].at;
           by = views.find(({ box }) => box[0].endsWith("Main"))?.by ?? 0;
         } catch {}
         const view = document.querySelector("#page main > .v");
@@ -113,9 +102,10 @@ const HERE_NOW = `<script>
       document.currentScript.remove();
     </script>`;
 /**
- * Takes what is right for this window, if that's wider than a phone. And a button that somebody presses
- * before the page's own script has taken it over gets a mark, so that it happens then (stage.ts). So does a
- * field in which somebody presses Enter, if that does something there, and no new line begins.
+ * Takes what is right for this window, if that's wider than a phone. And it keeps the button that somebody has pressed
+ * last before the page's own script comes, so that it happens then (written-here.ts), and the field in which they have
+ * pressed Enter, if that does something there. No new line begins. A mark in the page wouldn't last: quickdraw-ui takes
+ * away each attribute that isn't its own.
  */
 const LAST = `<script>
       {
@@ -134,10 +124,7 @@ const LAST = `<script>
         document.querySelector("#windows").remove();
         if (right.length > 0) hereNow();
         page.addEventListener("click", ({ target }) => {
-          const button = target.closest("[data-in] button");
-          if (!button) return;
-          document.querySelector("[data-early]")?.removeAttribute("data-early");
-          button.setAttribute("data-early", "");
+          page.pressed = target.closest("[data-in] button") ?? page.pressed;
         });
         page.addEventListener("keydown", (event) => {
           const { key, keyCode, target, isComposing, shiftKey, altKey, ctrlKey, metaKey } = event;
@@ -146,17 +133,16 @@ const LAST = `<script>
           if (key !== "Enter" || isForWord || shiftKey || altKey || ctrlKey || metaKey) return;
           if (!target.matches("[data-in] [enterkeyhint]")) return;
           event.preventDefault();
-          target.toggleAttribute("data-entered", target.value.trim() !== "");
+          page.entered = target.value.trim() === "" ? undefined : target;
         });
       }
     </script>`;
 
 export function pageHtml(page: Written, { html, css, outputs, version, built }: Made): string {
-  const sources = [ROOT, ...page.screens.map((name) => `src/pages/${name}-screen.ts`)];
-  // The HTML asks for that one itself
-  const isRoot = (address: string): boolean => outputs[address]?.entryPoint === ROOT;
-  const scripts = scriptsFor(sources, outputs).filter((address) => !isRoot(address));
-  checkLooks(scripts, outputs);
+  const sources = [ROOT, `src/pages/${page.file}-screen.ts`];
+  const scripts = scriptsFor(sources, outputs);
+  const inputs = scripts.flatMap((address) => Object.keys(outputs[address]?.inputs ?? {}));
+  checkLooks(inputs);
   const ofLook = (look: LookName): string[] => [
     ...scriptsFor([`src/looks/${look}.ts`], outputs)
       .filter((address) => !scripts.includes(address))
@@ -164,18 +150,22 @@ export function pageHtml(page: Written, { html, css, outputs, version, built }: 
     ...Object.values(LOOKS[look].letters ?? {}),
   ];
   const looks = Object.fromEntries(EACH_LOOK.map((look) => [look, ofLook(look)]));
-  // One sees these at once, such as the logo, so they come before the scripts
+  // A browser asks for each file as soon as it reads its name, and on a phone, an answer takes long. So these are the
+  // first lines. What draws the page comes later, and isn't among them. On a slow phone, the first press would work 0.1
+  // seconds later with it, wherever a web server doesn't send first what is urgent
+  const [, root = ""] = /<script type="module" src="([^"]+)"/u.exec(html) ?? [];
+  const others = scripts.filter((address) => outputs[address]?.entryPoint !== ROOT);
+  const asks = [root, ...others].map((address) => `<link rel="modulepreload" href="${address}" />`);
+  // One sees these at once, such as the logo
   const pictures = new Set(page.body.match(/(?<=<img[^>]* src=")[^"]+/g));
   const first = 'rel="preload" as="image" crossorigin="anonymous" fetchpriority="high"';
   const head = [
     ...[...pictures].map((src) => `<link ${first} href="${src}" />`),
-    // What draws the page comes later, and isn't among these. On a slow phone, the first press would work 0.1 seconds
-    // later with it, wherever a web server doesn't send first what is urgent
-    ...scripts.map((address) => `<link rel="modulepreload" href="${address}" />`),
     ...[page.head, itsFiles(page, looks, version)],
   ].join("\n    ");
   const body = [page.body, HERE_NOW, page.wider].join("");
   const parts: readonly (readonly [RegExp, string])[] = [
+    [/(?<=<meta charset="utf-8" \/>)/, `\n    ${asks.join("\n    ")}`],
     [/<title>.*<\/title>/, `<title>${page.title}</title>`],
     [/<meta name="robots"[^>]*>/, page.about.join("\n    ")],
     // One question less before one sees something

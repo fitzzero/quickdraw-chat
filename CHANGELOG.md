@@ -1,5 +1,55 @@
 # Changelog
 
+## The quickdraw-ui app goes from page to page with quickdraw-ui's own router (2026-12-30)
+
+No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental` and `apps/browser-tests` together, and writes `"@fitzzero/quickdraw-ui": "^0.5.1"` into the
+`package.json` of `apps/api` and `packages/shared` as well. **If you have pages of your own there,** each of them
+changes like this. `chats-screen.ts` is a short example, and quickdraw-ui's `docs/pages.md` says more:
+
+| It was                                                 | It is                                                                                                     |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| an entry in `addresses.ts`                             | a line in the table in `pages.ts`                                                                         |
+| `title` in there                                       | `tab` in the page itself                                                                                  |
+| `export const mine: Code`, with `look` and `open(…)`   | `export default` a page with `tab`, `skin`, `start`, `follow` and `show`, and `export { look }` beside it |
+| `isPrivate: true`                                      | the first line of `show`: `if (now.who === "nobody") return signedOut(now);`                              |
+| `readsQuestion: true`                                  | what the page reads there stands in its address, such as `"/auth/login?error"`                            |
+| `state.around`                                         | all of it is in what `show` gets, and `here` says where somebody is and how wide the window is            |
+| `around.isPhone` and `around.across`                   | `isPhone(now)` and `across(now)`                                                                          |
+| `frame.set({ open: … })`                               | `open` is in the page's own state: `set(() => ({ open: … }))`                                             |
+| `frame.set({ chat: … })`                               | `onDesk({ ...now, chat: … }, frame, set)`                                                                 |
+| `go("/chats/…")`                                       | `app.go("/chats/[chatId]", { chatId })`                                                                   |
+| `import { frame } from "./frame-drawing"` in a drawing | the same from `"./frame-parts"`                                                                           |
+
+### Changed
+
+- **One table says which page stands at which address** (`src/pages/pages.ts`), and a page is one object with all that
+  it shows and listens to. All else about going there is quickdraw-ui's: links, Back and forward, where one was on
+  a page, what one had typed, and code that comes late or never. So `go.ts`, `places.ts`, `addresses.ts` and
+  `stage.ts` are gone.
+- **A page is a bit lighter, and asks for far fewer files,** although quickdraw-ui does more by now. Packed, and with
+  the scripts of its look:
+
+  | Page          | Its scripts were | They are       | Its HTML was | It is   |
+  | ------------- | ---------------- | -------------- | ------------ | ------- |
+  | the home page | 152.1 KB in 42   | 150.2 KB in 24 | 19.7 KB      | 17.9 KB |
+  | the chats     | 145.5 KB in 44   | 144.5 KB in 26 | 12.5 KB      | 10.9 KB |
+  | a chat        | 156.2 KB in 47   | 155.6 KB in 29 | 18.4 KB      | 15.6 KB |
+
+- **In a finished build, a drawing is data.** So a phone doesn't look for mistakes in it whenever a page begins. That
+  holds for each file whose name ends with `-drawing.ts`, and nothing else may stand in there.
+- **The browser's tab says "Sign In Required"** when that's what one sees on a page. Until now it had the title that
+  the page has for whoever is signed in.
+- **"Reconnecting…" also stands there when the next page only takes long.** It comes after a second.
+
+### Fixed
+
+- **Whoever has to sign in again finds their page as they have left it,** with what they had typed. For that, they sign
+  in again in another window, or in the standard app, and come back to this one. Until now it stayed at "Sign In
+  Required" until somebody loaded it again. When somebody else signs in there, the page loads anew.
+- **Whoever has pressed something before the page's script came gets that first,** also when the server has said by then
+  that they have to sign in.
+
 ## A message has a text and an author, a document has a text (2026-12-30)
 
 No migration: the code has other names, and the database keeps its columns `content` and `user_id`. An app that was made

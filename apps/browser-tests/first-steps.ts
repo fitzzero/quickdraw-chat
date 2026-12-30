@@ -5,7 +5,7 @@
 
 import type { Page } from "playwright/test";
 import type { LookName } from "../web-experimental/src/looks/names.js";
-import { expect, test } from "./fixtures.js";
+import { addressOf, expect, test } from "./fixtures.js";
 import { barsOf, drawnBy, isDrawing, isTaken, places } from "./pages-steps.js";
 
 /** What this device keeps before a page is opened. Without a look, it's the usual one. */
@@ -56,6 +56,58 @@ export async function watchLoads(page: Page): Promise<void> {
 export const seenOn = (page: Page): Promise<unknown> =>
   // oxlint-disable-next-line project/by-role-and-name -- what comes and goes within a few frames
   page.evaluate(() => Reflect.get(globalThis, "seen") as unknown);
+
+/**
+ * All scripts of the next page come but the one with these words, which is the page's own. `isKnown` ends once the server
+ * has said who is here.
+ */
+export async function holdPage(
+  page: Page,
+  words: string,
+): Promise<{ readonly isKnown: Promise<unknown>; readonly letGo: () => void }> {
+  const { held, letGo } = gate();
+  await page.route(/\/_ui\/chunks\//u, async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes(words)) await held;
+    await route.fulfill({ response });
+  });
+  const isHello = ({ payload }: { readonly payload: string | Buffer }): boolean =>
+    payload.includes("qd:hello");
+  const isKnown = page
+    .waitForEvent("websocket")
+    .then((line) => line.waitForEvent("framereceived", isHello));
+  return { isKnown, letGo };
+}
+
+/** A document of its own. So whoever comes back from there gets the page anew. */
+export const ELSEWHERE = "/board";
+/** Somebody comes to this page, and its script takes long. */
+export const WAYS = {
+  "for the first time": async (page: Page, address: string) => {
+    const scripts = await holdScripts(page);
+    await page.goto(address, { waitUntil: "commit" });
+    return scripts;
+  },
+  "after loading it again": async (page: Page, address: string) => {
+    await beThere(page, address);
+    const scripts = await holdScripts(page);
+    await page.reload({ waitUntil: "commit" });
+    return scripts;
+  },
+  "after coming back": async (page: Page, address: string) => {
+    await beThere(page, address);
+    await page.goto(addressOf(ELSEWHERE));
+    const scripts = await holdScripts(page);
+    await page.goBack({ waitUntil: "commit" });
+    return scripts;
+  },
+} as const;
+/** The browser keeps where somebody was on a page, and what had the focus there. */
+async function beThere(page: Page, address: string): Promise<void> {
+  await page.goto(address);
+  await isTaken(page);
+  await page.getByRole("button", { name: "Standard app" }).focus();
+}
 
 /** What waits for `held` goes on when somebody says so. */
 export function gate(): { readonly held: Promise<void>; readonly letGo: () => void } {

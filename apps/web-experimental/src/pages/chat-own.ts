@@ -4,11 +4,9 @@ import { type Fill, each } from "@fitzzero/quickdraw-ui/draw";
 import { whyOf } from "../standard";
 import { LONGEST, type Message, type Refused, type Talk } from "./chat";
 import type Drawing from "./chat-drawing";
-import type { Around } from "./frame";
-import { leads, sorry } from "./frame-screen";
+import { type Around, leads, sorry } from "./frame-screen";
 
 export interface Own {
-  readonly around: Around;
   readonly talk: Talk;
   /** What the field says. */
   readonly draft: string;
@@ -80,16 +78,16 @@ function besides({ messages, coming = [], refused = [], older }: Talk) {
 }
 
 /** Whether what stands in the field can go right now. The next one waits until the server has answered to the last. */
-export const canSend = ({ around, talk, draft }: Own): boolean =>
-  draft.trim() !== "" && !around.isLost && talk.coming?.length === 0;
+export const canSend = ({ talk, draft }: Own, isLost: boolean): boolean =>
+  draft.trim() !== "" && !isLost && talk.coming?.length === 0;
 /** The field below them, and its button. Without a connection, it keeps what somebody has written. */
-function write(now: Own, { type, send }: Does) {
-  const { around, draft } = now;
-  const isReady = canSend(now);
+function write(now: Around & Own, { type, send }: Does) {
+  const { isLost, draft } = now;
+  const isReady = canSend(now, isLost);
   return {
     Draft: {
       value: draft,
-      onType: around.isLost
+      onType: isLost
         ? null
         : (typed: string) => {
             type(typed.slice(0, LONGEST));
@@ -105,21 +103,21 @@ function write(now: Own, { type, send }: Does) {
   } as const;
 }
 
-export function own(now: Own, does: Does) {
-  const { around, talk } = now;
+export function own(now: Around & Own, does: Does) {
+  const { talk, who, isSlow, me } = now;
   const { messages, coming, refused, checking, older, closed, error } = talk;
-  const hasFailed = error !== undefined || around.who === "too old";
+  const hasFailed = error !== undefined || who === "too old";
   return {
     Main: closed ? "closed" : hasFailed ? "failed" : "open",
     Talk: besides(talk),
-    Loading: around.isSlow ? "slow" : null,
+    Loading: isSlow ? "slow" : null,
     "Load older messages": older === "there" ? does.older : null,
-    Message: each(messages, Row, around.me),
+    Message: each(messages, Row, me),
     Coming: each(coming, Coming, checking),
     Refused: each(refused, NotSent),
     ...write(now, does),
     Closed: closed ?? null,
-    "Back to Chats": leads("/chats", around),
-    ...sorry(around, error, does.again),
+    "Back to Chats": leads("/chats", now),
+    ...sorry(now, error, does.again),
   } as const;
 }

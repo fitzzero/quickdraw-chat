@@ -1,10 +1,7 @@
 // What the home page shows, and the dialog with the code of one thing that the starter has.
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
-import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
-import { CODE, LOGO } from "../standard";
-import type { Code } from "./addresses";
-import type { Around, Frame } from "./frame";
-import { looks, onDesk, onPhone } from "./frame-screen";
+import { CODE, LOGO, TITLE } from "../standard";
+import { type Around, type Open, looks, onDesk, onPhone } from "./frame-screen";
 import Drawing from "./home-drawing";
 import { look } from "./home-look";
 import {
@@ -20,12 +17,13 @@ import {
   type Piece,
   WORDS,
 } from "./home-words";
+import { type OurPage, type Setter, frame } from "./pages";
 import { type Place, type Some, inRows, placesIn } from "./rows";
+import { across, isPhone } from "./windows";
 
-interface State {
-  readonly around: Around;
+interface State extends Open {
   /** The one whose code somebody reads, by its id. */
-  readonly open: string | undefined;
+  readonly reads?: string | undefined;
 }
 
 const Part = (name: string): Fill<typeof Drawing, "Part"> => name;
@@ -71,8 +69,8 @@ const LineOf = ({ pieces }: Line): Fill<typeof Drawing, "Line"> => ({
 });
 
 /** The page itself, on a desk as on a phone. */
-function page({ around }: State, open: (feature: Feature) => void) {
-  const { across } = around;
+function page(around: Around, open: (feature: Feature) => void) {
+  const size = across(around);
   return {
     "Large logo": LOGO,
     Name: WORDS.title,
@@ -82,10 +80,10 @@ function page({ around }: State, open: (feature: Feature) => void) {
     "Play the demo": { to: "/game", says: WORDS.ctaPlay },
     // ── quickdraw-game:end ──
     "View on GitHub": { to: CODE, says: WORDS.ctaGitHub },
-    Parts: each(inRows(BUILT_WITH, across === 1 ? 3 : BUILT_WITH.length), Parts),
+    Parts: each(inRows(BUILT_WITH, size === 1 ? 3 : BUILT_WITH.length), Parts),
     Over: WORDS.featuresOverline,
     Promise: WORDS.featuresTitle,
-    Shelf: each(inRows(FEATURES, across), Shelf, open),
+    Shelf: each(inRows(FEATURES, size), Shelf, open),
     "Over it": WORDS.quickStartOverline,
     "In four commands": WORDS.quickStartTitle,
     Command: each(COMMANDS, Command),
@@ -98,12 +96,12 @@ function page({ around }: State, open: (feature: Feature) => void) {
     License: WORDS.footerNote,
   } as const;
 }
-function dialog({ open }: State, set: Setter<State>) {
-  const feature = FEATURES.find(({ id }) => id === open);
+function dialog({ reads }: State, set: Setter<State>) {
+  const feature = FEATURES.find(({ id }) => id === reads);
   if (feature === undefined) return null;
   const { sign, title, story, path, source, code } = feature;
   const close = (): void => {
-    set(() => ({ open: undefined }));
+    set(() => ({ reads: undefined }));
   };
   return {
     "Its sign": sign,
@@ -117,39 +115,27 @@ function dialog({ open }: State, set: Setter<State>) {
   };
 }
 
-function homeScreen(frame: Frame): Screen<State> {
-  // One function for all cards, so none of them runs again for nothing
-  let open = (_: Feature): void => undefined;
-  return {
-    start: () => ({ around: frame.now, open: undefined }),
-    follow: (set) => {
-      open = (feature) => {
-        set(() => ({ open: feature.id }));
-      };
-      return frame.follow((around) => {
-        set(() => ({ around }));
-      });
-    },
-    show: (now, set) => {
-      const { around } = now;
-      const own = page(now, open);
-      const over = {
-        Looks: { "Each look": looks(around, frame) },
-        "One feature": dialog(now, set),
-      };
-      return around.isPhone
-        ? fill(Drawing, "Home phone", { ...onPhone(around, frame), Main: own, ...over })
-        : fill(Drawing, "Home", { ...onDesk(around, frame), ...own, ...over });
-    },
-  };
-}
-
-export const home: Code = {
-  look,
-  open: ({ frame }) => {
-    const screen = homeScreen(frame);
-    return (show) => {
-      show(screen);
+let read = (_: string): void => undefined;
+/** One function for all cards, so none of them runs again for nothing. */
+const open = ({ id }: Feature): void => {
+  read(id);
+};
+const home: OurPage<"/", State> = {
+  tab: TITLE,
+  skin: ({ puts }) => puts(look),
+  follow: (set) => {
+    read = (reads) => {
+      set(() => ({ reads }));
     };
+    return undefined;
+  },
+  show: (now, set) => {
+    const own = page(now, open);
+    const over = { Looks: { "Each look": looks(now, frame) }, "One feature": dialog(now, set) };
+    return isPhone(now)
+      ? fill(Drawing, "Home phone", { ...onPhone(now, frame, set), Main: own, ...over })
+      : fill(Drawing, "Home", { ...onDesk(now, frame, set), ...own, ...over });
   },
 };
+export default home;
+export { look };

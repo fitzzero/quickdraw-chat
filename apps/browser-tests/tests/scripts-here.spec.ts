@@ -153,6 +153,12 @@ test("the service worker runs, too, which shows notifications", async ({ isMobil
   expect(runs).toBe(addressOf("/sw.js"));
 });
 
+/**
+ * Nobody's picture is on its way there.
+ * quickdraw-ui, to go with a later version: as somebody leaves a page, it draws what has come in that moment. Chrome
+ * takes a picture that begins to load then for a ping, and the page's policy refuses that. Nobody sees it.
+ */
+const WITHOUT_PEOPLE = "/logo.png";
 test("what somebody writes is only words, on every page that shows it", async ({ open, rows }) => {
   const [picture, script, address] = [
     '<img src=x onerror=stranger("a picture")>',
@@ -179,7 +185,7 @@ test("what somebody writes is only words, on every page that shows it", async ({
     ["admin", "/account", picture],
     ["admin", "/admin"],
   ] as const) {
-    const page = await open(who, "/nowhere");
+    const page = await open(who, WITHOUT_PEOPLE);
     const strangers = await strangersOn(page);
     await page.goto(addressOf(path));
     for (const each of words) {
@@ -191,7 +197,10 @@ test("what somebody writes is only words, on every page that shows it", async ({
     expect(strangers, path).toEqual([]);
   }
   // And whoever knocks at a board stands on it with their name
-  const [host, guest] = [await open("admin", "/nowhere"), await open("moderator", "/nowhere")];
+  const [host, guest] = [
+    await open("admin", WITHOUT_PEOPLE),
+    await open("moderator", WITHOUT_PEOPLE),
+  ];
   const strangers = [await strangersOn(host), await strangersOn(guest)];
   for (const page of [host, guest]) await page.goto(addressOf(`/board/${board}`));
   await expect(host.getByRole("heading", { name: picture, exact: true })).toBeVisible();

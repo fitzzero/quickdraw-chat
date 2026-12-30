@@ -1,15 +1,13 @@
 // What High Scores shows for each state.
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
-import type { Screen } from "@fitzzero/quickdraw-ui/engine";
-import type { Code, Stand } from "./addresses";
-import type { Around } from "./frame";
-import { onDesk, onPhone, sorry } from "./frame-screen";
+import { type Around, type Open, onDesk, onPhone, sorry } from "./frame-screen";
+import { type OurPage, connection, frame } from "./pages";
 import { type Ranked, type Runs, rankedIn, watchRuns } from "./scores";
 import Drawing from "./scores-drawing";
 import { look } from "./scores-look";
+import { isPhone } from "./windows";
 
-interface State {
-  readonly around: Around;
+interface State extends Open {
   readonly runs: Runs;
 }
 
@@ -28,7 +26,7 @@ const Run = (
 const Gray = (_: number): Fill<typeof Drawing, "Gray row"> => ({});
 
 /** What is the page's own, on a desk as on a phone. */
-function best({ around, runs }: State, again: () => void) {
+function best({ runs, ...around }: Around & State) {
   const { error } = runs;
   const isOld = around.who === "too old";
   const rows = rankedIn(runs);
@@ -45,46 +43,25 @@ function best({ around, runs }: State, again: () => void) {
   } as const;
 }
 
-function scoresScreen({ connection, frame }: Stand): Screen<State> {
-  // Whoever comes back sees at once what was there
-  let runs: Runs = {};
-  let again = (): void => undefined;
-  return {
-    start: () => ({ around: frame.now, runs }),
-    follow: (set) => {
-      const stop = frame.follow((around) => {
-        set(() => ({ around }));
-      });
-      const watching = watchRuns(connection, (answer) => {
-        runs = answer;
-        set(() => ({ runs }));
-      });
-      again = () => {
-        watching.again();
-      };
-      return () => {
-        stop();
-        watching.end();
-      };
-    },
-    show: (now) => {
-      const { around } = now;
-      const own = best(now, () => {
-        again();
-      });
-      return around.isPhone
-        ? fill(Drawing, "High Scores phone", { ...onPhone(around, frame), Main: own })
-        : fill(Drawing, "High Scores", { ...onDesk(around, frame), ...own });
-    },
-  };
-}
-
-export const scores: Code = {
-  look,
-  open: (stand) => {
-    const screen = scoresScreen(stand);
-    return (show) => {
-      show(screen);
-    };
-  },
+let watching: ReturnType<typeof watchRuns> | undefined;
+const again = (): void => {
+  watching?.again();
 };
+const scores: OurPage<"/scores", State> = {
+  tab: "High Scores",
+  skin: ({ puts }) => puts(look),
+  // Whoever comes back sees at once what was there
+  start: (_, before) => ({ runs: before?.runs ?? {} }),
+  follow: (set) => {
+    watching = watchRuns(connection, (runs) => {
+      set(() => ({ runs }));
+    });
+    return watching.end;
+  },
+  show: (now, set) =>
+    isPhone(now)
+      ? fill(Drawing, "High Scores phone", { ...onPhone(now, frame, set), Main: best(now) })
+      : fill(Drawing, "High Scores", { ...onDesk(now, frame, set), ...best(now) }),
+};
+export default scores;
+export { look };

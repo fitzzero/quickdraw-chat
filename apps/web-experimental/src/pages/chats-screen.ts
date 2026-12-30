@@ -1,17 +1,16 @@
 // What the list of somebody's chats shows for each state, and the dialog in which one makes a new one.
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
-import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
 import { whyOf } from "../standard";
-import type { Code, Stand } from "./addresses";
 import { type Chat, type Chats, LONGEST, makeChat, watchChats } from "./chats";
 import Drawing from "./chats-drawing";
 import { look } from "./chats-look";
-import type { Around } from "./frame";
-import { onDesk, onPhone, sorry } from "./frame-screen";
+import { type Around, type Open, onDesk, onPhone, sorry } from "./frame-screen";
+import { signedOut } from "./nowhere-screen";
+import { type OurPage, type Setter, app, connection, frame } from "./pages";
+import { isPhone } from "./windows";
 
-interface State {
-  readonly around: Around;
-  readonly chats: Chats;
+interface State extends Open {
+  readonly mine: Chats;
   /** What the dialog's field says, or nothing while it's closed. */
   readonly title: string | undefined;
   /** The new chat is on its way. */
@@ -38,8 +37,8 @@ const YourChat = (chat: Chat): Fill<typeof Drawing, "Your chat"> => {
 const Gray = (_: number): Fill<typeof Drawing, "Gray row"> => ({});
 
 /** What is the page's own, on a desk as on a phone. */
-function list({ around, chats }: State, set: Setter<State>, again: () => void) {
-  const { all, error } = chats;
+function list({ mine, ...around }: Around & State, set: Setter<State>, again: () => void) {
+  const { all, error } = mine;
   const hasFailed = error !== undefined || around.who === "too old";
   const without = hasFailed ? "failed" : "loading";
   const make = (): void => {
@@ -56,13 +55,13 @@ function list({ around, chats }: State, set: Setter<State>, again: () => void) {
   } as const;
 }
 
-/** The dialog, while it's open. `enter` goes into the new chat. */
-function ask(
-  { title, isMaking, whyNot }: State,
-  set: Setter<State>,
-  { connection }: Stand,
-  enter: (id: string) => void,
-) {
+/** The dialog waits for a new chat. Whoever has closed it, or has gone on, stays where they are. */
+let isWaiting = false;
+const enter = (chatId: string): void => {
+  if (isWaiting) app.go("/chats/[chatId]", { chatId });
+};
+/** The dialog, while it's open. */
+function ask({ title, isMaking, whyNot }: State, set: Setter<State>) {
   if (title === undefined) return null;
   const words = title.trim();
   const make = (): void => {
@@ -93,61 +92,36 @@ function ask(
   };
 }
 
-function chatsScreen(stand: Stand): Screen<State> {
-  const { connection, frame, go } = stand;
+let held: ReturnType<typeof watchChats> | undefined;
+const again = (): void => {
+  held?.again();
+};
+const chats: OurPage<"/chats", State> = {
+  tab: "Your Chats",
+  skin: ({ puts }) => puts(look),
   // Whoever comes back sees at once what was there
-  let chats: Chats = {};
-  let again = (): void => undefined;
-  /** The dialog waits for a new chat. Whoever has closed it, or has gone on, stays where they are. */
-  let isWaiting = false;
-  const enter = (chat: string): void => {
-    if (isWaiting) go(`/chats/${chat}`);
-  };
-  return {
-    start: () => ({ around: frame.now, chats, ...CLOSED }),
-    follow: (set) => {
-      let held: ReturnType<typeof watchChats> | undefined;
-      const hear = (around: Around): void => {
-        // When somebody else signs in, the page loads anew
-        if (around.me !== undefined) {
-          held ??= watchChats(connection, around.me, (now) => {
-            chats = now;
-            set(() => ({ chats }));
-          });
-        }
-        set(() => ({ around }));
-      };
-      const stop = frame.follow(hear);
-      hear(frame.now);
-      again = () => {
-        held?.again();
-      };
-      return () => {
-        stop();
-        held?.end();
-        isWaiting = false;
-      };
-    },
-    show: (now, set) => {
-      const { around } = now;
-      isWaiting = now.isMaking;
-      const own = list(now, set, () => {
-        again();
-      });
-      const dialog = { "Name the chat": ask(now, set, stand, enter) };
-      return around.isPhone
-        ? fill(Drawing, "Your chats phone", { ...onPhone(around, frame), Main: own, ...dialog })
-        : fill(Drawing, "Your chats", { ...onDesk(around, frame), ...own, ...dialog });
-    },
-  };
-}
-
-export const chats: Code = {
-  look,
-  open: (stand) => {
-    const screen = chatsScreen(stand);
-    return (show) => {
-      show(screen);
+  start: (_, before) => ({ mine: before?.mine ?? {}, ...CLOSED }),
+  // When somebody else signs in, the page loads anew
+  follow: (set, { me }) => {
+    if (me === undefined) return undefined;
+    const holding = watchChats(connection, me, (mine) => {
+      set(() => ({ mine }));
+    });
+    held = holding;
+    return () => {
+      holding.end();
+      isWaiting = false;
     };
   },
+  show: (now, set) => {
+    if (now.who === "nobody") return signedOut(now);
+    isWaiting = now.isMaking;
+    const own = list(now, set, again);
+    const dialog = { "Name the chat": ask(now, set) };
+    return isPhone(now)
+      ? fill(Drawing, "Your chats phone", { ...onPhone(now, frame, set), Main: own, ...dialog })
+      : fill(Drawing, "Your chats", { ...onDesk(now, frame, set), ...own, ...dialog });
+  },
 };
+export default chats;
+export { look };
