@@ -1,6 +1,6 @@
 # Changelog
 
-## quickdraw-core 5.4.0, and a dozen workarounds less (2026-12-29)
+## quickdraw-core 5.4.0, and a dozen workarounds less (2026-12-30)
 
 No migration. An app that was made before runs `bunx @fitzzero/quickdraw-codemod@latest upgrade .`, and its own
 workarounds go on working. Whatever it has of the ones below can go, one after another. Only an app that has the
