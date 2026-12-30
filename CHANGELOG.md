@@ -29,6 +29,41 @@ site. Otherwise the browser refuses it from now on.
 
 - **The words at the end of a sign-in are as large as somebody has set them,** as on all other pages.
 
+## A page loads far less before it works (2026-12-30)
+
+No migration. An app that was made before runs `bunx @fitzzero/quickdraw-codemod@latest upgrade .`, which takes
+quickdraw-core 5.5.0. Then it takes over `tsup.config.ts` and `src/browser-build.test.ts` in `packages/shared`, and
+deletes `zod-browser.ts`, `zod-browser-plugin.ts` and `zod-browser.test.ts` there. An app that has the quickdraw-ui one
+also takes over `apps/web-experimental` and `apps/browser-tests` together, and writes
+`"@fitzzero/quickdraw-ui": "^0.5.0"` into the `package.json` of `apps/api` and `packages/shared` as well.
+
+### Changed
+
+- **A page of the quickdraw-ui app loads a quarter less before it works.** On a slow phone, one can press something a
+  quarter of a second earlier. These are its scripts, packed:
+
+  | Page          | It was | It is  | And comes behind it |
+  | ------------- | ------ | ------ | ------------------- |
+  | the home page | 214 KB | 156 KB | 27 KB               |
+  | a chat        | 214 KB | 160 KB | 27 KB               |
+  | the library   | 227 KB | 163 KB | nothing             |
+  | a board       | 423 KB | 378 KB | 14 KB               |
+
+- **What draws a page comes behind it,** since quickdraw-ui 0.5.0. Until then the browser shows the page as HTML, and all
+  of it works. When it never comes, the page stays like that, and the console says so in one line. A service worker of
+  yours that keeps files has to take all of `/_ui/chunks/`, because the HTML doesn't name these.
+- **A page gets of a contract only what the client reads,** in both apps. Its `fields` are empty there, and a `describe`
+  or an event's `payload` is `undefined`. A schema throws there, as before. The server, the tests and the API's docs
+  have all of it. One line in `packages/shared/tsup.config.ts` does that, and this template's own stand-in for zod goes.
+- **A page of the quickdraw-ui app loads only the functions of quickdraw-core that it uses.** For that, the code names
+  them: an `import * as` from `client/core` brings all of core along.
+- **`ui:update` runs all browser tests of that app on a desk,** and takes some minutes. It leaves `node_modules` to the
+  bun that has made it. With another version, the API found no line to its database any more.
+- **A browser test that compares pictures waits until quickdraw-ui draws** (`isDrawing` in `pages-steps.ts`). The browser
+  puts letters a little differently.
+- **The browser tests start half as many browsers as a container has cores.** Until now it was half of the machine's,
+  which is too many for a small container on a large machine.
+
 ## A database that goes silent stops nobody for ever (2026-12-30)
 
 No migration, but PostgreSQL has to be 12 or later. An app that was made before takes over `client.ts`,

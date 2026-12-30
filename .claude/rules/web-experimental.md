@@ -75,11 +75,27 @@ the time when it was an experiment.
   `pages.js?v=<new>`, and that one has another file of this name. What isn't there is a 404, and nobody
   keeps that. `scripts/served.ts` looks at all of it on the finished image, and `files-here.spec.ts` at
   what a browser makes of it.
+- **A page loads only the functions of quickdraw-core that it uses.** `forPages`, from core's `bundler`, does
+  that in `scripts/build.ts`: it reads the names in each `import { … }`, so an `import * as` would bring all of
+  core along. Of a contract, a page gets what the client reads (`packages/shared/tsup.config.ts`), and none of
+  its schemas and descriptions. While one develops, all of core is there.
+- **No script asks for one with `?v=` behind it.** It would do so without that, and a browser runs a file once for
+  each address that leads to it. With esbuild, what several scripts need is in `chunks`, so none ever asks for the
+  first one. `files-here.spec.ts` counts how often each of them runs.
 - **A page that is opened during a deploy gets well by itself.** Without its scripts nothing
   on it would run. So it asks for itself every two seconds, stays as it is until the web server
   answers, asks for its files past the browser's cache, and then loads again
   (`comeAgain` in `scripts/parts.ts`). And a server that takes a connection and says nothing is asked
   again after eight seconds (`src/app.ts`).
+- **What draws a page comes behind it, and a page works without that.** Until then, the browser shows the page as
+  HTML. quickdraw-ui asks for these files by itself, once the page is there. When they don't come, as after a deploy,
+  it says so in one line of the console, and asks again when the line is back. So `comeAgain` hears nothing of it, and
+  such a page isn't loaded again. `files-here.spec.ts` signs in and sends a message on one. Since nobody would see
+  that they're missing, `scripts/served.ts` looks for them on the finished image.
+  - The HTML doesn't name them. On a slow phone, the first press would work 0.1 seconds later, wherever a web server
+    doesn't send first what is urgent.
+  - A board draws from the first moment on, so its own script has all that it needs for that. The lab never asks for
+    these files, because the browser draws everything there.
 - **The browser runs our scripts, and no others.** Each page has its policy in its own HTML, before anything
   else (`scripts/policy.ts`). It's enforced on every server, and in `bun run dev`, too. A file runs when it
   comes from this site, and a script in the HTML when the policy names it by what is in it.
@@ -238,8 +254,8 @@ preview have it at the same address, and hear of changes, too.
   (`size.ts`), and gives out copies of an older drawing (`pins.ts`).
   <!-- ── quickdraw-game:start ── -->
 - **A query that somebody watches** is `watchQuery` (`watched.ts`): it asks again when its
-  models have changed, and after a lost connection. Core's `holdQuery` does that too, but core has
-  all that it can do without React in one file. So every page would load 2.5 KB more for it.
+  models have changed, and after a lost connection. Core's `holdQuery` does that too, but the page
+  that asks would load 3 KB more for it.
   <!-- ── quickdraw-game:end ── -->
 - **A box called `Main` is the page's `<main>`, and `Header` its `<header>`,** on a desk and on a
   phone. So every page has a `Main` that is always there, and has its states inside of it.
@@ -366,9 +382,9 @@ preview have it at the same address, and hear of changes, too.
   the page of a board and the server that keeps it have to agree. Patches come with Dependabot's monthly pull
   request, in all three at once.
 - **Any other version is one command:** `bun run --cwd apps/web-experimental ui:update` takes the newest one, or
-  the one that stands behind it (`0.4.1`). It checks the types, runs the tests about boards, draws on one and
-  opens the library in a real browser. Then have a look at `/lab` yourself. Its changelog says what to change
-  here (`CHANGELOG.md`, "What to change in your app").
+  the one that stands behind it (`0.4.1`). It checks the types, runs the tests about boards, and uses every page in a
+  real browser on a desk, also a board and the library. That takes some minutes. Then have a look at `/lab` yourself.
+  Its changelog says what to change here (`CHANGELOG.md`, "What to change in your app").
 - **Something that has no version yet** works, too: name a commit, a branch (`refs/heads/dev`) or a pull request
   (`refs/pull/10/head`). That comes from GitHub, as TypeScript, which Node refuses inside `node_modules`. The API's
   build takes it in anyway, as all that is only there for the build. And the browser tests, which run the API from

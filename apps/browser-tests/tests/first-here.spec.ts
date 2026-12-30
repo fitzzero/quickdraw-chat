@@ -15,7 +15,15 @@ import {
 } from "../first-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 import { setLetters, sizes } from "../letters.js";
-import { isTaken, isThrough, leave, openSilent, places, tookLong } from "../pages-steps.js";
+import {
+  isDrawing,
+  isTaken,
+  isThrough,
+  leave,
+  openSilent,
+  places,
+  tookLong,
+} from "../pages-steps.js";
 import { main, openMine, staysPut, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does all of this");
@@ -55,7 +63,7 @@ async function staysTheSame(page: Page, [path, name]: (typeof PAGES)[number], ca
   // And that's what the script writes where it begins with nothing
   await comesFromAnother(page, addressOf(path));
   await openSilent(page, path);
-  await isTaken(page);
+  await isDrawing(page);
   await isAsBefore();
   await page.close();
 }
@@ -98,7 +106,7 @@ for (const [k, [path, name]] of PAGES.entries()) {
     const isAsBefore = await lookAt(page, name);
     await comesFromAnother(page, addressOf(path));
     await openSilent(page, path);
-    await isTaken(page);
+    await isDrawing(page);
     await isAsBefore();
   });
 }
@@ -185,7 +193,7 @@ for (const [what, ink, light] of [
     // And that's what the script writes where it begins with nothing
     await comesFromAnother(page, addressOf("/chats"));
     await openSilent(page, "/chats");
-    await isTaken(page);
+    await isDrawing(page);
     await isAsBefore();
   });
 }
@@ -193,7 +201,7 @@ for (const [what, ink, light] of [
 test("during a deploy, a script from another build writes the page itself", async ({ context }) => {
   const page = await context.newPage();
   await openSilent(page, "/chats");
-  await isTaken(page);
+  await isDrawing(page);
   const isAsBefore = await lookAt(page, "Your Chats");
   // It had other words then, and other sizes
   await comesFromAnother(page, addressOf("/chats"), (html) =>
@@ -227,7 +235,7 @@ test.describe("in a window that gets another width", () => {
     const isAsBefore = await lookAt(page, "Your Chats");
     await page.setViewportSize(here);
     await openSilent(page, "/chats");
-    await isTaken(page);
+    await isDrawing(page);
     await page.setViewportSize(there);
     await isAsBefore();
   });
@@ -245,7 +253,7 @@ test.describe("in a window that gets another width", () => {
     await letGo();
     const isAsNow = await lookAt(page, "Your Chats");
     await openSilent(page, "/chats");
-    await isTaken(page);
+    await isDrawing(page);
     await isAsNow();
   });
 });

@@ -169,6 +169,8 @@ export function pageHtml(page: Written, { html, css, outputs, version, built }: 
   const first = 'rel="preload" as="image" crossorigin="anonymous" fetchpriority="high"';
   const head = [
     ...[...pictures].map((src) => `<link ${first} href="${src}" />`),
+    // What draws the page comes later, and isn't among these. On a slow phone, the first press would work 0.1 seconds
+    // later with it, wherever a web server doesn't send first what is urgent
     ...scripts.map((address) => `<link rel="modulepreload" href="${address}" />`),
     ...[page.head, itsFiles(page, looks, version)],
   ].join("\n    ");

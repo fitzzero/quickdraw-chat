@@ -6,7 +6,7 @@ import { relative, resolve } from "node:path";
 import { type BuildContext, type Metafile, type Plugin, context } from "esbuild";
 import { FILES } from "../src/ours.ts";
 import { nameFor } from "./named.ts";
-import { OPTIONS, checkReact, oneLanguage, root, setting, ui } from "./parts.ts";
+import { OPTIONS, checkReact, root, setting, ui } from "./parts.ts";
 
 const folder = setting("QUICKDRAW_UI");
 /**
@@ -74,8 +74,7 @@ class PackagesBundle {
     if (this.bundle === undefined || !isSame) {
       await this.bundle?.its.dispose();
       const entryPoints = each.map((path) => ({ in: path, out: path }));
-      const options = { ...IN_MEMORY, entryPoints, outdir: PACKAGES, plugins: [oneLanguage] };
-      this.bundle = { has, its: await context(options) };
+      this.bundle = { has, its: await context({ ...IN_MEMORY, entryPoints, outdir: PACKAGES }) };
     }
     const { outputFiles, metafile } = await this.bundle.its.rebuild();
     checkReact(metafile);

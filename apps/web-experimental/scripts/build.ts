@@ -2,6 +2,7 @@
 // sends them (src/ours.ts). While one develops, dev.ts makes each of them when somebody asks for it.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
+import { forPages } from "@fitzzero/quickdraw-core/bundler";
 import { build, transformSync } from "esbuild";
 import { FILES } from "../src/ours.ts";
 import {
@@ -15,7 +16,6 @@ import {
   defined,
   documentOf,
   filesOf,
-  oneLanguage,
   sent,
   setting,
   whichUi,
@@ -52,7 +52,8 @@ rmSync(BEFORE, { recursive: true, force: true });
 const { metafile } = await build({
   ...OPTIONS,
   ...{ entryPoints: EACH_DOCUMENT.flatMap(filesOf), outdir: out, chunkNames: "chunks/[hash]" },
-  ...{ minify: true, define, plugins: [oneLanguage] },
+  // Each page loads only the functions of quickdraw-core that it uses
+  ...{ minify: true, define, plugins: [forPages.esbuild()] },
 });
 checkReact(metafile);
 

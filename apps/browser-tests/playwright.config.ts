@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { defineConfig } from "playwright/test";
 import {
   APPS,
@@ -17,6 +18,9 @@ export default defineConfig<ProjectOptions>({
   testDir: "./tests",
   globalSetup: "./global-setup.ts",
   fullyParallel: true,
+  // Playwright counts all cores of a machine, and a container gets only some of them. Each worker has a browser and a
+  // server of its own, so too many of them run out of memory
+  workers: Math.max(1, Math.floor(availableParallelism() / 2)),
   forbidOnly: process.env.CI !== undefined,
   // Only there to end what hangs. A test waits for what the page shows, and that takes a busy
   // computer several times as long as a quick one

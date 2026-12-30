@@ -26,7 +26,7 @@ const policyFor = (html: string, servers: readonly string[]): string =>
   [
     "default-src 'none'",
     ["script-src 'self'", ...hashesIn(html)].join(" "),
-    // quickdraw-ui, to go with a later version: 0.4.1 writes `<style>` elements while a page runs
+    // quickdraw-ui, to go with a later version: 0.5.0 writes `<style>` elements while a page runs
     "style-src 'self' 'unsafe-inline'",
     // Somebody's picture comes from wherever they have signed in, and a look draws some edges as `data:`
     "img-src 'self' data: https:",

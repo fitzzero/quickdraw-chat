@@ -1,9 +1,10 @@
-// Pins this package's browser build (`"browser"` export condition), so contract schemas and `zod` never return to
-// browser bundles, while everything else in it says the same as the real contracts.
+// Pins this package's browser build (`"browser"` export condition): of a contract, a page gets what the client reads,
+// and neither a schema nor a description. All else in here says the same as on the server.
 
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { factsOf } from "@fitzzero/quickdraw-core/testing";
 import { describe, expect, it } from "vitest";
 import * as serverShared from "./index.js";
 
@@ -33,10 +34,11 @@ async function loadBrowserShared(): Promise<SharedModule> {
   return loaded;
 }
 
-/** What a method's `output` descriptor looks like once schemas are replaced by a marker. */
-function outputShape(output: unknown): unknown {
-  if (isRecord(output) && "~standard" in output) return "<schema>";
-  return output;
+/** What a contract says about itself and its members. A schema has descriptions of its own, and is left out here. */
+function descriptionsIn(value: unknown): string[] {
+  if (!isRecord(value) || "~standard" in value) return [];
+  const own = typeof value.describe === "string" ? [value.describe] : [];
+  return [...own, ...Object.values(value).flatMap(descriptionsIn)];
 }
 
 describe("@project/shared browser build", () => {
@@ -60,62 +62,61 @@ describe("@project/shared browser build", () => {
     }
   });
 
-  it("emits zero zod imports or markers in dist/browser", () => {
+  it("has neither zod nor a contract's description in it", () => {
     const jsFiles = readdirSync(browserDistDir).filter((name) => name.endsWith(".js"));
     expect(jsFiles.length).toBeGreaterThan(0);
+    // A bundler writes quotes and signs its own way, so this looks for the first plain words of each
+    const words = Object.values(serverShared.contracts)
+      .flatMap(descriptionsIn)
+      .flatMap((one) => /[\w ,]{12,}/u.exec(one)?.[0] ?? []);
+    expect(words.length).toBeGreaterThan(0);
 
     for (const file of jsFiles) {
       const code = readFileSync(path.join(browserDistDir, file), "utf8");
-      expect(code, `${file} must not import zod`).not.toMatch(/from\s*["']zod["']/u);
-      expect(code, `${file} must not contain Zod v4 runtime classes`).not.toContain("$Zod");
-      expect(code, `${file} must not contain ZodError`).not.toContain("ZodError");
+      expect(code, `${file} must not import zod`).not.toMatch(/from\s*["']zod/u);
+      expect(code, `${file} must not contain Zod v4 runtime classes`).not.toMatch(
+        /\$Zod|ZodError/u,
+      );
+      expect(
+        words.filter((one) => code.includes(one)),
+        `${file} must not describe a contract`,
+      ).toEqual([]);
     }
   });
 
-  it("a browser's build says the same as the real contracts, but for the schemas", async () => {
+  it("says the same as the real contracts in all that the client reads", async () => {
     const browserShared = await loadBrowserShared();
 
     expect(Object.keys(browserShared).sort()).toEqual(Object.keys(serverShared).sort());
     expect(Object.keys(browserShared.contracts)).toEqual(Object.keys(serverShared.contracts));
-    expect(browserShared.chatContract.entity["~standard"].vendor).toBe("quickdraw-browser");
-
-    // Every descriptor the typed client reads (`"entity"`, `nullable`, `listOf`,
-    // `watch`, collections, events, streams, channels, fields) must match.
     for (const [serviceKey, serverContract] of Object.entries(serverShared.contracts)) {
       if (!isServiceKey(serviceKey)) throw new Error(`unexpected service ${serviceKey}`);
       const browserContract = browserShared.contracts[serviceKey];
-      expect(browserContract.name).toBe(serverContract.name);
-      expect(browserContract.fields).toEqual(serverContract.fields);
-      expect(Object.keys(browserContract.projections)).toEqual(
-        Object.keys(serverContract.projections),
-      );
-      expect(browserContract.collections).toEqual(serverContract.collections);
-      expect(Object.keys(browserContract.events)).toEqual(Object.keys(serverContract.events));
-      expect(Object.keys(browserContract.streams)).toEqual(Object.keys(serverContract.streams));
-      expect(Object.keys(browserContract.channels)).toEqual(Object.keys(serverContract.channels));
-      expect(Object.keys(browserContract.methods)).toEqual(Object.keys(serverContract.methods));
-
-      const browserMethods: Record<string, unknown> = { ...browserContract.methods };
-      for (const [methodName, serverMethod] of Object.entries(serverContract.methods)) {
-        const browserMethod = browserMethods[methodName];
-        if (!isRecord(browserMethod) || !isRecord(serverMethod)) {
-          throw new Error(`missing method ${serviceKey}.${methodName}`);
-        }
-        expect(browserMethod.kind).toBe(serverMethod.kind);
-        expect(outputShape(browserMethod.output)).toEqual(outputShape(serverMethod.output));
-        expect(browserMethod.watch).toEqual(serverMethod.watch);
-      }
+      expect(factsOf(browserContract), serviceKey).toEqual(factsOf(serverContract));
     }
   });
 
-  it("throws a clear error whenever code asks a browser stand-in to validate", async () => {
-    const browserShared = await loadBrowserShared();
+  it("keeps a contract's numbers, but neither its fields nor its descriptions", async () => {
+    const { messageContract, userContract } = await loadBrowserShared();
+    const { limit } = serverShared.messageContract.collections.byChat;
+
+    expect(limit).toBeGreaterThan(0);
+    expect(messageContract.collections.byChat.limit).toBe(limit);
+    // Who may read which field is the server's matter
+    expect(serverShared.userContract.fields).toHaveProperty("email");
+    expect(userContract.fields).toEqual({});
+    expect(serverShared.messageContract.methods.postMessage).toHaveProperty("describe");
+    expect(messageContract.methods.postMessage).not.toHaveProperty("describe");
+  });
+
+  it("throws a clear error whenever code asks a schema, which a page has only by name", async () => {
+    const { chatContract, pushSubscriptionSchema } = await loadBrowserShared();
     const message = /Contract schemas are not sent to the browser/u;
 
-    expect(() => browserShared.pushSubscriptionSchema.parse({})).toThrow(message);
-    expect(() => browserShared.pushSubscriptionSchema.safeParse({})).toThrow(message);
+    expect(() => pushSubscriptionSchema.parse({})).toThrow(message);
+    expect(() => pushSubscriptionSchema.safeParse({})).toThrow(message);
     expect(() =>
-      browserShared.chatContract.methods.createChat.input["~standard"].validate({ title: "Hi" }),
+      chatContract.methods.createChat.input["~standard"].validate({ title: "Hi" }),
     ).toThrow(message);
   });
 

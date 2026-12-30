@@ -38,7 +38,8 @@ function take(address: string): void {
   const own = /(?<="packageManager": ")bun@[\d.]+/.exec(
     readFileSync(`${root}/package.json`, "utf8"),
   );
-  execFileSync("bunx", [own?.[0] ?? "bun", "install"], { cwd: root, stdio: "inherit" });
+  const write = [own?.[0] ?? "bun", "install", "--lockfile-only"];
+  execFileSync("bunx", write, { cwd: root, stdio: "inherit" });
 }
 
 const [asked = "latest"] = process.argv.slice(2);
@@ -52,20 +53,21 @@ if (asked === "latest" || /^v?\d+\.\d+\.\d+/u.test(asked)) {
 } else {
   take(`https://github.com/fitzzero/quickdraw-ui/archive/${commitOf(asked)}.tar.gz`);
 }
+// With the one that made `node_modules`. Another version gives some folders in there another name, and then two halves
+// of one package don't find each other: the server got no line to its database any more
+execFileSync("bun", ["install", "--frozen-lockfile"], { cwd: root, stdio: "inherit" });
 console.log(`
 quickdraw-ui was ${before}, and is ${whichUi().name} now. "What to change in your app" is in its changelog:
 ${REPOSITORY}/blob/main/CHANGELOG.md
 `);
 
-// The types, a server that keeps boards, and the library and a board in a real browser
+// The types, a server that keeps boards, and each page in a real browser, with a board and the library among them. Which
+// files a page loads, and when, only those tests know
 for (const check of [
-  "typecheck",
-  "--cwd apps/api test:int board",
-  "test:browser tests/lab.spec.ts tests/board.spec.ts",
+  ["typecheck"],
+  ["--cwd", "apps/api", "test:int", "board"],
+  ["test:browser", "--project", "quickdraw-ui desk"],
 ]) {
-  const { status } = spawnSync("bun", ["run", ...check.split(" ")], {
-    cwd: root,
-    stdio: "inherit",
-  });
+  const { status } = spawnSync("bun", ["run", ...check], { cwd: root, stdio: "inherit" });
   if (status !== 0) process.exit(1);
 }
