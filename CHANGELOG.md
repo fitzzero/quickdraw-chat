@@ -1,5 +1,29 @@
 # Changelog
 
+## A database that goes silent stops nobody for ever (2026-12-30)
+
+No migration, but PostgreSQL has to be 12 or later. An app that was made before takes over `client.ts`,
+`answers.ts`, `index.ts` and `testing.ts` in `packages/db/src`, and `postMessage`. It also takes over `seed.ts` there,
+for its ten minutes, and the check of `DB_QUERY_TIMEOUT_MS` in `apps/api/src/index.ts`.
+
+### Added
+
+- **`DB_QUERY_TIMEOUT_MS`:** a query ends after 20 seconds, or after as long as this says. Until now it waited
+  for as long as the line to the database was silent, and only a restart helped. The API refuses to boot with a
+  value that it can't read.
+
+### Changed
+
+- **A query that takes longer than 20 seconds fails,** also when the database is well. The seed has ten minutes for
+  each, and migrations have no limit. The database stops such a query, too.
+- **A write without an answer says `TIMEOUT`,** and no longer `INTERNAL`, because it may be stored. A page then
+  looks before it says that something failed. What was never sent, and a read whose line breaks, keep their error.
+
+### Fixed
+
+- **A message that was stored without an answer reaches the others in the chat.** Until now they only saw it with
+  their next load.
+
 ## Whoever signs in is back in the quickdraw-ui app at once (2026-12-30)
 
 No migration. An app that has the quickdraw-ui one takes over `apps/web-experimental` and the line about

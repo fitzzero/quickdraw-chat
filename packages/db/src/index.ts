@@ -1,7 +1,9 @@
-import { PrismaClient } from "../prisma/generated/prisma/client.js";
-import { PrismaPg } from "@prisma/adapter-pg";
+import type { PrismaClient } from "../prisma/generated/prisma/client.js";
 import { trackPrisma, type Tracked } from "@fitzzero/quickdraw-core/prisma";
-import { Pool } from "pg";
+import type { Pool } from "pg";
+import { type Logs, openDatabase, queryLimit } from "./client.js";
+
+export { queryLimitProblem } from "./client.js";
 
 // Singleton pattern for Prisma client with lazy initialization
 const globalForPrisma: typeof globalThis & {
@@ -11,13 +13,13 @@ const globalForPrisma: typeof globalThis & {
 } = globalThis;
 
 /**
- * What the client logs: errors, plus warnings under NODE_ENV development
+ * What the client logs beside its errors: warnings under NODE_ENV development
  * (bun run dev), and every statement there only on request
  * (PRISMA_LOG_QUERIES=true), since a log of each query drowns the API's own.
  */
-function logLevels(): ("query" | "warn" | "error")[] {
-  if (process.env.NODE_ENV !== "development") return ["error"];
-  return process.env.PRISMA_LOG_QUERIES === "true" ? ["query", "error", "warn"] : ["error", "warn"];
+function logs(): Logs {
+  if (process.env.NODE_ENV !== "development") return [];
+  return process.env.PRISMA_LOG_QUERIES === "true" ? ["query", "warn"] : ["warn"];
 }
 
 function createPrismaClient(): PrismaClient {
@@ -26,38 +28,19 @@ function createPrismaClient(): PrismaClient {
     throw new Error("DATABASE_URL environment variable is not set");
   }
 
-  // Configure connection pool for production
   // Default pool size is suitable for serverless (Cloud Run, Lambda)
   // Adjust based on your deployment environment
-  // max/min connections via DB_POOL_MAX/DB_POOL_MIN; idle connections close
-  // after 30s; acquiring a connection times out after 10s
-  const pool = new Pool({
-    connectionString,
+  // max/min connections via DB_POOL_MAX/DB_POOL_MIN, how long one query may
+  // take via DB_QUERY_TIMEOUT_MS; idle connections close after 30s; acquiring
+  // a connection times out after 10s
+  const { client, pool } = openDatabase(connectionString, {
+    limitMs: queryLimit(),
     max: parseInt(process.env.DB_POOL_MAX ?? "20", 10),
     min: parseInt(process.env.DB_POOL_MIN ?? "5", 10),
-    idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 10000,
+    logs: logs(),
   });
-
-  pool.on("error", (err) => {
-    // stderr intentional — this fires outside request context when an idle
-    // client encounters a backend termination or network drop.
-    process.stderr.write(`[PG Pool] Unexpected idle client error: ${err.message}\n`);
-  });
-
-  const adapter = new PrismaPg(pool);
-
   globalForPrisma.prismaPool = pool;
-  return new PrismaClient({
-    adapter,
-    log: logLevels(),
-    // How many compiled query plans stay in memory, one per query shape
-    // (Prisma's default is 1,000). It bounds their number, not their size: a
-    // plan grows with the rows of its createMany and the length of its `in`
-    // list, so lists a caller sends are bounded in their contracts too. 0
-    // turns the cache off, and every query is compiled again.
-    queryPlanCacheMaxSize: 256,
-  });
+  return client;
 }
 
 /**

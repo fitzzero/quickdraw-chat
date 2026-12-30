@@ -6,7 +6,7 @@ import helmet from "helmet";
 import { config } from "dotenv";
 import { checkEnv } from "@fitzzero/quickdraw-core/server";
 import { createAuthLimiter, createCallLimiter } from "@fitzzero/quickdraw-core/server/express";
-import { disconnectPrisma, prisma } from "@project/db";
+import { disconnectPrisma, prisma, queryLimitProblem } from "@project/db";
 import { createAppAuth } from "./auth/index.js";
 import {
   apiUrlProblem,
@@ -110,6 +110,14 @@ if (defaultAccessError !== null) {
 const encryptionKeyError = encryptionKeyProblem(process.env.ENCRYPTION_KEY);
 if (encryptionKeyError !== null) {
   logger.error(`${encryptionKeyError} — refusing to start`);
+  process.exit(1);
+}
+
+// Without a limit that it can read, a query would wait for a silent database
+// for ever: refuse to boot instead
+const queryLimitError = queryLimitProblem();
+if (queryLimitError !== null) {
+  logger.error(`${queryLimitError} — refusing to start`);
   process.exit(1);
 }
 

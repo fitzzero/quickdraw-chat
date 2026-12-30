@@ -1,9 +1,10 @@
-import { PrismaClient } from "../prisma/generated/prisma/client.js";
-import { PrismaPg } from "@prisma/adapter-pg";
+import type { PrismaClient } from "../prisma/generated/prisma/client.js";
 import { trackPrisma, type Tracked } from "@fitzzero/quickdraw-core/prisma";
 import { resetDatabase as coreResetDatabase } from "@fitzzero/quickdraw-core/testing/prisma";
+import { openDatabase } from "./client.js";
 
 export { seedDemo, type DemoRows } from "./demo.js";
+export { openDatabase };
 
 let _testPrisma: PrismaClient | undefined;
 let _testDb: Tracked<PrismaClient> | undefined;
@@ -26,8 +27,8 @@ function getTestPrisma(): PrismaClient {
           "or set TEST_DATABASE_URL / DATABASE_URL environment variable.",
       );
     }
-    const adapter = new PrismaPg({ connectionString });
-    _testPrisma = new PrismaClient({ adapter, log: ["error"] });
+    // The same client as the server's. PostgreSQL takes 100 connections, and several workers share them
+    _testPrisma = openDatabase(connectionString, { limitMs: 20_000, max: 10, min: 0 }).client;
   }
   return _testPrisma;
 }

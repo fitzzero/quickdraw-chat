@@ -80,6 +80,9 @@ NEXT_PUBLIC_SITE_URL=https://your-domain.com
 # Database connection pool
 DB_POOL_MAX=20  # Max connections (default: 20)
 DB_POOL_MIN=5   # Min connections (default: 5)
+# How long one query may take, in milliseconds (default: 20000, from 1000 to 3600000).
+# See "When the database goes silent"
+DB_QUERY_TIMEOUT_MS=20000
 
 # OAuth (if using: a provider with neither value is left out, and one with
 # only its id or only its secret refuses to boot). Register
@@ -151,6 +154,43 @@ Two supported shapes; the workflow defaults to **hosted Postgres**:
   `Cloud SQL only` in `deploy.yml` (`CLOUD_SQL_INSTANCE` env, the proxy step,
   `--set-cloudsql-instances`), create the instance below, and point
   `DATABASE_MIGRATE_URL` at `127.0.0.1:5432` (proxy).
+
+### When the database goes silent
+
+A database that is down refuses a query at once. But a line to it can also go dead
+without anybody saying so, for example when a proxy in between drops it. Then a query
+fails after `DB_QUERY_TIMEOUT_MS`, and the caller hears `TIMEOUT`. New connections work
+as soon as the database does, without a restart.
+
+- **20 seconds fit the longest query of the app.** The delete of a chat or an account
+  may take 20 seconds in all, and one query can need all of that. A caller hears
+  `TIMEOUT` after 30 seconds, so more than that helps nobody who waits.
+- **With less, a slow query fails too,** also when the database is well. A transaction
+  that rests for longer than this is ended by the database.
+- **A write that says `TIMEOUT` may be stored all the same.** Look before you do it again.
+  It says that as well when the line breaks before the limit.
+- **The database stops a query a moment after the API has given it up**
+  (`statement_timeout`), so a slow one doesn't go on there.
+- **The database lets go after a minute of a dead connection that rests,** and not after
+  two hours. Otherwise it would have no room for new ones after a few silences. One that
+  works on something, or waits for a lock, notices later. A proxy that answers for the dead
+  side hides it from the database. Then `idle_session_timeout` helps (PostgreSQL 14), or
+  `pg_terminate_backend`.
+- **It needs PostgreSQL 12 or later.** The API gives each connection settings that an older
+  one doesn't know (`tcp_user_timeout`), and then gets no connection at all.
+- **Behind a pooler in transaction mode,** such as PgBouncer, these settings land on a
+  connection that others get next, and a query of the API may run on one without them. Then
+  rows can stay locked after a silence. Set the limit for the role there:
+  `ALTER ROLE app SET idle_in_transaction_session_timeout = '20s'`.
+- **The log says why there was no answer,** once a minute for each reason:
+  `[PG] The database gave no answer: Query read timeout` after a silence, or what broke the
+  line.
+- **Migrations have no limit,** because Prisma's own program runs them. A query of the
+  seed may take ten minutes, unless you set the variable.
+- **`query_timeout` in the pool alone loses data.** If you make a pool of your own, read
+  "When the database goes silent" in `.claude/rules/database-patterns.md` first.
+
+The API refuses to boot with a value that it can't read.
 
 ### Cold starts
 
