@@ -8,11 +8,17 @@ import { engine } from "../pages/engine";
 import { colorsIn } from "./colors";
 import { AT_REST, type Pose, drawLines, drawPlain } from "./plain";
 
-/** In milliseconds: so long the leaves take to come, once the engine draws and their code is there. */
+/** In milliseconds: so long nothing has happened after a pause. */
+const PAUSE = 1000;
+/** So long the leaves take to come, once the engine draws and their code is there. */
 const COMES = 600;
 /** So long the page takes to put another look on. The tree stands still meanwhile, and glides with it. */
 const GLIDES = 950;
 
+/** When it was drawn last, in which colors, since when it's there, and until when it stands still. */
+const known: { at?: number; colors?: TreeColors | undefined; since?: number; still: number } = {
+  still: 0,
+};
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 /** How it stands, and where it leans to. */
 const pose: Mutable<Pose> = { turn: 0, over: 0, time: 0 };
@@ -22,6 +28,7 @@ function leanTo({ pointerType, clientX, clientY }: PointerEvent): void {
   if (pointerType !== "mouse") return;
   goal.turn = within((clientX / innerWidth - 0.5) * 2) * 0.34;
   goal.over = within((clientY / innerHeight - 0.35) * 1.6) * -0.16;
+  if (isTired && performance.now() - (known.at ?? 0) > PAUSE) engine.redraw();
 }
 function letGo(): void {
   [goal.turn, goal.over] = [0, 0];
@@ -35,51 +42,57 @@ function live(took: number): void {
   pose.over += (goal.over + Math.sin(pose.time * 0.31) * 0.03 - pose.over) * part;
 }
 
-/** The real tree, whose code comes once somebody can see it. Until then, and if it never comes, the plain one stays. */
+/** From its first picture on, it hears where the mouse is. */
+let hears = false;
+function listen(): void {
+  if (hears) return;
+  hears = true;
+  addEventListener("pointermove", leanTo, { passive: true });
+  document.documentElement.addEventListener("pointerleave", letGo);
+}
+
+/** The real tree. Its code comes once somebody can see it, and a drawing in thin lines needs none of it. */
 let body: typeof import("./body") | undefined;
 let isAsked = false;
 function ask(): void {
   if (isAsked) return;
   isAsked = true;
-  addEventListener("pointermove", leanTo, { passive: true });
-  document.documentElement.addEventListener("pointerleave", letGo);
   import("./body").then(
     (code) => {
       body = code;
       engine.redraw();
     },
-    () => {
-      isAsked = false;
-    },
+    // As after a deploy. Then the plain one stays, until somebody loads the page again
+    () => undefined,
   );
 }
 
-/** What quickdraw-ui knows of it. With `every`, so many milliseconds lie between two pictures at least. */
-const how: { readonly key: string; every?: number } = { key: "tree" };
+/** What quickdraw-ui knows of it: at least so many milliseconds lie between two pictures. */
+const how = { key: "tree", every: 0 };
 /** So many pictures say how fast a device is, by the milliseconds from each to the next one. */
 const PICTURES = 12;
 const [SLOW, TOO_SLOW] = [25, 60];
 const took: number[] = [];
+let isTired = false;
 /**
  * A slow device gets 30 pictures a second. When that's still too much for it, as for one that has no graphics card and lets its
- * processor draw, the tree stands still. After a pause, it tries once more.
+ * processor draw, the tree stands still. It can also just have been busy. So after a pause, all of that begins anew: when
+ * somebody sees the tree again, or moves their mouse.
  */
-function isTired(by: number): boolean {
-  if (by > 1000) took.length = 0;
-  else took.push(by);
-  if (took.length < PICTURES) return false;
+function pace(by: number): void {
+  if (by > PAUSE) {
+    [took.length, how.every, isTired] = [0, 0, false];
+    return;
+  }
+  took.push(by);
+  if (took.length < PICTURES) return;
   const middle = [...took].sort((one, other) => one - other)[PICTURES / 2] ?? 0;
-  if (middle > TOO_SLOW) return true;
-  if (middle > SLOW) how.every = 33;
   took.length = 0;
-  return false;
+  isTired = middle > TOO_SLOW;
+  if (middle > SLOW) how.every = 33;
 }
 
-/** When it was drawn last, in which colors, since when it's there, and until when it stands still. */
-const known: { at?: number; colors?: TreeColors | undefined; since?: number; still: number } = {
-  still: 0,
-};
-/** Moves it on to this moment. Says how long it rests after that, which can be for good. */
+/** Moves it on to this moment. Says how long it rests after that, which can be until somebody does something. */
 function moveOn(time: number, colors: TreeColors | undefined): number {
   const by = time - (known.at ?? time);
   // From a drawing in lines and to one, a page changes at once, and nothing glides
@@ -87,8 +100,8 @@ function moveOn(time: number, colors: TreeColors | undefined): number {
   [known.at, known.colors] = [time, colors];
   if (known.still > time) return known.still - time;
   live(by);
-  engine.isTired = isTired(by);
-  return engine.isTired ? Infinity : 0;
+  pace(by);
+  return isTired ? Infinity : 0;
 }
 /** How much one sees of the real one by now, from 0 to 1. */
 function comes(time: number): number {
@@ -107,24 +120,30 @@ function goOn(after: number): void {
   else if (after < Infinity) setTimeout(next, after);
 }
 
+/** The real one comes in front of the plain one, and that one only goes once all of the other is there: `part` is 1 then. */
+function drawBoth(
+  pen: Pencil,
+  room: SketchRoom,
+  colors: TreeColors,
+  own: Pose,
+  part: number,
+): void {
+  if (part < 1) drawPlain(pen, room, colors, Math.min(1, 2 - 2 * part));
+  if (part === 0) return;
+  const isHeld = known.still > room.time;
+  body?.drawBody(pen, room, colors, { pose: own, much: Math.min(1, part / 0.6), isHeld });
+}
 function draw(pen: Pencil, room: SketchRoom): void {
   const { time, isCalm, paper } = room;
   const colors = colorsIn(paper);
-  if (engine.isDrawing) ask();
-  const real = engine.isDrawing ? body : undefined;
-  const isMoving = engine.isDrawing && !isCalm && (colors === undefined || real !== undefined);
+  if (engine.isDrawing) listen();
+  if (engine.isDrawing && colors !== undefined) ask();
+  const isThere = engine.isDrawing && (colors === undefined || body !== undefined);
+  const isMoving = isThere && !isCalm;
   const rests = isMoving ? moveOn(time, colors) : Infinity;
   const own = isMoving ? pose : AT_REST;
   if (colors === undefined) drawLines(pen, room, paper.ink, own);
-  else {
-    // The plain one only goes once the real one is all there in front of it
-    const part = real === undefined ? 0 : isMoving ? comes(time) : 1;
-    if (part < 1) drawPlain(pen, room, colors, Math.min(1, 2 - 2 * part));
-    if (part > 0) {
-      const isHeld = known.still > time;
-      real?.drawBody(pen, room, colors, { pose: own, much: Math.min(1, part / 0.6), isHeld });
-    }
-  }
+  else drawBoth(pen, room, colors, own, isMoving ? comes(time) : Number(isThere));
   goOn(rests);
 }
 /** Nobody hears of it, because the app's name stands below it. */

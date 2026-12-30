@@ -143,7 +143,7 @@ function drawBark({ pen, see, scale, much }: Now, { trunk, round }: Dyed): void 
       until: seen(trunk(0.58 - 0.9 * by), much),
     });
     // It's round, so right at its side it's a bit darker again. A thin branch is too thin for that
-    if ((knots[0]?.thick ?? 0) < 4 && !knots.some(({ thick }) => thick > 4)) continue;
+    if (knots.every(({ thick }) => thick < 4)) continue;
     const inside = bright.map(([x, y], k): Point => {
       const [u, v] = dark[k] ?? [x, y];
       return [x + (u - x) * 0.36, y + (v - y) * 0.36];

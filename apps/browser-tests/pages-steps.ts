@@ -28,9 +28,9 @@ export async function stopTime(page: Page): Promise<void> {
   // A busy computer takes a while until it gets there, and there's no way back
   await page.clock.pauseAt(now + 10_000);
 }
-/** Goes on by so many pictures. For the page, 50 milliseconds lie between two of them, however long the computer takes. */
-export async function goOnBy(page: Page, pictures: number): Promise<void> {
-  for (let k = 0; k < pictures; k += 1) await page.clock.fastForward(50);
+/** Goes on by so many pictures. For the page, so many milliseconds lie between two of them, however long the computer takes. */
+export async function goOnBy(page: Page, pictures: number, each = 50): Promise<void> {
+  for (let k = 0; k < pictures; k += 1) await page.clock.fastForward(each);
 }
 
 /**

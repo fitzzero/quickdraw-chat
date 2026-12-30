@@ -3,8 +3,6 @@
 
 export const engine = {
   isDrawing: false,
-  /** A picture takes it so long that nothing should move by itself (../tree/tree.ts). */
-  isTired: false,
   /** All that code draws is drawn once more. There's nobody for that before the page has begun (pages-page.ts). */
   redraw: (): void => undefined,
   /** quickdraw-ui says so right after the engine's first picture, and right before the browser takes over again. */

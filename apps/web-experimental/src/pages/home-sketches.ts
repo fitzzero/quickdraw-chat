@@ -32,7 +32,7 @@ export const light = sketch(
 );
 function goTo(to: Point | undefined): void {
   mouse = to;
-  if (isLit && engine.isDrawing && !engine.isTired) engine.redraw();
+  if (isLit && engine.isDrawing) engine.redraw();
 }
 /**
  * Goes with the mouse from now on, and does `begin` once somebody has moved one. Only then the light has to lie on the page, so
