@@ -59,8 +59,10 @@ interface Jobs<L> {
   readonly still: L;
   /** It takes something away for good. */
   readonly away: L;
-  /** My name at the lower end of the sidebar. */
+  /** My name at the lower end of the sidebar, and where one signs in on the home page. */
   readonly me: L;
+  /** It leads to a page, in a bar where little else is. Only its ink says that somebody is there. */
+  readonly way: L;
   /** What holds the names of all looks, and each of those. */
   readonly looks: L;
   readonly look: L;
@@ -169,6 +171,12 @@ export function lookOf<D extends Drawing>(
   const usual = name === undefined ? undefined : `${name}.Page.Main`;
   return { drawing, name, boxes, main: main ?? usual };
 }
+
+/** The same for a page that stands free, such as the home page. It only has what opens of the frame. */
+export const freeLookOf = <D extends Drawing>(drawing: D, boxes: Boxes<D>): PageLook => ({
+  ...{ drawing, name: undefined, main: undefined },
+  boxes: { ...FRAME, ...boxes },
+});
 
 /** The letters of each page, in all looks. In others, words would have another width. So only a title can have its own. */
 export const LETTERS: Letters = {

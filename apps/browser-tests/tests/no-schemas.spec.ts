@@ -75,7 +75,7 @@ test("nor does somebody who is, on any page", async ({
 }) => {
   const page = await open("admin", "/nowhere");
   await visit(page, app, [
-    ["/", "/", (at) => at.getByRole("link", { name: "Welcome 👋" })],
+    ["/", "/", (at) => at.getByRole("button", { name: "Demo Admin" })],
     ["/chats", "/chats", titled("Your Chats")],
     [
       "/chats/[chatId]",

@@ -49,16 +49,17 @@ test.describe("from page to page", () => {
     await expect(homePage(page)).toBeVisible();
     await expect(page).toHaveURL(addressOf("/"));
     expect(loads.times).toBe(0);
-    // The boards and the lab are documents of their own
-    for (const [name, there] of [
-      ["Boards", page.getByRole("heading", { name: "Boards" })],
-      ["Lab", page.getByRole("heading", { name: "Sidebar" })],
-    ] as const) {
-      await menu(page, name);
-      await expect(there).toBeVisible();
-      await page.goBack();
-      await expect(homePage(page)).toBeVisible();
-    }
+    // The boards and the lab are documents of their own. On a desk, the bar of the home page has no lab
+    await menu(page, "Boards");
+    await expect(page.getByRole("heading", { name: "Boards" })).toBeVisible();
+    await page.goBack();
+    await expect(homePage(page)).toBeVisible();
+    await menu(page, "Chats");
+    await expect(yourChats(page)).toBeVisible();
+    await menu(page, "Lab");
+    await expect(page.getByRole("heading", { name: "Sidebar" })).toBeVisible();
+    await page.goBack();
+    await expect(yourChats(page)).toBeVisible();
   });
 
   test("what a phone shares is the page that's there, and not the one that was loaded", async ({

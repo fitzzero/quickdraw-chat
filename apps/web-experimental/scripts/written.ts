@@ -67,7 +67,7 @@ function checkLooks(inputs: readonly string[]): void {
 
 /**
  * What the build can't know about the page that is there: which look is on, how many chats will stand in the
- * menu, if any (src/pages/awaited.ts), and how far somebody had scrolled who comes back now, which quickdraw-ui
+ * menu, if any (src/pages/awaited.ts), or in the bar of the home page only the way to them, and how far somebody had scrolled who comes back now, which quickdraw-ui
  * keeps in the browser's history. This stands right behind the page for a phone, which one sees before the rest of
  * the HTML has come.
  */
@@ -78,8 +78,8 @@ const HERE_NOW = `<script>
         try {
           awaited = /^[0-3]$/.exec(localStorage.getItem("quickdraw-awaited"))?.[0];
         } catch {}
-        const link = document.querySelector('#page [aria-label=Menu] a[href="/chats"]');
-        const chats = link?.parentElement.parentElement;
+        const link = document.querySelector('#page a[href="/chats"]:not(main *)');
+        const chats = link?.closest("[aria-label=Menu]") ? link.parentElement.parentElement : link;
         if (chats) {
           chats.hidden = awaited === undefined;
           const places = [...chats.querySelectorAll("[role=listitem]")];

@@ -102,16 +102,17 @@ const opening = (frame: Frame, set: Opens, open: Open["open"]) => (): void => {
   frame.set({ says: null });
 };
 
-/** The latest chats, for whoever has some. Their places are there before it's known who that is. */
+/** Whether somebody has chats. Their place is there before it's known who that is. */
+export const hasChats = ({ who, awaited }: Around): boolean =>
+  (who === "connecting" && awaited !== undefined) || (typeof who !== "string" && !who.isGuest);
+/** The latest chats, for whoever has some. */
 function latest(around: Around, frame: Frame) {
-  const { who, chats, awaited, isFolded, here } = around;
+  const { chats, awaited, isFolded, here } = around;
   const isThere = typeof chats !== "string";
-  const isAwaited = who === "connecting" && awaited !== undefined;
-  const isWithChats = isAwaited || (typeof who !== "string" && !who.isGuest);
   const places = Array.from({ length: awaited ?? LATEST }, (_, k) => k + 1);
   return {
     Menu: [
-      ...(isWithChats ? ["with chats" as const] : []),
+      ...(hasChats(around) ? ["with chats" as const] : []),
       ...(isNarrow(around) ? ["with the code" as const] : []),
     ],
     "All chats": leads("/chats", around),
@@ -156,16 +157,15 @@ function whoIs({ who, isSlow }: Around) {
   if (who === "too old") return who;
   return isSlow ? "slow" : "connecting";
 }
+const NOBODY = { name: "", email: "", face: null };
+const meIn = ({ who }: Around) => (typeof who === "string" ? NOBODY : who);
 /** Whoever is here. */
-function user(around: Around, frame: Frame, set: Opens) {
-  const nobody = { name: "", email: "", face: null };
-  const { name, email, face } = typeof around.who === "string" ? nobody : around.who;
+export function user(around: Around, frame: Frame, set: Opens) {
+  const { name, face } = meIn(around);
   return {
     User: whoIs(around),
     Me: { says: name, onPress: opening(frame, set, "me") },
     Face: { src: face, letter: name },
-    Name: name,
-    Email: email,
     // It leads back to this page (pages-page.ts)
     "Sign In": SIGN_IN_AT,
     "Load again": reload,
@@ -184,7 +184,7 @@ const inWords = <Words extends string>(around: Around, words: Words): Words | nu
   barIs(around) === "with room" ? words : null;
 /** Then some of what is in the bar of a desk stands in the sidebar. */
 const isNarrow = (around: Around): boolean => isPhone(around) || barIs(around) === "with details";
-/** The home page has the looks at its lower edge, so there's no button for them. */
+/** The home page has the looks at its lower edge, so its menu has none. */
 const hasLooks = ({ here }: Around): boolean => here.path === "/";
 
 const sidebar = (around: Around, frame: Frame, set: Opens): Part<"Frame.Sidebar"> => ({
@@ -207,10 +207,12 @@ const sidebar = (around: Around, frame: Frame, set: Opens): Part<"Frame.Sidebar"
   Code: CODE,
   ...servicesIn(around),
   ...user(around, frame, set),
+  Name: meIn(around).name,
+  Email: meIn(around).email,
 });
 
 /** Changes over to the standard app. It's called the same where there's only room for its sign. */
-const standard = {
+export const standard = {
   says: "Standard app",
   onPress: () => {
     toStandard();
@@ -256,8 +258,13 @@ const lookMenu = (around: Around, frame: Frame, set: Opens) =>
   around.open === "looks"
     ? { "Each look": looks(around, frame), onClose: opening(frame, set, null) }
     : null;
-/** What opens over a page. */
-function over(around: Around, frame: Frame, set: Opens) {
+/** The other pages, at the name of this one. */
+const pageMenu = ({ open, here }: Around, frame: Frame, set: Opens) =>
+  open === "pages"
+    ? { "Other page": each(MENU, Other, here.path), onClose: opening(frame, set, null) }
+    : null;
+/** What opens over each page. */
+export function over(around: Around, frame: Frame, set: Opens) {
   const { who, open, here, isLost, says } = around;
   return {
     "User menu":
@@ -274,10 +281,6 @@ function over(around: Around, frame: Frame, set: Opens) {
             onClose: opening(frame, set, isPhone(around) ? "menu" : null),
           }
         : null,
-    "Page menu":
-      open === "pages"
-        ? { "Other page": each(MENU, Other, here.path), onClose: opening(frame, set, null) }
-        : null,
     // Or the next page takes long: its code is on its way, or the web server is away
     "Lost connection": isLost || here.goingTo !== undefined,
     Toast: says === null ? null : { "What happened": says },
@@ -288,7 +291,7 @@ export const onDesk = (around: Around, frame: Frame, set: Opens) => ({
   Sidebar: sidebar(around, frame, set),
   Header: {
     ...bar(around, frame, set),
-    is: hasLooks(around) ? barIs(around) : ([barIs(around), "with the look"] as const),
+    is: barIs(around),
     Look: {
       is: inWords(around, "with its name"),
       says: `Look: ${LOOKS[around.look].name}`,
@@ -299,20 +302,29 @@ export const onDesk = (around: Around, frame: Frame, set: Opens) => ({
     Code: CODE,
   },
   "Look menu": lookMenu(around, frame, set),
+  "Page menu": pageMenu(around, frame, set),
   ...over(around, frame, set),
 });
-export const onPhone = (around: Around, frame: Frame, set: Opens) => ({
-  Header: {
-    ...bar(around, frame, set),
-    is: barIs(around) === "with details" ? ("with details" as const) : null,
-    Open: { says: "Open menu", onPress: opening(frame, set, "menu") },
-    Logo: LOGO,
-    Standard: standard,
-  },
+/** On a phone, the menu lies over the page, as soon as somebody opens it with this button in the bar. */
+export const opener = (frame: Frame, set: Opens) => ({
+  Open: { says: "Open menu", onPress: opening(frame, set, "menu") },
+});
+export const drawer = (around: Around, frame: Frame, set: Opens) => ({
   Sidebar:
     around.open === "menu" || around.open === "me"
       ? { ...sidebar(around, frame, set), onClose: opening(frame, set, null) }
       : null,
+});
+export const onPhone = (around: Around, frame: Frame, set: Opens) => ({
+  Header: {
+    ...bar(around, frame, set),
+    ...opener(frame, set),
+    is: barIs(around) === "with details" ? ("with details" as const) : null,
+    Logo: LOGO,
+    Standard: standard,
+  },
+  ...drawer(around, frame, set),
+  "Page menu": pageMenu(around, frame, set),
   ...over(around, frame, set),
 });
 

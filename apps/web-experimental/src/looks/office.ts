@@ -72,6 +72,7 @@ export const office = putsOn(dress, {
       ...{ hover: { ...red, fill: 0xfdf3f2ff }, press: { ...red, fill: 0xf8e4e2ff } },
     },
     me: { ...sheet, ...{ hover: { fill: 0xf5f7faff, edge: EDGE }, press } },
+    way: { ...can, on: { fill: NONE, edge: NONE, ink: INK } },
     looks: { ...sheet, shadow: { far: 4, soft: 14, strong: 0.2 } },
     look: { ...can, on: pale },
     ...{ sign: pale, face: { fill: BLUE, ink: WHITE }, chip: { ...sheet, ink: SOFT } },

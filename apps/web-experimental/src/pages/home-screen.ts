@@ -1,7 +1,8 @@
 // What the home page shows, and the dialog with the code of one thing that the starter has.
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
 import { CODE, LOGO, TITLE } from "../standard";
-import { type Around, type Open, looks, onDesk, onPhone } from "./frame-screen";
+import { type Around, type Open, looks } from "./frame-screen";
+import { barOnDesk, barOnPhone } from "./home-bar";
 import Drawing from "./home-drawing";
 import { look } from "./home-look";
 import {
@@ -133,8 +134,8 @@ const home: OurPage<"/", State> = {
     const own = page(now, open);
     const over = { Looks: { "Each look": looks(now, frame) }, "One feature": dialog(now, set) };
     return isPhone(now)
-      ? fill(Drawing, "Home phone", { ...onPhone(now, frame, set), Main: own, ...over })
-      : fill(Drawing, "Home", { ...onDesk(now, frame, set), ...own, ...over });
+      ? fill(Drawing, "Home phone", { ...barOnPhone(now, frame, set), Main: own, ...over })
+      : fill(Drawing, "Home", { ...barOnDesk(now, frame, set), ...own, ...over });
   },
 };
 export default home;

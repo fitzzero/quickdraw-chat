@@ -280,7 +280,7 @@ test.describe("the menu on a desk, for somebody who is signed in", () => {
   });
 
   test("it stands still from the first picture on, once they have been here", async ({ open }) => {
-    const page = await open("user", "/");
+    const page = await open("user", "/nowhere");
     const [chat, below] = [inMenu(page, "Welcome 👋"), inMenu(page, "Lab")];
     await expect(chat).toBeVisible();
     const at = await topOf(below);
@@ -296,7 +296,7 @@ test.describe("the menu on a desk, for somebody who is signed in", () => {
   });
 
   test("whoever has signed out leaves nothing of that behind", async ({ open }) => {
-    const page = await open("user", "/");
+    const page = await open("user", "/nowhere");
     await expect(inMenu(page, "Welcome 👋")).toBeVisible();
     await openMine(page, "Demo User");
     await page.getByRole("button", { name: "Sign Out" }).click();

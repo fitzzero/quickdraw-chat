@@ -208,6 +208,7 @@ function jobsIn(light: Light, pieces: Pieces): Dress["jobs"] {
       hover: { edge: lit, glow: around(18, 0.35), ...STILL },
       press: { fill: light.press, ...STILL },
     },
+    way: { ...quiet, on: { fill: NONE, edge: NONE, ink: inkOf.strong, glow: "none" } },
     looks: { ...top, glow: "none", shadow: below(5, 14, 0.5) },
     look: { ...quiet, light: light.violet, on: { ...strong, glow: around(16, 0.5) } },
     ...{ sign, face, chip: sign },

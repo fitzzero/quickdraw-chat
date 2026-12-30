@@ -102,6 +102,7 @@ export const book = putsOn(dress, {
       ...{ ...can, fill: 0xfdf8ecb3, edge: 0xd8bf8cff, hover: { ...can.hover, fill: CREAM } },
       press: { fill: 0xf3e6c8ff, ...STILL },
     },
+    way: { ...can, ink: SOFT, on: { fill: NONE, edge: NONE, ink: INK } },
     ...{ looks: { ...strip, shadow: { far: 4, soft: 14, strong: 0.4 } }, look: can },
     ...{ sign, face: { fill: NAVY, ink: CREAM }, chip: { ...sign, fill: TAN, ink: INK } },
     loud: { ...first, thick: 0, shadow: { far: 3, soft: 8, strong: 0.4 } },
