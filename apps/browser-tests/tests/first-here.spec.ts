@@ -14,7 +14,7 @@ import {
 } from "../first-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 import { setLetters, sizes } from "../letters.js";
-import { isTaken, leave, openSilent, places, tookLong } from "../pages-steps.js";
+import { isTaken, isThrough, leave, openSilent, places, tookLong } from "../pages-steps.js";
 import { main, openMine, staysPut, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does all of this");
@@ -303,6 +303,7 @@ test("the bar of a chat stands still when its name comes", async ({ demo, open }
   await page.goto(addressOf(`/chats/${demo.chatId}`), { waitUntil: "commit" });
   const standard = page.getByRole("button", { name: "Standard app" });
   await expect(standard).toBeVisible();
+  await isThrough(page);
   const before = await standard.boundingBox();
   await letGo();
   await expect(page.getByRole("banner").getByRole("heading", { name: "Welcome 👋" })).toBeVisible();
