@@ -747,10 +747,10 @@ the API has:
 
 | The API has | Open boards have | Boards like this app's own pages, with 400 strokes each | Small boards, with 400 boxes at most |
 | ----------- | ---------------- | ------------------------------------------------------- | ------------------------------------ |
-| 512 MB      | 90 MB            | 55                                                      | 350                                  |
-| 1 GB        | 180 MB           | 110                                                     | 700                                  |
-| 2 GB        | 360 MB           | 220                                                     | 1,400                                |
-| 4 GB        | 730 MB           | 440                                                     | 2,800                                |
+| 512 MB      | 90 MB            | 55                                                      | 320                                  |
+| 1 GB        | 180 MB           | 110                                                     | 640                                  |
+| 2 GB        | 360 MB           | 220                                                     | 1,300                                |
+| 4 GB        | 730 MB           | 440                                                     | 2,600                                |
 
 The first two rows are measured (December 2026), and the others follow from them. Only open boards count,
 however many are stored. A board stays open while somebody is at it, and for ten minutes after that. When

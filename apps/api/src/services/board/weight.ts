@@ -175,8 +175,8 @@ export type Shares = ReadonlyMap<string, number>;
  * What a stroke takes, and whose that is. quickdraw-ui, to go with a later version: what a room keeps of a
  * stroke says how much that takes, and only its type doesn't have it.
  */
-export function ownOf(kept: Kept): Own {
-  const { takes, keeps, before, stroke } = { takes: 0, keeps: 0, ...kept };
+export function ownOf(kept: Kept & { readonly takes?: number; readonly keeps?: number }): Own {
+  const { takes = 0, keeps = 0, before, stroke } = kept;
   const bytes = takes + (before === undefined ? 0 : keeps) + besidesIn(kept);
   return { by: stroke.by.id, bytes };
 }

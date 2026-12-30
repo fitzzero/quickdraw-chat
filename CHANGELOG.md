@@ -87,7 +87,7 @@ what `packages/shared/src/contracts/index.ts` names of it.
 ### Added
 
 - **All open boards together have a third of the server's heap.** With 512 MB for the API, that's room for about
-  55 boards like this app's own pages, or 350 small ones. `DEPLOYMENT.md` says how many it is with more, and
+  55 boards like this app's own pages, or 320 small ones. `DEPLOYMENT.md` says how many it is with more, and
   what to do for that ("How many boards have room"). When all of it is in use, those boards make room that
   nobody is at. After that, whoever wants to open one more waits. Their page says so, and goes on by itself.
 - **One person alone never gets all of it.** Whoever has more than a quarter waits as soon as only a quarter is

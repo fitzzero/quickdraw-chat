@@ -42,6 +42,8 @@ interface Written {
   readonly beside: string;
 }
 const lettersIn = ({ start, beside }: Written): number => start.text.length + beside.length;
+const isSame = (some: readonly unknown[], others: readonly unknown[]): boolean =>
+  some.every((one, k) => one === others[k]);
 
 /** A board remembers so many strokes that somebody may want to take back later, and so many that a page takes back now. */
 const MOST_WANTED = 100;
@@ -73,7 +75,9 @@ export class Drawing {
   private written: Written | undefined;
   /** No more letters than that would be in the board's row now. At first, nobody has counted them. */
   private letters = Infinity;
-  /** Whose the memory was when somebody asked last, and what that depended on. */
+  /** What the board took when somebody asked last, and what that depended on. */
+  private weighed: { readonly on: readonly unknown[]; readonly bytes: number } | undefined;
+  /** The same for whose that was. */
   private counted: { readonly on: readonly unknown[]; readonly shares: Shares } | undefined;
 
   constructor(
@@ -211,9 +215,19 @@ export class Drawing {
    * it was written down.
    */
   public get weight(): number {
-    const written = this.written === undefined ? 0 : lettersIn(this.written);
-    const refused = this.refused.reduce((sum, { bytes }) => sum + bytes, 0);
-    return weightOfRoom(this.room) + refused + this.threads() + 2 * written;
+    return this.weigh().bytes;
+  }
+
+  /** One stroke asks several times how much the board takes. That's only counted anew when something has changed. */
+  private weigh(): { readonly on: readonly unknown[]; readonly bytes: number } {
+    const { room, written, refused } = this;
+    const on = [room, room.n, written, refused, this.threads()];
+    if (this.weighed === undefined || !isSame(on, this.weighed.on)) {
+      const down = written === undefined ? 0 : 2 * lettersIn(written);
+      const noes = refused.reduce((sum, { bytes }) => sum + bytes, 0);
+      this.weighed = { on, bytes: weightOfRoom(room) + noes + this.threads() + down };
+    }
+    return this.weighed;
   }
 
   /** What of that the last strokes take, and those that were refused. */
@@ -223,10 +237,10 @@ export class Drawing {
 
   /** Whose all of it is, when all but these counts for this one. */
   public sharesFor(holder: string): Shares {
-    const { room, written, refused } = this;
-    const on = [holder, room, room.n, written, refused, this.threads()];
-    if (this.counted?.on.every((one, k) => one === on[k]) !== true) {
-      this.counted = { on, shares: sharesOf(this.kept, this.weight, holder) };
+    const weighed = this.weigh();
+    const on = [holder, weighed];
+    if (this.counted === undefined || !isSame(on, this.counted.on)) {
+      this.counted = { on, shares: sharesOf(this.kept, weighed.bytes, holder) };
     }
     return this.counted.shares;
   }
