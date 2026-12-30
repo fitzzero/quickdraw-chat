@@ -10,6 +10,7 @@ import {
   keeps,
   lookAt,
   seenOn,
+  titleShows,
   watchLoads,
 } from "../first-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
@@ -89,6 +90,7 @@ for (const [k, [path, name]] of PAGES.entries()) {
     await keeps(page, { look });
     const { letGo } = await holdScripts(page);
     await openSilent(page, path);
+    await titleShows(page, name);
     const before = await sizes(page);
     await letGo();
     expect(await sizes(page)).toEqual(before);

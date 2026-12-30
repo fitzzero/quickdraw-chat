@@ -11,7 +11,7 @@ import {
   registerServiceWorker,
   switchPushOff,
   switchPushOn,
-} from "../../../web/src/lib/push";
+} from "../from-standard/push";
 import { whyOf } from "../standard";
 
 export interface Push {
