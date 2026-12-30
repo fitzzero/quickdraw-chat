@@ -9,7 +9,7 @@ import {
   createQuickdrawConnection,
   type QuickdrawConnection,
 } from "@fitzzero/quickdraw-core/client/core";
-import type { Start, Stroke } from "@fitzzero/quickdraw-ui/board";
+import type { Sent, Start, Stroke } from "@fitzzero/quickdraw-ui/board";
 import { Copy } from "@fitzzero/quickdraw-ui/unstable";
 import { BoardWire, type PageHand } from "@project/shared/board-wire";
 
@@ -17,11 +17,17 @@ export class BoardPage {
   public readonly copy: Copy;
   /** What the page told its person: why something isn't there. */
   public readonly said: string[] = [];
+  /** The strokes of which the server has done nothing. They're gone from the page as well. */
+  public readonly refusals: Sent[] = [];
   /** The hands of the others at the board, by page. */
   public readonly hands = new Map<string, PageHand>();
   public canDraw = false;
   /** Why it isn't at the board, if the server didn't let it in or sent it away. */
   public refused: QuickdrawError | undefined;
+  /** The server has no room for its board, or for what was drawn here. */
+  public isWaiting = false;
+  /** How often the whole board has come. */
+  public comes = 0;
   public readonly wire: BoardWire;
   private readonly connection: QuickdrawConnection;
   /** The next stroke of somebody else gets lost on its way. */
@@ -49,6 +55,11 @@ export class BoardPage {
       onRefused: (why) => {
         this.refused = why;
       },
+      onWaits: (isWaiting) => {
+        this.isWaiting = isWaiting;
+      },
+      // A real page takes seconds
+      waits: [50, 100],
     });
     this.follow();
     this.wire.hands((hand) => this.hands.set(hand.page, hand));
@@ -59,9 +70,12 @@ export class BoardPage {
     this.connection.open();
   }
 
+  /** Closes the page, as whoever closes a tab: it says so, and a moment later its line is gone. */
   public close(): void {
     this.wire.close();
-    this.connection.close();
+    setTimeout(() => {
+      this.connection.close();
+    }, 50);
   }
 
   /** Its connection, for a test that goes past the page. */
@@ -112,6 +126,7 @@ export class BoardPage {
 
   private hear(item: Start | Stroke): void {
     if ("text" in item) {
+      this.comes += 1;
       const why = this.copy.open(item);
       if (why !== undefined) this.said.push(why);
       this.isOpen = true;
@@ -133,6 +148,8 @@ export class BoardPage {
     try {
       const answer = await this.wire.send(sent);
       this.said.push(...answer.wrong);
+      // When a name was taken, it goes again with another one
+      if (answer.n === undefined && answer.isTaken !== true) this.refusals.push(sent);
       this.copy.ack(sent.id, answer);
     } catch {
       // Nobody knows whether it has arrived. The board comes once more, and then it goes again

@@ -19,6 +19,9 @@ const WORDS: Readonly<
   >
 > = {
   connecting: ["Connecting…"],
+  waiting: [
+    "The server has no room for another open board right now. It helps to close one that you have open. This page goes on by itself.",
+  ],
   "signed out": ["You are signed out.", "Sign in", signIn],
   failed: ["This board didn't load.", "Try again", reload],
   deleted: [
@@ -38,6 +41,10 @@ const WORDS: Readonly<
 const instead = find("#instead", HTMLElement);
 const words = find("#instead p", HTMLElement);
 const next = find("#instead button", HTMLButtonElement);
+/** Says at the edge of a board that is there why something doesn't go out. */
+const waits = find("#waits", HTMLElement);
+const NO_MORE =
+  "The server has no room for more right now. What you draw stays on this page and goes out by itself. It helps to close another board.";
 
 const connection = connect();
 const id = decodeURIComponent(location.pathname.split("/").at(-1) ?? "");
@@ -65,13 +72,14 @@ function tell(seen: Seen): void {
   const isThere = seen.is === "there";
   instead.hidden = isThere;
   share(isThere && seen.canShare);
+  waits.textContent = isThere && seen.isWaiting === true ? NO_MORE : "";
   if (isThere) {
     document.body.classList.add("there");
     title.show(seen.title, seen.canDraw);
     void prepareToTry();
     return;
   }
-  if (seen.is === "connecting" || seen.is === "failed") {
+  if (seen.is === "connecting" || seen.is === "waiting" || seen.is === "failed") {
     say(seen.is);
     return;
   }
@@ -112,6 +120,12 @@ function say(what: keyof typeof WORDS): void {
 function knock(): void {
   void door?.knock();
 }
+
+// Whoever closes a board makes room for another one. A page that the browser keeps for the way back can
+// still go on, so it says nothing
+window.addEventListener("pagehide", ({ persisted }) => {
+  if (!persisted) there?.one.wire.close();
+});
 
 // What was drawn or said without a connection is only on this page
 window.addEventListener("beforeunload", (event) => {

@@ -43,7 +43,9 @@ const QUIET_WORLD: GameRuntimeOptions = { simSeed: 42, tunables: { npcCount: 0 }
 import type { Change } from "@fitzzero/quickdraw-ui/bones";
 import { boardKeyFor, createAgentsRouter } from "../../auth/board-keys.js";
 import { createBoards } from "../../services/board/rooms.js";
+import { LEAST } from "../../services/board/weight.js";
 import { agentWith } from "./board-agent.js";
+import { addThreads } from "./board-threads.js";
 import { newerTakesOver, otherServer } from "./other-server.js";
 // ── quickdraw-experimental:end ──
 
@@ -122,6 +124,8 @@ export class BrowserServer {
   private running: { readonly server: Server; readonly auth: AppAuth } | null = null;
   // ── quickdraw-experimental:start ──
   private boards: ReturnType<typeof createBoards> | null = null;
+  /** The open boards have little memory (`giveRoomFor`). */
+  private hasLittle = false;
   // ── quickdraw-experimental:end ──
   private readonly refusals = new Set<Refusal>();
 
@@ -210,6 +214,10 @@ export class BrowserServer {
   /** What every test starts from: a running server that refuses nothing, and the demo's rows. */
   public async reset(): Promise<DemoRows> {
     this.refusals.clear();
+    // ── quickdraw-experimental:start ──
+    if (this.hasLittle) await this.stop();
+    this.hasLittle = false;
+    // ── quickdraw-experimental:end ──
     if (this.running === null) await this.start();
     await resetDatabase();
     return seedDemo(testPrisma);
@@ -221,6 +229,18 @@ export class BrowserServer {
   }
 
   // ── quickdraw-experimental:start ──
+  /** From now on and until the next test, only so many small boards have room at a time. Nobody is at one yet. */
+  public async giveRoomFor(small: number): Promise<void> {
+    await this.boards?.close();
+    this.boards = createBoards(testDb, { memory: small * LEAST, comes: 0 });
+    this.hasLittle = true;
+  }
+
+  /** Somebody has talked a lot beside the drawing of a board. Seven such threads take more than a small board. */
+  public async talked(boardId: string, userId: string, threads: number): Promise<void> {
+    await addThreads(boardId, userId, threads);
+  }
+
   /** An agent that works for `userId`, with its tools for boards. */
   public agentOf(userId: string): ReturnType<typeof agentWith> {
     const { jwtSecret } = this.current().auth.keys;

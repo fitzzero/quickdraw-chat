@@ -35,6 +35,12 @@ export function boardAt(id: string): OpenBoard {
 /** The board that a page has entered. A page that hasn't, or not on this server, does so now. */
 export const pageBoard = (id: string): OpenBoard => boards().at(id) ?? notEntered();
 
+/** The board, for somebody who hears it and hasn't entered it. When it takes a while to open, they have to do that first. */
+export function openFor(id: string, principal: AppPrincipal | null): Promise<OpenBoard> {
+  // A stream asks only once whether somebody may hear it, when it begins
+  return principal === null ? notEntered() : boards().load(id, { principal }, notEntered);
+}
+
 const listSchema = z.array(z.object({ userId: z.string(), level: z.string() }));
 /** Whoever may draw on a board that is shared with them, by its access list. */
 const drawersIn = (acl: unknown): string[] =>
@@ -42,8 +48,14 @@ const drawersIn = (acl: unknown): string[] =>
     level === "Moderate" || level === "Admin" ? [userId] : [],
   );
 
-/** An agent comes to a board: who it is there, and what the board is called. */
-export async function comes(id: string, agent: string, { principal, access }: Call, db: Db) {
+/** What somebody may do on a board. */
+type Level = "Read" | "Moderate";
+
+/** An agent comes to a board: who it is there, and what the board is called. It needs this level for what it does then. */
+export async function comes(id: string, agent: string, call: Call, db: Db, level: Level = "Read") {
+  const { principal, access } = call;
+  // All else is asked after that, since the board can take a while to open
+  await boards().load(id, call, () => askAgain(id, level, call, db));
   const [user, { title, ownerId, acl }, canDraw] = await Promise.all([
     db.user.findUnique({ where: { id: principal.userId }, select: { name: true } }),
     db.board.findUniqueOrThrow({
@@ -51,7 +63,6 @@ export async function comes(id: string, agent: string, { principal, access }: Ca
       select: { title: true, ownerId: true, acl: true },
     }),
     access.can(boardContract, id, "Moderate"),
-    boards().load(id),
   ]);
   // With its person in its name, nobody can take the one of somebody else's
   const name = `${AGENT}${principal.userId}:${agent}`;
@@ -68,19 +79,33 @@ export async function comes(id: string, agent: string, { principal, access }: Ca
   return { board, title, visitor };
 }
 
-/** After a wait, somebody may have taken an agent's key back, or changed its person's level. */
-export async function askAgain(
+/** After a wait, somebody may have changed a person's level, */
+export async function stillMay(
   id: string,
-  level: "Read" | "Moderate",
-  call: Call,
-  db: Db,
+  level: Level,
+  { access }: Pick<Call, "access">,
 ): Promise<void> {
+  if (await access.can(boardContract, id, level)) return;
+  throw new QuickdrawError("FORBIDDEN", "You may not do that here any more");
+}
+/** or taken an agent's key back. */
+export async function askAgain(id: string, level: Level, call: Call, db: Db): Promise<void> {
   if (!(await isStillWelcome(call.principal, db))) {
     throw new QuickdrawError("UNAUTHENTICATED", "This key was taken back");
   }
-  if (!(await call.access.can(boardContract, id, level))) {
-    throw new QuickdrawError("FORBIDDEN", "You may not do that here any more");
-  }
+  await stillMay(id, level, call);
+}
+
+/** Says something at a board as an agent. */
+export async function says<Told extends { readonly says: string }>(
+  { id, agent }: { readonly id: string; readonly agent: string },
+  call: Call,
+  db: Db,
+  say: (agents: Agents, visitor: Visitor) => Promise<Told>,
+): Promise<Told> {
+  const { board, visitor } = await comes(id, agent, call, db);
+  const again = (): Promise<void> => askAgain(id, "Read", call, db);
+  return heard(await boards().say(call, () => say(board.agents, visitor), again));
 }
 
 /** What an agent hears of a board. Above that stands what it's for. */
@@ -94,7 +119,7 @@ export async function draws<Told extends { readonly says: string }>(
   db: Db,
   draw: (agents: Agents, visitor: Visitor) => Told,
 ): Promise<Told> {
-  const { visitor } = await comes(id, agent, call, db);
+  const { visitor } = await comes(id, agent, call, db, "Moderate");
   return boards().inTurn(
     call,
     () => heard(draw(boardAt(id).agents, visitor)),
