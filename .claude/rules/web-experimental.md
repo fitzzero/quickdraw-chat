@@ -265,8 +265,9 @@ preview have it at the same address, and hear of changes, too.
   beside the smallest thing that does it here. A newer version takes both away. Right now: cards are cut
   into rows (`rows.ts`), as many as have room (`across`). A long title in the bar goes on in the next line.
   A page's policy still allows styles in the HTML (`scripts/policy.ts`). Since the board and the library know the word
-  `table`, each page would load all that comes with one (`scripts/tables.ts`). A stroke that has waited for long is made
-  anew (`OLD` in `board-wire.ts`). And the server counts what a `Room` leaves out of its weight (`weight.ts`), asks
+  `table`, each page would load all that comes with one (`scripts/tables.ts`). As somebody leaves a page, it can still ask
+  for a picture that has just come, and the policy refuses that (`scripts-here.spec.ts`). A stroke that has waited for
+  long is made anew (`OLD` in `board-wire.ts`). And the server counts what a `Room` leaves out of its weight (`weight.ts`), asks
   it with an empty stroke whether it has drawn one already (`drawing.ts`), shortens what it keeps of a refusal
   (`size.ts`), and gives out copies of an older drawing (`pins.ts`).
   <!-- ── quickdraw-game:start ── -->

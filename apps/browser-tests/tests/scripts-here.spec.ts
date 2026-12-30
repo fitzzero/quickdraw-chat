@@ -154,8 +154,9 @@ test("the service worker runs, too, which shows notifications", async ({ isMobil
 });
 
 /**
- * Nobody's picture is on its way there. As somebody leaves a page, quickdraw-ui draws what has come in that moment, and
- * Chrome takes a picture that begins to load then for a ping. The page's policy refuses that, and nobody sees it.
+ * Nobody's picture is on its way there.
+ * quickdraw-ui, to go with a later version: as somebody leaves a page, it draws what has come in that moment. Chrome
+ * takes a picture that begins to load then for a ping, and the page's policy refuses that. Nobody sees it.
  */
 const WITHOUT_PEOPLE = "/logo.png";
 test("what somebody writes is only words, on every page that shows it", async ({ open, rows }) => {
