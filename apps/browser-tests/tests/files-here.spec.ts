@@ -3,7 +3,7 @@
 
 import type { Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
-import { isTaken, leave, loseWhatDraws, openSilent } from "../pages-steps.js";
+import { isDrawing, isTaken, leave, loseWhatDraws, openSilent } from "../pages-steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has these files");
 
@@ -117,4 +117,35 @@ test("the browser never keeps a file that wasn't there, nor one of another build
   expect(await asks("chunks/none.js")).toBe(2);
   // During a deploy, a new page can ask a server that still has the old file of that name
   expect(await asks("lab.js?v=1.1")).toBe(2);
+});
+
+test("each script runs once, whatever stands behind its address", async ({ demo, open, rows }) => {
+  test.slow();
+  const board = await rows.board("Sketch", { user: "Read" });
+  const page = await open("user", "/nowhere");
+  await isTaken(page);
+  // A browser runs the same file twice when two addresses lead to it. So each one says under which it runs
+  await page.route(/\/_ui\/.+\.js/u, async (route) => {
+    const response = await route.fetch();
+    const body = `${await response.text()}\n;(globalThis.ran ??= []).push(import.meta.url);`;
+    await route.fulfill({ response, body });
+  });
+  const ownPages = pagesFor("user", demo.chatId).map((path) => [path, isDrawing] as const);
+  for (const [path, isThere] of [
+    ...ownPages,
+    ["/board", isDrawing],
+    [`/board/${board}`, (at: Page) => expect(at.getByText("Sketch")).toBeVisible()],
+    ["/lab", (at: Page) => expect(at.getByRole("figure")).not.toHaveCount(0)],
+  ] as const) {
+    await page.goto(addressOf(path));
+    await isThere(page);
+    // oxlint-disable-next-line project/by-role-and-name -- only its scripts know that
+    const ran: unknown = await page.evaluate(() => Reflect.get(globalThis, "ran") as unknown);
+    const files = (Array.isArray(ran) ? ran : []).map((one) => new URL(String(one)).pathname);
+    expect(files.length, path).toBeGreaterThan(5);
+    expect(
+      files.filter((file, k) => files.indexOf(file) !== k),
+      path,
+    ).toEqual([]);
+  }
 });

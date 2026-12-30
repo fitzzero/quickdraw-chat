@@ -74,6 +74,9 @@ the time when it was an experiment.
   `pages.js?v=<new>`, and that one has another file of this name. What isn't there is a 404, and nobody
   keeps that. `scripts/served.ts` looks at all of it on the finished image, and `files-here.spec.ts` at
   what a browser makes of it.
+- **No script asks for one with `?v=` behind it.** It would do so without that, and a browser runs a file once for
+  each address that leads to it. With esbuild, what several scripts need is in `chunks`, so none ever asks for the
+  first one. `files-here.spec.ts` counts how often each of them runs.
 - **A page that is opened during a deploy gets well by itself.** Without its scripts nothing
   on it would run. So it asks for itself every two seconds, stays as it is until the web server
   answers, asks for its files past the browser's cache, and then loads again
