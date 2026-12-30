@@ -68,7 +68,7 @@ export const itsFiles = (
         const window = ${JSON.stringify(windows)}.findIndex((one) => matchMedia(one).matches);
         const add = (name) => {
           const href = \`${FILES}/first/${file}.\${name}.\${window}.css?${version}\`;
-          document.write(\`<link data-first rel="stylesheet" onerror="comeAgain()" href="\${href}" />\`);
+          document.write(\`<link data-first rel="stylesheet" href="\${href}" />\`);
         };
         if (first) {
           for (const usual of document.querySelectorAll("style[data-usual]")) usual.remove();

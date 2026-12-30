@@ -13,6 +13,7 @@ export default defineConfig({
     // ── quickdraw-experimental:start ──
     "both-apps.spec.ts",
     "first-here.spec.ts",
+    "scripts-here.spec.ts",
     // ── quickdraw-experimental:end ──
   ],
   projects: config.projects?.filter(({ name = "" }) => name.endsWith(" desk")),

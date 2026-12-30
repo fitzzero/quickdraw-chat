@@ -530,6 +530,13 @@ The next deploy goes live by itself again, unlike on Cloud Run.
   has a rule for one, `run_worker_first` in `wrangler.jsonc` has to name it, and the build
   says so.
 - **Capital letters count in an address.** `/CHATS` is "Not Found" there.
+  <!-- ── quickdraw-experimental:start ── -->
+- **Cloudflare can add a script to your pages by itself,** such as the one of its Web
+  Analytics. The app that everybody gets refuses each script that isn't its own, so that one
+  counts nobody there. Switch it off in the dashboard. Or let it in, with
+  `https://static.cloudflareinsights.com` behind `script-src` in
+  `apps/web-experimental/scripts/policy.ts`.
+  <!-- ── quickdraw-experimental:end ── -->
 
 To see it on your computer, in the server that Cloudflare uses:
 

@@ -95,6 +95,19 @@ for (const [what, views] of Object.entries(VIEWS)) {
   });
 }
 
+test("the words at the end of a sign-in are in that size, too", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "that page is the same on every screen");
+  // With its script, it has gone on before anybody reads them
+  const window = await browser.newContext({ javaScriptEnabled: false });
+  const page = await window.newPage();
+  await page.goto(addressOf("/auth/callback"));
+  const words = page.getByText("Completing sign in…");
+  await expect(words).toHaveCSS("font-size", "16px");
+  await setLetters(page, 2);
+  await expect(words).toHaveCSS("font-size", "32px");
+  await window.close();
+});
+
 test("a page that is open gets other letters at once", async ({ open }) => {
   const page = await open("user", "/chats");
   await isTaken(page);
