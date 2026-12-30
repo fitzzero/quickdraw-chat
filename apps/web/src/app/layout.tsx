@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { AppRoot } from "../providers/AppRoot";
-import { SITE_NAME, SITE_TAGLINE_LONG, SITE_TITLE, siteUrl } from "../lib/site";
+import { SITE_NAME, SITE_PICTURE, SITE_TAGLINE_LONG, SITE_TITLE, siteUrl } from "../lib/site";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -42,6 +42,7 @@ export const metadata: Metadata = {
     description: TAGLINE,
     siteName: SITE_NAME,
     type: "website",
+    images: [{ url: SITE_PICTURE, width: 1200, height: 630, alt: SITE_TITLE }],
   },
   twitter: {
     card: "summary_large_image",

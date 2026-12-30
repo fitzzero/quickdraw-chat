@@ -49,18 +49,6 @@ await build({
   banner: {
     js: 'import { createRequire } from "node:module"; const require = createRequire("file:///");',
   },
-  // What draws the picture below a shared link. It lies beside the server, called by what's in it
-  loader: { ".wasm": "copy", ".bin": "copy" },
-  plugins: [
-    {
-      name: "without ?module",
-      setup: (one) => {
-        one.onResolve({ filter: /\.wasm\?module$/ }, ({ path }) => ({
-          path: path.slice(0, path.indexOf("?")),
-        }));
-      },
-    },
-  ],
   // It's Discord's code, and OpenNext has said so already
   logOverride: { "duplicate-case": "silent" },
 });

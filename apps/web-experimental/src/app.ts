@@ -6,7 +6,7 @@ import {
   signInUrl,
   signOutEverywhere,
 } from "@fitzzero/quickdraw-core/client/core";
-import { previewApiUrl } from "../../web/src/lib/preview";
+import { previewApiUrl } from "./from-standard/preview";
 import { chooseStandard } from "./ours";
 import { inTab } from "./storage";
 

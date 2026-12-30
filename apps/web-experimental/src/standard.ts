@@ -1,7 +1,7 @@
 // What is as in the standard app. A fork changes it only there: the app's name, its words for what
-// went wrong, and where its code is.
-import { GITHUB_URL, SITE_TITLE } from "../../web/src/lib/site";
-import { Errors, LoginPage, Sidebar } from "../../web/src/messages/en.json";
+// went wrong, and where its code is. All of it comes through `from-standard`.
+import { GITHUB_URL, SITE_TITLE } from "./from-standard/site";
+import { Errors, LoginPage, Sidebar } from "./from-standard/words";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { isUnknownOutcome } from "@fitzzero/quickdraw-core/client/core";
 

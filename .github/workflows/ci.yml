@@ -295,7 +295,7 @@ jobs:
       # Without the site's address in the build, it would be at http://localhost:3000
       - name: A shared link has its picture
         run: |
-          picture='property="og:image" content="https://site.example.com/opengraph-image'
+          picture='property="og:image" content="https://site.example.com/shared-link.png"'
           curl -fsS http://localhost:3000/ | grep -oF "$picture"
           # ── quickdraw-experimental:start ──
           # and in the standard app, for whoever has chosen that one
