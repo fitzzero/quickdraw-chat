@@ -88,7 +88,9 @@ server's memory while somebody is at the board: `web-experimental.md`, "Boards".
   collection, channel, stream and event): what it is for, in a sentence or
   two. Agents read a method's as its MCP tool's description, and the API
   reference leads each section with it. Lint's `require-describe` is an
-  error here.
+  error here. `database-patterns.md` says how a field gets its name. It has a
+  sentence of its own (`.describe("…")`, as the last word) where its name and
+  its limits don't say enough.
 - Principals carry a kind (`AppPrincipal` in `quickdraw.ts`): `"user"` for
   every sign-in (`userPrincipal`), `"agent"` for the MCP server's caller.
   `initQuickdraw({ kinds: ["user", "agent"] })` admits both; a service or a

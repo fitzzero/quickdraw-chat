@@ -325,9 +325,9 @@ test("whoever writes several messages in a row is named once, at the first one t
   const chatId = await rows.chat("Weekend", { admin: "Admin", moderator: "Read", user: "Read" });
   const { messageService } = api.as(demo.moderatorId);
   const first = crypto.randomUUID();
-  await messageService.postMessage({ id: first, chatId, content: "The lamps are here" });
-  await messageService.postMessage({ chatId, content: "And the cable" });
-  await api.as(demo.adminId).messageService.postMessage({ chatId, content: "Great" });
+  await messageService.postMessage({ id: first, chatId, text: "The lamps are here" });
+  await messageService.postMessage({ chatId, text: "And the cable" });
+  await api.as(demo.adminId).messageService.postMessage({ chatId, text: "Great" });
   const page = await open("user", `/chats/${chatId}`);
   const [lamps, cable, great] = ["The lamps are here", "And the cable", "Great"].map((words) =>
     page.getByText(words, { exact: true }),
@@ -362,9 +362,9 @@ test("what I read stays where it is when another message says who has written it
   await rows.messages(chatId, "moderator", lines(60));
   const { messageService } = api.as(demo.adminId);
   const first = crypto.randomUUID();
-  await messageService.postMessage({ id: first, chatId, content: "The first of a run" });
-  await messageService.postMessage({ chatId, content: "The second one" });
-  await messageService.postMessage({ chatId, content: "The third one" });
+  await messageService.postMessage({ id: first, chatId, text: "The first of a run" });
+  await messageService.postMessage({ chatId, text: "The second one" });
+  await messageService.postMessage({ chatId, text: "The third one" });
   const page = await open("user", `/chats/${chatId}`);
   const text = (words: string): Locator => page.getByText(words, { exact: true });
   await expect(text("The third one")).toBeInViewport();
@@ -404,7 +404,7 @@ test("whoever comes back has the chat at once, also far up, with the news in it"
   const before = await topOf(read);
   await menu(page, "Home");
   await expect(read).toBeHidden();
-  await api.as(demo.adminId).messageService.postMessage({ chatId, content: "The news" });
+  await api.as(demo.adminId).messageService.postMessage({ chatId, text: "The news" });
   // Whoever asked for the messages again would only read that they didn't load
   const mend = api.failLists();
   await page.goBack();
@@ -438,10 +438,10 @@ test("the newest stays in sight in a smaller window, and I come back to where I 
   const before = await topOf(read);
   await menu(page, "Home");
   await expect(newest).toBeHidden();
-  const content = "Written meanwhile";
-  await api.as(demo.adminId).messageService.postMessage({ chatId: id, content });
+  const text = "Written meanwhile";
+  await api.as(demo.adminId).messageService.postMessage({ chatId: id, text });
   await page.goBack();
-  await expect(page.getByText(content)).toBeAttached();
+  await expect(page.getByText(text)).toBeAttached();
   await expect(read).toBeInViewport();
   expect(Math.abs((await topOf(read)) - before)).toBeLessThan(1);
 });

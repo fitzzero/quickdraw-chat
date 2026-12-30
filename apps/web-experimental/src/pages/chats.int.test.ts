@@ -61,7 +61,7 @@ it("has the one with the newest message first, and changes by itself", async () 
   const invited = await chatService.createChat({ title: "Lake" });
   await chatService.inviteUser({ id: invited.id, userId: ada.id, level: "Read" });
   await says(now, "Lake, 2", "Books, 1", "Garden, 1");
-  await app.as(user(ada.id)).messageService.postMessage({ chatId: id, content: "Roses?" });
+  await app.as(user(ada.id)).messageService.postMessage({ chatId: id, text: "Roses?" });
   await says(now, "Garden, 1", "Lake, 2", "Books, 1");
   expect(now.chats.all?.[0]?.last).toBeInstanceOf(Date);
 

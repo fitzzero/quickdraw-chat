@@ -207,9 +207,9 @@ describePage("/chats/[chatId]", "a long talk", () => {
     await expect(last).not.toBeInViewport();
     const id = crypto.randomUUID();
     await staysPut(read, async () => {
-      const content = "Somebody else";
-      await api.as(demo.adminId).messageService.postMessage({ id, chatId, content });
-      await expect(page.getByText(content)).toBeAttached();
+      const text = "Somebody else";
+      await api.as(demo.adminId).messageService.postMessage({ id, chatId, text });
+      await expect(page.getByText(text)).toBeAttached();
     });
     // the one before it is my own, and I didn't write it now
     await staysPut(read, async () => {

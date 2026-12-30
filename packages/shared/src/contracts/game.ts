@@ -203,14 +203,17 @@ const gameWorldSchema = z.object({
   id: z.string(),
   slug: z.string(),
   name: z.string(),
-  /** "server" (the server runs it) or "party" (a player's browser hosts it). */
-  kind: z.string(),
-  /** A party's join code; null for a server world. */
-  code: z.string().nullable(),
-  /** The user who hosts a party; null for a server world. */
-  hostUserId: z.string().nullable(),
-  /** When a party ended; null while it is open, and for a server world. */
-  closedAt: isoDateSchema.nullable(),
+  kind: z
+    .string()
+    .describe('"server" (the server runs it) or "party" (a player\'s browser hosts it).'),
+  code: z.string().nullable().describe("A party's join code; null for a server world."),
+  hostUserId: z
+    .string()
+    .nullable()
+    .describe("The user who hosts a party; null for a server world."),
+  closedAt: isoDateSchema
+    .nullable()
+    .describe("When a party ended; null while it is open, and for a server world."),
   chatId: z.string().nullable(),
   createdAt: isoDateSchema,
   updatedAt: isoDateSchema,

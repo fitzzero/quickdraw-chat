@@ -187,21 +187,21 @@ async function sendToUsers(
 
 async function deliverMessagePush(
   db: Db,
-  message: { chatId: string; userId: string; content: string },
+  message: { chatId: string; authorId: string; text: string },
 ): Promise<void> {
   // Read-only lookups on other services' models (mutations stay with them)
-  const [chat, sender, members] = await Promise.all([
+  const [chat, author, members] = await Promise.all([
     db.chat.findUnique({ where: { id: message.chatId }, select: { title: true } }),
-    db.user.findUnique({ where: { id: message.userId }, select: { name: true } }),
+    db.user.findUnique({ where: { id: message.authorId }, select: { name: true } }),
     db.chatMember.findMany({
-      where: { chatId: message.chatId, userId: { not: message.userId } },
+      where: { chatId: message.chatId, userId: { not: message.authorId } },
       select: { userId: true },
       take: MAX_PUSHED_MEMBERS,
     }),
   ]);
   if (!chat) return;
 
-  const preview = `${sender?.name ?? "Someone"}: ${message.content}`;
+  const preview = `${author?.name ?? "Someone"}: ${message.text}`;
   const payload: PushNotificationPayload = {
     title: chat.title,
     body:
@@ -223,7 +223,7 @@ async function deliverMessagePush(
 }
 
 /**
- * Push a new chat message to members who are not the sender and have no
+ * Push a new chat message to members who are not the author and have no
  * live socket. Fire-and-forget from messageService.postMessage, after its
  * write: it never throws into (or slows down) the post. It runs in a unit of
  * work of its own (`detached`), so pruning an endpoint the push service
@@ -231,7 +231,7 @@ async function deliverMessagePush(
  */
 export function notifyNewMessage(
   db: Db,
-  message: { chatId: string; userId: string; content: string },
+  message: { chatId: string; authorId: string; text: string },
 ): void {
   if (!delivery.transport) return;
   void qd

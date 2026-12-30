@@ -509,7 +509,7 @@ describe("deleting ended parties", () => {
     endedAgo: number | null,
   ): Promise<{ worldId: string; chatId: string }> {
     const chat = await createTestChat({ members: [{ userId: users.regular.id }] });
-    await createTestMessage({ chatId: chat.id, userId: users.regular.id });
+    await createTestMessage({ chatId: chat.id, authorId: users.regular.id });
     const world = await testPrisma.gameWorld.create({
       data: {
         slug: `party-${code}`,

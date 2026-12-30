@@ -348,7 +348,7 @@ describe("ChatService live updates", () => {
     await owner.chatService.inviteUser({ id: chat.id, userId: users.regular.id, level: "Read" });
     const message = await owner.messageService.postMessage({
       chatId: chat.id,
-      content: "Gone with the chat",
+      text: "Gone with the chat",
     });
     const member = await app.connect(user(users.regular.id));
     expect(await subscribeEntity(member, "messageService", message.id)).toMatchObject({

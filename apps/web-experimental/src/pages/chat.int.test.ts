@@ -14,8 +14,8 @@ it("is live: what others write, take back, and call it, and their names and face
   expect(page.now()).toEqual({ title: "Garden", messages: [], coming: [], refused: [] });
 
   const bens = app.as(user(ben)).messageService;
-  const { id: first } = await bens.postMessage({ chatId: id, content: "Who brings lamps?" });
-  await bens.postMessage({ chatId: id, content: "And a table?" });
+  const { id: first } = await bens.postMessage({ chatId: id, text: "Who brings lamps?" });
+  await bens.postMessage({ chatId: id, text: "And a table?" });
   await says(page, "Ben: Who brings lamps?", "Ben: And a table?");
   expect(page.now().messages?.map(({ by }) => by)).toEqual([ben, ben]);
   expect(page.now().messages?.[0]?.at).toBeInstanceOf(Date);
@@ -72,8 +72,8 @@ it("says once who writes, for as long as they go on within five minutes and on t
         [ben, 59, "late"],
         [ben, 61, "the next day"],
       ] as const
-    ).map(([userId, minute, content]) => ({
-      ...{ chatId: id, userId, content, createdAt: evening(minute) },
+    ).map(([authorId, minute, text]) => ({
+      ...{ chatId: id, authorId, text, createdAt: evening(minute) },
     })),
   });
   connection.open();
@@ -110,7 +110,7 @@ it("leaves a message as it is while others come, so that a page draws only what 
   connection.open();
   await says(page, "Ben: Line 1", "Ben: Line 2", "Ben: Line 3");
   const was = page.now().messages ?? [];
-  await app.as(user(ben)).messageService.postMessage({ chatId: id, content: "Line 4" });
+  await app.as(user(ben)).messageService.postMessage({ chatId: id, text: "Line 4" });
   await says(page, "Ben: Line 1", "Ben: Line 2", "Ben: Line 3", "Ben: Line 4");
   for (const [k, message] of was.entries()) expect(page.now().messages?.[k]).toBe(message);
 });
@@ -141,7 +141,7 @@ it("has all of it at once for whoever comes back, with the news in it", async ()
   await nextTick();
   // Somebody who looks at the same chat knows when the news have come
   const other = watch(connection, id, ada);
-  await app.as(user(ben)).messageService.postMessage({ chatId: id, content: "News" });
+  await app.as(user(ben)).messageService.postMessage({ chatId: id, text: "News" });
   await has(other, 101);
   expect(page.all).toHaveLength(told);
   page.come();
@@ -170,7 +170,7 @@ it("is there for whoever was taken out and invited again while nobody looked at 
     expect(page.chat.isWell).toBe(false);
   });
   await chatService.inviteUser({ id, userId: ada, level: "Read" });
-  await messageService.postMessage({ chatId: id, content: "Welcome back" });
+  await messageService.postMessage({ chatId: id, text: "Welcome back" });
   page.come();
   // One doesn't read that it's not there, not even for a moment
   expect(page.now()).toEqual({});

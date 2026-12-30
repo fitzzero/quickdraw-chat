@@ -6,13 +6,13 @@ The messages of chats: post one to a chat the caller is a member of, read a chat
 
 ## Access
 
-| Option             | Value                                                                                                                                                            |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Row policy         | `anyOf`: the highest level of (`inherit`: the level on the `chatService` row the `chatId` column names), (`owner`: Admin for the user the `userId` column names) |
-| Service-wide Admin | passes every check of the service                                                                                                                                |
-| Principal kinds    | `user`, `agent`: its methods, subscriptions and channels refuse every other kind                                                                                 |
-| Change topic       | closed: the service declares no `watchAccess`                                                                                                                    |
-| Field levels       | none: every caller who may read a row receives all of it                                                                                                         |
+| Option             | Value                                                                                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Row policy         | `anyOf`: the highest level of (`inherit`: the level on the `chatService` row the `chatId` column names), (`owner`: Admin for the user the `authorId` column names) |
+| Service-wide Admin | passes every check of the service                                                                                                                                  |
+| Principal kinds    | `user`, `agent`: its methods, subscriptions and channels refuse every other kind                                                                                   |
+| Change topic       | closed: the service declares no `watchAccess`                                                                                                                      |
+| Field levels       | none: every caller who may read a row receives all of it                                                                                                           |
 
 Each method below says who may call it.
 
@@ -26,28 +26,31 @@ The other services its declarations name: its row policy, `writes`, `affects`, `
 
 ## Entity
 
-| Field       | Type     | Notes            |
-| ----------- | -------- | ---------------- |
-| `id`        | `string` |                  |
-| `chatId`    | `string` |                  |
-| `userId`    | `string` |                  |
-| `content`   | `string` |                  |
-| `role`      | `string` |                  |
-| `createdAt` | `string` | format date-time |
+| Field       | Type     | Notes                                                     |
+| ----------- | -------- | --------------------------------------------------------- |
+| `id`        | `string` |                                                           |
+| `chatId`    | `string` |                                                           |
+| `authorId`  | `string` | The user whose account has posted it. They may delete it. |
+| `text`      | `string` | Plain text, shown as it was typed: no Markdown.           |
+| `role`      | `string` |                                                           |
+| `createdAt` | `string` | format date-time                                          |
 
 ## Projections
 
 ### `withAuthor`
 
-| Field       | Type                                                          | Notes            |
-| ----------- | ------------------------------------------------------------- | ---------------- |
-| `id`        | `string`                                                      |                  |
-| `chatId`    | `string`                                                      |                  |
-| `userId`    | `string`                                                      |                  |
-| `content`   | `string`                                                      |                  |
-| `role`      | `string`                                                      |                  |
-| `createdAt` | `string`                                                      | format date-time |
-| `user`      | `{ id: string; name: string \| null; image: string \| null }` |                  |
+| Field       | Type                                                          | Notes                                                     |
+| ----------- | ------------------------------------------------------------- | --------------------------------------------------------- |
+| `id`        | `string`                                                      |                                                           |
+| `chatId`    | `string`                                                      |                                                           |
+| `authorId`  | `string`                                                      | The user whose account has posted it. They may delete it. |
+| `text`      | `string`                                                      | Plain text, shown as it was typed: no Markdown.           |
+| `role`      | `string`                                                      |                                                           |
+| `createdAt` | `string`                                                      | format date-time                                          |
+| `author`    | `{ id: string; name: string \| null; image: string \| null }` |                                                           |
+| `userId?`   | `string`                                                      | The old name of authorId                                  |
+| `user?`     | `{ id: string; name: string \| null; image: string \| null }` | The old name of author                                    |
+| `content?`  | `string`                                                      | The old name of text                                      |
 
 ## Methods
 
@@ -66,12 +69,12 @@ Access: `{ scope: "Read", of: chatService, id: "chatId" }`: Read or more on the 
 
 Input:
 
-| Field     | Type                                | Notes                 |
-| --------- | ----------------------------------- | --------------------- |
-| `id?`     | `string`                            | format uuid           |
-| `chatId`  | `string`                            | format cuid           |
-| `content` | `string`                            | 1 to 10000 characters |
-| `role?`   | `"user" \| "assistant" \| "system"` |                       |
+| Field    | Type                                | Notes                                                                                          |
+| -------- | ----------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `id?`    | `string`                            | format uuid                                                                                    |
+| `chatId` | `string`                            | format cuid                                                                                    |
+| `text`   | `string`                            | 1 to 10000 characters; Plain text, shown as it was typed: no Markdown.                         |
+| `role?`  | `"user" \| "assistant" \| "system"` | Who speaks: a person (user), a model (assistant) or the app itself (system). Without it: user. |
 
 Output: `{ id: string }`.
 
@@ -110,12 +113,12 @@ Input:
 
 | Field       | Type                                                  | Notes                   |
 | ----------- | ----------------------------------------------------- | ----------------------- |
-| `filter?`   | `{ chatId?: string; userId?: string }`                |                         |
+| `filter?`   | `{ chatId?: string; authorId?: string }`              |                         |
 | `sort?`     | `{ field: "createdAt"; direction?: "asc" \| "desc" }` |                         |
 | `page?`     | `integer`                                             | 1 to 1000000; default 1 |
 | `pageSize?` | `integer`                                             | 1 to 100; default 20    |
 
-Output: `{ items: { id?: string; chatId?: string; userId?: string; content?: string; role?: string; createdAt?: string }[]; total: integer; page: integer; pageSize: integer; totalPages: integer }`.
+Output: `{ items: { id?: string; chatId?: string; authorId?: string; text?: string; role?: string; createdAt?: string }[]; total: integer; page: integer; pageSize: integer; totalPages: integer }`.
 
 ### `adminGet`
 
@@ -135,7 +138,7 @@ Input:
 | ----- | -------- | -------------------- |
 | `id`  | `string` | at least 1 character |
 
-Output: `{ id?: string; chatId?: string; userId?: string; content?: string; role?: string; createdAt?: string }`.
+Output: `{ id?: string; chatId?: string; authorId?: string; text?: string; role?: string; createdAt?: string }`.
 
 ### `adminUpdate`
 
@@ -150,12 +153,12 @@ Access: `{ service: "Admin" }`: a service-wide grant of Admin or more.
 
 Input:
 
-| Field  | Type                   | Notes                |
-| ------ | ---------------------- | -------------------- |
-| `id`   | `string`               | at least 1 character |
-| `data` | `{ content?: string }` |                      |
+| Field  | Type                | Notes                |
+| ------ | ------------------- | -------------------- |
+| `id`   | `string`            | at least 1 character |
+| `data` | `{ text?: string }` |                      |
 
-Output: `{ id?: string; chatId?: string; userId?: string; content?: string; role?: string; createdAt?: string }`.
+Output: `{ id?: string; chatId?: string; authorId?: string; text?: string; role?: string; createdAt?: string }`.
 
 ### `adminDelete`
 

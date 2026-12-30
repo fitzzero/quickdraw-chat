@@ -29,12 +29,15 @@ export function ChatWindow({ chatId }: ChatWindowProps): React.ReactElement {
   // Their authors, live: a changed name or picture shows beside all they wrote.
   // A list of members beside the window holds the same rows, so then this asks
   // only for those who left the chat
-  const authorIds = React.useMemo(() => [...new Set(items.map((item) => item.userId))], [items]);
+  const authorIds = React.useMemo(() => [...new Set(items.map((item) => item.authorId))], [items]);
   const { byId: authors } = qd.userService.useEntities(authorIds);
   // The window reads oldest first. A message keeps the name it came with while
   // its author's row isn't there
   const messages = React.useMemo(
-    () => items.map((item) => ({ ...item, user: authors.get(item.userId) ?? item.user })).reverse(),
+    () =>
+      items
+        .map((item) => ({ ...item, author: authors.get(item.authorId) ?? item.author }))
+        .reverse(),
     [items, authors],
   );
 
@@ -61,11 +64,11 @@ export function ChatWindow({ chatId }: ChatWindowProps): React.ReactElement {
         {
           id: input.id,
           chatId: input.chatId,
-          userId,
-          content: input.content,
+          authorId: userId,
+          text: input.text,
           role: input.role ?? "user",
           createdAt: new Date().toISOString(),
-          user: { id: userId, name: me?.name ?? null, image: me?.image ?? null },
+          author: { id: userId, name: me?.name ?? null, image: me?.image ?? null },
         },
         { onRefused: "keep" },
       );
@@ -75,7 +78,7 @@ export function ChatWindow({ chatId }: ChatWindowProps): React.ReactElement {
     () =>
       refused.map((send) => ({
         key: send.item.id,
-        content: send.item.content,
+        text: send.item.text,
         reason: errorText(send.error),
         onRetry: () => {
           void send.retry();
@@ -88,8 +91,8 @@ export function ChatWindow({ chatId }: ChatWindowProps): React.ReactElement {
   );
 
   const handleSend = React.useCallback(
-    (content: string) => {
-      post({ id: newId(), chatId, content });
+    (text: string) => {
+      post({ id: newId(), chatId, text });
     },
     [post, chatId],
   );

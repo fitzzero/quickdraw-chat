@@ -86,7 +86,7 @@ describe("the admin screens' edit allowlists", () => {
     expect(Object.keys(chatContract.methods)).not.toContain("adminCreate");
   });
 
-  it("documents: the title and the content, never the owner; no create", async () => {
+  it("documents: the title and the text, never the owner; no create", async () => {
     const admin = await asAdmin();
     const [owner, other] = await Promise.all([createTestUser(), createTestUser()]);
     const document = await testPrisma.document.create({
@@ -94,8 +94,8 @@ describe("the admin screens' edit allowlists", () => {
       select: { id: true },
     });
 
-    expect(editableOf(await admin.documentService.adminMeta({}))).toEqual(["content", "title"]);
-    await admin.documentService.adminUpdate({ id: document.id, data: { content: "Edited" } });
+    expect(editableOf(await admin.documentService.adminMeta({}))).toEqual(["text", "title"]);
+    await admin.documentService.adminUpdate({ id: document.id, data: { text: "Edited" } });
     expect(
       await codeOf(
         admin.documentService.adminUpdate({
@@ -107,7 +107,7 @@ describe("the admin screens' edit allowlists", () => {
     ).toBe("VALIDATION");
     expect(
       await testPrisma.document.findUniqueOrThrow({ where: { id: document.id } }),
-    ).toMatchObject({ content: "Edited", ownerId: owner.id });
+    ).toMatchObject({ text: "Edited", ownerId: owner.id });
     // a document needs its owner, which no admin edit writes
     expect(Object.keys(documentContract.methods)).not.toContain("adminCreate");
   });
@@ -117,10 +117,10 @@ describe("the admin screens' edit allowlists", () => {
     const [author, other] = await Promise.all([createTestUser(), createTestUser()]);
     const chat = await createTestChat({ members: [{ userId: author.id }] });
     const elsewhere = await createTestChat({ members: [{ userId: other.id }] });
-    const message = await createTestMessage({ chatId: chat.id, userId: author.id });
+    const message = await createTestMessage({ chatId: chat.id, authorId: author.id });
 
-    expect(editableOf(await admin.messageService.adminMeta({}))).toEqual(["content"]);
-    await admin.messageService.adminUpdate({ id: message.id, data: { content: "Corrected" } });
+    expect(editableOf(await admin.messageService.adminMeta({}))).toEqual(["text"]);
+    await admin.messageService.adminUpdate({ id: message.id, data: { text: "Corrected" } });
     expect(
       await codeOf(
         admin.messageService.adminUpdate({
@@ -135,15 +135,15 @@ describe("the admin screens' edit allowlists", () => {
         admin.messageService.adminUpdate({
           id: message.id,
           // @ts-expect-error -- outside the contract's list: refused by the types, and by the input check from a caller without them
-          data: { userId: other.id },
+          data: { authorId: other.id },
         }),
       ),
     ).toBe("VALIDATION");
     expect(await testPrisma.message.findUniqueOrThrow({ where: { id: message.id } })).toMatchObject(
       {
-        content: "Corrected",
+        text: "Corrected",
         chatId: chat.id,
-        userId: author.id,
+        authorId: author.id,
       },
     );
     // a message needs its chat and its author, which no admin edit writes

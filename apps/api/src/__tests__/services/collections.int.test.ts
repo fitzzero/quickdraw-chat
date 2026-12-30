@@ -274,7 +274,7 @@ describe("myChats (each member's list, through the membership table)", () => {
     await snapshotOf(sender, "chatService", "myChats", users.admin.id);
     app.frames.clear();
 
-    await owner.messageService.postMessage({ chatId: quiet.id, content: "Wake up the sidebar" });
+    await owner.messageService.postMessage({ chatId: quiet.id, text: "Wake up the sidebar" });
 
     for (const userId of [users.regular.id, users.admin.id]) {
       const delta = await nextDelta<ChatListItem>(userId, "myChats", userId);
@@ -426,17 +426,17 @@ describe("byChat (a chat's messages, anchored on the chat)", () => {
 
     const message = await owner.messageService.postMessage({
       chatId: chat.id,
-      content: "Hello from owner!",
+      text: "Hello from owner!",
     });
 
     const delta = await nextDelta<MessageDTO>(users.regular.id, "byChat", chat.id);
     expect(delta.t).toBe("added");
     expect(itemOf(delta)).toMatchObject({
       id: message.id,
-      content: "Hello from owner!",
-      userId: users.admin.id,
+      text: "Hello from owner!",
+      authorId: users.admin.id,
       chatId: chat.id,
-      user: { id: users.admin.id, name: "Admin User" },
+      author: { id: users.admin.id, name: "Admin User" },
     });
     expect(app.frames({ event: "qd:c", userId: users.moderator.id })).toHaveLength(0);
     member.close();
@@ -449,7 +449,7 @@ describe("byChat (a chat's messages, anchored on the chat)", () => {
       title: "Deletion Chat",
       members: [{ userId: users.regular.id, level: "Read" }],
     });
-    const message = await owner.messageService.postMessage({ chatId: chat.id, content: "Retract" });
+    const message = await owner.messageService.postMessage({ chatId: chat.id, text: "Retract" });
     const member = await app.connect(user(users.regular.id));
     await snapshotOf(member, "messageService", "byChat", chat.id);
 
@@ -483,13 +483,13 @@ describe("byChat (a chat's messages, anchored on the chat)", () => {
     for (const watcher of watchers) {
       await snapshotOf(watcher, "messageService", "byChat", chat.id);
     }
-    await owner.messageService.postMessage({ chatId: chat.id, content: "Warm-up" });
+    await owner.messageService.postMessage({ chatId: chat.id, text: "Warm-up" });
     await nextDelta<MessageDTO>(users.moderator.id, "byChat", chat.id);
     app.frames.clear();
 
     await expectBudget(
       async () => {
-        await owner.messageService.postMessage({ chatId: chat.id, content: "Measured" });
+        await owner.messageService.postMessage({ chatId: chat.id, text: "Measured" });
         await Promise.all(
           [users.admin.id, users.regular.id, users.moderator.id].map((userId) =>
             nextDelta<MessageDTO>(userId, "byChat", chat.id),

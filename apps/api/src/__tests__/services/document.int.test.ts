@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
-import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import { describeAccessMatrix, expectBudget } from "@fitzzero/quickdraw-core/testing";
+import { QuickdrawError, type CallReply } from "@fitzzero/quickdraw-core";
+import { describeAccessMatrix, emitWithAck, expectBudget } from "@fitzzero/quickdraw-core/testing";
 import { testPrisma, resetDatabase, seedTestUsers } from "@project/db/testing";
 import { documentService } from "../../services/document/index.js";
 import { agent, startTestApp, subscribeEntity, user, type ApiTestApp } from "../utils/app.js";
@@ -44,7 +44,7 @@ describe("DocumentService (read/write kit)", () => {
   it("creates a document owned by the caller", async () => {
     const created = await as(users.regular.id).documentService.create({
       title: "My Document",
-      content: "Document content here",
+      text: "Document text here",
     });
     expect(created).toMatchObject({ title: "My Document", ownerId: users.regular.id, acl: [] });
 
@@ -75,17 +75,32 @@ describe("DocumentService (read/write kit)", () => {
 
   it("gets, updates and deletes a document", async () => {
     const regular = as(users.regular.id);
-    const created = await regular.documentService.create({ title: "Draft", content: "v1" });
+    const created = await regular.documentService.create({ title: "Draft", text: "v1" });
 
     expect(await regular.documentService.get({ id: created.id })).toMatchObject({
       title: "Draft",
-      content: "v1",
+      text: "v1",
     });
     expect(
-      await regular.documentService.update({ id: created.id, title: "Final", content: "v2" }),
-    ).toMatchObject({ title: "Final", content: "v2" });
+      await regular.documentService.update({ id: created.id, title: "Final", text: "v2" }),
+    ).toMatchObject({ title: "Final", text: "v2" });
     expect(await regular.documentService.delete({ id: created.id })).toBeNull();
     expect(await testPrisma.document.findUnique({ where: { id: created.id } })).toBeNull();
+  });
+
+  // old names: goes with the release after this one
+  it("takes a document's words from an agent that still says content", async () => {
+    const { socket } = await app.connect(user(users.regular.id));
+    const say = (m: string, i: object): Promise<CallReply> =>
+      emitWithAck<CallReply>(socket, "qd:call", { id: 1, s: "documentService", m, i });
+
+    expect(await say("create", { title: "Old", content: "v1" })).toMatchObject({ ok: true });
+    const { id, text } = await testPrisma.document.findFirstOrThrow({ where: { title: "Old" } });
+    expect(text).toBe("v1");
+
+    expect(await say("update", { id, content: "v2" })).toMatchObject({ ok: true });
+    expect((await testPrisma.document.findUniqueOrThrow({ where: { id } })).text).toBe("v2");
+    socket.close();
   });
 
   it("answers NOT_FOUND for a missing document to a service-wide reader", async () => {
@@ -107,13 +122,13 @@ describe("DocumentService (read/write kit)", () => {
     await subscribeEntity(reader, "documentService", created.id);
     app.frames.clear();
 
-    await owner.documentService.update({ id: created.id, content: "Edited" });
+    await owner.documentService.update({ id: created.id, text: "Edited" });
 
     const frame = await app.frames.waitFor({ event: "qd:e", userId: users.moderator.id });
     expect(frame.data).toMatchObject({
       s: "documentService",
       id: created.id,
-      d: { content: "Edited" },
+      d: { text: "Edited" },
     });
     reader.close();
   });
@@ -300,7 +315,7 @@ describe("DocumentService access matrix", () => {
           input: { title: "New" },
           allow: ["owner", "editor", "reader", "stranger"],
         },
-        { method: "update", input: { id: doc.id, content: "x" }, allow: ["owner", "editor"] },
+        { method: "update", input: { id: doc.id, text: "x" }, allow: ["owner", "editor"] },
         { method: "listShares", input: { id: doc.id }, allow: ["owner", "editor", "reader"] },
         {
           method: "setLevel",
