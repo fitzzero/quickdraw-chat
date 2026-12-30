@@ -27,15 +27,17 @@ changes like this. `chats-screen.ts` is a short example, and quickdraw-ui's `doc
   it shows and listens to. All else about going there is quickdraw-ui's: links, Back and forward, where one was on
   a page, what one had typed, and code that comes late or never. So `go.ts`, `places.ts`, `addresses.ts` and
   `stage.ts` are gone.
-- **A page asks for far fewer files, and its HTML is lighter.** Its scripts weigh a little more, because
-  quickdraw-ui does more. Packed, and with those of the look:
+- **A page is a bit lighter, and asks for far fewer files,** although quickdraw-ui does more by now. Packed, and with
+  the scripts of its look:
 
-  | Page          | Its scripts were | They are     | Its HTML was | It is   |
-  | ------------- | ---------------- | ------------ | ------------ | ------- |
-  | the home page | 152 KB in 42     | 155 KB in 25 | 19.7 KB      | 17.9 KB |
-  | the chats     | 146 KB in 44     | 148 KB in 27 | 12.5 KB      | 10.9 KB |
-  | a chat        | 156 KB in 47     | 159 KB in 30 | 18.4 KB      | 15.6 KB |
+  | Page          | Its scripts were | They are       | Its HTML was | It is   |
+  | ------------- | ---------------- | -------------- | ------------ | ------- |
+  | the home page | 152.1 KB in 42   | 150.2 KB in 24 | 19.7 KB      | 17.9 KB |
+  | the chats     | 145.5 KB in 44   | 144.5 KB in 26 | 12.5 KB      | 10.9 KB |
+  | a chat        | 156.2 KB in 47   | 155.6 KB in 29 | 18.4 KB      | 15.6 KB |
 
+- **In a finished build, a drawing is data.** So a phone doesn't look for mistakes in it whenever a page begins. That
+  holds for each file whose name ends with `-drawing.ts`, and nothing else may stand in there.
 - **The browser's tab says "Sign In Required"** when that's what one sees on a page. Until now it had the title that
   the page has for whoever is signed in.
 - **"Reconnecting…" also stands there when the next page only takes long.** It comes after a second.

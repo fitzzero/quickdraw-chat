@@ -1,13 +1,11 @@
 // The HTML of each page: what somebody sees there before any script, in the place of the "Connecting…" of
 // pages.html, and which files the page needs, so a browser asks for all of them at once.
-import { rmSync } from "node:fs";
-import { pathToFileURL } from "node:url";
-import { type Metafile, build } from "esbuild";
+import type { Metafile } from "esbuild";
 import { EACH_LOOK, LOOKS, type LookName } from "../src/looks/names.ts";
 import { FILES } from "../src/ours.ts";
 import type { Written } from "../src/pages/written.ts";
 import { NAMED, itsFiles } from "./looks.ts";
-import { checkTables } from "./tables.ts";
+import { run } from "./run.ts";
 
 /** The scripts that a build has made, by their addresses. */
 export type Outputs = Readonly<
@@ -28,19 +26,10 @@ interface Made {
 type Pages = typeof import("../src/pages/written.ts");
 const arePages = (one: unknown): one is Pages =>
   typeof one === "object" && one !== null && "written" in one;
-let count = 0;
 /** Runs the pages' own code in Node. `define` is what the build writes into it. */
 export async function pagesIn(define: Readonly<Record<string, string>>): Promise<Pages> {
-  // Each time under another name, or Node would take the one that it knows already. And a build can run beside this one
-  const file = `node_modules/.cache/written-${String(process.pid)}-${String((count += 1))}.mjs`;
-  await build({
-    ...{ entryPoints: ["src/pages/written.ts"], outfile: file, bundle: true, format: "esm" },
-    ...{ target: "es2022", define: { ...define }, logLevel: "warning" },
-  });
-  const pages: unknown = await import(pathToFileURL(file).href).finally(() => {
-    rmSync(file);
-  });
-  if (!arePages(pages)) throw new Error(`${file} has nothing written`);
+  const pages = await run("src/pages/written.ts", define);
+  if (!arePages(pages)) throw new Error("src/pages/written.ts has nothing written");
   return pages;
 }
 
@@ -154,7 +143,6 @@ export function pageHtml(page: Written, { html, css, outputs, version, built }: 
   const scripts = scriptsFor(sources, outputs);
   const inputs = scripts.flatMap((address) => Object.keys(outputs[address]?.inputs ?? {}));
   checkLooks(inputs);
-  checkTables(inputs);
   const ofLook = (look: LookName): string[] => [
     ...scriptsFor([`src/looks/${look}.ts`], outputs)
       .filter((address) => !scripts.includes(address))

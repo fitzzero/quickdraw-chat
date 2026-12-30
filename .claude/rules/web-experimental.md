@@ -82,6 +82,10 @@ the time when it was an experiment.
   that in `scripts/together.ts`: it reads the names in each `import { … }`, so an `import * as` would bring all of
   core along. Of a contract, a page gets what the client reads (`packages/shared/tsup.config.ts`), and none of
   its schemas and descriptions. While one develops, all of core is there.
+- **In a finished build, a drawing is data** (`scripts/drawings.ts`): what quickdraw-ui's `drawing` makes of it, which
+  its docs call a `tree`. So no phone looks for mistakes in it again, and no page loads the words that one can draw
+  with. Such a file has nothing but `export default drawing({ … })`, and its name ends with `-drawing.ts`. Only a drawing
+  with a `table` stays code, because that word brings along what a table needs.
 - **A page loads some twenty-five files, and not forty** (`scripts/together.ts`). esbuild makes a file for whatever exactly
   the same scripts need, and here each page and each look needs something else. So in a finished build, every script also
   names what all pages have. A page names all of that, but a look, a board or the library only what is quickdraw-ui's:
@@ -264,12 +268,12 @@ preview have it at the same address, and hear of changes, too.
 - **What quickdraw-ui can't do yet** is marked with `quickdraw-ui, to go with a later version`,
   beside the smallest thing that does it here. A newer version takes both away. Right now: cards are cut
   into rows (`rows.ts`), as many as have room (`across`). A long title in the bar goes on in the next line.
-  A page's policy still allows styles in the HTML (`scripts/policy.ts`). Since the board and the library know the word
-  `table`, each page would load all that comes with one (`scripts/tables.ts`). As somebody leaves a page, it can still ask
-  for a picture that has just come, and the policy refuses that (`scripts-here.spec.ts`). A stroke that has waited for
-  long is made anew (`OLD` in `board-wire.ts`). And the server counts what a `Room` leaves out of its weight (`weight.ts`), asks
-  it with an empty stroke whether it has drawn one already (`drawing.ts`), shortens what it keeps of a refusal
-  (`size.ts`), and gives out copies of an older drawing (`pins.ts`).
+  A page's policy still allows styles in the HTML (`scripts/policy.ts`). Since a board knows every word that one can
+  draw with, each page would load all of them, and the code for tables (`scripts/drawings.ts`). As somebody leaves a
+  page, it can still ask for a picture that has just come, and the policy refuses that (`scripts-here.spec.ts`). A
+  stroke that has waited for long is made anew (`OLD` in `board-wire.ts`). And the server counts what a `Room` leaves
+  out of its weight (`weight.ts`), asks it with an empty stroke whether it has drawn one already (`drawing.ts`),
+  shortens what it keeps of a refusal (`size.ts`), and gives out copies of an older drawing (`pins.ts`).
   <!-- ── quickdraw-game:start ── -->
 - **A query that somebody watches** is `watchQuery` (`watched.ts`): it asks again when its
   models have changed, and after a lost connection. Core's `holdQuery` does that too, but the page

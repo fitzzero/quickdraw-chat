@@ -6,12 +6,12 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { forPages } from "@fitzzero/quickdraw-core/bundler";
 import { type BuildOptions, type Plugin, build } from "esbuild";
-import { tablesApart } from "./tables.ts";
+import { drawnAhead } from "./drawings.ts";
 import { ROOT, scriptsFor } from "./written.ts";
 
 type Options = BuildOptions & { readonly metafile: true };
-/** Each page loads only the functions of quickdraw-core that it uses. */
-const APART: readonly Plugin[] = [forPages.esbuild(), ...tablesApart];
+/** Each page loads only the functions of quickdraw-core that it uses, and its drawing as data. */
+const EACH: readonly Plugin[] = [forPages.esbuild(), drawnAhead];
 
 /** This only runs where the script of all pages does. So it can name all of that, and nothing begins twice. */
 const isPage = (file: string): boolean => /^src\/pages\/[\w-]+-screen\.ts$/u.test(file);
@@ -21,7 +21,7 @@ const isQuiet = (file: string): boolean => file.includes("/quickdraw-ui/");
 /** How a finished build goes about it. It asks esbuild once before that who needs what. */
 export async function together(options: Options): Promise<Options> {
   const asks = { write: false, logLevel: "error" } as const;
-  const { metafile } = await build({ ...options, plugins: [...APART], ...asks });
+  const { metafile } = await build({ ...options, plugins: [...EACH], ...asks });
   const { outputs } = metafile;
   const begins = Object.values(outputs).flatMap(({ entryPoint = "" }) =>
     /\.[jt]s$/u.test(entryPoint) ? [entryPoint] : [],
@@ -55,7 +55,7 @@ export async function together(options: Options): Promise<Options> {
     },
   };
   return {
-    ...{ ...options, plugins: [names, ...APART] },
+    ...{ ...options, plugins: [names, ...EACH] },
     // Nothing comes out of these lines but the order in the files, and esbuild would say so for each of them
     logOverride: { "ignored-bare-import": "silent" },
   };
