@@ -22,7 +22,7 @@ interface Colors {
   readonly ink: Color;
 }
 
-export interface Light extends Pick<Dress, "name" | "behind" | "paper"> {
+export interface Light extends Pick<Dress, "name" | "behind" | "paper" | "tree"> {
   /** It falls on the glass from the top left. There an edge has the first color, and the last one at the other end. */
   readonly rim: Run;
   readonly faint: Run;
@@ -67,8 +67,6 @@ export interface Light extends Pick<Dress, "name" | "behind" | "paper"> {
   readonly code: Omit<Colors, "ink">;
   readonly gray: Color;
   readonly danger: Color;
-  /** Behind the first words of the home page. */
-  readonly light: BoxLook;
   readonly inks: Inks;
 }
 
@@ -183,7 +181,6 @@ function jobsIn(light: Light, pieces: Pieces): Dress["jobs"] {
     mine: { ...surface, fill: run(light.mine), edge: run(light.mineEdge) },
     going: { ...surface, fill: run(light.going), edge: run(light.goingEdge) },
     ...{ code: { line: 1, ...light.code }, gray: { fill: light.gray }, room: { fill: NONE } },
-    light: light.light,
     first: {
       ...{ ...strong, ...SIDE, glow: around(22, 0.6) },
       hover: {
@@ -231,8 +228,8 @@ function jobsIn(light: Light, pieces: Pieces): Dress["jobs"] {
 
 /** The glass in this light. */
 export function glassIn(light: Light): Dress {
-  const { name, behind, paper } = light;
+  const { name, behind, paper, tree } = light;
   const pieces = piecesIn(light);
   const [kinds, jobs] = [kindsIn(light, pieces), jobsIn(light, pieces)];
-  return { name, behind, paper, kinds, jobs };
+  return { name, behind, paper, tree, kinds, jobs };
 }

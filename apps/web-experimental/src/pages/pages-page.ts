@@ -7,7 +7,7 @@ import type { Dev } from "../dev/changes";
 import type { Standings } from "../dev/standing";
 import { type Wear, Worn } from "../looks/worn";
 import { isStandardChosen } from "../ours";
-import { app, connection, frame, pageAt, standings } from "./pages";
+import { app, connection, engine, frame, pageAt, standings } from "./pages";
 import { beginningIn } from "./written-here";
 
 /** scripts/parts.ts writes this one into the HTML. */
@@ -81,8 +81,9 @@ async function begin(): Promise<void> {
       })
     : undefined;
   try {
-    const page = await app.play(element, { checks });
+    const page = await app.play(element, { checks, onDrawn: engine.turn });
     playing = page;
+    engine.redraw = page.redraw;
     then(page, hear, () => {
       if (skin) page.wear(skin);
     });

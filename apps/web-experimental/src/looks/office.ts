@@ -48,6 +48,13 @@ export const office = putsOn(dress, {
     ...{ shade: 0x1b243252, shadow: 0x1b2f55ff, ink: INK, hint: 0x626d7bff },
     ...{ ring: BLUE, mark: 0x1f5fd040 },
   },
+  // As flat as all else in this look
+  tree: {
+    ...{ trunk: BLUE, "trunk, dark": BLUE, leaves: BLUE, "leaves, dark": BLUE },
+    ...{ wires: BLUE, "wires, dark": BLUE, fruits: BLUE, "fruits, dark": BLUE },
+    ...{ "light on it": 0, "light in it": 0, "its shadow": 0 },
+    ...{ "glow of the wires": 0, "glow of the leaves": 0 },
+  },
   corners: { round: 8, pill: Infinity },
   kinds: {
     title: { ink: INK },
@@ -65,7 +72,7 @@ export const office = putsOn(dress, {
     danger: { ...sheet, edge: 0xe7b3aeff },
     ...{ mine: { ...pale, line: 1 }, going: { ...pale, line: 1, fill: 0xf2f6fdff } },
     code: { ...sheet, fill: 0xf7f8faff },
-    ...{ gray: { fill: 0xe6e9eeff }, room: { fill: NONE }, light: {} },
+    ...{ gray: { fill: 0xe6e9eeff }, room: { fill: NONE } },
     ...{ first, second: button, thing, can, open: can, button: { line: 1 }, still: {} },
     away: {
       ...{ ink: red.ink, edge: 0xe7b3aeff },

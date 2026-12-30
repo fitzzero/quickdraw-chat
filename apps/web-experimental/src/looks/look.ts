@@ -40,8 +40,6 @@ interface Jobs<L> {
   readonly gray: L;
   /** It only keeps room. */
   readonly room: L;
-  /** Behind the first words of the home page. */
-  readonly light: L;
 
   /** What one mostly presses on a page. */
   readonly first: L;
@@ -121,6 +119,23 @@ export interface Inks {
   readonly number: Color;
   readonly type: Color;
   readonly call: Color;
+}
+type Part = "trunk" | "leaves" | "wires" | "fruits";
+/**
+ * The tree on the home page. Each of its parts has a color where light falls on it, and one where none does. Of the others,
+ * how much one sees of a color says how strong that is, so with 0 there's nothing of it. A look that says nothing about the
+ * tree gets a drawing in thin lines.
+ */
+export interface TreeColors extends Readonly<Record<Part | `${Part}, dark`, Color>> {
+  /** It falls on all that is round. Without it, the tree is flat. */
+  readonly "light on it": Color;
+  /** It runs through the wires, from the roots into the fruits. */
+  readonly "light in it": Color;
+  /** So the wires and the leaves shine on what is around them. */
+  readonly "glow of the wires": Color;
+  readonly "glow of the leaves": Color;
+  /** It lies on the page, to the right of the tree and below it. */
+  readonly "its shadow": Color;
 }
 /** All that a look has to say something about. */
 export type Every<L> = Jobs<L> & Readonly<Record<keyof Inks, L>>;
@@ -389,17 +404,19 @@ export interface Dress extends Worn<BoxLook> {
   readonly name: string;
   /** What each page lies on. */
   readonly behind: WholeLook["behind"];
-  readonly paper: Omit<WholeLook["paper"], "names" | "depths">;
+  readonly paper: Omit<WholeLook["paper"], "names" | "depths" | "things">;
+  readonly tree: TreeColors;
 }
 /** `dress` is quickdraw-ui's, from `/flesh` or from `/solid`: a flat look doesn't bring along what makes things solid. */
 export function putsOn(
   dress: (drawing: Drawing, look: WholeLook) => Skin,
-  { name, behind, paper, ...worn }: Dress,
+  { name, behind, paper, tree, ...worn }: Dress,
 ): Puts {
   const whole = {
     ...{ name, behind, words: LETTERS, over: OVER },
     // No page shows the names of its boxes. And each box has only the color that the look gives to it
-    paper: { ...paper, names: paper.hint, depths: [0] },
+    // And whatever code draws finds its colors by their names
+    paper: { ...paper, names: paper.hint, depths: [0], things: { ...tree } },
   };
   return (page) => dress(page.drawing, { ...whole, ...boxesIn(page, worn) });
 }

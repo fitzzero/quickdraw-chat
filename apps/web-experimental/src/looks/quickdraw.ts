@@ -19,6 +19,15 @@ export const quickdraw = putsOn(
       ...{ shade: 0x05060cb8, shadow: 0x000000ff, ink: TEXT, hint: 0x9aa5ceff },
       ...{ ring: 0x7dcfffff, mark: 0x7c4dff80 },
     },
+    tree: {
+      ...{ trunk: 0x9d7dffff, "trunk, dark": 0x3a2494ff },
+      ...{ leaves: 0xc9b2ffff, "leaves, dark": 0x4a2bc4ff },
+      ...{ wires: 0x7dcfffff, "wires, dark": 0x3e62d8ff },
+      ...{ fruits: 0xb4e8ffff, "fruits, dark": 0x5b8cffff },
+      ...{ "light on it": 0xffffffff, "light in it": 0xeaffffff },
+      ...{ "glow of the wires": 0x7dcfff3d, "glow of the leaves": 0x5a35d84d },
+      "its shadow": 0,
+    },
     rim: { from: 0x7dcfffa0, via: 0x7aa2f74d, to: 0x9d6bffa0, goes: "down right" },
     faint: { from: 0x7dcfff52, via: 0x7aa2f726, to: 0x9d6bff52, goes: "down right" },
     lit: { from: 0xa5e3ffff, via: 0x9db2ffff, to: 0xa67cffff, goes: "down right" },
@@ -48,8 +57,6 @@ export const quickdraw = putsOn(
     goingEdge: [0xa58cff4d, 0x7c4dff1a],
     code: { fill: 0x0c0d17d9, edge: 0x7aa2f738 },
     ...{ gray: 0x7aa2f71a, danger: 0xff9d9480 },
-    // One light: a glow begins with half its strength at an edge, and with less around a corner
-    light: { fill: 0x7c4dff26, light: VIOLET, glow: { soft: 300, strong: 0.4 } },
     inks: {
       ...{
         name: 0xd9deffff,

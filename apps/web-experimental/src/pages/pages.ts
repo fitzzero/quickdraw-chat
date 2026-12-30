@@ -33,6 +33,7 @@ export type SharedNow = Now<Shared>;
 export type OurPage<Address extends string, State extends object> = Page<Shared, Address, State>;
 /** What changes something there. */
 export type { Setter } from "@fitzzero/quickdraw-ui/engine";
+export { engine } from "./engine";
 /** A page as the build sees it, which only asks what it shows at first. What else is true there, its own code knows. */
 export interface AnyPage {
   readonly tab: string | ((now: never) => string);

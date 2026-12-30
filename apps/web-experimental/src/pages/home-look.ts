@@ -64,28 +64,30 @@ const BOXES: Boxes<typeof Drawing> = {
   "Home.Main": { pad: [80, 24], gap: 16 },
   "Home phone.Main": { pad: [72, 12] },
   "Home.Main.First screen": { gap: 0 },
-  "Home.Main.First screen.Pitch": { pad: [8, 0], gap: 16, circle: 220, job: "light" },
-  "Home.Main.First screen.Pitch.Tree": { job: "logo" },
-  "Home.Main.First screen.Pitch.Small tree": { job: "logo" },
-  "Home.Main.First screen.Pitch.Name": {
+  "Home.Main.First screen.Around": { pad: 0, gap: 0 },
+  "Home.Main.First screen.Around.Pitch": { pad: 0, gap: 12 },
+  "Home.Main.First screen.Around.Pitch.Tree": { job: "logo" },
+  "Home.Main.First screen.Around.Pitch.Small tree": { job: "logo" },
+  "Home.Main.First screen.Around.Pitch.Large logo": { job: "logo" },
+  "Home.Main.First screen.Around.Pitch.Name": {
     ...{ ...inTheMiddle, words: { size: 60, weight: 800, line: 68, track: -2 }, job: "name" },
   },
-  "Home.Main.First screen.Pitch.Tagline": {
+  "Home.Main.First screen.Around.Pitch.Tagline": {
     ...{ middle: true, words: { size: 20, weight: 600, line: 28 }, job: "strong" },
   },
-  "Home.Main.First screen.Pitch.Subtitle": {
+  "Home.Main.First screen.Around.Pitch.Subtitle": {
     middle: true,
     words: { size: 16, line: 25 },
     ...soft,
   },
-  "Home.Main.First screen.Pitch.Ways": { pad: [8, 0] },
+  "Home.Main.First screen.Around.Pitch.Ways": { pad: [8, 0] },
   // ── quickdraw-game:start ──
-  "Home.Main.First screen.Pitch.Ways.Play the demo": { ...start, job: "first" },
+  "Home.Main.First screen.Around.Pitch.Ways.Play the demo": { ...start, job: "first" },
   // ── quickdraw-game:end ──
-  "Home.Main.First screen.Pitch.Ways.View on GitHub": { ...start, job: "second" },
-  "Home.Main.First screen.Pitch.Built with": { gap: 8 },
-  "Home.Main.First screen.Pitch.Built with.Parts": { pad: 0, gap: 8 },
-  "Home.Main.First screen.Pitch.Built with.Parts.Part": {
+  "Home.Main.First screen.Around.Pitch.Ways.View on GitHub": { ...start, job: "second" },
+  "Home.Main.First screen.Around.Pitch.Built with": { gap: 8 },
+  "Home.Main.First screen.Around.Pitch.Built with.Parts": { pad: 0, gap: 8 },
+  "Home.Main.First screen.Around.Pitch.Built with.Parts.Part": {
     ...{ pad: [5, 13], pill: 15, words: small, job: "chip" },
   },
   "Home.Main.What you get": { pad: [32, 0], gap: 12 },

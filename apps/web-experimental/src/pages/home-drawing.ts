@@ -23,21 +23,25 @@ export default drawing({
         // quickdraw-ui, to go with a later version: no box can say how much of the window it takes at least. So this one is
         // that high (home-look.ts), and one sees nothing of it
         "So high": box.wide(2),
-        Pitch: column.wide(640).at("middle")({
-          Tree: picture.wide(276).high(264).at("top middle").onlyIn("on a desk"),
-          "Small tree": picture.wide(213).high(204).at("top middle").onlyIn("on a phone"),
-          Name: title("quickdraw").example,
-          Tagline: text("The realtime fullstack starter for quickdraw-core").example,
-          Subtitle: text("Typed realtime services, access policies on every row, and a full auth")
-            .example,
-          Ways: row.at("top middle")({
-            // ── quickdraw-game:start ──
-            "Play the demo": link("Play the demo").example,
-            // ── quickdraw-game:end ──
-            "View on GitHub": link("View on GitHub").example,
-          }),
-          "Built with": column.at("top middle")({
-            Parts: row.many.at("top middle")({ Part: text("Bun").example.many }),
+        Around: column.rest({
+          Pitch: column.wide(640).at("middle")({
+            // 264 of that are the tree itself, and 204 on a phone. All around it, there's room for its light and its shadow
+            Tree: picture.wide(364).high(318).at("top middle").onlyIn("on a desk"),
+            "Small tree": picture.wide(290).high(246).at("top middle").onlyIn("on a phone"),
+            "Large logo": picture.wide(96).high(96).at("top middle").onlyIn("with a logo"),
+            Name: title("quickdraw").example,
+            Tagline: text("The realtime fullstack starter for quickdraw-core").example,
+            Subtitle: text("Typed realtime services, access policies on every row, and a full auth")
+              .example,
+            Ways: row.at("top middle")({
+              // ── quickdraw-game:start ──
+              "Play the demo": link("Play the demo").example,
+              // ── quickdraw-game:end ──
+              "View on GitHub": link("View on GitHub").example,
+            }),
+            "Built with": column.at("top middle")({
+              Parts: row.many.at("top middle")({ Part: text("Bun").example.many }),
+            }),
           }),
         }),
       }),

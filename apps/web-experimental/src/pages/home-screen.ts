@@ -1,12 +1,13 @@
 // What the home page shows, and the dialog with the code of one thing that the starter has.
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
-import { CODE, LOGO, TITLE } from "../standard";
 import { type Around, type Open, looks } from "./frame-screen";
 import { barOnDesk, barOnPhone } from "./home-bar";
 import Drawing from "./home-drawing";
 import { look, lookIn } from "./home-look";
+import { signOn } from "./home-sign";
 import {
   BUILT_WITH,
+  CODE,
   COMMANDS,
   CORE_NPM_URL,
   FEATURES,
@@ -16,6 +17,7 @@ import {
   type Feature,
   type Line,
   type Piece,
+  TITLE,
   WORDS,
 } from "./home-words";
 import { type OurPage, type Setter, app, frame } from "./pages";
@@ -74,9 +76,7 @@ function page(around: Around, open: (feature: Feature) => void) {
   // Nothing stands beside the page, so each desk has room for three
   const size = isPhone(around) ? across(around) : 3;
   return {
-    Pitch: isPhone(around) ? "on a phone" : "on a desk",
-    Tree: LOGO,
-    "Small tree": LOGO,
+    ...signOn(isPhone(around) ? "on a phone" : "on a desk"),
     Name: WORDS.title,
     Tagline: WORDS.tagline,
     Subtitle: WORDS.subtitle,
