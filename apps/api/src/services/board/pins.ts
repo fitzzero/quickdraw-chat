@@ -41,6 +41,18 @@ export function hereSince(room: Room, path: string, n: number): string | undefin
   return isThere(room.tree, here) ? here : undefined;
 }
 
+/**
+ * The drawing after stroke `n`, or undefined when nobody has it any more. quickdraw-ui, to go with a later
+ * version: it lists all boxes of a page that somebody looks at, and keeps the list as long as the room has the
+ * page. So a page that isn't on the board any more is a copy here, and its list goes with whoever looks at it.
+ */
+export function drawingAt(room: Room, n: number): Tree | undefined {
+  const old = room.treeAt(n);
+  if (old === undefined || old === room.tree) return old;
+  const still = new Set(room.tree.boxes);
+  return { ...old, boxes: old.boxes.map((page) => (still.has(page) ? page : { ...page })) };
+}
+
 /** Whether a box can be somewhere else after this stroke. Most of them only draw. */
 export const canMove = ({ stroke, did }: Pick<Kept, "stroke" | "did">): boolean =>
   stroke.undoes !== undefined ||

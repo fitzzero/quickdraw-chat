@@ -10,12 +10,13 @@
 import type { Box, Change, Tree } from "@fitzzero/quickdraw-ui/bones";
 import type { Room, Sent } from "@fitzzero/quickdraw-ui/board";
 import { isIn, landsAt, whereIs } from "./pins.js";
+import { A_PLACE, extentOf, longer } from "./weight.js";
 
 /** What a stroke adds at most. */
 export interface Growth {
-  /** To the board's row, */
+  /** To the board's row: nothing, when it only takes something away or puts a page somewhere else. */
   readonly letters: number;
-  /** and to what the board takes in memory. */
+  /** To what the board takes in memory. The board keeps each stroke for a while, so that's always something. */
   readonly bytes: number;
 }
 
@@ -60,20 +61,10 @@ const WRITTEN = 2.5;
 /** The server writes a name with each remark. */
 const A_NAME = 150;
 /** What each of these takes in memory, together with what its stroke keeps. */
-const [A_BOX, A_CHANGE, A_REMARK, A_PLACE, A_LETTER] = [450, 900, 600, 300, 2.4];
+const [A_BOX, A_CHANGE, A_REMARK, A_PAGE, A_LETTER] = [450, 900, 600, 300, 2.4];
 
 /** How many boxes an address leads through. The top level is none. */
 const levelsIn = (address: string): number => (address === "" ? 0 : address.split(".").length);
-
-/** How many boxes these are with all that is in them, and how many stand around each, all added up. */
-function countIn(all: readonly Box[], level: number): { boxes: number; around: number } {
-  let [boxes, around] = [all.length, all.length * level];
-  for (const { inside = [] } of all) {
-    const more = countIn(inside, level + 1);
-    [boxes, around] = [boxes + more.boxes, around + more.around];
-  }
-  return { boxes, around };
-}
 
 function boxAt({ boxes }: Tree, address: string): Box | undefined {
   let found: Box | undefined;
@@ -96,7 +87,7 @@ function boxesWith(room: Drawing, box: string, at: number, landed: readonly stri
   if (landed.some((one) => isIn(one, box) || isIn(box, one))) return MOST_BOXES;
   const here = whereIs(room.follow(box, at));
   const found = here === undefined ? undefined : boxAt(room.tree, here);
-  return found === undefined ? MOST_BOXES : countIn([found], 0).boxes;
+  return found === undefined ? MOST_BOXES : extentOf(found).boxes;
 }
 
 /** Whether something is there after a change that wasn't there before it. */
@@ -105,49 +96,80 @@ const adds = (one: Change): boolean => {
   return one.do !== "set" || Object.keys(one.facts).length > 0;
 };
 
-/** The same beside the drawing. A page that only lies somewhere else adds nothing. */
-function addsBeside({ places }: Drawing, beside: Sent["beside"]) {
-  const lengthOf = (value: unknown): number => JSON.stringify(value).length;
-  return {
-    remarks: (beside?.notes ?? []).filter(({ says }) => says !== null),
-    pages: Object.entries(beside?.places ?? {}).filter(([page, place]) => {
-      const before = places.get(page);
-      return place !== null && (before === undefined || lengthOf(place) > lengthOf(before));
-    }),
-  };
+/** Whether a stroke only takes something away. */
+export function onlyTakesAway({
+  changes,
+  beside: { places = {}, notes = [] } = {},
+}: Sent): boolean {
+  const isLeft = Object.values(places).some((place) => place !== null);
+  return !isLeft && !changes.some(adds) && notes.every(({ says }) => says === null);
 }
 
-/** What a stroke adds to a board at most. That's nothing when it only takes something away. */
-export function growthOf(room: Drawing, { at, changes, beside }: Sent): Growth {
-  const all = changes.filter(adds);
-  const { remarks, pages } = addsBeside(room, beside);
-  if (all.length + remarks.length + pages.length === 0) return { letters: 0, bytes: 0 };
-  let [boxes, around] = [0, 0];
+const lengthOf = (value: unknown): number => JSON.stringify(value).length;
+
+/** How much the boxes add in a stroke. */
+interface Boxes {
+  /** How many new ones there are. */
+  readonly many: number;
+  /** How many more stand around all of them, */
+  readonly around: number;
+  /** and what their addresses take, as far as they get long. */
+  readonly far: number;
+}
+function boxesIn(room: Drawing, { at, changes }: Sent): Boxes {
+  let [many, around, far] = [0, 0, 0];
   const landed: string[] = [];
-  for (const one of all) {
-    if (one.do === "add") {
-      const more = countIn([one.box], levelsIn(one.into ?? ""));
-      [boxes, around] = [boxes + more.boxes, around + more.around];
-    } else if (one.do === "move" && one.into !== undefined) {
-      const deeper = levelsIn(one.into) + 1 - levelsIn(one.box);
-      if (deeper > 0) around += deeper * boxesWith(room, one.box, at, landed);
-    }
+  for (const one of changes) {
     const there = landsAt(one);
-    if (there !== undefined) landed.push(there);
+    if (there === undefined) continue;
+    if (one.do === "add") {
+      const { boxes, levels, letters } = extentOf(one.box);
+      many += boxes;
+      around += levels + boxes * levelsIn(one.into ?? "");
+      far += longer(letters + boxes * (there.length - one.box.name.length), boxes);
+    } else if ("box" in one) {
+      const deeper = Math.max(0, levelsIn(there) - levelsIn(one.box));
+      const more = Math.max(0, there.length - one.box.length);
+      const along = deeper + more > 0 ? boxesWith(room, one.box, at, landed) : 0;
+      around += deeper * along;
+      far += longer(more * along, 0);
+    }
+    landed.push(there);
   }
-  const said = JSON.stringify([all, remarks, pages]).length;
-  const besides = A_REMARK * remarks.length + A_PLACE * pages.length;
+  return { many, around, far };
+}
+
+/** What a stroke adds to a board at most. */
+export function growthOf(room: Drawing, sent: Sent): Growth {
+  const { changes, beside = {} } = sent;
+  const { places = {}, notes = [] } = beside;
+  const all = changes.filter(adds);
+  const remarks = notes.filter(({ says }) => says !== null);
+  const pages = Object.entries(places);
+  // One that only lies somewhere else is no longer in the row
+  const wider = pages.filter(([page, place]) => {
+    const before = room.places.get(page);
+    return place !== null && (before === undefined || lengthOf(place) > lengthOf(before));
+  });
+  const { many, around, far } = boxesIn(room, sent);
+  const isLonger = all.length + remarks.length + wider.length > 0;
+  const written = isLonger ? WRITTEN * lengthOf([all, remarks, wider]) : 0;
+  const besides = A_REMARK * notes.length + A_PLACE * pages.length + A_PAGE * wider.length;
   return {
-    letters: WRITTEN * said + SPACES * around + A_NAME * remarks.length,
-    bytes: A_LETTER * said + A_BOX * boxes + A_CHANGE * all.length + besides,
+    letters: written + SPACES * around + A_NAME * remarks.length,
+    bytes:
+      A_LETTER * lengthOf([changes, beside]) +
+      A_BOX * many +
+      A_CHANGE * changes.length +
+      besides +
+      far,
   };
 }
 
 /** Why a board can't take a stroke that adds so much, if it can't. `isLess` is one that also takes something away or back. */
 export function tooMuch(size: Size, more: Growth, isLess: boolean): string | undefined {
-  // What only makes a board smaller always works
-  if (more.letters === 0) return undefined;
-  if (size.letters + more.letters > (isLess ? MOST_WITH_LESS : MOST_LETTERS)) return TOO_LONG;
+  const most = isLess ? MOST_WITH_LESS : MOST_LETTERS;
+  if (more.letters > 0 && size.letters + more.letters > most) return TOO_LONG;
   const isTooHeavy = isLess
     ? size.bytes + more.bytes > WITH_LESS * size.most
     : size.bytes + SPARE * more.bytes > size.most;

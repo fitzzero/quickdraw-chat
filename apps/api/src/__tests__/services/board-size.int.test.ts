@@ -3,12 +3,15 @@
 
 import type { Change } from "@fitzzero/quickdraw-ui/bones";
 import type { Sent } from "@fitzzero/quickdraw-ui/board";
+import { testPrisma } from "@project/db/testing";
 import { isNoRoom } from "@project/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { user } from "../utils/app.js";
+import { addThreads } from "../utils/board-threads.js";
 import { takeATurn } from "../utils/board-turn.js";
 import {
   agreed,
+  boardOf,
   HOME,
   inHome,
   isThere,
@@ -81,6 +84,23 @@ describe("a board that is nearly full", () => {
   });
 });
 
+describe("a board whose threads take all that it can have", () => {
+  it("has no room for more words, and says what helps", async () => {
+    const app = await server.start(2);
+    const [ada = ""] = await people("Ada");
+    const id = await boardOf(ada);
+    await addThreads(id, ada, 60);
+    await server.comes(id, ada);
+    const { call } = await app.connect(user(ada));
+    const word = { id: "w", thread: "t", says: "Is that all?" };
+    const no = await call.boardService.say({ id, word }).catch((error: unknown) => error);
+    expect(String(no)).toMatch(/no room for more words.*Say first which threads are done/u);
+    // It doesn't help to close another board, so nobody should wait
+    expect(isNoRoom(no)).toBe(false);
+    expect(await testPrisma.boardWord.count({ where: { id: "w" } })).toBe(0);
+  });
+});
+
 describe("a stroke that takes another one back", () => {
   it("can only be as large as any other when this board doesn't know that one", async () => {
     const { app, ada, id, draws } = await adas();
@@ -131,7 +151,7 @@ describe("a stroke that was refused", () => {
 
 describe("strokes that wait for their turn", () => {
   it("are only so many letters of one person's, and a page keeps what is over that", async () => {
-    const { app, ada, id, draws } = await adas(40);
+    const { app, ada, id, draws } = await adas(100);
     const names = Array.from({ length: 9 }, (_, k) => `Long ${String(k)}`);
     await draws(HOME, ...names.map(inHome));
     const { call } = await app.connect(user(ada));

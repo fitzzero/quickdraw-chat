@@ -3,7 +3,8 @@
 import { type Box, type Change, entries, type Facts } from "@fitzzero/quickdraw-ui/bones";
 import { Room, type Sent } from "@fitzzero/quickdraw-ui/board";
 import { describe, expect, it } from "vitest";
-import { forgetMost, growthOf, tooMuch } from "./size.js";
+import { forgetMost, growthOf, onlyTakesAway, tooMuch } from "./size.js";
+import { weightOfRoom } from "./weight.js";
 
 /** An empty board that has all the time it needs. On a busy computer, a large stroke can take more than a second. */
 function newRoom(): Room {
@@ -109,15 +110,37 @@ describe("what a stroke adds", () => {
         places: { [any()]: next(3) === 0 ? null : ([next(9_999) / 3, 0] as const) },
       };
       const sent = sentTo(room, changes, paths.length > 5 && next(3) === 0 ? { beside } : {});
-      const [more, letters, bytes] = [growthOf(room, sent), lettersOf(room), room.weight];
+      const [more, letters, bytes] = [growthOf(room, sent), lettersOf(room), weightOfRoom(room)];
       const { stroke } = room.take(sent, ada);
       if (stroke === undefined) continue;
       taken += 1;
       expect(lettersOf(room) - letters).toBeLessThanOrEqual(more.letters);
       // each stroke itself takes a little, and keeps the boxes around what it has changed
-      expect(room.weight - bytes).toBeLessThanOrEqual(more.bytes + 25_000);
+      expect(weightOfRoom(room) - bytes).toBeLessThanOrEqual(more.bytes + 25_000);
     }
     expect(taken).toBeGreaterThan(90);
+  });
+
+  it("is a lot in memory when boxes far in others come, go further in, or get a longer name", () => {
+    const room = newRoom();
+    const [far, name] = [Array.from({ length: 40 }, (_, k) => `In ${String(k)}`), "n".repeat(100)];
+    const grows = (changes: readonly Change[], atLeast: number): void => {
+      const sent = sentTo(room, changes);
+      const [{ bytes }, before] = [growthOf(room, sent), weightOfRoom(room)];
+      expect(room.take(sent, ada).wrong).toEqual([]);
+      const grew = weightOfRoom(room) - before;
+      expect(grew).toBeGreaterThan(atLeast);
+      expect(bytes).toBeGreaterThan(grew - 25_000);
+      expect(bytes).toBeLessThan(1.5 * grew);
+    };
+    const [home, last] = ["Home", ["Home", ...far].join(".")];
+    grows([{ do: "add", box: { name: home, inside: [chain(...far)] } }], 40 * 440);
+    // Each box has all of its address
+    grows([{ do: "add", into: last, box: { name: "List", inside: boxes(900) } }], 900 * 2 * 240);
+    grows([{ do: "rename", box: `${last}.List`, name }], 900 * 2 * 95);
+    grows([{ do: "rename", box: home, name: `${name} 2` }], 900 * 2 * 95);
+    grows([{ do: "add", box: { name: "Shop", inside: boxes(900) } }], 900 * 440);
+    grows([{ do: "move", box: "Shop", into: last.replace(home, `${name} 2`) }], 900 * 2 * 240);
   });
 
   it("is a lot when boxes go far into others, and nothing when they come out", () => {
@@ -177,14 +200,14 @@ describe("what a stroke adds", () => {
       [[], { beside: { notes: remarks } }],
     ] as [Change[], Partial<Sent>?][]) {
       const sent = sentTo(room, changes, more);
-      const [{ bytes }, before] = [growthOf(room, sent), room.weight];
+      const [{ bytes }, before] = [growthOf(room, sent), weightOfRoom(room)];
       expect(room.take(sent, ada).wrong).toEqual([]);
-      expect(room.weight - before).toBeLessThan(bytes);
-      expect(room.weight - before).toBeGreaterThan(bytes / 3);
+      expect(weightOfRoom(room) - before).toBeLessThan(bytes);
+      expect(weightOfRoom(room) - before).toBeGreaterThan(bytes / 3);
     }
   });
 
-  it("is nothing when it only takes something away, or puts a page somewhere else", () => {
+  it("is little in memory, and nothing in the row, when it takes something away or puts a page elsewhere", () => {
     const room = newRoom();
     const home = {
       name: "Home",
@@ -195,14 +218,19 @@ describe("what a stroke adds", () => {
       notes: [{ id: "note", says: "Hello" }],
     };
     room.take(sentTo(room, [{ do: "add", box: home }], { beside }), ada);
-    const nothing = { letters: 0, bytes: 0 };
-    for (const [changes, more] of [
-      [[{ do: "remove", box: "Home.Save" }]],
-      [[{ do: "set", box: "Home.Save", facts: {}, not: ["words"] }]],
-      [[], { beside: { notes: [{ id: "note", says: null }], places: { Home: null } } }],
-      [[], { beside: { places: { Home: [10, 10] } } }],
-    ] as [Change[], Partial<Sent>?][]) {
-      expect(growthOf(room, sentTo(room, changes, more))).toEqual(nothing);
+    for (const [isLess, changes, more] of [
+      [true, [{ do: "remove", box: "Home.Save" }]],
+      [true, [{ do: "set", box: "Home.Save", facts: {}, not: ["words"] }]],
+      [true, [], { beside: { notes: [{ id: "note", says: null }], places: { Home: null } } }],
+      [false, [], { beside: { places: { Home: [10, 10] } } }],
+    ] as [boolean, Change[], Partial<Sent>?][]) {
+      const sent = sentTo(room, changes, more);
+      const { letters, bytes } = growthOf(room, sent);
+      expect(letters).toBe(0);
+      expect(bytes).toBeGreaterThan(200);
+      expect(bytes).toBeLessThan(1_300);
+      // Only what takes something away goes through when nothing else does
+      expect(onlyTakesAway(sent)).toBe(isLess);
     }
   });
 });
@@ -219,8 +247,6 @@ describe("a board that gets full", () => {
     expect([takes(9_000_000, LARGE), takes(9_000_000, SMALL)]).toEqual([false, true]);
     expect([takes(most, SMALL), takes(most, LARGE, true)]).toEqual([false, true]);
     expect(takes(2 * most, SMALL, true)).toBe(false);
-    // and what only takes something away always works
-    expect(takes(2 * most, { letters: 0, bytes: 0 })).toBe(true);
   });
 
   it("has a row of so many letters, and a little more for what comes back", () => {
@@ -230,6 +256,9 @@ describe("a board that gets full", () => {
     expect(with_(2_450_000)).toMatch(/as large as it can get/u);
     expect(with_(2_450_000, true)).toBeUndefined();
     expect(with_(2_950_000, true)).toMatch(/as large as it can get/u);
+    // A page that only lies somewhere else is no longer there
+    const moved = { letters: 0, bytes: 1_000 };
+    expect(tooMuch({ letters: 2_900_000, bytes: 0, most: 1e9 }, moved, false)).toBeUndefined();
   });
 
   it("remembers of what it has refused only the first sentences", () => {

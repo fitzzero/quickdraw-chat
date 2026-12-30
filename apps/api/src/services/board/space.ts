@@ -5,6 +5,9 @@
  * There's always something left for others: whoever has more than a quarter waits once only a quarter is
  * free. That one is for everybody else. They open boards until nothing is left, and what they draw goes
  * on a little longer than that. Then they wait, too.
+ *
+ * What only takes something away goes through all the same. But a board keeps that for a while, so somebody
+ * who has taken away thousands of things, one by one, waits as well in the end.
  */
 
 import { getHeapStatistics } from "node:v8";
@@ -18,10 +21,16 @@ export const memoryForBoards = (): number => getHeapStatistics().heap_size_limit
 
 /** So much of it one person can have before they wait for others. */
 const OWN = 1 / 4;
+/** With what only takes something away, one person can have so much of it, and all together so much. */
+const [MOST_OWN, MOST] = [7 / 8, 3 / 2];
 
 const HELPS = "It helps to close another one that you have open. Otherwise try again in a minute.";
 const NO_BOARD = `The server has no room for this board right now. ${HELPS}`;
 const NO_MORE = `The server has no room for more on this board right now. ${HELPS}`;
+
+function noMore(): never {
+  throw new QuickdrawError("CONFLICT", NO_MORE, NO_ROOM);
+}
 
 /** For each open board, a count is good for so many milliseconds. That's ten times as long as it takes. */
 const LASTS = 0.005;
@@ -66,7 +75,16 @@ export class Space {
   public refuseMore(by: string): void {
     const { all, own } = this.count(by);
     const most = own > OWN * this.memory ? 1 - OWN : 1 + OWN;
-    if (all > most * this.memory) throw new QuickdrawError("CONFLICT", NO_MORE, NO_ROOM);
+    if (all > most * this.memory) noMore();
+  }
+
+  /**
+   * The same for what only takes something away from a board. What stands on that one (`there`) doesn't count
+   * here, or nobody could make a large one smaller.
+   */
+  public refuseLess(by: string, there: number): void {
+    const { all, own } = this.count(by);
+    if (own - there > MOST_OWN * this.memory || all - there > MOST * this.memory) noMore();
   }
 
   /**

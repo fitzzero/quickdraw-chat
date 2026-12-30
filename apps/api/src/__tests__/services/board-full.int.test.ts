@@ -32,24 +32,51 @@ const NO_MORE = /no room for more on this board right now.*try again in a minute
 const server = new SmallServer();
 afterEach(() => server.end());
 
+/** A page with more words than any stroke can bring, but for one that takes back that somebody has removed it. */
+const LARGE: readonly Change[][] = [
+  [{ do: "add", box: { name: "Large", kind: "screen" } }],
+  ...[0, 1, 2].map((part) => [
+    {
+      ...({ do: "add", into: "Large" } as const),
+      box: {
+        name: `Part ${String(part)}`,
+        inside: Array.from({ length: 4 }, (_, k) => {
+          return { name: `Text ${String(k)}`, kind: "text", words: "a".repeat(10_000) } as const;
+        }),
+      },
+    },
+  ]),
+];
+
 /**
  * Two others have a small board each, and Ada draws on hers until there's only a quarter left. Or Ben does, who
- * may draw there. On a larger server, there are more others.
+ * may draw there. On a larger server, there are more others. `first` are strokes on another page of hers.
  */
-async function full({ small = 4, many = 2, isBen = false } = {}) {
+async function full({
+  small = 4,
+  many = 2,
+  isBen = false,
+  first = [] as readonly Change[][],
+} = {}) {
   const app = await server.start(small);
   const [ada = "", ben = "", ...cleos] = await people(
     ...["Ada", "Ben"],
     ...Array.from({ length: many }, (_, k) => `Cleo ${String(k)}`),
   );
-  const id = await boardOf(ada, { [ben]: "Moderate" });
+  const id = await boardOf(
+    ada,
+    Object.fromEntries([ben, ...cleos].map((one) => [one, "Moderate" as const])),
+  );
   const others = await Promise.all(cleos.map((one) => server.own(one)));
   const adas = await server.comes(id, isBen ? ben : ada);
+  const before = first.length > 0 ? await server.comes(id, ada) : adas;
+  for (const changes of first) before.page.draw(changes);
+  await isThere(before);
   for (let k = 1; weightOf(id) + many <= 0.75 * small + 0.01; k += 1) {
     adas.page.draw([pageOf(`Page ${String(k)}`, 75 * (small / 4))]);
     await isThere(adas);
   }
-  return { app, id, ada, ben, adas, others };
+  return { app, id, ada, ben, cleos, before, adas, others };
 }
 
 describe("whoever has more than a quarter", () => {
@@ -73,6 +100,16 @@ describe("whoever has more than a quarter", () => {
     expect(adas.page.said).toEqual([]);
     // It has stayed at the board all the time, so nothing had to come anew
     expect(adas.page.comes).toBe(often);
+  });
+
+  it("waits also when they only put a page somewhere else", async () => {
+    const { id, ada, adas, others } = await full();
+    adas.page.draw([], { places: { "Page 1": [900, 800] } });
+    await waits(adas);
+    others[1]?.page.close();
+    await isThere(adas);
+    const { page } = await server.comes(id, ada);
+    expect(page.copy.places.get("Page 1")).toEqual([900, 800]);
   });
 
   it("can still take something away, and that makes room", async () => {
@@ -141,34 +178,42 @@ describe("whoever has more than a quarter", () => {
     }
   });
 
-  it("keeps it also when the others draw hundreds of strokes meanwhile", async () => {
-    const { app, id, ben, adas, others } = await full({ small: 16, many: 7 });
-    adas.page.draw([{ do: "add", into: "Page 2", box: { name: "Hers" } }]);
-    await waits(adas);
-    adas.page.draw([HOME]);
+  it("keeps it also when the others draw hundreds of strokes meanwhile, and what they take back", async () => {
+    // One page of hers has removed something by mistake, and on another one she draws
+    const first = [...LARGE, [{ do: "remove", box: "Large" } satisfies Change]];
+    const { app, id, cleos, others, ...hers } = await full({ small: 16, many: 7, first });
+    const { before: removes, adas: draws } = hers;
+    removes.page.undo();
+    draws.page.draw([{ do: "add", into: "Page 2", box: { name: "Hers" } }]);
+    await Promise.all([waits(removes), waits(draws)]);
+    draws.page.draw([HOME]);
     // The server only knows the last 400, and does none that somebody has made before those
-    const { call } = await app.connect(user(ben));
-    await call.boardService.enter({ id, page: "p" });
-    let at = adas.page.copy.n;
-    for (let k = 0; k < 420; k += 1) {
-      const isFirst = k === 0;
-      const changes: Change[] = isFirst ? [{ do: "rename", box: "Page 2", name: "Second" }] : [];
-      const beside = { places: { "Page 1": [k % 10, 0] as const } };
-      const { n = 0 } = await call.boardService.stroke({
-        ...{ id, sent: { id: String(k), page: "p", at, changes, beside } },
-      });
-      at = n;
-    }
+    const { n } = draws.page.copy;
+    const drawsOn = async (who: string, k: number): Promise<void> => {
+      const { call } = await app.connect(user(who));
+      const page = `p${String(k)}`;
+      await call.boardService.enter({ id, page });
+      let at = n;
+      for (let j = 0; j < 60; j += 1) {
+        const isFirst = j + k === 0;
+        const changes: Change[] = isFirst ? [{ do: "rename", box: "Page 2", name: "Second" }] : [];
+        const beside = { places: { "Page 1": [k, j] as const } };
+        const sent = { id: `${page} ${String(j)}`, page, at, changes, beside };
+        ({ n: at = at } = await call.boardService.stroke({ id, sent }));
+      }
+    };
+    await Promise.all(cleos.map(drawsOn));
     await vi.waitFor(() => {
-      expect(adas.page.copy.n).toBe(at);
-    });
-    expect(adas.page.isWaiting).toBe(true);
+      expect([removes, draws].map(({ page }) => page.copy.n)).toEqual([n + 420, n + 420]);
+    }, 8_000);
+    expect([removes, draws].map(({ page }) => page.isWaiting)).toEqual([true, true]);
     for (const { page } of others) page.close();
-    await isThere(adas);
-    expect([adas.page.said, adas.page.refusals]).toEqual([[], []]);
-    expect(textOf(adas)).toMatch(/^Second: screen(\n .*)*\n {2}Hers$/mu);
-    expect(textOf(adas)).toContain("Home: screen");
-    await agreed(adas, await server.comes(id, ben));
+    await agreed(removes, draws);
+    for (const { page } of [removes, draws]) expect([page.said, page.refusals]).toEqual([[], []]);
+    const text = textOf(draws);
+    expect(text).toMatch(/^Second: screen(\n .*)*\n {2}Hers$/mu);
+    expect(text).toContain("Home: screen");
+    expect(text.match(/a{10000}/gu)).toHaveLength(12);
   });
 
   it("never gets what is left for the others, with however many boards", async () => {

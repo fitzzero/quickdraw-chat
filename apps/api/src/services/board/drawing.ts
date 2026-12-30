@@ -21,10 +21,18 @@ import {
 } from "@fitzzero/quickdraw-ui/board";
 import { tooLong } from "@project/shared";
 import { again } from "./again.js";
-import { andThen, doneSaid, drawnIn, type Row } from "./database.js";
-import { forgetMost, type Growth, growthOf, tooMuch } from "./size.js";
+import { andThen, doneSaid, type Drawn, drawnIn, KNOWN, type Row } from "./database.js";
+import { forgetMost, type Growth, growthOf, onlyTakesAway, tooMuch } from "./size.js";
 import type { Space } from "./space.js";
-import { LEAST, type Shares, sharesOf } from "./weight.js";
+import {
+  LEAST,
+  type Own,
+  ownOf,
+  type Shares,
+  sharesOf,
+  weightOfNo,
+  weightOfRoom,
+} from "./weight.js";
 
 /** A board as it was written down. */
 interface Written {
@@ -33,6 +41,10 @@ interface Written {
   readonly beside: string;
 }
 const lettersIn = ({ start, beside }: Written): number => start.text.length + beside.length;
+
+/** For so many pages, a board remembers what they want to take back. */
+const MOST_WANTED = 100;
+const NOBODY: Who = { id: "", name: "" };
 
 const NO_WORDS =
   "There's no room for more words on this board. Say first which threads are done, or go on with a new board.";
@@ -44,7 +56,14 @@ export class Drawing {
   public threads: () => number = () => 0;
   private current: Room;
   /** The last strokes, up to the newest one. */
-  private drawn: ReturnType<typeof drawnIn>;
+  private drawn: readonly Drawn[];
+  /**
+   * The strokes that somebody wants to take back, the last one of each page. That can have to wait for room, and
+   * the others can draw hundreds meanwhile. Then the board still knows these.
+   */
+  private wanted: readonly Drawn[] = [];
+  /** What the room keeps of the last strokes that it has refused, and who has sent them. */
+  private refused: readonly Own[] = [];
   private written: Written | undefined;
   /** No more letters than that would be in the board's row now. At first, nobody has counted them. */
   private letters = Infinity;
@@ -88,18 +107,21 @@ export class Drawing {
    * for it, that throws, and the page keeps its stroke.
    */
   public take(sent: Sent, who: Who): Omit<Answer, "n"> & { readonly stroke?: Stroke } {
+    const before = this.drawnBefore(sent);
+    if (before !== undefined) return { stroke: before, wrong: [] };
     const { n } = this.room;
     const more = growthOf(this.room, sent);
-    if (more.letters > 0 && !this.has(sent.id, sent.page)) {
-      const why = this.tooMuch(sent, more);
-      if (why !== undefined) return { wrong: [why] };
-      // Every board has room for so much, whatever else is open
-      if (this.weight + more.bytes > LEAST) this.space.refuseMore(who.id);
-    }
+    const onlyLess = onlyTakesAway(sent);
+    const why = onlyLess ? undefined : this.tooMuch(sent, more);
+    if (why !== undefined) return { wrong: [why] };
+    // Every board has room for so much, whatever else is open
+    if (this.weight + more.bytes > LEAST) this.refuse(who.id, onlyLess);
     const { stroke, ...answer } = this.room.take(sent, who);
     const wrong = [...answer.wrong];
     if (stroke === undefined) {
       forgetMost(answer.wrong);
+      const bytes = weightOfNo([sent.page, sent.id, ...answer.wrong].join("").length);
+      this.refused = [...this.refused, { by: who.id, bytes }].slice(-KNOWN);
       return { ...answer, wrong };
     }
     if (stroke.n > n) {
@@ -109,25 +131,40 @@ export class Drawing {
     return { stroke, ...answer, wrong };
   }
 
-  /** Whether a stroke of this page is among the last ones. */
-  private has(id: string, page: string): boolean {
-    return this.drawn.some((one) => one.id === id && (one.page ?? page) === page);
+  /**
+   * The same stroke, if it was drawn before. quickdraw-ui, to go with a later version: only the room knows
+   * that, and one can only ask it with a stroke. This one comes from after the newest one, so it does nothing.
+   */
+  private drawnBefore({ id, page }: Sent): Stroke | undefined {
+    return this.room.take({ id, page, at: this.room.n + 1, changes: [] }, NOBODY).stroke;
+  }
+
+  /** Whether the board still knows a stroke that somebody takes back. */
+  private knows(id: string, page: string): boolean {
+    const isIt = (one: Drawn): boolean => one.id === id && (one.page ?? page) === page;
+    return this.drawn.some(isIt) || this.wanted.some(isIt);
   }
 
   /**
    * What is wrong with a stroke that takes back one which this board doesn't know. That can be as large as
-   * any other, and not as large as one that brings something back.
+   * any other, and not as large as one that brings something back. From now on, the board knows the one that
+   * is taken back, however long that has to wait.
    */
   public wrongBack({ undoes, ...sent }: Sent): string | undefined {
-    if (undoes === undefined || this.has(undoes, sent.page)) return undefined;
-    return wrongSent(sent) ?? tooLong(sent);
+    const { page } = sent;
+    // One that was drawn before is only answered again
+    if (undoes === undefined || this.drawnBefore(sent) !== undefined) return undefined;
+    if (!this.knows(undoes, page)) return wrongSent(sent) ?? tooLong(sent);
+    const others = this.wanted.filter((one) => one.page !== page);
+    this.wanted = [...others, { id: undoes, page }].slice(-MOST_WANTED);
+    return undefined;
   }
 
   /** Why the board would get too large with a stroke that adds so much, if it would. */
   private tooMuch({ undoes, page, changes }: Sent, more: Growth): string | undefined {
     const isLess =
       changes.some((one) => one.do === "remove") ||
-      (undoes !== undefined && this.has(undoes, page));
+      (undoes !== undefined && this.knows(undoes, page));
     const why = (): string | undefined =>
       tooMuch({ letters: this.letters, bytes: this.weight, most: this.space.forOne }, more, isLess);
     if (why() === undefined) return undefined;
@@ -136,23 +173,43 @@ export class Drawing {
     return why();
   }
 
+  /** Throws when there's no room for a stroke of somebody's. `onlyLess` is one that only takes something away. */
+  private refuse(by: string, onlyLess: boolean): void {
+    if (!onlyLess) {
+      this.space.refuseMore(by);
+      return;
+    }
+    const kept = this.kept.reduce((sum, { bytes }) => sum + bytes, 0);
+    this.space.refuseLess(by, this.weight - kept);
+  }
+
   /** Throws when there's no room for anything more that somebody says at this board. */
   public refuseWord(by: Who): void {
     if (this.weight > this.space.forOne) throw new QuickdrawError("CONFLICT", NO_WORDS);
     if (this.weight > LEAST) this.space.refuseMore(by.id);
   }
 
-  /** What the board takes in memory, in bytes: its room, its threads, and the row as it was written down. */
+  /**
+   * What the board takes in memory, in bytes: its room with what that has refused, its threads, and the row as
+   * it was written down.
+   */
   public get weight(): number {
     const written = this.written === undefined ? 0 : lettersIn(this.written);
-    return this.room.weight + this.threads() + 2 * written;
+    const refused = this.refused.reduce((sum, { bytes }) => sum + bytes, 0);
+    return weightOfRoom(this.room) + refused + this.threads() + 2 * written;
   }
 
-  /** Whose that is, when all but the strokes counts for this one. */
+  /** What of that the last strokes take, and those that were refused. */
+  private get kept(): readonly Own[] {
+    return [...this.room.since(0).map(ownOf), ...this.refused];
+  }
+
+  /** Whose all of it is, when all but these counts for this one. */
   public sharesFor(holder: string): Shares {
-    const on = [holder, this.room, this.room.n, this.written, this.threads()];
+    const { room, written, refused } = this;
+    const on = [holder, room, room.n, written, refused, this.threads()];
     if (this.counted?.on.every((one, k) => one === on[k]) !== true) {
-      this.counted = { on, shares: sharesOf(this.room.since(0), this.weight, holder) };
+      this.counted = { on, shares: sharesOf(this.kept, this.weight, holder) };
     }
     return this.counted.shares;
   }
@@ -167,6 +224,8 @@ export class Drawing {
     const mine = room.since(start.n).map(({ stroke }) => stroke);
     this.drawn = andThen(drawnIn(start), mine);
     this.written = undefined;
+    // The new room has refused nothing yet. What pages want to take back, they still do
+    this.refused = [];
     return others;
   }
 }

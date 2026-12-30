@@ -77,6 +77,12 @@ export const agreed = (...pages: Opened[]): Promise<void> =>
     expect(new Set(pages.map(textOf)).size).toBe(1);
   }, PATIENCE);
 
+/** The server knows that nobody is at this board any more. */
+export const isEmpty = (id: string): Promise<void> =>
+  vi.waitFor(() => {
+    expect(boards().at(id)?.hands()).toEqual([]);
+  }, PATIENCE);
+
 /** What an open board takes, by whose that is. */
 export const sharesOf = (id: string): Record<string, number> =>
   Object.fromEntries(

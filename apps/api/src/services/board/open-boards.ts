@@ -49,6 +49,8 @@ export class OpenBoards {
   public readonly all = new Map<string, OpenBoard>();
   private readonly space: Space;
   private readonly coming = new Map<string, Coming>();
+  /** What some boards take that were read and had no room, because it was more than the database could know. */
+  private readonly heavier = new Map<string, number>();
   /** The last board that somebody opens right now, by their id. Their next one comes after that. */
   private readonly opening = new Map<string, Promise<OpenBoard>>();
   /** When somebody has heard last that there's no room. */
@@ -99,20 +101,25 @@ export class OpenBoards {
 
   private async open(id: string, by: Caller, askAgain: AskAgain): Promise<OpenBoard> {
     const { userId } = by.principal;
-    const bytes = (await weightOfRow(this.db, id)) ?? gone();
+    const guess = (await weightOfRow(this.db, id)) ?? gone();
     for (;;) {
       by.signal?.throwIfAborted();
       await askAgain();
       // Somebody else can have been quicker, or opens it right now. If they may not, that's their matter
       const there = this.all.get(id);
-      if (there !== undefined) return there;
+      if (there !== undefined) {
+        // It can have been read before the page heard its last stroke, from another server
+        await there.look();
+        return there;
+      }
       const coming = this.coming.get(id);
       if (coming === undefined) break;
       await Promise.allSettled([coming.board]);
     }
+    const bytes = Math.max(guess, this.heavier.get(id) ?? 0);
     // Until it counts, nothing here waits, or two of them could take the same room
     this.space.refuseBoard(userId, bytes);
-    const board = this.read(id, by);
+    const board = this.read(id, by, bytes);
     this.coming.set(id, { board, shares: sharesOf([], bytes, userId) });
     try {
       return await board;
@@ -121,16 +128,28 @@ export class OpenBoards {
     }
   }
 
-  private async read(id: string, by: Caller): Promise<OpenBoard> {
+  private async read(id: string, by: Caller, guess: number): Promise<OpenBoard> {
     const start = (await readBoard(this.db, id)) ?? gone();
-    const board = this.turns.busy(by, () => {
-      const drawing = new Drawing(start, this.space);
-      return new OpenBoard(id, this.db, this.limits, drawing, by.principal.userId);
-    });
+    const drawing = this.turns.busy(by, () => new Drawing(start, this.space));
+    this.weigh(id, by, guess, drawing.weight);
+    const board = new OpenBoard(id, this.db, this.limits, drawing, by.principal.userId);
     // Without the boxes of a board that it can't read, each pin would seem to have lost its own
     if (!board.isLetGo) await board.talk.load();
     this.all.set(id, board);
     return board;
+  }
+
+  /**
+   * A board takes so much, and the database has guessed less. It can't see how long the addresses of the boxes
+   * are. So now it's asked again whether there's room, and the next time that's known before anybody reads it.
+   */
+  private weigh(id: string, { principal }: Caller, guess: number, bytes: number): void {
+    const coming = this.coming.get(id);
+    if (coming === undefined || bytes <= guess) return;
+    this.heavier.set(id, bytes);
+    this.coming.delete(id);
+    this.space.refuseBoard(principal.userId, bytes);
+    this.coming.set(id, { ...coming, shares: sharesOf([], bytes, principal.userId) });
   }
 
   /**
@@ -198,6 +217,8 @@ export class OpenBoards {
       board.stop();
       this.all.delete(id);
     }
+    // Somebody can have made them smaller since then
+    this.heavier.clear();
     const now = Date.now();
     for (const [who, when] of this.told) if (when + this.limits.again < now) this.told.delete(who);
   }
