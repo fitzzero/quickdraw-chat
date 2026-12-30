@@ -449,12 +449,13 @@ server is `boardService`.
   - Old strokes are the room's matter alone. An open board gets a new `Room` only after another server has
     written it (`catchUp`). Otherwise, a page that was away could lose what it hasn't sent.
   - Whoever waits makes no work for others. The database says what a board would take before anybody
-    reads it (`weightOfRow`), one opens after the other, and nothing is sent to anybody else.
+    reads it (`weightOfRow`), each person opens one after the other, and nothing is sent to anybody else.
 - **That there's no room is no error for a page** (`isNoRoom`). It stays at the board, keeps the stroke and
   sends it again after 5 seconds, then after 10, 20 and 30. Meanwhile it hears the others and says why it
   waits (`onWaits`). A page whose board isn't open yet asks for that in the same way.
 - **A page that closes says so,** with a hand that has nothing in it (`BoardWire.close`, at `pagehide`).
-  Without that, the server waits ten minutes for it to come back.
+  Without that, the server waits ten minutes for it to come back. It waits ten seconds all the same, because
+  whoever loads a page again closes it first.
 - **A row has all of `room.start()`,** and `readBoard` gives all of it back (`database.ts`). Without
   `words`, quickdraw-ui takes the board for an older one, and a box with an arrow in its name is gone.
   What it couldn't read of a row stays there as `original`, and the log says so once.

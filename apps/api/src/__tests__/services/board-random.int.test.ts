@@ -1,6 +1,6 @@
 // Everything at once, and at random: more open boards than the server has room for, lines that break for a moment
 // or for longer than a board waits, pages that close, and a server that starts again in the middle. In the end,
-// every box that somebody has drawn has to be on its board, once.
+// every box that somebody has drawn has to be on its board, once, or they have read why it isn't.
 
 import type { Change } from "@fitzzero/quickdraw-ui/bones";
 import { Room } from "@fitzzero/quickdraw-ui/board";
@@ -65,6 +65,7 @@ class Somebody {
       if (does < 6) this.draws(this.one, `${this.name}x${String(k)}`);
       else if (does < 8) this.loses(this.one);
       else if (!this.isAway && this.hasSentAll(this.one)) {
+        this.isRefused(this.one);
         this.one.page.close();
         this.one = undefined;
       }
@@ -77,8 +78,9 @@ class Somebody {
     server.finds(this.one);
     const { page } = this.one;
     await vi.waitFor(() => {
-      expect([page.isDone, page.said]).toEqual([true, []]);
+      expect(page.isDone).toBe(true);
     }, 40_000);
+    this.isRefused(this.one);
   }
 
   private async opens(): Promise<Opened> {
@@ -89,8 +91,19 @@ class Somebody {
   }
 
   private hasSentAll({ page }: Opened): boolean {
-    expect(page.said).toEqual([]);
     return page.isDone && !page.wire.hasUnsent;
+  }
+
+  /** A board only gets so large. Whoever has read that knows that what they have drawn isn't there. */
+  private isRefused({ page }: Opened): void {
+    expect(page.said.filter((one) => !one.startsWith("That's too much for this board"))).toEqual(
+      [],
+    );
+    expect(page.said).toHaveLength(page.refusals.length);
+    for (const one of page.refusals.flatMap(({ changes }) => changes)) {
+      if (one.do !== "add") throw new Error("To take something away always works");
+      this.drawn.get(this.board)?.delete([one.into, one.box.name].filter(Boolean).join("."));
+    }
   }
 
   private loses(one: Opened): void {

@@ -18,8 +18,8 @@ what `packages/shared/src/contracts/index.ts` names of it.
 - **A single board only gets so large.** Its row has 5 million letters at most. In memory it takes about 50 MB
   at most, or half of what all have together, if that's less. Whoever wants more reads why it doesn't go. To
   take something away always works.
-- **A page that closes tells the server,** so its board can make room for another one at once. When a page has
-  only lost its line, it has ten minutes to come back, and its board stays open for it.
+- **A page that closes tells the server,** so its board can soon make room for another one. When a page has only
+  lost its line, it has ten minutes to come back, and its board stays open for it.
 
 ### Changed
 

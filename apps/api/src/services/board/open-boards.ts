@@ -5,19 +5,20 @@
  *   the one first that has rested longest. Before that, each is stored.
  * - **After that, whoever wants more has to wait.** Nothing is lost by it: they ask again, and what they
  *   have drawn stays on their page. And they make no work for the others by asking.
- * - **One board opens after the other,** so each time it's known how much room there is.
+ * - **A board counts as soon as somebody begins to read it.** So each time it's known how much room there is,
+ *   also when many come at once, as after a deploy. But each person opens one after the other.
  */
 
 import { setTimeout as pause } from "node:timers/promises";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { isNoRoom } from "@project/shared";
 import { createServiceLogger } from "../../utils/logger.js";
-import { type Db, newQueue, readBoard } from "./database.js";
+import { type Db, readBoard } from "./database.js";
 import { Drawing } from "./drawing.js";
 import { OpenBoard, type Times } from "./open-board.js";
 import { Space } from "./space.js";
 import type { AskAgain, Caller, Turns } from "./turns.js";
-import { weightOfRow } from "./weight.js";
+import { type Shares, sharesOf, weightOfRow } from "./weight.js";
 
 /** What open boards have: their times, in milliseconds, and their memory, in bytes. */
 export interface Limits extends Times {
@@ -30,16 +31,25 @@ export interface Limits extends Times {
 const logger = createServiceLogger("boardService");
 /** The log says so often that there's no room, in milliseconds. */
 const OFTEN = 10 * 60_000;
+/** Who may come was asked when their call began. That's good for so many milliseconds. */
+const SOON = 200;
 
 function gone(): never {
   throw new QuickdrawError("NOT_FOUND", "This board is gone");
 }
 
+/** A board that somebody opens right now. */
+interface Coming {
+  readonly board: Promise<OpenBoard>;
+  /** What it will take, and that it's theirs. */
+  readonly shares: Shares;
+}
+
 export class OpenBoards {
   public readonly all = new Map<string, OpenBoard>();
   private readonly space: Space;
-  private readonly inOrder = newQueue();
-  /** The last board that somebody opens right now, by their id. The next one comes after that. */
+  private readonly coming = new Map<string, Coming>();
+  /** The last board that somebody opens right now, by their id. Their next one comes after that. */
   private readonly opening = new Map<string, Promise<OpenBoard>>();
   /** When somebody has heard last that there's no room. */
   private readonly told = new Map<string, number>();
@@ -50,15 +60,21 @@ export class OpenBoards {
     private readonly limits: Limits,
     private readonly turns: Turns,
   ) {
-    this.space = new Space(this.all, limits.memory);
+    this.space = new Space([this.all, this.coming], limits.memory);
   }
 
-  /** The board as its row is now, for somebody who comes. `askAgain` comes right before it opens. */
+  /** The board as its row is now, for somebody who comes. `askAgain` comes right before it opens, if that took a while. */
   public async load(id: string, by: Caller, askAgain: AskAgain): Promise<OpenBoard> {
     const board = this.all.get(id);
-    if (board === undefined) return this.withRoom(by, () => this.afterOthers(id, by, askAgain));
-    await board.look();
-    return board;
+    if (board !== undefined) {
+      await board.look();
+      return board;
+    }
+    const until = performance.now() + SOON;
+    const asks = async (): Promise<void> => {
+      if (performance.now() > until) await askAgain();
+    };
+    return this.withRoom(by, () => this.afterOthers(id, by, asks));
   }
 
   /** Opens a board, after those that the same person opens already. So nobody keeps the others waiting with many. */
@@ -70,12 +86,7 @@ export class OpenBoards {
     const open = async (): Promise<OpenBoard> => {
       await Promise.allSettled([before]);
       await this.turns.inTurn(by, () => undefined);
-      return this.inOrder(async () => {
-        by.signal?.throwIfAborted();
-        await askAgain();
-        // Somebody else can have been quicker
-        return this.all.get(id) ?? this.open(id, by);
-      });
+      return this.open(id, by, askAgain);
     };
     const mine = open();
     this.opening.set(userId, mine);
@@ -86,13 +97,35 @@ export class OpenBoards {
     }
   }
 
-  private async open(id: string, by: Caller): Promise<OpenBoard> {
+  private async open(id: string, by: Caller, askAgain: AskAgain): Promise<OpenBoard> {
     const { userId } = by.principal;
-    this.space.refuseBoard(userId, (await weightOfRow(this.db, id)) ?? gone());
+    const bytes = (await weightOfRow(this.db, id)) ?? gone();
+    for (;;) {
+      by.signal?.throwIfAborted();
+      await askAgain();
+      // Somebody else can have been quicker, or opens it right now. If they may not, that's their matter
+      const there = this.all.get(id);
+      if (there !== undefined) return there;
+      const coming = this.coming.get(id);
+      if (coming === undefined) break;
+      await Promise.allSettled([coming.board]);
+    }
+    // Until it counts, nothing here waits, or two of them could take the same room
+    this.space.refuseBoard(userId, bytes);
+    const board = this.read(id, by);
+    this.coming.set(id, { board, shares: sharesOf([], bytes, userId) });
+    try {
+      return await board;
+    } finally {
+      this.coming.delete(id);
+    }
+  }
+
+  private async read(id: string, by: Caller): Promise<OpenBoard> {
     const start = (await readBoard(this.db, id)) ?? gone();
     const board = this.turns.busy(by, () => {
       const drawing = new Drawing(start, this.space);
-      return new OpenBoard(id, this.db, this.limits, drawing, userId);
+      return new OpenBoard(id, this.db, this.limits, drawing, by.principal.userId);
     });
     // Without the boxes of a board that it can't read, each pin would seem to have lost its own
     if (!board.isLetGo) await board.talk.load();

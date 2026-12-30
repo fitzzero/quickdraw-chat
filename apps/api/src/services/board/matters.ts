@@ -158,17 +158,24 @@ const recentWords = (db: Db, boardId: string): Promise<WordRow[]> =>
 
 /** The threads of a board as they're stored. */
 export async function readMatters(db: Db, boardId: string): Promise<Stored[]> {
-  const [threads, rows] = await Promise.all([
-    db.boardThread.findMany({
-      where: { boardId },
-      orderBy: { updatedAt: "desc" },
-      take: MOST_OPEN + MOST_DONE,
-      include: { pins: { orderBy: { n: "asc" }, take: MOST_PINS } },
+  const threads = await db.boardThread.findMany({
+    where: { boardId },
+    orderBy: { updatedAt: "desc" },
+    take: MOST_OPEN + MOST_DONE,
+  });
+  // Most boards have none
+  if (threads.length === 0) return [];
+  const [pins, rows] = await Promise.all([
+    db.boardPin.findMany({
+      where: { threadId: { in: threads.map(({ id }) => id) } },
+      orderBy: { n: "asc" },
+      take: threads.length * MOST_PINS,
     }),
     recentWords(db, boardId),
   ]);
-  return threads.map(({ id, title, agent, agentName, isDone, count, pins, updatedAt, ...row }) => ({
-    ...{ id, title, by: whoOf(row), isDone, count, pins },
+  return threads.map(({ id, title, agent, agentName, isDone, count, updatedAt, ...row }) => ({
+    ...{ id, title, by: whoOf(row), isDone, count },
+    pins: pins.filter(({ threadId }) => threadId === id),
     ...(agent !== null && { helper: helperOf(agent, agentName) }),
     ...{ given: timeOf(row.given), heard: timeOf(row.heard), changed: updatedAt.getTime() },
     words: rows.filter(({ threadId }) => threadId === id).map(saidOf),

@@ -67,7 +67,7 @@ class Boards {
 
   /**
    * The board as its row is now, for a page that comes. When there's no room for it, that throws
-   * (`isNoRoom`). To open one can take a while, so `askAgain` comes right before that.
+   * (`isNoRoom`). It can take a while until one opens. Then `askAgain` comes right before that.
    */
   public load(id: string, by: Caller, askAgain: AskAgain): Promise<OpenBoard> {
     return this.open.load(id, by, askAgain);

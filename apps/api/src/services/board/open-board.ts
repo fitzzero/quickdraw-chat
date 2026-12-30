@@ -54,7 +54,10 @@ export interface Times extends Patience {
   readonly latest: number;
   /** A board stays open for so long when nobody is there: whoever comes back can still undo. */
   readonly open: number;
-  /** Whoever a board was opened for has so long to come in, before it can make room for others. */
+  /**
+   * Whoever a board was opened for has so long to come in, before it can make room for others. So has
+   * whoever loads their page again, because that one closes first.
+   */
   readonly comes: number;
   /** An agent is still seen at a board for so long after its last call. */
   readonly visit: number;
@@ -68,6 +71,9 @@ interface Page {
   readonly who: Who;
   readonly canDraw: boolean;
 }
+
+/** A board remembers so many pages at most whose line has broken. */
+const MOST_AWAY = 1_000;
 
 const logger = createServiceLogger("boardService");
 const strokes = qd.stream(boardContract, "strokes");
@@ -214,8 +220,12 @@ export class OpenBoard {
    */
   public async leave(socketId: string, isBroken: boolean): Promise<void> {
     const name = this.pageOf(socketId);
-    for (const [page, since] of this.away) if (this.isLongAgo(since)) this.away.delete(page);
     if (name !== undefined && isBroken) this.away.set(name, Date.now());
+    let tooMany = this.away.size - MOST_AWAY;
+    for (const [page, since] of this.away) {
+      if (this.isLongAgo(since) || tooMany > 0) this.away.delete(page);
+      tooMany -= 1;
+    }
     await this.goes(name);
   }
 
@@ -273,8 +283,12 @@ export class OpenBoard {
   public hand(socketId: string, name: string, hand: Hand): void {
     const page = this.pages.get(name);
     if (page?.socketId !== socketId) return;
-    if (Object.keys(hand).length === 0) void this.goes(name);
-    else this.show(name, page, page.canDraw ? hand : onlyLooks(hand));
+    if (Object.keys(hand).length > 0) {
+      this.show(name, page, page.canDraw ? hand : onlyLooks(hand));
+      return;
+    }
+    this.awaited = Date.now();
+    void this.goes(name);
   }
 
   /** The others see of a hand what this version knows of it, and nothing of what is none. */

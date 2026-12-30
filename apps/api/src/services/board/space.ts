@@ -37,8 +37,9 @@ export class Space {
   private until = 0;
 
   constructor(
-    private readonly open: ReadonlyMap<string, { readonly shares: Shares }>,
-    /** What all open boards may take together, in bytes. */
+    /** The boards that are open, and those that somebody opens right now. */
+    private readonly open: readonly ReadonlyMap<string, { readonly shares: Shares }>[],
+    /** What all of them may take together, in bytes. */
     public readonly memory: number,
   ) {}
 
@@ -57,7 +58,7 @@ export class Space {
     const { all, own } = this.count(by);
     const most = own > OWN * this.memory ? 1 - OWN : 1;
     // With none open, nobody could make room for it
-    if (this.open.size === 0 || all + Math.max(LEAST, bytes) <= most * this.memory) return;
+    if (this.boards === 0 || all + Math.max(LEAST, bytes) <= most * this.memory) return;
     throw new QuickdrawError("CONFLICT", NO_BOARD, NO_ROOM);
   }
 
@@ -74,16 +75,19 @@ export class Space {
    */
   private count(by: string): { readonly all: number; readonly own: number } {
     const now = performance.now();
-    if (now >= this.until || this.open.size !== this.boards) {
-      [this.all, this.boards, this.until] = [0, this.open.size, now + LASTS * this.open.size];
+    const boards = this.open.reduce((sum, { size }) => sum + size, 0);
+    if (now >= this.until || boards !== this.boards) {
+      [this.all, this.boards, this.until] = [0, boards, now + LASTS * boards];
       this.own.clear();
-      for (const { shares } of this.open.values()) {
-        for (const [who, bytes] of shares) {
-          this.all += bytes;
-          this.own.set(who, (this.own.get(who) ?? 0) + bytes);
-        }
-      }
+      for (const some of this.open) for (const { shares } of some.values()) this.add(shares);
     }
     return { all: this.all, own: this.own.get(by) ?? 0 };
+  }
+
+  private add(shares: Shares): void {
+    for (const [who, bytes] of shares) {
+      this.all += bytes;
+      this.own.set(who, (this.own.get(who) ?? 0) + bytes);
+    }
   }
 }

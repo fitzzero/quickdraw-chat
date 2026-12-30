@@ -35,15 +35,10 @@ export function boardAt(id: string): OpenBoard {
 /** The board that a page has entered. A page that hasn't, or not on this server, does so now. */
 export const pageBoard = (id: string): OpenBoard => boards().at(id) ?? notEntered();
 
-/** A stream asks once whether somebody may hear it, when it begins. That counts for so many milliseconds. */
-const SOON = 1_000;
-/** The board, for somebody who hears it and hasn't entered it. When it takes longer to open, they have to do that first. */
+/** The board, for somebody who hears it and hasn't entered it. When it takes a while to open, they have to do that first. */
 export function openFor(id: string, principal: AppPrincipal | null): Promise<OpenBoard> {
-  if (principal === null) return notEntered();
-  const from = Date.now();
-  return boards().load(id, { principal }, () =>
-    Date.now() - from > SOON ? notEntered() : Promise.resolve(),
-  );
+  // A stream asks only once whether somebody may hear it, when it begins
+  return principal === null ? notEntered() : boards().load(id, { principal }, notEntered);
 }
 
 const listSchema = z.array(z.object({ userId: z.string(), level: z.string() }));

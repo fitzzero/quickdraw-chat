@@ -5,6 +5,12 @@ import { Room, type Sent } from "@fitzzero/quickdraw-ui/board";
 import { describe, expect, it } from "vitest";
 import { forgetMost, growthOf, tooMuch } from "./size.js";
 
+/** An empty board that has all the time it needs. On a busy computer, a large stroke can take more than a second. */
+function newRoom(): Room {
+  const room = new Room(undefined, Date.now);
+  room.patience = Infinity;
+  return room;
+}
 const ada = { id: "ada", name: "Ada".padEnd(100, "a") };
 let count = 0;
 function sentTo(room: Room, changes: readonly Change[], more: Partial<Sent> = {}): Sent {
@@ -79,7 +85,7 @@ function factsFrom(next: (most: number) => number, paths: readonly string[]): Fa
 describe("what a stroke adds", () => {
   it.each([1, 2, 3])("is never less than what it really does (%i)", (seed) => {
     const next = numbers(seed);
-    const room = new Room(undefined, Date.now);
+    const room = newRoom();
     let taken = 0;
     for (let k = 0; k < 120; k += 1) {
       const paths = entries(room.tree).map(({ path }) => path);
@@ -115,7 +121,7 @@ describe("what a stroke adds", () => {
   });
 
   it("is a lot when boxes go far into others, and nothing when they come out", () => {
-    const room = new Room(undefined, Date.now);
+    const room = newRoom();
     const deep = Array.from({ length: 60 }, (_, k) => `In ${String(k)}`);
     room.take(sentTo(room, [{ do: "add", box: { name: "Home", inside: [chain(...deep)] } }]), ada);
     room.take(sentTo(room, [{ do: "add", box: { name: "Shop", inside: boxes(500) } }]), ada);
@@ -133,7 +139,7 @@ describe("what a stroke adds", () => {
   });
 
   it("is that of a whole page, when the same stroke has just given a box this name", () => {
-    const room = new Room(undefined, Date.now);
+    const room = newRoom();
     const shop = {
       name: "Shop",
       inside: [{ name: "Small" }, { name: "Large", inside: boxes(900) }],
@@ -156,7 +162,7 @@ describe("what a stroke adds", () => {
   });
 
   it("is no less in memory, and not much more", () => {
-    const room = new Room(undefined, Date.now);
+    const room = newRoom();
     const at = (k: number): string => `Home.Box ${String(k)}`;
     const many = <T>(of: (k: number) => T): T[] => Array.from({ length: 400 }, (_, k) => of(k));
     const remarks = Array.from({ length: 200 }, (_, k) => ({
@@ -179,7 +185,7 @@ describe("what a stroke adds", () => {
   });
 
   it("is nothing when it only takes something away, or puts a page somewhere else", () => {
-    const room = new Room(undefined, Date.now);
+    const room = newRoom();
     const home = {
       name: "Home",
       inside: [{ name: "Save", kind: "button", words: "Save" }],

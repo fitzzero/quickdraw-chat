@@ -9,7 +9,7 @@ import {
   createQuickdrawConnection,
   type QuickdrawConnection,
 } from "@fitzzero/quickdraw-core/client/core";
-import type { Start, Stroke } from "@fitzzero/quickdraw-ui/board";
+import type { Sent, Start, Stroke } from "@fitzzero/quickdraw-ui/board";
 import { Copy } from "@fitzzero/quickdraw-ui/unstable";
 import { BoardWire, type PageHand } from "@project/shared/board-wire";
 
@@ -17,6 +17,8 @@ export class BoardPage {
   public readonly copy: Copy;
   /** What the page told its person: why something isn't there. */
   public readonly said: string[] = [];
+  /** The strokes of which the server has done nothing. They're gone from the page as well. */
+  public readonly refusals: Sent[] = [];
   /** The hands of the others at the board, by page. */
   public readonly hands = new Map<string, PageHand>();
   public canDraw = false;
@@ -146,6 +148,7 @@ export class BoardPage {
     try {
       const answer = await this.wire.send(sent);
       this.said.push(...answer.wrong);
+      if (answer.n === undefined) this.refusals.push(sent);
       this.copy.ack(sent.id, answer);
     } catch {
       // Nobody knows whether it has arrived. The board comes once more, and then it goes again

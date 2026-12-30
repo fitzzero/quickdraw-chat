@@ -1,6 +1,17 @@
 {
   "version": 1,
   "budgets": {
+    "a page that comes to a board which isn't open": {
+      "statements": 6,
+      "bytes": 186,
+      "calls": [
+        {
+          "call": "boardService.enter",
+          "statements": 5,
+          "bytes": 89
+        }
+      ]
+    },
     "a page that hears that there's no room": {
       "statements": 2,
       "bytes": 210,

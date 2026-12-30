@@ -7,6 +7,7 @@ import { Room, type Start } from "@fitzzero/quickdraw-ui/board";
 import { testDb } from "@project/db/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { boards } from "../../services/board/rooms.js";
+import { Talk } from "../../services/board/talk.js";
 import { LEAST, weightOfRow } from "../../services/board/weight.js";
 import { agent, type ApiConnection, user } from "../utils/app.js";
 import { addThreads } from "../utils/board-threads.js";
@@ -36,6 +37,8 @@ const ADA = { id: "ada", name: "Ada" };
 /** A board with so many pages of 1,500 boxes each. */
 function large(pages: number): Room {
   const room = new Room(undefined, Date.now);
+  // On a busy computer, one can take more than a second
+  room.patience = Infinity;
   for (let k = 0; k < pages; k += 1) {
     const changes = [pageOf(`Page ${String(k)}`, 1_500)];
     room.take({ id: String(k), page: "ada", at: k, changes }, ADA);
@@ -124,13 +127,67 @@ describe("when all of the memory for open boards is in use", () => {
     const ids = await Promise.all(wants.map((one) => boardOf(one)));
     const order: string[] = [];
     await Promise.all(
-      ids.map((id, k) => {
+      ids.map(async (id, k) => {
         const who = wants[k] ?? "";
-        const opens = (): Promise<void> => Promise.resolve(void order.push(who));
-        return boards().load(id, { principal: user(who) }, opens);
+        await boards().load(id, { principal: user(who) }, () => Promise.resolve());
+        order.push(who);
       }),
     );
-    expect(order).toEqual([eve, ben, eve, eve]);
+    // His one opens beside her first one, and her others one after the other
+    expect(new Set(order.slice(0, 2))).toEqual(new Set([eve, ben]));
+  });
+
+  it("nobody waits for somebody else's board that takes long to open, and it counts already", async () => {
+    await server.start(2);
+    const [ada = "", ben = "", cleo = ""] = await people("Ada", "Ben", "Cleo");
+    let goesOn = (): void => undefined;
+    const takesLong = new Promise<void>((resolve) => {
+      goesOn = resolve;
+    });
+    const load = vi.spyOn(Talk.prototype, "load").mockReturnValueOnce(takesLong);
+    const adas = await server.open(await boardOf(ada), ada);
+    await vi.waitFor(() => {
+      expect(load).toHaveBeenCalledOnce();
+    });
+    await server.own(ben);
+    const cleos = await server.open(await boardOf(cleo), cleo);
+    await waits(cleos);
+    expect(adas.page.isDone).toBe(false);
+    goesOn();
+    await isThere(adas);
+    expect(cleos.page.isWaiting).toBe(true);
+  });
+
+  it("whoever opens the same board as somebody else gets the same one, or hears only their own no", async () => {
+    await server.start(3);
+    const [eve = "", ada = "", ben = ""] = await people("Eve", "Ada", "Ben");
+    for (let k = 0; k < 2; k += 1) await server.own(eve);
+    const id = await boardOf(ada, { [ben]: "Read", [eve]: "Read" });
+    const load = (userId: string) =>
+      boards().load(id, { principal: user(userId) }, () => Promise.resolve());
+    const [eves, adas, bens] = await Promise.allSettled([load(eve), load(ada), load(ben)]);
+    expect([eves, adas, bens].map(({ status }) => status)).toEqual([
+      ...["rejected", "fulfilled", "fulfilled"],
+    ]);
+    expect(adas).toEqual(bens);
+    // and now it's open for her as well
+    expect(await load(eve)).toBe(boards().at(id));
+  });
+
+  it("whoever loads their page again finds their board, also when somebody else waits", async () => {
+    await server.start(1, { comes: 600 });
+    const [ada = "", ben = ""] = await people("Ada", "Ben");
+    const { id, page } = await server.own(ada);
+    const board = boards().at(id);
+    const bens = await server.open(await boardOf(ben), ben);
+    await waits(bens);
+    await pause(600);
+    page.close();
+    await pause(200);
+    const again = await server.comes(id, ada);
+    expect([boards().at(id) === board, bens.page.isWaiting]).toEqual([true, true]);
+    again.page.close();
+    await isThere(bens);
   });
 
   it.each<[what: string, fill: (id: string, by: string) => Promise<void>, atMost: number]>([
@@ -148,6 +205,17 @@ describe("when all of the memory for open boards is in use", () => {
     expect(weightOf(id)).toBeGreaterThan(1.5);
     expect(before / weightOf(id)).toBeGreaterThan(0.95);
     expect(before / weightOf(id)).toBeLessThan(atMost);
+  });
+
+  it("a board opens with six small questions to the database", async () => {
+    const app = await server.start(1);
+    const [ada = ""] = await people("Ada");
+    const id = await boardOf(ada);
+    const { call } = await app.connect(user(ada));
+    await call.boardService.list({});
+    await expectBudget(() => call.boardService.enter({ id, page: "p" }), {
+      name: "a page that comes to a board which isn't open",
+    });
   });
 
   it("a board always opens where there's none, however large it is", async () => {
