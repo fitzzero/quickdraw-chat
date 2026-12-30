@@ -91,11 +91,28 @@ export class Copy {
 
   /** Somebody saves this file of the app. */
   public save(file: string, from: string, to: string): void {
+    const { at, text } = this.keep(file);
+    if (!text.includes(from)) throw new Error(`${file} doesn't say ${from}`);
+    writeFileSync(at, text.replace(from, to));
+  }
+  /** Most editors empty a file, and then they write it. On a busy computer, that's a moment later. */
+  public saveSlowly(file: string, from: string, to: string): void {
+    const { at, text } = this.keep(file);
+    writeFileSync(at, "");
+    // A tenth of a second in which nothing else has its turn here, or it could take much longer
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    writeFileSync(at, text.replace(from, to));
+  }
+  /** Somebody really empties it. */
+  public empty(file: string): void {
+    writeFileSync(this.keep(file).at, "");
+  }
+  /** Where it is, and what it says now. */
+  private keep(file: string): { readonly at: string; readonly text: string } {
     const at = path.join(this.home, OWN, file);
     const text = readFileSync(at, "utf8");
-    if (!text.includes(from)) throw new Error(`${file} doesn't say ${from}`);
     if (!this.was.has(at)) this.was.set(at, text);
-    writeFileSync(at, text.replace(from, to));
+    return { at, text };
   }
   /** And takes all of that back. */
   public takeBack(): void {

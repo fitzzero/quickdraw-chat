@@ -1,4 +1,4 @@
-# Minor and patch versions of every package but quickdraw's and the ones ignored
+# Minor and patch versions of every package but quickdraw-core's and the ones ignored
 # below, once a month, together in one pull request. Its CI can still ask for a
 # change to the code: a deprecation in a minor version fails the lint.
 # docs/upgrades.md says how the rest comes in. GitHub reads this file on the
@@ -22,7 +22,16 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
       # quickdraw-upgrade.yml brings these, and runs the codemod
-      - dependency-name: "@fitzzero/*"
+      - dependency-name: "@fitzzero/quickdraw-core"
+      - dependency-name: "@fitzzero/quickdraw-lint"
+      - dependency-name: "@fitzzero/quickdraw-skills"
+      # ── quickdraw-experimental:start ──
+      # Its patches come with all the others. Before 1.0, a minor version can ask
+      # for a change to the app, so a person takes it, with its changelog:
+      # `bun run --cwd apps/web-experimental ui:update`
+      - dependency-name: "@fitzzero/quickdraw-ui"
+        update-types: ["version-update:semver-minor"]
+      # ── quickdraw-experimental:end ──
       # The chassis's own tools: a new version finds or formats something new,
       # or brings a skill whose link has to be committed. The template takes
       # them by hand, and a fork takes them from the template

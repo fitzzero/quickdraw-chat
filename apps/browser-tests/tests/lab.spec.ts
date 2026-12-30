@@ -1,4 +1,4 @@
-// The library of the quickdraw-ui app: every part and every page of it, in all its looks.
+// The library of the quickdraw-ui app: every part and every page of it, in all its states.
 
 import type { Locator, Page } from "playwright/test";
 import { EACH_LOOK, LOOKS } from "../../web-experimental/src/looks/names.js";
@@ -8,8 +8,8 @@ test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app h
 
 const titleOf = (page: Page, name: string): Locator =>
   page.getByRole("heading", { name, exact: true, level: 1 });
-/** One look of what somebody has gone to, among all the others. A press opens it alone. */
-const lookOf = (page: Page, says: string): Locator =>
+/** One state of what somebody has gone to, among all the others. A press opens it alone. */
+const stateOf = (page: Page, says: string): Locator =>
   page.getByRole("figure", { name: says, exact: true }).getByRole("link", { name: says });
 /** On a phone, some of it is behind a button. */
 async function reach(page: Page, inside: Locator, button: string): Promise<void> {
@@ -19,20 +19,20 @@ async function reach(page: Page, inside: Locator, button: string): Promise<void>
   await expect(inside).toBeVisible();
 }
 
-test("the lab has all looks of each part and page, and one of them alone works", async ({
+test("the lab has all states of each part and page, and one of them alone works", async ({
   open,
 }) => {
   const page = await open(null, "/lab");
   await expect(titleOf(page, "Sidebar")).toBeVisible();
-  const looks = page.getByRole("figure");
+  const states = page.getByRole("figure");
   const signIn = page.getByRole("link", { name: "Sign In", exact: true });
-  await expect(lookOf(page, "signed out")).toBeVisible();
-  const count = await looks.count();
-  await lookOf(page, "signed out").click();
-  await expect(looks).toHaveCount(0);
+  await expect(stateOf(page, "signed out")).toBeVisible();
+  const count = await states.count();
+  await stateOf(page, "signed out").click();
+  await expect(states).toHaveCount(0);
   await expect(signIn).toBeVisible();
-  await page.getByRole("link", { name: `All ${String(count)} looks` }).click();
-  await expect(looks).toHaveCount(count);
+  await page.getByRole("link", { name: `All ${String(count)} states` }).click();
+  await expect(states).toHaveCount(count);
 
   const field = page.getByRole("textbox", { name: "Find a part or a page" });
   await reach(page, field, "All parts and pages");
@@ -45,12 +45,12 @@ test("the lab has all looks of each part and page, and one of them alone works",
   for (const { name } of EACH_LOOK.slice(1).map((look) => LOOKS[look])) {
     await skins.getByRole("link", { name, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`skin=${name}`, "u"));
-    await expect(looks).not.toHaveCount(0);
+    await expect(states).not.toHaveCount(0);
   }
   // On a phone, the switches stay open for the next one
   await page.keyboard.press("Escape");
-  await lookOf(page, "Name the chat").click();
-  await expect(looks).toHaveCount(0);
+  await stateOf(page, "Name the chat").click();
+  await expect(states).toHaveCount(0);
   const title = page.getByRole("textbox", { name: "Chat Title" });
   await title.fill("Weekend trip");
   await expect(title).toHaveValue("Weekend trip");

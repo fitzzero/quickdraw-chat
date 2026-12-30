@@ -32,27 +32,41 @@ export interface Shown {
 }
 
 /**
- * Whoever is quicker than this script can have pressed a button by now, or Enter in a field. The HTML
- * remembers the last button and that field (scripts/written.ts), and the page hears of both now. What
- * somebody has typed, quickdraw-ui tells it.
+ * The element with this mark, whenever somebody asks. For letters of another size, quickdraw-ui writes the page anew
+ * meanwhile. Then it's the one that the same box of the drawing has by now.
  */
-function catchUp(page: HTMLElement): void {
-  const pressed = page.querySelector<HTMLElement>("[data-early]");
-  pressed?.removeAttribute("data-early");
-  pressed?.click();
-  const field = page.querySelector("[data-entered]");
-  field?.removeAttribute("data-entered");
-  // Those words come right after this, and Enter belongs behind them
-  queueMicrotask(() => {
-    field?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-  });
+function markedIn(page: HTMLElement, mark: string): () => HTMLElement | undefined {
+  const marked = page.querySelector<HTMLElement>(`[${mark}]`);
+  // Some fields stand one step further in than their box
+  const box = marked?.closest("[class^=b]");
+  if (!marked || !box) return () => undefined;
+  marked.removeAttribute(mark);
+  const [tag, name] = [marked.tagName, box.className];
+  const all = (): HTMLElement[] => [
+    ...page.querySelectorAll<HTMLElement>(`${tag}.${name}, .${name} > ${tag}`),
+  ];
+  const at = all().indexOf(marked);
+  return () => all()[at];
+}
+/**
+ * Whoever is quicker than this script can have pressed a button by now, or Enter in a field. The HTML remembers the
+ * last button and that field (scripts/written.ts). What comes back tells the page of both.
+ */
+function early(page: HTMLElement): () => void {
+  const [pressed, entered] = [markedIn(page, "data-early"), markedIn(page, "data-entered")];
+  return () => {
+    pressed()?.click();
+    entered()?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  };
 }
 
-/** The style sheets of the first picture only know what one sees there (written.ts). */
+/** The style sheets of the first picture. They only know what one sees there (written.ts). */
+const firstSheets = (): readonly HTMLElement[] =>
+  [...document.querySelectorAll<HTMLElement>("[data-first]")].filter(
+    (sheet) => sheet !== document.documentElement,
+  );
 function removeFirst(): void {
-  for (const sheet of document.querySelectorAll("[data-first]")) {
-    if (sheet !== document.documentElement) sheet.remove();
-  }
+  for (const sheet of firstSheets()) sheet.remove();
 }
 
 export class Stage {
@@ -82,12 +96,20 @@ export class Stage {
     }
     const written = this.takeWritten(shown.path);
     if (written) {
-      this.playing = play(written, this.beginning(screen), { skin, checks, at });
-      // By now, the page has style sheets with all that it can ever show
-      removeFirst();
-      // Then the next picture shows whatever has come since
-      this.frame.set({});
-      catchUp(written);
+      // By that, quickdraw-ui knows that these belong to the page, which was written for letters of the usual size
+      for (const sheet of firstSheets()) sheet.dataset["qd"] = "";
+      const catchUp = early(written);
+      const playing = play(written, this.beginning(screen), { skin, checks, at });
+      this.playing = playing;
+      // It tells the page what somebody has typed right after this, and all else comes behind that
+      queueMicrotask(() => {
+        // The next picture shows whatever has come since
+        this.frame.set({});
+        catchUp();
+        // Then it writes others, with all that the page can ever show, and in letters as large as somebody has set them
+        playing.wear(skin);
+        removeFirst();
+      });
     } else {
       removeFirst();
       this.root.replaceChildren();

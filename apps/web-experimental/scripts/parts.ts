@@ -17,13 +17,14 @@ export const api = setting("NEXT_PUBLIC_API_URL") ?? "http://localhost:4000";
 export const root = resolve("../..");
 export const ui = "node_modules/@fitzzero/quickdraw-ui";
 
-/** Which quickdraw-ui is really there: a folder that is linked (dev.ts), or the pinned commit. */
+/** Which quickdraw-ui is really there: a folder that is linked (dev.ts), or the one that package.json names. */
 export function whichUi(): { readonly linked: boolean; readonly name: string } {
   const path = realpathSync(ui);
   if (relative(root, path).startsWith("..")) return { linked: true, name: `from disk, ${path}` };
-  // bun names the package's folder after its address
-  const commit = /archive\+(\w{7})/.exec(path)?.[1] ?? "from package.json";
-  return { linked: false, name: `the pinned commit ${commit}` };
+  // bun names the package's folder after its version, or after the address of a commit (update-ui.ts)
+  const [, commit, version = "as in package.json"] =
+    /quickdraw-ui@(?:.+archive\+(\w{7})|(\d[^+/]*))/u.exec(path) ?? [];
+  return { linked: false, name: commit === undefined ? version : `commit ${commit}` };
 }
 
 /**

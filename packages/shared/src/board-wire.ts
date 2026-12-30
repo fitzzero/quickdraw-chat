@@ -104,8 +104,6 @@ export class BoardWire implements Wire {
   private now: Line = { isUp: false, canDraw: false };
   /** The stroke that the server hasn't answered. */
   private unsent: string | undefined;
-  /** A newer server had the board when the server said something about all of it last. */
-  private wasNewer = false;
   /** Why this page can't come back to the board. */
   private refusal: QuickdrawError | undefined;
   /** Whose hands the page shows. */
@@ -300,10 +298,6 @@ export class BoardWire implements Wire {
           this.turn({ isUp: true });
         }
         tell(this.items, item);
-        // quickdraw-ui, to go with a later version: after `isNewer`, a page says that one can draw
-        // again. But it only brings its tools back once it hears of the line after that
-        if (this.wasNewer && "text" in item) tell(this.lines, this.now);
-        if (!("changes" in item)) this.wasNewer = "isNewer" in item;
       }
     });
     const at = { contract: boardContract, scope: this.options.id, stream: "strokes" } as const;

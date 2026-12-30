@@ -31,6 +31,18 @@ function seenIn(body: string): ReadonlySet<string> {
   }
   return seen;
 }
+/** All rules of a page, out of its `<style>` elements. */
+const rulesOf = (head: string): string[] =>
+  [...head.matchAll(/<style[^>]*>([^]*?)<\/style>/gu)].flatMap(([, sheet = ""]) => rulesIn(sheet));
+/** Whether this is only about boxes that one sees. */
+const isFor = (seen: ReadonlySet<string>, rule: string): boolean =>
+  [...rule.matchAll(/\.(b\d+)/gu)].every(([, box = ""]) => seen.has(box));
+/**
+ * What follows from letters of another size than the usual one. quickdraw-ui says that once more for the whole page, in
+ * blocks of its own that count in letters.
+ */
+const isAboutLetters = (rule: string): boolean => /^@supports[^]+\dem\b/u.test(rule);
+
 /**
  * What a first picture needs of a page's style sheets: the rules of the boxes that one sees there. The page's
  * script writes all of them itself. Until then, nobody has a menu or a dialog, and nothing answers to a hand.
@@ -38,10 +50,30 @@ function seenIn(body: string): ReadonlySet<string> {
 export function rulesFor(body: string, head: string): Rules {
   const seen = seenIn(body);
   const isNeeded = (rule: string): boolean =>
-    !/:hover|:active|canvas:not/u.test(rule) &&
-    [...rule.matchAll(/\.(b\d+)/gu)].every(([, box = ""]) => seen.has(box));
-  const sheets = [...head.matchAll(/<style[^>]*>([^]*?)<\/style>/gu)];
-  return sheets.flatMap(([, sheet = ""]) => rulesIn(sheet).filter(isNeeded));
+    !/:hover|:active|canvas:not/u.test(rule) && !isAboutLetters(rule) && isFor(seen, rule);
+  return rulesOf(head).filter(isNeeded);
+}
+/**
+ * What it needs besides for whoever has set other letters in their browser. By `#page` these rules count more than all
+ * others, wherever those stand.
+ */
+export function lettersFor(body: string, head: string): string {
+  const seen = seenIn(body);
+  /** One rule can be for many boxes. */
+  const only = (rule: string): string => {
+    const from = rule.indexOf("{");
+    const boxes = rule.slice(0, from).split(/,(?![^(]*\))/u);
+    const those = boxes.filter((box) => isFor(seen, box)).join(",");
+    return those === "" ? "" : those + rule.slice(from);
+  };
+  const blocks = rulesOf(head).filter(isAboutLetters);
+  if (blocks.length === 0) throw new Error("quickdraw-ui says nothing about larger letters");
+  return blocks
+    .map((block) => {
+      const from = block.indexOf("{") + 1;
+      return `${block.slice(0, from)}#page{${rulesIn(block.slice(from, -1)).map(only).join("")}}}`;
+    })
+    .join("\n");
 }
 /** The rules that all of these have, and what each of them has besides. */
 export function apart(all: readonly Rules[]): {

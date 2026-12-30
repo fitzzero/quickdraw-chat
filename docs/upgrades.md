@@ -63,13 +63,15 @@ day, and you trust whoever can push to that branch.
   version finds or formats something new, or brings a skill whose link has to be
   committed. Take them from the template: [template-chassis.md](template-chassis.md).
   <!-- ── quickdraw-experimental:start ── -->
-- **quickdraw-ui,** which draws the web app that everybody gets, and knows what a
-  board is. Three packages name it, all with the same commit.
-  `bun run --cwd apps/web-experimental ui:update` takes the newest in each, or the commit or the tag
-  that you name behind it, and runs the tests that are about it. Its
+- **A minor version of quickdraw-ui,** which draws the web app that everybody gets, and knows what a
+  board is. Before its 1.0, such a version can ask for a change to the app, so a person takes it.
+  `bun run --cwd apps/web-experimental ui:update` puts the newest one into all three packages that name
+  it, or the version that stands behind it, and runs the tests that are about it. Its
   [changelog](https://github.com/fitzzero/quickdraw-ui/blob/main/CHANGELOG.md) says what to change.
   Does your server have boards already? Then read
-  ["A deploy while people draw"](../DEPLOYMENT.md#a-deploy-while-people-draw) first.
+  ["A deploy while people draw"](../DEPLOYMENT.md#a-deploy-while-people-draw) first. Its patches come
+  with Dependabot's pull request. That one is red when the app uses something of its `/unstable` that has
+  changed, because that can happen in any version. Then a person finishes it, too.
   <!-- ── quickdraw-experimental:end ── -->
 - **Versions that quickdraw or OpenTelemetry's 2.x line don't accept.**
   `dependabot.yml` names each one.

@@ -1,5 +1,5 @@
-// The app's own component library: every part and every page in all its looks, side by side. All of it
-// comes from the drawings, so whoever draws one more state sees one more look here, and writes no story.
+// The app's own component library: every part and every page in all its states, side by side. All of it
+// comes from the drawings, so whoever draws one more state sees it here, and writes no story.
 import type { Drawing } from "@fitzzero/quickdraw-ui/draw";
 import { type LabSkin, openLab } from "@fitzzero/quickdraw-ui/web/lab";
 import { HOME } from "../app";

@@ -202,6 +202,10 @@ quickdraw-ui draws and everybody gets, and `apps/web`, the standard one, one pre
 away. `--standard-only` removes the first one and its boards the same way. Later,
 `node scripts/strip-experimental.mjs` still does.
 
+With both, `bun run --cwd apps/web-experimental ui:update` takes a newer
+quickdraw-ui, and runs the tests that are about it. Its patches come by themselves,
+once a month ([docs/upgrades.md](docs/upgrades.md)).
+
 <!-- ── quickdraw-experimental:end ── -->
 
 ### Set up without Conveyor compute
@@ -391,7 +395,7 @@ bun run build-storybook  # Static build (also a CI gate)
 
 # ── quickdraw-experimental:start ──
 # The app that quickdraw-ui draws has its own catalog, at /lab: every part and page in
-# all its looks, made of its drawings. A new state in a drawing is one more look there
+# all its states, made of its drawings. A new state in a drawing is there by itself
 # ── quickdraw-experimental:end ──
 
 # Linting and formatting

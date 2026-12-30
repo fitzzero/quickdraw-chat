@@ -159,10 +159,11 @@ for (const { path, script, file, status } of SERVED) {
     const weight = gzipSync(html).length / 1024;
     if (weight > 20)
       throw new Error(`${address} weighs ${weight.toFixed(1)} KB, and 20 is the most`);
-    // For whoever has chosen a look. The bones have one for each ink
+    // For whoever has chosen a look, and for letters of another size. The bones have one for each ink
     for (const look of EACH_LOOK) {
-      const name = look === "bones" ? "bone" : look;
-      await load(`${web}${FILES}/first/${file}.${name}.0.css?v=${version}`, "css");
+      for (const name of [look === "bones" ? "bone" : look, `letters-${look}`]) {
+        await load(`${web}${FILES}/first/${file}.${name}.0.css?v=${version}`, "css");
+      }
     }
     isNotKept(address, answer);
     const chosen = await isStandard(address, { cookie: `${CHOICE.name}=${CHOICE.value}` });

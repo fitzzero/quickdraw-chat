@@ -8,7 +8,7 @@ import type { Light } from "../looks/light";
 import { OURS } from "./addresses";
 import { firstOf } from "./first";
 import { Frame, LATEST } from "./frame";
-import { type Both, type Rules, apart, inBoth, rulesFor } from "./rules";
+import { type Both, type Rules, apart, inBoth, lettersFor, rulesFor } from "./rules";
 import { WINDOWS, mediaOf } from "./windows";
 
 export interface Written {
@@ -32,7 +32,10 @@ export interface Written {
   readonly wider: string;
   /** The windows that have the same sheets, as media queries. */
   readonly windows: readonly string[];
-  /** What each choice (choices.ts) has in the place of the usual look, by its name and for each of the `windows`. */
+  /**
+   * What each choice (choices.ts) has in the place of the usual look, by its name and for each of the `windows`. And by
+   * `letters-` and the name of a look what comes on top of that for whoever has set other letters in their browser.
+   */
   readonly others: Readonly<Record<string, readonly string[]>>;
 }
 
@@ -40,12 +43,15 @@ export interface Written {
 interface Picture {
   readonly body: string;
   readonly rules: Rules;
+  readonly letters: string;
 }
 /** The same page in all looks, for one window. */
 interface Shown {
   readonly body: string;
   /** Without a name, it's the usual look. */
   readonly looks: ReadonlyMap<string | undefined, Both<Rules>>;
+  /** They're the same by day as at night, and in each ink. */
+  readonly letters: ReadonlyMap<string, string>;
 }
 /** What several choices wear in the same light is drawn only once, because that takes a while. */
 function once(draw: (look: Chosen, light: Light) => Picture): typeof draw {
@@ -58,10 +64,11 @@ function once(draw: (look: Chosen, light: Light) => Picture): typeof draw {
   };
 }
 function shownWith(address: string, draw: (look: Chosen, light: Light) => Picture): Shown {
-  const known = new Map<string, string>();
+  const [known, letters] = [new Map<string, string>(), new Map<string, string>()];
   const rulesOf = (choice: Chosen, light: Light): Rules => {
-    const { body, rules } = draw(choice, light);
+    const { body, rules, letters: its } = draw(choice, light);
     known.set(unnamed(body, choice.look), body);
+    letters.set(`letters-${choice.look}`, its);
     return [...lettersIn(choice), ...rules];
   };
   const looks = new Map<string | undefined, Both<Rules>>([
@@ -73,7 +80,7 @@ function shownWith(address: string, draw: (look: Chosen, light: Light) => Pictur
     looks.set(name, [rulesOf(choice, light ?? "day"), rulesOf(choice, light ?? "night")]);
   }
   if (known.size > 1) throw new Error(`${address} doesn't say the same in all looks`);
-  return { body, looks };
+  return { body, looks, letters };
 }
 async function shownIn(address: string, window: (typeof WINDOWS)[number]): Promise<Shown> {
   const { isPhone, across } = window;
@@ -87,7 +94,7 @@ async function shownIn(address: string, window: (typeof WINDOWS)[number]): Promi
       // The most chats that can stand there. A script takes away those that aren't awaited
       const known = { path: address, isPhone, across, look, awaited: LATEST, chat };
       const { body, head } = write(firstOf(screen, known), wears(own.look, light));
-      return { body, rules: rulesFor(body, head) };
+      return { body, rules: rulesFor(body, head), letters: lettersFor(body, head) };
     });
     shown = shownWith(address, draw);
   });
@@ -138,13 +145,13 @@ export async function written(address: string): Promise<Written> {
   // Most rules are about how large something is, and that's the same in all looks
   const { same: everywhere } = apart(all.flatMap(({ looks }) => [...looks.values()].flat()));
   const isOwn = (rule: string): boolean => !everywhere.includes(rule);
-  const windows = all.map(({ looks }) => {
+  const windows = all.map(({ looks, letters }) => {
     const { same, others } = apart([...looks.values()].flat().map((rules) => rules.filter(isOwn)));
     const own = [...looks.keys()].map((name, k) => {
       const [day = [], night = []] = others.slice(2 * k, 2 * k + 2);
       return [name, inBoth([day, night])] as const;
     });
-    return { sizes: same.join("\n"), own: new Map(own) };
+    return { sizes: same.join("\n"), own: new Map([...own, ...letters]) };
   });
   const runs = runsOf(windows.map(({ sizes, own }) => [sizes, ...own.values()].join("\n")));
   const heads = runs.map(({ first, media }) => {
@@ -161,6 +168,7 @@ export async function written(address: string): Promise<Written> {
     shows: `@media ${media}{[data-for="${String(k)}"]{display:block}}`,
   }));
   const shows = pages.map((page) => page.shows).join("");
+  const names = [...(windows[0]?.own.keys() ?? [])].filter((name) => name !== undefined);
   return {
     ...{ file, title, windows: runs.map(({ media }) => media) },
     screens: isPrivate ? [file, "nowhere"] : [file],
@@ -176,10 +184,7 @@ export async function written(address: string): Promise<Written> {
       .map(({ media, html }) => `<noscript data-in="${media}">${html}</noscript>`)
       .join(""),
     others: Object.fromEntries(
-      EACH_CHOICE.map(({ name }) => [
-        name,
-        runs.map(({ first }) => windows[first]?.own.get(name) ?? ""),
-      ]),
+      names.map((name) => [name, runs.map(({ first }) => windows[first]?.own.get(name) ?? "")]),
     ),
   };
 }
