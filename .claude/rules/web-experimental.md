@@ -198,8 +198,9 @@ preview have it at the same address, and hear of changes, too.
 - **What quickdraw-ui can't do yet** is marked with `quickdraw-ui, to go with a later version`,
   beside the smallest thing that does it here. A new pin takes both away. Right now: cards are cut
   into rows (`rows.ts`), as many as have room (`across`). A long title in the bar goes on in the next
-  line. And after a newer server's board, a page hears of its line once more (`wasNewer` in
-  `board-wire.ts`), or its tools would only come back with the next press.
+  line. After a newer server's board, a page hears of its line once more (`wasNewer` in
+  `board-wire.ts`), or its tools would only come back with the next press. And a stroke that has waited for
+  long is made anew (`OLD` there).
   <!-- ── quickdraw-game:start ── -->
 - **A query that somebody watches** is `watchQuery` (`watched.ts`): it asks again when its
   models have changed, and after a lost connection.
@@ -452,7 +453,8 @@ server is `boardService`.
     reads it (`weightOfRow`), each person opens one after the other, and nothing is sent to anybody else.
 - **That there's no room is no error for a page** (`isNoRoom`). It stays at the board, keeps the stroke and
   sends it again after 5 seconds, then after 10, 20 and 30. Meanwhile it hears the others and says why it
-  waits (`onWaits`). A page whose board isn't open yet asks for that in the same way.
+  waits (`onWaits`). A server only knows the last 400 strokes, so when the others have drawn hundreds by then,
+  the page makes its own anew (`OLD`). A page whose board isn't open yet asks for that in the same way.
 - **A page that closes says so,** with a hand that has nothing in it (`BoardWire.close`, at `pagehide`).
   Without that, the server waits ten minutes for it to come back. It waits ten seconds all the same, because
   whoever loads a page again closes it first.

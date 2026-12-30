@@ -7,6 +7,7 @@
 
 import { setTimeout as pause } from "node:timers/promises";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
+import { NO_ROOM } from "@project/shared";
 import type { AppPrincipal } from "../../quickdraw.js";
 
 /** Somebody who calls, and what ends their call. */
@@ -73,6 +74,7 @@ export class Turns {
       throw new QuickdrawError(
         "CONFLICT",
         "Too much of yours waits already. Send it again in a moment",
+        NO_ROOM,
       );
     }
     waiting.set(who, before + letters);

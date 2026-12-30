@@ -311,6 +311,7 @@ export class OpenBoard {
 
   /** What is wrong with a stroke that takes another one back, if this board doesn't know that one. */
   public wrongBack(sent: Sent): string | undefined {
+    this.hasToBeOurs();
     return this.drawing.wrongBack(sent);
   }
 

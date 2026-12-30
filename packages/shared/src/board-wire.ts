@@ -72,6 +72,15 @@ const [FIRST, LONGEST] = [100, 5_000];
 /** And how long when the server has no room. Somebody has to close a board first. */
 const FOR_ROOM = [5_000, 10_000, 20_000, 30_000] as const;
 
+/**
+ * quickdraw-ui, to go with a later version: a server knows the last 400 strokes of a board, and refuses one that
+ * somebody has made before those. But a page that waits sends the same stroke each time, however old it gets. So
+ * when the server has done nothing of one this old, the page hears that a name was taken. Then it makes the stroke
+ * anew, on the board as it's now.
+ */
+const OLD = 300;
+const ANEW: Answer = { isTaken: true, wrong: [] };
+
 /** Those who want to hear something. */
 type Ears<Item> = Set<(item: Item) => void>;
 function listen<Item>(ears: Ears<Item>, heard: (item: Item) => void): () => void {
@@ -110,6 +119,8 @@ export class BoardWire implements Wire {
   private now: Line = { isUp: false, canDraw: false };
   /** The stroke that the server hasn't answered. */
   private unsent: string | undefined;
+  /** The number of the newest stroke that has come. */
+  private newest = 0;
   /** A newer server had the board when the server said something about all of it last. */
   private wasNewer = false;
   /** Why this page can't come back to the board. */
@@ -214,7 +225,9 @@ export class BoardWire implements Wire {
     this.wake();
     for (;;) {
       try {
-        return ends(await this.call<Answer>("stroke", { id: this.options.id, sent }));
+        const answer = await this.call<Answer>("stroke", { id: this.options.id, sent });
+        const isTooOld = answer.n === undefined && this.newest - sent.at > OLD;
+        return ends(isTooOld ? ANEW : answer);
       } catch (error) {
         if (isFinal(error)) return ends({ wrong: [error.message] });
         if (!isNoRoom(error)) {
@@ -350,6 +363,7 @@ export class BoardWire implements Wire {
   private hearStrokes(): void {
     const strokes = onNew<BoardItem>((items) => {
       for (const item of items) {
+        if ("n" in item) this.newest = item.n;
         // Whoever hears the whole board may send something at once. And a page at which there's
         // none has a line all the same: it says why
         if (!("changes" in item)) {

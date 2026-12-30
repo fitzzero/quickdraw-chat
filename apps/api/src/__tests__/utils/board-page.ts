@@ -148,7 +148,8 @@ export class BoardPage {
     try {
       const answer = await this.wire.send(sent);
       this.said.push(...answer.wrong);
-      if (answer.n === undefined) this.refusals.push(sent);
+      // When a name was taken, it goes again with another one
+      if (answer.n === undefined && answer.isTaken !== true) this.refusals.push(sent);
       this.copy.ack(sent.id, answer);
     } catch {
       // Nobody knows whether it has arrived. The board comes once more, and then it goes again

@@ -3,6 +3,7 @@
 
 import type { Change } from "@fitzzero/quickdraw-ui/bones";
 import type { Sent } from "@fitzzero/quickdraw-ui/board";
+import { isNoRoom } from "@project/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { user } from "../utils/app.js";
 import { takeATurn } from "../utils/board-turn.js";
@@ -139,7 +140,9 @@ describe("strokes that wait for their turn", () => {
       const facts = { kind: "text", words: k.toString(36).repeat(10_000) } as const;
       const changes = names.map((name): Change => ({ do: "set", box: `Home.${name}`, facts }));
       const sent: Sent = { id: String(k), page: "p", at: 1, changes };
-      const answer = await call.boardService.stroke({ id, sent }).catch(String);
+      const answer = await call.boardService
+        .stroke({ id, sent })
+        .catch((error: unknown) => (isNoRoom(error) ? String(error) : "Something else"));
       if (typeof answer === "string") return answer;
       return answer.n === undefined ? answer.wrong.join(" ") : "drawn";
     };

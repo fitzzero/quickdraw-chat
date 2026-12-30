@@ -93,9 +93,9 @@ export const boardService = qd.defineService(boardContract, {
       handler: async ({ input: { id, sent }, ctx }) => {
         refuse(wrongSent(sent));
         // open, since the page has entered it
-        refuse(pageBoard(id).wrongBack(sent));
         const look = (): Promise<void> => pageBoard(id).lookAfterRest();
         await look();
+        refuse(pageBoard(id).wrongBack(sent));
         const draw = () => pageBoard(id).draw(ctx.socketId, sent);
         return boards().inTurn(ctx, draw, look, JSON.stringify(sent).length);
       },

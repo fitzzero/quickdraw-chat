@@ -2,6 +2,7 @@
 // What they draw then stays on their page and arrives later, and all others draw on. How boards open and close is in
 // `board-space.int.test.ts`.
 
+import type { Change } from "@fitzzero/quickdraw-ui/bones";
 import { testPrisma } from "@project/db/testing";
 import { isNoRoom } from "@project/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -33,16 +34,19 @@ afterEach(() => server.end());
 
 /**
  * Two others have a small board each, and Ada draws on hers until there's only a quarter left. Or Ben does, who
- * may draw there.
+ * may draw there. On a larger server, there are more others.
  */
-async function full(isBen = false) {
-  const app = await server.start(4);
-  const [ada = "", ben = "", cleo = "", dan = ""] = await people("Ada", "Ben", "Cleo", "Dan");
+async function full({ small = 4, many = 2, isBen = false } = {}) {
+  const app = await server.start(small);
+  const [ada = "", ben = "", ...cleos] = await people(
+    ...["Ada", "Ben"],
+    ...Array.from({ length: many }, (_, k) => `Cleo ${String(k)}`),
+  );
   const id = await boardOf(ada, { [ben]: "Moderate" });
-  const others = [await server.own(cleo), await server.own(dan)] as const;
+  const others = await Promise.all(cleos.map((one) => server.own(one)));
   const adas = await server.comes(id, isBen ? ben : ada);
-  for (let k = 1; weightOf(id) <= 1.01; k += 1) {
-    adas.page.draw([pageOf(`Page ${String(k)}`, 75)]);
+  for (let k = 1; weightOf(id) + many <= 0.75 * small + 0.01; k += 1) {
+    adas.page.draw([pageOf(`Page ${String(k)}`, 75 * (small / 4))]);
     await isThere(adas);
   }
   return { app, id, ada, ben, adas, others };
@@ -62,7 +66,7 @@ describe("whoever has more than a quarter", () => {
     for (const one of others) one.page.draw([HOME, inHome("Theirs")]);
     await Promise.all(others.map(isThere));
 
-    others[1].page.close();
+    others[1]?.page.close();
     await isThere(adas);
     expect(adas.page.isWaiting).toBe(false);
     expect(textOf(adas)).toMatch(/Home: screen.*\n {2}First\n {2}Second/u);
@@ -81,7 +85,7 @@ describe("whoever has more than a quarter", () => {
   });
 
   it("waits no longer once they may not draw there any more, and reads why", async () => {
-    const { app, id, ada, ben, adas: bens } = await full(true);
+    const { app, id, ada, ben, adas: bens } = await full({ isBen: true });
     bens.page.draw([HOME]);
     await waits(bens);
     await app.as(user(ada)).boardService.setLevel({ id, userId: ben, level: "Read" });
@@ -137,6 +141,36 @@ describe("whoever has more than a quarter", () => {
     }
   });
 
+  it("keeps it also when the others draw hundreds of strokes meanwhile", async () => {
+    const { app, id, ben, adas, others } = await full({ small: 16, many: 7 });
+    adas.page.draw([{ do: "add", into: "Page 2", box: { name: "Hers" } }]);
+    await waits(adas);
+    adas.page.draw([HOME]);
+    // The server only knows the last 400, and does none that somebody has made before those
+    const { call } = await app.connect(user(ben));
+    await call.boardService.enter({ id, page: "p" });
+    let at = adas.page.copy.n;
+    for (let k = 0; k < 420; k += 1) {
+      const isFirst = k === 0;
+      const changes: Change[] = isFirst ? [{ do: "rename", box: "Page 2", name: "Second" }] : [];
+      const beside = { places: { "Page 1": [k % 10, 0] as const } };
+      const { n = 0 } = await call.boardService.stroke({
+        ...{ id, sent: { id: String(k), page: "p", at, changes, beside } },
+      });
+      at = n;
+    }
+    await vi.waitFor(() => {
+      expect(adas.page.copy.n).toBe(at);
+    });
+    expect(adas.page.isWaiting).toBe(true);
+    for (const { page } of others) page.close();
+    await isThere(adas);
+    expect([adas.page.said, adas.page.refusals]).toEqual([[], []]);
+    expect(textOf(adas)).toMatch(/^Second: screen(\n .*)*\n {2}Hers$/mu);
+    expect(textOf(adas)).toContain("Home: screen");
+    await agreed(adas, await server.comes(id, ben));
+  });
+
   it("never gets what is left for the others, with however many boards", async () => {
     await server.start(6);
     const [eve = "", ben = ""] = await people("Eve", "Ben");
@@ -169,7 +203,7 @@ describe("whoever has more than a quarter", () => {
     const no = await call.boardService.say({ id, word }).catch((error: unknown) => error);
     expect([isNoRoom(no), String(no)]).toEqual([true, expect.stringMatching(NO_MORE)]);
     expect(await testPrisma.boardWord.count()).toBe(0);
-    others[1].page.close();
+    others[1]?.page.close();
     await vi.waitFor(() => call.boardService.say({ id, word }), 8_000);
     await call.boardService.say({ id, word });
     expect(await testPrisma.boardWord.count()).toBe(1);
@@ -182,7 +216,7 @@ describe("whoever has more than a quarter", () => {
     const draws = () => boardService.change({ id, agent: "a", at, lines: "add Home: screen" });
     const no = await draws().catch((error: unknown) => error);
     expect([isNoRoom(no), String(no)]).toEqual([true, expect.stringMatching(NO_MORE)]);
-    others[1].page.close();
+    others[1]?.page.close();
     const { says } = await vi.waitFor(draws, 8_000);
     expect(says).toContain("new Home");
   });
