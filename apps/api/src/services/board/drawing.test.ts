@@ -234,6 +234,15 @@ describe("whose the memory of a board is", () => {
     }
   });
 
+  it("counts what somebody says there at once, also when nobody draws", () => {
+    const board = new Board();
+    board.draws(ADA, [add("Home")]);
+    const { weight } = board.drawing;
+    board.drawing.threads = () => 1_000_000;
+    expect(board.drawing.weight).toBe(weight + 1_000_000);
+    expect(of(board, ADA)).toBeCloseTo(weight + 1_000_000);
+  });
+
   it("counts for whoever puts pages somewhere else, again and again", () => {
     const board = new Board();
     board.draws(
