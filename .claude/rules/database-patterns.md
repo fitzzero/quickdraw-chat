@@ -97,25 +97,33 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
 
 A line can go dead without anybody saying so. `openDatabase` ends a query after
 `DB_QUERY_TIMEOUT_MS` (20 s: a delete with `timeout: 20_000` can need all of it for one
-query). `silent-database.int.test.ts` has each case, and needs `TEST_DATABASE_URL`.
+query). `silent-database.int.test.ts` has each case, and most of them need
+`TEST_DATABASE_URL`.
 
 **`query_timeout` in the pool alone loses data without a word.** When the query and the
 ROLLBACK after it both get no answer, Prisma's adapter gives the connection back without an
 error, and its transaction is still open. The next write lands in there, its caller hears
-that it's stored, and nobody ever commits it. So five things belong together:
+that it's stored, and nobody ever commits it. So these belong together:
 
 - **`release`:** a connection that comes back with something open
   (`getTransactionStatus()` isn't `"I"`) is ended.
 - **`idle_in_transaction_session_timeout`:** the database doesn't hear that a line is dead,
   and would keep the rows locked that the transaction has written.
 - **`tcp_keepalives_*` and `tcp_user_timeout`, for the database's side:** it keeps a dead
-  connection for two hours otherwise, and has no room for new ones after a few silences.
+  connection for two hours otherwise, and has no room for new ones after a few silences. It
+  lets go after a minute of one that rests. One that works on something, or waits for a
+  lock, notices later.
+- **`statement_timeout`, a moment after our own limit:** the database stops a query that we
+  have given up. Otherwise each new try would add one more. It has to come second: its own
+  word is an error like any other, after which a page asks the same slow read once more. Not
+  alone, since in a silence its word doesn't arrive.
 - **The other connections that have rested since then go too.** Each would cost another
   request its time. Their sockets are destroyed, since a goodbye never gets an answer.
-- **The error is `TIMEOUT`,** also when the line breaks before the limit: nobody knows. A
-  page then looks, and doesn't say "failed". A query that was never sent keeps its error.
-
-`statement_timeout` doesn't help: the database counts, and its answer doesn't arrive either.
+- **The error is `TIMEOUT`** (`answers.ts`), also when the line of a write breaks before the
+  limit: nobody knows. A page then looks, and doesn't say "failed". Two keep their errors: a
+  query that was never sent, since a page would wait for it in vain, and a read whose line
+  breaks, since a page asks that once more.
+- **The log has the reason,** once a minute (`[PG] The database gave no answer: …`).
 
 **A write that says `TIMEOUT` may be stored.** What somebody sees then:
 
@@ -126,9 +134,17 @@ that it's stored, and nobody ever commits it. So five things belong together:
 | A new chat, document or key                     | There twice. The empty one can be deleted                                   |
 | Members, levels, shares                         | Nothing changes, or it says that they are in, or gone, already              |
 | A change of a title, a profile, a push endpoint | The same again                                                              |
-| A delete                                        | `NOT_FOUND`                                                                 |
+| A guest's sign-in                               | A second guest                                                              |
+| A delete, or leaving a chat                     | `FORBIDDEN`. Only a service-wide Admin hears `NOT_FOUND` after a delete     |
 
-Whoever has the list open hears of such a write with their next load, except for messages.
+Whoever has the list open hears of such a write when they load the page anew. To connect anew
+isn't enough. A message with an id is the exception: `postMessage` looks for it and touches it.
+Touch only what is there: when quickdraw can't read a touched row, it makes every open list on
+the server load anew.
+
+**Whoever is taken out of a chat while that answer gets lost goes on reading it,** until their
+page connects anew. quickdraw tells nobody of a transaction that failed, as far as it knows.
+
 Give a new method that creates something an id that the page makes, as `postMessage` has it,
 when having it twice would be more than an annoyance.
 

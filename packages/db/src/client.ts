@@ -6,9 +6,17 @@
 // .claude/rules/database-patterns.md ("When the database goes silent").
 
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool, type PoolClient } from "pg";
 import { PrismaClient } from "../prisma/generated/prisma/client.js";
+import {
+  isSilent,
+  LimitedPg,
+  neverSent,
+  NO_ANSWER,
+  noAnswer,
+  onceAMinute,
+  PG_SAYS,
+} from "./answers.js";
 
 /**
  * How long one query may take without DB_QUERY_TIMEOUT_MS. The longest that the
@@ -18,13 +26,6 @@ import { PrismaClient } from "../prisma/generated/prisma/client.js";
 const LIMIT_MS = 20_000;
 const [LEAST_MS, MOST_MS] = [1_000, 3_600_000];
 
-/** What pg says when a query has run into `query_timeout`. It has no code. */
-const PG_SAYS = "Query read timeout";
-/** What it says when the line breaks while a query waits for its answer. */
-const PG_LOST = "Connection terminated unexpectedly";
-/** What the adapter calls that when the system says it first (ECONNRESET, ETIMEDOUT). */
-const LOST_KINDS = ["ConnectionClosed", "SocketTimeout"];
-const NO_ANSWER = "The database gave no answer in time";
 /** What the pool says when it has no connection for a request in time. */
 const NO_ROOM = "timeout exceeded when trying to connect";
 /** Why the pool lets go of a connection that nobody was using. */
@@ -46,65 +47,26 @@ export function queryLimit(): number {
   return Number(process.env.DB_QUERY_TIMEOUT_MS ?? "") || LIMIT_MS;
 }
 
-/** Marks what the adapter throws. Prisma puts an error of its own around it, with the same code. */
-const SILENT = "TIMEOUT";
-const isSilent = (error: unknown): boolean =>
-  error instanceof Error && "code" in error && error.code === SILENT;
+type Connected = (
+  error: Error | undefined,
+  client: PoolClient | undefined,
+  done: (release?: unknown) => void,
+) => void;
 
-/**
- * Nobody knows whether a write that got no answer is stored. TIMEOUT says exactly
- * that to a caller, so a page looks before it says that something failed.
- */
-function noAnswer(cause: unknown): QuickdrawError {
-  const error = new QuickdrawError(SILENT, NO_ANSWER);
-  error.cause = cause;
-  return error;
-}
-
-/** Whether a query was sent, and nobody knows what has become of it: no answer in time, or no line. */
-function isUnanswered(error: unknown): error is Error {
-  if (!(error instanceof Error)) return false;
-  if (error.message === PG_SAYS || error.message === PG_LOST) return true;
-  // The adapter hands on whatever else the system says about a line, such as EHOSTUNREACH. It was
-  // there then. One that never came says "connect", and nothing was sent on it
-  if ("syscall" in error) return error.syscall === "read" || error.syscall === "write";
-  const { cause } = error;
-  return (
-    typeof cause === "object" &&
-    cause !== null &&
-    "kind" in cause &&
-    LOST_KINDS.includes(String(cause.kind))
-  );
-}
-
-async function answered<Answer>(work: Promise<Answer>): Promise<Answer> {
-  try {
-    return await work;
-  } catch (error) {
-    throw isUnanswered(error) ? noAnswer(error) : error;
-  }
-}
-
-type Adapter = Awaited<ReturnType<PrismaPg["connect"]>>;
-type Asked = Pick<Adapter, "queryRaw" | "executeRaw">;
-
-/** The same connection, whose queries say TIMEOUT when there's no answer. COMMIT is one of them. */
-function saysTimeout<One extends Asked>(one: One): One {
-  const [query, execute] = [one.queryRaw.bind(one), one.executeRaw.bind(one)];
-  return Object.assign(one, {
-    queryRaw: (sql: Parameters<Asked["queryRaw"]>[0]) => answered(query(sql)),
-    executeRaw: (sql: Parameters<Asked["executeRaw"]>[0]) => answered(execute(sql)),
-  });
-}
-
-class LimitedPg extends PrismaPg {
-  public override async connect(): Promise<Adapter> {
-    const adapter = saysTimeout(await super.connect());
-    const start = adapter.startTransaction.bind(adapter);
-    return Object.assign(adapter, {
-      startTransaction: async (level?: Parameters<typeof start>[0]) =>
-        saysTimeout(await answered(start(level))),
+/** Its own `query` comes by `connect` as well, with a function that hears of the connection. */
+class LimitedPool extends Pool {
+  public override connect(): Promise<PoolClient>;
+  public override connect(heard: Connected): void;
+  public override connect(heard?: Connected): Promise<PoolClient> | undefined {
+    if (heard === undefined) {
+      return super.connect().catch((error: unknown) => {
+        throw error instanceof Error ? neverSent(error) : error;
+      });
+    }
+    super.connect((error, client, done) => {
+      heard(error && neverSent(error), client, done);
     });
+    return undefined;
   }
 }
 
@@ -157,7 +119,7 @@ export function openDatabase(
   connectionString: string,
   { limitMs, max = 20, min = 5, connectMs = 10_000, logs = [] }: Options,
 ): { readonly client: PrismaClient; readonly pool: Pool } {
-  const pool = new Pool({
+  const pool = new LimitedPool({
     connectionString,
     max,
     min,
@@ -174,10 +136,15 @@ export function openDatabase(
     onConnect: async (client): Promise<void> => {
       // The others are for the database, too. It would keep each dead connection for two hours, and
       // after a few silences have no room for new ones. It asks one that rests whether it's still
-      // there. One that hasn't confirmed what was sent isn't asked, so that has a limit of its own
+      // there. One that hasn't confirmed what was sent isn't asked, so that has a limit of its own.
+      //
+      // It also stops a query that we have given up, or each new try would add one more to its work.
+      // We come first, and it follows a moment later: its own word would be an error like any other,
+      // after which a page asks the same slow read once more
       await client.query(
         [
           `SET idle_in_transaction_session_timeout = ${String(limitMs)}`,
+          `SET statement_timeout = ${String(Math.ceil(limitMs * 1.05))}`,
           "SET tcp_keepalives_idle = 30",
           "SET tcp_keepalives_interval = 10",
           "SET tcp_keepalives_count = 3",
@@ -194,8 +161,9 @@ export function openDatabase(
       process.stderr.write(`[PG Pool] Unexpected idle client error: ${err.message}\n`);
   });
 
+  const log = onceAMinute();
   const client = new PrismaClient({
-    adapter: new LimitedPg(pool),
+    adapter: new LimitedPg(pool, log),
     log: [{ emit: "event", level: "error" }, ...logs],
     // How many compiled query plans stay in memory, one per query shape
     // (Prisma's default is 1,000). It bounds their number, not their size: a
@@ -205,9 +173,11 @@ export function openDatabase(
     queryPlanCacheMaxSize: 256,
   });
   client.$on("error", ({ message }) => {
-    // The log has a line for each call that failed, with its method. Not one more for each query
-    if (![NO_ANSWER, NO_ROOM].some((one) => message.includes(one)))
-      process.stderr.write(`prisma:error ${message}\n`);
+    // Not a line for each query. quickdraw logs each call that failed, with its method, and
+    // `LimitedPg` why there was no answer
+    if (message.includes(NO_ANSWER)) return;
+    if (message.includes(NO_ROOM)) log(NO_ROOM);
+    else process.stderr.write(`prisma:error ${message}\n`);
   });
   // COMMIT is no operation of the client. What the adapter throws there arrives as it is
   const told = client.$extends({

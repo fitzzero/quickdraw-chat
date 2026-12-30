@@ -2,12 +2,18 @@ import { admin, anyOf, inherit, owner } from "@fitzzero/quickdraw-core/server";
 import type { TrackedTransaction } from "@fitzzero/quickdraw-core/prisma";
 import type { PrismaClient } from "@project/db";
 import { chatContract, messageContract } from "@project/shared";
+import type { db as appDb } from "../../db.js";
 import { qd } from "../../quickdraw.js";
+import { createServiceLogger, errorMeta } from "../../utils/logger.js";
 import { notifyNewMessage } from "../push-subscription/index.js";
 import { rewindChatActivity } from "./activity.js";
 
 // A user's delete removes their messages in every chat, as deleteMessage does one
 export { rewindChatActivity } from "./activity.js";
+
+type Db = typeof appDb;
+
+const logger = createServiceLogger("messageService");
 
 /**
  * Whether a message can be stored although its transaction failed. Then its id is there already, or
@@ -17,6 +23,31 @@ function mayBeStored(error: unknown): boolean {
   return (
     error instanceof Error && "code" in error && ["P2002", "TIMEOUT"].includes(String(error.code))
   );
+}
+
+/**
+ * Tells the chat of a message that is stored, although its transaction said otherwise: only one that
+ * is known to have committed tells anybody. Nobody waits for that. It looks first, and touches only
+ * what it has found. When quickdraw can't read a row that was touched, since the database is still
+ * away, it makes every list on this server load anew, those of other chats too.
+ */
+function tellOf(db: Db, where: { readonly id: string; readonly chatId: string }): void {
+  void qd
+    .run(
+      async ({ touch }) => {
+        const found = await db.message.findUnique({ where, select: { id: true } });
+        if (found === null) return;
+        touch(messageContract, where.id);
+        touch(chatContract, where.chatId);
+      },
+      { detached: true },
+    )
+    .catch((error: unknown) => {
+      logger.warn("Nobody knows whether a message is stored", {
+        id: where.id,
+        ...errorMeta(error),
+      });
+    });
 }
 
 /**
@@ -93,13 +124,8 @@ export const messageService = qd.defineService(messageContract, {
           return created;
         });
         const message = await posting.catch((error: unknown) => {
-          // Nobody in the chat has heard of it then, since only a transaction that is known to
-          // have committed tells them. The flush reads the row, if there is one, and sends it to
-          // those who may see it, whoever's id this is
-          if (input.id !== undefined && mayBeStored(error)) {
-            ctx.touch(messageContract, input.id);
-            ctx.touch(chatContract, input.chatId);
-          }
+          const { id, chatId } = input;
+          if (id !== undefined && mayBeStored(error)) tellOf(db, { id, chatId });
           throw error;
         });
         // Web push to the members with no live socket; never fails the post

@@ -2,8 +2,8 @@
 
 ## A database that goes silent stops nobody for ever (2026-12-30)
 
-No migration. An app that was made before takes over `packages/db/src/client.ts`, `index.ts` and `testing.ts`
-beside it, and `postMessage`.
+No migration, but PostgreSQL has to be 12 or later. An app that was made before takes over `client.ts`,
+`answers.ts`, `index.ts` and `testing.ts` in `packages/db/src`, and `postMessage`.
 
 ### Added
 
@@ -14,9 +14,9 @@ beside it, and `postMessage`.
 ### Changed
 
 - **A query that takes longer than 20 seconds fails,** also when the database is well. The seed has ten minutes for
-  each, and migrations have no limit.
+  each, and migrations have no limit. The database stops such a query, too.
 - **A write without an answer says `TIMEOUT`,** and no longer `INTERNAL`, because it may be stored. A page then
-  looks before it says that something failed.
+  looks before it says that something failed. What was never sent, and a read whose line breaks, keep their error.
 
 ### Fixed
 

@@ -169,10 +169,22 @@ as soon as the database does, without a restart.
   that rests for longer than this is ended by the database.
 - **A write that says `TIMEOUT` may be stored all the same.** Look before you do it again.
   It says that as well when the line breaks before the limit.
-- **The database lets go of a dead connection after a minute,** and not after two hours.
-  Otherwise it would have no room for new ones after a few silences. A proxy that answers
-  for the dead side hides that from it. Then `idle_session_timeout` in the database helps,
-  or `pg_terminate_backend`.
+- **The database stops a query a moment after the API has given it up**
+  (`statement_timeout`), so a slow one doesn't go on there.
+- **The database lets go after a minute of a dead connection that rests,** and not after
+  two hours. Otherwise it would have no room for new ones after a few silences. One that
+  works on something, or waits for a lock, notices later. A proxy that answers for the dead
+  side hides it from the database. Then `idle_session_timeout` helps (PostgreSQL 14), or
+  `pg_terminate_backend`.
+- **It needs PostgreSQL 12 or later.** The API gives each connection settings that an older
+  one doesn't know (`tcp_user_timeout`), and then gets no connection at all.
+- **Behind a pooler in transaction mode,** such as PgBouncer, these settings land on a
+  connection that others get next, and a query of the API may run on one without them. Then
+  rows can stay locked after a silence. Set the limit for the role there:
+  `ALTER ROLE app SET idle_in_transaction_session_timeout = '20s'`.
+- **The log says why there was no answer,** once a minute for each reason:
+  `[PG] The database gave no answer: Query read timeout` after a silence, or what broke the
+  line.
 - **Migrations have no limit,** because Prisma's own program runs them. A query of the
   seed may take ten minutes, unless you set the variable.
 - **`query_timeout` in the pool alone loses data.** If you make a pool of your own, read

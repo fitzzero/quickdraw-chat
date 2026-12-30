@@ -2,12 +2,13 @@
 // somebody has been told is stored stays stored, and afterwards all is as before. It needs a real
 // PostgreSQL (TEST_DATABASE_URL, as in CI), since the database in memory has no line.
 import { randomUUID } from "node:crypto";
-import type { Socket } from "node:net";
+import { createServer, type Socket } from "node:net";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
+import { shouldRetry } from "@fitzzero/quickdraw-core/client/core";
 import { trackPrisma } from "@fitzzero/quickdraw-core/prisma";
 import type { PrismaClient } from "@project/db";
 import { openDatabase, setTestPrisma } from "@project/db/testing";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { startTestApp, subscribeScope, user, type ApiTestApp } from "../utils/app.js";
 import { SilentLine } from "../utils/silent-line.js";
 
@@ -28,6 +29,53 @@ async function timed(work: Promise<unknown>): Promise<{ ms: number; error: unkno
 }
 const codeOf = (error: unknown): unknown =>
   error instanceof QuickdrawError ? error.code : (error ?? "stored");
+
+/** What stands before a database that is away, such as a proxy, takes a connection all the same. Then it */
+const away = [
+  ["closes it", (near: Socket): void => void near.destroy()],
+  ["resets it", (near: Socket): void => void near.resetAndDestroy()],
+  [
+    "closes it after the greeting",
+    (near: Socket): void => void near.once("data", () => near.destroy()),
+  ],
+  [
+    "fails at TLS",
+    (near: Socket): void => {
+      // It says yes to TLS, and then something that is none
+      near.once("data", () => {
+        near.write("S");
+        near.once("data", () => near.end("This is no TLS"));
+      });
+    },
+  ],
+] as const;
+
+// This one needs no PostgreSQL
+it.each(away)(
+  "a write that was never sent doesn't say that it may be stored: something %s",
+  async (_, end) => {
+    const proxy = createServer((near) => {
+      near.on("error", () => undefined);
+      end(near);
+    });
+    await new Promise<void>((resolve) => {
+      proxy.listen(0, "127.0.0.1", resolve);
+    });
+    const address = proxy.address();
+    const port = typeof address === "object" && address !== null ? address.port : 0;
+    const tls = _ === "fails at TLS" ? "?sslmode=require" : "";
+    const url = `postgresql://nobody:nothing@127.0.0.1:${String(port)}/none${tls}`;
+    const { client, pool } = openDatabase(url, { limitMs: LIMIT });
+    const { error } = await timed(
+      client.user.create({ data: { name: "Ada", email: "ada@test.com" } }),
+    );
+    await client.$disconnect();
+    await pool.end();
+    proxy.close();
+    expect(error).toBeInstanceOf(Error);
+    expect(codeOf(error)).not.toBe("TIMEOUT");
+  },
+);
 
 describe.skipIf(database === "")("a database that goes silent", () => {
   let line: SilentLine;
@@ -182,13 +230,68 @@ describe.skipIf(database === "")("a database that goes silent", () => {
     },
   );
 
+  it.each(["closed", "reset"] as const)(
+    "a read whose line is %s is asked once more by the page",
+    async (how) => {
+      await db.user.count();
+      line.loseAnswerTo("SELECT", how);
+      const { error } = await timed(db.user.count());
+      expect(error).toBeInstanceOf(Error);
+      // quickdraw tells the page its own errors as they are, and any other one as INTERNAL
+      const told = error instanceof QuickdrawError ? error : new QuickdrawError("INTERNAL", "");
+      expect(shouldRetry(0, told)).toBe(true);
+    },
+  );
+
+  it("a write on a new connection that says nothing yet was never sent", async () => {
+    line.loseAnswerTo("SET idle");
+    const { error } = await timed(add("never"));
+    expect(error).toBeInstanceOf(Error);
+    expect(codeOf(error)).not.toBe("TIMEOUT");
+    expect(await isThere("never")).toBe(false);
+  });
+
+  it("the log says why, and not once for each query", async () => {
+    const written = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      await warm(5);
+      line.goSilent();
+      await Promise.allSettled(Array.from({ length: 5 }, () => db.user.count()));
+      line.forget();
+      await add("before");
+      line.loseAnswerTo("INSERT", "closed");
+      await timed(add("maybe"));
+      const lines = written.mock.calls.map(([text]) => String(text));
+      expect(lines.filter((text) => text.includes("Query read timeout"))).toHaveLength(1);
+      expect(lines.filter((text) => text.includes("Connection terminated"))).toHaveLength(1);
+    } finally {
+      written.mockRestore();
+    }
+  });
+
+  it("the database works on no more queries than the pool may have connections", async () => {
+    const { client, pool } = openDatabase(database, { limitMs: LIMIT, max: 2, min: 0 });
+    const slow = async (): Promise<unknown> =>
+      codeOf((await timed(client.$queryRaw`SELECT pg_sleep(8)::text AS given_up`)).error);
+    for (let round = 0; round < 3; round += 1) {
+      // And we come first with the word for that, or a page would ask the same once more
+      expect(await Promise.all([slow(), slow()])).toEqual(["TIMEOUT", "TIMEOUT"]);
+    }
+    const rows = await direct.client.$queryRaw<{ working: number }[]>`
+      SELECT count(*)::int AS working FROM pg_stat_activity
+      WHERE state = 'active' AND query LIKE '%given_up%' AND pid <> pg_backend_pid()`;
+    await client.$disconnect();
+    await pool.end();
+    expect(rows[0]?.working).toBeLessThanOrEqual(2);
+  });
+
   it("a line that the system gives up before the limit says TIMEOUT, whatever it calls that", async () => {
     server.pool.once("acquire", ({ connection }: { connection: { stream: Socket } }) => {
       const code = "EHOSTUNREACH";
       const why = Object.assign(new Error(`read ${code}`), { code, errno: -113, syscall: "read" });
       setTimeout(() => connection.stream.destroy(why), 100);
     });
-    const { ms, error } = await timed(db.$queryRaw`SELECT pg_sleep(0.5)::text`);
+    const { ms, error } = await timed(db.$queryRaw`/* no read */ SELECT pg_sleep(0.5)::text`);
     expect(codeOf(error)).toBe("TIMEOUT");
     expect(ms).toBeLessThan(LIMIT);
   });
@@ -203,9 +306,11 @@ describe.skipIf(database === "")("a database that goes silent", () => {
   it("the database looks after dead lines itself", async () => {
     const rows = await db.$queryRaw`
       SELECT name, setting FROM pg_settings
-      WHERE name LIKE 'tcp_%' OR name = 'idle_in_transaction_session_timeout' ORDER BY name`;
+      WHERE name LIKE 'tcp_%' OR name IN ('idle_in_transaction_session_timeout', 'statement_timeout')
+      ORDER BY name`;
     expect(rows).toEqual([
       { name: "idle_in_transaction_session_timeout", setting: String(LIMIT) },
+      { name: "statement_timeout", setting: String(1.05 * LIMIT) },
       { name: "tcp_keepalives_count", setting: "3" },
       { name: "tcp_keepalives_idle", setting: "30" },
       { name: "tcp_keepalives_interval", setting: "10" },
@@ -284,6 +389,28 @@ describe.skipIf(database === "")("a database that goes silent", () => {
       // Ben also hears it if the database was still silent the first time
       expect(await hears()).toContain(message.content);
       expect(await direct.client.message.count({ where: { chatId } })).toBe(1);
+    });
+
+    it("nobody in another chat loads their messages anew when the database stays away", async () => {
+      const { id: cyd } = await db.user.create({ data: { name: "Cyd", email: "cyd@test.com" } });
+      const other = await app.as(user(cyd)).chatService.createChat({ title: "Elsewhere" });
+      const socket = await app.connect(user(cyd));
+      expect((await subscribeScope(socket, "messageService", "byChat", other.id)).ok).toBe(true);
+      app.frames.clear();
+
+      line.loseAnswerTo("COMMIT");
+      const message = { id: randomUUID(), chatId, content: "Is anybody there?" };
+      const sent = timed(app.as(user(ada)).messageService.postMessage(message));
+      await vi.waitFor(async () => {
+        expect(await direct.client.message.count({ where: { chatId } })).toBe(1);
+      });
+      // Also the server's own look for the message gets no answer
+      line.goSilent();
+      expect(codeOf((await sent).error)).toBe("TIMEOUT");
+      await new Promise((go) => {
+        setTimeout(go, 3 * LIMIT);
+      });
+      expect(app.frames({ event: "qd:c", userId: cyd })).toEqual([]);
     });
   });
 
