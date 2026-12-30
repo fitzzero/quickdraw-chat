@@ -3,7 +3,7 @@
 // start, before it listens or reaches the database, on a production setting
 // missing outside NODE_ENV development and test, on a development sign-in
 // turned on or a default grant above Read there, and in every NODE_ENV on a TRUST_PROXY it will not take,
-// a web app off localhost without API_URL, a malformed ENCRYPTION_KEY and a wrong share of traces.
+// a web app off localhost without API_URL, a malformed ENCRYPTION_KEY, a DB_QUERY_TIMEOUT_MS that is no number and a wrong share of traces.
 // The MCP server (`src/mcp-server.ts`) refuses the same default grants.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -170,6 +170,12 @@ describe("the API's boot checks", { timeout: 60_000 }, () => {
     });
     expect(status).toBe(1);
     expect(output).toContain('not "10%" — refusing to start');
+  });
+
+  it("refuses a limit for queries that it can't read", () => {
+    const { status, output } = boot({ NODE_ENV: "development", DB_QUERY_TIMEOUT_MS: "20s" });
+    expect(status).toBe(1);
+    expect(output).toContain('not "20s" — refusing to start');
   });
 
   it("refuses an ENCRYPTION_KEY that is not 64 hex characters", () => {
