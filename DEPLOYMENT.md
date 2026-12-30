@@ -168,6 +168,11 @@ as soon as the database does, without a restart.
 - **With less, a slow query fails too,** also when the database is well. A transaction
   that rests for longer than this is ended by the database.
 - **A write that says `TIMEOUT` may be stored all the same.** Look before you do it again.
+  It says that as well when the line breaks before the limit.
+- **The database lets go of a dead connection after a minute,** and not after two hours.
+  Otherwise it would have no room for new ones after a few silences. A proxy that answers
+  for the dead side hides that from it. Then `idle_session_timeout` in the database helps,
+  or `pg_terminate_backend`.
 - **Migrations have no limit,** because Prisma's own program runs them. A query of the
   seed may take ten minutes, unless you set the variable.
 - **`query_timeout` in the pool alone loses data.** If you make a pool of your own, read

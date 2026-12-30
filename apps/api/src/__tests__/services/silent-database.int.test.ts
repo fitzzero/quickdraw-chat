@@ -2,6 +2,7 @@
 // somebody has been told is stored stays stored, and afterwards all is as before. It needs a real
 // PostgreSQL (TEST_DATABASE_URL, as in CI), since the database in memory has no line.
 import { randomUUID } from "node:crypto";
+import type { Socket } from "node:net";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { trackPrisma } from "@fitzzero/quickdraw-core/prisma";
 import type { PrismaClient } from "@project/db";
@@ -152,8 +153,73 @@ describe.skipIf(database === "")("a database that goes silent", () => {
     });
   });
 
+  /** What was sent when the line broke, and how. */
+  const breaks = [
+    ["one query", "INSERT", "closed"],
+    ["one query", "INSERT", "reset"],
+    ["a transaction", "COMMIT", "closed"],
+    ["a transaction", "COMMIT", "reset"],
+  ] as const;
+
+  it.each(breaks)(
+    "%s (%s) whose line is %s before the limit says TIMEOUT, since it may be stored",
+    async (what, word, how) => {
+      await add("before");
+      line.loseAnswerTo(word, how);
+      const data = { name: "maybe", email: "maybe@test.com" };
+      const { ms, error } = await timed(
+        what === "one query"
+          ? add("maybe")
+          : db.$transaction(async (tx) => {
+              await tx.user.create({ data });
+            }),
+      );
+      expect(codeOf(error)).toBe("TIMEOUT");
+      expect(ms).toBeLessThan(LIMIT);
+      expect(await isThere("maybe")).toBe(true);
+      await add("after");
+      expect(await isThere("after")).toBe(true);
+    },
+  );
+
+  it("a line that the system gives up before the limit says TIMEOUT, whatever it calls that", async () => {
+    server.pool.once("acquire", ({ connection }: { connection: { stream: Socket } }) => {
+      const code = "EHOSTUNREACH";
+      const why = Object.assign(new Error(`read ${code}`), { code, errno: -113, syscall: "read" });
+      setTimeout(() => connection.stream.destroy(why), 100);
+    });
+    const { ms, error } = await timed(db.$queryRaw`SELECT pg_sleep(0.5)::text`);
+    expect(codeOf(error)).toBe("TIMEOUT");
+    expect(ms).toBeLessThan(LIMIT);
+  });
+
+  it("a query that was never sent doesn't say TIMEOUT", async () => {
+    line.close();
+    const { error } = await timed(db.user.count());
+    expect(error).toBeInstanceOf(Error);
+    expect(codeOf(error)).not.toBe("TIMEOUT");
+  });
+
+  it("the database looks after dead lines itself", async () => {
+    const rows = await db.$queryRaw`
+      SELECT name, setting FROM pg_settings
+      WHERE name LIKE 'tcp_%' OR name = 'idle_in_transaction_session_timeout' ORDER BY name`;
+    expect(rows).toEqual([
+      { name: "idle_in_transaction_session_timeout", setting: String(LIMIT) },
+      { name: "tcp_keepalives_count", setting: "3" },
+      { name: "tcp_keepalives_idle", setting: "30" },
+      { name: "tcp_keepalives_interval", setting: "10" },
+      { name: "tcp_user_timeout", setting: "60000" },
+    ]);
+  });
+
   it("costs one request its time, and not one for each connection that rests", async () => {
     await warm(5);
+    // It says so once a connection has really ended, and not when it only waits for a goodbye
+    let ended = 0;
+    server.pool.on("remove", () => {
+      ended += 1;
+    });
     // They have rested for longer than the limit
     await new Promise((go) => {
       setTimeout(go, LIMIT + 100);
@@ -164,6 +230,7 @@ describe.skipIf(database === "")("a database that goes silent", () => {
     const { ms, error } = await timed(Promise.all([add("one"), add("two"), add("three")]));
     expect(codeOf(error)).toBe("stored");
     expect(ms).toBeLessThan(LIMIT);
+    expect(ended).toBe(5);
   });
 
   describe("in a chat", () => {
@@ -210,7 +277,7 @@ describe.skipIf(database === "")("a database that goes silent", () => {
       };
 
       // It's stored, and Ada hears that nobody knows. Her page looks, and may send it again
-      line.loseNextCommit();
+      line.loseAnswerTo("COMMIT");
       expect(await hears()).toContain(message.content);
       expect(await direct.client.message.count({ where: { chatId } })).toBe(1);
       expect(codeOf((await timed(send())).error)).toBe("CONFLICT");

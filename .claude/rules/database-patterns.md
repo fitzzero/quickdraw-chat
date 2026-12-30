@@ -102,16 +102,18 @@ query). `silent-database.int.test.ts` has each case, and needs `TEST_DATABASE_UR
 **`query_timeout` in the pool alone loses data without a word.** When the query and the
 ROLLBACK after it both get no answer, Prisma's adapter gives the connection back without an
 error, and its transaction is still open. The next write lands in there, its caller hears
-that it's stored, and nobody ever commits it. So four things belong together:
+that it's stored, and nobody ever commits it. So five things belong together:
 
 - **`release`:** a connection that comes back with something open
   (`getTransactionStatus()` isn't `"I"`) is ended.
 - **`idle_in_transaction_session_timeout`:** the database doesn't hear that a line is dead,
   and would keep the rows locked that the transaction has written.
+- **`tcp_keepalives_*` and `tcp_user_timeout`, for the database's side:** it keeps a dead
+  connection for two hours otherwise, and has no room for new ones after a few silences.
 - **The other connections that have rested since then go too.** Each would cost another
-  request its time.
-- **The error is `TIMEOUT`,** which says that nobody knows. A page then looks, and doesn't
-  say "failed".
+  request its time. Their sockets are destroyed, since a goodbye never gets an answer.
+- **The error is `TIMEOUT`,** also when the line breaks before the limit: nobody knows. A
+  page then looks, and doesn't say "failed". A query that was never sent keeps its error.
 
 `statement_timeout` doesn't help: the database counts, and its answer doesn't arrive either.
 

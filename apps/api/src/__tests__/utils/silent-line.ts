@@ -6,6 +6,9 @@
 
 import { connect, createServer, type Socket } from "node:net";
 
+/** What becomes of a line whose answer got lost: it stays silent, it ends, or it breaks. */
+type Loss = "silent" | "closed" | "reset";
+
 interface Pair {
   readonly near: Socket;
   readonly far: Socket;
@@ -16,7 +19,7 @@ interface Pair {
 
 export class SilentLine {
   private isSilent = false;
-  private losesCommit = false;
+  private losing: { readonly word: string; readonly then: Loss } | undefined;
   private readonly pairs = new Set<Pair>();
 
   private constructor(
@@ -47,9 +50,9 @@ export class SilentLine {
     this.isSilent = true;
   }
 
-  /** The next COMMIT still arrives. Its answer doesn't, and nothing else on that line. New ones work. */
-  public loseNextCommit(): void {
-    this.losesCommit = true;
+  /** The next statement with this word still arrives. Its answer doesn't, and nothing else on that line. New ones work. */
+  public loseAnswerTo(word: string, then: Loss = "silent"): void {
+    this.losing = { word, then };
   }
 
   /** What was sent meanwhile arrives after all, and everything after it. */
@@ -96,9 +99,17 @@ export class SilentLine {
     ] as const) {
       from.on("data", (data) => {
         pass(() => to.write(data));
-        if (!this.losesCommit || from !== near || !data.includes("COMMIT")) return;
-        this.losesCommit = false;
+        const { losing } = this;
+        if (losing === undefined || from !== near || !data.includes(losing.word)) return;
+        this.losing = undefined;
         pair.isDead = true;
+        if (losing.then === "silent") return;
+        // The database has done it by then
+        setTimeout(() => {
+          if (losing.then === "reset") near.resetAndDestroy();
+          else near.destroy();
+          far.destroy();
+        }, 100);
       });
       from.on("end", () => {
         pass(() => to.end());

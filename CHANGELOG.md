@@ -1,5 +1,28 @@
 # Changelog
 
+## A database that goes silent stops nobody for ever (2026-12-30)
+
+No migration. An app that was made before takes over `packages/db/src/client.ts`, `index.ts` and `testing.ts`
+beside it, and `postMessage`.
+
+### Added
+
+- **`DB_QUERY_TIMEOUT_MS`:** a query ends after 20 seconds, or after as long as this says. Until now it waited
+  for as long as the line to the database was silent, and only a restart helped. The API refuses to boot with a
+  value that it can't read.
+
+### Changed
+
+- **A query that takes longer than 20 seconds fails,** also when the database is well. The seed has ten minutes for
+  each, and migrations have no limit.
+- **A write without an answer says `TIMEOUT`,** and no longer `INTERNAL`, because it may be stored. A page then
+  looks before it says that something failed.
+
+### Fixed
+
+- **A message that was stored without an answer reaches the others in the chat.** Until now they only saw it with
+  their next load.
+
 ## quickdraw-core 5.4.0, and a dozen workarounds less (2026-12-30)
 
 No migration. An app that was made before runs `bunx @fitzzero/quickdraw-codemod@latest upgrade .`, and its own

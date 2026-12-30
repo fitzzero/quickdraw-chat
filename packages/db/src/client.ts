@@ -20,6 +20,10 @@ const [LEAST_MS, MOST_MS] = [1_000, 3_600_000];
 
 /** What pg says when a query has run into `query_timeout`. It has no code. */
 const PG_SAYS = "Query read timeout";
+/** What it says when the line breaks while a query waits for its answer. */
+const PG_LOST = "Connection terminated unexpectedly";
+/** What the adapter calls that when the system says it first (ECONNRESET, ETIMEDOUT). */
+const LOST_KINDS = ["ConnectionClosed", "SocketTimeout"];
 const NO_ANSWER = "The database gave no answer in time";
 /** What the pool says when it has no connection for a request in time. */
 const NO_ROOM = "timeout exceeded when trying to connect";
@@ -57,11 +61,27 @@ function noAnswer(cause: unknown): QuickdrawError {
   return error;
 }
 
+/** Whether a query was sent, and nobody knows what has become of it: no answer in time, or no line. */
+function isUnanswered(error: unknown): error is Error {
+  if (!(error instanceof Error)) return false;
+  if (error.message === PG_SAYS || error.message === PG_LOST) return true;
+  // The adapter hands on whatever else the system says about a line, such as EHOSTUNREACH. It was
+  // there then. One that never came says "connect", and nothing was sent on it
+  if ("syscall" in error) return error.syscall === "read" || error.syscall === "write";
+  const { cause } = error;
+  return (
+    typeof cause === "object" &&
+    cause !== null &&
+    "kind" in cause &&
+    LOST_KINDS.includes(String(cause.kind))
+  );
+}
+
 async function answered<Answer>(work: Promise<Answer>): Promise<Answer> {
   try {
     return await work;
   } catch (error) {
-    throw error instanceof Error && error.message === PG_SAYS ? noAnswer(error) : error;
+    throw isUnanswered(error) ? noAnswer(error) : error;
   }
 }
 
@@ -110,7 +130,11 @@ function keepWell(pool: Pool, limitMs: number): void {
     // cost another request its time. The pool drops one that says it has an error
     const before = Date.now() - limitMs;
     for (const [idle, since] of [...resting]) {
-      if (since <= before) idle.emit("error", new Error(RESTED));
+      if (since > before) continue;
+      resting.delete(idle);
+      idle.emit("error", new Error(RESTED));
+      // The pool says goodbye and waits for an answer, which never comes on a dead line
+      idle.connection.stream.destroy();
     }
   });
 }
@@ -148,7 +172,18 @@ export function openDatabase(
     // statement, since a pooler in between may refuse it among the settings of a connection
     // oxlint-disable-next-line typescript/no-misused-promises -- pg-pool waits for the promise, and its types don't say so
     onConnect: async (client): Promise<void> => {
-      await client.query(`SET idle_in_transaction_session_timeout = ${String(limitMs)}`);
+      // The others are for the database, too. It would keep each dead connection for two hours, and
+      // after a few silences have no room for new ones. It asks one that rests whether it's still
+      // there. One that hasn't confirmed what was sent isn't asked, so that has a limit of its own
+      await client.query(
+        [
+          `SET idle_in_transaction_session_timeout = ${String(limitMs)}`,
+          "SET tcp_keepalives_idle = 30",
+          "SET tcp_keepalives_interval = 10",
+          "SET tcp_keepalives_count = 3",
+          "SET tcp_user_timeout = 60000",
+        ].join("; "),
+      );
     },
   });
   keepWell(pool, limitMs);
