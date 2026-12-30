@@ -54,12 +54,6 @@
       "globs": ["**/server-functions/default/handler.mjs"],
       "fallthrough": false,
     },
-    {
-      "type": "CompiledWasm",
-      "globs": ["**/server-functions/default/*.wasm"],
-      "fallthrough": false,
-    },
-    { "type": "Data", "globs": ["**/server-functions/default/*.bin"], "fallthrough": false },
     // Without this, each page that lies there as a file would become a module, too
     { "type": "Text", "globs": [], "fallthrough": false },
   ],

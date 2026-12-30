@@ -206,11 +206,14 @@ preview have it at the same address, and hear of changes, too.
   back sees at once what was there. When another person signs in, the page loads anew.
 - **After an update of the server** that a page is too old for, quickdraw-core loads it again
   once. When that didn't help, the frame says so (`who` is "too old") and offers it.
-- **The app's name, its words for errors and the address of its code** come from the
-  standard app's own files (`standard.ts`), so a fork changes them in one place.
-- **What only one page needs from there stays out of `standard.ts`,** or all pages would load
-  it: the build writes the words of the home page into the code (`LANDING`), and its lists
-  come from `components/landing/` (`home-words.ts`).
+- **What this app takes from the standard one comes through `src/from-standard`,** and for the scripts
+  through `scripts/standard.ts`. Each file there has the name of the one it's from, and only hands on what is
+  used here. A new thing from over there gets such a door, too: `only-here.int.test.ts` is red without one.
+- **The app's name, its words for errors and the address of its code** come from there (`standard.ts`), so a
+  fork changes them in one place, which is the standard app's own files.
+- **The words of the home page don't take that way,** or all pages would load them: only their type has a door.
+  The build writes them into the code (`landing` in `scripts/standard.ts`, `LANDING`). The page's lists come
+  through doors, but only `home-words.ts` imports them, and not `standard.ts`, for the same reason.
 - **What quickdraw-ui can't do yet** is marked with `quickdraw-ui, to go with a later version`,
   beside the smallest thing that does it here. A newer version takes both away. Right now: cards are cut
   into rows (`rows.ts`), as many as have room (`across`). And a long title in the bar goes on in the next

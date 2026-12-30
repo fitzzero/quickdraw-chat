@@ -1,0 +1,9 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // browser-build.test.ts reads what the build has made
+    "test": { "dependsOn": ["build"] },
+    "test:unit": { "dependsOn": ["build"] }
+  }
+}

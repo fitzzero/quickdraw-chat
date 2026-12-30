@@ -1,6 +1,7 @@
 // Makes the app that quickdraw-ui draws: plain files in a folder of the standard app's `public`, whose web server
 // sends them (src/ours.ts). While one develops, dev.ts makes each of them when somebody asks for it.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { relative } from "node:path";
 import { build } from "esbuild";
 import { FILES } from "../src/ours.ts";
 import {
@@ -19,20 +20,19 @@ import {
   whichUi,
 } from "./parts.ts";
 import { withLook } from "./looks.ts";
+import { BEFORE, OUT, buildIn } from "./standard.ts";
 import { type Outputs, pageHtml, pagesIn, sheetsOf } from "./written.ts";
 
-const out = `../web/public${FILES}`;
+// esbuild writes down what it has made by a path from here, and `addressOf` looks for this in it
+const out = relative("", OUT);
 if (whichUi().linked) {
   throw new Error(
     "A build takes the quickdraw-ui that package.json names, but a folder is linked here: `bun install` first.",
   );
 }
 
-/** Which build of the web server these files belong to. Whoever runs this script before the first one has none. */
-function serversBuild(): string {
-  const file = `../web/${setting("NEXT_DIST_DIR") ?? ".next"}/BUILD_ID`;
-  return existsSync(file) ? `${readFileSync(file, "utf8")}.` : "";
-}
+// Whoever runs this before the web server's first build has no number of it
+const server = buildIn(setting("NEXT_DIST_DIR"));
 /**
  * A page asks for its script and style as they are now: `app.js?v=<build>.<time>`. The
  * files keep their names, and a CDN may let a browser hold on to one for minutes
@@ -41,13 +41,13 @@ function serversBuild(): string {
  * whatever is bundled once more for the same one. What several scripts share is in
  * `chunks`, where a file with something else in it has another name.
  */
-const version = `v=${serversBuild()}${String(Date.now())}`;
+const version = `v=${server === undefined ? "" : `${server}.`}${String(Date.now())}`;
 const built = Date.now().toString(36);
 const define = defined(false, built);
 
 rmSync(out, { recursive: true, force: true });
 // Whoever has built this before has its files there, too, and nothing asks for them any more
-rmSync("../web/public/experimental", { recursive: true, force: true });
+rmSync(BEFORE, { recursive: true, force: true });
 const { metafile } = await build({
   ...OPTIONS,
   ...{ entryPoints: EACH_DOCUMENT.flatMap(filesOf), outdir: out, chunkNames: "chunks/[hash]" },

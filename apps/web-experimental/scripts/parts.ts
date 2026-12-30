@@ -6,7 +6,7 @@ import { relative, resolve } from "node:path";
 import type { BuildOptions, Metafile, Plugin } from "esbuild";
 import { LOOKS } from "../src/looks/names.ts";
 import { FILES } from "../src/ours.ts";
-import { STANDARD } from "./standard.ts";
+import { STANDARD, landing } from "./standard.ts";
 
 /** A setting from the environment. An empty one (a Docker build argument left out) counts as none. */
 export function setting(name: string): string | undefined {
@@ -27,14 +27,6 @@ export function whichUi(): { readonly linked: boolean; readonly name: string } {
   return { linked: false, name: commit === undefined ? version : `commit ${commit}` };
 }
 
-/**
- * What the home page says. Only that one needs it, and what pages import ends up in a file that all of them load.
- */
-function landing(): string {
-  const words: unknown = JSON.parse(readFileSync("../web/src/messages/en.json", "utf8"));
-  const isIt = typeof words === "object" && words !== null && "Landing" in words;
-  return JSON.stringify(isIt ? words.Landing : {});
-}
 /** What is written into the code. `built` stands in the HTML of a page, too. */
 export const defined = (isWatching: boolean, built: string): Readonly<Record<string, string>> => ({
   API_URL: JSON.stringify(api),
@@ -42,6 +34,7 @@ export const defined = (isWatching: boolean, built: string): Readonly<Record<str
   WATCHING: String(isWatching),
   BUILT: JSON.stringify(built),
   ADDRESSES: JSON.stringify(STANDARD),
+  // What the home page says. Only that one needs it, and what pages import ends up in a file that all of them load
   LANDING: JSON.stringify(landing()),
 });
 

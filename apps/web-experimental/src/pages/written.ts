@@ -1,8 +1,14 @@
 // The HTML that each page has before any script, for the build (scripts/written.ts). It runs in Node, and
 // takes the same code and the same drawings as a browser does. So nobody keeps a second page.
 import { write } from "@fitzzero/quickdraw-ui/twin";
-import { SITE_NAME, SITE_TAGLINE_LONG, SITE_TITLE, siteUrl } from "../../../web/src/lib/site";
 import { connect } from "../app";
+import {
+  SITE_NAME,
+  SITE_PICTURE,
+  SITE_TAGLINE_LONG,
+  SITE_TITLE,
+  siteUrl,
+} from "../from-standard/site";
 import { type Chosen, EACH_CHOICE, lettersIn, unnamed, usualIn } from "../looks/choices";
 import type { Light } from "../looks/light";
 import { OURS } from "./addresses";
@@ -120,7 +126,8 @@ function aboutOf(address: string): readonly string[] {
   const link = {
     ...{ title: SITE_NAME, description: SITE_TAGLINE_LONG, site_name: SITE_NAME, type: "website" },
     // Somebody else's server asks for it
-    image: new URL("/opengraph-image", siteUrl()).href,
+    image: new URL(SITE_PICTURE, siteUrl()).href,
+    ...{ "image:width": "1200", "image:height": "630" },
     "image:alt": SITE_TITLE,
   };
   return [
