@@ -117,6 +117,10 @@ export function checkReact({ inputs }: Metafile): void {
  * in its place, for good. A 404 is an answer, too: the page can be the one for an address that no page has.
  * The browser may have kept a wrong answer for a file, so the page first asks for all of them again, past
  * the browser's cache.
+ *
+ * The window hears of each file that hasn't come, before anybody else does. Only ours count, and only those that the
+ * page can't do without. For something that somebody else has put into the HTML, it would load again for ever, because
+ * the browser refuses that every time (policy.ts).
  */
 const comeAgain = `<script>
       let isWaiting = false;
@@ -139,6 +143,10 @@ const comeAgain = `<script>
         await Promise.allSettled(ours.map(get));
         location.reload();
       }
+      addEventListener("error", ({ target }) => {
+        const needed = 'script[src^="${FILES}/"], link[rel=stylesheet][href^="${FILES}/"]';
+        if (target.matches?.(needed)) comeAgain();
+      }, true);
     </script>`;
 /** The HTML of a document. `at` says where its script and its style are now. */
 export function documentOf(name: DocumentName, at: (file: string) => string): string {
@@ -149,6 +157,5 @@ export function documentOf(name: DocumentName, at: (file: string) => string): st
       .replaceAll(/\n *<!--.*?-->/gsu, "")
       .replaceAll(files, (_, file: string) => at(file))
       .replace("<title>", `${comeAgain}\n    $&`)
-      .replaceAll(/<script type="module"|<link rel="stylesheet"/gu, `$& onerror="comeAgain()"`)
   );
 }
