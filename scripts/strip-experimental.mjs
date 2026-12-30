@@ -73,7 +73,6 @@ for (const path of [
   "apps/api/src/services/board",
   "apps/api/src/auth/board-keys.ts",
   "apps/api/src/board-tools.ts",
-  "apps/api/src/board-tools.test.ts",
   "apps/api/src/__tests__/services/board.int.test.ts",
   "apps/api/src/__tests__/services/board-agent.int.test.ts",
   "apps/api/src/__tests__/services/board-wait.int.test.ts",

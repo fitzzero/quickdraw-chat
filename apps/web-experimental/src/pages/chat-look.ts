@@ -69,7 +69,7 @@ export const look = lookOf(
     },
     "One chat.Page.Body.Main.Messages.Talk.Coming.On its way.Beside.Bubble.My own name": who,
     "One chat.Page.Body.Main.Messages.Talk.Coming.On its way.Beside.Bubble.What I'm sending": soft,
-    "One chat.Page.Body.Main.Messages.Talk.Coming.On its way.Beside.Bubble.Sending": when,
+    "One chat.Page.Body.Main.Messages.Talk.Coming.On its way.Beside.Bubble.How it goes": when,
     "One chat.Page.Body.Main.Messages.Talk.Refused": close,
     "One chat.Page.Body.Main.Messages.Talk.Refused.Room": room,
     "One chat.Page.Body.Main.Messages.Talk.Refused.Not sent": beside,

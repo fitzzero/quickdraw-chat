@@ -51,7 +51,7 @@ interface HostedParty {
 
 /** What the host's page knows of the party it hosts. */
 export interface PartyHosting {
-  /** True while this page serves the party: its own feeds of it may subscribe then. */
+  /** True while this page serves the party. */
   readonly serving: boolean;
 }
 

@@ -1,4 +1,5 @@
 // A query that somebody watches, live from the server. It knows no page, as all live data here.
+// `holdQuery` does this too. Until core has a file for each function, all pages would load 2.5 KB for it.
 import { type QuickdrawConnection, callData } from "@fitzzero/quickdraw-core/client/core";
 
 /** A query, and the models whose rows change its answer. */

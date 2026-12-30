@@ -13,8 +13,10 @@ import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import {
   callData,
   type CallRequest,
+  channelOf,
   holdStream,
   liveStoreOf,
+  onEvent,
   type QuickdrawConnection,
 } from "@fitzzero/quickdraw-core/client/core";
 import type {
@@ -29,7 +31,7 @@ import type {
   Wire,
 } from "@fitzzero/quickdraw-ui/board";
 import { TalkWire, type ThreadNews } from "./board-talk-wire.js";
-import { boardContract, parseBoardLevel, tooLong } from "./contracts/board.js";
+import { boardContract, tooLong } from "./contracts/board.js";
 
 /** Whether the line is up, and whether one may draw. */
 export interface Line {
@@ -93,6 +95,8 @@ type BoardItem = Start | Stroke | Newer;
 export class BoardWire implements Wire {
   /** The name of this open page: its strokes, its hand and its undo go by it. */
   public readonly page: string;
+  /** Where this page's hand goes. */
+  private readonly channel;
   private readonly threads: TalkWire;
   private readonly items: Ears<BoardItem> = new Set();
   private readonly others: Ears<PageHand> = new Set();
@@ -129,17 +133,20 @@ export class BoardWire implements Wire {
         ? this.call(method, { id: options.id, ...input }, { kind, timeoutMs })
         : Promise.reject(new QuickdrawError("CONFLICT", "There's no connection")),
     );
-    const { events } = liveStoreOf(connection);
+    const store = liveStoreOf(connection);
+    this.channel = channelOf(store, { contract: boardContract, channel: "hand" });
+    // Somebody has given this person another level
+    const levels = onEvent(store, { contract: boardContract, event: "level" }, (said) => {
+      if (said.id === options.id) this.turn({ canDraw: said.canDraw });
+    });
     this.ends = [
       connection.subscribe(() => {
         if (!this.isConnected()) this.leave();
       }),
       connection.onHello(() => void this.enter()),
-      // Somebody has given this person another level
-      events.on(boardContract.name, "level", (said) => {
-        const { id, canDraw } = parseBoardLevel(said);
-        if (id === options.id) this.turn({ canDraw });
-      }),
+      (): void => {
+        levels.release();
+      },
     ];
   }
 
@@ -200,17 +207,12 @@ export class BoardWire implements Wire {
   }
 
   /**
-   * What this page's hand does. Nobody has to hear all of it, so without a connection it isn't
-   * kept. But Socket.IO's `volatile` isn't for this: it also drops a message while another one
-   * goes out, and the first hand of a page is how the others see that somebody has come.
+   * What this page's hand does. The first one is how the others see that somebody has come. Nobody
+   * has to hear all of it, so while the line is down it isn't kept.
    */
   public hand(hand: Hand): void {
     if (!this.now.isUp) return;
-    const { id } = this.options;
-    const message = { id, page: this.page, hand };
-    // quickdraw-5.0 finding: the client without React has no way to send on a channel
-    // oxlint-disable-next-line quickdraw/no-raw-socket -- see above
-    this.connection.socket.emit("qd:ch", [boardContract.name, "hand", message]);
+    this.channel.send({ id: this.options.id, page: this.page, hand });
   }
 
   /** Leaves the board for good. The connection stays. */

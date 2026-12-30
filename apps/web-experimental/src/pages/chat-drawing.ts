@@ -70,7 +70,7 @@ export default drawing({
                       Bubble: column.at("top right")({
                         "My own name": text("Ada Moss").example.onlyIn("first"),
                         "What I'm sending": text("I'll come by at three.").example,
-                        Sending: text("Sending…"),
+                        "How it goes": text("Sending…").example,
                       }),
                     }),
                     Side: column.wide(36)({
