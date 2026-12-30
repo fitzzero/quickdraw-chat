@@ -707,10 +707,10 @@ the API has:
 
 | The API has | Open boards have | Boards like this app's own pages, with 400 strokes each | Small boards, with 400 boxes at most |
 | ----------- | ---------------- | ------------------------------------------------------- | ------------------------------------ |
-| 512 MB      | 90 MB            | 60                                                      | 350                                  |
-| 1 GB        | 180 MB           | 120                                                     | 700                                  |
-| 2 GB        | 360 MB           | 240                                                     | 1,400                                |
-| 4 GB        | 730 MB           | 480                                                     | 2,800                                |
+| 512 MB      | 90 MB            | 55                                                      | 350                                  |
+| 1 GB        | 180 MB           | 110                                                     | 700                                  |
+| 2 GB        | 360 MB           | 220                                                     | 1,400                                |
+| 4 GB        | 730 MB           | 440                                                     | 2,800                                |
 
 The first two rows are measured (December 2026), and the others follow from them. Only open boards count,
 however many are stored. A board stays open while somebody is at it, and for ten minutes after that. When
@@ -719,12 +719,18 @@ others need the room sooner, those close first that nobody is at.
 - **For more boards, give the API more memory:** `--memory` in `.github/workflows/deploy.yml`, where it says
   `512Mi`. From 4 GB up to 15, Node takes no more by itself. There it needs
   `NODE_OPTIONS=--max-old-space-size=<MB>`, with about half of what the API has.
-- **When all of it is in use, nothing gets lost.** Whoever wants to open one more board waits. The page says so,
-  and opens it by itself once there's room. Whoever is at a board already draws on, until the open boards have
-  grown to a quarter more than that. Then all wait whose board isn't small.
-- **One person never gets all of it.** Whoever has more than a quarter waits as soon as only a quarter is left:
-  for one more board, and also with what they draw. That stays on their page, and goes out by itself. Nobody
-  else notices anything.
+- **When all of it is in use, whoever opens one more board waits.** The page says so, and opens it by itself once
+  there's room. Whoever is at a board already draws on, until the open boards have grown to a quarter more than
+  that. Then all wait whose board isn't small. What they draw meanwhile stays on their page, and goes out by
+  itself. Only during a deploy, [something that waits can get lost](#a-deploy-while-people-draw).
+- **One person alone never gets all of it.** Whoever has more than a quarter waits as soon as only a quarter is
+  left: for one more board, and also with what they draw or put somewhere else. Nobody else notices anything.
+- **Two of them can,** because each account counts for itself. Then nobody opens another board until one of the two
+  closes some.
+  <!-- ── quickdraw-game:start ── -->
+  A guest has an account, too.
+  <!-- ── quickdraw-game:end ── -->
+- **What only takes something away goes through for longer,** also for whoever has to wait with everything else.
 - **The log says when it's time for more memory:** "The open boards have all the memory that they get", every
   ten minutes at most, with how many are open.
 
@@ -748,6 +754,11 @@ Whoever opens or loads a page comes to the new one.
   That's what the older server has taken and not stored yet. Its log says which strokes these were ("A newer
   server has this board"). A page that has shown one of them then also drops all that still waits there, and
   says that the board went back to an earlier state.
+- **What waits for room can get lost, too.** Somebody's connection to the older server breaks, and the new one has
+  [no room for their board](#how-many-boards-have-room) right now. So their page waits there, with what it hasn't
+  sent yet. When others draw more than 400 strokes on the same board at the older server meanwhile, the page drops
+  what it hasn't sent, as after a long time without a connection. It says "Too much has changed here while this
+  page was away".
 
 **Once, everybody has to go before the new one comes:** when boards are on your server already, and it still
 has quickdraw-ui 2026.12.2 or older. Those versions don't look whether a board is newer than they are. They

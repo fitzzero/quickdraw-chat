@@ -463,12 +463,15 @@ server is `boardService`.
 - **How large a board gets, and how long a stroke may take, the `Room` says,** and it takes one that
   makes a full board smaller. It counts boxes and letters. What a board costs the server besides,
   `size.ts` counts here: how long the row gets, and how much memory the open board takes. Both are asked
-  before a stroke is done, so it says what a stroke adds at most (`growthOf`). When a later quickdraw-ui has
-  something new that a stroke can bring, look there first.
+  before a stroke is done, so it says what a stroke adds at most (`growthOf`).
+- **What an open board takes in memory** says `weight.ts`: what its `Room` knows of itself, and what that leaves
+  out, such as long addresses and where a stroke has put pages. `weight.test.ts` compares it with the real heap.
+  When a later quickdraw-ui has something new that a stroke can bring, look into both first.
 - **All open boards have a third of the server's heap together** (`space.ts`), and each counts for a quarter
-  of a megabyte at least, so whoever is at a small one can always draw there. When it's in use, those close that nobody is at, the one first that has rested longest
-  (`open-boards.ts`). After that, whoever wants one more waits. Somebody with more than a quarter waits
-  sooner, once only a quarter is left, also with their strokes. `DEPLOYMENT.md` says how many boards that is.
+  of a megabyte at least, so whoever is at a small one can always draw there. When it's in use, those close
+  that nobody is at, the one first that has rested longest (`open-boards.ts`). After that, whoever wants one
+  more waits. Somebody with more than a quarter waits sooner, once only a quarter is left, also with their
+  strokes. What only takes something away goes on for longer. `DEPLOYMENT.md` says how many boards that is.
 - **Nothing that somebody has drawn may depend on that.** Three rules, and `board-space`, `board-full` and
   `board-size` in the API's tests watch over them:
   - A board with somebody at it never closes and never begins anew. That's also a page whose line has broken
@@ -477,11 +480,15 @@ server is `boardService`.
   - Old strokes are the room's matter alone. An open board gets a new `Room` only after another server has
     written it (`catchUp`). Otherwise, a page that was away could lose what it hasn't sent.
   - Whoever waits makes no work for others. The database says what a board would take before anybody
-    reads it (`weightOfRow`), each person opens one after the other, and nothing is sent to anybody else.
+    reads it (`weightOfRow`), and when it takes more, that's known the next time (`weigh`). Each person opens one
+    after the other, and nothing is sent to anybody else.
 - **That there's no room is no error for a page** (`isNoRoom`). It stays at the board, keeps the stroke and
   sends it again after 5 seconds, then after 10, 20 and 30. Meanwhile it hears the others and says why it
   waits (`onWaits`). A server only knows the last 400 strokes, so when the others have drawn hundreds by then,
-  the page makes its own anew (`OLD`). A page whose board isn't open yet asks for that in the same way.
+  the page makes its own anew (`OLD`). And the board remembers what each page wants to take back (`wanted` in
+  `drawing.ts`), so an undo is still one after that. A page whose board isn't open yet asks for that in the same
+  way. During a deploy, it can lose what it hasn't sent: once others have drawn more than 400 strokes at the
+  older server meanwhile (`DEPLOYMENT.md`).
 - **A page that closes says so,** with a hand that has nothing in it (`BoardWire.close`, at `pagehide`).
   Without that, the server waits ten minutes for it to come back. It waits ten seconds all the same, because
   whoever loads a page again closes it first.
@@ -492,7 +499,9 @@ server is `boardService`.
   their ids, and whose they were (`drawnIn` in `database.ts`). A page and an id are one stroke.
 - **Two servers can have a board open, during a deploy.** Whoever finds the row
   written by the other one takes it, and does its own strokes again on it
-  (`again.ts`). What can't be done again is in the log.
+  (`again.ts`). What can't be done again is in the log. And nobody comes to a board before the server has looked
+  at its row (`look`), also when somebody else has just opened it. Otherwise a page could know more than the
+  board, and drop what it hasn't sent.
 - **A newer one can have written it with words that this one can't read** (`isNewer`). Then this server
   lets go of the board (`OpenBoard.letGo`), whether it's just opening it, looks at the row or wants to
   write it: it never writes that row again, nor anything about its threads. It takes no stroke, no undo

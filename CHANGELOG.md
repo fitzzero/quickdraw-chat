@@ -46,14 +46,19 @@ what `packages/shared/src/contracts/index.ts` names of it.
 ### Added
 
 - **All open boards together have a third of the server's heap.** With 512 MB for the API, that's room for about
-  60 boards like this app's own pages, or 350 small ones. `DEPLOYMENT.md` says how many it is with more, and
+  55 boards like this app's own pages, or 350 small ones. `DEPLOYMENT.md` says how many it is with more, and
   what to do for that ("How many boards have room"). When all of it is in use, those boards make room that
   nobody is at. After that, whoever wants to open one more waits. Their page says so, and goes on by itself.
-- **One person never gets all of it.** Whoever has more than a quarter waits as soon as only a quarter is left,
-  also with what they draw. It stays on their page meanwhile and arrives later. Nobody else notices anything.
+- **One person alone never gets all of it.** Whoever has more than a quarter waits as soon as only a quarter is
+  left, also with what they draw or put somewhere else. It stays on their page meanwhile and arrives later. Nobody
+  else notices anything. Two accounts together can have all of it. Then nobody opens another board until one of the
+  two closes some.
 - **A single board only gets so large.** Its row has 5 million letters at most. In memory it takes about 50 MB
-  at most, or half of what all have together, if that's less. Whoever wants more reads why it doesn't go. To
-  take something away always works.
+  at most, or half of what all have together, if that's less. Whoever wants more reads why it doesn't go, and can
+  still take something away.
+- **The server counts all that an open board keeps in memory:** the drawing, its last 400 strokes with the places of
+  pages in them, what was refused, and the threads. A test compares that with what Node really needs for it
+  (`weight.test.ts`).
 - **A page that closes tells the server,** so its board can soon make room for another one. When a page has only
   lost its line, it has ten minutes to come back, and its board stays open for it.
 
@@ -62,8 +67,11 @@ what `packages/shared/src/contracts/index.ts` names of it.
 - **While the server has no room,** `enter`, `stroke`, `say` and what an agent draws or says are refused with
   CONFLICT and `hasNoRoom` in the error's data (`isNoRoom` in `@project/shared`). Nothing was done then, and
   the same call goes through later. `BoardWire` takes care of that for a page.
-- **A stroke that takes back one which the board doesn't know any more** can only be as large as any other.
+- **A stroke that takes back one which the board doesn't know any more** can only be as large as any other. One that
+  has to wait for room stays what it is, however much the others draw meanwhile.
 - **`createBoards` takes the memory for open boards as well** (`memory`, in bytes), for tests with little of it.
+- **During a deploy, something that waits for room can get lost:** when others draw more than 400 strokes on the same
+  board at the older server meanwhile. The page says so (`DEPLOYMENT.md`, "A deploy while people draw").
 
 ## quickdraw-core 5.4.0, and a dozen workarounds less (2026-12-30)
 
