@@ -59,7 +59,7 @@ interface Course {
   readonly marks: readonly Mark[];
 }
 /** No piece of a wire is longer than this, so one sees light run through it. */
-const LONG = 9;
+const LONG = 12;
 function courseOf(part: Course["part"], stem: Stem): Course {
   const knots = knotsOf(stem);
   let far = stem.from;
@@ -104,33 +104,28 @@ interface Now {
   readonly much: number;
 }
 /**
- * What lies below it: first its shadow, then its light. Each look draws the same number of shapes, also those that nobody
- * sees in it. So the tree of one look can glide into that of another.
+ * What lies below it. A look has either a shadow for that, or light. Both are the same shapes, so the one glides into the other
+ * when another look comes. And all looks draw as many of them, also those that nobody sees.
  */
 function drawBelow({ pen, see, scale, time, much }: Now, colors: TreeColors): void {
-  const soft = (ink: Color, glow: number, covers: number) => {
-    // Nobody pays for the wide light of what isn't there
-    const isThere = strengthOf(ink) > 0;
-    return {
-      ...{ ink: seen(ink, much), thick: 0, shine: 1, covers },
-      glow: isThere ? glow * scale : 1,
-    };
-  };
-  const [across, down] = [11 * scale, 15 * scale];
-  const below = ([x, y]: Point): Point => [x + across, y + down];
   const shadow = colors["its shadow"];
-  const lines = SOFT.map(({ knots, thick }) => ({ line: lineOf(knots, see), thick }));
-  const hearts = CLUMPS.map(({ at, size: [wide] }) => ({ at: see([...at, 4]), wide }));
-  for (const { line, thick } of lines) pen.line(line.map(below), soft(shadow, thick + 4, 1));
-  for (const { at, wide } of hearts) {
-    pen.beam(below(at), below(at), soft(seen(shadow, 0.9), wide + 5, 1));
+  const isDark = strengthOf(shadow) > 0;
+  const [across, down] = isDark ? [11 * scale, 15 * scale] : [0, 0];
+  const below = ([x, y]: Point): Point => [x + across, y + down];
+  const soft = (ink: Color, far: number) => ({
+    ...{ ink: seen(ink, much), thick: 0, shine: 1, covers: isDark ? 1 : 0 },
+    // Nobody pays for the wide light of what isn't there
+    glow: strengthOf(ink) > 0 ? far * scale : 1,
+  });
+  for (const [k, { knots, thick }] of SOFT.entries()) {
+    const light = k < BARK.length ? 0 : colors["glow of the wires"];
+    const line = lineOf(knots, see).map(below);
+    pen.line(line, isDark ? soft(shadow, thick + 4) : soft(light, thick + 10));
   }
-  for (const { line, thick } of lines.slice(BARK.length)) {
-    pen.line(line, soft(colors["glow of the wires"], thick + 10, 0));
-  }
-  const breath = 0.8 + 0.2 * Math.sin(time * 0.9);
-  for (const { at, wide } of hearts) {
-    pen.beam(at, at, soft(seen(colors["glow of the leaves"], breath), wide + 22, 0));
+  const light = seen(colors["glow of the leaves"], 0.8 + 0.2 * Math.sin(time * 0.9));
+  for (const { at, size } of CLUMPS) {
+    const [middle, wide] = [below(see([...at, 4])), size[0]];
+    pen.beam(middle, middle, isDark ? soft(seen(shadow, 0.9), wide + 5) : soft(light, wide + 22));
   }
 }
 
@@ -147,7 +142,8 @@ function drawBark({ pen, see, scale, much }: Now, { trunk, round }: Dyed): void 
       ink: seen(trunk(0.66 + 0.6 * by), much),
       until: seen(trunk(0.58 - 0.9 * by), much),
     });
-    // It's round, so right at its side it's a bit darker again
+    // It's round, so right at its side it's a bit darker again. A thin branch is too thin for that
+    if ((knots[0]?.thick ?? 0) < 4 && !knots.some(({ thick }) => thick > 4)) continue;
     const inside = bright.map(([x, y], k): Point => {
       const [u, v] = dark[k] ?? [x, y];
       return [x + (u - x) * 0.36, y + (v - y) * 0.36];

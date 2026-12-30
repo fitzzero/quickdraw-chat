@@ -131,11 +131,11 @@ export interface TreeColors extends Readonly<Record<Part | `${Part}, dark`, Colo
   readonly "light on it": Color;
   /** It runs through the wires, from the roots into the fruits. */
   readonly "light in it": Color;
-  /** So the wires and the leaves shine on what is around them. */
-  readonly "glow of the wires": Color;
-  readonly "glow of the leaves": Color;
   /** It lies on the page, to the right of the tree and below it. */
   readonly "its shadow": Color;
+  /** Without a shadow, the wires and the leaves can shine on what is around them. */
+  readonly "glow of the wires": Color;
+  readonly "glow of the leaves": Color;
 }
 /** All that a look has to say something about. */
 export type Every<L> = Jobs<L> & Readonly<Record<keyof Inks, L>>;

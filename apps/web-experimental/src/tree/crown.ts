@@ -123,19 +123,18 @@ function sort(first: number, last: number): void {
 
 /** A place on the page that is written anew all the time, so that no picture makes thousands of them. */
 type Spot = [x: number, y: number];
-const four = (): readonly [Spot, Spot, Spot, Spot] => [
-  [0, 0],
+const three = (): readonly [Spot, Spot, Spot] => [
   [0, 0],
   [0, 0],
   [0, 0],
 ];
-/** Four points on each side of a leaf, from its tail to its tip. They're the same ones for all leaves. */
-const [UPPER, LOWER] = [four(), four()];
+/** Three points on each side of a leaf: its tail, its middle and its tip. They're the same ones for all leaves. */
+const [UPPER, LOWER] = [three(), three()];
 /**
  * How wide a leaf is at each of them. quickdraw-ui, to go with a later version: a sheet that ends in one point is only half
  * as strong there, so a leaf has a tip that is a bit blunt.
  */
-const WIDE = [0.06, 0.86, 0.88, 0.06] as const;
+const WIDE = [0.42, 1, 0.1] as const;
 /** Finds its outline, out of its four points on the page. */
 function outline(from: number): void {
   const at = from * 3;
@@ -143,8 +142,8 @@ function outline(from: number): void {
     const [tail, one] = [SEEN[at + way] ?? 0, SEEN[at + 3 + way] ?? 0];
     const [tip, other] = [SEEN[at + 6 + way] ?? 0, SEEN[at + 9 + way] ?? 0];
     const [middle, half] = [(one + other) / 2, (one - other) / 2];
-    const line = [tail, middle + (tail - middle) * 0.42, middle + (tip - middle) * 0.34, tip];
-    for (const k of [0, 1, 2, 3] as const) {
+    const line = [tail, middle, tip];
+    for (const k of [0, 1, 2] as const) {
       UPPER[k][way] = (line[k] ?? 0) + half * WIDE[k];
       LOWER[k][way] = (line[k] ?? 0) - half * WIDE[k];
     }
