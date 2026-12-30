@@ -7,6 +7,7 @@ import { EACH_LOOK, LOOKS, type LookName } from "../src/looks/names.ts";
 import { FILES } from "../src/ours.ts";
 import type { Written } from "../src/pages/written.ts";
 import { NAMED, itsFiles } from "./looks.ts";
+import { checkTables } from "./tables.ts";
 
 /** The scripts that a build has made, by their addresses. */
 export type Outputs = Readonly<
@@ -61,8 +62,7 @@ function scriptsFor(sources: readonly string[], outputs: Outputs): readonly stri
   return [...all];
 }
 /** Nobody loads a look that they don't wear, nor what only that one needs. */
-function checkLooks(scripts: readonly string[], outputs: Outputs): void {
-  const inputs = scripts.flatMap((address) => Object.keys(outputs[address]?.inputs ?? {}));
+function checkLooks(inputs: readonly string[]): void {
   const look = inputs.find(
     (input) =>
       // `src` in a commit from GitHub, or in a folder that is linked
@@ -156,7 +156,9 @@ export function pageHtml(page: Written, { html, css, outputs, version, built }: 
   // The HTML asks for that one itself
   const isRoot = (address: string): boolean => outputs[address]?.entryPoint === ROOT;
   const scripts = scriptsFor(sources, outputs).filter((address) => !isRoot(address));
-  checkLooks(scripts, outputs);
+  const inputs = scripts.flatMap((address) => Object.keys(outputs[address]?.inputs ?? {}));
+  checkLooks(inputs);
+  checkTables(inputs);
   const ofLook = (look: LookName): string[] => [
     ...scriptsFor([`src/looks/${look}.ts`], outputs)
       .filter((address) => !scripts.includes(address))

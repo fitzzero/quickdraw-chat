@@ -22,6 +22,7 @@ import {
 } from "./parts.ts";
 import { withLook } from "./looks.ts";
 import { BEFORE, OUT, buildIn } from "./standard.ts";
+import { tablesApart } from "./tables.ts";
 import { type Outputs, pageHtml, pagesIn, sheetsOf } from "./written.ts";
 
 // esbuild writes down what it has made by a path from here, and `addressOf` looks for this in it
@@ -53,7 +54,7 @@ const { metafile } = await build({
   ...OPTIONS,
   ...{ entryPoints: EACH_DOCUMENT.flatMap(filesOf), outdir: out, chunkNames: "chunks/[hash]" },
   // Each page loads only the functions of quickdraw-core that it uses
-  ...{ minify: true, define, plugins: [forPages.esbuild()] },
+  ...{ minify: true, define, plugins: [forPages.esbuild(), ...tablesApart] },
 });
 checkReact(metafile);
 
