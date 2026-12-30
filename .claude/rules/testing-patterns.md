@@ -193,6 +193,7 @@ builds the web app into `.next-browser` first. Its Chromium comes with
 - **CI runs one half on each of two machines** (`--shard`), the desk and the phone, because
   that's the order of the projects in `playwright.config.ts`. The check `browser-tests` stands
   for both.
-- A page that logs an error fails its test, and there are no retries: a test that
+- A page that logs an error fails its test, and so does one that its own policy
+  refuses something (`hearRefusals` in `fixtures.ts`). There are no retries: a test that
   fails now and then is a fault to find. `test-results/` has the page as text and
   a trace of each failure; CI uploads it.
