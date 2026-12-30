@@ -33,16 +33,16 @@ It also `writes` models no service's rows live in: `chatMember`, `gameScore`, `b
 
 ## Entity
 
-| Field           | Type                                                                  | Level | Notes            |
-| --------------- | --------------------------------------------------------------------- | ----- | ---------------- |
-| `id`            | `string`                                                              |       |                  |
-| `email`         | `string`                                                              | Admin |                  |
-| `name`          | `string \| null`                                                      |       |                  |
-| `image`         | `string \| null`                                                      |       |                  |
-| `serviceAccess` | `Record<string, "Public" \| "Read" \| "Moderate" \| "Admin"> \| null` | Admin |                  |
-| `isGuest`       | `boolean`                                                             |       |                  |
-| `createdAt`     | `string`                                                              |       | format date-time |
-| `updatedAt`     | `string`                                                              |       | format date-time |
+| Field           | Type                                                                  | Level | Notes                                                             |
+| --------------- | --------------------------------------------------------------------- | ----- | ----------------------------------------------------------------- |
+| `id`            | `string`                                                              |       |                                                                   |
+| `email`         | `string`                                                              | Admin |                                                                   |
+| `name`          | `string \| null`                                                      |       |                                                                   |
+| `image`         | `string \| null`                                                      |       |                                                                   |
+| `serviceAccess` | `Record<string, "Public" \| "Read" \| "Moderate" \| "Admin"> \| null` | Admin | Service-wide grants, by service name: { "chatService": "Admin" }. |
+| `isGuest`       | `boolean`                                                             |       | An anonymous game guest.                                          |
+| `createdAt`     | `string`                                                              |       | format date-time                                                  |
+| `updatedAt`     | `string`                                                              |       | format date-time                                                  |
 
 A caller receives a field only with at least its level on the row.
 

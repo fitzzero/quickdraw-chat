@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
-import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import { describeAccessMatrix, expectBudget } from "@fitzzero/quickdraw-core/testing";
+import { QuickdrawError, type CallReply } from "@fitzzero/quickdraw-core";
+import { describeAccessMatrix, emitWithAck, expectBudget } from "@fitzzero/quickdraw-core/testing";
 import { testPrisma, resetDatabase, seedTestUsers } from "@project/db/testing";
 import { documentService } from "../../services/document/index.js";
 import { agent, startTestApp, subscribeEntity, user, type ApiTestApp } from "../utils/app.js";
@@ -86,6 +86,21 @@ describe("DocumentService (read/write kit)", () => {
     ).toMatchObject({ title: "Final", text: "v2" });
     expect(await regular.documentService.delete({ id: created.id })).toBeNull();
     expect(await testPrisma.document.findUnique({ where: { id: created.id } })).toBeNull();
+  });
+
+  // old names: goes with the release after this one
+  it("takes a document's words from an agent that still says content", async () => {
+    const { socket } = await app.connect(user(users.regular.id));
+    const say = (m: string, i: object): Promise<CallReply> =>
+      emitWithAck<CallReply>(socket, "qd:call", { id: 1, s: "documentService", m, i });
+
+    expect(await say("create", { title: "Old", content: "v1" })).toMatchObject({ ok: true });
+    const { id, text } = await testPrisma.document.findFirstOrThrow({ where: { title: "Old" } });
+    expect(text).toBe("v1");
+
+    expect(await say("update", { id, content: "v2" })).toMatchObject({ ok: true });
+    expect((await testPrisma.document.findUniqueOrThrow({ where: { id } })).text).toBe("v2");
+    socket.close();
   });
 
   it("answers NOT_FOUND for a missing document to a service-wide reader", async () => {

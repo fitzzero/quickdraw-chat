@@ -15,6 +15,11 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
 - Schema at `packages/db/prisma/schema.prisma`; the generated client is
   `packages/db/prisma/generated` (gitignored, `bun run db:generate`).
   PascalCase models, `@@map("snake_case")` table names.
+- **A new model or field has the name that schema.org has for it** (`https://schema.org/<name>`), if that means the same: `Event`, `Order`, `Comment`; `name`, `text`, `telephone`, `startDate`.
+- **Another row is that name and `Id`:** `author` and `authorId`. What belongs to somebody's account has `userId`.
+- **What the database notes about a row keeps Prisma's names:** `createdAt`. `dateCreated` is when the thing itself was made.
+- **If nothing fits, plain words:** `level`, `status`. But none that people would misread, such as `address` for a link.
+- **A field that pages read keeps its name,** `title` for example, or has both names for one release.
 - `db` is `trackPrisma(...)` over the same pool, typed
   `Tracked<PrismaClient>`: every service writes through it, and so do
   sign-ins (in `qd.run`), so quickdraw's flush sends entity frames and

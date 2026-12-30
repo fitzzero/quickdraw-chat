@@ -142,7 +142,7 @@ closed) is the linked `quickdraw-access.md`.
   <!-- ── quickdraw-game:end ── -->
 - **Admin screens**: each contract's `admin.contract({ editable })` names the
   only fields the admin kit writes (a chat's title, a document's title and
-  content, ...), so no owner, chat link or author is rewritten from them;
+  text, ...), so no owner, chat link or author is rewritten from them;
   any other field is `VALIDATION`, and the forms show it read-only.
   Chats, messages and documents have no `adminCreate`. Only a person manages a
   user there (`kinds: ["user"]` on `userService`'s admin writes, grants

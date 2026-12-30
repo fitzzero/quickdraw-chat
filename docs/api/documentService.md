@@ -22,15 +22,15 @@ No other service: its declarations name none.
 
 ## Entity
 
-| Field       | Type                                                                               | Notes            |
-| ----------- | ---------------------------------------------------------------------------------- | ---------------- |
-| `id`        | `string`                                                                           |                  |
-| `title`     | `string`                                                                           |                  |
-| `content`   | `string`                                                                           |                  |
-| `ownerId`   | `string`                                                                           |                  |
-| `acl`       | `{ userId: string; level: "Public" \| "Read" \| "Moderate" \| "Admin" }[] \| null` |                  |
-| `createdAt` | `string`                                                                           | format date-time |
-| `updatedAt` | `string`                                                                           | format date-time |
+| Field       | Type                                                                               | Notes                                                 |
+| ----------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `id`        | `string`                                                                           |                                                       |
+| `title`     | `string`                                                                           |                                                       |
+| `text`      | `string`                                                                           | Any text, Markdown for example. It's stored as it is. |
+| `ownerId`   | `string`                                                                           |                                                       |
+| `acl`       | `{ userId: string; level: "Public" \| "Read" \| "Moderate" \| "Admin" }[] \| null` |                                                       |
+| `createdAt` | `string`                                                                           | format date-time                                      |
+| `updatedAt` | `string`                                                                           | format date-time                                      |
 
 ## Methods
 
@@ -76,7 +76,7 @@ Input:
 | `limit?`      | `integer`                                                                       | 1 to 200; default 50 |
 | `totalCount?` | `boolean`                                                                       |                      |
 
-Output: `{ items: { id: string; title: string; content: string; ownerId: string; acl: { userId: string; level: "Public" | "Read" | "Moderate" | "Admin" }[] | null; createdAt: string; updatedAt: string }[]; nextCursor: string | null; totalCount?: integer }`.
+Output: `{ items: { id: string; title: string; text: string; ownerId: string; acl: { userId: string; level: "Public" | "Read" | "Moderate" | "Admin" }[] | null; createdAt: string; updatedAt: string }[]; nextCursor: string | null; totalCount?: integer }`.
 
 ### `create`
 
@@ -91,16 +91,16 @@ Access: `"authenticated"`: any signed-in caller.
 
 Input:
 
-| Field      | Type     | Notes                     |
-| ---------- | -------- | ------------------------- |
-| `title`    | `string` | 1 to 200 characters       |
-| `content?` | `string` | at most 100000 characters |
+| Field   | Type     | Notes                                                                            |
+| ------- | -------- | -------------------------------------------------------------------------------- |
+| `title` | `string` | 1 to 200 characters                                                              |
+| `text?` | `string` | at most 100000 characters; Any text, Markdown for example. It's stored as it is. |
 
 Output: one row as the `entity` projection.
 
 ### `update`
 
-Changes a document's title or content.
+Changes a document's title or text.
 
 A mutation.
 
@@ -111,11 +111,11 @@ Access: `{ service: "Moderate", entry: "Moderate" }`: a service-wide grant of Mo
 
 Input:
 
-| Field      | Type     | Notes                     |
-| ---------- | -------- | ------------------------- |
-| `id`       | `string` | at least 1 character      |
-| `title?`   | `string` | 1 to 200 characters       |
-| `content?` | `string` | at most 100000 characters |
+| Field    | Type     | Notes                                                                            |
+| -------- | -------- | -------------------------------------------------------------------------------- |
+| `id`     | `string` | at least 1 character                                                             |
+| `title?` | `string` | 1 to 200 characters                                                              |
+| `text?`  | `string` | at most 100000 characters; Any text, Markdown for example. It's stored as it is. |
 
 Output: one row as the `entity` projection.
 
@@ -241,7 +241,7 @@ Input:
 | `page?`     | `integer`                                                                       | 1 to 1000000; default 1 |
 | `pageSize?` | `integer`                                                                       | 1 to 100; default 20    |
 
-Output: `{ items: { id?: string; title?: string; content?: string; ownerId?: string; acl?: { userId: string; level: "Public" | "Read" | "Moderate" | "Admin" }[] | null; createdAt?: string; updatedAt?: string }[]; total: integer; page: integer; pageSize: integer; totalPages: integer }`.
+Output: `{ items: { id?: string; title?: string; text?: string; ownerId?: string; acl?: { userId: string; level: "Public" | "Read" | "Moderate" | "Admin" }[] | null; createdAt?: string; updatedAt?: string }[]; total: integer; page: integer; pageSize: integer; totalPages: integer }`.
 
 ### `adminGet`
 
@@ -261,7 +261,7 @@ Input:
 | ----- | -------- | -------------------- |
 | `id`  | `string` | at least 1 character |
 
-Output: `{ id?: string; title?: string; content?: string; ownerId?: string; acl?: { userId: string; level: "Public" | "Read" | "Moderate" | "Admin" }[] | null; createdAt?: string; updatedAt?: string }`.
+Output: `{ id?: string; title?: string; text?: string; ownerId?: string; acl?: { userId: string; level: "Public" | "Read" | "Moderate" | "Admin" }[] | null; createdAt?: string; updatedAt?: string }`.
 
 ### `adminUpdate`
 
@@ -276,12 +276,12 @@ Access: `{ service: "Admin" }`: a service-wide grant of Admin or more.
 
 Input:
 
-| Field  | Type                                   | Notes                |
-| ------ | -------------------------------------- | -------------------- |
-| `id`   | `string`                               | at least 1 character |
-| `data` | `{ title?: string; content?: string }` |                      |
+| Field  | Type                                | Notes                |
+| ------ | ----------------------------------- | -------------------- |
+| `id`   | `string`                            | at least 1 character |
+| `data` | `{ title?: string; text?: string }` |                      |
 
-Output: `{ id?: string; title?: string; content?: string; ownerId?: string; acl?: { userId: string; level: "Public" | "Read" | "Moderate" | "Admin" }[] | null; createdAt?: string; updatedAt?: string }`.
+Output: `{ id?: string; title?: string; text?: string; ownerId?: string; acl?: { userId: string; level: "Public" | "Read" | "Moderate" | "Admin" }[] | null; createdAt?: string; updatedAt?: string }`.
 
 ### `adminDelete`
 

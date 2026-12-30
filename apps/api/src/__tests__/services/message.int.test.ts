@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
-import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import { describeAccessMatrix } from "@fitzzero/quickdraw-core/testing";
+import { QuickdrawError, type CallReply } from "@fitzzero/quickdraw-core";
+import { describeAccessMatrix, emitWithAck } from "@fitzzero/quickdraw-core/testing";
 import { testPrisma, resetDatabase, seedTestUsers } from "@project/db/testing";
 import type { MessageDTO } from "@project/shared";
 import { messageService } from "../../services/message/index.js";
@@ -82,6 +82,36 @@ describe("MessageService", () => {
     expect(page2.items.map((m) => m.text)).toEqual(["First message"]);
     expect(page2.cursor).toBeNull();
     socket.close();
+  });
+
+  // old names: goes with the release after this one
+  it("takes a message from a page from before the deploy, and that page can read it", async () => {
+    const regular = as(users.regular.id);
+    const chat = await regular.chatService.createChat({ title: "Old page" });
+    const { socket } = await app.connect(user(users.regular.id));
+    const input = { id: crypto.randomUUID(), chatId: chat.id, content: "Written before" };
+    const frame = { id: 1, s: "messageService", m: "postMessage", i: input };
+    const reply = await emitWithAck<CallReply>(socket, "qd:call", frame);
+    expect(reply).toMatchObject({ ok: true, d: { id: input.id } });
+    expect(await testPrisma.message.findUniqueOrThrow({ where: { id: input.id } })).toMatchObject({
+      text: "Written before",
+      authorId: users.regular.id,
+    });
+
+    const reader = await app.connect(user(users.regular.id));
+    const page = await subscribeScope(reader, "messageService", "byChat", chat.id);
+    const author = { id: users.regular.id, name: "Regular User", image: null };
+    expect(page).toMatchObject({
+      ok: true,
+      items: [
+        {
+          ...{ text: "Written before", authorId: users.regular.id, author },
+          ...{ content: "Written before", userId: users.regular.id, user: author },
+        },
+      ],
+    });
+    socket.close();
+    reader.close();
   });
 
   it("keeps the id the sender made, and answers it again CONFLICT without writing twice", async () => {

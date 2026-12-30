@@ -10,6 +10,7 @@ import {
   idResultSchema,
   isoDateSchema,
   publicProfileSchema,
+  takesContent,
 } from "./helpers.js";
 
 /**
@@ -30,8 +31,17 @@ const postMessageSchema = z.object({
   // instead of writing it twice. Left out, the server makes one.
   id: clientMessageIdSchema.optional(),
   chatId: cuidSchema("chat ID"),
-  text: z.string().min(1, "Text is required").max(10000, "Text must be 10000 characters or less"),
-  role: z.enum(["user", "assistant", "system"]).optional(),
+  text: z
+    .string()
+    .min(1, "Text is required")
+    .max(10000, "Text must be 10000 characters or less")
+    .describe("Plain text, shown as it was typed: no Markdown."),
+  role: z
+    .enum(["user", "assistant", "system"])
+    .optional()
+    .describe(
+      "Who speaks: a person (user), a model (assistant) or the app itself (system). Without it: user.",
+    ),
 });
 
 /**
@@ -44,8 +54,8 @@ const postMessageSchema = z.object({
 const messageSchema = z.object({
   id: z.string(),
   chatId: z.string(),
-  authorId: z.string(),
-  text: z.string(),
+  authorId: z.string().describe("The user whose account has posted it. They may delete it."),
+  text: z.string().describe("Plain text, shown as it was typed: no Markdown."),
   role: z.string(),
   createdAt: isoDateSchema,
 });
@@ -53,6 +63,10 @@ const messageSchema = z.object({
 /** A message with its author's public profile: what a chat's history shows. */
 const messageWithAuthorSchema = messageSchema.extend({
   author: publicProfileSchema,
+  // old names: a page from before the deploy reads these. They go with the release after this one
+  userId: z.string().optional().describe("The old name of authorId"),
+  user: publicProfileSchema.optional().describe("The old name of author"),
+  content: z.string().optional().describe("The old name of text"),
 });
 
 export const messageContract = defineContract("messageService", {
@@ -62,7 +76,8 @@ export const messageContract = defineContract("messageService", {
   projections: { withAuthor: messageWithAuthorSchema },
   methods: {
     postMessage: mutation({
-      input: postMessageSchema,
+      // old names: only the schema stays with the release after this one
+      input: takesContent(postMessageSchema),
       output: idResultSchema,
       describe:
         "Posts a message to a chat the caller is a member of, under the id the caller made for it (a UUID) if it gave one: an id that exists answers CONFLICT and writes nothing.",

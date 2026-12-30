@@ -1,5 +1,34 @@
 # Changelog
 
+## A message has a text and an author, a document has a text (2026-12-30)
+
+No migration: the code has other names, and the database keeps its columns `content` and `user_id`. An app that was made
+before can leave its names as they are. **If it takes the new ones over,** it takes all of this together:
+`packages/db/prisma/schema.prisma` and `packages/db/src/demo.ts`, `packages/shared/src/contracts`, the four services
+`message`, `document`, `push-subscription` and `user`, both web apps and their tests. Then it runs
+`bun run db:generate`. **If it keeps its own** but takes over `apps/web-experimental` or `apps/browser-tests`, it puts
+the old names back in `pages/chat.ts` and in the browser tests.
+
+**An app with several servers behind Redis** brings the server in one release and the pages in the next. Until the older
+servers are gone, they send rows with only the old names to everybody.
+
+### Changed
+
+- **A message's `content` is its `text`, its `userId` is its `authorId`, and its `user` is its `author`.** A document's
+  `content` is its `text`, too. schema.org has these names, and they say more than ours did. All others were looked up
+  there as well, and stay.
+- **For one release, both names are there.** A page or an agent from before the deploy still says `content`, and still
+  reads `content`, `userId` and `user` in a chat's messages. So a message is up to twice as long on its way until the
+  next release. `git grep "old names:"` finds everything that goes then.
+- **In the admin screens,** two columns have another heading: "Author Id" and "Text". A page of them that was open
+  before the deploy has to be loaded again before one can correct a message or a document.
+
+### Added
+
+- **More fields say what they hold,** in `docs/api` and to agents: that a message is shown as it was typed, without
+  Markdown, for example.
+- **A rule says how the next field gets its name,** in `.claude/rules/database-patterns.md`.
+
 ## The quickdraw-ui app runs only its own scripts (2026-12-30)
 
 No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
