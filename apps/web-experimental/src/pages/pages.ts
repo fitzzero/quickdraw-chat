@@ -22,6 +22,8 @@ export const frame = frameOn(connection);
 export interface Shared extends Around {
   /** Puts the look on a page that somebody wears. */
   readonly puts: Puts;
+  /** How high the window is, in pixels. Only the home page goes by that, so it's as it was there last. */
+  readonly high: number;
   /** While one develops, it's another one for each new code of the page that is there. */
   readonly times?: number;
 }
@@ -92,7 +94,7 @@ export const app = pages(steady(PAGES), {
     const puts = (): Skin => {
       throw new Error("No look has come yet");
     };
-    return { ...NOTHING_YET, look, awaited, puts };
+    return { ...NOTHING_YET, look, awaited, puts, high: innerHeight };
   },
 });
 

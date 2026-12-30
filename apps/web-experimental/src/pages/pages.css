@@ -24,6 +24,11 @@ body {
   transition: none !important;
 }
 
+/* Until its script is there, only CSS knows how much of the window the first screen of the home page takes (home-look.ts) */
+#page[data-file="home"] [data-in] main > .v > .in > :first-child > :first-child {
+  min-height: max(480px, round(76dvh, 1px));
+}
+
 #page > p {
   margin: 0;
   padding: 24px;

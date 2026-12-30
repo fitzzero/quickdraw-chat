@@ -4,7 +4,7 @@ import { CODE, LOGO, TITLE } from "../standard";
 import { type Around, type Open, looks } from "./frame-screen";
 import { barOnDesk, barOnPhone } from "./home-bar";
 import Drawing from "./home-drawing";
-import { look } from "./home-look";
+import { look, lookIn } from "./home-look";
 import {
   BUILT_WITH,
   COMMANDS,
@@ -18,7 +18,7 @@ import {
   type Piece,
   WORDS,
 } from "./home-words";
-import { type OurPage, type Setter, frame } from "./pages";
+import { type OurPage, type Setter, app, frame } from "./pages";
 import { type Place, type Some, inRows, placesIn } from "./rows";
 import { across, isPhone } from "./windows";
 
@@ -71,9 +71,12 @@ const LineOf = ({ pieces }: Line): Fill<typeof Drawing, "Line"> => ({
 
 /** The page itself, on a desk as on a phone. */
 function page(around: Around, open: (feature: Feature) => void) {
-  const size = across(around);
+  // Nothing stands beside the page, so each desk has room for three
+  const size = isPhone(around) ? across(around) : 3;
   return {
-    "Large logo": LOGO,
+    Pitch: isPhone(around) ? "on a phone" : "on a desk",
+    Tree: LOGO,
+    "Small tree": LOGO,
     Name: WORDS.title,
     Tagline: WORDS.tagline,
     Subtitle: WORDS.subtitle,
@@ -116,6 +119,26 @@ function dialog({ reads }: State, set: Setter<State>) {
   };
 }
 
+/** So long nobody has to pull at the edge of the window until the page goes by its new height, in milliseconds. */
+const RESTS = 150;
+/** Says how high the window is, and once more each time that this has changed. Answers with how to stop. */
+function watchHeight(tell: (high: number) => void): () => void {
+  let rests: ReturnType<typeof setTimeout> | undefined;
+  const now = (): void => {
+    tell(innerHeight);
+  };
+  const soon = (): void => {
+    clearTimeout(rests);
+    rests = setTimeout(now, RESTS);
+  };
+  now();
+  addEventListener("resize", soon);
+  return () => {
+    clearTimeout(rests);
+    removeEventListener("resize", soon);
+  };
+}
+
 let read = (_: string): void => undefined;
 /** One function for all cards, so none of them runs again for nothing. */
 const open = ({ id }: Feature): void => {
@@ -123,12 +146,14 @@ const open = ({ id }: Feature): void => {
 };
 const home: OurPage<"/", State> = {
   tab: TITLE,
-  skin: ({ puts }) => puts(look),
+  skin: ({ puts, high }) => puts(lookIn(high)),
   follow: (set) => {
     read = (reads) => {
       set(() => ({ reads }));
     };
-    return undefined;
+    return watchHeight((high) => {
+      app.set(() => ({ high }));
+    });
   },
   show: (now, set) => {
     const own = page(now, open);

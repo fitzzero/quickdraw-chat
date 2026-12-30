@@ -4,8 +4,8 @@ import type { Locator, Page } from "playwright/test";
 import { standInARow } from "../board-steps.js";
 import { holdScripts } from "../first-steps.js";
 import { expect, test } from "../fixtures.js";
-import { isThrough } from "../pages-steps.js";
-import { main, openMine, topOf } from "../steps.js";
+import { isThrough, openSilent } from "../pages-steps.js";
+import { main, openMine, staysPut, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has this one");
 
@@ -56,6 +56,53 @@ test.describe("the bar", () => {
     await expect(opened).toBeHidden();
     await expect(face).toBeFocused();
   });
+});
+
+test("the first screen takes most of a high window, from the first picture on", async ({
+  context,
+  isMobile,
+}) => {
+  test.skip(isMobile, "no phone is that high");
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1280, height: 1300 });
+  const { letGo } = await holdScripts(page);
+  await openSilent(page, "/");
+  const next = main(page).getByRole("heading", { name: "Everything wired, nothing hidden" });
+  await expect(next).toBeVisible();
+  const at = await topOf(next);
+  expect(at).toBeGreaterThan(0.76 * 1300);
+  await staysPut(next, letGo);
+  // It goes by the window that is there now
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await expect.poll(() => topOf(next)).toBe(at - 0.76 * 300);
+  await page.setViewportSize({ width: 1280, height: 1300 });
+  await expect.poll(() => topOf(next)).toBe(at);
+});
+
+test("all cards are equally wide, also those in a row that isn't full", async ({
+  isMobile,
+  open,
+}) => {
+  test.skip(isMobile, "a phone has them below each other");
+  const page = await open("user", "/");
+  const cards = main(page).getByRole("button").filter({ hasText: "View the code" });
+  // One in a row, then two, and then three. The template's nine cards fill each row of three, and a new
+  // app has fewer
+  for (const [width, across] of [
+    [500, 1],
+    [700, 2],
+    [900, 3],
+    [1280, 3],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(async () => {
+      const boxes = await Promise.all((await cards.all()).map((card) => card.boundingBox()));
+      const [widths, lefts] = [boxes.map((box) => box?.width), boxes.map((box) => box?.x)].map(
+        (all) => new Set(all.map((one) => Math.round(one ?? 0))),
+      );
+      expect([widths?.size, lefts?.size]).toEqual([1, across]);
+    }).toPass();
+  }
 });
 
 test.describe("its first picture on a desk", () => {

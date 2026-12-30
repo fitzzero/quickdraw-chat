@@ -1,6 +1,7 @@
 // The boxes of the home page, beside the frame: how large they are, and what for.
-import { freeLookOf, inTheMiddle, only, small } from "../looks/look";
+import { type Boxes, type PageLook, freeLookOf, inTheMiddle, only, small } from "../looks/look";
 import Drawing from "./home-drawing";
+import { HIGH } from "./windows";
 
 /** Letters of code are all equally wide. */
 const code = {
@@ -32,7 +33,7 @@ const way = { job: "way" } as const;
 /** What doesn't fit beside the pages in one line. */
 const tiny = { words: { size: 12, line: 16 }, ...soft } as const;
 
-export const look = freeLookOf(Drawing, {
+const BOXES: Boxes<typeof Drawing> = {
   Home: { pad: 0, gap: 0 },
   "Home phone": { pad: 0, gap: 0 },
   "Home.Bar": { ...bar, pad: [6, 20], gap: 8 },
@@ -62,16 +63,21 @@ export const look = freeLookOf(Drawing, {
   // keyboard always has that much around the place where they are, too
   "Home.Main": { pad: [80, 24], gap: 16 },
   "Home phone.Main": { pad: [72, 12] },
-  "Home.Main.First screen": { pad: [40, 0] },
-  "Home.Main.First screen.Pitch": { pad: [24, 0], gap: 18, circle: 220, job: "light" },
-  "Home.Main.First screen.Pitch.Large logo": { job: "logo" },
+  "Home.Main.First screen": { gap: 0 },
+  "Home.Main.First screen.Pitch": { pad: [8, 0], gap: 16, circle: 220, job: "light" },
+  "Home.Main.First screen.Pitch.Tree": { job: "logo" },
+  "Home.Main.First screen.Pitch.Small tree": { job: "logo" },
   "Home.Main.First screen.Pitch.Name": {
     ...{ ...inTheMiddle, words: { size: 60, weight: 800, line: 68, track: -2 }, job: "name" },
   },
   "Home.Main.First screen.Pitch.Tagline": {
     ...{ middle: true, words: { size: 20, weight: 600, line: 28 }, job: "strong" },
   },
-  "Home.Main.First screen.Pitch.Subtitle": { middle: true, words: { size: 16, line: 25 }, ...soft },
+  "Home.Main.First screen.Pitch.Subtitle": {
+    middle: true,
+    words: { size: 16, line: 25 },
+    ...soft,
+  },
   "Home.Main.First screen.Pitch.Ways": { pad: [8, 0] },
   // ── quickdraw-game:start ──
   "Home.Main.First screen.Pitch.Ways.Play the demo": { ...start, job: "first" },
@@ -147,4 +153,14 @@ export const look = freeLookOf(Drawing, {
   "Home.One feature.Story.Both.View source": {
     ...{ pad: [8, 16], words: { weight: 600 }, job: "first" },
   },
-});
+};
+
+/** So much of the window the first screen takes at least, in pixels. Then what comes after it looks out below. */
+const mostOf = (window: number): number => Math.max(480, Math.round(window * 0.76));
+/** For a window that is so many pixels high. */
+export const lookIn = (window: number): PageLook =>
+  freeLookOf(Drawing, {
+    ...BOXES,
+    "Home.Main.First screen.So high": { high: mostOf(window), job: "room" },
+  });
+export const look = lookIn(HIGH);

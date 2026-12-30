@@ -3,6 +3,7 @@
 import type { Filled } from "@fitzzero/quickdraw-ui/draw";
 import type { AnyPage, Shared } from "./pages";
 import { NOTHING_YET } from "./frame";
+import { HIGH } from "./windows";
 
 /** All that is known by then: what the device remembers, such as the look that somebody has chosen. */
 type Known = Pick<Shared, "look" | "awaited"> & Partial<Pick<Shared, "who">>;
@@ -22,7 +23,7 @@ export function firstOf(page: AnyPage, path: string, wide: number, known: Known)
   const puts = (): never => {
     throw new Error("Only a browser knows which look somebody wears");
   };
-  const now = { ...NOTHING_YET, ...known, puts, here, ...wordsIn(path) };
+  const now = { ...NOTHING_YET, ...known, puts, high: HIGH, here, ...wordsIn(path) };
   const all = { ...page.start?.(now, undefined), ...now };
   const shown = page.show(all, nothing, nothing);
   return {

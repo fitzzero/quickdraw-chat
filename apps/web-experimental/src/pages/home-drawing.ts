@@ -19,10 +19,13 @@ export default drawing({
   // It stands free: nothing of the frame is around it, and its own bar lies over it
   Home: screen.wide(1280).high(800)({
     Main: column.rest.scrolls({
-      // As wide as the page, for the light behind it
-      "First screen": column({
-        Pitch: column.wide(640).at("top middle")({
-          "Large logo": picture.wide(96).high(96).at("top middle"),
+      "First screen": row({
+        // quickdraw-ui, to go with a later version: no box can say how much of the window it takes at least. So this one is
+        // that high (home-look.ts), and one sees nothing of it
+        "So high": box.wide(2),
+        Pitch: column.wide(640).at("middle")({
+          Tree: picture.wide(276).high(264).at("top middle").onlyIn("on a desk"),
+          "Small tree": picture.wide(213).high(204).at("top middle").onlyIn("on a phone"),
           Name: title("quickdraw").example,
           Tagline: text("The realtime fullstack starter for quickdraw-core").example,
           Subtitle: text("Typed realtime services, access policies on every row, and a full auth")
@@ -38,7 +41,7 @@ export default drawing({
           }),
         }),
       }),
-      "What you get": column.wide(1040).at("top middle")({
+      "What you get": column.wide(1152).at("top middle")({
         Over: text("What you get").example,
         Promise: title("Everything wired, nothing hidden").example,
         Shelf: row.many({
@@ -53,7 +56,7 @@ export default drawing({
           }),
         }),
       }),
-      "Quick start": column.wide(800).at("top middle")({
+      "Quick start": column.wide(852).at("top middle")({
         "Over it": text("Quick start").example,
         "In four commands": title("Zero to realtime in four commands").example,
         Terminal: row.scrolls({

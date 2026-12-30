@@ -6,6 +6,7 @@ import { createTestUser } from "../../../api/src/__tests__/factories/user-factor
 import { NO, between, calls, connect } from "./chat-fixture";
 import { Frame } from "./frame";
 import { rename } from "./me";
+import { HIGH } from "./windows";
 
 /** Somebody's frame, once it knows what they're called. */
 async function frameOf(id: string) {
@@ -49,7 +50,7 @@ async function openPage(id: string, hear: (now: Shown["Main"]) => void = () => u
   const puts = (): never => {
     throw new Error("Nobody sees it here");
   };
-  const around = () => ({ ...frame.now, here, puts });
+  const around = () => ({ ...frame.now, here, puts, high: HIGH });
   const screen: Screen<ReturnType<typeof around> & ReturnType<typeof page.start>> = {
     start: () => ({ ...around(), ...page.start(around(), undefined) }),
     follow: (set) =>
