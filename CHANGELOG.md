@@ -61,8 +61,8 @@ also takes over `apps/web-experimental` and `apps/browser-tests` together, and w
   bun that has made it. With another version, the API found no line to its database any more.
 - **A browser test that compares pictures waits until quickdraw-ui draws** (`isDrawing` in `pages-steps.ts`). The browser
   puts letters a little differently.
-- **The browser tests start half as many browsers as a container has cores.** Until now it was half of the machine's, and
-  a small container on a large machine ran out of memory.
+- **The browser tests start half as many browsers as a container has cores.** Until now it was half of the machine's,
+  which is too many for a small container on a large machine.
 
 ## A database that goes silent stops nobody for ever (2026-12-30)
 
