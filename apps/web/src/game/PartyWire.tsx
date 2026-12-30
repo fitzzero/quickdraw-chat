@@ -11,18 +11,18 @@
  * its next subscription answers a fresh seed, the world now, which replaces
  * the list.
  *
- * quickdraw-5.0 finding: the typed client has no React-free API for a
- * host-served stream or channel on the page's socket (5.1.4's `holdStream`
- * needs a live store of its own connection, and `liveStoreOf` throws on the
- * provider's), so a 40 Hz feed crosses React state here
+ * quickdraw-5.0 finding: without React, a host-served stream or channel
+ * needs a live store (`holdStream`, `channelOf`), and a connection that a
+ * QuickdrawProvider has, as the page's, can't have one: `liveStoreOf`
+ * throws. So a 40 Hz feed crosses React state here
  * (about forty re-renders a second of components that render nothing);
  * and a stream has no refresh, so the ask toggles the hook, and the pause
  * must outlast a macrotask: the client closes a released feed on a 0 ms
  * timer, and a feed released and held again within one commit keeps its
- * subscription (a remount would answer the same list again). The quickdraw
- * card `client-core-streams-channels-and-events-without-react-host-s` asks
- * for the API; when it ships, PartyTransport subscribes itself and this
- * file goes.
+ * subscription (a remount would answer the same list again). Quickdraw's
+ * card "A game inside a React page sends and hears without a hook" asks
+ * for a way; when it ships, PartyTransport subscribes itself and this file
+ * goes.
  */
 
 import * as React from "react";

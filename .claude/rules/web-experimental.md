@@ -202,7 +202,8 @@ preview have it at the same address, and hear of changes, too.
   `board-wire.ts`), or its tools would only come back with the next press.
   <!-- ── quickdraw-game:start ── -->
 - **A query that somebody watches** is `watchQuery` (`watched.ts`): it asks again when its
-  models have changed, and after a lost connection.
+  models have changed, and after a lost connection. Core's `holdQuery` does that too, but core has
+  all that it can do without React in one file. So every page would load 2.5 KB more for it.
   <!-- ── quickdraw-game:end ── -->
 - **A box called `Main` is the page's `<main>`, and `Header` its `<header>`,** on a desk and on a
   phone. So every page has a `Main` that is always there, and has its states inside of it.
@@ -236,9 +237,17 @@ preview have it at the same address, and hear of changes, too.
   the last one is still on its way, nothing can go. So it goes as soon as it can: once, and what stands in
   the field by then. Whoever has emptied the field sends nothing, and whoever has gone on doesn't have to
   come back for it.
+- **What somebody does is there at once,** by core's `mutationOf`: a message, and the new name of a chat
+  or of oneself. When the server refuses, core takes it back. The list says which messages are on their way
+  (`pending`), which ones have lost their answer with the line (`checking`), so that core asks the server
+  about them, and which ones were `refused`, each with its `retry()` and `dismiss()`. A "no" that is an
+  answer and no error, such as a name that somebody else has, counts as a yes there: then the row is asked
+  for once more (`me.ts`). And when the server refuses the list just as the line comes back, it's asked
+  again after three seconds (`hear` in `chat.ts`). Core would wait for about five minutes, and until then
+  nobody would know what has become of a message.
 - **A late answer changes nothing on the page after that.** What somebody has done outlives the page
-  where they did it: a message that is refused meanwhile is still there for whoever comes back
-  (`outbox.ts`), and so is what became of an invitation (`details-screen.ts`). And what says its
+  where they did it: core keeps a message that is refused meanwhile for whoever comes back, and
+  `details-screen.ts` what became of an invitation. And what says its
   first word at once does that in a `start` of its own, because that word can lead back to the place
   where it's just being made.
 - **The messages of the last five chats that somebody has left go on listening** (`resting.ts`), so

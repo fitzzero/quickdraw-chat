@@ -5,8 +5,9 @@ import {
   type QuickdrawConnection,
   callData,
   liveStoreOf,
+  onEvent,
 } from "@fitzzero/quickdraw-core/client/core";
-import { KNOCK_LASTS, boardContract, parseBoardLevel } from "@project/shared";
+import { KNOCK_LASTS, boardContract } from "@project/shared";
 import { sessionOf } from "../session";
 
 /**
@@ -35,10 +36,14 @@ export class Door {
     private readonly id: string,
     private readonly around: Around,
   ) {
+    const news = { contract: boardContract, event: "level" } as const;
+    const levels = onEvent(liveStoreOf(connection), news, (said) => {
+      if (said.id === id) this.open();
+    });
     this.ends = [
-      liveStoreOf(connection).events.on(service, "level", (said) => {
-        if (parseBoardLevel(said).id === id) this.open();
-      }),
+      () => {
+        levels.release();
+      },
       connection.onHello(() => void this.look(this.now === "knocked")),
       connection.subscribe(() => {
         const { is } = sessionOf(connection.getState());

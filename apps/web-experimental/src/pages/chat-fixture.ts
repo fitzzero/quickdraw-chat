@@ -44,7 +44,7 @@ export function watch(connection: QuickdrawConnection, id: string, me: string) {
   onTestFinished(() => {
     chat.end();
   });
-  return { all, now: (): Talk => all.at(-1) ?? {}, chat, outbox: chat.outbox, come };
+  return { all, now: (): Talk => all.at(-1) ?? {}, chat, come };
 }
 const wordsIn = ({ messages }: Talk): readonly string[] | undefined =>
   messages?.map(({ name, words }) => `${name}: ${words}`);

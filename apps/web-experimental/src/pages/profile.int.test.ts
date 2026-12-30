@@ -3,7 +3,7 @@
 import { open } from "@fitzzero/quickdraw-ui/engine";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createTestUser } from "../../../api/src/__tests__/factories/user-factory";
-import { between, calls, connect } from "./chat-fixture";
+import { NO, between, calls, connect } from "./chat-fixture";
 import { Frame } from "./frame";
 import { rename } from "./me";
 
@@ -100,6 +100,33 @@ it("says that somebody else has the name, until the next letter", async () => {
     expect(page()).toMatchObject({ Beside: "seen", "My name": "Benn" });
   });
 });
+
+it.each(["taken", "refused"] as const)(
+  "shows a new name at once, and the old one again when it's %s",
+  async (what) => {
+    const [ada] = [await createTestUser({ name: "Ada" }), await createTestUser({ name: "Ben" })];
+    const held: (() => void)[] = [];
+    between((asked) => {
+      if (!calls(asked, "updateUser")) asked.pass();
+      else if (what === "taken") held.push(asked.pass);
+      else {
+        held.push(() => {
+          asked.answer(NO("INTERNAL"));
+        });
+      }
+    });
+    const { frame, connection } = await frameOf(ada.id);
+    const answer = rename(connection, ada.id, "Ben");
+    await vi.waitFor(() => {
+      expect(frame.now).toMatchObject({ who: { name: "Ben" } });
+      expect(held).toHaveLength(1);
+    });
+    held[0]?.();
+    if (what === "taken") expect(await answer).toBe("taken");
+    else await expect(answer).rejects.toMatchObject({ code: "INTERNAL" });
+    expect(frame.now).toMatchObject({ who: { name: "Ada" } });
+  },
+);
 
 it("asks nobody when the name is the same, or none", async () => {
   const ada = await createTestUser({ name: "Ada" });

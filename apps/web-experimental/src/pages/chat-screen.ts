@@ -103,12 +103,6 @@ class Writing {
 /** What each press does. The chat isn't there before it's known who is here. */
 const doesIn = ({ type, send }: Writing, live: () => LiveChat | undefined): Does => ({
   ...{ type, send },
-  retry: (gone) => {
-    live()?.outbox.retry(gone);
-  },
-  dismiss: (gone) => {
-    live()?.outbox.dismiss(gone);
-  },
   older: () => {
     live()?.older();
   },
@@ -131,7 +125,7 @@ function chatScreen({ path, connection, frame, go }: Stand): Screen<State> {
       set(change);
     },
     (words) => {
-      live?.outbox.send(words);
+      live?.send(words);
     },
   );
   const does = doesIn(writing, () => live);

@@ -2,11 +2,10 @@
 // writes, and what stands in their place.
 import { type Fill, each } from "@fitzzero/quickdraw-ui/draw";
 import { whyOf } from "../standard";
-import { LONGEST, type Message, type Talk } from "./chat";
+import { LONGEST, type Message, type Refused, type Talk } from "./chat";
 import type Drawing from "./chat-drawing";
 import type { Around } from "./frame";
 import { leads, sorry } from "./frame-screen";
-import type { Refused } from "./outbox";
 
 export interface Own {
   readonly around: Around;
@@ -19,8 +18,6 @@ export interface Does {
   readonly type: (draft: string) => void;
   /** Sends what stands in the field, as soon as that's possible. */
   readonly send: () => void;
-  readonly retry: (id: string) => void;
-  readonly dismiss: (id: string) => void;
   readonly older: () => void;
   /** Asks for the whole chat again. */
   readonly again: () => void;
@@ -59,23 +56,16 @@ const Row = (message: Message, me: string | undefined): MessageRow => {
   const says = { Who: name, "What they wrote": words, When: when };
   return { is: is ? [is, "theirs"] : "theirs", ...NOT_MINE, ...theirs, ...says };
 };
-const Coming = (message: Message): Fill<typeof Drawing, "Coming"> => {
+const Coming = (message: Message, checking: Talk["checking"]): Fill<typeof Drawing, "Coming"> => {
   const { is, name, face } = whoIn(message);
   const mine = { is, Side: is, Face: face, Bubble: is, "My own name": name };
-  return { ...mine, "What I'm sending": message.words };
+  const how = checking?.has(message.id) === true ? "Checking…" : "Sending…";
+  return { ...mine, "What I'm sending": message.words, "How it goes": how };
 };
-const NotSent = (
-  { id, words, error }: Refused,
-  { retry, dismiss }: Does,
-): Fill<typeof Drawing, "Refused"> => ({
+const NotSent = ({ words, error, retry, dismiss }: Refused): Fill<typeof Drawing, "Refused"> => ({
   "What didn't go": words,
   "Why not": `Not sent: ${whyOf(error)}`,
-  Retry: () => {
-    retry(id);
-  },
-  Dismiss: () => {
-    dismiss(id);
-  },
+  ...{ Retry: retry, Dismiss: dismiss },
 });
 
 /** What the list shows besides them. */
@@ -89,9 +79,9 @@ function besides({ messages, coming = [], refused = [], older }: Talk) {
   ];
 }
 
-/** Whether what stands in the field can go right now. */
+/** Whether what stands in the field can go right now. The next one waits until the server has answered to the last. */
 export const canSend = ({ around, talk, draft }: Own): boolean =>
-  draft.trim() !== "" && !talk.isSending && !around.isLost && talk.messages !== undefined;
+  draft.trim() !== "" && !around.isLost && talk.coming?.length === 0;
 /** The field below them, and its button. Without a connection, it keeps what somebody has written. */
 function write(now: Own, { type, send }: Does) {
   const { around, draft } = now;
@@ -117,7 +107,7 @@ function write(now: Own, { type, send }: Does) {
 
 export function own(now: Own, does: Does) {
   const { around, talk } = now;
-  const { messages, coming, refused, older, closed, error } = talk;
+  const { messages, coming, refused, checking, older, closed, error } = talk;
   const hasFailed = error !== undefined || around.who === "too old";
   return {
     Main: closed ? "closed" : hasFailed ? "failed" : "open",
@@ -125,8 +115,8 @@ export function own(now: Own, does: Does) {
     Loading: around.isSlow ? "slow" : null,
     "Load older messages": older === "there" ? does.older : null,
     Message: each(messages, Row, around.me),
-    Coming: each(coming, Coming),
-    Refused: each(refused, NotSent, does),
+    Coming: each(coming, Coming, checking),
+    Refused: each(refused, NotSent),
     ...write(now, does),
     Closed: closed ?? null,
     "Back to Chats": leads("/chats", around),

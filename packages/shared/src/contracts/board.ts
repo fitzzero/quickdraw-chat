@@ -235,18 +235,6 @@ const seenHandSchema: z.ZodType<
 /** Whether somebody may draw on a board, once that has changed. */
 const levelSchema = z.object({ id: z.string(), canDraw: z.boolean() });
 
-/** Checks a `level` event without its schema, which no browser loads. */
-export function parseBoardLevel(value: unknown): {
-  readonly id: string;
-  readonly canDraw: boolean;
-} {
-  if (typeof value === "object" && value !== null && "id" in value && "canDraw" in value) {
-    const { id, canDraw } = value;
-    if (typeof id === "string" && typeof canDraw === "boolean") return { id, canDraw };
-  }
-  throw new TypeError("Expected a board level event { id, canDraw }");
-}
-
 export const boardContract = defineContract("boardService", {
   describe:
     "Boards: drawings of an app that people and agents change together, live. A board belongs to somebody and is shared like a document: to look (Read), to draw (Moderate), or to share and delete it (Admin).",

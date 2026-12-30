@@ -133,13 +133,13 @@ how the web app uses it.
   are right in the first frame; `useIsMobile()` decides behavior only, since
   the server's HTML always holds its answer for a desk.
 - **Errors** shown to people: `useErrorText()` maps a `QuickdrawError`'s
-  code to a translated message. A list that failed to load shows
+  code to a translated message. A list or a row that failed to load shows
   `LoadFailed` (`components/feedback/`) in its place, with the read's
-  `refresh` or `refetch` behind its "Try again". Ask for the `error` before
-  saying that there is nothing: a failed `useCollection` hands back an empty
-  list with `isLoading` false. A row that failed to load (`useEntity`) has no
-  way to ask again: its "Try again" reloads the page (`reloadPage` in `lib/reload.ts`), and a row on the screen
-  stays there whatever a later read says (`app/chats/[chatId]/page.tsx`).
+  `refresh` or `refetch` behind its "Try again". So the page isn't loaded
+  anew, and what somebody has typed elsewhere on it stays. Ask for the
+  `error` before saying that there is nothing: a failed `useCollection` hands
+  back an empty list with `isLoading` false. A row on the screen stays there
+  whatever a later read says (`app/chats/[chatId]/page.tsx`).
 
 <!-- ── quickdraw-game:start ── -->
 
@@ -178,8 +178,9 @@ A party (host mode) is the same client over the host's link: `useParty`
 hosts or joins on the page's socket, and `PartyWire.tsx` bridges the
 host-served feeds (`useStream` of `partyWorld` and `partyEvents`,
 `useChannel` of `partyInput`) into the client's `PartyTransport`, under a
-`quickdraw-5.0 finding` marker: the typed client has no React-free API for
-a host-served member on the page's socket yet. The game client itself never
+`quickdraw-5.0 finding` marker: what quickdraw has for code without React
+(`holdStream`, `channelOf`, `onEvent`) takes a live store, and a connection
+that a `QuickdrawProvider` has can't have one. The game client itself never
 opens a link.
 
 One socket per user: the page's. `GameSurface` joins the world's room
@@ -187,9 +188,8 @@ One socket per user: the page's. `GameSurface` joins the world's room
 client's transport (`wire/pageTransport.ts`) subscribes the world stream
 and sends input on the same connection, speaking the protocol's frames on
 `connection.socket` under a `quickdraw-5.0 finding` marker and a lint
-override scoped to that folder: the typed client has no React-free channel
-or event API yet, and its React-free stream (`holdStream`, 5.1.4) needs a
-connection of its own. The local snake is placed by the first own
+override scoped to that folder, for the same reason: the page's connection
+is the provider's. The local snake is placed by the first own
 snapshot after the page's join, never from the bootstrap, which may be
 ticks old. `?gpu=webgl|webgpu` picks the backend (Pixi's default is WebGL;
 both are measured), `?debug=1` shows the renderer's stats (the backend, fps, the main thread's

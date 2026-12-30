@@ -1,6 +1,7 @@
 // Who may do what, pinned: every method, entity subscribe (qd:sub) and
-// collection scope (qd:col:sub) of every service the API serves, as each
-// principal and anonymously, against one set of seeded rows. A new service
+// collection scope (qd:col:sub) of every service the API serves, and each
+// stream with kinds of its own (qd:stream:sub), as each principal and
+// anonymously, against one set of seeded rows. A new service
 // joins it, with a row of its own in `seed` and `rows`. The outcomes are in
 // __access__/access-snapshot.int.test.ts.json: a change to an access form, a
 // row policy or the kinds of principal fails here, naming each cell it moves

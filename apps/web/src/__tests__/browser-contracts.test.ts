@@ -184,24 +184,12 @@ describe("@project/shared browser build", () => {
   });
 
   // ── quickdraw-experimental:start ──
-  it("checks what a board says of one's level with a plain guard, too", async () => {
+  it("has a page's line to a board under its own address, too", async () => {
     const boardWireUrl = pathToFileURL(path.join(browserDistDir, "board-wire.js")).href;
     const browserBoardWire: unknown = await import(boardWireUrl);
     expect(isRecord(browserBoardWire) && typeof browserBoardWire.BoardWire === "function").toBe(
       true,
     );
-
-    expect(serverShared.parseBoardLevel({ id: "board-1", canDraw: true })).toEqual({
-      id: "board-1",
-      canDraw: true,
-    });
-    expect(serverShared.parseBoardLevel({ id: "board-1", canDraw: false })).toEqual({
-      id: "board-1",
-      canDraw: false,
-    });
-    expect(() => serverShared.parseBoardLevel({ id: "board-1" })).toThrow(TypeError);
-    expect(() => serverShared.parseBoardLevel({ id: 42, canDraw: true })).toThrow(TypeError);
-    expect(() => serverShared.parseBoardLevel(null)).toThrow(TypeError);
   });
   // ── quickdraw-experimental:end ──
 

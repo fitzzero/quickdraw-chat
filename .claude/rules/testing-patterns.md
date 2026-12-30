@@ -105,7 +105,8 @@ Close it in `afterAll`. Then:
   gets a fresh row. A change to who may call a method shows up here first.
 - The access snapshot (`access-snapshot.int.test.ts`, quickdraw's
   `snapshotAccessMatrix`): every method, entity subscribe and collection
-  scope of every service, against one seeded set of rows, as callers at
+  scope of every service, and each stream with `kinds` of its own, against
+  one seeded set of rows, as callers at
   each level on the rows (an owner at Admin, a moderator at Moderate, a
   member at Read, a stranger), two with a service-wide grant on every
   service and no row (Admin, Moderate), an agent acting for the owner and
