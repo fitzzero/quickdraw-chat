@@ -65,7 +65,8 @@ function checkLooks(scripts: readonly string[], outputs: Outputs): void {
   const inputs = scripts.flatMap((address) => Object.keys(outputs[address]?.inputs ?? {}));
   const look = inputs.find(
     (input) =>
-      /\/quickdraw-ui\/src\/(?:solid|flesh)\//u.test(input) ||
+      // `src` in a commit from GitHub, or in a folder that is linked
+      /\/quickdraw-ui\/(?:dist|src)\/(?:solid|flesh)\//u.test(input) ||
       EACH_LOOK.some((name) => input === `src/looks/${name}.ts`),
   );
   if (look !== undefined) {

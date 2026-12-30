@@ -3,7 +3,8 @@
 ## A database that goes silent stops nobody for ever (2026-12-30)
 
 No migration, but PostgreSQL has to be 12 or later. An app that was made before takes over `client.ts`,
-`answers.ts`, `index.ts` and `testing.ts` in `packages/db/src`, and `postMessage`.
+`answers.ts`, `index.ts` and `testing.ts` in `packages/db/src`, and `postMessage`. It also takes over `seed.ts` there,
+for its ten minutes, and the check of `DB_QUERY_TIMEOUT_MS` in `apps/api/src/index.ts`.
 
 ### Added
 
@@ -22,6 +23,59 @@ No migration, but PostgreSQL has to be 12 or later. An app that was made before 
 
 - **A message that was stored without an answer reaches the others in the chat.** Until now they only saw it with
   their next load.
+
+## Whoever signs in is back in the quickdraw-ui app at once (2026-12-30)
+
+No migration. An app that has the quickdraw-ui one takes over `apps/web-experimental` and the line about
+`keptAt` in `headers()` of `apps/web/next.config.mjs` together.
+
+### Changed
+
+- **`/auth/callback` is a small file of the quickdraw-ui app's own** (`apps/web-experimental/callback.html`). Every
+  sign-in comes back there, and it goes on to the page where one was before anything else loads. Until now that was
+  a page of the standard app, which loaded Next.js and React for it. Whoever has chosen the standard app still gets
+  that page, and so does a project that was made with `--standard-only`.
+
+### Fixed
+
+- **One can sign in to the quickdraw-ui app with a browser that keeps nothing for a page.** The last step broke
+  there, and now it leads to the home page.
+
+## quickdraw-ui comes from npm, and letters are as large as somebody has set them (2026-12-30)
+
+No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental`, `apps/browser-tests`, `apps/api/tsup.config.ts`, `packages/shared/src/board-wire.ts` and
+`.github/dependabot.yml`, and writes `"@fitzzero/quickdraw-ui": "^0.4.1"` into the `package.json` of `apps/api` and
+`packages/shared` as well. A server with it can stand beside one with the version before during a deploy.
+
+### Added
+
+- **All letters are as large as somebody has set them** in their browser or on their iPhone, from the first picture
+  of a page on. Boxes grow with their words, and a row without room for them goes on in the next line. Until now,
+  such a setting changed nothing. A board's own bars stay as they are.
+- **Whoever can't see a page hears what comes by itself:** what others write in a chat, and notes such as
+  "Reconnecting…". If you have written something that reads those out, take it away, or one hears them twice.
+- **One can have a page translated by the browser,** and sees the translation.
+- **Patches of quickdraw-ui come with Dependabot's monthly pull request,** in all three packages at once.
+
+### Changed
+
+- **quickdraw-ui is at 0.4.1, and comes from npm** as any other package. Until now it was a commit on GitHub, as
+  TypeScript, with a few lines around it for that. Its
+  [changelog](https://github.com/fitzzero/quickdraw-ui/blob/main/CHANGELOG.md) has "What to change in your app" for
+  0.4.0. For example, a test finds the gray places of a page only with `includeHidden`, because nobody hears them.
+- **`bun run --cwd apps/web-experimental ui:update` takes the newest version,** or the one that you name behind it. A
+  commit, a branch or a pull request goes on working, for something that has no version yet.
+- **A board has the light that somebody has chosen for their pages,** by day or at night, and so has all that opens
+  there. Until now it always was as the device says.
+- **Each page loads about 8 KB more** (packed), and a board 9 KB.
+
+### Fixed
+
+- **Whoever types something and then presses a button, both before a page's script has come, keeps both.** The words
+  were gone.
+- **While you develop, an open page doesn't get a file that your editor has only begun to write.** On a busy computer,
+  it could say for a moment that something is missing in the code.
 
 ## quickdraw-core 5.4.0, and a dozen workarounds less (2026-12-30)
 

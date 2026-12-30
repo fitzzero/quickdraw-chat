@@ -50,7 +50,8 @@ export function withLook(html: string, inks: Grounds): string {
 
 /**
  * The style sheet of whoever has chosen something, in the place of the usual one, and the files of the look
- * that somebody wears: a browser asks for them at once, and not only when a script wants them.
+ * that somebody wears: a browser asks for them at once, and not only when a script wants them. Whoever has set other
+ * letters in their browser gets one more sheet. An iPhone only says in a font of its own how large they are.
  */
 export const itsFiles = (
   { file, windows }: { readonly file: string; readonly windows: readonly string[] },
@@ -58,17 +59,26 @@ export const itsFiles = (
   version: string,
 ): string => `<script>
       {
-        const { look, first } = document.documentElement.dataset;
+        const { dataset, style } = document.documentElement;
+        const { look, first } = dataset;
         for (const file of ${JSON.stringify(files)}[look]) {
           const about = file.endsWith(".js") ? "modulepreload" : 'preload" as="font" crossorigin="';
           document.write(\`<link rel="\${about}" href="${FILES}/\${file}" />\`);
         }
+        const window = ${JSON.stringify(windows)}.findIndex((one) => matchMedia(one).matches);
+        const add = (name) => {
+          const href = \`${FILES}/first/${file}.\${name}.\${window}.css?${version}\`;
+          document.write(\`<link data-first rel="stylesheet" onerror="comeAgain()" href="\${href}" />\`);
+        };
         if (first) {
           for (const usual of document.querySelectorAll("style[data-usual]")) usual.remove();
-          const window = ${JSON.stringify(windows)}.findIndex((one) => matchMedia(one).matches);
-          const href = \`${FILES}/first/${file}.\${first}.\${window}.css?${version}\`;
-          document.write(\`<link data-first rel="stylesheet" onerror="comeAgain()" href="\${href}" />\`);
+          add(first);
         }
+        const isPhone = CSS.supports("-webkit-touch-callout", "none");
+        style.font = isPhone ? "-apple-system-body" : "medium sans-serif";
+        const { fontSize } = getComputedStyle(document.documentElement);
+        style.font = "";
+        if (fontSize !== (isPhone ? "17px" : "16px")) add("letters-" + look);
       }
     </script>`;
 /** In a script behind the page: the look that is on, among all of them, and on the button that has its name. */
