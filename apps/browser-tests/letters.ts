@@ -40,6 +40,8 @@ interface Words {
   readonly around: readonly Around[];
   /** The page, or what lies on top of that and may cover it: a menu, a dialog or a note. */
   readonly layer: number;
+  /** Whether a drawing says how wide these words are, so it isn't only their place that does. */
+  readonly isNarrowed: boolean;
 }
 const wordsOn = (page: Page): Promise<Words[]> =>
   // oxlint-disable-next-line project/by-role-and-name -- only the browser knows where each line of words is
@@ -47,6 +49,17 @@ const wordsOn = (page: Page): Promise<Words[]> =>
     const edgesOf = ({ left, top, right, bottom }: DOMRect): Edges => ({
       ...{ left, top, right, bottom },
     });
+    const isGiven = (box: Element): boolean =>
+      ["width", "max-width", "flex-basis"].some((what) =>
+        /px$/u.test(String(box.computedStyleMap().get(what))),
+      );
+    const isAlone = (box: Element): boolean =>
+      [...(box.parentElement?.children ?? [])].every(
+        (one) => one === box || one.getBoundingClientRect().width === 0,
+      );
+    /** Whether somebody has said how wide these words are, or a box that has nothing else in it. */
+    const isNarrowed = (box: Element): boolean =>
+      isGiven(box) || (box.parentElement !== null && isAlone(box) && isNarrowed(box.parentElement));
     const all: Words[] = [];
     const layers: Element[] = [];
     const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -73,11 +86,15 @@ const wordsOn = (page: Page): Promise<Words[]> =>
       const { fontSize, lineHeight } = getComputedStyle(element);
       all.push({
         ...{ says: text.trim(), size: `${fontSize}, ${lineHeight}`, layer: layers.indexOf(layer) },
-        lines: linesOf(0, text.length),
+        // Between two words there's nothing to see, and at the end of a line that can lie over something else
+        lines: [...text.matchAll(/\S+/gu)].flatMap(({ 0: word, index }) =>
+          linesOf(index, index + word.length),
+        ),
         // Behind a hyphen, a word may go on in the next line
         each: [...text.matchAll(/[^\s-]+-*/gu)].map(({ 0: word, index }) => ({
           ...{ word, lines: linesOf(index, index + word.length) },
         })),
+        isNarrowed: isNarrowed(element),
         around: boxes.map((box) => {
           const { overflowX: x, overflowY: y } = getComputedStyle(box);
           const isAll = box === document.documentElement;
@@ -108,11 +125,8 @@ function isCut(line: Edges, around: readonly Around[], way: "x" | "y"): boolean 
     .filter(({ flow }) => flow[way] !== "visible")
     .some((box) => line[from] < box[from] - SOME || line[to] > box[to] + SOME);
 }
-/** Whether it goes on in the next line, although the window has room for it in one. */
-function isBroken(parts: readonly Edges[], room: number): boolean {
-  const isInOne = parts.every(({ top }) => Math.abs(top - (parts[0]?.top ?? top)) < SOME);
-  return !isInOne && parts.reduce((sum, part) => sum + wide(part), 0) < room * 0.8;
-}
+const isInOne = ([first, ...others]: readonly Edges[]): boolean =>
+  others.every(({ top }) => Math.abs(top - (first?.top ?? top)) < SOME);
 function lieOverEachOther(one: Words, other: Words): boolean {
   if (one.layer !== other.layer) return false;
   return one.lines.some((a) =>
@@ -122,13 +136,16 @@ function lieOverEachOther(one: Words, other: Words): boolean {
     }),
   );
 }
-/** All words on the page that one can't read as they are, and why. */
+/**
+ * All words on the page that one can't read as they are, and why. A word goes on in the next line when its place has no
+ * room for all of it, and that's fine: in each font, there's an address that is too long for the menu. But a width that
+ * a drawing gives to words alone has to be enough for each of them.
+ */
 export async function badWords(page: Page): Promise<string[]> {
   const all = await wordsOn(page);
-  const room = page.viewportSize()?.width ?? 0;
   return all.flatMap((one, k) => [
     ...one.each
-      .filter(({ lines: parts }) => isBroken(parts, room))
+      .filter(({ lines: parts }) => one.isNarrowed && !isInOne(parts))
       .map(({ word }) => `“${word}” is in two lines`),
     ...(one.lines.some((line) => isCut(line, one.around, "x") || isCut(line, one.around, "y"))
       ? [`“${one.says}” is cut off`]

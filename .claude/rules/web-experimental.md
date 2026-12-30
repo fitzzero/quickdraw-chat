@@ -98,6 +98,10 @@ preview have it at the same address, and hear of changes, too.
   else closes with each change.
 - **A mistake is one line at the top of the page,** with the file and the line, and the page stays as it was. When
   the code only fails as it runs, there's just the file, and the browser's console says more.
+- **A page that is open doesn't get a file that is only half written.** Most editors empty a file before they write it.
+  So a build waits for one that has just become empty, for a second at most (`EMPTY` in `scripts/dev.ts`). And when
+  somebody saves something while it runs, no page gets that build, but the next one. Only a page that is loaded in
+  exactly that moment can still say that something is missing, until the file is written.
 - **A new page needs `bun run dev` anew,** because the web server reads `src/ours.ts` only when it starts. So does a
   change in `scripts/`.
 - **A script is called by what is in it** (`scripts/named.ts`), so the old code and the new one share whatever hasn't
@@ -165,8 +169,10 @@ preview have it at the same address, and hear of changes, too.
   asks for one more style sheet if not (`letters-<look>` in `first/`, `lettersFor` in `src/pages/rules.ts`). Until
   the script comes, no row goes on in a new line, so a very wide one can reach out of the window then. Chrome on
   Android wants to be asked for it (`text-scale` in `pages.html`). Only a board doesn't ask, because its bars have
-  fixed sizes. **So a drawing gives no width to a word or a number:** that stays as it is, and what has no room in it
-  breaks in the middle. `letters-here.spec.ts` reads each word of all pages at twice the size.
+  fixed sizes. In a row, a width that a drawing gives to words grows with them, but one on a box around them doesn't.
+  **So a number in a table has no box with a width of its own,** such as `row.wide(48)`: it would break in the middle.
+  What is too long for its place, such as somebody's address in the menu, goes on in the next line, and that's fine.
+  `letters-here.spec.ts` reads each word of all pages at twice the size.
 - **What the device remembers for the first picture is no secret** (`awaited.ts`): how many chats stood
   in the menu. No name, no title and no id, because the next person here would see that before the
   server has said who they are.

@@ -11,6 +11,8 @@ test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app d
 
 /** No row has room for all of it, and no menu has either. */
 const NAME = "Weekend trip to the mountains with everybody";
+/** Whose address is one word, and longer than any line in the menu, whichever font this computer has. */
+const LONG = "Wilhelmina Featherstonehaugh";
 
 /** What one does on a page, so that something opens. */
 type Opens = (page: Page) => Promise<unknown>;
@@ -21,8 +23,10 @@ const press =
 
 /** A page, who sees it, and all that opens there. */
 interface View {
-  readonly who: Person | null;
+  readonly who: Person | typeof LONG | null;
   readonly path: string;
+  /** What stands there once the server has answered. Before that, the page has fewer words. */
+  readonly has?: string;
   readonly opens?: readonly Opens[];
 }
 const VIEWS: Readonly<Record<string, readonly View[]>> = {
@@ -31,33 +35,38 @@ const VIEWS: Readonly<Record<string, readonly View[]>> = {
     {
       who: "user",
       path: "/chats",
+      has: NAME,
       opens: [(page) => openMine(page, "Demo User"), press(/^Chats$/u, true)],
     },
+    { who: LONG, path: "/nowhere", opens: [(page) => openMine(page, LONG)] },
   ],
   "all chats, and the dialog for a new one": [
-    { who: "user", path: "/chats", opens: [press("New Chat")] },
+    { who: "user", path: "/chats", has: NAME, opens: [press("New Chat")] },
   ],
   "a chat, and what stands beside it": [
     {
       who: "admin",
       path: `/chats/${NAME}`,
+      has: "Bring a map",
       opens: [(page) => details(page, page.getByRole("button", { name: "Delete Chat" }))],
     },
   ],
   "one's own pages": [
-    { who: "user", path: "/profile", opens: [press("Edit display name")] },
-    { who: "user", path: "/account", opens: [press("Sign Out All Devices")] },
+    { who: LONG, path: "/profile", has: LONG, opens: [press("Edit display name")] },
+    { who: LONG, path: "/account", has: LONG, opens: [press("Sign Out All Devices")] },
   ],
-  "the admins' page": [{ who: "admin", path: "/admin" }],
+  "the admins' page": [{ who: "admin", path: "/admin", has: "Documents" }],
   "what somebody gets who isn't signed in": [
     { who: null, path: "/auth/login" },
     { who: null, path: "/profile" },
     { who: null, path: "/nowhere" },
   ],
   // ── quickdraw-game:start ──
-  "the high scores": [{ who: "user", path: "/scores" }],
+  "the high scores": [{ who: "user", path: "/scores", has: "12345" }],
   // ── quickdraw-game:end ──
-  "all boards": [{ who: "user", path: "/board", opens: [press("New"), press(/^Leave /u)] }],
+  "all boards": [
+    { who: "user", path: "/board", has: NAME, opens: [press("New"), press(/^Leave /u)] },
+  ],
 };
 
 for (const [what, views] of Object.entries(VIEWS)) {
@@ -70,13 +79,15 @@ for (const [what, views] of Object.entries(VIEWS)) {
     // ── quickdraw-game:start ──
     await rows.scores({ user: 12_345, moderator: 7 }, 12);
     // ── quickdraw-game:end ──
-    for (const { who, path, opens = [] } of views) {
-      const page = await open(who, "/nowhere");
+    const long = { id: await rows.user(LONG) };
+    for (const { who, path, has, opens = [] } of views) {
+      const page = await open(who === LONG ? long : who, "/nowhere");
       await setLetters(page, 2);
       for (const each of [undefined, ...opens]) {
         await page.goto(addressOf(path.replace(NAME, chat)));
         // The boards are a document of their own
         if (path !== "/board") await isTaken(page);
+        if (has !== undefined) await expect(main(page).getByText(has)).toBeVisible();
         await each?.(page);
         await expect.poll(() => badWords(page), path).toEqual([]);
       }

@@ -33,6 +33,8 @@ No migration. All of it is only for an app that has the quickdraw-ui one. Such a
 
 - **Whoever types something and then presses a button, both before a page's script has come, keeps both.** The words
   were gone.
+- **While you develop, an open page doesn't get a file that your editor has only begun to write.** On a busy computer,
+  it could say for a moment that something is missing in the code.
 
 ## quickdraw-core 5.4.0, and a dozen workarounds less (2026-12-30)
 
