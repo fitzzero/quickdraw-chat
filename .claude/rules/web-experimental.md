@@ -61,9 +61,10 @@ the time when it was an experiment.
   names. These may be invisible, but they lie where the thing is drawn, or a
   click goes nowhere.
 - **One signs in on a page of our own** (`src/pages/signin-screen.ts`), and `comeBackHere`
-  (`src/app.ts`) leaves where from. The rest is the standard app's: every provider leads to its
-  `/auth/callback`, which reads that. A sign-in that failed lands on `/auth/login`, the only
-  address that the API knows, and there one gets the app that one has chosen.
+  (`src/app.ts`) leaves where from. Every provider leads back to `/auth/callback`, a small file of ours
+  (`callback.html`) that reads that and goes there before anything else loads. Whoever has chosen the
+  standard app gets that one's page there. A sign-in that failed lands on `/auth/login`, the only
+  address that the API knows for it, and there one gets the app that one has chosen.
 - **What the browser keeps goes through `src/storage.ts`.** Some browsers keep nothing for
   some pages, and throw when they're only asked.
 - **What has its version in its address stays in the browser for a year** (`KEPT` in
@@ -118,7 +119,7 @@ preview have it at the same address, and hear of changes, too.
   own, unless the cookie is there. It has to be a cookie, because the server decides before it
   sends anything. Whoever sends a link around sends it for both apps.
 - **A page that only one app has is there for everybody.** The game, the page of each of the
-  admin's services (`/admin/<service>`), `/discord` and `/auth/callback` are the standard app's, and
+  admin's services (`/admin/<service>`) and `/discord` are the standard app's, and
   the boards and the lab are ours. An address that no page has is our "Not Found", with status 404. A rewrite answers 200 with each file that it sends,
   so a route of Next's sends this one (`apps/web/src/app/%5Fui/nowhere`). And a page of ours that waits
   for the web server takes a 404 for an answer, too.

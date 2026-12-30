@@ -1,5 +1,22 @@
 # Changelog
 
+## Whoever signs in is back in the quickdraw-ui app at once (2026-12-30)
+
+No migration. An app that has the quickdraw-ui one takes over `apps/web-experimental` and the line about
+`keptAt` in `headers()` of `apps/web/next.config.mjs` together.
+
+### Changed
+
+- **`/auth/callback` is a small file of the quickdraw-ui app's own** (`apps/web-experimental/callback.html`). Every
+  sign-in comes back there, and it goes on to the page where one was before anything else loads. Until now that was
+  a page of the standard app, which loaded Next.js and React for it. Whoever has chosen the standard app still gets
+  that page, and so does a project that was made with `--standard-only`.
+
+### Fixed
+
+- **One can sign in to the quickdraw-ui app with a browser that keeps nothing for a page.** The last step broke
+  there, and now it leads to the home page.
+
 ## quickdraw-ui comes from npm, and letters are as large as somebody has set them (2026-12-30)
 
 No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
