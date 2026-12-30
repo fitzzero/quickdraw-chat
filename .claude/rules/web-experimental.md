@@ -14,6 +14,8 @@ paths:
   - "apps/browser-tests/tests/pages.spec.ts"
   - "apps/browser-tests/tests/admin-here.spec.ts"
   - "apps/browser-tests/tests/looks.spec.ts"
+  - "apps/browser-tests/tests/wave-here.spec.ts"
+  - "apps/browser-tests/look-steps.ts"
   - "apps/browser-tests/tests/files-here.spec.ts"
   - "apps/browser-tests/tests/develop-here.spec.ts"
   - "apps/browser-tests/develop-steps.ts"
@@ -393,6 +395,12 @@ preview have it at the same address, and hear of changes, too.
 - **One chooses on the home page, or in the bar of any other page.** At home all names stand at the lower edge.
   Elsewhere there's a button with the name of the look that is on, and a menu. On a phone they stand in the
   sidebar. The menu stays open, so one can try them all.
+- **Another look comes as a wave from where somebody has pressed** (`pressed.ts`), once its file is there. With the
+  keyboard, and for a press from before the script, that's the middle of the button. What comes by itself has no such
+  place, so all of the page glides at the same time: the light of the device, and the switch for the night. quickdraw-ui
+  asks for the skin with its next picture and would put it on without a place, so `wear` in `pages-page.ts` begins the
+  wave right before that. From the bones and to them, the page changes at once: they have no light that could glide.
+  `wave-here.spec.ts` stops the page's clock and looks at the middle of it.
 - **In Quickdraw, Day and Book, what one can press on a page is a thing:** a button, or a `thing` such as a
   chat in the list. It has a side, comes toward the mouse, leans a little, and goes in when pressed. Its side
   lies below its lower edge and takes no room, so there's `APART` between two of them, in all looks.

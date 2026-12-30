@@ -1,11 +1,11 @@
 // The script of all pages: which look they wear, who is here, and which links lead out of the app.
 import { watch } from "@fitzzero/quickdraw-ui/checks";
 import type { Skin } from "@fitzzero/quickdraw-ui/skin";
+import type { Playing } from "@fitzzero/quickdraw-ui/web";
 import { SIGN_IN_AT, comeBackHere, find } from "../app";
 import type { Dev } from "../dev/changes";
 import type { Standings } from "../dev/standing";
-import type { Puts } from "../looks/look";
-import { Worn } from "../looks/worn";
+import { type Wear, Worn } from "../looks/worn";
 import { isStandardChosen } from "../ours";
 import { app, connection, frame, pageAt, standings } from "./pages";
 import { beginningIn } from "./written-here";
@@ -24,12 +24,23 @@ let worn = wornNow();
 frame.set(worn.now);
 /** What the page wears that is there. */
 let skin: Skin | undefined;
-const wear = (puts: Puts): void => {
+/** The page, once it has begun. */
+let playing: Pick<Playing, "wear"> | undefined;
+const wear: Wear = (puts, from) => {
+  let place = from;
   app.set(() => ({
     look: frame.now.look,
     puts: (page) => {
-      skin = puts(page);
-      return skin;
+      const own = puts(page);
+      skin = own;
+      // As soon as quickdraw-ui has asked for this, it puts that on by itself, all of it at the same time. So a wave has
+      // to begin right before that, and only once
+      if (place) {
+        const wave = { from: place };
+        queueMicrotask(() => playing?.wear(own, wave));
+      }
+      place = undefined;
+      return own;
     },
   }));
 };
@@ -71,6 +82,7 @@ async function begin(): Promise<void> {
     : undefined;
   try {
     const page = await app.play(element, { checks });
+    playing = page;
     then(page, hear, () => {
       if (skin) page.wear(skin);
     });
