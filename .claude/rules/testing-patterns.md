@@ -50,7 +50,9 @@ error codes) and the testing helpers (`createTestApp`, `describeAccessMatrix`,
   nests transactions (7.5 and later) a nested `tx.$transaction(...)` runs
   there as on PostgreSQL.
 - **`TEST_DATABASE_URL` set** (CI): real PostgreSQL, a database per worker
-  cloned from a migrated template.
+  cloned from a migrated template. Only there does
+  `silent-database.int.test.ts` run: the database in memory has no line that
+  could go silent (`utils/silent-line.ts`).
 
 `beforeEach` truncates every table (`resetDatabase()` from
 `@project/db/testing`). Seed with `seedTestUsers()` (an admin, a moderator

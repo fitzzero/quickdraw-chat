@@ -10,6 +10,16 @@ import { rewindChatActivity } from "./activity.js";
 export { rewindChatActivity } from "./activity.js";
 
 /**
+ * Whether a message can be stored although its transaction failed. Then its id is there already, or
+ * the database gave no answer (TIMEOUT).
+ */
+function mayBeStored(error: unknown): boolean {
+  return (
+    error instanceof Error && "code" in error && ["P2002", "TIMEOUT"].includes(String(error.code))
+  );
+}
+
+/**
  * Messages: access inherited from the chat a message belongs to, which is
  * also what opens a chat's `byChat` history (its anchor), so everyone who may
  * read the chat sees every message in it, and nobody else does. The author
@@ -59,7 +69,7 @@ export const messageService = qd.defineService(messageContract, {
       // method creates, so there is no row of it to check
       rowless: true,
       handler: async ({ input, ctx, db }) => {
-        const message = await db.$transaction(async (tx) => {
+        const posting = db.$transaction(async (tx) => {
           const created = await tx.message.create({
             data: {
               // The id the sender made (the web's sends carry one), else the
@@ -81,6 +91,16 @@ export const messageService = qd.defineService(messageContract, {
             select: { id: true },
           });
           return created;
+        });
+        const message = await posting.catch((error: unknown) => {
+          // Nobody in the chat has heard of it then, since only a transaction that is known to
+          // have committed tells them. The flush reads the row, if there is one, and sends it to
+          // those who may see it, whoever's id this is
+          if (input.id !== undefined && mayBeStored(error)) {
+            ctx.touch(messageContract, input.id);
+            ctx.touch(chatContract, input.chatId);
+          }
+          throw error;
         });
         // Web push to the members with no live socket; never fails the post
         notifyNewMessage(db, message);

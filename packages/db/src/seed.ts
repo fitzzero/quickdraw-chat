@@ -7,6 +7,10 @@
 import { DEMO_ADMIN_EMAIL, seedDemo } from "./demo.js";
 import { disconnectPrisma, prisma } from "./index.js";
 
+// Nobody waits for an answer here, so a query of a large seed may take ten minutes. The client reads
+// this at its first query
+process.env.DB_QUERY_TIMEOUT_MS ??= "600000";
+
 async function main(): Promise<void> {
   const existing = await prisma.user.findUnique({ where: { email: DEMO_ADMIN_EMAIL } });
   if (existing) {

@@ -72,6 +72,8 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   `migrate-check` CI job (`prisma migrate diff --exit-code`) fails a schema
   without its migration.
   Commit `packages/db/prisma/migrations/` with the schema.
+- Every pool comes from `openDatabase` (`packages/db/src/client.ts`), never from
+  `new Pool(...)`: see "When the database goes silent" below.
 - Migrations also feed the test databases: the PGlite template is cached by
   a fingerprint of the migrations and rebuilds when they change.
 - Seeding: `packages/db/src/seed.ts` (`bun run db:seed`) creates the demo
@@ -90,3 +92,48 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   The quickdraw-ui app adds `Board`, `BoardThread`, `BoardWord`, `BoardPin` and
   `BoardKey`.
   <!-- ── quickdraw-experimental:end ── -->
+
+## When the database goes silent
+
+A line can go dead without anybody saying so. `openDatabase` ends a query after
+`DB_QUERY_TIMEOUT_MS` (20 s: a delete with `timeout: 20_000` can need all of it for one
+query). `silent-database.int.test.ts` has each case, and needs `TEST_DATABASE_URL`.
+
+**`query_timeout` in the pool alone loses data without a word.** When the query and the
+ROLLBACK after it both get no answer, Prisma's adapter gives the connection back without an
+error, and its transaction is still open. The next write lands in there, its caller hears
+that it's stored, and nobody ever commits it. So four things belong together:
+
+- **`release`:** a connection that comes back with something open
+  (`getTransactionStatus()` isn't `"I"`) is ended.
+- **`idle_in_transaction_session_timeout`:** the database doesn't hear that a line is dead,
+  and would keep the rows locked that the transaction has written.
+- **The other connections that have rested since then go too.** Each would cost another
+  request its time.
+- **The error is `TIMEOUT`,** which says that nobody knows. A page then looks, and doesn't
+  say "failed".
+
+`statement_timeout` doesn't help: the database counts, and its answer doesn't arrive either.
+
+**A write that says `TIMEOUT` may be stored.** What somebody sees then:
+
+| Write                                           | Done again                                                                  |
+| ----------------------------------------------- | --------------------------------------------------------------------------- |
+| A message with an id (both web apps)            | `CONFLICT`, there once. `postMessage` touches the row, so the chat hears it |
+| A message without an id (an agent)              | There twice                                                                 |
+| A new chat, document or key                     | There twice. The empty one can be deleted                                   |
+| Members, levels, shares                         | Nothing changes, or it says that they are in, or gone, already              |
+| A change of a title, a profile, a push endpoint | The same again                                                              |
+| A delete                                        | `NOT_FOUND`                                                                 |
+
+Whoever has the list open hears of such a write with their next load, except for messages.
+Give a new method that creates something an id that the page makes, as `postMessage` has it,
+when having it twice would be more than an annoyance.
+
+<!-- ── quickdraw-experimental:start ── -->
+
+At a board, strokes and words have ids of their own, and the page sends them again by itself:
+each is there once. The row is only written over the stroke that this server knows
+(`OpenBoard.write`). A new board can be there twice, as a chat can.
+
+<!-- ── quickdraw-experimental:end ── -->
