@@ -1,5 +1,34 @@
 # Changelog
 
+## The quickdraw-ui app runs only its own scripts (2026-12-30)
+
+No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental` and `apps/browser-tests` together. **If your pages get something from elsewhere,** such as a
+script that counts visits, a font or a picture over plain http, name its address in
+`apps/web-experimental/scripts/policy.ts`. A sound, a video or a frame needs a line there, too, also from your own
+site. Otherwise the browser refuses it from now on.
+
+### Added
+
+- **Each page tells the browser which scripts are its own, and the browser refuses all others.** It's a Content
+  Security Policy in the page's own HTML. So every server sends it, Next.js, Cloudflare and `bun run dev`, and nothing
+  has to agree with `next.config.mjs`. The build writes it, and names the scripts in the HTML by what is in them. The
+  standard app's policy still only reports.
+- **A page only connects to its own site and to its API.**
+- **A browser test fails when a page is refused something,** and says which page asked for what. Another one puts
+  scripts into every page by force, and none of them runs.
+
+### Changed
+
+- **Code in an attribute never runs on these pages,** such as `onclick="…"`. Ours had some for a file that doesn't come
+  during a deploy, and the page listens for that itself now.
+- **The scripts in the HTML have no spaces and no remarks in a finished build.** So most pages are a bit lighter than
+  before, although each has its policy now.
+
+### Fixed
+
+- **The words at the end of a sign-in are as large as somebody has set them,** as on all other pages.
+
 ## A database that goes silent stops nobody for ever (2026-12-30)
 
 No migration, but PostgreSQL has to be 12 or later. An app that was made before takes over `client.ts`,
