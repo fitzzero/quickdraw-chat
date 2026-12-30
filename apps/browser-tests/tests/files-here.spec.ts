@@ -1,9 +1,9 @@
 // Which files the quickdraw-ui app's pages ask the web server for: all of their code at once, and none a
-// second time that can't have changed.
+// second time that can't have changed. What draws them comes later.
 
 import type { Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
-import { isTaken, leave, openSilent } from "../pages-steps.js";
+import { isTaken, leave, loseWhatDraws, openSilent } from "../pages-steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has these files");
 
@@ -47,6 +47,8 @@ test("each page names in its HTML all of the code that it waits for", async ({
   const page = await open(null, "/nowhere");
   // Once the server has said who is here, quickdraw-core gets some more for itself
   await openSilent(page, "/nowhere");
+  // No page waits for what draws it: until that comes, the browser does
+  const { lost } = await loseWhatDraws(page);
   for (const path of pagesFor(null, demo.chatId)) {
     await page.goto(addressOf(path));
     await isTaken(page);
@@ -60,10 +62,16 @@ test("each page names in its HTML all of the code that it waits for", async ({
     expect(code.length, path).toBeGreaterThan(0);
     // Whatever isn't there would come only after a script that has to come first
     expect(
-      code.filter((name) => !named.includes(name)),
+      code.filter((name) => !named.includes(name) && !lost.has(name)),
+      path,
+    ).toEqual([]);
+    // Named as well, it would share the line with all of these
+    expect(
+      named.filter((name) => lost.has(name)),
       path,
     ).toEqual([]);
   }
+  expect(lost.size, "files that draw").toBeGreaterThan(0);
 });
 
 for (const [visitor, who] of VISITORS) {

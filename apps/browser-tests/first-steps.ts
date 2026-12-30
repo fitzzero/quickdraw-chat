@@ -6,7 +6,7 @@
 import type { Page } from "playwright/test";
 import type { LookName } from "../web-experimental/src/looks/names.js";
 import { expect, test } from "./fixtures.js";
-import { barsOf, drawnBy, isTaken, places } from "./pages-steps.js";
+import { barsOf, drawnBy, isDrawing, isTaken, places } from "./pages-steps.js";
 
 /** What this device keeps before a page is opened. Without a look, it's the usual one. */
 interface Kept {
@@ -70,7 +70,7 @@ export function gate(): { readonly held: Promise<void>; readonly letGo: () => vo
     },
   };
 }
-/** No script of this page comes until somebody calls `letGo`, and then that waits until it has the page. */
+/** No script of this page comes until somebody calls `letGo`, and then that waits until quickdraw-ui draws it. */
 export async function holdScripts(page: Page): Promise<{ readonly letGo: () => Promise<void> }> {
   const { held, letGo } = gate();
   await page.route(/\/_ui\/.+\.js/u, async (route) => {
@@ -82,6 +82,7 @@ export async function holdScripts(page: Page): Promise<{ readonly letGo: () => P
       await expect(drawnBy(page, "the build")).toHaveCount(1);
       letGo();
       await isTaken(page);
+      await isDrawing(page);
     },
   };
 }

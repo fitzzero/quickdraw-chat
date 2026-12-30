@@ -348,9 +348,9 @@ preview have it at the same address, and hear of changes, too.
   the page of a board and the server that keeps it have to agree. Patches come with Dependabot's monthly pull
   request, in all three at once.
 - **Any other version is one command:** `bun run --cwd apps/web-experimental ui:update` takes the newest one, or
-  the one that stands behind it (`0.4.1`). It checks the types, runs the tests about boards, draws on one and
-  opens the library in a real browser. Then have a look at `/lab` yourself. Its changelog says what to change
-  here (`CHANGELOG.md`, "What to change in your app").
+  the one that stands behind it (`0.4.1`). It checks the types, runs the tests about boards, and uses every page in a
+  real browser on a desk, also a board and the library. That takes some minutes. Then have a look at `/lab` yourself.
+  Its changelog says what to change here (`CHANGELOG.md`, "What to change in your app").
 - **Something that has no version yet** works, too: name a commit, a branch (`refs/heads/dev`) or a pull request
   (`refs/pull/10/head`). That comes from GitHub, as TypeScript, which Node refuses inside `node_modules`. The API's
   build takes it in anyway, as all that is only there for the build. And the browser tests, which run the API from

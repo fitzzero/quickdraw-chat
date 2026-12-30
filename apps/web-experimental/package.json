@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@fitzzero/quickdraw-core": "^5.4.0",
-    "@fitzzero/quickdraw-ui": "^0.4.1",
+    "@fitzzero/quickdraw-ui": "^0.5.0",
     "@project/shared": "workspace:*",
     "socket.io-client": "^4.8.0"
   },

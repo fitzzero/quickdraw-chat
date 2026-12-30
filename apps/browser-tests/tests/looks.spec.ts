@@ -4,12 +4,15 @@ import type { Locator, Page } from "playwright/test";
 import { EACH_LOOK, LOOKS, type LookName } from "../../web-experimental/src/looks/names.js";
 import { standInARow } from "../board-steps.js";
 import { paleWords, withoutCard } from "../contrast.js";
+import { keeps } from "../first-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 import {
   // ── quickdraw-game:start ──
   holdCode,
+  isDrawing,
   // ── quickdraw-game:end ──
   isTaken,
+  loseWhatDraws,
   pictureOf,
   places,
 } from "../pages-steps.js";
@@ -206,7 +209,7 @@ test.describe("somebody who changes the look while a page is on its way", () => 
     await expect(title).toBeVisible();
     const picture = await pictureOf(title);
     await page.reload();
-    await expect(title).toBeVisible();
+    await isDrawing(page);
     expect((await pictureOf(title)) === picture, "it looks as after loading it again").toBe(true);
   }
 
@@ -324,9 +327,9 @@ test("nobody loads a look that they don't wear, nor its letters", async ({ brows
     const visit = await window.newPage();
     const asked: string[] = [];
     visit.on("request", (request) => asked.push(new URL(request.url()).pathname));
-    await visit.goto(addressOf("/nowhere"));
-    await keep(visit, look);
-    asked.length = 0;
+    // That comes later in every look, and has some of quickdraw-ui in it that others need at once
+    await loseWhatDraws(visit);
+    await keeps(visit, { look });
     await visit.goto(addressOf("/chats"));
     await isTaken(visit);
     const own = filesOf(look);
@@ -336,7 +339,10 @@ test("nobody loads a look that they don't wear, nor its letters", async ({ brows
       look,
     ).toEqual([]);
     // And its own ones are asked for at once
-    expect(asked.filter((path) => own.some((file) => path.endsWith(file))).length).toBe(own.length);
+    expect(
+      own.filter((file) => !asked.some((path) => path.endsWith(file))),
+      look,
+    ).toEqual([]);
     await window.close();
   }
 });

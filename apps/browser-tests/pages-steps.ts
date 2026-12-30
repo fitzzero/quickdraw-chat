@@ -9,6 +9,9 @@ export const isOfWebServer = ({ origin }: URL): boolean => origin === webUrl();
 
 /** A picture of it, once nothing moves in there any more. */
 export async function pictureOf(what: Locator): Promise<string> {
+  // Until quickdraw-ui draws a page, the browser does, and puts its letters a little differently
+  // oxlint-disable-next-line project/by-role-and-name -- nobody can see or hear of it
+  await expect(what.page().locator(".qd > canvas[hidden]")).toHaveCount(0);
   let picture = "";
   await expect(async () => {
     const before = picture;
@@ -73,6 +76,38 @@ export const drawnBy = (page: Page, by: "the build" | "the script"): Locator =>
 /** The script has the page by now, so the page's code and its look have come, too. */
 export const isTaken = (page: Page): Promise<void> =>
   expect(drawnBy(page, "the script")).toHaveCount(1);
+
+/**
+ * What draws a page comes behind it. From then on, quickdraw-ui does that and no longer the browser, and nobody sees a
+ * difference.
+ */
+export const isDrawing = (page: Page, isIt = true): Promise<void> =>
+  // oxlint-disable-next-line project/by-role-and-name -- nobody can see or hear of it
+  expect(page.locator(".qd > canvas")).toBeVisible({ visible: isIt });
+
+/**
+ * What draws the pages doesn't reach this one any more, as after a deploy, until somebody calls `letCome`. `lost` is what
+ * the page has asked for in vain.
+ */
+export async function loseWhatDraws(
+  page: Page,
+): Promise<{ readonly lost: ReadonlySet<string>; readonly letCome: () => void }> {
+  const line = { isLost: true, lost: new Set<string>() };
+  await page.route(/\/_ui\/chunks\//u, async (route) => {
+    const response = await route.fetch();
+    const draws = (await response.text()).includes('"webgl2"');
+    if (line.isLost && draws) {
+      line.lost.add(route.request().url());
+      await route.abort();
+    } else await route.fulfill({ response });
+  });
+  return {
+    lost: line.lost,
+    letCome: () => {
+      line.isLost = false;
+    },
+  };
+}
 
 /**
  * Opens a page whose server says nothing, so it only knows what it brings along. However long this takes on a

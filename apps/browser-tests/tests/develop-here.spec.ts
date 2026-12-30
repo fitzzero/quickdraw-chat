@@ -82,7 +82,7 @@ test("a change shows by itself, and nothing that was open is lost", async ({
   await isAllThere("Say something");
 
   const bar = page.getByRole("banner");
-  const picture = (await bar.screenshot()).toString("base64");
+  const picture = await pictureOf(bar);
   copy.save(LOOK, ...REDDER);
   await expect.poll(async () => (await bar.screenshot()).toString("base64")).not.toBe(picture);
   await isAllThere("Say something");
