@@ -65,7 +65,8 @@ function checkLooks(scripts: readonly string[], outputs: Outputs): void {
   const inputs = scripts.flatMap((address) => Object.keys(outputs[address]?.inputs ?? {}));
   const look = inputs.find(
     (input) =>
-      /\/quickdraw-ui\/src\/(?:solid|flesh)\//u.test(input) ||
+      // `src` in a commit from GitHub, or in a folder that is linked
+      /\/quickdraw-ui\/(?:dist|src)\/(?:solid|flesh)\//u.test(input) ||
       EACH_LOOK.some((name) => input === `src/looks/${name}.ts`),
   );
   if (look !== undefined) {
@@ -150,9 +151,6 @@ const LAST = `<script>
       }
     </script>`;
 
-/** Nobody who gets the page reads what stands in its scripts about them. */
-const withoutWords = (script: string): string => script.replace(/\n *\/\/.*/g, "");
-
 export function pageHtml(page: Written, { html, css, outputs, version, built }: Made): string {
   const sources = [ROOT, ...page.screens.map((name) => `src/pages/${name}-screen.ts`)];
   // The HTML asks for that one itself
@@ -171,10 +169,12 @@ export function pageHtml(page: Written, { html, css, outputs, version, built }: 
   const first = 'rel="preload" as="image" crossorigin="anonymous" fetchpriority="high"';
   const head = [
     ...[...pictures].map((src) => `<link ${first} href="${src}" />`),
+    // What draws the page comes later, and isn't among these. On a slow phone, the first press would work 0.1 seconds
+    // later with it, wherever a web server doesn't send first what is urgent
     ...scripts.map((address) => `<link rel="modulepreload" href="${address}" />`),
     ...[page.head, itsFiles(page, looks, version)],
   ].join("\n    ");
-  const body = [page.body, withoutWords(HERE_NOW), page.wider].join("");
+  const body = [page.body, HERE_NOW, page.wider].join("");
   const parts: readonly (readonly [RegExp, string])[] = [
     [/<title>.*<\/title>/, `<title>${page.title}</title>`],
     [/<meta name="robots"[^>]*>/, page.about.join("\n    ")],
@@ -183,7 +183,7 @@ export function pageHtml(page: Written, { html, css, outputs, version, built }: 
     [/(?=\n *<\/head>)/, `\n    ${head}`],
     [
       /<div id="page">.*<\/div>/,
-      `<div id="page" data-file="${page.file}" data-built=${JSON.stringify(built)}>${body}</div>\n    ${withoutWords(LAST)}`,
+      `<div id="page" data-file="${page.file}" data-built=${JSON.stringify(built)}>${body}</div>\n    ${LAST}`,
     ],
   ];
   let own = html;

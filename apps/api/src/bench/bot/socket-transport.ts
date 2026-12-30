@@ -36,7 +36,7 @@ import {
 
 const JOIN_TIMEOUT_MS = 15_000;
 /** `auth.qd`: the protocol the bots speak, and who they are in the server's logs. */
-const HANDSHAKE = { protocol: PROTOCOL_VERSION, client: "quickdraw-chat-bench/0.0.1" };
+const HANDSHAKE = { protocol: PROTOCOL_VERSION, client: "quickdraw-starter-bench/0.0.1" };
 const WORLD = { worldId: GLOBAL_WORLD_ID };
 
 /** Sends an acknowledged event and resolves with its acknowledgement. */
@@ -173,11 +173,9 @@ export class SocketTransport implements GameTransport {
     // message while the transport is still writing the last one (a second
     // send in the same task, before engine.io's drain a microtask later) and
     // never looks at a backlog; the next message repeats a dropped one's
-    // frames. useChannel drops one only on a real backlog since quickdraw
-    // 5.1.4. channelOf (quickdraw card
-    // `client-core-streams-channels-and-events-without-react-host-s`) brings
-    // that rule here when it replaces the page's hand-written wire, which
-    // this one follows
+    // frames. useChannel and channelOf drop one only on a real backlog. That
+    // rule comes here when channelOf replaces the page's hand-written wire,
+    // which this one follows (what it waits for: apps/web's pageTransport.ts)
     this.socket?.volatile.emit("qd:ch", ["gameService", "input", { frames }]);
   }
 

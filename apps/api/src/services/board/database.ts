@@ -76,10 +76,10 @@ export function waitForNewer(): never {
  * So many are known, also after a restart. quickdraw-ui's own `Start` has 48 of them. But a page can
  * have had no line for longer than the others need for that.
  */
-const KNOWN = 400;
+export const KNOWN = 400;
 
 /** An id only counts together with its page. What an older version has stored doesn't say that one. */
-type Drawn = Pick<Stroke, "id"> & { readonly page?: string | undefined };
+export type Drawn = Pick<Stroke, "id"> & { readonly page?: string | undefined };
 
 /** The last strokes of a stored board, up to its newest one. */
 export function drawnIn({ n, done = [], from = {} }: Start): readonly Drawn[] {

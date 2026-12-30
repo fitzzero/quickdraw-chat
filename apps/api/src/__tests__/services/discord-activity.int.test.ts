@@ -148,6 +148,17 @@ describe("Discord Activity auth", () => {
     expect(session?.userId).toBe(existing.id);
   });
 
+  it("signs in somebody whose name another user has, with digits after it", async () => {
+    await testPrisma.user.create({ data: { email: "other@person.dev", name: "Snake Fan" } });
+
+    const response = await exchange("good-code");
+    expect(response.status).toBe(200);
+    const { token } = answerSchema.parse(await response.json());
+    const session = await liveSession(keys, token);
+    const user = await testPrisma.user.findUniqueOrThrow({ where: { id: session?.userId ?? "" } });
+    expect(user.name).toMatch(/^Snake Fan#\d{4}$/u);
+  });
+
   it("rejects bad codes with 401 and malformed bodies with 400", async () => {
     const bad = await exchange("wrong-code");
     expect(bad.status).toBe(401);

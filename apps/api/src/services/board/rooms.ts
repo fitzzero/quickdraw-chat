@@ -1,24 +1,28 @@
 /**
- * The open boards of one server, in its memory. A board is read once, when the
- * first page comes, and let go when nobody has been there for a while. What
- * happens in between is in `open-board.ts`.
+ * The boards of one server, in its memory. A board is read once, when the first
+ * page comes, and let go when nobody has been there for a while (`open-boards.ts`).
+ * What happens in between is in `open-board.ts`.
  */
 
-import { setTimeout as pause } from "node:timers/promises";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import type { Word } from "@fitzzero/quickdraw-ui/board";
 import { boardContract, KNOCK_LASTS } from "@project/shared";
 import { allowedOriginsFromEnv } from "../../auth/config.js";
-import { type AppPrincipal, qd } from "../../quickdraw.js";
-import { type Db, readBoard } from "./database.js";
+import { qd } from "../../quickdraw.js";
 import { Doors, type DoorTimes } from "./doors.js";
 import { wordsIn } from "./matters.js";
-import { OpenBoard, type Times } from "./open-board.js";
+import type { Db, OpenBoard } from "./open-board.js";
+import { type Limits, OpenBoards } from "./open-boards.js";
+import { memoryForBoards } from "./space.js";
+import { type AskAgain, type Caller, Turns } from "./turns.js";
 
-const TIMES: Times & DoorTimes = {
+const LIMITS: Omit<Limits & DoorTimes, "memory"> = {
   rest: 1_000,
   latest: 5_000,
   open: 10 * 60_000,
+  comes: 10_000,
+  // less than the 5 seconds after which a page asks again
+  again: 4_000,
+  soon: 200,
   visit: 60_000,
   hears: 5_000,
   quiet: 2_500,
@@ -28,8 +32,6 @@ const TIMES: Times & DoorTimes = {
   knock: KNOCK_LASTS,
   refused: 60 * 60_000,
 };
-/** How many times longer somebody waits than their last stroke kept the server busy. */
-const WAITS = 10;
 
 const knocks = qd.stream(boardContract, "knocks");
 
@@ -40,100 +42,65 @@ export const addressOf = (id: string): string =>
 class Boards {
   /** Who would like to come in. */
   public readonly doors: Doors;
-  private readonly open = new Map<string, OpenBoard>();
-  private readonly opening = new Map<string, Promise<OpenBoard>>();
-  /** Until when somebody waits. */
-  private readonly waiting = new Map<string, number>();
+  private readonly open: OpenBoards;
+  private readonly turns = new Turns();
   private readonly sweep: ReturnType<typeof setInterval>;
   private isClosed = false;
 
   constructor(
     private readonly db: Db,
-    private readonly times: Times & DoorTimes,
+    limits: Limits & DoorTimes,
   ) {
-    this.doors = new Doors(times, (id, people) => {
+    this.open = new OpenBoards(db, limits, this.turns);
+    this.doors = new Doors(limits, (id, people) => {
       knocks.push(id, { people });
     });
     this.sweep = setInterval(() => {
-      this.doors.sweep();
-      for (const [id, board] of this.open) if (board.isOver()) this.open.delete(id);
-      const now = performance.now();
-      for (const [who, until] of this.waiting) if (until < now) this.waiting.delete(who);
-    }, times.open / 10);
+      for (const one of [this.doors, this.open, this.turns]) one.sweep();
+    }, limits.open / 10);
     this.sweep.unref();
   }
 
   /** The board, if it's open. No board is, once the server stops. */
   public at(id: string): OpenBoard | undefined {
-    return this.isClosed ? undefined : this.open.get(id);
-  }
-
-  /** The board as its row is now, for a page that comes. */
-  public async load(id: string): Promise<OpenBoard> {
-    const board = this.open.get(id);
-    if (board !== undefined) {
-      await board.look();
-      return board;
-    }
-    const opening = this.opening.get(id) ?? this.read(id);
-    this.opening.set(id, opening);
-    try {
-      return await opening;
-    } finally {
-      this.opening.delete(id);
-    }
-  }
-
-  private async read(id: string): Promise<OpenBoard> {
-    const start = await readBoard(this.db, id);
-    if (start === undefined) throw new QuickdrawError("NOT_FOUND", "This board is gone");
-    const board = new OpenBoard(id, this.db, this.times, start);
-    // Without the boxes of a board that it can't read, each pin would seem to have lost its own
-    if (!board.isLetGo) await board.talk.load();
-    this.open.set(id, board);
-    return board;
-  }
-
-  /** The last words of a thread. Each word is stored before anybody hears it, so the board needn't be open. */
-  public words(id: string, thread: string): Promise<Word[]> {
-    return wordsIn(this.db, id, thread);
+    return this.isClosed ? undefined : this.open.all.get(id);
   }
 
   /**
-   * Draws once it's somebody's turn. A stroke takes less than a millisecond, but
-   * hundreds of changes on a big page can take a second, and the server does
-   * nothing else meanwhile. So whoever draws gets a tenth of its time at most,
-   * and waits for the next stroke. It goes by person, since anybody can enter
-   * under a new page name, and an agent has a turn of its own.
-   *
-   * After each wait it calls `askAgain`, which throws when somebody may not draw
-   * any more, and looks whether another server has drawn meanwhile. That takes a
-   * while, so the turn may be somebody else's by then.
-   * `draw` is never async: with a pause in it, all who wait would get through.
+   * The board as its row is now, for a page that comes. When there's no room for it, that throws
+   * (`isNoRoom`). It can take a while until one opens. Then `askAgain` comes right before that.
    */
-  public async inTurn<Answer>(
-    { principal, signal }: { principal: AppPrincipal; signal: AbortSignal },
+  public load(id: string, by: Caller, askAgain: AskAgain): Promise<OpenBoard> {
+    return this.open.load(id, by, askAgain);
+  }
+
+  /** The last words of a thread. Each word is stored before anybody hears it, so the board needn't be open. */
+  public words(id: string, thread: string): ReturnType<typeof wordsIn> {
+    return wordsIn(this.db, id, thread);
+  }
+
+  /** Says something at a board, if there's room for it. */
+  public say<Answer>(by: Caller, say: () => Promise<Answer>, askAgain: AskAgain): Promise<Answer> {
+    return this.open.withRoom(by, say, askAgain);
+  }
+
+  /**
+   * Draws something, once it's somebody's turn, and if there's room for it. `askAgain` also looks whether
+   * another server has drawn meanwhile. `letters` says how long the stroke is that waits.
+   */
+  public inTurn<Answer>(
+    by: Caller,
     draw: () => Answer,
-    askAgain?: () => Promise<void>,
+    askAgain?: AskAgain,
+    letters = 0,
   ): Promise<Answer> {
-    const who = `${principal.kind}:${principal.userId}`;
-    const left = (): number => (this.waiting.get(who) ?? 0) - performance.now();
-    for (let wait = left(); wait > 0; wait = left()) {
-      await pause(wait, undefined, { signal });
-      await askAgain?.();
-    }
-    const from = performance.now();
-    try {
-      return draw();
-    } finally {
-      const now = performance.now();
-      this.waiting.set(who, now + WAITS * (now - from));
-    }
+    const inTurn = (): Promise<Answer> => this.turns.inTurn(by, draw, askAgain);
+    return this.turns.keep(by, letters, () => this.open.withRoom(by, inTurn, askAgain));
   }
 
   /** The agents of this person leave every board at once, or only those with this key. */
   public sendAway(userId: string, key?: string): void {
-    for (const board of this.open.values()) board.agents.sendAway(userId, key);
+    for (const board of this.open.all.values()) board.agents.sendAway(userId, key);
   }
 
   /**
@@ -145,11 +112,8 @@ class Boards {
   public async close(): Promise<void> {
     this.isClosed = true;
     clearInterval(this.sweep);
-    const open = [...this.open.values()];
-    for (const board of open) {
-      board.agents.stop();
-      board.talk.stop();
-    }
+    const open = [...this.open.all.values()];
+    for (const board of open) board.stop();
     await Promise.all(open.map((board) => board.store()));
   }
 }
@@ -161,8 +125,8 @@ let current: Boards | undefined;
  * and the service uses those that were made last. So a server that starts again
  * in the same process, as in the tests, finds its boards in the database only.
  */
-export function createBoards(db: Db, times: Partial<Times & DoorTimes> = {}): Boards {
-  current = new Boards(db, { ...TIMES, ...times });
+export function createBoards(db: Db, limits: Partial<Limits & DoorTimes> = {}): Boards {
+  current = new Boards(db, { memory: memoryForBoards(), ...LIMITS, ...limits });
   return current;
 }
 

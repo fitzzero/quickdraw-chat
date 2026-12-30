@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { resolve } from "node:path";
+import { forPages } from "@fitzzero/quickdraw-core/bundler";
 import { defineConfig } from "tsup";
-import { zodBrowser } from "./src/zod-browser-plugin.js";
 
 const entry = [
   "src/index.ts",
@@ -40,8 +40,8 @@ export default defineConfig((options) => {
       format: ["esm"],
       dts: false,
       clean: false,
-      noExternal: ["zod"],
-      esbuildPlugins: [zodBrowser(resolve(import.meta.dirname, "src"))],
+      // A page gets of a contract what the client reads: no schema, and no description
+      esbuildPlugins: [forPages.esbuild({ contracts: "src" })],
     },
   ];
 });

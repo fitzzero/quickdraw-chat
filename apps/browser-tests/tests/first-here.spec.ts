@@ -10,10 +10,20 @@ import {
   keeps,
   lookAt,
   seenOn,
+  titleShows,
   watchLoads,
 } from "../first-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
-import { isTaken, leave, openSilent, places, tookLong } from "../pages-steps.js";
+import { setLetters, sizes } from "../letters.js";
+import {
+  isDrawing,
+  isTaken,
+  isThrough,
+  leave,
+  openSilent,
+  places,
+  tookLong,
+} from "../pages-steps.js";
 import { main, openMine, staysPut, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does all of this");
@@ -53,7 +63,7 @@ async function staysTheSame(page: Page, [path, name]: (typeof PAGES)[number], ca
   // And that's what the script writes where it begins with nothing
   await comesFromAnother(page, addressOf(path));
   await openSilent(page, path);
-  await isTaken(page);
+  await isDrawing(page);
   await isAsBefore();
   await page.close();
 }
@@ -72,6 +82,32 @@ for (const each of PAGES) {
       await keeps(page, { look });
       await staysTheSame(page, each, LOOKS[look].name);
     }
+  });
+}
+
+for (const [k, [path, name]] of PAGES.entries()) {
+  test(`${path} is in letters twice as large before its script, and after it`, async ({
+    context,
+    look: own,
+  }) => {
+    // Every look, but not on each page
+    const looks = EACH_LOOK.filter((one) => GLASS.has(one) === GLASS.has(own));
+    const look = looks[k % looks.length];
+    const page = await context.newPage();
+    await setLetters(page, 2);
+    await keeps(page, { look });
+    const { letGo } = await holdScripts(page);
+    await openSilent(page, path);
+    await titleShows(page, name);
+    const before = await sizes(page);
+    await letGo();
+    expect(await sizes(page)).toEqual(before);
+    // Only with the script, a row without room goes on in the next line. Then it's what that writes by itself
+    const isAsBefore = await lookAt(page, name);
+    await comesFromAnother(page, addressOf(path));
+    await openSilent(page, path);
+    await isDrawing(page);
+    await isAsBefore();
   });
 }
 
@@ -101,13 +137,17 @@ test("a browser that paints before it knows the look lets nothing glide to it", 
   await keeps(page, { look: "day" });
   await watchLoads(page);
   // A slow line can end anywhere, also right before the lines that say which look is on
+  const paints = "/paints.js";
+  await page.route(addressOf(paints), (route) => {
+    const body = `for (const one of document.querySelectorAll("#page button")) getComputedStyle(one).color;`;
+    return route.fulfill({ contentType: "text/javascript", body });
+  });
   await page.route(addressOf("/"), async (route) => {
     const response = await route.fetch();
-    const paints = `<script>
-      for (const one of document.querySelectorAll("#page button")) getComputedStyle(one).color;
-    </script>`;
     const html = await response.text();
-    const body = html.replace(/(?=<script>\s*function hereNow)/u, paints);
+    // The page's policy refuses each line in there that isn't its own, but no file of this site
+    const file = `<script src="${paints}"></script>`;
+    const body = html.replace(/(?=<script>\s*function hereNow)/u, file);
     expect(body).not.toBe(html);
     await route.fulfill({ response, body });
   });
@@ -153,7 +193,7 @@ for (const [what, ink, light] of [
     // And that's what the script writes where it begins with nothing
     await comesFromAnother(page, addressOf("/chats"));
     await openSilent(page, "/chats");
-    await isTaken(page);
+    await isDrawing(page);
     await isAsBefore();
   });
 }
@@ -161,7 +201,7 @@ for (const [what, ink, light] of [
 test("during a deploy, a script from another build writes the page itself", async ({ context }) => {
   const page = await context.newPage();
   await openSilent(page, "/chats");
-  await isTaken(page);
+  await isDrawing(page);
   const isAsBefore = await lookAt(page, "Your Chats");
   // It had other words then, and other sizes
   await comesFromAnother(page, addressOf("/chats"), (html) =>
@@ -195,7 +235,7 @@ test.describe("in a window that gets another width", () => {
     const isAsBefore = await lookAt(page, "Your Chats");
     await page.setViewportSize(here);
     await openSilent(page, "/chats");
-    await isTaken(page);
+    await isDrawing(page);
     await page.setViewportSize(there);
     await isAsBefore();
   });
@@ -213,7 +253,7 @@ test.describe("in a window that gets another width", () => {
     await letGo();
     const isAsNow = await lookAt(page, "Your Chats");
     await openSilent(page, "/chats");
-    await isTaken(page);
+    await isDrawing(page);
     await isAsNow();
   });
 });
@@ -273,6 +313,7 @@ test("the bar of a chat stands still when its name comes", async ({ demo, open }
   await page.goto(addressOf(`/chats/${demo.chatId}`), { waitUntil: "commit" });
   const standard = page.getByRole("button", { name: "Standard app" });
   await expect(standard).toBeVisible();
+  await isThrough(page);
   const before = await standard.boundingBox();
   await letGo();
   await expect(page.getByRole("banner").getByRole("heading", { name: "Welcome 👋" })).toBeVisible();
@@ -482,3 +523,40 @@ for (const [way, comeTo] of Object.entries(WAYS)) {
     });
   });
 }
+
+/** Somebody writes a message in letters so many times as large as usual, and the script takes long. */
+async function writeEarly(page: Page, by: number, chatId: string) {
+  await setLetters(page, by);
+  const { letGo } = await WAYS["for the first time"](page, addressOf(`/chats/${chatId}`));
+  const field = page.getByRole("textbox", { name: "Message" });
+  await field.pressSequentially("I was quicker");
+  return { field, letGo };
+}
+for (const [size, by] of [
+  ["of the usual size", 1],
+  ["twice as large", 2],
+] as const) {
+  test(`whoever types and then presses something keeps both, in letters ${size}`, async ({
+    demo,
+    open,
+  }) => {
+    const page = await open("user", "/nowhere");
+    const { field, letGo } = await writeEarly(page, by, demo.chatId);
+    // On a phone, the looks are in the menu
+    const look = page.getByRole("button", { name: /^Look: / });
+    await look.or(page.getByRole("button", { name: "Open menu" })).click();
+    await letGo();
+    await expect(page.getByRole("button", { name: LOOKS.office.name })).toBeVisible();
+    await expect(field).toHaveValue("I was quicker");
+  });
+}
+test("Enter counts once in letters twice as large, too", async ({ demo, open }) => {
+  const page = await open("user", "/nowhere");
+  const { field, letGo } = await writeEarly(page, 2, demo.chatId);
+  await field.press("Enter");
+  await letGo();
+  await expect(page.getByText("I was quicker")).toBeVisible();
+  await expect(page.getByText("Sending…")).toBeHidden();
+  await expect(page.getByText("I was quicker")).toHaveCount(1);
+  await expect(field).toHaveValue("");
+});

@@ -1,0 +1,65 @@
+// The web app on Cloudflare: one Worker, and its files beside it. scripts/build.ts makes both out of the web app's
+// build, and .github/workflows/deploy.yml puts them there. DEPLOYMENT.md says what to do once before.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "quickdraw-starter-web",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": [
+    // Next's server is made for Node.js
+    "nodejs_compat",
+    // A page that asks its own site for something gets what a visitor gets
+    "global_fetch_strictly_public",
+  ],
+
+  // The site's address isn't in here. The deploy takes it from CLIENT_URL (apps/api/env.cloudrun.yaml), as a route:
+  // that does nothing as long as its DNS record leads elsewhere. A "custom_domain" would take the address away from
+  // whatever has it, and in CI without asking.
+  //
+  // Nor is there one at workers.dev, because nobody can sign in there. But each version has an address of its own,
+  // where one can look at it.
+  "workers_dev": false,
+  "preview_urls": true,
+
+  "assets": {
+    "directory": "../web/.open-next/assets",
+    "binding": "ASSETS",
+    // Files go out by themselves: that's quicker, and costs nothing. An address without one goes to the Worker. And these
+    // the Worker sees first, because apps/web/next.config.mjs says something about them. scripts/build.ts looks whether
+    // any is missing here. Never with a "!" in front: what isn't there would be a 404 that a browser keeps for a year.
+    "run_worker_first": [
+      "/sw.js",
+      // ── quickdraw-experimental:start ──
+      "/_ui/*.html",
+      "/_ui/*.txt",
+      "/_ui/*.css",
+      "/_ui/board.js",
+      "/_ui/boards.js",
+      "/_ui/lab.js",
+      "/_ui/pages.js",
+      // ── quickdraw-experimental:end ──
+    ],
+    // A file has its own address and no other, as in Next.js
+    "html_handling": "none",
+    "not_found_handling": "none",
+  },
+
+  // Next's server is a module of its own (scripts/build.ts), which only loads when a page needs it. In one script with
+  // the rest, each new Worker would have to read all of it first, whatever somebody asks for.
+  "base_dir": "../web/.open-next",
+  "find_additional_modules": true,
+  "rules": [
+    {
+      "type": "ESModule",
+      "globs": ["**/server-functions/default/handler.mjs"],
+      "fallthrough": false,
+    },
+    // Without this, each page that lies there as a file would become a module, too
+    { "type": "Text", "globs": [], "fallthrough": false },
+  ],
+
+  // What goes wrong stands in Cloudflare's dashboard, at the Worker's "Observability". Next's code is one line there, so
+  // no source map goes along
+  "observability": { "enabled": true },
+  "upload_source_maps": false,
+}

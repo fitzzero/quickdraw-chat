@@ -48,6 +48,7 @@ for (const path of [
   "apps/browser-tests/tests/board.spec.ts",
   "apps/browser-tests/tests/board-talk.spec.ts",
   "apps/browser-tests/tests/board-corners.spec.ts",
+  "apps/browser-tests/tests/board-full.spec.ts",
   "apps/browser-tests/tests/board-lost.spec.ts",
   "apps/browser-tests/tests/board-try.spec.ts",
   "apps/browser-tests/tests/pages.spec.ts",
@@ -59,12 +60,15 @@ for (const path of [
   "apps/browser-tests/tests/files-here.spec.ts",
   "apps/browser-tests/tests/first-here.spec.ts",
   "apps/browser-tests/tests/details-here.spec.ts",
+  "apps/browser-tests/tests/letters-here.spec.ts",
   "apps/browser-tests/tests/mine-here.spec.ts",
   "apps/browser-tests/tests/develop-here.spec.ts",
+  "apps/browser-tests/tests/scripts-here.spec.ts",
   "apps/browser-tests/board-steps.ts",
   "apps/browser-tests/contrast.ts",
   "apps/browser-tests/develop-steps.ts",
   "apps/browser-tests/first-steps.ts",
+  "apps/browser-tests/letters.ts",
   "apps/browser-tests/pages-steps.ts",
   ".claude/rules/web-experimental.md",
   "packages/shared/src/contracts/board.ts",
@@ -73,18 +77,24 @@ for (const path of [
   "apps/api/src/services/board",
   "apps/api/src/auth/board-keys.ts",
   "apps/api/src/board-tools.ts",
-  "apps/api/src/board-tools.test.ts",
   "apps/api/src/__tests__/services/board.int.test.ts",
   "apps/api/src/__tests__/services/board-agent.int.test.ts",
   "apps/api/src/__tests__/services/board-wait.int.test.ts",
   "apps/api/src/__tests__/services/board-door.int.test.ts",
   "apps/api/src/__tests__/services/board-rows.int.test.ts",
   "apps/api/src/__tests__/services/board-talk.int.test.ts",
+  "apps/api/src/__tests__/services/board-full.int.test.ts",
+  "apps/api/src/__tests__/services/board-random.int.test.ts",
+  "apps/api/src/__tests__/services/board-size.int.test.ts",
+  "apps/api/src/__tests__/services/board-space.int.test.ts",
   "apps/api/src/__tests__/services/__budgets__/board.int.test.ts.json",
   "apps/api/src/__tests__/services/__budgets__/board-door.int.test.ts.json",
+  "apps/api/src/__tests__/services/__budgets__/board-space.int.test.ts.json",
   "apps/api/src/__tests__/services/__budgets__/board-talk.int.test.ts.json",
   "apps/api/src/__tests__/utils/board-agent.ts",
   "apps/api/src/__tests__/utils/board-page.ts",
+  "apps/api/src/__tests__/utils/board-threads.ts",
+  "apps/api/src/__tests__/utils/small-server.ts",
   "apps/api/src/__tests__/utils/table-away.ts",
   "apps/api/src/__tests__/utils/board-turn.ts",
   "apps/api/src/__tests__/utils/line.ts",
@@ -127,6 +137,9 @@ function editJson(path, edit) {
 
 editJson("apps/web/package.json", (data) => {
   data.scripts.build = "next build";
+  delete data.devDependencies["@project/web-experimental"];
+});
+editJson("apps/web-cloudflare/package.json", (data) => {
   delete data.devDependencies["@project/web-experimental"];
 });
 for (const path of ["apps/api/package.json", "packages/shared/package.json"]) {

@@ -1,6 +1,6 @@
-# Quickdraw Chat — Project Context
+# Quickdraw Starter — Project Context
 
-Quickdraw Chat is a real-time chat application built on
+Quickdraw Starter is a real-time chat application built on
 `@fitzzero/quickdraw-core` 5.0 (typed real-time services: contracts,
 `qd.defineService` with declared access and row policies, tracked Prisma
 writes that keep live entities and collections current, kits, and a typed
@@ -23,7 +23,7 @@ between the markers `quickdraw-template`, as this paragraph does.
 ## Repository Structure
 
 ```
-quickdraw-chat/
+quickdraw-starter/
 ├── apps/
 │   ├── api/          # Express + quickdraw server (Socket.IO, HTTP, MCP)
 │   ├── browser-tests/ # The web apps in a real browser, page by page (Playwright)
@@ -31,8 +31,9 @@ quickdraw-chat/
 │   ├── bench-web/    # The netcode bench's browser tier, and bench:play
 <!-- ── quickdraw-game:end ── -->
 <!-- ── quickdraw-experimental:start ── -->
-│   ├── web-experimental/ # A second frontend, drawn by quickdraw-ui; web serves it
+│   ├── web-experimental/ # The web app that everybody gets, drawn by quickdraw-ui; web sends its files
 <!-- ── quickdraw-experimental:end ── -->
+│   ├── web-cloudflare/ # The web app as a Cloudflare Worker, made out of web's build
 │   └── web/          # Next.js frontend (MUI) on the typed client
 ├── packages/
 │   ├── db/           # Prisma schema, migrations, tracked client (@project/db)
@@ -54,8 +55,8 @@ quickdraw-chat/
 # Run (from root)
 bun run dev           # API (4000) + web (3000) dev servers, env via load-env.sh
 # ── quickdraw-experimental:start ──
-#                       and the app that quickdraw-ui draws, at the same addresses. A change
-#                       in either one is on the open page by itself
+#                       localhost:3000 is the app that quickdraw-ui draws; one press changes to
+#                       the standard one. A change in either is on the open page by itself
 # ── quickdraw-experimental:end ──
 bun run reset:dev     # Clean slate: ff-only to origin/dev (RESET_BRANCH overrides), clear caches, reinstall, rebuild, migrate + seed
 bun run build         # Build all packages
@@ -63,6 +64,7 @@ bun run test          # All tests (unit + integration)
 bun run test:unit     # Unit tests only (no database)
 bun run test:int      # Integration tests (PGlite locally, PostgreSQL in CI)
 bun run test:browser  # Every page in a real browser, on a desk and a phone (-- -g "a test's name" for one)
+bun run build:cloudflare # The web app for Cloudflare; test:cloudflare runs the browser tests about a server's answers there
 bun run lint          # Lint all packages (oxlint on @fitzzero/quickdraw-lint's template config, with type information, see .claude/rules/linting.md)
 bun run typecheck     # Type-check all packages (tsgo)
 bun run check         # formatting, skill links, lint and typecheck
@@ -135,6 +137,7 @@ when you work on matching files, beside the linked framework rules:
 - `client-patterns.md`: the web app on the typed client
 - `testing-patterns.md`: the test app, access matrices and the snapshot, budgets
 - `linting.md` and `security.md`
+- `web-cloudflare.md`: the web app on Cloudflare (`DEPLOY_WEB=cloudflare`)
 <!-- ── quickdraw-game:start ── -->
 - `game-patterns.md`: the realtime game, its web client and host mode
   (another renderer than PixiJS: `docs/game-renderer.md`)
@@ -143,5 +146,5 @@ when you work on matching files, beside the linked framework rules:
 - `storybook.md`: stories on the mock client
   <!-- ── quickdraw-storybook:end ── -->
   <!-- ── quickdraw-experimental:start ── -->
-- `web-experimental.md`: the second web app, drawn by quickdraw-ui
+- `web-experimental.md`: the web app that everybody gets, drawn by quickdraw-ui
 <!-- ── quickdraw-experimental:end ── -->

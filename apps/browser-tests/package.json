@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test:browser": "playwright test",
+    "test:cloudflare": "playwright test --config cloudflare.config.ts",
     "playwright:install": "playwright install --only-shell chromium",
     "lint": "oxlint --type-aware -c ../../.oxlintrc.json .",
     "lint:fix": "oxlint --type-aware --fix -c ../../.oxlintrc.json .",
@@ -14,7 +15,6 @@
     "@project/bench": "workspace:*",
     "@project/db": "workspace:*",
     "@project/shared": "workspace:*",
-    "playwright": "1.66.1",
-    "typescript": "^5.9.0"
+    "playwright": "1.66.1"
   }
 }

@@ -1,24 +1,20 @@
-// What the home page says. All of it comes from the standard app's files, so a fork changes it there.
+// What the home page says. All of it comes from the standard app's files (`from-standard`), so a fork changes it there.
 import {
   CLONE_COMMANDS,
   // ── quickdraw-template:start ──
   FORK_COMMAND,
   // ── quickdraw-template:end ──
   STACK_CHIPS,
-} from "../../../web/src/components/landing/content";
-import { FEATURE_SNIPPETS, sourceUrl } from "../../../web/src/components/landing/featureSnippets";
-import {
-  type SnippetLanguage,
-  type Token,
-  tokenize,
-} from "../../../web/src/components/landing/tokens";
-import { CORE_NPM_URL } from "../../../web/src/lib/site";
+} from "../from-standard/content";
+import { FEATURE_SNIPPETS, sourceUrl } from "../from-standard/featureSnippets";
+import { CORE_NPM_URL } from "../from-standard/site";
+import { type SnippetLanguage, type Token, tokenize } from "../from-standard/tokens";
+import type { Landing } from "../from-standard/words";
 
-type Words = (typeof import("../../../web/src/messages/en.json"))["Landing"];
 /** scripts/parts.ts writes these in here, as one string: esbuild would give an object to all pages. */
 declare const LANDING: string;
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the build has written it from there
-export const WORDS = JSON.parse(LANDING) as Words;
+export const WORDS = JSON.parse(LANDING) as Landing;
 
 export { CORE_NPM_URL };
 export const BUILT_WITH: readonly string[] = STACK_CHIPS;

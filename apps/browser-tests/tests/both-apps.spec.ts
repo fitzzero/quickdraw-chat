@@ -314,7 +314,6 @@ test("a link to the home page looks the same elsewhere, whichever app answers", 
     const title = /<title>(?<says>[^<]*)/u.exec(html)?.groups?.says ?? "";
     const head = new Map([["title", title]]);
     for (const { groups: { name = "", says = "" } = {} } of tags) {
-      // Next.js adds a mark of this picture
       head.set(name, name === "og:image" ? new URL(says).pathname : says);
     }
     return head;
@@ -324,6 +323,7 @@ test("a link to the home page looks the same elsewhere, whichever app answers", 
   for (const what of [
     ...["title", "description", "manifest", "apple-touch-icon", "twitter:card"],
     ...["og:title", "og:description", "og:site_name", "og:type", "og:image", "og:image:alt"],
+    ...["og:image:width", "og:image:height"],
   ]) {
     expect(standard.get(what), what).toBeTruthy();
     expect(ours.get(what), what).toBe(standard.get(what));
@@ -331,6 +331,10 @@ test("a link to the home page looks the same elsewhere, whichever app answers", 
   expect(ours.get("canonical")).toBe("/");
   const picture = await fetch(webUrl() + (ours.get("og:image") ?? ""));
   expect(picture.headers.get("content-type")).toBe("image/png");
+  // A PNG says its size at its beginning
+  const file = new DataView(await picture.arrayBuffer());
+  expect(String(file.getUint32(16))).toBe(ours.get("og:image:width"));
+  expect(String(file.getUint32(20))).toBe(ours.get("og:image:height"));
 });
 
 test("a search finds what is there for everybody, and passes by the rest", async () => {

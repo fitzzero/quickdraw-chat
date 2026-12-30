@@ -23,7 +23,11 @@
         <button hidden></button>
       </div>
     </main>
-    <ul id="knocks" aria-label="At the door" aria-live="polite"></ul>
+    <!-- What somebody has to know at a board, above everything else there -->
+    <div id="cards">
+      <p id="waits" role="status"></p>
+      <ul id="knocks" aria-label="At the door" aria-live="polite"></ul>
+    </div>
 
     <!-- What stands in the upper corners of the board. It takes both into its shadow root, where
       buttons and links look like its own, and only what is in here says anything else about them -->

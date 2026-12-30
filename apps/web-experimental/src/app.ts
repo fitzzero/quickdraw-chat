@@ -6,7 +6,7 @@ import {
   signInUrl,
   signOutEverywhere,
 } from "@fitzzero/quickdraw-core/client/core";
-import { previewApiUrl } from "../../web/src/lib/preview";
+import { previewApiUrl } from "./from-standard/preview";
 import { chooseStandard } from "./ours";
 import { inTab } from "./storage";
 
@@ -34,7 +34,7 @@ export const connect = (): QuickdrawConnection =>
 
 /** Where one signs in, in both apps. The API sends whoever couldn't sign in there, too. */
 export const SIGN_IN_AT = "/auth/login";
-/** Whoever signs in now comes back to this page: `/auth/callback` reads that, which the standard app has for both. */
+/** Whoever signs in now comes back to this page: `/auth/callback` reads that, which is our `callback.html`. */
 export function comeBackHere(): void {
   inTab.set("returnTo", location.pathname + location.search);
 }

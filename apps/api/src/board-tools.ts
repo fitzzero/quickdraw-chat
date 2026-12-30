@@ -13,7 +13,6 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { Transform } from "node:stream";
 import { setTimeout as pause } from "node:timers/promises";
 import { QuickdrawError, type ErrorCode } from "@fitzzero/quickdraw-core";
 import { BOARD_PAGE } from "@fitzzero/quickdraw-ui/board";
@@ -246,41 +245,6 @@ class Boards {
     this.heard.set(id, at);
     this.begun.add(id);
     return this.tell(`The board "${title}" is there: ${address}`);
-  }
-}
-
-const messageSchema = z.looseObject({
-  result: z.looseObject({
-    content: z.array(z.looseObject({ type: z.literal("text"), text: z.string() })),
-  }),
-});
-
-/**
- * A way to stdout for the MCP server, on which a tool's text stays a text.
- *
- * quickdraw-5.0 finding: core writes every answer as JSON, also one that is a
- * text already. An agent then reads "\n" for each line break, and a backslash
- * before each quote.
- */
-export function plainText(): Transform {
-  return new Transform({
-    // one message a time, and each of them is a line
-    transform: (line: Buffer, _encoding, done) => {
-      const message: unknown = JSON.parse(line.toString());
-      const answer = messageSchema.safeParse(message);
-      for (const part of answer.data?.result.content ?? []) part.text = asText(part.text);
-      done(null, `${JSON.stringify(answer.data ?? message)}\n`);
-    },
-  });
-}
-
-/** The text that core has written as JSON, or the same when it's anything else. */
-function asText(json: string): string {
-  try {
-    const text: unknown = JSON.parse(json);
-    return typeof text === "string" ? text : json;
-  } catch {
-    return json;
   }
 }
 

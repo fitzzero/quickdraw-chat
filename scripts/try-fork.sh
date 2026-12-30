@@ -96,11 +96,12 @@ asks_web() {
   echo "The web server didn't answer / within a minute"
   return 1
 }
-web_answers() {
+# answers <folder>: what its server sends, `next start` or the one that Cloudflare has
+answers() {
   local port server result=0
   port="$(node -e 'const s = require("node:net").createServer().listen(0, () => { console.log(s.address().port); s.close(); })')"
   set -m # a process group of its own, so that all of it ends below
-  PORT="$port" bun run --cwd apps/web start &
+  PORT="$port" bun run --cwd "$1" start &
   server=$!
   set +m
   asks_web "http://localhost:$port" || result=1
@@ -131,7 +132,9 @@ if [ -z "$FAILED" ]; then
   step "bun run check:ci" bun run check:ci
   step "bun run build" bun run build
   step "bun run test:unit" bun run test:unit
-  step "the web server answers /" web_answers
+  step "the web server answers /" answers apps/web
+  step "bun run build:cloudflare" bun run build:cloudflare
+  step "Cloudflare's server answers /" answers apps/web-cloudflare
   step "the first commit" first_commit
 fi
 

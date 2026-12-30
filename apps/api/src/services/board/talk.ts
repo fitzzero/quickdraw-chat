@@ -21,6 +21,7 @@ import { createServiceLogger, errorMeta } from "../../utils/logger.js";
 import { type Db, newQueue, type Row, waitForNewer } from "./database.js";
 import { helperFor, type Here } from "./helper.js";
 import {
+  amountIn,
   isStored,
   lookAtMatters,
   type Matter,
@@ -38,8 +39,9 @@ import {
   storePins,
   storeWord,
   threadOf,
+  weightOf,
 } from "./matters.js";
-import { canMove, finderIn, nowAt, type Spot, whereIs } from "./pins.js";
+import { canMove, finderIn, LONGEST, nowAt, type Spot, whereIs, within } from "./pins.js";
 
 export type { Here, Matter };
 
@@ -69,6 +71,8 @@ interface Around {
   readonly row: () => Row;
   /** The agents who are there. */
   readonly agents: () => readonly Here[];
+  /** Throws when there's no room for more of what this one says. */
+  readonly refuseMore: (by: Who) => void;
   /** Somebody may have been told something. */
   readonly heard: () => void;
   /** An agent has so long to hear a word, in milliseconds. After that, it goes to one that waits. */
@@ -162,6 +166,8 @@ export class Talk {
   /** A newer server has the board. */
   private isLetGo = false;
   private readonly inOrder = newQueue();
+  /** What the threads take in memory, until one of them changes. */
+  private weighed: number | undefined;
 
   constructor(
     private readonly board: string,
@@ -174,9 +180,15 @@ export class Talk {
     return this.newest;
   }
 
-  /** Whether the database knows where all pins stand. */
+  /** Whether the database knows all that was said, and where all pins stand. */
   public get isStored(): boolean {
-    return this.moved.size === 0 && !this.isStoring;
+    return this.moved.size === 0 && !this.isStoring && !this.isSaying;
+  }
+
+  /** What the threads take in memory, in bytes. */
+  public get weight(): number {
+    this.weighed ??= weightOf(amountIn(this.matters.values()));
+    return this.weighed;
   }
 
   /** All threads, for whoever comes. */
@@ -219,6 +231,7 @@ export class Talk {
     this.matters = new Map(
       stored.map((one) => [one.id, this.merged(one, better.get(one.id), spotOf)]),
     );
+    this.weighed = undefined;
     this.newest = Math.max(this.newest, ...stored.map(({ changed }) => changed));
     const gone = [...before.keys()].filter((id) => !this.matters.has(id));
     this.tell([...this.threads(), ...gone.map((id) => ({ id, isGone: true as const }))]);
@@ -262,6 +275,7 @@ export class Talk {
       const known = there?.words.find((word) => word.id === id && word.by.id === saying.by.id);
       if (there !== undefined && known !== undefined) return there;
       if (there === undefined) this.refuseMore(saying.by);
+      this.around.refuseMore(saying.by);
       this.isSaying = true;
       try {
         return await this.write({ id, thread, ...saying }, there);
@@ -418,7 +432,7 @@ export class Talk {
   private followed(pins: readonly Pointer[], n: number): readonly Pointer[] {
     const room = this.around.room();
     if (!room.since(n).some(canMove)) return pins;
-    const next = pins.map((pin) => ({ ...pin, spot: room.follow(pin.spot, n) }));
+    const next = pins.map((pin) => ({ ...pin, spot: within(room.follow(pin.spot, n)) }));
     return JSON.stringify(next) === JSON.stringify(pins) ? pins : next;
   }
 
@@ -453,6 +467,7 @@ export class Talk {
   /** Keeps these, and everybody hears of them. */
   private set(matters: readonly Matter[]): void {
     for (const matter of matters) this.matters.set(matter.id, matter);
+    this.weighed = undefined;
     this.tell(matters.map(threadOf));
   }
 
@@ -485,8 +500,8 @@ export class Talk {
     const inside = says.flatMap((one) => (typeof one === "string" ? [] : [one.on]));
     for (const box of [...inside, ...on]) {
       const here = nowAt(this.around.room(), box);
-      // One that has just gone. The words still count
-      if (here === undefined) continue;
+      // One that has just gone, or stands too deep. The words still count
+      if (here === undefined || here.length > LONGEST) continue;
       const all = [...pins, ...fresh];
       const known = all.find(({ spot }) => whereIs(spot) === here);
       if (known === undefined && all.length === MOST_PINS) {
@@ -509,6 +524,7 @@ export class Talk {
     if (old.length === 0) return;
     await this.db.boardThread.deleteMany({ where: { id: { in: old } } });
     for (const id of old) this.matters.delete(id);
+    this.weighed = undefined;
     this.tell(old.map((id) => ({ id, isGone: true as const })));
   }
 }

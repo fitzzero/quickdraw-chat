@@ -1,6 +1,24 @@
-// The chosen ink without the names of the boxes, as people see these pages. In a row the
-// first line counts, so the one below it is quieter and stands close to it.
-import { type Ink, type Skin, inked, withoutNames } from "@fitzzero/quickdraw-ui/skin";
+// What a board wears on this device, and what opens at it. That's the chosen ink without the names of the
+// boxes, as people see these pages. In a row the first line counts, so the one below it is quieter and
+// stands close to it.
+import { type Ink, type Skin, bones, inked, withoutNames } from "@fitzzero/quickdraw-ui/skin";
+import type { BoardOptions } from "@fitzzero/quickdraw-ui/web/board";
+import { dye, keepInk, keptInk } from "../ink";
+import { keptLight } from "../looks/light";
+
+/** The ink and the light that somebody has chosen, also for the style sheet around the board. */
+export function wearing(): Pick<BoardOptions, "skin" | "ink" | "onInk" | "light"> {
+  const [ink, light] = [keptInk(), keptLight()];
+  dye(ink);
+  if (light !== undefined) document.documentElement.dataset["light"] = light;
+  return {
+    ...{ skin: bones, ink, light },
+    onInk: (chosen) => {
+      keepInk(chosen);
+      dye(chosen);
+    },
+  };
+}
 
 /** `lines` is the address of the box that holds the two lines, with its room above and below. */
 function lookOf(ink: Ink, lines: string, first: string, second: string, pad: Skin["over"]): Skin {

@@ -34,6 +34,11 @@ const isDev = process.env.NODE_ENV !== "production";
 // Report-Only CSP: violations log to the browser devtools console without
 // blocking anything. Forks tighten it and move it to enforced — see
 // .claude/rules/security.md.
+// ── quickdraw-experimental:start ──
+// It's this app's alone. The other app's pages come with the same headers, but
+// each has a stricter policy in its own HTML, and that one is enforced
+// (apps/web-experimental/scripts/policy.ts).
+// ── quickdraw-experimental:end ──
 // ── quickdraw-game:start ──
 // The game's CSP pieces (the game client itself needs no wasm and no
 // blob: images). They live in their own arrays rather than in alternative
@@ -258,7 +263,9 @@ const nextConfig = {
       // ── quickdraw-experimental:start ──
       // In `next dev`, nothing may be older than the code
       ...(from === FILES ? KEPT : []),
-      ...Object.keys(PAGES).filter(hasPage).flatMap(keptAt),
+      ...Object.keys({ ...PAGES, ...DOCUMENTS })
+        .filter(hasPage)
+        .flatMap(keptAt),
       // ── quickdraw-experimental:end ──
       { source: "/:path*", headers: securityHeaders },
     ]);

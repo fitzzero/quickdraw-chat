@@ -3,6 +3,7 @@
 import type { Locator, Page } from "playwright/test";
 import { Copy } from "../develop-steps.js";
 import { addressOf, expect, test as base } from "../fixtures.js";
+import { pictureOf } from "../pages-steps.js";
 import { details, topOf } from "../steps.js";
 
 /** All tests of a worker share one, because it takes a while to start. */
@@ -29,6 +30,9 @@ test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app i
 test.use({ look: "quickdraw" });
 
 const CHAT = "src/pages/chat-screen.ts";
+/** The look that is on, and what one changes in it so that the bar gets redder. */
+const LOOK = "src/looks/quickdraw.ts";
+const REDDER = ["fill: { from: 0x181a2cff", "fill: { from: 0x881a2cff"] as const;
 const lines = (count: number): string[] =>
   Array.from({ length: count }, (_, k) => `Line ${String(k + 1)}`);
 const draftIn = (page: Page, name = "Type a message"): Locator =>
@@ -78,8 +82,8 @@ test("a change shows by itself, and nothing that was open is lost", async ({
   await isAllThere("Say something");
 
   const bar = page.getByRole("banner");
-  const picture = (await bar.screenshot()).toString("base64");
-  copy.save("src/looks/quickdraw.ts", "fill: { from: 0x181a2cff", "fill: { from: 0x881a2cff");
+  const picture = await pictureOf(bar);
+  copy.save(LOOK, ...REDDER);
   await expect.poll(async () => (await bar.screenshot()).toString("base64")).not.toBe(picture);
   await isAllThere("Say something");
 
@@ -91,7 +95,10 @@ test("a change shows by itself, and nothing that was open is lost", async ({
   // All pages begin with this one, so the page has to load. It goes on from here, and needs no first picture
   const html = page.waitForResponse((answer) => answer.request().isNavigationRequest());
   copy.save("src/pages/frame.ts", "const LATEST = 3;", "const LATEST = 2;");
-  expect(await (await html).text()).toContain('<div id="page"></div>');
+  const sent = await (await html).text();
+  expect(sent).toContain('<div id="page"></div>');
+  // `open` hears what that refuses
+  expect(sent).toContain('<meta http-equiv="Content-Security-Policy"');
   await expect.poll(() => loads).toBe(1);
   await expect(nameIn(page, "Plans, really")).toBeVisible();
   await isAllThere("Say something");
@@ -100,6 +107,37 @@ test("a change shows by itself, and nothing that was open is lost", async ({
   await expect.poll(() => loads).toBe(2);
   await expect(nameIn(page, "Plans")).toBeVisible();
   await isAllThere();
+});
+
+test("a file that somebody is just writing never comes to the page half", async ({
+  copy,
+  open,
+}) => {
+  const page = await open("user", "/nowhere");
+  await copy.leadTo(page);
+  await page.goto(addressOf("/chats"));
+  const bar = page.getByRole("banner");
+  const before = await pictureOf(bar);
+  // With nothing in it, the page would log an error, and `open` finds that
+  copy.saveSlowly(LOOK, ...REDDER);
+  await expect.poll(() => pictureOf(bar)).not.toBe(before);
+});
+
+test("somebody can also empty a file for good, and then the page says what is missing", async ({
+  copy,
+  open,
+}) => {
+  const page = await open("user", "/nowhere", "puts is not a function");
+  await copy.leadTo(page);
+  await page.goto(addressOf("/chats"));
+  const bar = page.getByRole("banner");
+  const before = await pictureOf(bar);
+  copy.empty(LOOK);
+  const line = page.getByRole("alert");
+  await expect(line).toHaveText(`${LOOK}: puts is not a function`);
+  copy.takeBack();
+  await expect(line).toBeHidden();
+  expect((await pictureOf(bar)) === before, "it looks as before").toBe(true);
 });
 
 test("the page says what is wrong in the code, and goes on", async ({ copy, open, rows }) => {

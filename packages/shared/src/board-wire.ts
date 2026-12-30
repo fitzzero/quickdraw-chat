@@ -7,14 +7,20 @@
  * then the line is up. The order matters: the page may come from another server,
  * with strokes that this one hasn't seen yet. Entering makes it look, or the page
  * would believe that the board went back, and leave out what it hadn't sent.
+ *
+ * When the server has no room, for the board or for a stroke, the page keeps what it
+ * has and asks again, each time after a longer while. For a stroke it stays at the
+ * board meanwhile, so it still hears the others, and nothing is sent to it anew.
  */
 
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import {
   callData,
   type CallRequest,
+  channelOf,
   holdStream,
   liveStoreOf,
+  onEvent,
   type QuickdrawConnection,
 } from "@fitzzero/quickdraw-core/client/core";
 import type {
@@ -29,7 +35,7 @@ import type {
   Wire,
 } from "@fitzzero/quickdraw-ui/board";
 import { TalkWire, type ThreadNews } from "./board-talk-wire.js";
-import { boardContract, parseBoardLevel, tooLong } from "./contracts/board.js";
+import { boardContract, isNoRoom, tooLong } from "./contracts/board.js";
 
 /** Whether the line is up, and whether one may draw. */
 export interface Line {
@@ -47,6 +53,10 @@ interface Options {
   readonly page: string;
   /** The board isn't there for this person, or not any more. Nothing comes after that. */
   readonly onRefused: (why: QuickdrawError) => void;
+  /** The server has no room for the board or for a stroke, so the page waits, or doesn't any more. It goes on by itself. */
+  readonly onWaits?: (isWaiting: boolean) => void;
+  /** So long it waits then before it asks again, in milliseconds: at first, and each time after that. */
+  readonly waits?: readonly [number, ...number[]];
 }
 
 /** After these the server means it. After any other error a stroke may have been drawn, or may be yet. */
@@ -61,6 +71,17 @@ const isFinal = (error: unknown): error is QuickdrawError =>
 
 /** How long a page waits before it enters again, in milliseconds: twice as long each time. */
 const [FIRST, LONGEST] = [100, 5_000];
+/** And how long when the server has no room. Somebody has to close a board first. */
+const FOR_ROOM = [5_000, 10_000, 20_000, 30_000] as const;
+
+/**
+ * quickdraw-ui, to go with a later version: a server knows the last 400 strokes of a board, and refuses one that
+ * somebody has made before those. But a page that waits sends the same stroke each time, however old it gets. So
+ * when the server has done nothing of one this old, the page hears that a name was taken. Then it makes the stroke
+ * anew, on the board as it's now.
+ */
+const OLD = 300;
+const ANEW: Answer = { isTaken: true, wrong: [] };
 
 /** Those who want to hear something. */
 type Ears<Item> = Set<(item: Item) => void>;
@@ -93,6 +114,8 @@ type BoardItem = Start | Stroke | Newer;
 export class BoardWire implements Wire {
   /** The name of this open page: its strokes, its hand and its undo go by it. */
   public readonly page: string;
+  /** Where this page's hand goes. */
+  private readonly channel;
   private readonly threads: TalkWire;
   private readonly items: Ears<BoardItem> = new Set();
   private readonly others: Ears<PageHand> = new Set();
@@ -100,8 +123,8 @@ export class BoardWire implements Wire {
   private now: Line = { isUp: false, canDraw: false };
   /** The stroke that the server hasn't answered. */
   private unsent: string | undefined;
-  /** A newer server had the board when the server said something about all of it last. */
-  private wasNewer = false;
+  /** The number of the newest stroke that has come. */
+  private newest = 0;
   /** Why this page can't come back to the board. */
   private refusal: QuickdrawError | undefined;
   /** Whose hands the page shows. */
@@ -110,7 +133,13 @@ export class BoardWire implements Wire {
   private visit = 0;
   /** How often it has come in vain, one time after another. */
   private tries = 0;
+  /** The same for want of room, also for a stroke. */
+  private full = 0;
   private again: ReturnType<typeof setTimeout> | undefined;
+  /** Counts the strokes that it was given to send. The same one can come again while it still waits. */
+  private sends = 0;
+  /** Ends the wait of a stroke. */
+  private wake: () => void = () => undefined;
   /** Lets go of the strokes, */
   private letGo: () => void = () => undefined;
   /** and of all that it hears, when it leaves the board, */
@@ -129,17 +158,22 @@ export class BoardWire implements Wire {
         ? this.call(method, { id: options.id, ...input }, { kind, timeoutMs })
         : Promise.reject(new QuickdrawError("CONFLICT", "There's no connection")),
     );
-    const { events } = liveStoreOf(connection);
+    const store = liveStoreOf(connection);
+    this.channel = channelOf(store, { contract: boardContract, channel: "hand" });
+    // Somebody has given this person another level
+    const levels = onEvent(store, { contract: boardContract, event: "level" }, (said) => {
+      if (said.id === options.id) this.turn({ canDraw: said.canDraw });
+    });
     this.ends = [
       connection.subscribe(() => {
-        if (!this.isConnected()) this.leave();
+        if (this.isConnected()) return;
+        this.leave();
+        this.hasRoom();
       }),
       connection.onHello(() => void this.enter()),
-      // Somebody has given this person another level
-      events.on(boardContract.name, "level", (said) => {
-        const { id, canDraw } = parseBoardLevel(said);
-        if (id === options.id) this.turn({ canDraw });
-      }),
+      (): void => {
+        levels.release();
+      },
     ];
   }
 
@@ -176,8 +210,9 @@ export class BoardWire implements Wire {
 
   /**
    * What the server said to a stroke. Without `n` it's refused for good, and one that
-   * is too long doesn't leave at all. It rejects when nobody knows whether the stroke
-   * arrived. The whole board then comes once more, and says so.
+   * is too long doesn't leave at all. While the server has no room for it, there's no
+   * answer. It rejects when nobody knows whether the stroke arrived. The whole board
+   * then comes once more, and says so.
    */
   public async send(sent: Sent): Promise<Answer> {
     const why = this.refusal?.message ?? tooLong(sent);
@@ -185,36 +220,75 @@ export class BoardWire implements Wire {
     this.unsent = sent.id;
     if (!this.now.isUp) throw new QuickdrawError("CONFLICT", "There's no connection");
     const { visit } = this;
-    try {
-      const answer = await this.call<Answer>("stroke", { id: this.options.id, sent });
+    const turn = (this.sends += 1);
+    const isLast = (): boolean => visit === this.visit && turn === this.sends;
+    const ends = (answer: Answer): Answer => {
       this.unsent = undefined;
+      if (isLast()) this.hasRoom();
       return answer;
-    } catch (error) {
-      if (isFinal(error)) {
-        this.unsent = undefined;
-        return { wrong: [error.message] };
+    };
+    this.wake();
+    for (;;) {
+      try {
+        const answer = await this.call<Answer>("stroke", { id: this.options.id, sent });
+        const isTooOld = answer.n === undefined && this.newest - sent.at > OLD;
+        return ends(isTooOld ? ANEW : answer);
+      } catch (error) {
+        if (isFinal(error)) return ends({ wrong: [error.message] });
+        if (!isNoRoom(error)) {
+          if (visit === this.visit && this.isConnected()) this.comeBack();
+          throw error;
+        }
+        if (isLast()) await this.waitForRoom();
+        // Meanwhile the line can have gone, or the page has sent the same stroke once more
+        if (!isLast()) throw error;
       }
-      if (visit === this.visit && this.isConnected()) this.comeBack();
-      throw error;
     }
   }
 
-  /**
-   * What this page's hand does. Nobody has to hear all of it, so without a connection it isn't
-   * kept. But Socket.IO's `volatile` isn't for this: it also drops a message while another one
-   * goes out, and the first hand of a page is how the others see that somebody has come.
-   */
-  public hand(hand: Hand): void {
-    if (!this.now.isUp) return;
-    const { id } = this.options;
-    const message = { id, page: this.page, hand };
-    // quickdraw-5.0 finding: the client without React has no way to send on a channel
-    // oxlint-disable-next-line quickdraw/no-raw-socket -- see above
-    this.connection.socket.emit("qd:ch", [boardContract.name, "hand", message]);
+  /** The server has no room. Answers how long the page waits before it asks again. */
+  private noRoom(): number {
+    const { onWaits, waits = FOR_ROOM } = this.options;
+    if (this.full === 0) onWaits?.(true);
+    this.full += 1;
+    return waits[this.full - 1] ?? waits.at(-1) ?? 0;
   }
 
-  /** Leaves the board for good. The connection stays. */
+  /** There's room again, or it's not for that that the page waits. */
+  private hasRoom(): void {
+    if (this.full === 0) return;
+    this.full = 0;
+    this.options.onWaits?.(false);
+  }
+
+  private waitForRoom(): Promise<void> {
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, this.noRoom());
+      this.wake = (): void => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+  }
+
+  /**
+   * What this page's hand does. The first one is how the others see that somebody has come. Nobody
+   * has to hear all of it, so while the line is down it isn't kept.
+   */
+  public hand(hand: Hand): void {
+    if (this.now.isUp) this.show(hand);
+  }
+
+  private show(hand: Hand): void {
+    this.channel.send({ id: this.options.id, page: this.page, hand });
+  }
+
+  /**
+   * Leaves the board for good, and says so, or the server would keep it open for a while. The connection
+   * stays. Whoever closes that as well does it a moment later: a server forgets what comes together with it.
+   */
   public close(): void {
+    this.show({});
     this.leave();
     for (const end of this.ends.splice(0)) end();
   }
@@ -241,6 +315,7 @@ export class BoardWire implements Wire {
   private leave(): void {
     this.visit += 1;
     clearTimeout(this.again);
+    this.wake();
     this.letGo();
     for (const release of this.feeds.splice(0)) release();
     this.threads.leaves();
@@ -252,12 +327,9 @@ export class BoardWire implements Wire {
   }
 
   /** Enters again in a moment, unless a new connection is quicker. */
-  private comeBack(): void {
+  private comeBack(wait = Math.min(LONGEST, FIRST * 2 ** Math.min(this.tries, 10))): void {
     this.leave();
-    this.again = setTimeout(
-      () => void this.enter(),
-      Math.min(LONGEST, FIRST * 2 ** Math.min(this.tries, 10)),
-    );
+    this.again = setTimeout(() => void this.enter(), wait);
     this.tries += 1;
   }
 
@@ -278,7 +350,7 @@ export class BoardWire implements Wire {
   /** The server doesn't let this page in, or something went wrong. */
   private fail(error: unknown): void {
     if (!isFinal(error)) {
-      this.comeBack();
+      this.comeBack(isNoRoom(error) ? this.noRoom() : undefined);
       return;
     }
     this.close();
@@ -291,17 +363,15 @@ export class BoardWire implements Wire {
   private hearStrokes(): void {
     const strokes = onNew<BoardItem>((items) => {
       for (const item of items) {
+        if ("n" in item) this.newest = item.n;
         // Whoever hears the whole board may send something at once. And a page at which there's
         // none has a line all the same: it says why
         if (!("changes" in item)) {
           this.tries = 0;
+          this.hasRoom();
           this.turn({ isUp: true });
         }
         tell(this.items, item);
-        // quickdraw-ui, to go with a later version: after `isNewer`, a page says that one can draw
-        // again. But it only brings its tools back once it hears of the line after that
-        if (this.wasNewer && "text" in item) tell(this.lines, this.now);
-        if (!("changes" in item)) this.wasNewer = "isNewer" in item;
       }
     });
     const at = { contract: boardContract, scope: this.options.id, stream: "strokes" } as const;

@@ -26,7 +26,6 @@ import { useErrorText } from "../../hooks/useErrorText";
 import { ConfirmDialog, LoadFailed } from "../../components/feedback";
 import { PushError } from "../../lib/push";
 import { qd } from "../../lib/quickdraw";
-import { reloadPage } from "../../lib/reload";
 import { AUTH_ROUTES } from "../../lib/auth";
 
 /** The line below the notifications' switch: what it does, or why it can't. */
@@ -49,7 +48,8 @@ export default function AccountPage(): React.ReactElement {
   const tAuth = useTranslations("Auth");
   const errorText = useErrorText();
   const { userId } = useQuickdraw();
-  const { data: user, error: loadError, isRemoved } = qd.userService.useEntity(userId);
+  const row = qd.userService.useEntity(userId);
+  const { data: user, error: loadError, isRemoved } = row;
   const { showToast } = useToast();
 
   const push = usePushNotifications();
@@ -103,7 +103,7 @@ export default function AccountPage(): React.ReactElement {
       {/* Account Info: one on screen stays there when a later read fails. The
           rest of the page doesn't need it */}
       {user === undefined && (loadError !== null || isRemoved) ? (
-        <LoadFailed title={t("loadFailed")} error={loadError} onRetry={reloadPage} />
+        <LoadFailed title={t("loadFailed")} error={loadError} onRetry={() => row.refresh()} />
       ) : (
         <Paper sx={{ mb: 3 }}>
           <Box sx={{ p: 3 }}>

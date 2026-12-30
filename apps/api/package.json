@@ -21,7 +21,7 @@
     "bench:server": "tsx src/bench/standalone.ts"
   },
   "dependencies": {
-    "@fitzzero/quickdraw-core": "^5.3.0",
+    "@fitzzero/quickdraw-core": "^5.5.0",
     "@opentelemetry/api": "~1.9.1",
     "@opentelemetry/exporter-trace-otlp-proto": "^0.223.3",
     "@opentelemetry/resources": "^2.12.2",
@@ -43,7 +43,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.17",
-    "@fitzzero/quickdraw-ui": "https://github.com/fitzzero/quickdraw-ui/archive/6c48eaea2bf9fc1f1505a08a67f12bb114d488e2.tar.gz",
+    "@fitzzero/quickdraw-ui": "^0.5.0",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.21",

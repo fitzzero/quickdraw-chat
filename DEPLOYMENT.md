@@ -1,13 +1,14 @@
 # Deployment Guide
 
-This guide covers deploying quickdraw-chat to production.
+This guide covers deploying quickdraw-starter to production.
 
 There are three ways, and each stands here to its end:
 
 1. **Google Cloud for both apps,** by the Deploy workflow
    (`.github/workflows/deploy.yml`): TruffleHog secret scan → Prisma migrations
    against your database → the API's Docker image to Artifact Registry and Cloud
-   Run → the web app's image, the same way.
+   Run → the web app's image, the same way. Or the web app goes to
+   [Cloudflare](#the-web-app-on-cloudflare) instead.
 2. **Docker Compose** on a server of your own.
 3. **A server of your own that fetches the branch,** builds it and runs it with pm2.
 
@@ -18,6 +19,7 @@ the workflow, and it is green and deploys nothing. Option 1 says how to switch i
 
 - [Environment Variables](#environment-variables)
 - [Option 1: Google Cloud for both apps](#option-1-google-cloud-for-both-apps)
+  - [The web app on Cloudflare](#the-web-app-on-cloudflare)
 - [Option 2: Docker Compose (self-hosted)](#option-2-docker-compose-self-hosted)
 - [Option 3: A server of your own that fetches the branch](#option-3-a-server-of-your-own-that-fetches-the-branch)
   - [Hosted dev instance (not production, behind a proxy)](#hosted-dev-instance-not-production-behind-a-proxy)
@@ -78,6 +80,9 @@ NEXT_PUBLIC_SITE_URL=https://your-domain.com
 # Database connection pool
 DB_POOL_MAX=20  # Max connections (default: 20)
 DB_POOL_MIN=5   # Min connections (default: 5)
+# How long one query may take, in milliseconds (default: 20000, from 1000 to 3600000).
+# See "When the database goes silent"
+DB_QUERY_TIMEOUT_MS=20000
 
 # OAuth (if using: a provider with neither value is left out, and one with
 # only its id or only its secret refuses to boot). Register
@@ -117,10 +122,11 @@ OTEL_TRACES_SAMPLER_ARG=0.1  # the share of calls to trace, 0 to 1
 Every push to `main` runs the Deploy workflow. What it deploys, you say with two
 **repository variables** (Settings → Secrets and variables → Actions → Variables):
 
-| Variable     | Value       | What it switches on                               |
-| ------------ | ----------- | ------------------------------------------------- |
-| `DEPLOY_API` | `cloud-run` | the database's migrations, and after them the API |
-| `DEPLOY_WEB` | `cloud-run` | the web app, once the API is live                 |
+| Variable     | Value        | What it switches on                                                     |
+| ------------ | ------------ | ----------------------------------------------------------------------- |
+| `DEPLOY_API` | `cloud-run`  | the database's migrations, and after them the API                       |
+| `DEPLOY_WEB` | `cloud-run`  | the web app, once the API is live                                       |
+|              | `cloudflare` | the same web app [on Cloudflare](#the-web-app-on-cloudflare), also then |
 
 Without one of them, that part is left out, and the run's summary says so. With a
 name that the workflow doesn't know, the run is red and deploys nothing. Set them last:
@@ -148,6 +154,43 @@ Two supported shapes; the workflow defaults to **hosted Postgres**:
   `Cloud SQL only` in `deploy.yml` (`CLOUD_SQL_INSTANCE` env, the proxy step,
   `--set-cloudsql-instances`), create the instance below, and point
   `DATABASE_MIGRATE_URL` at `127.0.0.1:5432` (proxy).
+
+### When the database goes silent
+
+A database that is down refuses a query at once. But a line to it can also go dead
+without anybody saying so, for example when a proxy in between drops it. Then a query
+fails after `DB_QUERY_TIMEOUT_MS`, and the caller hears `TIMEOUT`. New connections work
+as soon as the database does, without a restart.
+
+- **20 seconds fit the longest query of the app.** The delete of a chat or an account
+  may take 20 seconds in all, and one query can need all of that. A caller hears
+  `TIMEOUT` after 30 seconds, so more than that helps nobody who waits.
+- **With less, a slow query fails too,** also when the database is well. A transaction
+  that rests for longer than this is ended by the database.
+- **A write that says `TIMEOUT` may be stored all the same.** Look before you do it again.
+  It says that as well when the line breaks before the limit.
+- **The database stops a query a moment after the API has given it up**
+  (`statement_timeout`), so a slow one doesn't go on there.
+- **The database lets go after a minute of a dead connection that rests,** and not after
+  two hours. Otherwise it would have no room for new ones after a few silences. One that
+  works on something, or waits for a lock, notices later. A proxy that answers for the dead
+  side hides it from the database. Then `idle_session_timeout` helps (PostgreSQL 14), or
+  `pg_terminate_backend`.
+- **It needs PostgreSQL 12 or later.** The API gives each connection settings that an older
+  one doesn't know (`tcp_user_timeout`), and then gets no connection at all.
+- **Behind a pooler in transaction mode,** such as PgBouncer, these settings land on a
+  connection that others get next, and a query of the API may run on one without them. Then
+  rows can stay locked after a silence. Set the limit for the role there:
+  `ALTER ROLE app SET idle_in_transaction_session_timeout = '20s'`.
+- **The log says why there was no answer,** once a minute for each reason:
+  `[PG] The database gave no answer: Query read timeout` after a silence, or what broke the
+  line.
+- **Migrations have no limit,** because Prisma's own program runs them. A query of the
+  seed may take ten minutes, unless you set the variable.
+- **`query_timeout` in the pool alone loses data.** If you make a pool of your own, read
+  "When the database goes silent" in `.claude/rules/database-patterns.md` first.
+
+The API refuses to boot with a value that it can't read.
 
 ### Cold starts
 
@@ -179,7 +222,7 @@ gcloud artifacts repositories create quickdraw-chat \
 gcloud services enable sqladmin.googleapis.com
 gcloud sql instances create <INSTANCE_NAME> --database-version=POSTGRES_16 \
   --region=us-central1 --tier=db-f1-micro
-gcloud sql databases create quickdraw_chat --instance=<INSTANCE_NAME>
+gcloud sql databases create quickdraw_starter --instance=<INSTANCE_NAME>
 ```
 
 Workload Identity Federation + deploy service account (no JSON keys;
@@ -229,7 +272,7 @@ gcloud secrets add-iam-policy-binding JWT_SECRET \
 
 **GitHub Secrets** (listed in the header of `.github/workflows/deploy.yml`):
 `GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`,
-`DATABASE_MIGRATE_URL`.
+`DATABASE_MIGRATE_URL`. (Two others for [Cloudflare](#the-web-app-on-cloudflare).)
 
 **GitHub variables** the web app is built with, if you use what they're for. They are
 no secrets, because every browser gets them: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`
@@ -354,6 +397,154 @@ gcloud run services update-traffic <APP>-web --region=us-central1 \
   ```bash
   gcloud run services update-traffic <APP>-web --region=us-central1 --to-latest
   ```
+
+### The web app on Cloudflare
+
+With `DEPLOY_WEB` = `cloudflare`, the same workflow brings the web app to
+[Cloudflare Workers](https://developers.cloudflare.com/workers/) instead of Cloud Run.
+
+<!-- ── quickdraw-experimental:start ── -->
+
+Both web apps are there, at the same addresses.
+
+<!-- ── quickdraw-experimental:end ── -->
+
+It comes from a place close to whoever opens it, and nobody waits until a server has
+started. The API stays where it is: on Cloud Run, as above, or on a server of your own
+(then leave `DEPLOY_API` unset).
+
+**What it costs:** nothing, up to 100,000 requests a day. After that, Cloudflare answers with
+an error until midnight (UTC). Of the 35 or so requests of a first visit, two or three count:
+only the pages, and what has the version behind it. All other files are free. But the free
+plan also gives each request only 10 ms of computing.
+
+<!-- ── quickdraw-experimental:start ── -->
+
+A page of the app that everybody gets needs about one.
+
+<!-- ── quickdraw-experimental:end ── -->
+
+A page that Next.js only draws when somebody asks for it, such as that of a chat, needs
+some 25, and then Cloudflare may answer with its error 1102. So if many people use those,
+take the paid plan ($5 a month, in December 2026), and deploy once more after that.
+
+#### 1. Once, in Cloudflare and GitHub
+
+1. **The domain** has to be in your Cloudflare account, with its DNS. The certificate for
+   the domain and for one name in front of it (`app.your-domain.com`) is there by itself.
+   One more level (`app.dev.your-domain.com`) needs a paid one.
+2. **Open "Workers & Pages"** in the dashboard once. That gives the account a name at
+   `workers.dev`, where each version gets an address of its own.
+3. **Make a token** (My profile → API tokens → Create token → Custom token) with these
+   rights:
+
+   | Where   | What             | Right |                                                  |
+   | ------- | ---------------- | ----- | ------------------------------------------------ |
+   | Account | Workers Scripts  | Edit  | the app and its files                            |
+   | Account | Account Settings | Read  | the account's name                               |
+   | Zone    | Workers Routes   | Edit  | the site's address. For this one domain, no more |
+
+4. **Give GitHub both secrets:**
+
+   ```bash
+   gh secret set CLOUDFLARE_API_TOKEN
+   gh secret set CLOUDFLARE_ACCOUNT_ID   # in the dashboard's address: dash.cloudflare.com/<this>
+   ```
+
+5. **Say what it's called:** `name` in `apps/web-cloudflare/wrangler.jsonc`. Each app in the
+   account needs its own, or one writes over the other. And set `CLIENT_URL` and `API_URL` as
+   in [step 3](#3-placeholders) above. The site's address stands nowhere else: each deploy
+   takes it from there.
+
+#### 2. The first deploy, and a look at it
+
+```bash
+gh variable set DEPLOY_WEB --body cloudflare
+```
+
+From the next merge into `main` on, or when you start the workflow by hand, the web app
+goes there. Before it builds anything, the workflow looks at the token, and says in words
+which right is missing.
+
+**This takes no address away from anybody.** As long as the site's DNS record leads
+elsewhere, visitors get what is there. The new version has an address of its own, and the
+run's summary names it:
+
+```
+https://<version>-<name>.<your account>.workers.dev
+```
+
+There you see every page, on any device. **What you can't try there is signing in,** and
+with it all that comes live from the API: that one only lets in `CLIENT_URL` and
+`EXTRA_ALLOWED_ORIGINS`.
+
+<!-- ── quickdraw-experimental:start ── -->
+
+The workflow's last job loads every page and script from there, and then says that the
+site's address doesn't lead there yet. That's no error.
+
+<!-- ── quickdraw-experimental:end ── -->
+
+If the record goes through Cloudflare already (its cloud is orange), the first deploy is
+live at once.
+
+#### 3. The site's address
+
+In Cloudflare's dashboard, at your domain → DNS → Records:
+
+- **The site's record:** edit it, switch "Proxy status" on ("Proxied", the orange cloud),
+  and save. What it points to can stay, because the Worker answers everything before
+  anybody gets there. Within five minutes, all visitors have the new site.
+- **To go back,** switch it off again ("DNS only"), and they are where they were.
+- **Without any record yet,** make one: type `AAAA`, address `100::`, proxied. That one leads
+  nowhere, and the Worker answers in its place. Change the old record to this, too, before
+  you switch the old host off.
+- **The API's record stays "DNS only"** when the API is on Cloud Run. Otherwise Google can't
+  renew its certificate, which one only notices months later.
+
+Now sign in there, with each provider. That's what nobody could try before.
+
+#### 4. Go back to the version before
+
+In the dashboard at the Worker → Deployments, or from your computer. It takes seconds:
+
+```bash
+cd apps/web-cloudflare
+bunx wrangler login
+bunx wrangler versions list                    # the tag is the commit
+bunx wrangler versions deploy <version-id>@100% -y
+```
+
+The next deploy goes live by itself again, unlike on Cloud Run.
+
+#### What is different there
+
+- **`NEXT_PUBLIC_*` go into the build,** as everywhere. In `wrangler.jsonc` they do nothing.
+- **No page may renew itself.** With the first `revalidate`, `revalidateTag` or `"use cache"`,
+  the app needs [a bucket and a queue](https://opennext.js.org/cloudflare/caching), and the
+  token one more right (Account, Workers R2 Storage, Edit).
+  `apps/web-cloudflare/open-next.config.ts` is the place.
+- **`next/image` sends pictures as they are.** To have them smaller, add
+  `"images": { "binding": "IMAGES" }` to `wrangler.jsonc`. Cloudflare counts those.
+- **A file from `apps/web/public` goes out without asking the Worker.** If `next.config.mjs`
+  has a rule for one, `run_worker_first` in `wrangler.jsonc` has to name it, and the build
+  says so.
+- **Capital letters count in an address.** `/CHATS` is "Not Found" there.
+  <!-- ── quickdraw-experimental:start ── -->
+- **Cloudflare can add a script to your pages by itself,** such as the one of its Web
+  Analytics. The app that everybody gets refuses each script that isn't its own, so that one
+  counts nobody there. Switch it off in the dashboard. Or let it in, with
+  `https://static.cloudflareinsights.com` behind `script-src` in
+  `apps/web-experimental/scripts/policy.ts`.
+  <!-- ── quickdraw-experimental:end ── -->
+
+To see it on your computer, in the server that Cloudflare uses:
+
+```bash
+bun run build:cloudflare
+bun run --cwd apps/web-cloudflare start   # http://localhost:3000
+bun run test:cloudflare                   # the browser tests about what a server says
+```
 
 ---
 
@@ -542,19 +733,54 @@ What to know before people who don't know each other draw on boards (`/board`):
 - **In production, no agent comes to a board.** Keys for them are only for development and test sites
   (`BOARD_KEYS`, above).
 - **Open boards live in the API's memory,** each with its last 400 strokes, until nobody has been there for
-  ten minutes. One like this app's own pages takes about 2 MB with all of these strokes. A full one takes
-  10 to 30, and can take more. How much one takes has no limit yet, and how many are open has none. So
-  watch the API's memory, and give it more if many people draw at once (`--memory` in `deploy.yml`).
+  ten minutes. All of them together only get a part of it, so they never use up the server:
+  [how many have room](#how-many-boards-have-room).
 - **One API instance** (`--max-instances=1`), because one server puts the strokes of a board in order.
   During a deploy there are two for a while, and [boards know that](#a-deploy-while-people-draw).
 - **A board has 500,000 letters at most, and a page 2,000 boxes.** A page shows 10,000 boxes at most, with all
-  that its parts repeat, and a board 100,000. The row of a full board has about a million letters and can
-  have more, because its length has no limit yet. Its threads come on top. Nothing deletes an old board by
-  itself.
+  that its parts repeat, and a board 100,000. Its row never has more than 5 million letters, and its
+  threads come on top. An open board takes about 50 MB of memory at most, or half of what all have
+  together, if that's less. Whoever wants more than that reads why it doesn't go, and can still take
+  something away. Nothing deletes an old board by itself.
 - **Names are on one line,** also those from Google, Discord and GitHub. That says nothing about who
   somebody is: people choose their own.
 
 `.claude/rules/security.md` has who may do what, and all the limits.
+
+### How many boards have room
+
+All open boards together have a third of the memory in which Node keeps its data, and that's about half of what
+the API has:
+
+| The API has | Open boards have | Boards like this app's own pages, with 400 strokes each | Small boards, with 400 boxes at most |
+| ----------- | ---------------- | ------------------------------------------------------- | ------------------------------------ |
+| 512 MB      | 90 MB            | 55                                                      | 320                                  |
+| 1 GB        | 180 MB           | 105                                                     | 640                                  |
+| 2 GB        | 360 MB           | 210                                                     | 1,300                                |
+| 4 GB        | 730 MB           | 420                                                     | 2,600                                |
+
+The first two rows are measured (December 2026, with Node 24 as in the image), and the others follow from them.
+Only open boards count, however many are stored. A board stays open while somebody is at it, and for ten minutes
+after that. When others need the room sooner, those close first that nobody is at.
+
+- **For more boards, give the API more memory:** `--memory` in `.github/workflows/deploy.yml`, where it says
+  `512Mi`. From 4 GB up to 15, Node takes no more by itself. There it needs
+  `NODE_OPTIONS=--max-old-space-size=<MB>`, with about half of what the API has.
+- **When all of it is in use, whoever opens one more board waits.** The page says so, and opens it by itself once
+  there's room. Whoever is at a board already draws on, until the open boards have grown to a quarter more than
+  that. Then all wait whose board isn't small. What they draw meanwhile stays on their page, and goes out by
+  itself. Only during a deploy, [something that waits can get lost](#a-deploy-while-people-draw).
+- **One person alone never gets all of it.** Whoever has more than a quarter waits as soon as only a quarter is
+  left: for one more board, and also with what they draw or put somewhere else. Nobody else notices anything.
+- **Two of them can,** because each account counts for itself. Then nobody opens another board until one of the two
+  closes some.
+  <!-- ── quickdraw-game:start ── -->
+  A guest has an account, too.
+  <!-- ── quickdraw-game:end ── -->
+- **What only takes something away goes through for longer,** so whoever has to wait can make room like that. But a
+  page sends one thing after the other. As long as something waits on it, that only works in another tab.
+- **The log says when it's time for more memory:** "The open boards have all the memory that they get", every
+  ten minutes at most, with how many are open.
 
 ### A deploy while people draw
 
@@ -576,6 +802,11 @@ Whoever opens or loads a page comes to the new one.
   That's what the older server has taken and not stored yet. Its log says which strokes these were ("A newer
   server has this board"). A page that has shown one of them then also drops all that still waits there, and
   says that the board went back to an earlier state.
+- **What waits for room can get lost, too.** Somebody's connection to the older server breaks, and the new one has
+  [no room for their board](#how-many-boards-have-room) right now. So their page waits there, with what it hasn't
+  sent yet. When others draw more than 400 strokes on the same board at the older server meanwhile, the page drops
+  what it hasn't sent, as after a long time without a connection. It says "Too much has changed here while this
+  page was away".
 
 **Once, everybody has to go before the new one comes:** when boards are on your server already, and it still
 has quickdraw-ui 2026.12.2 or older. Those versions don't look whether a board is newer than they are. They

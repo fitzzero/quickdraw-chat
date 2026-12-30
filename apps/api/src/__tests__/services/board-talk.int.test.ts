@@ -360,12 +360,13 @@ describe("what a person says", () => {
   });
 
   it("is taken until the server has stopped", async () => {
-    const { id, bens } = await hoard();
+    const { id, ada, bens } = await hoard();
     await boards().close();
     await bens.says("t", "Good night");
     await app.close();
     await start();
-    expect((await boards().load(id)).talk.threads()).toMatchObject([{ title: "Good night" }]);
+    const { talk } = await boards().load(id, { principal: user(ada) }, () => Promise.resolve());
+    expect(talk.threads()).toMatchObject([{ title: "Good night" }]);
   });
 });
 
@@ -445,7 +446,9 @@ describe("whose matter a thread is", () => {
 
   it("misses no word when another agent goes while one is stored", async () => {
     const { id, ada, ben, bens, agentOf } = await hoard();
-    const { talk, agents } = await boards().load(id);
+    const { talk, agents } = await boards().load(id, { principal: user(ada) }, () =>
+      Promise.resolve(),
+    );
     const ink = visitorOf(ada);
     agents.read(ink, "Hoard");
     await bens.says("t", "Hello");
@@ -879,7 +882,9 @@ describe("a pin", () => {
 
   it("goes along with what somebody draws while the word is stored", async () => {
     const { id, ada, ben } = await hoard();
-    const { talk, agents } = await boards().load(id);
+    const { talk, agents } = await boards().load(id, { principal: user(ada) }, () =>
+      Promise.resolve(),
+    );
     const letGo = await holdWords();
     const says = ["make this bigger"];
     const word = talk.say({
@@ -988,7 +993,7 @@ describe("the threads of a board", () => {
   it("forget where a box was that the server had never stored", async () => {
     await app.close();
     await start({ rest: 60_000, latest: 60_000 });
-    const { id, bens } = await hoard();
+    const { id, ada, bens } = await hoard();
     await boards().at(id)?.store();
     const { drawing, beside, n } = await testPrisma.board.findUniqueOrThrow({ where: { id } });
     await bens.draws({ do: "add", into: "Magic", box: { name: "Wand" } });
@@ -998,7 +1003,7 @@ describe("the threads of a board", () => {
     // as after a crash, when the last strokes are lost
     await testPrisma.board.update({ where: { id }, data: { drawing, beside, n } });
     await start();
-    const board = await boards().load(id);
+    const board = await boards().load(id, { principal: user(ada) }, () => Promise.resolve());
     const { talk } = board;
     expect(talk.threads()).toMatchObject([{ pins: [{ n: 1 }, { n: 2, on: "Magic.Book" }] }]);
     expect(talk.threads()[0]?.pins[0]?.on).toBeUndefined();

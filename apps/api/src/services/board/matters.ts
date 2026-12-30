@@ -5,7 +5,7 @@
 
 import type { Thread, Who, Word } from "@fitzzero/quickdraw-ui/board";
 import type { Db } from "./database.js";
-import { type Spot, whereIs } from "./pins.js";
+import { LONGEST, type Spot, whereIs } from "./pins.js";
 
 /** An agent at the board, by its name among the pages, and who it is to the others. */
 export interface Helper {
@@ -49,6 +49,29 @@ export const [MOST_PINS, MOST_WORDS] = [99, 500];
 export const RECENT = 20;
 /** and so many go to whoever opens one. */
 const AT_FIRST = 200;
+
+/** How much some threads have in them. */
+interface Amount {
+  readonly threads: number;
+  readonly pins: number;
+  readonly words: number;
+  /** In all words and titles together. */
+  readonly letters: number;
+}
+export function amountIn(matters: Iterable<Matter>): Amount {
+  let [threads, pins, words, letters] = [0, 0, 0, 0];
+  for (const { title, pins: its, words: last } of matters) {
+    [threads, pins, words] = [threads + 1, pins + its.length, words + last.length];
+    letters += last.reduce((sum, { says }) => sum + says.length, title.length);
+  }
+  return { threads, pins, words, letters };
+}
+/**
+ * What that takes in memory, in bytes and roughly. A pin counts as if its address was as long as one can be,
+ * because any stroke can make it longer.
+ */
+export const weightOf = ({ threads, pins, words, letters }: Amount): number =>
+  600 * threads + (200 + 2 * LONGEST) * pins + 400 * words + 2.4 * letters;
 
 /** A word for everybody. */
 const wordOf = ({ page: _page, ...word }: Said): Word => word;
@@ -135,17 +158,24 @@ const recentWords = (db: Db, boardId: string): Promise<WordRow[]> =>
 
 /** The threads of a board as they're stored. */
 export async function readMatters(db: Db, boardId: string): Promise<Stored[]> {
-  const [threads, rows] = await Promise.all([
-    db.boardThread.findMany({
-      where: { boardId },
-      orderBy: { updatedAt: "desc" },
-      take: MOST_OPEN + MOST_DONE,
-      include: { pins: { orderBy: { n: "asc" }, take: MOST_PINS } },
+  const threads = await db.boardThread.findMany({
+    where: { boardId },
+    orderBy: { updatedAt: "desc" },
+    take: MOST_OPEN + MOST_DONE,
+  });
+  // Most boards have none
+  if (threads.length === 0) return [];
+  const [pins, rows] = await Promise.all([
+    db.boardPin.findMany({
+      where: { threadId: { in: threads.map(({ id }) => id) } },
+      orderBy: { n: "asc" },
+      take: threads.length * MOST_PINS,
     }),
     recentWords(db, boardId),
   ]);
-  return threads.map(({ id, title, agent, agentName, isDone, count, pins, updatedAt, ...row }) => ({
-    ...{ id, title, by: whoOf(row), isDone, count, pins },
+  return threads.map(({ id, title, agent, agentName, isDone, count, updatedAt, ...row }) => ({
+    ...{ id, title, by: whoOf(row), isDone, count },
+    pins: pins.filter(({ threadId }) => threadId === id),
     ...(agent !== null && { helper: helperOf(agent, agentName) }),
     ...{ given: timeOf(row.given), heard: timeOf(row.heard), changed: updatedAt.getTime() },
     words: rows.filter(({ threadId }) => threadId === id).map(saidOf),

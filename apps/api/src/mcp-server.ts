@@ -48,7 +48,7 @@ const { createGrantsLoader } = await import("./auth/grants.js");
 // ── quickdraw-experimental:start ──
 const { boardKeyFor } = await import("./auth/board-keys.js");
 const { apiUrl, jwtSecretFromEnv } = await import("./auth/config.js");
-const { boardAccessFrom, boardTools, plainText } = await import("./board-tools.js");
+const { boardAccessFrom, boardTools } = await import("./board-tools.js");
 
 // A session ends when its client closes stdin. Whatever still waits at a board
 // then waits for nobody. This has to hear of it before the server below, which
@@ -124,16 +124,8 @@ const registry = createMcpRegistry({
   ],
 });
 
-// ── quickdraw-experimental:start ──
-const output = plainText();
-output.pipe(process.stdout);
-// ── quickdraw-experimental:end ──
-
 createMcpStdioServer({
-  // ── quickdraw-experimental:start ──
-  output,
-  // ── quickdraw-experimental:end ──
-  name: "quickdraw-chat-mcp",
+  name: "quickdraw-starter-mcp",
   version: "0.1.0",
   registry,
 });

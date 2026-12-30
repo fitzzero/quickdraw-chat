@@ -11,7 +11,7 @@ import type { Hand, Kept, Room, Sent, Who } from "@fitzzero/quickdraw-ui/board";
 import { NEWER_STARTS } from "./database.js";
 import type { End, Listeners } from "./listeners.js";
 import { drawLines, type Pen, takeBack } from "./pen.js";
-import { hereSince } from "./pins.js";
+import { drawingAt, hereSince } from "./pins.js";
 import type { Here, Matter, Piece, Talk } from "./talk.js";
 import {
   askedWith,
@@ -467,7 +467,7 @@ export class Agents {
 
   /** The drawing as an agent has seen it, or undefined when nobody knows that any more. */
   private seen(at: string | undefined): Tree | undefined {
-    return this.board.room().treeAt(this.strokeOf(at));
+    return drawingAt(this.board.room(), this.strokeOf(at));
   }
 
   /** Where the box is now that an agent has seen under this address. */

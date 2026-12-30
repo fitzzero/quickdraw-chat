@@ -11,6 +11,7 @@ import { argv } from "node:process";
 import { gzipSync } from "node:zlib";
 import { EACH_LOOK, LOOKS } from "../src/looks/names.ts";
 import { CHOICE, DEV, DOCUMENTS, FILES, PAGES, isOurs } from "../src/ours.ts";
+import { hashesIn, scriptsIn } from "./policy.ts";
 import { STANDARD } from "./standard.ts";
 
 const [web = "http://localhost:3000", api = "http://localhost:4000"] = argv.slice(2);
@@ -24,6 +25,8 @@ interface Served {
   /** What the server says, if that isn't 200. */
   readonly status?: number;
 }
+/** Where every sign-in comes back to. It loads no script, so it's looked at by itself. */
+const BACK = "/auth/callback";
 /** An address for this page: a chat that nobody has is there, too, before its script. */
 const pathOf = (address: string): string => address.replaceAll(/\[\w+\]/gu, "any");
 const SERVED: readonly Served[] = [
@@ -33,9 +36,9 @@ const SERVED: readonly Served[] = [
   { path: "/anywhere", script: "pages.js", status: 404 },
   // Only scripts/dev.ts has something there
   { path: DEV.changes, script: "pages.js", status: 404 },
-  ...Object.entries(DOCUMENTS).map(([address, file]) => ({
-    ...{ path: pathOf(address), script: `${file}.js` },
-  })),
+  ...Object.entries(DOCUMENTS)
+    .filter(([address]) => address !== BACK)
+    .map(([address, file]) => ({ path: pathOf(address), script: `${file}.js` })),
 ];
 
 interface Asked extends RequestInit {
@@ -81,6 +84,20 @@ function isFinished(address: string, text: string): void {
   throw new Error(`${address} has "${found}" in it, which is only there while one develops`);
 }
 
+/**
+ * The browser runs what is ours, and nothing else, because the page itself says what that is. So the policy has to stand
+ * before all code, and our code has to come as the build has written it. What somebody else adds is refused anyway.
+ */
+function runsOnlyOurs(address: string, html: string): void {
+  const policy = scriptsIn(html);
+  if (policy === undefined) throw new Error(`${address} has no policy, or something before it`);
+  if (policy.includes("'unsafe-")) throw new Error(`${address} runs any code at all: ${policy}`);
+  const there = hashesIn(html);
+  const named = policy.split(" ").filter((word) => word.startsWith("'sha256-"));
+  if (named.length > 0 && named.every((hash) => there.includes(hash))) return;
+  throw new Error(`${address} has other code in it than the build has written, and that's refused`);
+}
+
 /** Two apps are there. Whoever wants the one may not get the other one out of a cache. */
 function isNotKept(address: string, answer: Response): void {
   const [cache, vary] = [cacheOf(answer), answer.headers.get("vary") ?? ""];
@@ -117,7 +134,7 @@ for (const missing of ["chunks/none.js", `none.js?v=${version}`]) {
 // And that server has a file of the same name, which isn't the one that the page means
 const another = `${web}${FILES}/pages.js?v=1.1`;
 const kept = cacheOf(await ask(another, "javascript"));
-if (kept !== "public, max-age=0") {
+if (!/^public, max-age=0(?:, must-revalidate)?$/u.test(kept)) {
   throw new Error(`${another} is of another build, and a browser can keep it: "${kept}"`);
 }
 
@@ -157,10 +174,11 @@ for (const { path, script, file, status } of SERVED) {
     const weight = gzipSync(html).length / 1024;
     if (weight > 20)
       throw new Error(`${address} weighs ${weight.toFixed(1)} KB, and 20 is the most`);
-    // For whoever has chosen a look. The bones have one for each ink
+    // For whoever has chosen a look, and for letters of another size. The bones have one for each ink
     for (const look of EACH_LOOK) {
-      const name = look === "bones" ? "bone" : look;
-      await load(`${web}${FILES}/first/${file}.${name}.0.css?v=${version}`, "css");
+      for (const name of [look === "bones" ? "bone" : look, `letters-${look}`]) {
+        await load(`${web}${FILES}/first/${file}.${name}.0.css?v=${version}`, "css");
+      }
     }
     isNotKept(address, answer);
     const chosen = await isStandard(address, { cookie: `${CHOICE.name}=${CHOICE.value}` });
@@ -168,12 +186,33 @@ for (const { path, script, file, status } of SERVED) {
     // The standard app's router gets no page that it can't use
     await ask(address, "text/plain", { headers: { rsc: "1" } });
   }
+  runsOnlyOurs(address, html);
   isFinished(address, html);
   for (const [one, text] of scripts) isFinished(one, text);
   if (![...scripts.values()].some((text) => text.includes(api))) {
     throw new Error(`${address} was made for another API than ${api}`);
   }
+  // What draws it comes later, and until then the browser does. So nobody would ever see that it's missing
+  if (![...scripts.values()].some((text) => text.includes('"webgl2"'))) {
+    throw new Error(`${address} never gets what draws it`);
+  }
   console.log(`${address}: ${scripts.size} scripts, for the API at ${api}`);
+}
+
+// Each app has a page of its own there. Only the standard one loads Next.js for it
+for (const [whose, headers, loadsNext] of [
+  ["ours", {}, false],
+  ["the standard app's", { cookie: `${CHOICE.name}=${CHOICE.value}` }, true],
+] as const) {
+  const address = web + BACK;
+  const answer = await ask(address, "html", { headers });
+  isNotKept(address, answer);
+  const html = await answer.text();
+  if (html.includes("/_next/") !== loadsNext) {
+    throw new Error(`${address} has to be ${whose}, and it's the other app's`);
+  }
+  if (!loadsNext) runsOnlyOurs(address, html);
+  console.log(`${address}: ${whose}`);
 }
 
 const others = STANDARD.map(pathOf).filter((path) => !isOurs(path));

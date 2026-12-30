@@ -11,7 +11,7 @@ import { DEV, FILES, PAGES, madeAt } from "../src/ours.ts";
 import { type Build, DocumentBundle, type Page } from "./bundles.ts";
 import { nameFor } from "./named.ts";
 import { packages } from "./packages.ts";
-import { COPIED, EACH_DOCUMENT, setting, whichUi } from "./parts.ts";
+import { COPIED, EACH_DOCUMENT, sent, setting, whichUi } from "./parts.ts";
 
 const isFailure = (error: unknown): error is BuildFailure =>
   error instanceof Error && "errors" in error && Array.isArray(error.errors);
@@ -35,7 +35,10 @@ class Live {
   public last: Build | undefined;
   private before: ReadonlyMap<string, string> = new Map();
   private mistake: string | undefined;
-  private isOld = true;
+  /** How often somebody has saved something, and how much of that is in the build that has begun, and in the last one. */
+  private saves = 1;
+  private begun = 0;
+  private done = 0;
   /** What somebody has saved since then. */
   private readonly saved = new Set<string>();
   private building = Promise.resolve();
@@ -55,31 +58,38 @@ class Live {
   }
   /** Its code has changed. */
   public forget(file: string): void {
-    if (!this.isOld && this.mistake === undefined) this.saved.clear();
+    if (this.done === this.saves && this.mistake === undefined) this.saved.clear();
     this.saved.add(file);
-    this.isOld = true;
+    this.saves += 1;
   }
   /** Comes back once all is as in the files. */
   public async now(): Promise<void> {
-    if (this.isOld) {
-      this.isOld = false;
+    if (this.begun !== this.saves) {
+      this.begun = this.saves;
       this.building = this.building.then(() => this.make());
     }
     await this.building;
   }
   private async make(): Promise<void> {
+    while ([...this.saved].some(isHalfWritten)) await aMoment();
+    const { saves } = this;
+    // What somebody saves meanwhile can be half in it. So no page gets that one, and the next is on its way
+    const isLate = (): boolean => saves !== this.saves && this.last !== undefined;
     try {
       const made = await this.bundle.make();
       watchAll(made.inputs);
       // Then the page has to load, and with a mistake in there nothing of what was there would stay
       if (made.name !== this.last?.name) await made.tries();
+      if (isLate()) return;
       this.before = this.last?.files ?? this.before;
       [this.last, this.mistake] = [made, undefined];
     } catch (error) {
+      if (isLate()) return;
       // esbuild has said it already
       if (!isFailure(error)) console.error(error);
       this.mistake = lineFor(error, this.savedNow);
     }
+    this.done = saves;
     for (const tell of this.waiting) tell();
   }
 
@@ -141,7 +151,14 @@ async function hearing(html: string, made: Made): Promise<string> {
   return html.replace("<title>", () => `${both}\n    <title>`);
 }
 /** Where nothing has ever worked, so there's only the mistake to see. */
-const NOTHING = `<!doctype html><html lang="en"><title>One moment…</title><body></body></html>`;
+const NOTHING = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>One moment…</title>
+  </head>
+  <body></body>
+</html>`;
 
 /** The pages that all stand in one document, by the names of their files. */
 const PAGE_AT = new Map<string, string>(
@@ -206,6 +223,11 @@ function fileAt(
   }
   return undefined;
 }
+/**
+ * In a Conveyor pod, a page is also opened through a preview. Then it has its API beside it (src/app.ts), at a host that
+ * only Conveyor knows.
+ */
+const elsewhere = setting("CONVEYOR_WORKSPACE_ID") === undefined ? [] : ["https:", "wss:"];
 async function answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const { pathname, searchParams } = new URL(request.url ?? "", "http://localhost");
   const file = decodeURIComponent(pathname).slice(FILES.length + 1);
@@ -223,7 +245,8 @@ async function answer(request: IncomingMessage, response: ServerResponse): Promi
   // Nothing may be older than the code
   const headers = { "Content-Type": typeOf(wanted), "Cache-Control": "no-store" };
   response.writeHead(found === undefined || isNowhere ? 404 : 200, headers);
-  response.end(found ?? "Not Found");
+  const isPage = found !== undefined && wanted.endsWith(".html");
+  response.end(isPage ? sent(String(found), ...elsewhere) : (found ?? "Not Found"));
 }
 
 // ── Changes ─────────────────────────────────────────────────────────────
@@ -302,6 +325,22 @@ function soon(file: string): void {
   timer = setTimeout(() => {
     bring(file).catch(console.error);
   }, MOMENT);
+}
+
+const aMoment = (): Promise<void> =>
+  new Promise((go) => {
+    setTimeout(go, MOMENT);
+  });
+/** So long nobody can have meant that a file is empty, in milliseconds. */
+const EMPTY = 1_000;
+/**
+ * Most editors empty a file, and then they write it. On a busy computer, a while can pass in between. esbuild finds no
+ * mistake in an empty file, and a page would miss what stands in there otherwise.
+ */
+function isHalfWritten(file: string): boolean {
+  const found = statSync(file, { throwIfNoEntry: false });
+  const isEmpty = found?.isFile() === true && found.size === 0;
+  return isEmpty && Math.abs(Date.now() - found.mtimeMs) < EMPTY;
 }
 
 /** Every document once: that says which packages the app needs, and all of them are bundled together. */

@@ -12,8 +12,9 @@ import { issueSession } from "@fitzzero/quickdraw-core/server/auth";
 import { createTestApp, type TestApp } from "@fitzzero/quickdraw-core/testing";
 import { testDb, testPrisma, resetDatabase, seedTestUsers } from "@project/db/testing";
 import type { AccessLevel } from "@project/shared";
-import { allowedOriginsFromEnv, apiUrl } from "../../auth/config.js";
+import { allowedOriginsFromEnv } from "../../auth/config.js";
 import { createGrantsLoader } from "../../auth/grants.js";
+import { withFreeName } from "../../auth/free-name.js";
 import { createAppAuth } from "../../auth/index.js";
 import type { SignInProfile } from "../../auth/users.js";
 import { services, serviceNames } from "../../services/index.js";
@@ -71,7 +72,7 @@ async function connect(
     reconnection: false,
     transports: ["websocket"],
     extraHeaders: headers,
-    auth: { ...handshake, qd: { protocol: PROTOCOL_VERSION, client: "quickdraw-chat-tests" } },
+    auth: { ...handshake, qd: { protocol: PROTOCOL_VERSION, client: "quickdraw-starter-tests" } },
   });
   try {
     const hello = await new Promise<HelloFrame>((resolve, reject) => {
@@ -444,6 +445,124 @@ describe("sign-in accounts and verified emails", () => {
   });
 });
 
+describe("a new user whose name somebody has already", () => {
+  /** Alex's profile at a provider: with an address it verified, or one it did not. */
+  const alexAt = (providerAccountId: string, emailVerified = true): SignInProfile => ({
+    ...signInProfile(providerAccountId, `${providerAccountId}@example.com`, emailVerified),
+    name: "Alex",
+  });
+
+  /** Signs in, and answers the user's id and name as they are stored. */
+  async function signedIn(
+    profile: SignInProfile,
+    provider: string,
+  ): Promise<{ id: string; name: string | null }> {
+    const id = await signIn(profile, provider);
+    if (id === null) throw new Error("expected a user");
+    return testPrisma.user.findUniqueOrThrow({ where: { id }, select: { id: true, name: true } });
+  }
+
+  it("signs in the second Alex as Alex#1234, and as the same user from then on", async () => {
+    const first = await signedIn(alexAt("google-alex"), "google");
+    const second = await signedIn(alexAt("github-alex"), "github");
+    expect(first.name).toBe("Alex");
+    expect(second.id).not.toBe(first.id);
+    expect(second.name).toMatch(/^Alex#\d{4}$/u);
+
+    expect(await signedIn(alexAt("google-alex"), "google")).toEqual(first);
+    expect(await signedIn(alexAt("github-alex"), "github")).toEqual(second);
+  });
+
+  it("does so for an address that the provider has not verified, too", async () => {
+    await signedIn(alexAt("google-alex"), "google");
+    const second = await signedIn(alexAt("discord-alex", false), "discord");
+    expect(second.name).toMatch(/^Alex#\d{4}$/u);
+    expect(await signedIn(alexAt("discord-alex", false), "discord")).toEqual(second);
+  });
+
+  it("tries another name when the one with digits is taken as well, five in all", async () => {
+    /** The names tried when somebody else takes the first `taken` of them a moment before. */
+    const namesTried = async (requested: string, taken: number) => {
+      const tried: string[] = [];
+      const got = withFreeName(testDb, requested, async (name) => {
+        tried.push(name);
+        if (tried.length <= taken) await createTestUser({ name });
+        await createTestUser({ name });
+        return name;
+      });
+      const result = await got.catch((error: unknown) => error);
+      return { tried, result };
+    };
+
+    const third = await namesTried("Alex", 2);
+    expect(third.tried).toHaveLength(3);
+    expect(third.result).toBe(third.tried[2]);
+
+    const none = await namesTried("Kim", 5);
+    expect(none.tried).toHaveLength(5);
+    expect(none.tried[0]).toBe("Kim");
+    for (const name of none.tried.slice(1)) expect(name).toMatch(/^Kim#\d{4}$/u);
+    expect(none.result).toMatchObject({ code: "CONFLICT" });
+  });
+
+  // ── quickdraw-game:start ──
+  it("shares the names with guests, whoever comes first", async () => {
+    /** The name a guest gets who asks for `name`. */
+    const guestNamed = async (name: string): Promise<unknown> => {
+      const response = await fetch(`${app.url}/auth/guest`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: TEST_WEB_ORIGIN },
+        body: JSON.stringify({ name }),
+      });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    expect(await guestNamed("Alex")).toMatchObject({ name: "Alex" });
+    expect((await signedIn(alexAt("google-alex"), "google")).name).toMatch(/^Alex#\d{4}$/u);
+
+    const kim = await signedIn({ ...alexAt("google-kim"), name: "Kim" }, "google");
+    expect(kim.name).toBe("Kim");
+    expect(await guestNamed("Kim")).toMatchObject({
+      name: expect.stringMatching(/^Kim#\d{4}$/u) as unknown,
+    });
+  });
+  // ── quickdraw-game:end ──
+
+  it.each([
+    ["verified", true],
+    ["unverified", false],
+  ])(
+    "makes one user of somebody new who signs in twice at once (%s address)",
+    async (_, verified) => {
+      const before = await testPrisma.user.count();
+      const [one, other] = await Promise.all([
+        signIn(alexAt("google-alex", verified), "google"),
+        signIn(alexAt("google-alex", verified), "google"),
+      ]);
+      expect(one).not.toBeNull();
+      expect(other).toBe(one);
+      expect(await testPrisma.user.count()).toBe(before + 1);
+      const accounts = await testPrisma.account.findMany({ select: { userId: true } });
+      expect(accounts).toEqual([{ userId: one }]);
+      const user = await testPrisma.user.findUniqueOrThrow({ where: { id: one ?? "" } });
+      expect(user.name).toBe("Alex");
+    },
+  );
+
+  it("still fails for any other error, and stores nothing", async () => {
+    const before = await testPrisma.user.count();
+    // PostgreSQL stores no NUL character: the account is refused after its user was written
+    const tokens = { access_token: "nul\0", token_type: "Bearer" };
+    const failed: unknown = await signIn({ ...alexAt("google-alex"), tokens }, "google").catch(
+      (error: unknown) => error,
+    );
+    expect(failed).toBeInstanceOf(Error);
+    expect(failed).not.toMatchObject({ code: "P2002" });
+    expect(await testPrisma.user.count()).toBe(before);
+    expect(await testPrisma.account.count()).toBe(0);
+  });
+});
+
 describe("the production allow-list on the sign-in routes and cookie sockets", () => {
   const CODESPACE = "https://someone-else-3000.app.github.dev";
   const WEB = "https://app.example.com";
@@ -639,9 +758,8 @@ describe("GET /auth/providers: what the login page offers, as the API configures
     return response.headers.get("location") ?? "";
   }
 
-  it("keeps the demo sign-in at the address the browser came by in a Conveyor pod", async () => {
+  it("keeps the demo sign-in at the address the browser came by", async () => {
     // the API's own address is localhost, which behind a preview is the visitor's machine
-    vi.stubEnv("CONVEYOR_WORKSPACE_ID", "abc1def2ghi3jkl4mno5pqr6s");
     const url = await serveWith({ ...GITHUB, ENABLE_MOCK_OAUTH: "true" });
     const picker = await goesTo(`${url}/auth/mock/start`);
     expect(picker).toMatch(/^\/auth\/mock\/provider\/authorize\?/u);
@@ -653,30 +771,6 @@ describe("GET /auth/providers: what the login page offers, as the API configures
     expect(await goesTo(`${url}/auth/github/start`)).toMatch(/^https:\/\/github\.com\//u);
     expect(await goesTo(`${url}/auth/mock/callback`)).toBe(
       `${TEST_WEB_ORIGIN}/auth/login?error=state`,
-    );
-  });
-
-  it("sends nobody to another site by a crafted demo sign-in in a Conveyor pod", async () => {
-    vi.stubEnv("CONVEYOR_WORKSPACE_ID", "abc1def2ghi3jkl4mno5pqr6s");
-    const url = await serveWith({ ENABLE_MOCK_OAUTH: "true" });
-    const own = apiUrl();
-    for (const path of ["//evil.example.com", "/\\evil.example.com"]) {
-      const asked = new URLSearchParams({
-        redirect_uri: `${own}${path}`,
-        state: "any",
-        email: users.regular.email,
-      });
-      const location = await goesTo(`${url}/auth/mock/provider/authorize?${asked.toString()}`);
-      // read as a browser does that came by a preview
-      expect(new URL(location, "https://preview.example.com").origin).toBe(new URL(own).origin);
-    }
-  });
-
-  it("names the API's own address in those redirects anywhere else", async () => {
-    vi.stubEnv("CONVEYOR_WORKSPACE_ID", undefined);
-    const url = await serveWith({ ENABLE_MOCK_OAUTH: "true" });
-    expect(await goesTo(`${url}/auth/mock/start`)).toMatch(
-      /^http:\/\/localhost:\d+\/auth\/mock\/provider\/authorize\?/u,
     );
   });
 });

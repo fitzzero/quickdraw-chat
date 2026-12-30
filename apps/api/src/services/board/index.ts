@@ -5,7 +5,18 @@ import { boardContract, boardOfRoom, boardRoom } from "@project/shared";
 import { listBoardKeys, newBoardKey, takeBoardKeyBack } from "../../auth/board-keys.js";
 import { qd } from "../../quickdraw.js";
 import { knownFrom, NOTHING_YET } from "./agents.js";
-import { askAgain, boardAt, comes, draws, heard, pageBoard, whoIs } from "./callers.js";
+import {
+  askAgain,
+  boardAt,
+  comes,
+  draws,
+  heard,
+  openFor,
+  pageBoard,
+  says,
+  stillMay,
+  whoIs,
+} from "./callers.js";
 import { addressOf, boards } from "./rooms.js";
 import { leaveBoard, shares } from "./shares.js";
 
@@ -64,15 +75,16 @@ export const boardService = qd.defineService(boardContract, {
         if (socketId === undefined) {
           throw new QuickdrawError("VALIDATION", "Enter a board over a socket");
         }
-        const [board, user] = await Promise.all([
-          boards().load(input.id),
+        const [user] = await Promise.all([
           db.user.findUnique({ where: { id: principal.userId }, select: { name: true } }),
+          boards().load(input.id, ctx, () => askAgain(input.id, "Read", ctx, db)),
         ]);
         const canDraw = await ctx.access.can(boardContract, input.id, "Moderate");
         const me = whoIs(principal, user?.name);
+        const board = pageBoard(input.id);
         board.enter(input.page, { socketId, who: me, canDraw });
         // false for a socket that has gone meanwhile, whose leaving nobody would hear
-        if (!ctx.rooms.join(boardRoom(input.id))) await board.leave(socketId);
+        if (!ctx.rooms.join(boardRoom(input.id))) await board.leave(socketId, true);
         return { me, canDraw };
       },
     },
@@ -83,7 +95,9 @@ export const boardService = qd.defineService(boardContract, {
         // open, since the page has entered it
         const look = (): Promise<void> => pageBoard(id).lookAfterRest();
         await look();
-        return boards().inTurn(ctx, () => pageBoard(id).draw(ctx.socketId, sent), look);
+        refuse(pageBoard(id).wrongBack(sent));
+        const draw = () => pageBoard(id).draw(ctx.socketId, sent);
+        return boards().inTurn(ctx, draw, look, JSON.stringify(sent).length);
       },
     },
     make: {
@@ -127,33 +141,29 @@ export const boardService = qd.defineService(boardContract, {
     speak: {
       ...forAgents,
       access: { entry: "Read" },
-      handler: async ({ input: { id, agent, at, ...speech }, ctx, db }) => {
-        const { board, visitor } = await comes(id, agent, ctx, db);
-        return heard(await board.agents.say(visitor, speech, at));
-      },
+      handler: ({ input: { id, agent, at, ...speech }, ctx, db }) =>
+        says({ id, agent }, ctx, db, (agents, visitor) => agents.say(visitor, speech, at)),
     },
     ask: {
       ...forAgents,
       access: { entry: "Read" },
-      handler: async ({ input: { id, agent, at, question, ...speech }, ctx, db }) => {
-        const { board, visitor } = await comes(id, agent, ctx, db);
+      handler: ({ input: { id, agent, at, question, ...speech }, ctx, db }) => {
         const asked = { ...speech, says: question, asks: true } as const;
-        return heard(await board.agents.say(visitor, asked, at));
+        return says({ id, agent }, ctx, db, (agents, visitor) => agents.say(visitor, asked, at));
       },
     },
     answer: {
       ...forAgents,
       access: { entry: "Read" },
-      handler: async ({ input: { id, agent, at, answer }, ctx, db }) => {
-        const { board, visitor } = await comes(id, agent, ctx, db);
-        return heard(await board.agents.answer(visitor, answer, at));
-      },
+      handler: ({ input: { id, agent, at, answer }, ctx, db }) =>
+        says({ id, agent }, ctx, db, (agents, visitor) => agents.answer(visitor, answer, at)),
     },
     wait: {
       ...forAgents,
       access: { entry: "Read" },
-      // it answers after 50 seconds by itself
+      // it answers after 50 seconds by itself, and until then the log has nothing to say about it
       timeoutMs: 60_000,
+      slowMs: 55_000,
       handler: async ({ input: { id, agent, at, last }, ctx, db }) => {
         const { board, title, visitor } = await comes(id, agent, ctx, db);
         const told = await board.agents.wait(visitor, {
@@ -169,14 +179,16 @@ export const boardService = qd.defineService(boardContract, {
       ...forPeople,
       access: { entry: "Read" },
       handler: async ({ input: { id, word }, ctx, db }) => {
+        const again = (): Promise<void> => askAgain(id, "Read", ctx, db);
         const [board, user] = await Promise.all([
-          boards().load(id),
+          boards().load(id, ctx, again),
           db.user.findUnique({ where: { id: ctx.principal.userId }, select: { name: true } }),
         ]);
-        const { says, ...others } = word;
+        const { says: text, ...others } = word;
         const by = whoIs(ctx.principal, user?.name);
         // also when the server stops, since a word is stored before it's answered
-        await board.talk.say({ ...others, by, says: [says] });
+        const say = () => board.talk.say({ ...others, by, says: [text] });
+        await boards().say(ctx, say, again);
         return {};
       },
     },
@@ -188,16 +200,17 @@ export const boardService = qd.defineService(boardContract, {
     changeThread: {
       ...forPeople,
       // whoever may draw, and whoever has begun it
-      access: custom(async ({ access, principal }, { id, thread }) => {
+      access: custom(async (ctx, { id, thread }) => {
+        const { access, principal } = ctx;
         if (await access.can(boardContract, id, "Moderate")) return true;
         if (!(await access.can(boardContract, id, "Read"))) return false;
-        await boards().load(id);
+        await boards().load(id, ctx, () => stillMay(id, "Read", ctx));
         return boardAt(id).talk.beganBy(thread) === principal.userId;
       }),
       // the form asks for their level on this board
       rowless: true,
-      handler: async ({ input: { id, thread, ...to } }) => {
-        await boards().load(id);
+      handler: async ({ input: { id, thread, ...to }, ctx, db }) => {
+        await boards().load(id, ctx, () => askAgain(id, "Read", ctx, db));
         await boardAt(id).talk.change(thread, to);
         return {};
       },
@@ -261,7 +274,7 @@ export const boardService = qd.defineService(boardContract, {
     strokes: {
       // An open board answers in this tick, so no stroke arrives twice. One that has to be read
       // first may see strokes meanwhile, which the page then skips by their number
-      seed: async (id) => [(boards().at(id) ?? (await boards().load(id))).first()],
+      seed: async (id, ctx) => [(boards().at(id) ?? (await openFor(id, ctx.principal))).first()],
       // the server made them itself: checked in development and tests, not in production
       validate: "development",
     },
@@ -270,18 +283,12 @@ export const boardService = qd.defineService(boardContract, {
       validate: "development",
     },
     threads: {
-      seed: async (id) => (boards().at(id) ?? (await boards().load(id))).talk.threads(),
+      seed: async (id, ctx) =>
+        (boards().at(id) ?? (await openFor(id, ctx.principal))).talk.threads(),
       validate: "development",
     },
-    knocks: {
-      seed: (id, { principal }) => {
-        // quickdraw-5.0 finding: a stream can't say which kinds of principal it's for
-        if (principal?.kind !== "user") {
-          throw new QuickdrawError("FORBIDDEN", "Only a person lets somebody in");
-        }
-        return [{ people: boards().doors.at(id) }];
-      },
-    },
+    // Only a person lets somebody in
+    knocks: { ...forPeople, seed: (id) => [{ people: boards().doors.at(id) }] },
   },
   channels: {
     hand: ({ id, page, hand }, ctx) => {
@@ -290,11 +297,14 @@ export const boardService = qd.defineService(boardContract, {
   },
   // A socket goes, or loses its rights: its pages let go of what they hold. And whoever
   // has closed their last page at a door isn't there any more
-  onRoomLeave: async ({ socketId, rooms }) => {
+  onRoomLeave: async ({ socketId, rooms, reason }) => {
     await Promise.all(
       rooms.map(async ({ room, last }) => {
         const id = boardOfRoom(room);
-        if (id !== undefined) await boards().at(id)?.leave(socketId);
+        if (id !== undefined)
+          await boards()
+            .at(id)
+            ?.leave(socketId, reason === "disconnect");
         if (last) boards().doors.leaveRoom(room);
       }),
     );

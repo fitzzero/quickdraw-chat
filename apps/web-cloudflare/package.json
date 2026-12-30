@@ -1,0 +1,24 @@
+{
+  "name": "@project/web-cloudflare",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:cloudflare": "node scripts/build.ts",
+    "start": "wrangler dev --port ${PORT:-3000}",
+    "deploy": "node scripts/deploy.ts",
+    "lint": "oxlint --type-aware -c ../../.oxlintrc.json .",
+    "lint:fix": "oxlint --type-aware --fix -c ../../.oxlintrc.json .",
+    "typecheck": "tsgo --noEmit",
+    "test:unit": "vitest run"
+  },
+  "devDependencies": {
+    "@opennextjs/cloudflare": "^1.21.2",
+    "@project/web-experimental": "workspace:*",
+    "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
+    "vitest": "^4.0.17",
+    "wrangler": "^4.177.0",
+    "zod": "^4.2.0"
+  }
+}

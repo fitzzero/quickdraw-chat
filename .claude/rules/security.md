@@ -101,10 +101,20 @@ closed) is the linked `quickdraw-access.md`.
     board 100,000. One stroke has 500 changes and may take a second, in rare cases a little more. One
     that takes another one back has up to 5,000 changes, and no clock stops it. A stroke that makes a
     full board smaller is always taken. The contract says how long a message is: 100,000 letters, or
-    1 MB for an undo.
-    200 open threads, with 500 words each; five agents of one person at a board. Whoever keeps
-    the server busy waits ten times as long as their last stroke took. How many boards are open has no
-    limit. Nor has, for now, how much memory one takes and how long its row is.
+    1 MB for an undo of a stroke that the board still knows. 200 open threads, with 500 words each; five
+    agents of one person at a board. Whoever keeps the server busy waits ten times as long as their last
+    stroke took, and at most 1,000,000 letters of their strokes wait at once (`turns.ts`).
+  - _What a board costs the server, the server counts itself:_ a row has 5,000,000 letters at most, and an
+    open board takes about 50 MB of memory at most, or half of what all have, if that's less (`size.ts`). All
+    open boards have a third of the server's heap together, and a quarter of that is only for whoever has
+    less than a quarter (`space.ts`). Each account counts for itself there, so two can have all of it. A stroke
+    counts for whoever has drawn it, and the rest of a board for whoever has it open. What only takes something
+    away waits much later, but then it does, too, because a board keeps each stroke for a while. Whoever has to
+    wait hears that before anything of the board is read, and the next time after four seconds at the earliest.
+  - _That only helps when the count is right._ `weight.ts` says what a board takes in memory, also what
+    quickdraw-ui leaves out of a `Room`'s weight, and `weight.test.ts` compares it with the real heap. So whatever
+    else an open board keeps one day goes into both. The numbers are those of Node 24, as in the image and in CI.
+    Another version can take more for the same, so run that test with it first.
 - **The door of a board** (`services/board/doors.ts`): anybody who is signed in can knock
   at any address, five times a minute. They never hear whether there's a board, whether
   somebody is there, or that somebody has said no. After a no, nobody hears them there for
@@ -160,6 +170,15 @@ closed) is the linked `quickdraw-access.md`.
   <!-- ── quickdraw-game:start ── -->
   It allows self plus the Discord Activity contexts, nothing else.
   <!-- ── quickdraw-game:end ── -->
+  <!-- ── quickdraw-experimental:start ── -->
+  That CSP is the standard app's. Each page of the quickdraw-ui app brings a
+  stricter one in its own HTML (`apps/web-experimental/scripts/policy.ts`),
+  and the browser enforces it. What runs there is a file of this site, or a
+  script that the build has written into the page. Everything else is refused:
+  a script from elsewhere, one that got into the page later, code in an
+  attribute or in an address, and a text that is made into code. And a page
+  only connects to this site and to its API.
+  <!-- ── quickdraw-experimental:end ── -->
 - **CI/CD**: a TruffleHog secret scan and a dependency audit, both blocking
   a pull request (the action pinned by commit, its scanner image by
   version); the scan also runs on every push and gates every deploy, a
@@ -170,6 +189,9 @@ closed) is the linked `quickdraw-access.md`.
   (`.github/dependabot.yml`). Their majors and the chassis's tools come by hand
   (`docs/upgrades.md`). Dependabot's security
   alerts don't cover bun: the daily audit below is the alarm.
+- **The token for Cloudflare** (`CLOUDFLARE_API_TOKEN`, only with `DEPLOY_WEB=cloudflare`) may edit the
+  account's Workers and one domain's routes, and no DNS record. Only the two steps of `deploy.yml` that ask
+  Cloudflare get it, never the install or the build. `DEPLOYMENT.md` lists its rights.
 - **Dependency audit** (`bun run audit`, `scripts/audit.mjs`): `bun audit`
   over `bun.lock`, without the few advisories ignored there, each with the
   copy it covers, why it does not reach the app and when it comes out (an
@@ -190,6 +212,7 @@ closed) is the linked `quickdraw-access.md`.
   - `tinypool` `^2.1.2`: `oxfmt` 0.37 pins `2.1.0`;
   - `effect` `^3.22.1`: `@prisma/config` pins `3.20.0`;
   - `mysql2` `^3.24.7` (GHSA-f763-mv98-7rv9): `prisma` 7.10.1 pins `3.24.4`;
+  - `terser` `^5.51.3` (GHSA-6jpm-p5cq-9q44): OpenNext's `@node-minify/terser` pins `5.46.0`;
   <!-- ── quickdraw-storybook:start ── -->
   - `glob` `^14.0.6`: Storybook's docgen plugin takes `glob ^13`.
   <!-- ── quickdraw-storybook:end ── -->
@@ -233,11 +256,22 @@ starts the API to pin these refusals.
 
 ## Tightening the CSP
 
-The CSP ships Report-Only so nothing breaks silently. To enforce it: watch
-the devtools console for `Content-Security-Policy-Report-Only` violations
-across every route; pin `img-src` to your actual avatar CDNs; then merge the
-report-only directives into the enforced `Content-Security-Policy` header
-(keep its `frame-ancestors` line).
+The CSP in `apps/web/next.config.mjs` ships Report-Only so nothing breaks
+silently. To enforce it: watch the devtools console for
+`Content-Security-Policy-Report-Only` violations across every route; pin
+`img-src` to your actual avatar CDNs; then merge the report-only directives
+into the enforced `Content-Security-Policy` header (keep its
+`frame-ancestors` line). From then on, a browser test fails when a page asks
+for something that it refuses.
+
+<!-- ── quickdraw-experimental:start ── -->
+
+The quickdraw-ui app's pages are enforced already. In their policy
+(`apps/web-experimental/scripts/policy.ts`), two things are left: pin
+`img-src` there, too, and `style-src` loses its `'unsafe-inline'` with the
+first quickdraw-ui that writes no `<style>` while a page runs.
+
+<!-- ── quickdraw-experimental:end ── -->
 
 <!-- ── quickdraw-game:start ── -->
 
@@ -246,7 +280,10 @@ game client itself needs one directive beyond the page's policy:
 `worker-src 'self' blob:`, for a party host's Blob worker timer).
 `scripts/strip-game.mjs` drops it and the Discord `frame-ancestors` entries,
 the game's only directives: they live in marker-wrapped arrays in
-`apps/web/next.config.mjs`.
+`apps/web/next.config.mjs`. `/game` reports a violation each time it starts,
+because PixiJS makes code out of text. Before you enforce the CSP, import
+`pixi.js/unsafe-eval` in `apps/web/src/game/render/pixi/index.ts`, or the game
+doesn't start.
 
 <!-- ── quickdraw-game:end ── -->
 

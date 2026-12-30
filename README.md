@@ -23,7 +23,7 @@
 <!-- ── quickdraw-template:end ── -->
 
 <p align="center">
-  <a href="https://github.com/fitzzero/quickdraw-chat/actions/workflows/ci.yml"><img src="https://github.com/fitzzero/quickdraw-chat/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/fitzzero/quickdraw-starter/actions/workflows/ci.yml"><img src="https://github.com/fitzzero/quickdraw-starter/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://www.npmjs.com/package/@fitzzero/quickdraw-core"><img src="https://img.shields.io/npm/v/%40fitzzero%2Fquickdraw-core?label=quickdraw-core&color=7c4dff" alt="quickdraw-core version" /></a>
   <img src="https://img.shields.io/badge/license-MIT-7aa2f7" alt="MIT license" />
 </p>
@@ -84,6 +84,7 @@ Both scope shapes are in here, end to end:
 - **Typed realtime services** — a contract per service in `packages/shared` (Zod schemas, methods, collections, events), implemented once with `qd.defineService` and consumed through a typed client (`qd.chatService.createChat.useMutation()`) on TanStack Query. One server answers over Socket.IO, HTTP and MCP.
 <!-- ── quickdraw-experimental:start ── -->
 - **Two web apps at the same addresses** — everybody gets the one that [quickdraw-ui](https://github.com/fitzzero/quickdraw-ui) draws, which needs no React. One press changes to the standard one, with Next.js and Material UI, and one press changes back. Both run on the same server, session and live data.
+- **Pages that run only their own scripts** — each page of the quickdraw-ui app tells the browser which scripts are its own, and the browser refuses all others: a strict Content Security Policy, enforced on every server. The build writes it, so nobody keeps a list.
 <!-- ── quickdraw-experimental:end ── -->
 - **Live data from tracked writes** — handlers write through the tracked Prisma client, and quickdraw sends entity frames and collection deltas to whoever may see them: no emits, no invalidation by hand.
 - **Access on every row** — each method declares who may call it (`"authenticated"`, `{ entry: "Moderate" }`, a service-wide grant, ...) and each service a row policy, shown in all three shapes: an owner column (`pushService`), a JSON access list (`documentService`) and a membership table (`chatService`), plus public profiles (`everyone("Read")`). The same policy decides calls, subscriptions, collections and lists, and fails closed.
@@ -97,7 +98,7 @@ Both scope shapes are in here, end to end:
 <!-- ── quickdraw-game:end ── -->
 - **MCP server** — every service method served as an MCP tool over stdio (`.mcp.json` wired for Claude Code), with the same access checks as the web app.
 - **Tests that pin behavior** — the integration suites run on in-memory PGlite locally (no PostgreSQL, seconds) and real PostgreSQL in CI, with an access matrix per service, a committed snapshot of who may call each method and open each row and list, live-delta tests over real sockets, component tests against the real server, and committed query budgets for the hot paths.
-- **CI/CD included** — migration drift checks, lint/typecheck/build, sharded tests, the API reference checked against the contracts, and a parameterized deploy workflow (TruffleHog → migrate → API and web app on Cloud Run) that deploys only what you switch on.
+- **CI/CD included** — migration drift checks, lint/typecheck/build, sharded tests, the API reference checked against the contracts, and a parameterized deploy workflow (TruffleHog → migrate → the API on Cloud Run → the web app there, or on Cloudflare) that deploys only what you switch on.
 - **Guardrails for humans & agents** — oxlint on `@fitzzero/quickdraw-lint`'s template config (untracked writes, unbounded reads, raw sockets, removed APIs, ...), oxfmt, tsgo, turbo, bun; quickdraw's agent rules and skills linked into `.claude/` beside this app's own path-scoped rules.
 
 ## Quick Start
@@ -107,7 +108,7 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/), [Bun](https:
 http://localhost:3000, the API at http://localhost:4000, and PostgreSQL at port 5432.
 
 ```bash
-git clone https://github.com/fitzzero/quickdraw-chat quickdraw-chat && cd quickdraw-chat
+git clone https://github.com/fitzzero/quickdraw-starter quickdraw-starter && cd quickdraw-starter
 
 # PostgreSQL. To use one of your own, put its address into .env.local instead:
 # DATABASE_URL=postgresql://user:password@localhost:5432/quickdraw_chat
@@ -134,7 +135,7 @@ Ctrl+C stops the app. `docker compose down` stops the database, and keeps what's
 
 ```bash
 # 1. Clone (or use GitHub's "Use this template" / `tel project new`, and clone that)
-git clone https://github.com/fitzzero/quickdraw-chat my-new-project
+git clone https://github.com/fitzzero/quickdraw-starter my-new-project
 cd my-new-project
 
 # 2. Point it at a new, empty repository of your own, so that the next step
@@ -202,6 +203,10 @@ quickdraw-ui draws and everybody gets, and `apps/web`, the standard one, one pre
 away. `--standard-only` removes the first one and its boards the same way. Later,
 `node scripts/strip-experimental.mjs` still does.
 
+With both, `bun run --cwd apps/web-experimental ui:update` takes a newer
+quickdraw-ui, and runs the tests that are about it. Its patches come by themselves,
+once a month ([docs/upgrades.md](docs/upgrades.md)).
+
 <!-- ── quickdraw-experimental:end ── -->
 
 ### Set up without Conveyor compute
@@ -222,7 +227,7 @@ either way — the rename just fixes package/database/display names.
 
 **What's already configured:** strict linting (quickdraw-lint's template
 config plus a local custom-rule plugin), unit/integration test lanes, CI with
-migration drift checks, a parameterized deploy workflow (Cloud Run),
+migration drift checks, a parameterized deploy workflow (Cloud Run, Cloudflare),
 Dockerfiles, mock OAuth dev login, Claude Code rules + hooks, quickdraw's
 agent rules and skills (`@fitzzero/quickdraw-skills`) and the shared
 Conveyor workflow skills (`@rallycry/conveyor-skills`), both symlinked into
@@ -259,6 +264,7 @@ vs configured, plus a minimal shape illustration of the workflow.
 <!-- ── quickdraw-experimental:start ── -->
 │   ├── web-experimental/ # The web app that everybody gets, drawn by quickdraw-ui; web sends its files
 <!-- ── quickdraw-experimental:end ── -->
+│   ├── web-cloudflare/   # The web app as a Cloudflare Worker, made out of web's build
 │   └── web/              # Next.js frontend (MUI, dark-tokyo theme)
 <!-- ── quickdraw-storybook:start ── -->
 │       ├── .storybook/   # Component catalog config (bun run storybook, port 6106)
@@ -390,7 +396,7 @@ bun run build-storybook  # Static build (also a CI gate)
 
 # ── quickdraw-experimental:start ──
 # The app that quickdraw-ui draws has its own catalog, at /lab: every part and page in
-# all its looks, made of its drawings. A new state in a drawing is one more look there
+# all its states, made of its drawings. A new state in a drawing is there by itself
 # ── quickdraw-experimental:end ──
 
 # Linting and formatting
@@ -407,6 +413,7 @@ bun run test          # All tests (unit + integration)
 bun run test:unit     # Unit tests only (no database)
 bun run test:int      # Integration tests (PGlite locally, PostgreSQL when TEST_DATABASE_URL is set)
 bun run test:browser  # Every page in a real browser, on a desk and a phone
+bun run test:cloudflare # The web app as a Cloudflare Worker: the browser tests about what a server says
 bun run test:coverage # With coverage
 
 # API reference
@@ -539,7 +546,8 @@ placeholders in `.github/workflows/deploy.yml` + `apps/api/env.cloudrun.yaml`
 secrets it lists, and set the repository variables `DEPLOY_API` and
 `DEPLOY_WEB` to `cloud-run`. Until then, a merge into `main` deploys nothing.
 From then on each one does: TruffleHog scan → prisma migrate → the API → the
-web app, both on Cloud Run. Prefer self-hosting? The Dockerfiles +
+web app, both on Cloud Run. With `cloudflare` in `DEPLOY_WEB`, the web app goes
+[to Cloudflare](DEPLOYMENT.md#the-web-app-on-cloudflare) instead. Prefer self-hosting? The Dockerfiles +
 `docker-compose.yml` cover that path too, and `pm2.config.cjs` a server of your
 own that fetches `main`.
 

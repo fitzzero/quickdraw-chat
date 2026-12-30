@@ -1,5 +1,306 @@
 # Changelog
 
+## The quickdraw-ui app runs only its own scripts (2026-12-30)
+
+No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental` and `apps/browser-tests` together. **If your pages get something from elsewhere,** such as a
+script that counts visits, a font or a picture over plain http, name its address in
+`apps/web-experimental/scripts/policy.ts`. A sound, a video or a frame needs a line there, too, also from your own
+site. Otherwise the browser refuses it from now on.
+
+### Added
+
+- **Each page tells the browser which scripts are its own, and the browser refuses all others.** It's a Content
+  Security Policy in the page's own HTML. So every server sends it, Next.js, Cloudflare and `bun run dev`, and nothing
+  has to agree with `next.config.mjs`. The build writes it, and names the scripts in the HTML by what is in them. The
+  standard app's policy still only reports.
+- **A page only connects to its own site and to its API.**
+- **A browser test fails when a page is refused something,** and says which page asked for what. Another one puts
+  scripts into every page by force, and none of them runs.
+
+### Changed
+
+- **Code in an attribute never runs on these pages,** such as `onclick="…"`. Ours had some for a file that doesn't come
+  during a deploy, and the page listens for that itself now.
+- **The scripts in the HTML have no spaces and no remarks in a finished build.** So most pages are a bit lighter than
+  before, although each has its policy now.
+
+### Fixed
+
+- **The words at the end of a sign-in are as large as somebody has set them,** as on all other pages.
+
+## A second person with the same name can sign in, too (2026-12-30)
+
+No migration, but every app that was made before has this fault, and takes over `users.ts`, `guest.ts` and the new
+`free-name.ts` in `apps/api/src/auth`. An app without the game has no `guest.ts` and needs only the other two.
+
+### Fixed
+
+- **Whoever has the same name as somebody else can sign in.** Names are unique, and a new account took the name that
+  Google, Discord or GitHub says. So the second Alex got an error each time and never came in. Now they are
+  "Alex#4821" for the beginning, as guests were already, and can change that.
+- **Somebody new who signs in twice in the same moment,** such as in two tabs, comes in with both. Until now one of
+  the two failed.
+
+### Changed
+
+- **A guest's name is tried five times** and no longer three, because guests and accounts share one function for it.
+
+## A page loads far less before it works (2026-12-30)
+
+No migration. An app that was made before runs `bunx @fitzzero/quickdraw-codemod@latest upgrade .`, which takes
+quickdraw-core 5.5.0. Then it takes over `tsup.config.ts` and `src/browser-build.test.ts` in `packages/shared`, and
+deletes `zod-browser.ts`, `zod-browser-plugin.ts` and `zod-browser.test.ts` there. An app that has the quickdraw-ui one
+also takes over `apps/web-experimental` and `apps/browser-tests` together, and writes
+`"@fitzzero/quickdraw-ui": "^0.5.0"` into the `package.json` of `apps/api` and `packages/shared` as well.
+
+### Changed
+
+- **A page of the quickdraw-ui app loads a quarter less before it works.** On a slow phone, one can press something a
+  quarter of a second earlier. These are its scripts, packed:
+
+  | Page          | It was | It is  | And comes behind it |
+  | ------------- | ------ | ------ | ------------------- |
+  | the home page | 214 KB | 156 KB | 27 KB               |
+  | a chat        | 214 KB | 160 KB | 27 KB               |
+  | the library   | 227 KB | 163 KB | nothing             |
+  | a board       | 423 KB | 378 KB | 14 KB               |
+
+- **What draws a page comes behind it,** since quickdraw-ui 0.5.0. Until then the browser shows the page as HTML, and all
+  of it works. When it never comes, the page stays like that, and the console says so in one line. A service worker of
+  yours that keeps files has to take all of `/_ui/chunks/`, because the HTML doesn't name these.
+- **A page gets of a contract only what the client reads,** in both apps. Its `fields` are empty there, and a `describe`
+  or an event's `payload` is `undefined`. A schema throws there, as before. The server, the tests and the API's docs
+  have all of it. One line in `packages/shared/tsup.config.ts` does that, and this template's own stand-in for zod goes.
+- **A page of the quickdraw-ui app loads only the functions of quickdraw-core that it uses.** For that, the code names
+  them: an `import * as` from `client/core` brings all of core along.
+- **`ui:update` runs all browser tests of that app on a desk,** and takes some minutes. It leaves `node_modules` to the
+  bun that has made it. With another version, the API found no line to its database any more.
+- **A browser test that compares pictures waits until quickdraw-ui draws** (`isDrawing` in `pages-steps.ts`). The browser
+  puts letters a little differently.
+- **The browser tests start half as many browsers as a container has cores.** Until now it was half of the machine's,
+  which is too many for a small container on a large machine.
+
+## A database that goes silent stops nobody for ever (2026-12-30)
+
+No migration, but PostgreSQL has to be 12 or later. An app that was made before takes over `client.ts`,
+`answers.ts`, `index.ts` and `testing.ts` in `packages/db/src`, and `postMessage`. It also takes over `seed.ts` there,
+for its ten minutes, and the check of `DB_QUERY_TIMEOUT_MS` in `apps/api/src/index.ts`.
+
+### Added
+
+- **`DB_QUERY_TIMEOUT_MS`:** a query ends after 20 seconds, or after as long as this says. Until now it waited
+  for as long as the line to the database was silent, and only a restart helped. The API refuses to boot with a
+  value that it can't read.
+
+### Changed
+
+- **A query that takes longer than 20 seconds fails,** also when the database is well. The seed has ten minutes for
+  each, and migrations have no limit. The database stops such a query, too.
+- **A write without an answer says `TIMEOUT`,** and no longer `INTERNAL`, because it may be stored. A page then
+  looks before it says that something failed. What was never sent, and a read whose line breaks, keep their error.
+
+### Fixed
+
+- **A message that was stored without an answer reaches the others in the chat.** Until now they only saw it with
+  their next load.
+
+## The picture below a shared link is a file (2026-12-30)
+
+No migration. An app that was made before takes over `apps/web/src/lib/site.ts` with `layout.tsx`, and deletes
+`apps/web/src/app/opengraph-image.tsx`. **To keep your app's name in the picture,** first save `/opengraph-image` of
+the running app, and then put that file in the place of the new `apps/web/public/shared-link.png`. An app that has the
+quickdraw-ui one takes over `apps/web-experimental` with it, and one on Cloudflare `apps/web-cloudflare`. The line
+about the picture in `.github/workflows/ci.yml` has another address, too.
+
+### Changed
+
+- **The picture below a link to the site is `apps/web/public/shared-link.png`,** with the logo and without words.
+  Until now Next.js drew one with the app's name for whoever asked. Other sites keep a picture for weeks by its
+  address, so a new one best gets a new name (`SITE_PICTURE` in `site.ts`).
+- **The quickdraw-ui app says how large that picture is,** as the standard one always did.
+- **What the quickdraw-ui app takes from the standard one stands in one place:** `src/from-standard`, and
+  `scripts/standard.ts` for its scripts. A test says when something goes past them.
+- **The web app on Cloudflare is smaller,** because nothing in it draws pictures any more.
+- **The tests of the browser's build of `packages/shared` are in that package,** and no longer in the standard app.
+
+## Whoever signs in is back in the quickdraw-ui app at once (2026-12-30)
+
+No migration. An app that has the quickdraw-ui one takes over `apps/web-experimental` and the line about
+`keptAt` in `headers()` of `apps/web/next.config.mjs` together.
+
+### Changed
+
+- **`/auth/callback` is a small file of the quickdraw-ui app's own** (`apps/web-experimental/callback.html`). Every
+  sign-in comes back there, and it goes on to the page where one was before anything else loads. Until now that was
+  a page of the standard app, which loaded Next.js and React for it. Whoever has chosen the standard app still gets
+  that page, and so does a project that was made with `--standard-only`.
+
+### Fixed
+
+- **One can sign in to the quickdraw-ui app with a browser that keeps nothing for a page.** The last step broke
+  there, and now it leads to the home page.
+
+## quickdraw-ui comes from npm, and letters are as large as somebody has set them (2026-12-30)
+
+No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental`, `apps/browser-tests`, `apps/api/tsup.config.ts`, `packages/shared/src/board-wire.ts` and
+`.github/dependabot.yml`, and writes `"@fitzzero/quickdraw-ui": "^0.4.1"` into the `package.json` of `apps/api` and
+`packages/shared` as well. A server with it can stand beside one with the version before during a deploy.
+
+### Added
+
+- **All letters are as large as somebody has set them** in their browser or on their iPhone, from the first picture
+  of a page on. Boxes grow with their words, and a row without room for them goes on in the next line. Until now,
+  such a setting changed nothing. A board's own bars stay as they are.
+- **Whoever can't see a page hears what comes by itself:** what others write in a chat, and notes such as
+  "Reconnecting…". If you have written something that reads those out, take it away, or one hears them twice.
+- **One can have a page translated by the browser,** and sees the translation.
+- **Patches of quickdraw-ui come with Dependabot's monthly pull request,** in all three packages at once.
+
+### Changed
+
+- **quickdraw-ui is at 0.4.1, and comes from npm** as any other package. Until now it was a commit on GitHub, as
+  TypeScript, with a few lines around it for that. Its
+  [changelog](https://github.com/fitzzero/quickdraw-ui/blob/main/CHANGELOG.md) has "What to change in your app" for
+  0.4.0. For example, a test finds the gray places of a page only with `includeHidden`, because nobody hears them.
+- **`bun run --cwd apps/web-experimental ui:update` takes the newest version,** or the one that you name behind it. A
+  commit, a branch or a pull request goes on working, for something that has no version yet.
+- **A board has the light that somebody has chosen for their pages,** by day or at night, and so has all that opens
+  there. Until now it always was as the device says.
+- **Each page loads about 8 KB more** (packed), and a board 9 KB.
+
+### Fixed
+
+- **Whoever types something and then presses a button, both before a page's script has come, keeps both.** The words
+  were gone.
+- **While you develop, an open page doesn't get a file that your editor has only begun to write.** On a busy computer,
+  it could say for a moment that something is missing in the code.
+
+## Open boards never use up the server (2026-12-30)
+
+No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental`, `apps/browser-tests`, `apps/api/src/services/board` with its tests in
+`apps/api/src/__tests__`, `packages/shared/src/board-wire.ts`, `packages/shared/src/contracts/board.ts`, and
+what `packages/shared/src/contracts/index.ts` names of it.
+
+### Added
+
+- **All open boards together have a third of the server's heap.** With 512 MB for the API, that's room for about
+  55 boards like this app's own pages, or 320 small ones. `DEPLOYMENT.md` says how many it is with more, and
+  what to do for that ("How many boards have room"). When all of it is in use, those boards make room that
+  nobody is at. After that, whoever wants to open one more waits. Their page says so, and goes on by itself.
+- **One person alone never gets all of it.** Whoever has more than a quarter waits as soon as only a quarter is
+  left, also with what they draw or put somewhere else. It stays on their page meanwhile and arrives later. Nobody
+  else notices anything. Two accounts together can have all of it. Then nobody opens another board until one of the
+  two closes some.
+- **A single board only gets so large.** Its row has 5 million letters at most. In memory it takes about 50 MB
+  at most, or half of what all have together, if that's less. Whoever wants more reads why it doesn't go, and can
+  still take something away. A small stroke only needs room beside what stands on the board.
+- **The server counts all that an open board keeps in memory:** the drawing, its last 400 strokes with all that takes
+  them back, what was refused, and the threads. A test compares that with what Node 24 really needs for it
+  (`weight.test.ts`).
+- **A page that closes tells the server,** so its board can soon make room for another one. When a page has only
+  lost its line, it has ten minutes to come back, and its board stays open for it.
+
+### Changed
+
+- **While the server has no room,** `enter`, `stroke`, `say` and what an agent draws or says are refused with
+  CONFLICT and `hasNoRoom` in the error's data (`isNoRoom` in `@project/shared`). Nothing was done then, and
+  the same call goes through later. `BoardWire` takes care of that for a page.
+- **A stroke that takes back one which the board doesn't know any more** can only be as large as any other. But the
+  board knows the last 100 strokes that have taken away a lot, and what a page wants to take back, however much the
+  others draw meanwhile.
+- **`createBoards` takes the memory for open boards as well** (`memory`, in bytes), for tests with little of it.
+- **During a deploy, something that waits for room can get lost:** when others draw more than 400 strokes on the same
+  board at the older server meanwhile. The page says so (`DEPLOYMENT.md`, "A deploy while people draw").
+
+## quickdraw-core 5.4.0, and a dozen workarounds less (2026-12-30)
+
+No migration. An app that was made before runs `bunx @fitzzero/quickdraw-codemod@latest upgrade .`, and its own
+workarounds go on working. Whatever it has of the ones below can go, one after another. Only an app that has the
+quickdraw-ui one takes over `apps/web-experimental`, `packages/shared/src/board-wire.ts` and
+`packages/shared/src/contracts` together.
+
+### Changed
+
+- **quickdraw-core does by itself what this template had to work around.** Whoever reads the code sees core's own
+  way now:
+
+  | What it's about                     | It was                                    | It is                               |
+  | ----------------------------------- | ----------------------------------------- | ----------------------------------- |
+  | a text as the answer of an MCP tool | `plainText()`                             | core sends the text                 |
+  | the demo sign-in behind a preview   | `stayingAtTheirHost`                      | core stays at the address           |
+  | a stream that is only for people    | a check of the principal's `kind`         | `kinds: ["user"]`                   |
+  | a method that waits on purpose      | `withoutWaits`, a filter for the log      | `slowMs` on the method              |
+  | "Try again" of one row              | `lib/reload.ts` loaded the page           | `refresh()` of the row              |
+  | a message on its way, or refused    | `outbox.ts`                               | `mutationOf`, and the list says it  |
+  | a new name, until the server has it | `renamed` beside the row                  | `mutationOf`                        |
+  | a hand at a board                   | `qd:ch` on the socket                     | `channelOf`                         |
+  | an event without React              | `events.on`, and a check of what has come | `onEvent`, with the contract's type |
+
+- **In the quickdraw-ui app, a message says "Checking…" when the line drops before the answer,** as in the
+  standard one, and then what has become of it. Until now it said "Not sent" at once, also when the server had it.
+- **A new name of one's own shows at once in the quickdraw-ui app,** and the old one again when somebody else has
+  that name.
+- **Each page of the quickdraw-ui app loads about 4 KB more** (packed). 3 KB of that come with quickdraw-core
+  itself.
+- **The game still speaks the protocol itself.** What core has for it takes a connection of its own, and the one
+  of a React page belongs to the page.
+
+### Fixed
+
+- **"Try again" leaves the rest of the page as it is,** in the standard app at a chat, at one's profile, at one's
+  account, and at somebody's rights in the admin. Until now the whole page loaded, and what one had typed was gone.
+- **The log warns again of an agent's `wait` that hangs.** The filter kept all of its warnings out.
+- **A chat in the quickdraw-ui app hears the news again after three seconds** when the server refuses its messages
+  just as the line comes back, for example in the middle of a restart. That took about five minutes.
+
+## The web app runs on Cloudflare, if you like (2026-12-29)
+
+No migration, and nothing changes for an app that deploys as before. To have the choice, take over:
+
+- `apps/web-cloudflare`, and `cloudflare.config.ts`, `cloudflare-setup.ts` and `run.ts` in `apps/browser-tests`;
+- the jobs `deploy-web-cloudflare` and `look` of `deploy.yml`, the job `cloudflare` of `ci.yml`, and
+  `scripts/deploy-places.sh`;
+- the scripts `build:cloudflare` and `test:cloudflare`, and the `terser` override, in `package.json`;
+- the lines about it in `.gitignore`, `.dockerignore`, `.oxlintrc.json` and `knip.json`.
+
+### Added
+
+- **`DEPLOY_WEB=cloudflare` brings the web app to Cloudflare,** beside `cloud-run`. It has the same pages at the
+  same addresses, and the API stays where it is. The pages come from a place close to whoever opens them, and no
+  server has to start first. `DEPLOYMENT.md` has all of it: "The web app on Cloudflare".
+- **The first deploy takes no address away from anybody.** Each version has an address of its own, where one can
+  look at it. Visitors only get it once the site's DNS record goes through Cloudflare, and the way back is the
+  same switch.
+- **The workflow says in words which right a token lacks,** before it builds anything. Cloudflare itself only
+  says "Authentication error".
+- **CI tries it in the server that Cloudflare uses:** every page and file, and the browser tests about what a server
+  says. The same on your computer: `bun run test:cloudflare`.
+
+### Changed
+
+- **`served.ts` takes "public, max-age=0, must-revalidate" for a file that nobody keeps,** as Cloudflare says it.
+
+## The template is called quickdraw-starter (2026-12-29)
+
+No migration, and an app that was made before doesn't have to change anything: GitHub leads the old address,
+`fitzzero/quickdraw-chat`, to the new one. To compare with the new one, run
+`git remote set-url template https://github.com/fitzzero/quickdraw-starter.git`.
+
+### Changed
+
+- **One name for it,** on GitHub, in the code and in the docs.
+- **Its MCP server is called `quickdraw-starter`, too.** In a clone of the template itself, Claude Code asks once
+  more whether it may use it. Whoever has allowed single tools of it allows them again.
+- **Its traces are filed under `quickdraw-starter-api`,** unless `OTEL_SERVICE_NAME` says something else.
+- **What is kept under the old name still has it:** the databases on a developer's machine (`quickdraw_chat`,
+  `quickdraw_chat_shadow` and `quickdraw_chat_test`), and the template's own deploys.
+- **A new app has neither of the two names.** `init-fork.sh` replaces both. In a clone from the old address, it
+  no longer takes the template's repository for the app's own. And `scripts/left-behind.mjs` finds a name also
+  as a part of a longer one, such as `…-api` or `…_test`.
+
 ## The next quickdraw-ui, and a deploy never harms a board (2026-12-29)
 
 No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over

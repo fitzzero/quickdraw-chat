@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { defineConfig } from "playwright/test";
 import {
   APPS,
@@ -17,6 +18,9 @@ export default defineConfig<ProjectOptions>({
   testDir: "./tests",
   globalSetup: "./global-setup.ts",
   fullyParallel: true,
+  // Playwright counts all cores of a machine, and a container gets only some of them. Each worker has a browser and a
+  // server of its own, so too many of them run out of memory
+  workers: Math.max(1, Math.floor(availableParallelism() / 2)),
   forbidOnly: process.env.CI !== undefined,
   // Only there to end what hangs. A test waits for what the page shows, and that takes a busy
   // computer several times as long as a quick one
@@ -38,8 +42,8 @@ export default defineConfig<ProjectOptions>({
     // stored as QD_WEB_PORT, for the workers
     wait: { stdout: /localhost:(?<qd_web_port>\d+)/ },
   },
-  // First all of the desk, and then all of the phone: both have as many tests, so they're the
-  // halves for two machines in CI (`--shard`)
+  // First all of the desk, and then all of the phone: both have as many tests, so of the
+  // four machines in CI (`--shard`) two take the desk, and two the phone
   projects: SCREENS.flatMap(({ name, ...screen }) => [
     ...APPS.map((app) => ({ name: `${app.name} ${name}`, use: { ...screen, app } })),
     // ── quickdraw-experimental:start ──
@@ -47,7 +51,7 @@ export default defineConfig<ProjectOptions>({
     {
       name: `${QUICKDRAW_UI.name} ${name}, glass`,
       testMatch:
-        /(?:account|admin|chats?|details|files|first|frame|landing|mine|pages|profile|sign-in)(?:-here)?\.spec\.ts$/u,
+        /(?:account|admin|chats?|details|files|first|frame|landing|letters|mine|pages|profile|sign-in)(?:-here)?\.spec\.ts$/u,
       use: { ...screen, app: QUICKDRAW_UI, look: "quickdraw" as const },
     },
     // ── quickdraw-experimental:end ──

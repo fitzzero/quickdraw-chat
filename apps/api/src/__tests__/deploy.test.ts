@@ -99,7 +99,7 @@ describe("scripts/deploy-places.sh", () => {
     const { status, stdout, summary } = places({ EVENT: "push", DEPLOY_API: "", DEPLOY_WEB: "" });
     expect({ status, stdout }).toEqual({ status: 0, stdout: outputs("", "", "") });
     expect(summary).toMatch(/API:.+`DEPLOY_API` switches it on.+`cloud-run`/);
-    expect(summary).toMatch(/Web app:.+`DEPLOY_WEB` switches it on.+`cloud-run`/);
+    expect(summary).toMatch(/Web app:.+`DEPLOY_WEB` switches it on.+`cloud-run`, `cloudflare`/);
   });
 
   it("deploys each part that has a place, and migrates only with the API", () => {
@@ -109,6 +109,15 @@ describe("scripts/deploy-places.sh", () => {
     expect(places({ EVENT: "push", DEPLOY_WEB: "cloud-run" }).stdout).toBe(
       outputs("", "cloud-run", ""),
     );
+  });
+
+  it("brings the web app to Cloudflare, too, and never the API", () => {
+    const cloudflare = { EVENT: "push", ...BOTH, DEPLOY_WEB: "cloudflare" };
+    expect(places(cloudflare).stdout).toBe(outputs("cloud-run", "cloudflare", "true"));
+    expect(places({ ...cloudflare, DEPLOY_API: "cloudflare" })).toMatchObject({
+      status: 1,
+      stdout: "",
+    });
   });
 
   it.each(["DEPLOY_API", "DEPLOY_WEB"])("stops at a name in %s that it doesn't know", (name) => {

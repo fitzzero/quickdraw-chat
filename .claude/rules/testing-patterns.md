@@ -50,7 +50,9 @@ error codes) and the testing helpers (`createTestApp`, `describeAccessMatrix`,
   nests transactions (7.5 and later) a nested `tx.$transaction(...)` runs
   there as on PostgreSQL.
 - **`TEST_DATABASE_URL` set** (CI): real PostgreSQL, a database per worker
-  cloned from a migrated template.
+  cloned from a migrated template. Only there does
+  `silent-database.int.test.ts` run: the database in memory has no line that
+  could go silent (`utils/silent-line.ts`).
 
 `beforeEach` truncates every table (`resetDatabase()` from
 `@project/db/testing`). Seed with `seedTestUsers()` (an admin, a moderator
@@ -103,7 +105,8 @@ Close it in `afterAll`. Then:
   gets a fresh row. A change to who may call a method shows up here first.
 - The access snapshot (`access-snapshot.int.test.ts`, quickdraw's
   `snapshotAccessMatrix`): every method, entity subscribe and collection
-  scope of every service, against one seeded set of rows, as callers at
+  scope of every service, and each stream with `kinds` of its own, against
+  one seeded set of rows, as callers at
   each level on the rows (an owner at Admin, a moderator at Moderate, a
   member at Read, a stranger), two with a service-wide grant on every
   service and no row (Admin, Moderate), an agent acting for the owner and
@@ -187,9 +190,10 @@ builds the web app into `.next-browser` first. Its Chromium comes with
 - **A run that is killed leaves nothing behind,** also with `kill -9`: the build, Playwright
   and the web server each look once a second whether whoever has started them is still there
   (`run.ts`, `ends-with-its-run.ts`).
-- **CI runs one half on each of two machines** (`--shard`), the desk and the phone, because
-  that's the order of the projects in `playwright.config.ts`. The check `browser-tests` stands
-  for both.
-- A page that logs an error fails its test, and there are no retries: a test that
+- **CI runs a quarter on each of four machines** (`--shard`): two take the desk and two the
+  phone, because that's the order of the projects in `playwright.config.ts`. The check
+  `browser-tests` stands for all four.
+- A page that logs an error fails its test, and so does one that its own policy
+  refuses something (`hearRefusals` in `fixtures.ts`). There are no retries: a test that
   fails now and then is a fault to find. `test-results/` has the page as text and
   a trace of each failure; CI uploads it.
