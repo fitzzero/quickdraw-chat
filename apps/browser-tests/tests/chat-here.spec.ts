@@ -93,7 +93,8 @@ test.describe("whoever signs out in one window, and comes back to a chat in anot
         window.dispatchEvent(new Event("focus"));
       });
     const signIn = async (name: string): Promise<void> => {
-      await other.goto(addressOf("/auth/login"));
+      // That window has gone there by itself
+      await expect(other).toHaveURL(addressOf("/auth/login"));
       await other.getByRole("button", { name: "Continue as demo user" }).click();
       await other.getByRole("link", { name }).click();
       await expect(other).toHaveURL(addressOf("/"));
