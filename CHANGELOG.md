@@ -1,5 +1,17 @@
 # Changelog
 
+## Another look comes as a wave (2026-12-30)
+
+No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental` and `apps/browser-tests` together.
+
+### Changed
+
+- **Another look spreads over the page from where somebody has pressed,** in 0.9 seconds. With the keyboard, it comes
+  from the button. The switch for the night and the light of the device change all of the page at the same time, as
+  before. Whoever wants less motion has the new look at once. From the bones and to them, the page changes at once, too.
+- **A browser test that measures a page after another look waits for the end of that** (`hasArrived` in `look-steps.ts`).
+
 ## The quickdraw-ui app goes from page to page with quickdraw-ui's own router (2026-12-30)
 
 No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
