@@ -31,11 +31,14 @@ how the web app uses it.
   token, since the Discord iframe drops third-party cookies.
   <!-- ── quickdraw-game:end ── -->
 - **A page has no schemas.** `@project/shared` has a build of its own for
-  browsers (`packages/shared/tsup.config.ts`): every contract is there, and a
-  stand-in takes zod's place in it. `.parse`, `.safeParse` and whatever else
-  checks a value throw. What comes from outside is checked with a plain guard
+  browsers (`packages/shared/tsup.config.ts`): of every contract, core's
+  `forPages` leaves what the client reads, such as names and a `limit`. Its
+  `fields` are empty there, and a `describe` or an event's `payload` is
+  `undefined`, whatever the types say. `.parse`, `.safeParse` and whatever else
+  asks a schema throw. What comes from outside is checked with a plain guard
   there (`isAccessLevel`). Vitest runs in Node, where the schemas are, so a
   `.parse` that throws in the app passes in a component's test.
+  `browser-build.test.ts` in that package compares the two builds.
   <!-- ── quickdraw-game:start ── -->
   One page is an exception: whoever hosts a party is the server of that game,
   and loads `@project/shared/checked` for it (`useParty`).

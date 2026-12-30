@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { relative, resolve } from "node:path";
-import type { BuildOptions, Metafile, Plugin } from "esbuild";
+import type { BuildOptions, Metafile } from "esbuild";
 import { LOOKS } from "../src/looks/names.ts";
 import { FILES } from "../src/ours.ts";
 import { withPolicy } from "./policy.ts";
@@ -39,15 +39,6 @@ export const defined = (isWatching: boolean, built: string): Readonly<Record<str
   LANDING: JSON.stringify(landing()),
 });
 
-/** zod has its messages in some fifty languages, a quarter of what a page downloads, and no page shows them. */
-export const oneLanguage: Plugin = {
-  name: "one language",
-  setup(bundle) {
-    bundle.onLoad({ filter: /zod\/v4\/locales\/[\w-]+\.js$/ }, ({ path }) =>
-      /\/(?:en|index)\.js$/.test(path) ? undefined : { contents: "export default undefined" },
-    );
-  },
-};
 export const OPTIONS = {
   bundle: true,
   splitting: true,

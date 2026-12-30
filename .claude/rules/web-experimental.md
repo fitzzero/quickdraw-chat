@@ -75,6 +75,10 @@ the time when it was an experiment.
   `pages.js?v=<new>`, and that one has another file of this name. What isn't there is a 404, and nobody
   keeps that. `scripts/served.ts` looks at all of it on the finished image, and `files-here.spec.ts` at
   what a browser makes of it.
+- **A page loads only the functions of quickdraw-core that it uses.** `forPages`, from core's `bundler`, does
+  that in `scripts/build.ts`: it reads the names in each `import { … }`, so an `import * as` would bring all of
+  core along. Of a contract, a page gets what the client reads (`packages/shared/tsup.config.ts`), and none of
+  its schemas and descriptions. While one develops, all of core is there.
 - **No script asks for one with `?v=` behind it.** It would do so without that, and a browser runs a file once for
   each address that leads to it. With esbuild, what several scripts need is in `chunks`, so none ever asks for the
   first one. `files-here.spec.ts` counts how often each of them runs.
