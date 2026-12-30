@@ -29,6 +29,23 @@ site. Otherwise the browser refuses it from now on.
 
 - **The words at the end of a sign-in are as large as somebody has set them,** as on all other pages.
 
+## A second person with the same name can sign in, too (2026-12-30)
+
+No migration, but every app that was made before has this fault, and takes over `users.ts`, `guest.ts` and the new
+`free-name.ts` in `apps/api/src/auth`. An app without the game has no `guest.ts` and needs only the other two.
+
+### Fixed
+
+- **Whoever has the same name as somebody else can sign in.** Names are unique, and a new account took the name that
+  Google, Discord or GitHub says. So the second Alex got an error each time and never came in. Now they are
+  "Alex#4821" for the beginning, as guests were already, and can change that.
+- **Somebody new who signs in twice in the same moment,** such as in two tabs, comes in with both. Until now one of
+  the two failed.
+
+### Changed
+
+- **A guest's name is tried five times** and no longer three, because guests and accounts share one function for it.
+
 ## A page loads far less before it works (2026-12-30)
 
 No migration. An app that was made before runs `bunx @fitzzero/quickdraw-codemod@latest upgrade .`, which takes

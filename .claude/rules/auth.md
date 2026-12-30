@@ -54,7 +54,9 @@ server root (the API, the tests) signs in the same way:
   without a provider verifying it (any address stored before 5.0): that
   sign-in is refused. A known account's later sign-in records an address
   its provider now verifies (the stored one, or in place of its
-  placeholder), and the users service's `onWrite` stores an address an
+  placeholder). A new user whose name is taken gets it with a tag
+  ("Alex#4821", `withFreeName` in `free-name.ts`, which every new user's
+  name goes through), and the users service's `onWrite` stores an address an
   admin types as unverified.
 - **Sessions** (`sessions.ts`): `prismaSessions(prisma)`, the kit's
   `SessionStore` over the `Session` table (untracked writes: sessions are
