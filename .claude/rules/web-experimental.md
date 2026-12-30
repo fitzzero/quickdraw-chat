@@ -87,6 +87,8 @@ the time when it was an experiment.
   it says so in one line of the console, and asks again when the line is back. So `comeAgain` hears nothing of it, and
   such a page isn't loaded again. `files-here.spec.ts` signs in and sends a message on one. Since nobody would see
   that they're missing, `scripts/served.ts` looks for them on the finished image.
+  - The HTML doesn't name them. On a slow phone, the first press would work 0.1 seconds later, wherever a web server
+    doesn't send first what is urgent.
   - A board draws from the first moment on, so its script brings all of that along. The lab never asks for these files,
     because the browser draws everything there.
 
