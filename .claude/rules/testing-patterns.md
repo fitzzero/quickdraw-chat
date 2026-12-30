@@ -190,9 +190,9 @@ builds the web app into `.next-browser` first. Its Chromium comes with
 - **A run that is killed leaves nothing behind,** also with `kill -9`: the build, Playwright
   and the web server each look once a second whether whoever has started them is still there
   (`run.ts`, `ends-with-its-run.ts`).
-- **CI runs one half on each of two machines** (`--shard`), the desk and the phone, because
-  that's the order of the projects in `playwright.config.ts`. The check `browser-tests` stands
-  for both.
+- **CI runs a quarter on each of four machines** (`--shard`): two take the desk and two the
+  phone, because that's the order of the projects in `playwright.config.ts`. The check
+  `browser-tests` stands for all four.
 - A page that logs an error fails its test, and so does one that its own policy
   refuses something (`hearRefusals` in `fixtures.ts`). There are no retries: a test that
   fails now and then is a fault to find. `test-results/` has the page as text and
