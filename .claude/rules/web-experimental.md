@@ -94,8 +94,8 @@ the time when it was an experiment.
   that they're missing, `scripts/served.ts` looks for them on the finished image.
   - The HTML doesn't name them. On a slow phone, the first press would work 0.1 seconds later, wherever a web server
     doesn't send first what is urgent.
-  - A board draws from the first moment on, so its script brings all of that along. The lab never asks for these files,
-    because the browser draws everything there.
+  - A board draws from the first moment on, so its own script has all that it needs for that. The lab never asks for
+    these files, because the browser draws everything there.
 - **The browser runs our scripts, and no others.** Each page has its policy in its own HTML, before anything
   else (`scripts/policy.ts`). It's enforced on every server, and in `bun run dev`, too. A file runs when it
   comes from this site, and a script in the HTML when the policy names it by what is in it.
