@@ -3,6 +3,9 @@
 # running this repo's formatter, so checking them fails every human commit.
 .devcontainer/conveyor/
 .github/workflows/conveyor-prebake.yml
+# These two a Claudespace pod puts there itself. They are in no commit
+.claude/skills/conveyor-lead/
+.claude/skills/conveyor-memory/
 # Hand-written, but a shape illustration of the generated workflow above,
 # kept in that workflow's layout
 docs/examples/conveyor-prebake.yml

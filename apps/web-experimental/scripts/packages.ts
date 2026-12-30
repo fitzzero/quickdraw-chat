@@ -10,8 +10,8 @@ import { OPTIONS, checkReact, oneLanguage, root, setting, ui } from "./parts.ts"
 
 const folder = setting("QUICKDRAW_UI");
 /**
- * `bun install` puts the pinned commit of quickdraw-ui into node_modules. This links the folder in QUICKDRAW_UI
- * there instead, before every build, since any later install puts the commit back.
+ * `bun install` puts the quickdraw-ui that package.json names into node_modules. This links the folder in
+ * QUICKDRAW_UI there instead, before every build, since any later install puts the other one back.
  */
 export function linkFolder(): void {
   if (folder === undefined) return;

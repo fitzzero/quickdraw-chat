@@ -5,6 +5,7 @@ import type { Ink, Skin } from "@fitzzero/quickdraw-ui/skin";
 import { play } from "@fitzzero/quickdraw-ui/web";
 import { find } from "../app";
 import { keptInk } from "../ink";
+import { inOneLight, keptLight } from "../looks/light";
 
 const STYLE = `
   :host { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; background: #0007; }
@@ -52,7 +53,8 @@ export function panelOf<State extends object>(
       for (const element of behind) element.inert = false;
       button.focus();
     };
-    const page = play(root, screenOf(close), { skin: look(keptInk()) });
+    const skin = inOneLight(look(keptInk()), keptLight());
+    const page = play(root, screenOf(close), { skin });
     host.focus();
     // Unless it has closed something on that page already
     const escape = (event: KeyboardEvent): void => {

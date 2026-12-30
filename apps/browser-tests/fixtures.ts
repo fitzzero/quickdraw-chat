@@ -10,20 +10,19 @@ import type { BrowserServer } from "../api/src/__tests__/utils/browser-server.js
 import { API_URL, STANDARD, webUrl, type App, type AppPage } from "./apps.js";
 // ── quickdraw-experimental:start ──
 import { readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
+import { registerHooks, stripTypeScriptTypes } from "node:module";
 import type { LookName } from "../web-experimental/src/looks/names.js";
 
-/** quickdraw-ui comes as TypeScript, which Node reads anywhere but inside `node_modules`. */
-async function readQuickdrawUi(): Promise<void> {
-  const { default: ts } = await import("typescript");
-  const compilerOptions = { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext };
+/**
+ * Only for a commit of quickdraw-ui, which somebody tries before its release (`ui:update`): that's TypeScript, and Node
+ * reads it anywhere but inside `node_modules`. The one from npm is JavaScript.
+ */
+function readCommitOfUi(): void {
   registerHooks({
     load: (url, context, next) => {
-      if (!/\/@fitzzero\/quickdraw-ui\/.+\.ts$/.test(url)) return next(url, context);
-      const { outputText } = ts.transpileModule(readFileSync(new URL(url), "utf8"), {
-        compilerOptions,
-      });
-      return { format: "module", source: outputText, shortCircuit: true };
+      if (!/\/@fitzzero\/quickdraw-ui\/.+\.ts$/u.test(url)) return next(url, context);
+      const source = stripTypeScriptTypes(readFileSync(new URL(url), "utf8"));
+      return { format: "module", source, shortCircuit: true };
     },
   });
 }
@@ -133,7 +132,7 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
         JWT_SECRET: "test-jwt-secret-of-at-least-32-characters",
       });
       // ── quickdraw-experimental:start ──
-      await readQuickdrawUi();
+      readCommitOfUi();
       // ── quickdraw-experimental:end ──
       const { BrowserServer } = await import("../api/src/__tests__/utils/browser-server.js");
       const api = await BrowserServer.open({ webUrl: webUrl(), apiUrl: API_URL });
