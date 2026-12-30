@@ -46,10 +46,10 @@ test("nothing moves when the cards come: their gray places are as high", async (
   const { letGo } = await holdAnswers(page, "adminMeta");
   await page.goto(addressOf("/admin"));
   // A screen reader says nothing about them
-  const all = { includeHidden: true };
+  const unheard = { includeHidden: true };
   const gray = main(page)
-    .getByRole("list", { name: "Gray card", ...all })
-    .getByRole("listitem", all);
+    .getByRole("list", { name: "Gray card", ...unheard })
+    .getByRole("listitem", unheard);
   const count = isMobile ? 3 : 6;
   await expect(gray).toHaveCount(count);
   /** As many as there are gray ones, in two rows on a desk. A list's own element around each has no size. */
