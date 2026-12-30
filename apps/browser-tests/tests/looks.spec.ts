@@ -186,10 +186,13 @@ test.describe("one can read all words, whatever is behind them", () => {
 
 // ── quickdraw-game:start ──
 test.describe("somebody who changes the look while a page is on its way", () => {
-  /** High Scores is there, and looks as after loading it again. */
-  async function isRight(page: Page): Promise<void> {
+  /** High Scores is there in this look, and looks as after loading it again. */
+  async function isRight(page: Page, look: LookName): Promise<void> {
     const title = page.getByRole("heading", { name: "High Scores" });
     await expect(title).toBeVisible();
+    // Until a wave gets there, the title stands still, too, and still has the old look
+    await isDrawing(page);
+    await hasArrived(page, look);
     const picture = await pictureOf(title);
     await page.reload();
     await isDrawing(page);
@@ -205,7 +208,7 @@ test.describe("somebody who changes the look while a page is on its way", () => 
     await code.isAsked();
     await choose(page, "quickdraw");
     code.letGo();
-    await isRight(page);
+    await isRight(page, "quickdraw");
   });
 
   test("and back, has the old one", async ({ open }) => {
@@ -221,7 +224,7 @@ test.describe("somebody who changes the look while a page is on its way", () => 
     code.letGo();
     // So the menu with the looks is open on it, and stays so
     await page.keyboard.press("Escape");
-    await isRight(page);
+    await isRight(page, "bones");
   });
 });
 // ── quickdraw-game:end ──
