@@ -27,6 +27,9 @@ and its account page switches push with the same `lib/push.ts`. A notification o
 address, and an app on a home screen begins at `/`. Both apps are there, so one gets the one
 that is chosen in this browser.
 
+The service worker keeps no files. If yours does, let it take all of `/_ui/chunks/`: what draws
+the quickdraw-ui app's pages comes behind them, so their HTML doesn't name it.
+
 <!-- ── quickdraw-experimental:end ── -->
 
 ## Enabling push

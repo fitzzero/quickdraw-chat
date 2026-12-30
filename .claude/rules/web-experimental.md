@@ -82,6 +82,13 @@ the time when it was an experiment.
   answers, asks for its files past the browser's cache, and then loads again
   (`comeAgain` in `scripts/parts.ts`). And a server that takes a connection and says nothing is asked
   again after eight seconds (`src/app.ts`).
+- **What draws a page comes behind it, and a page works without that.** Until then, the browser shows the page as
+  HTML. quickdraw-ui asks for these files by itself, once the page is there. When they don't come, as after a deploy,
+  it says so in one line of the console, and asks again when the line is back. So `comeAgain` hears nothing of it, and
+  such a page isn't loaded again. `files-here.spec.ts` signs in and sends a message on one. Since nobody would see
+  that they're missing, `scripts/served.ts` looks for them on the finished image.
+  - A board draws from the first moment on, so its script brings all of that along. The lab never asks for these files,
+    because the browser draws everything there.
 
 ## While one develops
 

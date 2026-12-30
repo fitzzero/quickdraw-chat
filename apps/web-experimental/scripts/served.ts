@@ -176,6 +176,10 @@ for (const { path, script, file, status } of SERVED) {
   if (![...scripts.values()].some((text) => text.includes(api))) {
     throw new Error(`${address} was made for another API than ${api}`);
   }
+  // What draws it comes later, and until then the browser does. So nobody would ever see that it's missing
+  if (![...scripts.values()].some((text) => text.includes('"webgl2"'))) {
+    throw new Error(`${address} never gets what draws it`);
+  }
   console.log(`${address}: ${scripts.size} scripts, for the API at ${api}`);
 }
 

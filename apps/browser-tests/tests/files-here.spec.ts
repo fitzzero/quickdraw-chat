@@ -1,9 +1,10 @@
 // Which files the quickdraw-ui app's pages ask the web server for: all of their code at once, and none a
-// second time that can't have changed. What draws them comes later.
+// second time that can't have changed. What draws them comes later, or never.
 
 import type { Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
 import { isDrawing, isTaken, leave, loseWhatDraws, openSilent } from "../pages-steps.js";
+import { main, say } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has these files");
 
@@ -148,4 +149,41 @@ test("each script runs once, whatever stands behind its address", async ({ demo,
       path,
     ).toEqual([]);
   }
+});
+
+test("a page that never gets what draws it goes on, and doesn't load again and again", async ({
+  demo,
+  open,
+}) => {
+  const page = await open(null, "/nowhere");
+  const { letCome } = await loseWhatDraws(page);
+  const [said, loads]: [string[], string[]] = [[], []];
+  page.on("console", (message) => {
+    if (message.text().startsWith("quickdraw-ui:")) said.push(message.text());
+  });
+  page.on("domcontentloaded", () => loads.push(page.url()));
+  const path = `/chats/${demo.chatId}`;
+  await page.goto(addressOf(path));
+  await main(page).getByRole("link", { name: "Sign In" }).click();
+  await page.getByRole("button", { name: "Continue as demo user" }).click();
+  await page.getByRole("link", { name: "Demo User" }).click();
+  await expect(page).toHaveURL(addressOf(path));
+  await expect(page.getByText("Welcome to the demo chat!")).toBeVisible();
+  // The pages before this one have said it as well
+  said.length = 0;
+  loads.length = 0;
+  await say(page, "Nothing draws this");
+  await expect(page.getByText("Nothing draws this")).toBeVisible();
+  await expect(page.getByText("Sending…")).toBeHidden();
+  // quickdraw-ui asks four times more before it says so. A page that loads again would have done that by then
+  await expect.poll(() => said.length).toBe(1);
+  expect(said[0]).toContain("the script that draws hasn't come");
+  await isDrawing(page, false);
+  // And it takes over as soon as it comes, on the page that is there
+  letCome();
+  // oxlint-disable-next-line project/by-role-and-name -- the browser's own word for a line that is back
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await isDrawing(page);
+  await expect(page.getByText("Nothing draws this")).toHaveCount(1);
+  expect({ said: said.length, loads }).toEqual({ said: 1, loads: [] });
 });
