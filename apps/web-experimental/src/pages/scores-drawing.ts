@@ -32,7 +32,7 @@ export default drawing({
               Heads: row({
                 Number: text("#").wide(40),
                 Player: text("Player").rest,
-                Longest: row.wide(48)({ Best: text("Best").at("right") }),
+                Longest: row({ Best: text("Best").at("right") }),
               }),
               Runs: column.states({
                 filled: {
@@ -47,7 +47,7 @@ export default drawing({
                     Name: text("Ada Moss").example.rest,
                     Guest: text("Guest").at("right middle").onlyIn("guest"),
                     You: text("You").at("right middle").onlyIn("you"),
-                    Longest: row.wide(48)({ Length: text("128").example.at("right") }),
+                    Longest: row({ Length: text("128").example.at("right") }),
                   }),
                 },
                 loading: {

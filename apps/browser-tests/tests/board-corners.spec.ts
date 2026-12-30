@@ -6,12 +6,14 @@ import {
   drawPage,
   hasInTheMiddle,
   openEditor,
+  pageTool,
   pressTheDie,
   pressTheMiddle,
   selected,
   standInARow,
 } from "../board-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
+import { pictureOf } from "../pages-steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has boards");
 
@@ -219,6 +221,34 @@ test("the ink that somebody chooses at a board stays on their device, and the li
   expect(await ground()).not.toBe(usual);
   await chooses("bone", "violet");
   expect(await ground()).toBe(usual);
+});
+
+test("a board has the light that somebody has chosen for their pages, and so has what opens at it", async ({
+  open,
+  rows,
+}) => {
+  const board = `/board/${await rows.board("Shop", {})}`;
+  const page = await open("admin", "/account");
+  /** The board's tools, and "Share" over the board. */
+  const seen = async (): Promise<string[]> => {
+    await page.goto(addressOf(board));
+    await expect(pageTool(page)).toBeVisible();
+    const tools = await pictureOf(page.getByRole("toolbar", { name: "Tools" }));
+    await page.getByRole("button", { name: "Share" }).click();
+    const share = page.getByRole("dialog", { name: "Share" });
+    await expect(share.getByText("Demo Admin")).toBeVisible();
+    return [tools, await pictureOf(share)];
+  };
+  const byDay = await seen();
+  await page.emulateMedia({ colorScheme: "dark" });
+  const atNight = await seen();
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto(addressOf("/account"));
+  await page.getByRole("switch", { name: "Dark Mode" }).click();
+  await expect(page.getByRole("switch", { name: "Dark Mode" })).toBeChecked();
+  const chosen = await seen();
+  expect(chosen.map((picture, k) => picture === atNight[k])).toEqual([true, true]);
+  expect(chosen.map((picture, k) => picture === byDay[k])).toEqual([false, false]);
 });
 
 test("on paper there's only the board", async ({ open, rows }) => {

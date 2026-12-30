@@ -24,7 +24,7 @@ import { type Outputs, pageHtml, pagesIn, sheetsOf } from "./written.ts";
 const out = `../web/public${FILES}`;
 if (whichUi().linked) {
   throw new Error(
-    "A build takes the pinned quickdraw-ui, but it's linked here: `bun install` first.",
+    "A build takes the quickdraw-ui that package.json names, but a folder is linked here: `bun install` first.",
   );
 }
 

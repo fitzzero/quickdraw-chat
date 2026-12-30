@@ -42,9 +42,11 @@ export function hereSince(room: Room, path: string, n: number): string | undefin
 }
 
 /**
- * The drawing after stroke `n`, or undefined when nobody has it any more. quickdraw-ui, to go with a later
- * version: it lists all boxes of a page that somebody looks at, and keeps the list as long as the room has the
- * page. So a page that isn't on the board any more is a copy here, and its list goes with whoever looks at it.
+ * The drawing after stroke `n`, or undefined when nobody has it any more.
+ *
+ * quickdraw-ui, to go with a later version: it lists all boxes of a page that somebody looks at, and keeps the
+ * list as long as the room has the page. So a page that isn't on the board any more is a copy here, and its list
+ * goes with whoever looks at it.
  */
 export function drawingAt(room: Room, n: number): Tree | undefined {
   const old = room.treeAt(n);

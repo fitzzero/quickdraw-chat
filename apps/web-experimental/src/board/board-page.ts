@@ -1,14 +1,13 @@
 // The page of one board, at /board/<id>. quickdraw-ui draws the board in the
 // whole window, and puts our title, "Share" and "Agents" into its upper corners.
 // Where there's no board, a few words stand there (board.html).
-import { bones } from "@fitzzero/quickdraw-ui/skin";
 import { type Board, openBoard } from "@fitzzero/quickdraw-ui/web/board";
 import { connect, find, reload, signIn } from "../app";
-import { dye, keepInk, keptInk } from "../ink";
 import { offerAgents } from "./agents";
 import { type OneBoard, type Seen, openOne } from "./board";
 import { cornersOf } from "./corners";
 import { type AtDoor, Door } from "./door";
+import { wearing } from "./look";
 import { offerShare } from "./share";
 import { titleOf } from "./title";
 
@@ -59,23 +58,13 @@ const title = titleOf(async (name) => {
 const share = offerShare(connection, id);
 const agents = offerAgents(connection);
 const corners = cornersOf();
-dye(keptInk());
 come();
 connection.open();
 
 /** Comes to the board: at first, and again when somebody lets this person in. */
 function come(): void {
   const one = openOne(connection, id, tell);
-  const board = openBoard(find("#board", HTMLElement), {
-    wire: one.wire,
-    skin: bones,
-    ink: keptInk(),
-    onInk: (ink) => {
-      keepInk(ink);
-      dye(ink);
-    },
-    corners,
-  });
+  const board = openBoard(find("#board", HTMLElement), { wire: one.wire, ...wearing(), corners });
   there = { one, board };
 }
 
