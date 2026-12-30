@@ -23,10 +23,11 @@ export async function withoutCard(page: Page): Promise<void> {
 
 /** What somebody does with their hand. In the style sheets, a box asks for that, and here all of them say yes. */
 type Hand = ":hover" | ":active";
+type Area = readonly [left: number, top: number, right: number, bottom: number];
 interface Words {
   readonly says: string;
   readonly ink: readonly number[];
-  readonly lines: readonly (readonly [left: number, top: number, right: number, bottom: number])[];
+  readonly lines: readonly Area[];
 }
 
 /** Nothing glides any more, and all of it looks as below this hand. Until `showWords`. */
@@ -185,4 +186,25 @@ export async function paleWords(page: Page, hand?: Hand): Promise<readonly strin
   const pale = await page.evaluate(findPale, [picture, words, ENOUGH] as const);
   // Without any words, there's nothing to say about them
   return words.length === 0 ? ["There are no words on this page"] : [...new Set(pale)];
+}
+
+/** Some of the words on a page, and their colors. The browser has to draw the page for that, too. */
+export async function wordsOn(
+  page: Page,
+  isMeant: (says: string) => boolean,
+): Promise<readonly Words[]> {
+  const words = await page.evaluate(hideWords);
+  await page.evaluate(showWords);
+  return words.filter(({ says }) => isMeant(says));
+}
+/** Which of them one couldn't read well enough if they stood in this area, and why. The engine can draw this page. */
+export async function paleIn(
+  page: Page,
+  words: readonly Words[],
+  area: Area,
+): Promise<readonly string[]> {
+  const picture = (await page.screenshot()).toString("base64");
+  const there = words.map((one) => ({ ...one, lines: [area] }));
+  const pale = await page.evaluate(findPale, [picture, there, ENOUGH] as const);
+  return words.length === 0 ? ["There are no such words"] : pale;
 }

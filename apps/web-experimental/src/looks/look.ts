@@ -406,17 +406,21 @@ export interface Dress extends Worn<BoxLook> {
   readonly behind: WholeLook["behind"];
   readonly paper: Omit<WholeLook["paper"], "names" | "depths" | "things">;
   readonly tree: TreeColors;
+  /** A little light goes with the mouse on the home page, behind all that stands there. */
+  readonly atMouse?: Color;
 }
+/** What code calls the color of that light. */
+export const AT_MOUSE = "light at the mouse";
 /** `dress` is quickdraw-ui's, from `/flesh` or from `/solid`: a flat look doesn't bring along what makes things solid. */
 export function putsOn(
   dress: (drawing: Drawing, look: WholeLook) => Skin,
-  { name, behind, paper, tree, ...worn }: Dress,
+  { name, behind, paper, tree, atMouse = 0, ...worn }: Dress,
 ): Puts {
   const whole = {
     ...{ name, behind, words: LETTERS, over: OVER },
-    // No page shows the names of its boxes. And each box has only the color that the look gives to it
-    // And whatever code draws finds its colors by their names
-    paper: { ...paper, names: paper.hint, depths: [0], things: { ...tree } },
+    // No page shows the names of its boxes. Each box has only the color that the look gives to it. And whatever code draws
+    // finds its colors by their names
+    paper: { ...paper, names: paper.hint, depths: [0], things: { ...tree, [AT_MOUSE]: atMouse } },
   };
   return (page) => dress(page.drawing, { ...whole, ...boxesIn(page, worn) });
 }

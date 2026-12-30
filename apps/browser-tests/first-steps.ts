@@ -127,7 +127,7 @@ export async function holdScripts(page: Page): Promise<{ readonly letGo: () => P
   const { held, letGo } = gate();
   await page.route(/\/_ui\/.+\.js/u, async (route) => {
     await held;
-    await route.continue();
+    await route.fallback();
   });
   return {
     letGo: async () => {
@@ -150,42 +150,54 @@ export async function comesFromAnother(
     await route.fulfill({ response, body: as(html) });
   });
 }
-/** Lays a patch over each word, each field's hint and each edge between two pixels, or takes them away again. */
-const coverWords = (page: Page, isCovered: boolean): Promise<void> =>
+/** What lives on a page, such as the tree at home, is another one with each picture. A picture that code draws has no image. */
+const LIVES = '[data-picture="there"]:not(:has(img))';
+type Covers = "what lives" | "words, too";
+/**
+ * Lays a patch over whatever lives, and also over each word, each field's hint and each edge between two pixels. Or it takes
+ * all of them away again.
+ */
+const cover = (page: Page, covers?: Covers): Promise<void> =>
   // oxlint-disable-next-line project/by-role-and-name -- for a picture of all the rest
-  page.evaluate((covers) => {
-    document.querySelector("#patches")?.remove();
-    const root = document.querySelector("#page");
-    if (!covers || root === null) return;
-    const all = [...root.querySelectorAll("input")].map((field) => {
-      const { x, y, width, height } = field.getBoundingClientRect();
-      return new DOMRect(x + 4, y + 4, width - 8, height - 8);
-    });
-    const words = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    while (words.nextNode()) {
-      const range = document.createRange();
-      range.selectNodeContents(words.currentNode);
-      all.push(...range.getClientRects());
-    }
-    // How wide a button is depends on its words, so where one begins between two pixels, its edge can
-    // be on either of them, too
-    for (const button of root.querySelectorAll("a, button")) {
-      const { left, right, top, height } = button.getBoundingClientRect();
-      const between = [left, right].filter((x) => !Number.isInteger(x));
-      all.push(...between.map((x) => new DOMRect(x, top, 0, height)));
-    }
-    const patches = document.createElement("div");
-    patches.id = "patches";
-    for (const { left, top, right, bottom } of all) {
-      const patch = document.createElement("div");
-      // One pixel more on each side, because letters stand between two
-      const [x, y] = [Math.floor(left) - 1, Math.floor(top) - 1];
-      const size = `width:${Math.ceil(right) + 1 - x}px;height:${Math.ceil(bottom) + 1 - y}px`;
-      patch.style.cssText = `position:fixed;z-index:9;left:${x}px;top:${y}px;${size};background:gray`;
-      patches.append(patch);
-    }
-    document.body.append(patches);
-  }, isCovered);
+  page.evaluate(
+    ([what, lives]) => {
+      document.querySelector("#patches")?.remove();
+      const root = document.querySelector("#page");
+      if (what === undefined || root === null) return;
+      const all = [...root.querySelectorAll(lives)].map((one) => one.getBoundingClientRect());
+      if (what === "words, too") {
+        for (const field of root.querySelectorAll("input")) {
+          const { x, y, width, height } = field.getBoundingClientRect();
+          all.push(new DOMRect(x + 4, y + 4, width - 8, height - 8));
+        }
+        const words = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        while (words.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(words.currentNode);
+          all.push(...range.getClientRects());
+        }
+        // How wide a button is depends on its words, so where one begins between two pixels, its edge can
+        // be on either of them, too
+        for (const button of root.querySelectorAll("a, button")) {
+          const { left, right, top, height } = button.getBoundingClientRect();
+          const between = [left, right].filter((x) => !Number.isInteger(x));
+          all.push(...between.map((x) => new DOMRect(x, top, 0, height)));
+        }
+      }
+      const patches = document.createElement("div");
+      patches.id = "patches";
+      for (const { left, top, right, bottom } of all) {
+        const patch = document.createElement("div");
+        // One pixel more on each side, because letters stand between two
+        const [x, y] = [Math.floor(left) - 1, Math.floor(top) - 1];
+        const size = `width:${Math.ceil(right) + 1 - x}px;height:${Math.ceil(bottom) + 1 - y}px`;
+        patch.style.cssText = `position:fixed;z-index:9;left:${x}px;top:${y}px;${size};background:gray`;
+        patches.append(patch);
+      }
+      document.body.append(patches);
+    },
+    [covers, LIVES] as const,
+  );
 
 /** Waits until one sees the page's title, or the field that it's known by. Until then, some of it can be missing. */
 export async function titleShows(page: Page, name: string): Promise<void> {
@@ -208,23 +220,23 @@ export async function lookAt(
     ...{ name: await page.title(), bars: await barsOf(page), places: await places(page) },
   });
   const pictures = [
-    [`${called} before.png`, false, 600],
-    [`${called} without words.png`, true, 40],
+    [`${called} before.png`, "what lives", 600],
+    [`${called} without words.png`, "words, too", 40],
   ] as const;
   await titleShows(page, name);
   const before = await all();
-  for (const [picture, isCovered] of pictures) {
-    await coverWords(page, isCovered);
+  for (const [picture, covers] of pictures) {
+    await cover(page, covers);
     await page.screenshot({ path: test.info().snapshotPath(picture) });
   }
-  await coverWords(page, false);
+  await cover(page);
   return async () => {
     await titleShows(page, name);
     expect(await all()).toEqual(before);
-    for (const [picture, isCovered, maxDiffPixels] of pictures) {
-      await coverWords(page, isCovered);
+    for (const [picture, covers, maxDiffPixels] of pictures) {
+      await cover(page, covers);
       await expect.soft(page).toHaveScreenshot(picture, { maxDiffPixels });
     }
-    await coverWords(page, false);
+    await cover(page);
   };
 }

@@ -28,6 +28,7 @@ export const quickdraw = putsOn(
       ...{ "glow of the wires": 0x7dcfff3d, "glow of the leaves": 0x5a35d84d },
       "its shadow": 0,
     },
+    atMouse: 0x4f5fff1c,
     rim: { from: 0x7dcfffa0, via: 0x7aa2f74d, to: 0x9d6bffa0, goes: "down right" },
     faint: { from: 0x7dcfff52, via: 0x7aa2f726, to: 0x9d6bff52, goes: "down right" },
     lit: { from: 0xa5e3ffff, via: 0x9db2ffff, to: 0xa67cffff, goes: "down right" },

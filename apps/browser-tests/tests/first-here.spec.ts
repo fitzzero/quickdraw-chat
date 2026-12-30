@@ -2,7 +2,7 @@
 // into their HTML, and the script takes it over.
 
 import type { Locator, Page } from "playwright/test";
-import { EACH_LOOK, LOOKS, type LookName } from "../../web-experimental/src/looks/names.js";
+import { EACH_LOOK, LOOKS } from "../../web-experimental/src/looks/names.js";
 import {
   ELSEWHERE,
   WAYS,
@@ -18,6 +18,7 @@ import {
 } from "../first-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 import { setLetters, sizes } from "../letters.js";
+import { GLASS } from "../look-steps.js";
 import {
   isDrawing,
   isTaken,
@@ -46,9 +47,6 @@ const PAGES = [
   ["/scores", "High Scores"],
   // ── quickdraw-game:end ──
 ] as const;
-
-/** This app has two projects for each screen, and each of them takes some of the looks. */
-const GLASS: ReadonlySet<LookName | "usual"> = new Set(["quickdraw", "day"] as const);
 
 /** The first picture of a page, the one after its script has come, and what the script writes by itself. */
 async function staysTheSame(page: Page, [path, name]: (typeof PAGES)[number], called: string) {

@@ -6,6 +6,8 @@ import { addressOf, expect } from "./fixtures.js";
 import { again } from "./steps.js";
 
 export const nameOf = (look: LookName): string => LOOKS[look].name;
+/** This app has two projects for each screen, and each of them takes some of the looks (playwright.config.ts). */
+export const GLASS: ReadonlySet<LookName | "usual"> = new Set(["quickdraw", "day"] as const);
 /**
  * One of the looks to choose. On the home page they stand at the lower edge, and elsewhere in the menu: on a desk
  * behind the button with the name of the one that is on.

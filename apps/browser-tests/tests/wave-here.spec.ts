@@ -5,7 +5,7 @@ import type { LookName } from "../../web-experimental/src/looks/names.js";
 import { gate, holdScripts, keeps } from "../first-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 import { choiceOf, choose, filesOfLooks, hasArrived, isComing } from "../look-steps.js";
-import { isDrawing, pictureOf } from "../pages-steps.js";
+import { isDrawing, pictureOf, stopTime } from "../pages-steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has looks");
 
@@ -36,13 +36,6 @@ async function holdLook(
     },
   );
   return { letCome: letGo };
-}
-/** From here on, the page's time only goes on when the test says so. */
-async function stopTime(page: Page): Promise<void> {
-  // oxlint-disable-next-line project/by-role-and-name -- the page's own clock
-  const now = await page.evaluate(() => Date.now());
-  // A busy computer takes a while until it gets there, and there's no way back
-  await page.clock.pauseAt(now + 10_000);
 }
 /** Only the first and the last picture on the way are drawn: a computer without a graphics card takes long for each. */
 async function goOn(page: Page, by: number): Promise<void> {

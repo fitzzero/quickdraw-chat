@@ -4,7 +4,7 @@ import { type Around, type Open, looks } from "./frame-screen";
 import { barOnDesk, barOnPhone } from "./home-bar";
 import Drawing from "./home-drawing";
 import { look, lookIn } from "./home-look";
-import { signOn } from "./home-sign";
+import { light, lightUp, signOn } from "./home-sketches";
 import {
   BUILT_WITH,
   CODE,
@@ -27,6 +27,8 @@ import { across, isPhone } from "./windows";
 interface State extends Open {
   /** The one whose code somebody reads, by its id. */
   readonly reads?: string | undefined;
+  /** Somebody has moved a mouse here. */
+  readonly hasMouse?: boolean;
 }
 
 const Part = (name: string): Fill<typeof Drawing, "Part"> => name;
@@ -151,16 +153,25 @@ const home: OurPage<"/", State> = {
     read = (reads) => {
       set(() => ({ reads }));
     };
-    return watchHeight((high) => {
-      app.set(() => ({ high }));
-    });
+    const stops = [
+      lightUp(() => {
+        set(() => ({ hasMouse: true }));
+      }),
+      watchHeight((high) => {
+        app.set(() => ({ high }));
+      }),
+    ];
+    return () => {
+      for (const stop of stops) stop();
+    };
   },
   show: (now, set) => {
     const own = page(now, open);
     const over = { Looks: { "Each look": looks(now, frame) }, "One feature": dialog(now, set) };
+    const lies = now.hasMouse === true ? { behind: light } : {};
     return isPhone(now)
-      ? fill(Drawing, "Home phone", { ...barOnPhone(now, frame, set), Main: own, ...over })
-      : fill(Drawing, "Home", { ...barOnDesk(now, frame, set), ...own, ...over });
+      ? fill(Drawing, "Home phone", { ...barOnPhone(now, frame, set), Main: own, ...over }, lies)
+      : fill(Drawing, "Home", { ...barOnDesk(now, frame, set), ...own, ...over }, lies);
   },
 };
 export default home;

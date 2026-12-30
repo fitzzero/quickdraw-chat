@@ -2,9 +2,11 @@
 
 import type { Locator, Page } from "playwright/test";
 import { standInARow } from "../board-steps.js";
-import { holdScripts } from "../first-steps.js";
-import { expect, test } from "../fixtures.js";
-import { isThrough, openSilent } from "../pages-steps.js";
+import { paleIn, wordsOn } from "../contrast.js";
+import { holdScripts, keeps } from "../first-steps.js";
+import { addressOf, expect, test } from "../fixtures.js";
+import { GLASS } from "../look-steps.js";
+import { goOnBy, isThrough, openSilent, stopTime } from "../pages-steps.js";
 import { main, openMine, staysPut, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has this one");
@@ -136,4 +138,50 @@ test.describe("its first picture on a desk", () => {
     await isThrough(page);
     await expect(link(page, "Chats")).toBeHidden();
   });
+});
+
+test.describe("the light that goes with the mouse", () => {
+  test.skip(({ isMobile }) => isMobile, "a phone has none");
+
+  /** Right below the bar, where the page is brightest, and nothing else stands. */
+  const [X, Y] = [200, 110];
+  const AREA = [X - 12, Y - 12, X + 12, Y + 12] as const;
+  const shotOf = async (page: Page): Promise<string> => {
+    const [x, y, right, bottom] = AREA;
+    const clip = { x, y, width: right - x, height: bottom - y };
+    return (await page.screenshot({ clip })).toString("base64");
+  };
+  /** What stands on the page itself, and on no button and no card. */
+  const isOnPage = (says: string): boolean =>
+    /^(?:quickdraw|The realtime|Typed realtime services, access|What you get|Everything wired)/u.test(
+      says,
+    );
+
+  for (const look of ["quickdraw", "day", "office", "book", "bones"] as const) {
+    const has = GLASS.has(look);
+    test(`${has ? "is there, and one can read all words in it," : "isn't there"} in ${look}`, async ({
+      look: own,
+      open,
+    }) => {
+      test.skip(GLASS.has(own) !== has, "the other project has it");
+      const page = await open(null, "/nowhere");
+      await page.clock.install();
+      await keeps(page, { look });
+      const { letGo } = await holdScripts(page);
+      await page.goto(addressOf("/"), { waitUntil: "commit" });
+      await isThrough(page);
+      const words = await wordsOn(page, isOnPage);
+      await letGo();
+      await stopTime(page);
+      const before = await shotOf(page);
+      await page.mouse.move(X, Y);
+      await goOnBy(page, 3);
+      expect((await shotOf(page)) === before, "nothing is different there").toBe(!has);
+      expect(await paleIn(page, words, AREA)).toEqual([]);
+      // It goes along
+      await page.mouse.move(X, Y + 300);
+      await goOnBy(page, 3);
+      expect((await shotOf(page)) === before, "it's as before").toBe(true);
+    });
+  }
 });

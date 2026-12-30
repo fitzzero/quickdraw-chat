@@ -1,7 +1,7 @@
 // The tree on the home page: half leaves, half wires. It leans a little to the mouse, it breathes, and light runs through
 // it. What it looks like stands in each look (`TreeColors`), and what only it needs is in this folder.
 //
-// An app with a sign of its own takes it out with one line (../pages/home-sign.ts), and then the folder can go.
+// An app with a sign of its own takes it out with one line (../pages/home-sketches.ts), and then the folder can go.
 import { type Pencil, type SketchRoom, sketch } from "@fitzzero/quickdraw-ui/sketch";
 import type { TreeColors } from "../looks/look";
 import { engine } from "../pages/engine";
@@ -87,26 +87,24 @@ function moveOn(time: number, colors: TreeColors | undefined): number {
   [known.at, known.colors] = [time, colors];
   if (known.still > time) return known.still - time;
   live(by);
-  return isTired(by) ? Infinity : 0;
+  engine.isTired = isTired(by);
+  return engine.isTired ? Infinity : 0;
 }
 /** How much one sees of the real one by now, from 0 to 1. */
 function comes(time: number): number {
   known.since ??= time;
   return Math.min(1, (time - known.since) / COMES);
 }
-/** Asks for one more picture. When nobody sees the tree by then, there's none, and it rests until they do. */
-let isWaiting = false;
+/**
+ * Asks for one more picture. The engine is still in the middle of this one, and draws the next one with the next frame of the
+ * screen. When nobody sees the tree by then, it isn't in there, and rests until they do.
+ */
 function goOn(after: number): void {
-  if (isWaiting || after === Infinity) return;
-  isWaiting = true;
   const next = (): void => {
-    requestAnimationFrame(() => {
-      isWaiting = false;
-      engine.redraw();
-    });
+    engine.redraw();
   };
-  if (after > 0) setTimeout(next, after);
-  else next();
+  if (after === 0) queueMicrotask(next);
+  else if (after < Infinity) setTimeout(next, after);
 }
 
 function draw(pen: Pencil, room: SketchRoom): void {

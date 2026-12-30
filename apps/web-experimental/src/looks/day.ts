@@ -27,6 +27,7 @@ export const day = putsOn(
       ...{ "glow of the wires": 0, "glow of the leaves": 0 },
       "its shadow": 0x3f4a8c3d,
     },
+    atMouse: 0xffffff1c,
     rim: { from: 0x58b7f2c0, via: 0x7f93f080, to: 0x8a5cffc0, goes: "down right" },
     faint: { from: 0x58b7f280, via: 0x8a9af04d, to: 0x8a5cff80, goes: "down right" },
     lit: { from: 0x2f9fe6ff, via: 0x5c74f2ff, to: 0x7a45ffff, goes: "down right" },
