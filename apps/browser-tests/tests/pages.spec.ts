@@ -356,7 +356,7 @@ test.describe("what the browser has kept", () => {
 
   for (const [what, content] of [
     ["is nothing at all", NOTHING],
-    ["are no words of ours", 'sessionStorage.setItem("quickdraw-places", "no place");'],
+    ["are no words of ours", 'history.replaceState({ "quickdraw-page": "no place" }, "");'],
   ] as const) {
     test(`${what}, and the pages are there`, async ({ open }) => {
       const page = await open("user", "/nowhere");

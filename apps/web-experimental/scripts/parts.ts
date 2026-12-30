@@ -7,7 +7,7 @@ import type { BuildOptions, Metafile } from "esbuild";
 import { LOOKS } from "../src/looks/names.ts";
 import { FILES } from "../src/ours.ts";
 import { withPolicy } from "./policy.ts";
-import { STANDARD, landing } from "./standard.ts";
+import { landing } from "./standard.ts";
 
 /** A setting from the environment. An empty one (a Docker build argument left out) counts as none. */
 export function setting(name: string): string | undefined {
@@ -34,7 +34,6 @@ export const defined = (isWatching: boolean, built: string): Readonly<Record<str
   PUSH_KEY: JSON.stringify(setting("NEXT_PUBLIC_VAPID_PUBLIC_KEY") ?? ""),
   WATCHING: String(isWatching),
   BUILT: JSON.stringify(built),
-  ADDRESSES: JSON.stringify(STANDARD),
   // What the home page says. Only that one needs it, and what pages import ends up in a file that all of them load
   LANDING: JSON.stringify(landing()),
 });

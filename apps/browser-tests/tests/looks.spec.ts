@@ -231,11 +231,13 @@ test.describe("somebody who changes the look while a page is on its way", () => 
     await choose(page, "quickdraw");
     await code.isAsked();
     code.letPass();
-    const comes = page.waitForResponse(/\/_ui\/chunks\//u);
     await menu(page, "High Scores");
-    await comes;
+    // The page doesn't wait for the file of a look
+    await expect(page.getByRole("heading", { name: "High Scores" })).toBeVisible();
     await choose(page, "bones");
     code.letGo();
+    // So the menu with the looks is open on it, and stays so
+    await page.keyboard.press("Escape");
     await isRight(page);
   });
 });

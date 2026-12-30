@@ -1,20 +1,19 @@
 // The page with one's account: who I am here, notifications, day and night, and signing out everywhere.
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
-import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
 import { API, leaveEverywhere, reload } from "../app";
 import { whyOf } from "../standard";
 import Drawing from "./account-drawing";
 import { look } from "./account-look";
-import type { Code, Stand } from "./addresses";
-import type { Around } from "./frame";
-import { onDesk, onPhone, onlySide, sorry } from "./frame-screen";
+import { type Around, type Open, onDesk, onPhone, onlySide, sorry } from "./frame-screen";
 import { Notifications, type Push } from "./notifications";
+import { signedOut } from "./nowhere-screen";
+import { type OurPage, type Setter, connection, frame } from "./pages";
+import { isPhone } from "./windows";
 
 /** The server's public key for notifications. scripts/parts.ts writes it in here, and nothing when there's none. */
 declare const PUSH_KEY: string;
 
-interface State {
-  readonly around: Around;
+interface State extends Open {
   /** Nothing as long as no browser has been asked. */
   readonly push: Push | undefined;
   /** A test notification is on its way. */
@@ -53,9 +52,10 @@ interface Does {
   readonly toNight: (isNight: boolean) => void;
 }
 /** The switches, once a browser has been asked. Without `onToggle`, nobody can use one. */
-function switches({ around, push, isTesting }: State, { turn, test, toNight }: Does) {
+function switches(now: Around & State, { turn, test, toNight }: Does) {
+  const { push, isTesting } = now;
   // The build doesn't know which look somebody has chosen
-  const isOnly = push && onlySide(around);
+  const isOnly = push && onlySide(now);
   const canTurn = push?.support === "supported" && !push.isBlocked;
   return {
     Notifications: {
@@ -65,18 +65,17 @@ function switches({ around, push, isTesting }: State, { turn, test, toNight }: D
     "What it does": push && lineFor(push),
     "Send test": isTesting ? null : test,
     "Dark Mode": {
-      on: push !== undefined && around.isNight,
+      on: push !== undefined && now.isNight,
       ...(isOnly === undefined && { onToggle: toNight }),
     },
-    "When it's dark": isOnly ?? lineAt(around),
+    "When it's dark": isOnly ?? lineAt(now),
     "Gray switch": each([1, 2], GraySwitch),
   } as const;
 }
 
 /** Who I am, on a desk as on a phone. */
-function mine(now: State, does: Does, ask: () => void) {
-  const { around, push } = now;
-  const { who } = around;
+function mine(now: Around & State, does: Does, ask: () => void) {
+  const { who, push } = now;
   const me = typeof who === "string" ? undefined : who;
   const isOn = push?.isOn === true ? (["known", "with notifications"] as const) : "known";
   return {
@@ -88,7 +87,7 @@ function mine(now: State, does: Does, ask: () => void) {
     Switches: me === undefined || push === undefined ? "loading" : isOn,
     ...switches(now, does),
     "Sign Out All Devices": ask,
-    ...sorry(around, me?.error, reload),
+    ...sorry(now, me?.error, reload),
   } as const;
 }
 
@@ -107,74 +106,62 @@ function questionOf({ question, isGoing }: State, set: Setter<State>, go: () => 
   };
 }
 
-function accountScreen({ connection, frame }: Stand): Screen<State> {
-  async function leave(set: Setter<State>): Promise<void> {
-    set(() => ({ isGoing: true }));
-    try {
-      await leaveEverywhere();
-    } catch (error) {
-      set(() => CLOSED);
-      frame.say(`Not signed out: ${whyOf(error)}`);
-    }
+async function leave(set: Setter<State>): Promise<void> {
+  set(() => ({ isGoing: true }));
+  try {
+    await leaveEverywhere();
+  } catch (error) {
+    set(() => CLOSED);
+    frame.say(`Not signed out: ${whyOf(error)}`);
   }
-  let set: Setter<State> = () => undefined;
-  const push = new Notifications({ connection, api: API, key: PUSH_KEY }, () => {
-    set(() => ({ push: push.now }));
-  });
-  const does: Does = {
-    turn: () => {
-      void push.turn().then((why) => {
-        if (why !== undefined) frame.say(why);
-      });
-    },
-    test: () => {
-      set(() => ({ isTesting: true }));
-      void push.test().then((what) => {
-        set(() => ({ isTesting: false }));
-        frame.say(what);
-      });
-    },
-    toNight: (isNight) => {
-      frame.set({ isNight });
-    },
-  };
-  return {
-    start: () => ({
-      ...{ around: frame.now, push: undefined, isTesting: false, ...CLOSED },
-    }),
-    follow: (setNow) => {
-      set = setNow;
-      const stop = frame.follow((around) => {
-        set(() => ({ around }));
-      });
-      set(() => ({ push: push.now }));
-      push.start();
-      return () => {
-        stop();
-        set = () => undefined;
-      };
-    },
-    show: (now) => {
-      const { around } = now;
-      const own = mine(now, does, () => {
-        set(() => ({ question: "sign out" }));
-      });
-      const Question = questionOf(now, set, () => {
-        void leave(set);
-      });
-      return around.isPhone
-        ? fill(Drawing, "My account phone", { ...onPhone(around, frame), Main: own, Question })
-        : fill(Drawing, "My account", { ...onDesk(around, frame), ...own, Question });
-    },
-  };
 }
+/** Whoever looks at the page hears of every change. */
+let tell = (): void => undefined;
+const push = new Notifications({ connection, api: API, key: PUSH_KEY }, () => {
+  tell();
+});
+const doesIn = (set: Setter<State>): Does => ({
+  turn: () => {
+    void push.turn().then((why) => {
+      if (why !== undefined) frame.say(why);
+    });
+  },
+  test: () => {
+    set(() => ({ isTesting: true }));
+    void push.test().then((what) => {
+      set(() => ({ isTesting: false }));
+      frame.say(what);
+    });
+  },
+  toNight: (isNight) => {
+    frame.set({ isNight });
+  },
+});
 
-export const account: Code = {
-  look,
-  open: (stand) => {
-    const screen = accountScreen(stand);
-    return (show) => {
-      show(screen);
+const account: OurPage<"/account", State> = {
+  tab: "Account Settings",
+  skin: ({ puts }) => puts(look),
+  start: () => ({ push: undefined, isTesting: false, ...CLOSED }),
+  follow: (set) => {
+    tell = () => {
+      set(() => ({ push: push.now }));
     };
+    tell();
+    push.start();
+    return undefined;
+  },
+  show: (now, set) => {
+    if (now.who === "nobody") return signedOut(now);
+    const own = mine(now, doesIn(set), () => {
+      set(() => ({ question: "sign out" }));
+    });
+    const Question = questionOf(now, set, () => {
+      void leave(set);
+    });
+    return isPhone(now)
+      ? fill(Drawing, "My account phone", { ...onPhone(now, frame, set), Main: own, Question })
+      : fill(Drawing, "My account", { ...onDesk(now, frame, set), ...own, Question });
   },
 };
+export default account;
+export { look };

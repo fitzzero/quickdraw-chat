@@ -67,7 +67,7 @@ test("a session that ends elsewhere takes the chat along, and its name", async (
   await account.getByRole("button", { name: "Sign Out All Devices" }).click();
   await account.getByRole("dialog").getByRole("button", { name: "Sign Out All Devices" }).click();
   await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
-  await expect(page).toHaveTitle("Chat");
+  await expect(page).toHaveTitle("Sign In Required");
   await expect(page.getByText("Welcome 👋")).toBeHidden();
 });
 

@@ -78,8 +78,9 @@ function checkLooks(inputs: readonly string[]): void {
 
 /**
  * What the build can't know about the page that is there: which look is on, how many chats will stand in the
- * menu, if any (src/pages/awaited.ts), and how far somebody had scrolled who comes back now (src/places.ts).
- * This stands right behind the page for a phone, which one sees before the rest of the HTML has come.
+ * menu, if any (src/pages/awaited.ts), and how far somebody had scrolled who comes back now, which quickdraw-ui
+ * keeps in the browser's history. This stands right behind the page for a phone, which one sees before the rest of
+ * the HTML has come.
  */
 const HERE_NOW = `<script>
       function hereNow() {
@@ -97,8 +98,7 @@ const HERE_NOW = `<script>
         }
         let by = 0;
         try {
-          const places = new Map(JSON.parse(sessionStorage.getItem("quickdraw-places")));
-          const { views = [] } = places.get(history.state?.entry) ?? {};
+          const { views } = history.state["quickdraw-page"].at;
           by = views.find(({ box }) => box[0].endsWith("Main"))?.by ?? 0;
         } catch {}
         const view = document.querySelector("#page main > .v");
@@ -113,9 +113,10 @@ const HERE_NOW = `<script>
       document.currentScript.remove();
     </script>`;
 /**
- * Takes what is right for this window, if that's wider than a phone. And a button that somebody presses
- * before the page's own script has taken it over gets a mark, so that it happens then (stage.ts). So does a
- * field in which somebody presses Enter, if that does something there, and no new line begins.
+ * Takes what is right for this window, if that's wider than a phone. And it keeps the button that somebody has pressed
+ * last before the page's own script comes, so that it happens then (written-here.ts), and the field in which they have
+ * pressed Enter, if that does something there. No new line begins. A mark in the page wouldn't last: quickdraw-ui takes
+ * away each attribute that isn't its own.
  */
 const LAST = `<script>
       {
@@ -134,10 +135,7 @@ const LAST = `<script>
         document.querySelector("#windows").remove();
         if (right.length > 0) hereNow();
         page.addEventListener("click", ({ target }) => {
-          const button = target.closest("[data-in] button");
-          if (!button) return;
-          document.querySelector("[data-early]")?.removeAttribute("data-early");
-          button.setAttribute("data-early", "");
+          page.pressed = target.closest("[data-in] button") ?? page.pressed;
         });
         page.addEventListener("keydown", (event) => {
           const { key, keyCode, target, isComposing, shiftKey, altKey, ctrlKey, metaKey } = event;
@@ -146,13 +144,13 @@ const LAST = `<script>
           if (key !== "Enter" || isForWord || shiftKey || altKey || ctrlKey || metaKey) return;
           if (!target.matches("[data-in] [enterkeyhint]")) return;
           event.preventDefault();
-          target.toggleAttribute("data-entered", target.value.trim() !== "");
+          page.entered = target.value.trim() === "" ? undefined : target;
         });
       }
     </script>`;
 
 export function pageHtml(page: Written, { html, css, outputs, version, built }: Made): string {
-  const sources = [ROOT, ...page.screens.map((name) => `src/pages/${name}-screen.ts`)];
+  const sources = [ROOT, `src/pages/${page.file}-screen.ts`];
   // The HTML asks for that one itself
   const isRoot = (address: string): boolean => outputs[address]?.entryPoint === ROOT;
   const scripts = scriptsFor(sources, outputs).filter((address) => !isRoot(address));

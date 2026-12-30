@@ -4,7 +4,6 @@ import type { QuickdrawConnection } from "@fitzzero/quickdraw-core/client/core";
 import { type Fill, each } from "@fitzzero/quickdraw-ui/draw";
 import type { Setter } from "@fitzzero/quickdraw-ui/engine";
 import { whyOf } from "../standard";
-import type { Stand } from "./addresses";
 import type Drawing from "./chat-drawing";
 import { LONGEST } from "./chats";
 import { type Company, LiveMembers, type Member, deleteChat, invite, takeOut } from "./members";
@@ -149,7 +148,8 @@ function questionOf({ question, isGoing }: Beside, set: Set, its: Question | und
 interface At {
   readonly id: string;
   readonly connection: QuickdrawConnection;
-  readonly go: Stand["go"];
+  /** The chat is gone, so this leads to all the others. */
+  readonly leave: () => void;
 }
 /** Gives the chat another name, and fails when the server refuses. */
 type Rename = (title: string) => Promise<void>;
@@ -290,7 +290,7 @@ export class BesideChat {
 
   /** What the open question says, as long as one may do that. */
   private questionFor(company: Company, question = this.now.question): Question | undefined {
-    const { id, connection, go } = this.at;
+    const { id, connection, leave } = this.at;
     if (question === DELETE) {
       if (!company.canDelete) return undefined;
       return {
@@ -299,7 +299,7 @@ export class BesideChat {
         go: async () => {
           await deleteChat(connection, id);
           // Whoever has gone on by then stays where they are
-          if (this.tell) go("/chats");
+          if (this.tell) leave();
         },
       };
     }

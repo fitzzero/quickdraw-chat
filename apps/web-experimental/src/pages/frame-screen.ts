@@ -6,10 +6,24 @@ import { API, HOME, SIGN_IN_AT, reload, toStandard } from "../app";
 import { EACH_LOOK, LOOKS, type LookName } from "../looks/names";
 import { APP, CODE, LOGO, whyOf } from "../standard";
 import type { Service } from "./admin";
-import { type Around, type Chat, type Frame, LATEST } from "./frame";
+import { type Chat, type Frame, LATEST } from "./frame";
 import type Drawing from "./frame-drawing";
+import type { Setter, SharedNow } from "./pages";
+import { across, isPhone } from "./windows";
 
 type Part<A extends string> = Fill<typeof Drawing, A>;
+
+/** What each page has in its own state, so it closes when somebody goes on. */
+export interface Open {
+  /** What lies over the page: the sidebar on a phone, what is about oneself, the other pages, or all looks. */
+  readonly open?: "menu" | "me" | "pages" | "looks" | "details" | null;
+}
+/** All that the frame shows. */
+export interface Around extends SharedNow, Open {
+  /** What the chat is called that somebody is in, or null as long as nobody knows that. Only its page says this. */
+  readonly chat?: string | null | undefined;
+}
+type Opens = Setter<Open>;
 
 /** The pages in the menu, by the standard app's addresses. */
 interface Entry {
@@ -34,7 +48,7 @@ const ABOUT_ME: readonly Entry[] = [
 const isAt = (id: string, path: string): boolean =>
   id === path || (id !== "/" && path.startsWith(`${id}/`));
 /** A link to a page, and whether somebody is on it. */
-export const leads = (path: string, { path: at }: Around) => ({ to: path, on: at === path });
+export const leads = (path: string, { here }: Around) => ({ to: path, on: here.path === path });
 
 const ChatLink = ({ id, title }: Chat, around: string): Part<"Chat"> => ({
   to: `/chats/${id}`,
@@ -82,13 +96,15 @@ export function onlySide({ look }: Around): string | undefined {
   return `“${name}” is ${side === "day" ? "bright" : "dark"}, by day and at night`;
 }
 
-const opening = (frame: Frame, what: Around["open"]) => (): void => {
-  frame.open(what);
+/** Opens this over the page, or closes what is open. Whoever does that has read what the frame said. */
+const opening = (frame: Frame, set: Opens, open: Open["open"]) => (): void => {
+  set(() => ({ open }));
+  frame.set({ says: null });
 };
 
 /** The latest chats, for whoever has some. Their places are there before it's known who that is. */
 function latest(around: Around, frame: Frame) {
-  const { who, chats, awaited, isFolded, path } = around;
+  const { who, chats, awaited, isFolded, here } = around;
   const isThere = typeof chats !== "string";
   const isAwaited = who === "connecting" && awaited !== undefined;
   const isWithChats = isAwaited || (typeof who !== "string" && !who.isGuest);
@@ -107,7 +123,7 @@ function latest(around: Around, frame: Frame) {
     },
     Arrow: isFolded ? "›" : "⌄",
     Latest: isFolded ? null : isThere ? ("filled" as const) : chats,
-    Chat: isThere ? each(chats, ChatLink, path) : undefined,
+    Chat: isThere ? each(chats, ChatLink, here.path) : undefined,
     "Gray chat": each(places, Gray),
     Again: frame.again,
   };
@@ -120,14 +136,14 @@ const ServiceLink = ({ id, name }: Service, path: string): Part<"Service"> => ({
 });
 const GrayService = (_: number): Part<"Gray service"> => ({});
 /** The services stand in the menu, unless somebody has none, or isn't signed in. */
-const hasServices = ({ path, who, services }: Around): boolean =>
-  isAt("/admin", path) && who !== "nobody" && services.all?.length !== 0;
+const hasServices = ({ here, who, services }: Around): boolean =>
+  isAt("/admin", here.path) && who !== "nobody" && services.all?.length !== 0;
 /** What stands there in the place of the pages. */
-function servicesIn({ path, who, services: { all, error } }: Around) {
+function servicesIn({ here, who, services: { all, error } }: Around) {
   const isLoading = all === undefined && error === undefined && who !== "too old";
   return {
     Services: isLoading ? "loading" : null,
-    Service: each(all, ServiceLink, path),
+    Service: each(all, ServiceLink, here.path),
     "Gray service": each([1, 2, 3], GrayService),
     "Back to App": HOME,
   } as const;
@@ -141,23 +157,23 @@ function whoIs({ who, isSlow }: Around) {
   return isSlow ? "slow" : "connecting";
 }
 /** Whoever is here. */
-function user(around: Around, frame: Frame) {
+function user(around: Around, frame: Frame, set: Opens) {
   const nobody = { name: "", email: "", face: null };
   const { name, email, face } = typeof around.who === "string" ? nobody : around.who;
   return {
     User: whoIs(around),
-    Me: { says: name, onPress: opening(frame, "me") },
+    Me: { says: name, onPress: opening(frame, set, "me") },
     Face: { src: face, letter: name },
     Name: name,
     Email: email,
-    // It leads back to this page (go.ts)
+    // It leads back to this page (pages-page.ts)
     "Sign In": SIGN_IN_AT,
     "Load again": reload,
   } as const;
 }
 
 /** What stands beside a page, such as the members of a chat, only opens over it in a narrow window. */
-export const hasRoom = ({ isPhone, across }: Around): boolean => !isPhone && across > 2;
+export const hasRoom = (around: Around): boolean => across(around) > 2;
 /** Whoever isn't signed in is in no chat, wherever they are. */
 const chatIn = ({ who, chat }: Around): Around["chat"] => (who === "nobody" ? undefined : chat);
 /** The name of a chat needs the room more than some of what else is in the bar. */
@@ -167,14 +183,14 @@ const barIs = (around: Around): "with room" | "with details" =>
 const inWords = <Words extends string>(around: Around, words: Words): Words | null =>
   barIs(around) === "with room" ? words : null;
 /** Then some of what is in the bar of a desk stands in the sidebar. */
-const isNarrow = (around: Around): boolean => around.isPhone || barIs(around) === "with details";
+const isNarrow = (around: Around): boolean => isPhone(around) || barIs(around) === "with details";
 /** The home page has the looks at its lower edge, so there's no button for them. */
-const hasLooks = ({ path }: Around): boolean => path === "/";
+const hasLooks = ({ here }: Around): boolean => here.path === "/";
 
-const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
+const sidebar = (around: Around, frame: Frame, set: Opens): Part<"Frame.Sidebar"> => ({
   is: [
     hasServices(around) ? "with the services" : "with the pages",
-    ...(around.isPhone && !hasLooks(around) ? ["with the looks" as const] : []),
+    ...(isPhone(around) && !hasLooks(around) ? ["with the looks" as const] : []),
   ],
   Logo: LOGO,
   App: hasServices(around) ? "Admin" : APP,
@@ -190,7 +206,7 @@ const sidebar = (around: Around, frame: Frame): Part<"Frame.Sidebar"> => ({
   Lab: "/lab",
   Code: CODE,
   ...servicesIn(around),
-  ...user(around, frame),
+  ...user(around, frame, set),
 });
 
 /** Changes over to the standard app. It's called the same where there's only room for its sign. */
@@ -204,28 +220,28 @@ const standard = {
 function bar(
   around: Around,
   frame: Frame,
+  set: Opens,
 ): Omit<Part<"Frame.Page.Header">, "is" | "Look" | "Its name" | "Standard" | "Code"> {
-  const { path, isPhone } = around;
   const chat = chatIn(around);
-  const at = [...MENU, ...ABOUT_ME].find(({ id }) => isAt(id, path));
+  const at = [...MENU, ...ABOUT_ME].find(({ id }) => isAt(id, around.here.path));
   // A phone has room for one of both, and its menu leads to the pages, too
-  const page = isPhone && chat !== undefined ? undefined : at;
+  const page = isPhone(around) && chat !== undefined ? undefined : at;
   return {
     Where: [
       ...(page === undefined ? [] : ["on a page" as const]),
       ...(chat === null ? ["in some chat" as const] : []),
       ...(typeof chat === "string" ? ["in a chat" as const] : []),
     ],
-    Here: page && { says: page.name, onPress: opening(frame, "pages") },
+    Here: page && { says: page.name, onPress: opening(frame, set, "pages") },
     Title: page?.name,
     "This chat": chat ?? undefined,
-    Details: { says: "Details", onPress: opening(frame, "details") },
+    Details: { says: "Details", onPress: opening(frame, set, "details") },
   };
 }
 
 /** Whoever signs out begins anew, so nothing of theirs is left. */
-async function leave(frame: Frame): Promise<void> {
-  frame.open(null);
+async function leave(frame: Frame, set: Opens): Promise<void> {
+  opening(frame, set, null)();
   try {
     await signOut({ apiUrl: API });
     location.assign(HOME);
@@ -236,13 +252,13 @@ async function leave(frame: Frame): Promise<void> {
 }
 
 /** All looks, at the button with the name of the one that is on. */
-const lookMenu = (around: Around, frame: Frame) =>
+const lookMenu = (around: Around, frame: Frame, set: Opens) =>
   around.open === "looks"
-    ? { "Each look": looks(around, frame), onClose: opening(frame, null) }
+    ? { "Each look": looks(around, frame), onClose: opening(frame, set, null) }
     : null;
 /** What opens over a page. */
-function over(around: Around, frame: Frame) {
-  const { who, open, path, isPhone, isLost, isWaiting, says } = around;
+function over(around: Around, frame: Frame, set: Opens) {
+  const { who, open, here, isLost, says } = around;
   return {
     "User menu":
       open === "me" && typeof who !== "string"
@@ -252,51 +268,52 @@ function over(around: Around, frame: Frame) {
             Profile: leads("/profile", around),
             Account: leads("/account", around),
             "Sign Out": () => {
-              void leave(frame);
+              void leave(frame, set);
             },
             // On a phone, its button is in the sidebar, and that is still there then
-            onClose: opening(frame, isPhone ? "menu" : null),
+            onClose: opening(frame, set, isPhone(around) ? "menu" : null),
           }
         : null,
     "Page menu":
       open === "pages"
-        ? { "Other page": each(MENU, Other, path), onClose: opening(frame, null) }
+        ? { "Other page": each(MENU, Other, here.path), onClose: opening(frame, set, null) }
         : null,
-    "Lost connection": isLost || isWaiting,
+    // Or the next page takes long: its code is on its way, or the web server is away
+    "Lost connection": isLost || here.goingTo !== undefined,
     Toast: says === null ? null : { "What happened": says },
   };
 }
 
-export const onDesk = (around: Around, frame: Frame) => ({
-  Sidebar: sidebar(around, frame),
+export const onDesk = (around: Around, frame: Frame, set: Opens) => ({
+  Sidebar: sidebar(around, frame, set),
   Header: {
-    ...bar(around, frame),
+    ...bar(around, frame, set),
     is: hasLooks(around) ? barIs(around) : ([barIs(around), "with the look"] as const),
     Look: {
       is: inWords(around, "with its name"),
       says: `Look: ${LOOKS[around.look].name}`,
-      onPress: opening(frame, "looks"),
+      onPress: opening(frame, set, "looks"),
     },
     "Its name": LOOKS[around.look].name,
     Standard: { ...standard, is: inWords(around, "in words") ?? ("as a sign" as const) },
     Code: CODE,
   },
-  "Look menu": lookMenu(around, frame),
-  ...over(around, frame),
+  "Look menu": lookMenu(around, frame, set),
+  ...over(around, frame, set),
 });
-export const onPhone = (around: Around, frame: Frame) => ({
+export const onPhone = (around: Around, frame: Frame, set: Opens) => ({
   Header: {
-    ...bar(around, frame),
+    ...bar(around, frame, set),
     is: barIs(around) === "with details" ? ("with details" as const) : null,
-    Open: { says: "Open menu", onPress: opening(frame, "menu") },
+    Open: { says: "Open menu", onPress: opening(frame, set, "menu") },
     Logo: LOGO,
     Standard: standard,
   },
   Sidebar:
     around.open === "menu" || around.open === "me"
-      ? { ...sidebar(around, frame), onClose: opening(frame, null) }
+      ? { ...sidebar(around, frame, set), onClose: opening(frame, set, null) }
       : null,
-  ...over(around, frame),
+  ...over(around, frame, set),
 });
 
 /** What a page says that has nothing to show, and what its button does then. All is well without an error. */

@@ -1,24 +1,22 @@
 // What the page shows where one signs in. There's no frame around it, as in the standard app.
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
-import type { Screen } from "@fitzzero/quickdraw-ui/engine";
 import type { AuthProviderInfo } from "@fitzzero/quickdraw-core/client/core";
 import { API, goOn, signInWith } from "../app";
 import { SIGN_IN } from "../standard";
-import type { Code } from "./addresses";
-import type { Around, Frame } from "./frame";
+import type { Around } from "./frame";
+import { type OurPage, frame } from "./pages";
 import Drawing from "./signin-drawing";
 import { look } from "./signin-look";
 import { type Ways, askWays } from "./ways";
+import { isPhone } from "./windows";
 
 interface State {
-  readonly around: Around;
   readonly ways: "loading" | "no answer" | Ways;
 }
 
 /** What the address says about a sign-in that failed. */
-function mistake(): string | undefined {
-  const code = new URLSearchParams(location.search).get("error");
-  if (code === null || code === "") return undefined;
+function mistake(code = ""): string | undefined {
+  if (code === "") return undefined;
   return code === "denied" ? SIGN_IN.cancelled : code === "failed" ? SIGN_IN.failed : SIGN_IN.other;
 }
 
@@ -30,10 +28,16 @@ const Way = ({ id, name }: AuthProviderInfo): Fill<typeof Drawing, "Way in"> => 
 });
 const Gray = (_: number): Fill<typeof Drawing, "Gray button"> => ({});
 
-function card({ around, ways }: State, again: () => void): Fill<typeof Drawing, "Sign in.Card"> {
-  const says = mistake();
-  // Somebody who is signed in already goes on in a moment, so the ways wait until that's known
-  const isEarly = around.who === "connecting" && !around.isSlow;
+/** Somebody who is here already. A guest has only come to play, and can still sign in. */
+const isIn = ({ who }: Around): boolean => typeof who !== "string" && !who.isGuest;
+
+function card(
+  { ways, error, ...around }: Around & State & { readonly error?: string | undefined },
+  again: () => void,
+): Fill<typeof Drawing, "Sign in.Card"> {
+  const says = mistake(error);
+  // Somebody who is signed in already goes on in a moment. So the ways wait until that's known, and also for them
+  const isEarly = (around.who === "connecting" && !around.isSlow) || isIn(around);
   const now = typeof ways !== "string" && isEarly ? "loading" : ways;
   const isThere = typeof now !== "string";
   const { others, hasDemo } = isThere ? now : { others: [], hasDemo: false };
@@ -54,53 +58,40 @@ function card({ around, ways }: State, again: () => void): Fill<typeof Drawing, 
   };
 }
 
-/** Somebody who is here already. A guest has only come to play, and can still sign in. */
-const isIn = ({ who }: Around): boolean => typeof who !== "string" && !who.isGuest;
-
-function signInScreen(frame: Frame): Screen<State> {
-  let ask = (): void => undefined;
-  return {
-    start: () => ({ around: frame.now, ways: "loading" }),
-    follow: (set) => {
-      let isOver = false;
-      const show = (around: Around): void => {
-        if (!isIn(around)) set(() => ({ around }));
-        else if (!isOver) {
-          isOver = true;
-          goOn();
-        }
-      };
-      ask = () => {
-        set(() => ({ ways: "loading" }));
-        void askWays(API).then((ways) => {
-          if (!isOver) set(() => ({ ways: ways ?? "no answer" }));
-        });
-      };
-      const stop = frame.follow(show);
-      show(frame.now);
-      ask();
-      return () => {
-        isOver = true;
-        stop();
-      };
-    },
-    show: (state) => {
-      const { is: Card, ...own } = card(state, () => {
-        ask();
+let ask = (): void => undefined;
+const signIn: OurPage<"/auth/login?error", State> = {
+  tab: "Sign In",
+  skin: ({ puts }) => puts(look),
+  start: () => ({ ways: "loading" }),
+  follow: (set) => {
+    let isOver = false;
+    const hear = (around: Around): void => {
+      if (isOver || !isIn(around)) return;
+      isOver = true;
+      goOn();
+    };
+    ask = () => {
+      set(() => ({ ways: "loading" }));
+      void askWays(API).then((ways) => {
+        set(() => ({ ways: ways ?? "no answer" }));
       });
-      return state.around.isPhone
-        ? fill(Drawing, "Sign in phone", { Card: { is: Card, ...own } })
-        : fill(Drawing, "Sign in", { Card, ...own });
-    },
-  };
-}
-
-export const signIn: Code = {
-  look,
-  open: ({ frame }) => {
-    const screen = signInScreen(frame);
-    return (show) => {
-      show(screen);
+    };
+    const stop = frame.follow(hear);
+    hear(frame.now);
+    ask();
+    return () => {
+      isOver = true;
+      stop();
     };
   },
+  show: (now) => {
+    const { is: Card, ...own } = card(now, () => {
+      ask();
+    });
+    return isPhone(now)
+      ? fill(Drawing, "Sign in phone", { Card: { is: Card, ...own } })
+      : fill(Drawing, "Sign in", { Card, ...own });
+  },
 };
+export default signIn;
+export { look };

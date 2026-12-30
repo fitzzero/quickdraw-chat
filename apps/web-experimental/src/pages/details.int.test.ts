@@ -21,7 +21,7 @@ async function open() {
   connection.open();
   await says(page);
   const went: string[] = [];
-  const at = { id, connection, go: (path: string) => void went.push(path) };
+  const at = { id, connection, leave: () => void went.push("/chats") };
   const beside = new BesideChat(at, (title) => page.chat.rename(title));
   const come = (): void => {
     beside.start(ada, () => undefined);

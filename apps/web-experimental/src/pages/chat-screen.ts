@@ -1,204 +1,86 @@
-// The page of one chat: when it begins to listen and when it ends, and what stands where on a desk and
-// on a phone.
+// The page of one chat: what stands where on a desk and on a phone.
 import { fill } from "@fitzzero/quickdraw-ui/draw";
-import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
 import { Resting } from "../resting";
-import type { Code, Stand } from "./addresses";
-import { LiveChat, type Talk } from "./chat";
 import Drawing from "./chat-drawing";
 import { look } from "./chat-look";
-import { type Does, type Own, canSend, own } from "./chat-own";
-import { type Beside, BesideChat } from "./details-screen";
-import { hasRoom, onDesk, onPhone } from "./frame-screen";
-
-interface State extends Own {
-  readonly beside: Beside;
-}
+import { own } from "./chat-own";
+import { Chatting, type State } from "./chatting";
+import { type Around, hasRoom, onDesk, onPhone } from "./frame-screen";
+import { signedOut } from "./nowhere-screen";
+import { type OurPage, type Setter, frame } from "./pages";
+import { isPhone } from "./windows";
 
 /** What the bar says it's called: nothing yet, or no chat at all where one can't see any. */
-const nameOf = ({ title, closed, error }: Talk): string | null | undefined =>
+const nameOf = ({ title, closed, error }: State["talk"]): string | null | undefined =>
   title ?? (closed === undefined && error === undefined ? null : undefined);
 
 /** So many chats go on listening after somebody has left them. */
 const left = new Resting(5);
+/** Each one for as long as the app is open. */
+const known = new Map<string, Chatting>();
+function chattingIn(id: string): Chatting {
+  const one = known.get(id) ?? new Chatting(id, left);
+  known.set(id, one);
+  return one;
+}
 
 /** What stands where. */
 function pageOf(
-  { around, talk, beside: now }: State,
+  now: Around & State,
   mine: ReturnType<typeof own>,
-  beside: BesideChat,
-  frame: Stand["frame"],
+  beside: Chatting["beside"],
+  set: Setter<State>,
 ) {
-  const { Details, Question } = beside.show(now, talk.title);
+  const { Details, Question } = beside.show(now.beside, now.talk.title);
   // Nothing stands beside a chat that isn't there
   const isOpen = mine.Main === "open";
-  const isBeside = isOpen && hasRoom(around);
+  const isBeside = isOpen && hasRoom(now);
   const close = (): void => {
     beside.close();
-    frame.open(null);
+    set(() => ({ open: null }));
   };
   const about = { Close: { says: "Close", onPress: close }, onClose: close, Details };
   const over = {
     Question: isOpen ? Question : null,
-    "About the chat": isOpen && !isBeside && around.open === "details" ? about : null,
+    "About the chat": isOpen && !isBeside && now.open === "details" ? about : null,
   };
-  if (!around.isPhone) {
+  if (!isPhone(now)) {
     const { is, ...details } = Details;
-    const desk = { ...onDesk(around, frame), ...mine, ...details, Details: is, ...over };
+    const desk = { ...onDesk(now, frame, set), ...mine, ...details, Details: is, ...over };
     // Nor does anybody find a word about its members, not even unseen
     const [Body, who] = isBeside ? (["open", "Members"] as const) : [null, undefined];
     return fill(Drawing, "One chat", { ...desk, Body, "Who's here": who });
   }
   const { Main, ...inside } = mine;
-  const phone = { ...onPhone(around, frame), Main: { is: Main, ...inside }, ...over };
+  const phone = { ...onPhone(now, frame, set), Main: { is: Main, ...inside }, ...over };
   return fill(Drawing, "One chat phone", phone);
 }
 
-/**
- * What somebody writes in the field, until it goes. Enter is never forgotten: when nothing can go yet, it
- * goes as soon as it can, only once, and only what stands in the field by then.
- */
-class Writing {
-  /** Whoever comes back finds what they had begun to write. */
-  public kept = "";
-  /** Somebody has pressed Enter, and it couldn't go yet. */
-  private isMeant = false;
-
-  constructor(
-    private readonly set: Setter<State>,
-    private readonly post: (words: string) => void,
-  ) {}
-
-  public readonly type = (draft: string): void => {
-    this.set(() => ({ draft }));
-    // Whoever empties the field takes it back
-    if (draft.trim() === "") this.isMeant = false;
-  };
-
-  public readonly send = (): void => {
-    let words = "";
-    this.set((now) => {
-      const [draft, isReady] = [now.draft.trim(), canSend(now)];
-      this.isMeant = !isReady && draft !== "";
-      words = isReady ? draft : "";
-      return isReady ? { draft: "" } : {};
-    });
-    if (words !== "") this.post(words);
-  };
-
-  /** Something has come in, and what is meant to go may have waited for just that. */
-  public take(change: Partial<State>): void {
-    this.set(() => change);
-    if (this.isMeant) this.send();
-  }
-
-  /** Somebody goes elsewhere, and what is meant to go doesn't wait for them. */
-  public leave(): void {
-    if (!this.isMeant) return;
-    this.post(this.kept.trim());
-    [this.kept, this.isMeant] = ["", false];
-  }
-}
-
-/** What each press does. The chat isn't there before it's known who is here. */
-const doesIn = ({ type, send }: Writing, live: () => LiveChat | undefined): Does => ({
-  ...{ type, send },
-  older: () => {
-    live()?.older();
+const chat: OurPage<"/chats/[chatId]", State> = {
+  // Until it says its own
+  tab: ({ talk }) => talk.title ?? "Chat",
+  skin: ({ puts }) => puts(look),
+  start: ({ chatId }) => {
+    const { writing, beside } = chattingIn(chatId);
+    return { talk: {}, draft: writing.kept, beside: beside.now };
   },
-  again: () => {
-    live()?.again();
+  follow: (set, { chatId, me }) => {
+    const one = chattingIn(chatId);
+    one.writing.set = set;
+    // While one develops, the page can begin with what another version of it had (../dev/standing.ts)
+    set(({ beside }) => {
+      one.beside.now = beside;
+      return {};
+    });
+    return me === undefined ? undefined : one.begin(me, set);
   },
-});
-
-function chatScreen({ path, connection, frame, go }: Stand): Screen<State> {
-  const id = path.split("/").at(-1) ?? "";
-  // Whoever comes back finds what became of what they have done
-  let live: LiveChat | undefined;
-  let isHere = false;
-  const beside = new BesideChat({ id, connection, go }, async (title) => {
-    await live?.rename(title);
-  });
-  let set: Setter<State> = () => undefined;
-  const writing = new Writing(
-    (change) => {
-      set(change);
-    },
-    (words) => {
-      live?.send(words);
-    },
-  );
-  const does = doesIn(writing, () => live);
-
-  /** As soon as it's known who is here. When somebody else signs in, the page loads anew. */
-  function begin(me: string): void {
-    isHere = true;
-    left.wake(id);
-    live ??= new LiveChat(connection, { id, me });
-    // Its first word changes the frame, and that leads back to `hear`
-    live.start((talk) => {
-      writing.take({ talk });
-      const name = nameOf(talk);
-      if (frame.now.chat !== name) frame.set({ chat: name });
-    });
-    beside.start(me, (now) => {
-      set(() => ({ beside: now }));
-    });
-  }
-  function leave(): void {
-    isHere = false;
-    // Or it only begins once more, and whoever types there goes on
-    if (frame.now.path !== path || frame.now.who === "nobody") {
-      if (live) writing.leave();
-      beside.close();
-    }
-    live?.rest();
-    beside.rest();
-    frame.set({ chat: undefined });
-    const end = (): void => {
-      live?.end();
-      beside.end();
-    };
-    if (live?.isWell === true) left.leave(id, end);
-    else end();
-  }
-
-  return {
-    start: () => ({ around: frame.now, talk: {}, draft: writing.kept, beside: beside.now }),
-    follow: (setNow) => {
-      set = setNow;
-      // While one develops, the page can begin with what another version of it had (../dev/going-on.ts)
-      set(({ beside: now }) => {
-        beside.now = now;
-        return {};
-      });
-      const hear = (around: State["around"]): void => {
-        if (around.me !== undefined && !isHere) begin(around.me);
-        // Beginning can have told the frame what the chat is called
-        writing.take({ around: frame.now });
-      };
-      // Also when the same page begins once more, and has just taken the name away
-      frame.set({ chat: null });
-      const stop = frame.follow(hear);
-      hear(frame.now);
-      return () => {
-        stop();
-        leave();
-      };
-    },
-    show: (now) => {
-      writing.kept = now.draft;
-      return pageOf(now, own(now, does), beside, frame);
-    },
-  };
-}
-
-export const chat: Code = {
-  look,
-  open: (stand) => {
-    const screen = chatScreen(stand);
-    return (show) => {
-      show(screen);
-    };
+  show: (now, set) => {
+    const { writing, beside, does } = chattingIn(now.chatId);
+    writing.kept = now.draft;
+    if (now.who === "nobody") return signedOut(now);
+    const around = { ...now, chat: nameOf(now.talk) };
+    return pageOf(around, own(around, does), beside, set);
   },
 };
+export default chat;
+export { look };
