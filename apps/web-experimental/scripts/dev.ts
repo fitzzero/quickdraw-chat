@@ -11,7 +11,7 @@ import { DEV, FILES, PAGES, madeAt } from "../src/ours.ts";
 import { type Build, DocumentBundle, type Page } from "./bundles.ts";
 import { nameFor } from "./named.ts";
 import { packages } from "./packages.ts";
-import { COPIED, EACH_DOCUMENT, setting, whichUi } from "./parts.ts";
+import { COPIED, EACH_DOCUMENT, sent, setting, whichUi } from "./parts.ts";
 
 const isFailure = (error: unknown): error is BuildFailure =>
   error instanceof Error && "errors" in error && Array.isArray(error.errors);
@@ -151,7 +151,14 @@ async function hearing(html: string, made: Made): Promise<string> {
   return html.replace("<title>", () => `${both}\n    <title>`);
 }
 /** Where nothing has ever worked, so there's only the mistake to see. */
-const NOTHING = `<!doctype html><html lang="en"><title>One moment…</title><body></body></html>`;
+const NOTHING = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>One moment…</title>
+  </head>
+  <body></body>
+</html>`;
 
 /** The pages that all stand in one document, by the names of their files. */
 const PAGE_AT = new Map<string, string>(
@@ -216,6 +223,11 @@ function fileAt(
   }
   return undefined;
 }
+/**
+ * In a Conveyor pod, a page is also opened through a preview. Then it has its API beside it (src/app.ts), at a host that
+ * only Conveyor knows.
+ */
+const elsewhere = setting("CONVEYOR_WORKSPACE_ID") === undefined ? [] : ["https:", "wss:"];
 async function answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const { pathname, searchParams } = new URL(request.url ?? "", "http://localhost");
   const file = decodeURIComponent(pathname).slice(FILES.length + 1);
@@ -233,7 +245,8 @@ async function answer(request: IncomingMessage, response: ServerResponse): Promi
   // Nothing may be older than the code
   const headers = { "Content-Type": typeOf(wanted), "Cache-Control": "no-store" };
   response.writeHead(found === undefined || isNowhere ? 404 : 200, headers);
-  response.end(found ?? "Not Found");
+  const isPage = found !== undefined && wanted.endsWith(".html");
+  response.end(isPage ? sent(String(found), ...elsewhere) : (found ?? "Not Found"));
 }
 
 // ── Changes ─────────────────────────────────────────────────────────────

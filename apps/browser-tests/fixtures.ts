@@ -1,7 +1,7 @@
 /**
  * What every browser test starts with: a server and a database of its
  * worker's own, the demo's three people in fresh rows, and pages that fail
- * the test when they log an error.
+ * the test when they log an error, or when the browser refuses them something.
  */
 
 import { test as base, expect, type BrowserContext, type Page } from "playwright/test";
@@ -41,6 +41,33 @@ function countOnlyHands(): void {
 }
 // ── quickdraw-experimental:end ──
 
+/**
+ * A page tells its test what the browser has refused it, because the page's own policy doesn't allow that. What a policy
+ * only reports stops nothing, so it doesn't count.
+ */
+async function hearRefusals(
+  window: BrowserContext,
+  hears: (refusal: string) => void,
+): Promise<void> {
+  const [tell, known] = ["tellRefusal", new Set<string>()];
+  await window.exposeBinding(tell, (_, refusal: string) => {
+    if (!known.has(refusal)) hears(refusal);
+    known.add(refusal);
+  });
+  await window.addInitScript((name) => {
+    addEventListener("securitypolicyviolation", (event) => {
+      const { disposition, effectiveDirective, blockedURI, sourceFile, lineNumber } = event;
+      if (disposition === "report") return;
+      const where = `${location.pathname}, ${sourceFile}:${String(lineNumber)}`;
+      const refusal = `Refused by its ${effectiveDirective}: ${blockedURI} (${where})`;
+      const tells: unknown = Reflect.get(globalThis, name);
+      if (typeof tells === "function") Reflect.apply(tells, undefined, [refusal]);
+    });
+  }, tell);
+}
+/** What the browser logs about that itself. It has the whole policy in it, and of a text as code it says nothing. */
+const POLICY_LOG = /violates the (?:following|document's) Content Security Policy/;
+
 /** The demo's people. Their rights: packages/db/src/demo.ts. */
 const PEOPLE = ["admin", "moderator", "user"] as const;
 export type Person = (typeof PEOPLE)[number];
@@ -66,6 +93,8 @@ interface Rows {
   /** Documents of the admin's. The demo has one, "Getting started". */
   documents(titles: readonly string[]): Promise<void>;
   // ── quickdraw-experimental:start ──
+  /** One of the demo's people is called something else, and has a picture at this address. */
+  rename(person: Person, name: string, image: string): Promise<void>;
   /** An empty board of the admin's, shared with these people; the id. The demo has none. */
   board(title: string, others: Partial<Record<Person, AccessLevel>>): Promise<string>;
   // ── quickdraw-experimental:end ──
@@ -82,7 +111,8 @@ interface EachTest {
   rows: Rows;
   /**
    * Opens a page of the app in a browser window of its own, for one of the demo's people, any user's id, or a visitor
-   * (`null`). A page that logs an error fails its test, unless that's what it has to do: `hasToLog` are its words.
+   * (`null`). A page that logs an error fails its test, and so does one that the browser refuses something, unless
+   * that's what has to happen: `hasToLog` are the words for it.
    */
   open: (
     who: Person | { readonly id: string } | null,
@@ -115,7 +145,10 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
   },
   context: async ({ context }, use) => {
     await context.addInitScript(countOnlyHands);
+    const refusals: string[] = [];
+    await hearRefusals(context, (refusal) => refusals.push(refusal));
     await use(context);
+    expect(refusals, "what the browser refused the pages").toEqual([]);
   },
   // ── quickdraw-experimental:end ──
 
@@ -198,6 +231,9 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
         });
       },
       // ── quickdraw-experimental:start ──
+      rename: async (person, name, image) => {
+        await testPrisma.user.update({ where: { id: idOf(person) }, data: { name, image } });
+      },
       board: async (title, others) => {
         const acl = PEOPLE.flatMap((person) => {
           const level = others[person];
@@ -265,18 +301,20 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
         const value = await api.sessionFor(userId);
         await window.addCookies([{ name: "session", value, domain: "localhost", path: "/" }]);
       }
-      const page = await window.newPage();
       if (hasToLog !== undefined) missing.add(hasToLog);
       const hears = (text: string): void => {
         if (hasToLog !== undefined && text.includes(hasToLog)) missing.delete(hasToLog);
         else errors.push(text);
       };
+      await hearRefusals(window, hears);
+      const page = await window.newPage();
       page.on("pageerror", (error) => {
         hears(error.message);
       });
       page.on("console", (message) => {
         const text = message.text();
-        if (message.type() === "error" && !NETWORK_LOG.test(text)) hears(text);
+        const isKnown = NETWORK_LOG.test(text) || POLICY_LOG.test(text);
+        if (message.type() === "error" && !isKnown) hears(text);
       });
       await page.goto(addressOf(path));
       return page;

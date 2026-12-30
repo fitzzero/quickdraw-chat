@@ -15,7 +15,7 @@ import {
 } from "../first-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 import { setLetters, sizes } from "../letters.js";
-import { isTaken, leave, openSilent, places, tookLong } from "../pages-steps.js";
+import { isTaken, isThrough, leave, openSilent, places, tookLong } from "../pages-steps.js";
 import { main, openMine, staysPut, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does all of this");
@@ -129,13 +129,17 @@ test("a browser that paints before it knows the look lets nothing glide to it", 
   await keeps(page, { look: "day" });
   await watchLoads(page);
   // A slow line can end anywhere, also right before the lines that say which look is on
+  const paints = "/paints.js";
+  await page.route(addressOf(paints), (route) => {
+    const body = `for (const one of document.querySelectorAll("#page button")) getComputedStyle(one).color;`;
+    return route.fulfill({ contentType: "text/javascript", body });
+  });
   await page.route(addressOf("/"), async (route) => {
     const response = await route.fetch();
-    const paints = `<script>
-      for (const one of document.querySelectorAll("#page button")) getComputedStyle(one).color;
-    </script>`;
     const html = await response.text();
-    const body = html.replace(/(?=<script>\s*function hereNow)/u, paints);
+    // The page's policy refuses each line in there that isn't its own, but no file of this site
+    const file = `<script src="${paints}"></script>`;
+    const body = html.replace(/(?=<script>\s*function hereNow)/u, file);
     expect(body).not.toBe(html);
     await route.fulfill({ response, body });
   });
@@ -301,6 +305,7 @@ test("the bar of a chat stands still when its name comes", async ({ demo, open }
   await page.goto(addressOf(`/chats/${demo.chatId}`), { waitUntil: "commit" });
   const standard = page.getByRole("button", { name: "Standard app" });
   await expect(standard).toBeVisible();
+  await isThrough(page);
   const before = await standard.boundingBox();
   await letGo();
   await expect(page.getByRole("banner").getByRole("heading", { name: "Welcome 👋" })).toBeVisible();

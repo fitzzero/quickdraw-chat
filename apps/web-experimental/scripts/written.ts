@@ -151,9 +151,6 @@ const LAST = `<script>
       }
     </script>`;
 
-/** Nobody who gets the page reads what stands in its scripts about them. */
-const withoutWords = (script: string): string => script.replace(/\n *\/\/.*/g, "");
-
 export function pageHtml(page: Written, { html, css, outputs, version, built }: Made): string {
   const sources = [ROOT, ...page.screens.map((name) => `src/pages/${name}-screen.ts`)];
   // The HTML asks for that one itself
@@ -175,7 +172,7 @@ export function pageHtml(page: Written, { html, css, outputs, version, built }: 
     ...scripts.map((address) => `<link rel="modulepreload" href="${address}" />`),
     ...[page.head, itsFiles(page, looks, version)],
   ].join("\n    ");
-  const body = [page.body, withoutWords(HERE_NOW), page.wider].join("");
+  const body = [page.body, HERE_NOW, page.wider].join("");
   const parts: readonly (readonly [RegExp, string])[] = [
     [/<title>.*<\/title>/, `<title>${page.title}</title>`],
     [/<meta name="robots"[^>]*>/, page.about.join("\n    ")],
@@ -184,7 +181,7 @@ export function pageHtml(page: Written, { html, css, outputs, version, built }: 
     [/(?=\n *<\/head>)/, `\n    ${head}`],
     [
       /<div id="page">.*<\/div>/,
-      `<div id="page" data-file="${page.file}" data-built=${JSON.stringify(built)}>${body}</div>\n    ${withoutWords(LAST)}`,
+      `<div id="page" data-file="${page.file}" data-built=${JSON.stringify(built)}>${body}</div>\n    ${LAST}`,
     ],
   ];
   let own = html;

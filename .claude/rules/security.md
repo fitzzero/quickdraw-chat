@@ -169,6 +169,15 @@ closed) is the linked `quickdraw-access.md`.
   <!-- ── quickdraw-game:start ── -->
   It allows self plus the Discord Activity contexts, nothing else.
   <!-- ── quickdraw-game:end ── -->
+  <!-- ── quickdraw-experimental:start ── -->
+  That CSP is the standard app's. Each page of the quickdraw-ui app brings a
+  stricter one in its own HTML (`apps/web-experimental/scripts/policy.ts`),
+  and the browser enforces it. What runs there is a file of this site, or a
+  script that the build has written into the page. Everything else is refused:
+  a script from elsewhere, one that got into the page later, code in an
+  attribute or in an address, and a text that is made into code. And a page
+  only connects to this site and to its API.
+  <!-- ── quickdraw-experimental:end ── -->
 - **CI/CD**: a TruffleHog secret scan and a dependency audit, both blocking
   a pull request (the action pinned by commit, its scanner image by
   version); the scan also runs on every push and gates every deploy, a
@@ -246,11 +255,22 @@ starts the API to pin these refusals.
 
 ## Tightening the CSP
 
-The CSP ships Report-Only so nothing breaks silently. To enforce it: watch
-the devtools console for `Content-Security-Policy-Report-Only` violations
-across every route; pin `img-src` to your actual avatar CDNs; then merge the
-report-only directives into the enforced `Content-Security-Policy` header
-(keep its `frame-ancestors` line).
+The CSP in `apps/web/next.config.mjs` ships Report-Only so nothing breaks
+silently. To enforce it: watch the devtools console for
+`Content-Security-Policy-Report-Only` violations across every route; pin
+`img-src` to your actual avatar CDNs; then merge the report-only directives
+into the enforced `Content-Security-Policy` header (keep its
+`frame-ancestors` line). From then on, a browser test fails when a page asks
+for something that it refuses.
+
+<!-- ── quickdraw-experimental:start ── -->
+
+The quickdraw-ui app's pages are enforced already. In their policy
+(`apps/web-experimental/scripts/policy.ts`), two things are left: pin
+`img-src` there, too, and `style-src` loses its `'unsafe-inline'` with the
+first quickdraw-ui that writes no `<style>` while a page runs.
+
+<!-- ── quickdraw-experimental:end ── -->
 
 <!-- ── quickdraw-game:start ── -->
 
@@ -259,7 +279,10 @@ game client itself needs one directive beyond the page's policy:
 `worker-src 'self' blob:`, for a party host's Blob worker timer).
 `scripts/strip-game.mjs` drops it and the Discord `frame-ancestors` entries,
 the game's only directives: they live in marker-wrapped arrays in
-`apps/web/next.config.mjs`.
+`apps/web/next.config.mjs`. `/game` reports a violation each time it starts,
+because PixiJS makes code out of text. Before you enforce the CSP, import
+`pixi.js/unsafe-eval` in `apps/web/src/game/render/pixi/index.ts`, or the game
+doesn't start.
 
 <!-- ── quickdraw-game:end ── -->
 

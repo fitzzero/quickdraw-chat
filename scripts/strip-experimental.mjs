@@ -63,6 +63,7 @@ for (const path of [
   "apps/browser-tests/tests/letters-here.spec.ts",
   "apps/browser-tests/tests/mine-here.spec.ts",
   "apps/browser-tests/tests/develop-here.spec.ts",
+  "apps/browser-tests/tests/scripts-here.spec.ts",
   "apps/browser-tests/board-steps.ts",
   "apps/browser-tests/contrast.ts",
   "apps/browser-tests/develop-steps.ts",

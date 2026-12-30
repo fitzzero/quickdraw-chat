@@ -6,6 +6,7 @@ import { relative, resolve } from "node:path";
 import type { BuildOptions, Metafile, Plugin } from "esbuild";
 import { LOOKS } from "../src/looks/names.ts";
 import { FILES } from "../src/ours.ts";
+import { withPolicy } from "./policy.ts";
 import { STANDARD, landing } from "./standard.ts";
 
 /** A setting from the environment. An empty one (a Docker build argument left out) counts as none. */
@@ -71,7 +72,7 @@ export const filesOf = (name: DocumentName): { readonly in: string; readonly out
   { in: `${DOCUMENTS[name]}-page.ts`, out: name },
 ];
 
-/** The files that go to a browser just as they are, by where they go. */
+/** The files that go to a browser just as they are, by where they go. Only an HTML gets its policy, as all others do. */
 export const COPIED: ReadonlyMap<string, string> = new Map([
   // For the standard app's router, which asks for a page that isn't its own (its next.config.mjs)
   ["elsewhere.txt", "elsewhere.txt"],
@@ -110,6 +111,10 @@ export function checkReact({ inputs }: Metafile): void {
  * in its place, for good. A 404 is an answer, too: the page can be the one for an address that no page has.
  * The browser may have kept a wrong answer for a file, so the page first asks for all of them again, past
  * the browser's cache.
+ *
+ * The window hears of each file that hasn't come, before anybody else does. Only ours count, and only those that the
+ * page can't do without. For something that somebody else has put into the HTML, it would load again for ever, because
+ * the browser refuses that every time (policy.ts).
  */
 const comeAgain = `<script>
       let isWaiting = false;
@@ -132,6 +137,10 @@ const comeAgain = `<script>
         await Promise.allSettled(ours.map(get));
         location.reload();
       }
+      addEventListener("error", ({ target }) => {
+        const needed = 'script[src^="${FILES}/"], link[rel=stylesheet][href^="${FILES}/"]';
+        if (target.matches?.(needed)) comeAgain();
+      }, true);
     </script>`;
 /** The HTML of a document. `at` says where its script and its style are now. */
 export function documentOf(name: DocumentName, at: (file: string) => string): string {
@@ -142,6 +151,11 @@ export function documentOf(name: DocumentName, at: (file: string) => string): st
       .replaceAll(/\n *<!--.*?-->/gsu, "")
       .replaceAll(files, (_, file: string) => at(file))
       .replace("<title>", `${comeAgain}\n    $&`)
-      .replaceAll(/<script type="module"|<link rel="stylesheet"/gu, `$& onerror="comeAgain()"`)
   );
 }
+/**
+ * A page as it goes to a browser. Its policy names all code that stands in there, so nothing may change it after this.
+ * It may talk to its API, and to these `others`.
+ */
+export const sent = (html: string, ...others: readonly string[]): string =>
+  withPolicy(html, api, ...others);
