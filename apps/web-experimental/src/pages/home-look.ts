@@ -26,6 +26,11 @@ const [plain, prompt] = [
   { words: code, job: "keyword" },
 ] as const;
 const soft = { job: "soft" } as const;
+/**
+ * What comes after the first screen. On a phone 390 wide, its first title is a bit wider than the room that this leaves: so it
+ * has two lines in each look, and not only where a title has wider letters.
+ */
+const section = { pad: [32, 12], gap: 12 } as const;
 
 /** It goes from one edge of the window to the other. */
 const bar = { round: 0, job: "bar" } as const;
@@ -39,7 +44,8 @@ const BOXES: Boxes<typeof Drawing> = {
   "Home.Bar": { ...bar, pad: [6, 20], gap: 8 },
   "Home.Bar.Brand": { pad: [6, 12], gap: 10, round: 12, job: "way" },
   "Home.Bar.Brand.Logo": { job: "logo" },
-  "Home.Bar.Brand.App": { words: { size: 17, weight: 600, line: 24 }, job: "title" },
+  // The pages stand right beside it. In letters of its own, it would move them
+  "Home.Bar.Brand.App": { words: { size: 17, weight: 600, line: 24 }, job: "named" },
   "Home.Bar.Menu": { pad: [0, 8], gap: 2 },
   "Home.Bar.Menu.Start": way,
   "Home.Bar.Menu.Chats": way,
@@ -90,7 +96,7 @@ const BOXES: Boxes<typeof Drawing> = {
   "Home.Main.First screen.Around.Pitch.Built with.Parts.Part": {
     ...{ pad: [5, 13], pill: 15, words: small, job: "chip" },
   },
-  "Home.Main.What you get": { pad: [32, 0], gap: 12 },
+  "Home.Main.What you get": section,
   "Home.Main.What you get.Over": over,
   "Home.Main.What you get.Promise": heading,
   "Home.Main.What you get.Shelf": { pad: [3, 0], gap: 12 },
@@ -108,7 +114,7 @@ const BOXES: Boxes<typeof Drawing> = {
     ...soft,
   },
   "Home.Main.What you get.Shelf.Place.Feature.View the code": { words: small, job: "over" },
-  "Home.Main.Quick start": { pad: [32, 0], gap: 12 },
+  "Home.Main.Quick start": section,
   "Home.Main.Quick start.Over it": over,
   "Home.Main.Quick start.In four commands": heading,
   "Home.Main.Quick start.Terminal": shell,

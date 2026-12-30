@@ -45,7 +45,8 @@ export default drawing({
           }),
         }),
       }),
-      "What you get": column.wide(1152).at("top middle")({
+      // The cards are 1,152 wide together, and the terminal is 852. The rest is room at their sides
+      "What you get": column.wide(1176).at("top middle")({
         Over: text("What you get").example,
         Promise: title("Everything wired, nothing hidden").example,
         Shelf: row.many({
@@ -60,7 +61,7 @@ export default drawing({
           }),
         }),
       }),
-      "Quick start": column.wide(852).at("top middle")({
+      "Quick start": column.wide(876).at("top middle")({
         "Over it": text("Quick start").example,
         "In four commands": title("Zero to realtime in four commands").example,
         Terminal: row.scrolls({
