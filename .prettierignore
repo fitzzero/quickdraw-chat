@@ -3,6 +3,9 @@
 # running this repo's formatter, so checking them fails every human commit.
 .devcontainer/conveyor/
 .github/workflows/conveyor-prebake.yml
+# A Conveyor pod brings skills of its own along, and git leaves them out there. Those
+# that this repo has are links, which the formatter never follows
+.claude/skills/conveyor-*/
 # Hand-written, but a shape illustration of the generated workflow above,
 # kept in that workflow's layout
 docs/examples/conveyor-prebake.yml

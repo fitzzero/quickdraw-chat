@@ -18,6 +18,8 @@ paths:
   - "apps/browser-tests/tests/develop-here.spec.ts"
   - "apps/browser-tests/develop-steps.ts"
   - "apps/browser-tests/tests/first-here.spec.ts"
+  - "apps/browser-tests/tests/letters-here.spec.ts"
+  - "apps/browser-tests/letters.ts"
   - "apps/browser-tests/tests/lab.spec.ts"
   - "apps/browser-tests/tests/mine-here.spec.ts"
 ---
@@ -158,6 +160,13 @@ preview have it at the same address, and hear of changes, too.
   for a phone stands in there, and those for wider windows in a `<noscript>` each, so nobody finds
   anything twice. Every other look has style sheets in files of its own (`first/`). And what somebody has
   typed or pressed before the script came isn't lost, nor is Enter in a field that does something with it.
+- **Letters are as large as somebody has set them,** in their browser or on their iPhone, from the first picture
+  on. In a page that runs, quickdraw-ui does that. Before that, the HTML looks whether they're the usual ones, and
+  asks for one more style sheet if not (`letters-<look>` in `first/`, `lettersFor` in `src/pages/rules.ts`). Until
+  the script comes, no row goes on in a new line, so a very wide one can reach out of the window then. Chrome on
+  Android wants to be asked for it (`text-scale` in `pages.html`). A board and the lab don't ask, because their own
+  bars have fixed sizes. **So a drawing gives no width to a word or a number:** that stays as it is, and what
+  has no room in it breaks in the middle. `letters-here.spec.ts` reads each word of all pages at twice the size.
 - **What the device remembers for the first picture is no secret** (`awaited.ts`): how many chats stood
   in the menu. No name, no title and no id, because the next person here would see that before the
   server has said who they are.
@@ -196,10 +205,9 @@ preview have it at the same address, and hear of changes, too.
   it: the build writes the words of the home page into the code (`LANDING`), and its lists
   come from `components/landing/` (`home-words.ts`).
 - **What quickdraw-ui can't do yet** is marked with `quickdraw-ui, to go with a later version`,
-  beside the smallest thing that does it here. A new pin takes both away. Right now: cards are cut
-  into rows (`rows.ts`), as many as have room (`across`). A long title in the bar goes on in the next
-  line. And after a newer server's board, a page hears of its line once more (`wasNewer` in
-  `board-wire.ts`), or its tools would only come back with the next press.
+  beside the smallest thing that does it here. A newer version takes both away. Right now: cards are cut
+  into rows (`rows.ts`), as many as have room (`across`). And a long title in the bar goes on in the next
+  line.
   <!-- ── quickdraw-game:start ── -->
 - **A query that somebody watches** is `watchQuery` (`watched.ts`): it asks again when its
   models have changed, and after a lost connection. Core's `holdQuery` does that too, but core has
@@ -311,7 +319,7 @@ preview have it at the same address, and hear of changes, too.
 - **Day and night are the device's,** until somebody chooses the other one with the switch on their account
   page (`light.ts`). The bones have both sides, in each ink. Quickdraw and Day are each other's (`other`), so
   there the switch leads to the other look. Office and Book are always bright, and nobody can switch that.
-  Only a board is always as the device says, because quickdraw-ui has no word for that yet.
+  A board has the same light as the pages, and so has all that opens at it (`wearing` in `src/board/look.ts`).
 - **One chooses on the home page, or in the bar of any other page.** At home all names stand at the lower edge.
   Elsewhere there's a button with the name of the look that is on, and a menu. On a phone they stand in the
   sidebar. The menu stays open, so one can try them all.
@@ -326,26 +334,28 @@ preview have it at the same address, and hear of changes, too.
 
 ## quickdraw-ui
 
-- **Pinned:** this app, the API and the shared package name the same commit of
-  its repository, because the page of a board and the server that keeps it have
-  to agree. `bun run --cwd apps/web-experimental ui:update` takes the newest one
-  in all three, or the commit or the tag that stands behind it. It checks the types, runs the tests
-  about boards, draws on one and opens the library in a real browser. Then have a look at `/lab`
-  yourself. Its changelog says what to change here (`CHANGELOG.md`, "What to change in your app").
+- **From npm, and the same version three times:** this app, the API and the shared package name it, because
+  the page of a board and the server that keeps it have to agree. Patches come with Dependabot's monthly pull
+  request, in all three at once.
+- **Any other version is one command:** `bun run --cwd apps/web-experimental ui:update` takes the newest one, or
+  the one that stands behind it (`0.4.1`). It checks the types, runs the tests about boards, draws on one and
+  opens the library in a real browser. Then have a look at `/lab` yourself. Its changelog says what to change
+  here (`CHANGELOG.md`, "What to change in your app").
+- **Something that has no version yet** works, too: name a commit, a branch (`refs/heads/dev`) or a pull request
+  (`refs/pull/10/head`). That comes from GitHub, as TypeScript, which Node refuses inside `node_modules`. The API's
+  build takes it in anyway, as all that is only there for the build. And the browser tests, which run the API from
+  its source, read it through a hook (`apps/browser-tests/fixtures.ts`). Before you merge, take a version again.
 - **A new one goes to the server first, then to the pages.** One deploy brings both. How two versions
   get on with each other meanwhile stands below, under "Boards".
-- **What comes from its `/unstable` can be different in any version:** `Copy`, with which the tests
-  have a page, and what `again.ts`, `pins.ts` and the server's text of a board need besides. Whatever
-  of that gets a place in `Room` one day goes from here.
-- **It comes as TypeScript,** which Node refuses inside `node_modules`. So the
-  API's build takes it in (`noExternal` in its `tsup.config.ts`), and the browser
-  tests, which run the API from its source, read it through a hook
-  (`apps/browser-tests/fixtures.ts`).
+- **What comes from its `/unstable` can be different in any version,** also in a patch, and no changelog says so:
+  `Copy`, with which the tests have a page, and what `again.ts`, `pins.ts` and the server's text of a board need
+  besides. Then Dependabot's pull request is red, and somebody finishes it. Whatever of that gets a place in `Room`
+  one day goes from here.
 - **From disk:** with `QUICKDRAW_UI=../quickdraw-ui` in `.env.local`,
   `bun run dev` links that folder instead, and each change there loads the page
   by itself. Its types count too: when they are red, the folder may be
-  half-finished. `bun install` brings the commit back, and a build takes
-  nothing else. The API keeps the pinned commit, also then.
+  half-finished. `bun install` brings the one from npm back, and a build takes
+  nothing else. The API keeps that one, also then.
 
 ## The library
 

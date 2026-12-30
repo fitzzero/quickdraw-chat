@@ -13,6 +13,7 @@ import {
   watchLoads,
 } from "../first-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
+import { setLetters, sizes } from "../letters.js";
 import { isTaken, leave, openSilent, places, tookLong } from "../pages-steps.js";
 import { main, openMine, staysPut, topOf } from "../steps.js";
 
@@ -72,6 +73,31 @@ for (const each of PAGES) {
       await keeps(page, { look });
       await staysTheSame(page, each, LOOKS[look].name);
     }
+  });
+}
+
+for (const [k, [path, name]] of PAGES.entries()) {
+  test(`${path} is in letters twice as large before its script, and after it`, async ({
+    context,
+    look: own,
+  }) => {
+    // Every look, but not on each page
+    const looks = EACH_LOOK.filter((one) => GLASS.has(one) === GLASS.has(own));
+    const look = looks[k % looks.length];
+    const page = await context.newPage();
+    await setLetters(page, 2);
+    await keeps(page, { look });
+    const { letGo } = await holdScripts(page);
+    await openSilent(page, path);
+    const before = await sizes(page);
+    await letGo();
+    expect(await sizes(page)).toEqual(before);
+    // Only with the script, a row without room goes on in the next line. Then it's what that writes by itself
+    const isAsBefore = await lookAt(page, name);
+    await comesFromAnother(page, addressOf(path));
+    await openSilent(page, path);
+    await isTaken(page);
+    await isAsBefore();
   });
 }
 
