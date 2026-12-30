@@ -69,21 +69,14 @@ export const app = pages(steady(PAGES), {
     throw new Error("Each page says its own look, and this one doesn't");
   },
   widths: WIDTHS,
-  // The first page begins with what a build can know as well (first.ts). So it says what stands in its HTML already
+  // The first page begins with what a build can know as well (first.ts). So it says what stands in its HTML already,
+  // and all the rest comes right after that (pages-page.ts)
   start: (): Shared => {
     const { look, awaited } = frame.now;
     const puts = (): Skin => {
       throw new Error("No look has come yet");
     };
     return { ...NOTHING_YET, look, awaited, puts };
-  },
-  // And right after that, all the rest
-  follow: (set) => {
-    const hear = (around: Around): void => {
-      set(() => around);
-    };
-    hear(frame.now);
-    return frame.follow(hear);
   },
 });
 

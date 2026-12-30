@@ -55,6 +55,10 @@ function goOnWithNewCode(all: Standings): void {
   };
 }
 
+/** Tells every page what the frame knows. */
+const hear = (): void => {
+  app.set(() => frame.now);
+};
 /** Shows the page of this address once its code is there, and quickdraw-ui all others after it. */
 async function begin(): Promise<void> {
   const root = find("#page", HTMLElement);
@@ -70,6 +74,10 @@ async function begin(): Promise<void> {
     then(page, () => {
       if (skin) page.wear(skin);
     });
+    // Only now, because whoever has pressed something by then did that on the page that they saw. The server may
+    // have said already that they have to sign in, and then another one stands there
+    hear();
+    frame.follow(hear);
     if (WATCHING && standings) goOnWithNewCode(standings);
   } catch (error) {
     const line = document.createElement("p");
@@ -112,9 +120,20 @@ window.addEventListener("pageshow", ({ persisted }) => {
   if (persisted && isStandardChosen()) location.reload();
 });
 // Whatever is there belongs to whoever was signed in, so somebody else begins anew
-let known: string | null | undefined;
+let known: string | undefined;
 connection.onHello(({ userId }) => {
-  if (known !== undefined && known !== userId) location.reload();
-  known = userId;
+  if (known !== undefined && userId !== null && known !== userId) location.reload();
+  known ??= userId ?? undefined;
 });
+/**
+ * After the end of their session, the page still has what somebody was typing. They can have signed in again in another
+ * window, and no server tells this one.
+ */
+const askAgain = (): void => {
+  if (known === undefined || frame.now.who !== "nobody" || document.hidden) return;
+  connection.close();
+  connection.open();
+};
+window.addEventListener("focus", askAgain);
+document.addEventListener("visibilitychange", askAgain);
 connection.open();

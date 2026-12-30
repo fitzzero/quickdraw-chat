@@ -71,6 +71,62 @@ test("a session that ends elsewhere takes the chat along, and its name", async (
   await expect(page.getByText("Welcome 👋")).toBeHidden();
 });
 
+test.describe("whoever signs out in one window, and comes back to a chat in another one", () => {
+  /** A chat with a message that somebody has begun, and another window of theirs, where they sign out. */
+  async function signOut({
+    demo,
+    open,
+  }: Pick<Parameters<Parameters<typeof test>[2]>[0], "demo" | "open">) {
+    const page = await open("user", `/chats/${demo.chatId}`);
+    await expect(page.getByText(SEEDED)).toBeVisible();
+    await page.getByRole("textbox", { name: "Message" }).fill("Half a thought");
+    const other = await page.context().newPage();
+    await other.goto(addressOf("/account"));
+    await other.getByRole("button", { name: "Sign Out All Devices" }).click();
+    const question = other.getByRole("dialog");
+    await question.getByRole("button", { name: "Sign Out All Devices" }).click();
+    await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
+    await expect(page).toHaveURL(addressOf(`/chats/${demo.chatId}`));
+    const comeBack = (): Promise<void> =>
+      // oxlint-disable-next-line project/by-role-and-name -- for Playwright, each window always has the focus
+      page.evaluate(() => {
+        window.dispatchEvent(new Event("focus"));
+      });
+    const signIn = async (name: string): Promise<void> => {
+      await other.goto(addressOf("/auth/login"));
+      await other.getByRole("button", { name: "Continue as demo user" }).click();
+      await other.getByRole("link", { name }).click();
+      await expect(other).toHaveURL(addressOf("/"));
+    };
+    return { page, comeBack, signIn };
+  }
+
+  test("finds it as it was once they have signed in there again", async ({ demo, open }) => {
+    const { page, comeBack, signIn } = await signOut({ demo, open });
+    await comeBack();
+    await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
+    await signIn("Demo User");
+    await comeBack();
+    await expect(page.getByText(SEEDED)).toBeVisible();
+    const field = page.getByRole("textbox", { name: "Message" });
+    await expect(field).toHaveValue("Half a thought");
+    await page.getByRole("button", { name: "Send message" }).click();
+    const messages = page.getByRole("list", { name: "Message" });
+    await expect(messages.getByText("Half a thought")).toBeVisible();
+    await expect(field).toHaveValue("");
+  });
+
+  test("and somebody else finds nothing of theirs", async ({ demo, open }) => {
+    const { page, comeBack, signIn } = await signOut({ demo, open });
+    await signIn("Demo Admin");
+    const isAnew = page.waitForEvent("load");
+    await comeBack();
+    await isAnew;
+    await expect(page.getByText(SEEDED)).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue("");
+  });
+});
+
 test("what I send is there at once, and nothing moves when the server has it", async ({
   open,
   rows,

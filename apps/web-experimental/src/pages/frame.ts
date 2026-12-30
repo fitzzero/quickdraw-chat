@@ -81,6 +81,8 @@ export class Frame {
   public now = NOTHING_YET;
   private readonly heard = new Set<(now: Around) => void>();
   private held: ReturnType<Frame["hold"]> | undefined;
+  /** Whose page it is. Somebody else gets it anew (pages-page.ts), and until then it says that nobody is here. */
+  private owner: string | undefined;
   /** Chats that are on their way. */
   private readonly asked = new Set<string>();
   private slow: ReturnType<typeof setTimeout> | undefined;
@@ -131,19 +133,23 @@ export class Frame {
   private readonly look = (): void => {
     const state = this.connection.getState();
     const session = sessionOf(state);
-    const userId = session.is === "signed in" ? session.userId : undefined;
+    const somebody = session.is === "signed in" ? session.userId : undefined;
+    this.owner ??= somebody;
+    const userId = somebody === this.owner ? somebody : undefined;
     if (this.held?.userId !== userId) {
       this.held?.user.release();
       this.held?.chats.release();
       this.held = userId === undefined ? undefined : this.hold(userId);
     }
-    const who = this.who(session.is);
+    const who = this.who(somebody === userId ? session.is : "signed out");
     this.wait(who === "connecting");
     this.set({ me: userId, who, chats: this.chats(), isLost: state.reconnecting });
   };
 
   private who(is: Session["is"]): Around["who"] {
-    if (is === "signed out") return "nobody";
+    // Once a session is over, all stays as it is until the server says who is here by now
+    const isOver = is === "connecting" && this.now.who === "nobody";
+    if (is === "signed out" || isOver) return "nobody";
     if (is === "failed") return "too old";
     if (this.held === undefined) return "connecting";
     const { data: user, error } = this.held.user.current();
