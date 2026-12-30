@@ -24,6 +24,8 @@ import { type Shares, sharesOf, weightOfRow } from "./weight.js";
 export interface Limits extends Times {
   /** Whoever has heard that there's no room, and asks again sooner than that, gets the answer only then. */
   readonly again: number;
+  /** Who may come was asked when their call began. When a board takes longer than that to open, it's asked once more. */
+  readonly soon: number;
   /** All of them together may take so much. */
   readonly memory: number;
 }
@@ -31,8 +33,6 @@ export interface Limits extends Times {
 const logger = createServiceLogger("boardService");
 /** The log says so often that there's no room, in milliseconds. */
 const OFTEN = 10 * 60_000;
-/** Who may come was asked when their call began. That's good for so many milliseconds. */
-const SOON = 200;
 
 function gone(): never {
   throw new QuickdrawError("NOT_FOUND", "This board is gone");
@@ -70,7 +70,7 @@ export class OpenBoards {
       await board.look();
       return board;
     }
-    const until = performance.now() + SOON;
+    const until = performance.now() + this.limits.soon;
     const asks = async (): Promise<void> => {
       if (performance.now() > until) await askAgain();
     };

@@ -18,6 +18,10 @@ import { serviceNames } from "../../services/index.js";
 import { createTestChat, createTestMessage } from "../factories/chat-factory.js";
 import { createTestUser } from "../factories/user-factory.js";
 import { agent, startTestApp, user, type ApiTestApp } from "../utils/app.js";
+// ── quickdraw-experimental:start ──
+import type { AppPrincipal } from "../../quickdraw.js";
+import { withKey } from "../utils/board-agent.js";
+// ── quickdraw-experimental:end ──
 
 let app: ApiTestApp;
 
@@ -48,6 +52,7 @@ interface Fixture {
   // ── quickdraw-game:end ──
   // ── quickdraw-experimental:start ──
   readonly board: string;
+  readonly boardAgent: AppPrincipal;
   // ── quickdraw-experimental:end ──
 }
 
@@ -170,6 +175,7 @@ async function seed(): Promise<Fixture> {
     // ── quickdraw-game:end ──
     // ── quickdraw-experimental:start ──
     board: board.id,
+    boardAgent: await withKey(owner.id),
     // ── quickdraw-experimental:end ──
   };
 }
@@ -192,7 +198,7 @@ describe("the access snapshot", () => {
         agentAdmin: agent(seeded.admin),
         // ── quickdraw-experimental:start ──
         // an agent of the owner's with a key for boards, which opens nothing else
-        boardAgent: { userId: seeded.owner, kind: "board-agent" as const, serviceAccess: {} },
+        boardAgent: seeded.boardAgent,
         // ── quickdraw-experimental:end ──
       }),
       reset: seed,

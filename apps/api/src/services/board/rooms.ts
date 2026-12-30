@@ -22,6 +22,7 @@ const LIMITS: Omit<Limits & DoorTimes, "memory"> = {
   comes: 10_000,
   // less than the 5 seconds after which a page asks again
   again: 4_000,
+  soon: 200,
   visit: 60_000,
   hears: 5_000,
   quiet: 2_500,

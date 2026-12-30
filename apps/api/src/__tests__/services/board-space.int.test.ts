@@ -175,13 +175,13 @@ describe("when all of the memory for open boards is in use", () => {
   });
 
   it("whoever loads their page again finds their board, also when somebody else waits", async () => {
-    await server.start(1, { comes: 600 });
+    await server.start(1, { comes: 1_500 });
     const [ada = "", ben = ""] = await people("Ada", "Ben");
     const { id, page } = await server.own(ada);
     const board = boards().at(id);
     const bens = await server.open(await boardOf(ben), ben);
     await waits(bens);
-    await pause(600);
+    await pause(1_500);
     page.close();
     await pause(200);
     const again = await server.comes(id, ada);
@@ -208,7 +208,8 @@ describe("when all of the memory for open boards is in use", () => {
   });
 
   it("a board opens with six small questions to the database", async () => {
-    const app = await server.start(1);
+    // and with one more on a slow computer
+    const app = await server.start(1, { soon: 60_000 });
     const [ada = ""] = await people("Ada");
     const id = await boardOf(ada);
     const { call } = await app.connect(user(ada));

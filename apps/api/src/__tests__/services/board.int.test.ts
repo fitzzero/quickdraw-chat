@@ -34,6 +34,7 @@ import {
   type ApiTestApp,
   type StartOptions,
 } from "../utils/app.js";
+import { withKey } from "../utils/board-agent.js";
 import { BoardPage } from "../utils/board-page.js";
 import { takeATurn } from "../utils/board-turn.js";
 import { Line } from "../utils/line.js";
@@ -933,7 +934,13 @@ describe("nothing that was drawn gets lost", () => {
         await call.boardService.enter({ id, page: "ada's phone" });
         const sent: Sent = { id: "late", page: "ada's phone", at: 2, changes: [inHome("Late")] };
         const back: Change[] = [{ do: "remove", box: "Home.Menu" }];
-        for (const one of [sent, { ...sent, changes: back, undoes: "ada's phone 1" }]) {
+        // As large as only one can be that takes another one back. This server doesn't know that one
+        const large = Array.from({ length: 501 }, (_, k) => inHome(`Box ${String(k)}`));
+        for (const one of [
+          sent,
+          { ...sent, changes: back, undoes: "ada's phone 1" },
+          { ...sent, changes: large, undoes: "nothing" },
+        ]) {
           await expect(call.boardService.stroke({ id, sent: one })).rejects.toMatchObject({
             code: "CONFLICT",
           });
@@ -1385,7 +1392,7 @@ describe("who may do what on a board", () => {
         moderator: { ...user(dan.id), serviceAccess: { boardService: "Moderate" } },
         agent: agent(ada),
         // an agent that came with a key for boards
-        key: { userId: ada, kind: "board-agent", serviceAccess: {} },
+        key: await withKey(ada),
       },
       cases: [
         { method: "get", input: { id }, allow: mayLook },
@@ -1521,6 +1528,7 @@ describe("who may do what on a board", () => {
     ];
     const watcher = await open(id, ada, "ada's");
     watcher.page.draw([HOME]);
+    await agreed(watcher);
     const { hands, said } = watcher.page;
 
     const cases: [
