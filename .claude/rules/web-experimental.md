@@ -164,9 +164,9 @@ preview have it at the same address, and hear of changes, too.
   on. In a page that runs, quickdraw-ui does that. Before that, the HTML looks whether they're the usual ones, and
   asks for one more style sheet if not (`letters-<look>` in `first/`, `lettersFor` in `src/pages/rules.ts`). Until
   the script comes, no row goes on in a new line, so a very wide one can reach out of the window then. Chrome on
-  Android wants to be asked for it (`text-scale` in `pages.html`). A board and the lab don't ask, because their own
-  bars have fixed sizes. **So a drawing gives no width to a word or a number:** that stays as it is, and what
-  has no room in it breaks in the middle. `letters-here.spec.ts` reads each word of all pages at twice the size.
+  Android wants to be asked for it (`text-scale` in `pages.html`). Only a board doesn't ask, because its bars have
+  fixed sizes. **So a drawing gives no width to a word or a number:** that stays as it is, and what has no room in it
+  breaks in the middle. `letters-here.spec.ts` reads each word of all pages at twice the size.
 - **What the device remembers for the first picture is no secret** (`awaited.ts`): how many chats stood
   in the menu. No name, no title and no id, because the next person here would see that before the
   server has said who they are.
@@ -359,11 +359,11 @@ preview have it at the same address, and hear of changes, too.
 
 ## The library
 
-`src/lab/`, at `/lab`: every part and every page of this app in all its looks, side by
+`src/lab/`, at `/lab`: every part and every page of this app in all its states, side by
 side, by quickdraw-ui's `openLab`.
 
-- **Nobody writes a story.** All of it comes from the drawings, so a new state in a drawing is a new
-  look there. A new page comes by itself, out of the table of addresses. Any other drawing goes into
+- **Nobody writes a story.** All of it comes from the drawings, so a new state in a drawing is there by
+  itself. A new page comes by itself, out of the table of addresses. Any other drawing goes into
   `library.ts` or `boards.ts`, by the name that people look for, and a test says when one is missing.
 - **It wears whatever the app can wear,** with the bones in the chosen ink, on a desk or a phone, by day or at
   night. Its long words show at once where a page has no room for them. So have a look there before you

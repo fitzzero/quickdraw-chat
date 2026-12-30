@@ -395,7 +395,7 @@ bun run build-storybook  # Static build (also a CI gate)
 
 # ── quickdraw-experimental:start ──
 # The app that quickdraw-ui draws has its own catalog, at /lab: every part and page in
-# all its looks, made of its drawings. A new state in a drawing is one more look there
+# all its states, made of its drawings. A new state in a drawing is there by itself
 # ── quickdraw-experimental:end ──
 
 # Linting and formatting

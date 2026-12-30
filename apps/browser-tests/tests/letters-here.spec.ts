@@ -84,21 +84,22 @@ for (const [what, views] of Object.entries(VIEWS)) {
   });
 }
 
-test("a page that is open gets other letters at once, and so do all others", async ({ open }) => {
+test("a page that is open gets other letters at once", async ({ open }) => {
   const page = await open("user", "/chats");
   await isTaken(page);
-  /** How large the letters of the page's title are. */
-  const size = async (title: string): Promise<number> => {
-    const found = (await sizes(page)).find((one) => one.startsWith(`${title}: `));
-    return Number.parseFloat(found?.slice(title.length + 2) ?? "");
+  /** How large the letters of its title are. */
+  const size = async (): Promise<number> => {
+    const title = (await sizes(page)).find((one) => one.startsWith("Your Chats: "));
+    return Number.parseFloat(title?.split(": ")[1] ?? "");
   };
-  const usual = await size("Your Chats");
+  const usual = await size();
   await setLetters(page, 2);
-  await expect.poll(() => size("Your Chats")).toBe(2 * usual);
+  await expect.poll(size).toBe(2 * usual);
+  // And so does whatever comes after it
   await menu(page, "Boards");
   await expect(page).toHaveURL(addressOf("/board"));
   await page.goBack();
-  await expect.poll(() => size("Your Chats")).toBe(2 * usual);
+  await expect.poll(size).toBe(2 * usual);
   await setLetters(page, 1);
-  await expect.poll(() => size("Your Chats")).toBe(usual);
+  await expect.poll(size).toBe(usual);
 });

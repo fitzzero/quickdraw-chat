@@ -508,3 +508,40 @@ for (const [way, comeTo] of Object.entries(WAYS)) {
     });
   });
 }
+
+/** Somebody writes a message in letters so many times as large as usual, and the script takes long. */
+async function writeEarly(page: Page, by: number, chatId: string) {
+  await setLetters(page, by);
+  const { letGo } = await WAYS["for the first time"](page, addressOf(`/chats/${chatId}`));
+  const field = page.getByRole("textbox", { name: "Message" });
+  await field.pressSequentially("I was quicker");
+  return { field, letGo };
+}
+for (const [size, by] of [
+  ["of the usual size", 1],
+  ["twice as large", 2],
+] as const) {
+  test(`whoever types and then presses something keeps both, in letters ${size}`, async ({
+    demo,
+    open,
+  }) => {
+    const page = await open("user", "/nowhere");
+    const { field, letGo } = await writeEarly(page, by, demo.chatId);
+    // On a phone, the looks are in the menu
+    const look = page.getByRole("button", { name: /^Look: / });
+    await look.or(page.getByRole("button", { name: "Open menu" })).click();
+    await letGo();
+    await expect(page.getByRole("button", { name: LOOKS.office.name })).toBeVisible();
+    await expect(field).toHaveValue("I was quicker");
+  });
+}
+test("Enter counts once in letters twice as large, too", async ({ demo, open }) => {
+  const page = await open("user", "/nowhere");
+  const { field, letGo } = await writeEarly(page, 2, demo.chatId);
+  await field.press("Enter");
+  await letGo();
+  await expect(page.getByText("I was quicker")).toBeVisible();
+  await expect(page.getByText("Sending…")).toBeHidden();
+  await expect(page.getByText("I was quicker")).toHaveCount(1);
+  await expect(field).toHaveValue("");
+});
