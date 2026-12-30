@@ -3,7 +3,7 @@
 
 import type { Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
-import { menu, openMine } from "../steps.js";
+import { main, menu, openMine } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does all of this");
 
@@ -25,6 +25,60 @@ test("without a page to go back to, it leads to the home page of this app", asyn
   await page.getByRole("link", { name: "Demo User" }).click();
   await expect(page).toHaveURL(addressOf("/"));
   await openMine(page, "Demo User");
+});
+
+test("whoever signs in is back at once, and nothing of the standard app loads", async ({
+  open,
+}) => {
+  const page = await open(null, "/profile");
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+  await main(page).getByRole("link", { name: "Sign In" }).click();
+  await page.getByRole("button", { name: "Continue as demo user" }).click();
+  await page.getByRole("link", { name: "Demo User" }).click();
+  await expect(page).toHaveURL(addressOf("/profile"));
+  await expect(main(page).getByRole("heading", { name: "Demo User" })).toBeVisible();
+  expect(asked).toContain("/auth/callback");
+  expect(asked.filter((path) => path.startsWith("/_next/"))).toEqual([]);
+});
+
+test.describe("where a sign-in comes back to", () => {
+  /** Comes back from a provider, with what the tab has kept. It goes on before it has loaded. */
+  async function comeBack(page: Page, kept?: string): Promise<void> {
+    if (kept !== undefined) {
+      // oxlint-disable-next-line project/by-role-and-name -- once, and not again on each page after it
+      await page.evaluate((path) => {
+        sessionStorage.setItem("returnTo", path);
+      }, kept);
+    }
+    await page.goto(addressOf("/auth/callback"), { waitUntil: "commit" });
+  }
+
+  test("is the page where one was, with its question, and only once", async ({ open }) => {
+    const page = await open("user", "/chats");
+    await comeBack(page, "/nowhere/at-all?from=mail");
+    await expect(page).toHaveURL(addressOf("/nowhere/at-all?from=mail"));
+    await comeBack(page);
+    await expect(page).toHaveURL(addressOf("/"));
+  });
+
+  // The same as in apps/web/src/__tests__/auth-callback.test.tsx
+  for (const kept of [
+    "",
+    "chats",
+    "https://example.com",
+    "//example.com",
+    "/\\example.com",
+    "/\t/example.com",
+    "/\n/example.com",
+    "/\r/example.com",
+  ]) {
+    test(`is the home page, and not ${JSON.stringify(kept)}`, async ({ open }) => {
+      const page = await open("user", "/chats");
+      await comeBack(page, kept);
+      await expect(page).toHaveURL(addressOf("/"));
+    });
+  }
 });
 
 test("whoever is signed in already goes on to where they wanted to", async ({ open }) => {

@@ -258,7 +258,9 @@ const nextConfig = {
       // ── quickdraw-experimental:start ──
       // In `next dev`, nothing may be older than the code
       ...(from === FILES ? KEPT : []),
-      ...Object.keys(PAGES).filter(hasPage).flatMap(keptAt),
+      ...Object.keys({ ...PAGES, ...DOCUMENTS })
+        .filter(hasPage)
+        .flatMap(keptAt),
       // ── quickdraw-experimental:end ──
       { source: "/:path*", headers: securityHeaders },
     ]);

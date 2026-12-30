@@ -376,6 +376,10 @@ test.describe("what the browser has kept", () => {
     await page.reload();
     await menu(page, "Sign In");
     await expect(page).toHaveURL(/\/auth\/login$/u);
+    await page.getByRole("button", { name: "Continue as demo user" }).click();
+    await page.getByRole("link", { name: "Demo User" }).click();
+    await expect(page).toHaveURL(addressOf("/"));
+    await openMine(page, "Demo User");
   });
 });
 

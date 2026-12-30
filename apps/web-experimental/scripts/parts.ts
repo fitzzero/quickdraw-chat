@@ -81,6 +81,8 @@ export const filesOf = (name: DocumentName): { readonly in: string; readonly out
 export const COPIED: ReadonlyMap<string, string> = new Map([
   // For the standard app's router, which asks for a page that isn't its own (its next.config.mjs)
   ["elsewhere.txt", "elsewhere.txt"],
+  // Where every sign-in comes back to
+  ["callback.html", "callback.html"],
   ...lettersOfLooks(),
 ]);
 /**
