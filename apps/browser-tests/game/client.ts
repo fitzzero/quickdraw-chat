@@ -54,6 +54,8 @@ export class WebClient {
   private timer: NodeJS.Timeout | null = null;
   private draining = false;
   private respawning = false;
+  /** This page's player died again before the last press on Respawn was done. */
+  private diedAgain = false;
 
   constructor(
     public readonly name: string,
@@ -228,8 +230,12 @@ export class WebClient {
   }
 
   private respawnLater(): void {
-    // One press that waits for its button: the player has to come back, however slow the page is
-    if (this.respawning) return;
+    // One press that waits for its button: the player has to come back, however slow the page is.
+    // Who comes back beside another snake can be dead before that press is done: then one more
+    if (this.respawning) {
+      this.diedAgain = true;
+      return;
+    }
     this.respawning = true;
     setTimeout(() => {
       const button = this.page?.getByRole("button", { name: /respawn|try again/i });
@@ -237,6 +243,9 @@ export class WebClient {
         .catch(() => undefined)
         .finally(() => {
           this.respawning = false;
+          if (!this.diedAgain) return;
+          this.diedAgain = false;
+          this.respawnLater();
         });
     }, RESPAWN_AFTER_MS);
   }
