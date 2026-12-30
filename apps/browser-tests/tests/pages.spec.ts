@@ -499,8 +499,9 @@ test.describe("a page whose code is still on its way", () => {
     await page.route(/\/_ui\/chunks\//u, (route) =>
       old.isGone ? route.fulfill({ status: 404, body: "Not Found" }) : route.continue(),
     );
-    page.once("framenavigated", () => {
-      old.isGone = false;
+    // Not when the browser only keeps where somebody is, which counts as going somewhere, too
+    page.on("request", (request) => {
+      if (request.isNavigationRequest()) old.isGone = false;
     });
     await menu(page, "High Scores");
     await expect(page.getByText("No scores yet — go play!")).toBeVisible();
