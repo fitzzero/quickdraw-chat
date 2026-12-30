@@ -77,7 +77,7 @@ export class LiveMembers {
       },
       // Whoever asks hears of every change from then on, on this connection. It says so at once when
       // there is one.
-      // `holdJoin` does this too. Until core has a file for each function, all pages would load 0.8 KB for it
+      // Core's `holdJoin` does this too, but each chat would load 0.9 KB more for it
       this.connection.onHello(this.again),
     ];
     this.tell();

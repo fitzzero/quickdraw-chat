@@ -251,8 +251,8 @@ preview have it at the same address, and hear of changes, too.
   line. And a page's policy still allows styles in the HTML (`scripts/policy.ts`).
   <!-- ── quickdraw-game:start ── -->
 - **A query that somebody watches** is `watchQuery` (`watched.ts`): it asks again when its
-  models have changed, and after a lost connection. Core's `holdQuery` does that too, but core has
-  all that it can do without React in one file. So every page would load 2.5 KB more for it.
+  models have changed, and after a lost connection. Core's `holdQuery` does that too, but the page
+  that asks would load 3 KB more for it.
   <!-- ── quickdraw-game:end ── -->
 - **A box called `Main` is the page's `<main>`, and `Header` its `<header>`,** on a desk and on a
   phone. So every page has a `Main` that is always there, and has its states inside of it.
