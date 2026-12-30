@@ -22,6 +22,7 @@ paths:
   - "apps/browser-tests/letters.ts"
   - "apps/browser-tests/tests/lab.spec.ts"
   - "apps/browser-tests/tests/mine-here.spec.ts"
+  - "apps/browser-tests/tests/scripts-here.spec.ts"
 ---
 
 # The quickdraw-ui app
@@ -91,6 +92,20 @@ the time when it was an experiment.
     doesn't send first what is urgent.
   - A board draws from the first moment on, so its script brings all of that along. The lab never asks for these files,
     because the browser draws everything there.
+- **The browser runs our scripts, and no others.** Each page has its policy in its own HTML, before anything
+  else (`scripts/policy.ts`). It's enforced on every server, and in `bun run dev`, too. A file runs when it
+  comes from this site, and a script in the HTML when the policy names it by what is in it.
+  - _A script in the HTML_ works by itself, as long as nothing changes the page after `sent`
+    (`scripts/parts.ts`). In a finished build it stands there without its spaces and remarks.
+  - _Code in an attribute never runs,_ such as `onclick="…"`, nor does an address that begins with
+    `javascript:`, or a text that is made into code. Listen for the event instead.
+  - _Something from elsewhere_ is one address in `policyFor`: a script that counts visits, or a server that a
+    page asks. A sound, a video or a frame needs a line there even when it comes from this site. A CDN can add a
+    script by itself, and that one is refused, too. A page never loads again for it.
+  - _In a browser test, a refusal is an error:_ it says which page asked for what (`hearRefusals` in
+    `apps/browser-tests/fixtures.ts`). `scripts-here.spec.ts` opens every page, and puts scripts into it by
+    force. `scripts/served.ts` looks whether a server sends each page with its policy.
+  - _Styles may still stand in the HTML,_ because quickdraw-ui writes some while a page runs.
 
 ## While one develops
 
@@ -228,8 +243,8 @@ preview have it at the same address, and hear of changes, too.
   through doors, but only `home-words.ts` imports them, and not `standard.ts`, for the same reason.
 - **What quickdraw-ui can't do yet** is marked with `quickdraw-ui, to go with a later version`,
   beside the smallest thing that does it here. A newer version takes both away. Right now: cards are cut
-  into rows (`rows.ts`), as many as have room (`across`). And a long title in the bar goes on in the next
-  line.
+  into rows (`rows.ts`), as many as have room (`across`). A long title in the bar goes on in the next
+  line. And a page's policy still allows styles in the HTML (`scripts/policy.ts`).
   <!-- ── quickdraw-game:start ── -->
 - **A query that somebody watches** is `watchQuery` (`watched.ts`): it asks again when its
   models have changed, and after a lost connection. Core's `holdQuery` does that too, but core has

@@ -96,6 +96,31 @@ for (const [visitor, who] of VISITORS) {
   });
 }
 
+test("a page whose style sheet doesn't come loads again, once the web server has it", async ({
+  isMobile,
+  open,
+}) => {
+  test.skip(isMobile, "a page asks for its files in the same way on every screen");
+  const page = await open("user", "/nowhere");
+  await leave(page);
+  const server = { isWhole: false };
+  // The one of the look that somebody has chosen
+  await page.route(/\/_ui\/first\//u, (route) =>
+    server.isWhole ? route.continue() : route.fulfill({ status: 502, body: "Bad gateway" }),
+  );
+  let loads = 0;
+  page.on("domcontentloaded", () => {
+    loads += 1;
+  });
+  await page.goto(addressOf("/chats"));
+  await isTaken(page);
+  server.isWhole = true;
+  await expect.poll(() => loads).toBe(2);
+  await isTaken(page);
+  await expect(page.getByRole("heading", { name: "Your Chats" })).toBeVisible();
+  expect(loads).toBe(2);
+});
+
 test("the browser never keeps a file that wasn't there, nor one of another build", async ({
   open,
 }) => {

@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="text-scale" content="scale" />
     <meta name="color-scheme" content="light dark" />
     <meta name="robots" content="noindex" />
     <title>Completing sign in…</title>
@@ -27,10 +28,16 @@
         margin: 0;
         place-content: center;
         font:
-          16px system-ui,
+          medium system-ui,
           sans-serif;
         opacity: 0;
         animation: come 0s 1s forwards;
+      }
+      /* As large as somebody has set all letters. An iPhone only says that in a font of its own */
+      @supports (-webkit-touch-callout: none) {
+        body {
+          font: -apple-system-body;
+        }
       }
       @keyframes come {
         to {

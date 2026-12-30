@@ -95,7 +95,10 @@ test("a change shows by itself, and nothing that was open is lost", async ({
   // All pages begin with this one, so the page has to load. It goes on from here, and needs no first picture
   const html = page.waitForResponse((answer) => answer.request().isNavigationRequest());
   copy.save("src/pages/frame.ts", "const LATEST = 3;", "const LATEST = 2;");
-  expect(await (await html).text()).toContain('<div id="page"></div>');
+  const sent = await (await html).text();
+  expect(sent).toContain('<div id="page"></div>');
+  // `open` hears what that refuses
+  expect(sent).toContain('<meta http-equiv="Content-Security-Policy"');
   await expect.poll(() => loads).toBe(1);
   await expect(nameIn(page, "Plans, really")).toBeVisible();
   await isAllThere("Say something");

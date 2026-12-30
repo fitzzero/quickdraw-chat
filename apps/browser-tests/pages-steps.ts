@@ -110,6 +110,17 @@ export async function loseWhatDraws(
 }
 
 /**
+ * All of its HTML is there, and so are the style sheets that it asks for. Before that, a title can stand in the page
+ * without its size and its place. Nobody sees that, because a browser shows nothing until then, but a test could measure
+ * it.
+ */
+export const isThrough = (page: Page): Promise<void> =>
+  expect
+    // oxlint-disable-next-line project/by-role-and-name -- only the browser knows that
+    .poll(() => page.evaluate(() => document.readyState))
+    .not.toBe("loading");
+
+/**
  * Opens a page whose server says nothing, so it only knows what it brings along. However long this takes on a
  * busy computer, the page doesn't find that slow (`SLOW` in src/pages/frame.ts) before `tookLong`.
  */
@@ -126,6 +137,7 @@ export async function openSilent(page: Page, path: string): Promise<void> {
   await page.routeWebSocket(/\/socket\.io\//u, () => undefined);
   await page.route(/\/auth\/providers/u, () => undefined);
   await page.goto(addressOf(path), { waitUntil: "commit" });
+  await isThrough(page);
 }
 /** Now it does. */
 export const tookLong = (page: Page): Promise<boolean> =>

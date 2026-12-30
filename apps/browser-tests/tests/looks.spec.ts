@@ -319,8 +319,10 @@ test("nobody loads a look that they don't wear, nor its letters", async ({ brows
   const html = await (await page.request.get(addressOf("/chats"))).text();
   /** What the HTML asks for at once for whoever wears it (scripts/looks.ts in the app). */
   const filesOf = (look: LookName): string[] => {
-    const [, list = ""] = new RegExp(`"${look}":\\[([^\\]]*)`, "u").exec(html) ?? [];
-    return [...list.matchAll(/"([^"]+)"/gu)].map(([, file = ""]) => file);
+    const [, list = ""] = new RegExp(`\\b${look}"?:\\[([^\\]]*)`, "u").exec(html) ?? [];
+    const files = [...list.matchAll(/"([^"]+)"/gu)].map(([, file = ""]) => file);
+    expect(files, `the files of ${look}`).not.toEqual([]);
+    return files;
   };
   for (const look of EACH_LOOK) {
     const window = await browser.newContext();
