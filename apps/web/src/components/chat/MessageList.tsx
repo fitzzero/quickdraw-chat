@@ -10,7 +10,7 @@ import { KeepPlace } from "./KeepPlace";
 export interface FailedMessage {
   /** Tells this refused send from the others. */
   readonly key: string;
-  readonly content: string;
+  readonly text: string;
   /** Why it was not sent, for people. */
   readonly reason: string;
   /** Sends it again. */
@@ -58,10 +58,10 @@ function sentAt(iso: string): string {
 }
 
 /** A message as it was typed: its line breaks stay, and a long address wraps inside the bubble. */
-function MessageText({ content }: { content: string }): React.ReactElement {
+function MessageText({ text }: { text: string }): React.ReactElement {
   return (
     <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-      {content}
+      {text}
     </Typography>
   );
 }
@@ -83,7 +83,7 @@ function FailedBubble({ failed }: { failed: FailedMessage }): React.ReactElement
           borderRadius: 2,
         }}
       >
-        <MessageText content={failed.content} />
+        <MessageText text={failed.text} />
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.5 }}>
           <Typography variant="caption" color="error">
             {t("notSent", { reason: failed.reason })}
@@ -203,7 +203,7 @@ export function MessageList({
       )}
       <KeepPlace list={listRef}>
         {messages.map((message) => {
-          const isOwnMessage = message.userId === currentUserId;
+          const isOwnMessage = message.authorId === currentUserId;
           // On its way: shown at once, marked, until the server has it; checking
           // while a lost answer leaves open whether it does
           const isSending = pending.has(message.id);
@@ -230,7 +230,7 @@ export function MessageList({
                 }}
               >
                 <Avatar
-                  src={message.user.image ?? undefined}
+                  src={message.author.image ?? undefined}
                   sx={{
                     width: 32,
                     height: 32,
@@ -238,7 +238,7 @@ export function MessageList({
                     bgcolor: isOwnMessage ? "primary.main" : "secondary.main",
                   }}
                 >
-                  {message.user.name?.[0] ?? "U"}
+                  {message.author.name?.[0] ?? "U"}
                 </Avatar>
                 <Paper
                   elevation={1}
@@ -253,9 +253,9 @@ export function MessageList({
                     color="text.secondary"
                     sx={{ display: "block", mb: 0.5 }}
                   >
-                    {message.user.name ?? tCommon("unknownUser")}
+                    {message.author.name ?? tCommon("unknownUser")}
                   </Typography>
-                  <MessageText content={message.content} />
+                  <MessageText text={message.text} />
                   <Typography
                     variant="caption"
                     color="text.secondary"

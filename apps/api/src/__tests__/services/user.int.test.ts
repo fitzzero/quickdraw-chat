@@ -340,7 +340,7 @@ describe("UserService delete (adminDelete): the user's rows in every service go 
     ]);
     // nobody else: the chat goes, with its messages
     const alone = await createTestChat({ members: [{ userId: doomed.id }] });
-    await createTestMessage({ chatId: alone.id, userId: doomed.id });
+    await createTestMessage({ chatId: alone.id, authorId: doomed.id });
     // its only Admin: the first Moderate becomes Admin, though a Read member joined first
     const moderated = await createTestChat({
       members: [
@@ -366,7 +366,7 @@ describe("UserService delete (adminDelete): the user's rows in every service go 
     });
     // nobody else, whatever their level there: the chat goes too
     const lounge = await createTestChat({ members: [{ userId: doomed.id, level: "Read" }] });
-    await createTestMessage({ chatId: lounge.id, userId: doomed.id });
+    await createTestMessage({ chatId: lounge.id, authorId: doomed.id });
 
     await deleteUser(doomed.id);
 
@@ -469,10 +469,10 @@ describe("UserService delete (adminDelete): the user's rows in every service go 
     });
     const first = await as(users.regular.id).messageService.postMessage({
       chatId: chat.id,
-      content: "first",
+      text: "first",
     });
     // the user's message, the chat's latest activity
-    await as(doomed.id).messageService.postMessage({ chatId: chat.id, content: "latest" });
+    await as(doomed.id).messageService.postMessage({ chatId: chat.id, text: "latest" });
     const { createdAt: firstAt } = await testPrisma.message.findUniqueOrThrow({
       where: { id: first.id },
       select: { createdAt: true },
@@ -501,7 +501,7 @@ describe("UserService delete (adminDelete): the user's rows in every service go 
     });
     const message = await as(doomed.id).messageService.postMessage({
       chatId: chat.id,
-      content: "soon gone",
+      text: "soon gone",
     });
     const document = await as(doomed.id).documentService.create({ title: "Theirs" });
     await as(doomed.id).documentService.share({

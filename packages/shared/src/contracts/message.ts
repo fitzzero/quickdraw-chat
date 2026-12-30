@@ -30,10 +30,7 @@ const postMessageSchema = z.object({
   // instead of writing it twice. Left out, the server makes one.
   id: clientMessageIdSchema.optional(),
   chatId: cuidSchema("chat ID"),
-  content: z
-    .string()
-    .min(1, "Content is required")
-    .max(10000, "Content must be 10000 characters or less"),
+  text: z.string().min(1, "Text is required").max(10000, "Text must be 10000 characters or less"),
   role: z.enum(["user", "assistant", "system"]).optional(),
 });
 
@@ -47,15 +44,15 @@ const postMessageSchema = z.object({
 const messageSchema = z.object({
   id: z.string(),
   chatId: z.string(),
-  userId: z.string(),
-  content: z.string(),
+  authorId: z.string(),
+  text: z.string(),
   role: z.string(),
   createdAt: isoDateSchema,
 });
 
 /** A message with its author's public profile: what a chat's history shows. */
 const messageWithAuthorSchema = messageSchema.extend({
-  user: publicProfileSchema,
+  author: publicProfileSchema,
 });
 
 export const messageContract = defineContract("messageService", {
@@ -81,9 +78,9 @@ export const messageContract = defineContract("messageService", {
     // chat and its author, which no admin edit writes (postMessage posts)
     ...admin.contract({
       entity: messageSchema,
-      filter: ["chatId", "userId"],
+      filter: ["chatId", "authorId"],
       sort: ["createdAt"],
-      editable: ["content"],
+      editable: ["text"],
       expose: [
         "adminList",
         "adminGet",

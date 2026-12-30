@@ -11,18 +11,18 @@ const USERS = {
 
 function message(
   id: number,
-  user: (typeof USERS)[keyof typeof USERS],
-  content: string,
+  author: (typeof USERS)[keyof typeof USERS],
+  text: string,
   minutesAgo: number,
 ): MessageDTO {
   return {
     id: `msg-${id}`,
     chatId: "chat-1",
-    userId: user.id,
-    content,
+    authorId: author.id,
+    text,
     role: "user",
     createdAt: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
-    user,
+    author,
   };
 }
 
@@ -101,14 +101,14 @@ export const NotSent: Story = {
     failed: [
       {
         key: "refused-1",
-        content: "Can I join this conversation?",
+        text: "Can I join this conversation?",
         reason: "You don't have permission to do that.",
         onRetry: fn(),
         onDismiss: fn(),
       },
       {
         key: "refused-2",
-        content: "Hello?",
+        text: "Hello?",
         reason: "You don't have permission to do that.",
         onRetry: fn(),
         onDismiss: fn(),

@@ -108,7 +108,7 @@ it("has the three chats in which something was said last, live", async () => {
     expect(titles(frame)).toEqual(["Four", "Three", "Two"]);
   });
   const { chatService, messageService } = app.as(user(ada.id));
-  await messageService.postMessage({ chatId: ids[0] ?? "", content: "Hello?" });
+  await messageService.postMessage({ chatId: ids[0] ?? "", text: "Hello?" });
   await chatService.updateTitle({ id: ids[3] ?? "", title: "The fourth" });
   await vi.waitFor(() => {
     expect(titles(frame)).toEqual(["One", "The fourth", "Three"]);

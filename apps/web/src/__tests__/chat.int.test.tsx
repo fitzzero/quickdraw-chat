@@ -165,7 +165,7 @@ function dropNextAnswer(method: string): void {
 interface SentMessage {
   readonly id: string;
   readonly chatId: string;
-  readonly content: string;
+  readonly text: string;
 }
 
 /** Whether a call's input is a message send, as the chat window makes it. */
@@ -177,8 +177,8 @@ function isSentMessage(input: unknown): input is SentMessage {
     typeof input.id === "string" &&
     "chatId" in input &&
     typeof input.chatId === "string" &&
-    "content" in input &&
-    typeof input.content === "string"
+    "text" in input &&
+    typeof input.text === "string"
   );
 }
 
@@ -205,10 +205,10 @@ function holdNextCall(method: string): Promise<unknown> {
   });
 }
 
-/** Types `content` in the chat window's input and sends it. */
-function sendMessage(view: RenderResult, content: string): void {
+/** Types `text` in the chat window's input and sends it. */
+function sendMessage(view: RenderResult, text: string): void {
   fireEvent.change(view.getByPlaceholderText("Type a message..."), {
-    target: { value: content },
+    target: { value: text },
   });
   fireEvent.click(view.getByRole("button", { name: "Send message" }));
 }
@@ -216,11 +216,11 @@ function sendMessage(view: RenderResult, content: string): void {
 /** A version 4 UUID: the id the chat window makes for each message it sends. */
 const CLIENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-/** The chat's stored messages: their ids and contents. */
-async function storedMessages(chatId: string): Promise<{ id: string; content: string }[]> {
+/** The chat's stored messages: their ids and texts. */
+async function storedMessages(chatId: string): Promise<{ id: string; text: string }[]> {
   return testPrisma.message.findMany({
     where: { chatId },
-    select: { id: true, content: true },
+    select: { id: true, text: true },
   });
 }
 
@@ -250,7 +250,7 @@ describe("the chat list (myChats)", () => {
     expect(listedTitles(view)).toEqual(["Newer chat", "Older chat"]);
 
     // A message moves its chat to the top (lastMessageAt orders the list)
-    await as(bo).messageService.postMessage({ chatId: older.id, content: "bump" });
+    await as(bo).messageService.postMessage({ chatId: older.id, text: "bump" });
     await waitFor(() => {
       expect(listedTitles(view)).toEqual(["Older chat", "Newer chat"]);
     });
@@ -317,7 +317,7 @@ describe("a chat's messages (byChat)", () => {
     const view = await renderAs(ada, <ChatWindow chatId={chat.id} />);
     await view.findByText("No messages yet. Start the conversation!");
 
-    await as(bo).messageService.postMessage({ chatId: chat.id, content: "Hello from Bo" });
+    await as(bo).messageService.postMessage({ chatId: chat.id, text: "Hello from Bo" });
     await view.findByText("Hello from Bo");
   });
 
@@ -370,9 +370,9 @@ describe("a chat's messages (byChat)", () => {
     const chat = await createTestChat({ members: [{ userId: bo }] });
     const view = await renderAs(ada, <ChatWindow chatId={chat.id} />);
     await view.findByText("No messages yet. Start the conversation!");
-    const send = async (content: string, count: number): Promise<void> => {
+    const send = async (text: string, count: number): Promise<void> => {
       fireEvent.change(view.getByPlaceholderText("Type a message..."), {
-        target: { value: content },
+        target: { value: text },
       });
       fireEvent.click(view.getByRole("button", { name: "Send message" }));
       await waitFor(() => {
@@ -448,9 +448,9 @@ describe("a chat's messages (byChat)", () => {
     });
     const stored = await testPrisma.message.findMany({
       where: { chatId: chat.id },
-      select: { content: true, userId: true },
+      select: { text: true, authorId: true },
     });
-    expect(stored).toEqual([{ content: "Second time lucky", userId: ada }]);
+    expect(stored).toEqual([{ text: "Second time lucky", authorId: ada }]);
   });
 });
 
@@ -459,7 +459,7 @@ describe("an author whose row isn't there", () => {
   async function writtenByBo(): Promise<{ bo: string; view: QuickdrawRenderResult }> {
     const { ada, bo } = await twoMembers();
     const chat = await createTestChat({ members: [{ userId: ada }, { userId: bo }] });
-    await as(bo).messageService.postMessage({ chatId: chat.id, content: "Hello" });
+    await as(bo).messageService.postMessage({ chatId: chat.id, text: "Hello" });
     function Row(): React.ReactElement {
       const { error, isRemoved } = qd.userService.useEntity(bo);
       return <output>{isRemoved ? "removed" : error?.code}</output>;
@@ -520,7 +520,7 @@ describe("a send whose connection drops before its answer", () => {
     });
     expect(view.getAllByText("Cut off")).toHaveLength(1);
     expect(view.queryByTestId("failed-message")).toBeNull();
-    expect(await storedMessages(chat.id)).toEqual([{ id: sent.id, content: "Cut off" }]);
+    expect(await storedMessages(chat.id)).toEqual([{ id: sent.id, text: "Cut off" }]);
   });
 
   it("shows the server's one message, sent, when only the answer was lost and the reconnect brings nothing new", async () => {
@@ -589,7 +589,7 @@ describe("a send whose connection drops before its answer", () => {
     });
     expect(view.getAllByText("Lost on the way")).toHaveLength(1);
     const stored = await storedMessages(chat.id);
-    expect(stored.map((message) => message.content)).toEqual(["Lost on the way"]);
+    expect(stored.map((message) => message.text)).toEqual(["Lost on the way"]);
     expect(stored[0]?.id).toMatch(CLIENT_ID);
   });
 });

@@ -217,17 +217,17 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
       messages: async (chatId, from, texts) => {
         const start = Date.now() - (texts.length - 1) * 60_000;
         await testPrisma.message.createMany({
-          data: texts.map((content, index) => ({
+          data: texts.map((text, index) => ({
             chatId,
-            content,
-            userId: idOf(from),
+            text,
+            authorId: idOf(from),
             createdAt: new Date(start + index * 60_000),
           })),
         });
       },
       documents: async (titles) => {
         await testPrisma.document.createMany({
-          data: titles.map((title) => ({ title, content: "", ownerId: demo.adminId, acl: [] })),
+          data: titles.map((title) => ({ title, text: "", ownerId: demo.adminId, acl: [] })),
         });
       },
       // ── quickdraw-experimental:start ──

@@ -54,12 +54,12 @@ function tellOf(db: Db, where: { readonly id: string; readonly chatId: string })
  * Messages: access inherited from the chat a message belongs to, which is
  * also what opens a chat's `byChat` history (its anchor), so everyone who may
  * read the chat sees every message in it, and nobody else does. The author
- * holds Admin on their own messages on top (`owner("userId")`), so they may
+ * holds Admin on their own messages on top (`owner("authorId")`), so they may
  * delete them.
  */
 export const messageService = qd.defineService(messageContract, {
   model: "message",
-  access: anyOf(inherit({ from: chatContract, via: "chatId" }), owner("userId")),
+  access: anyOf(inherit({ from: chatContract, via: "chatId" }), owner("authorId")),
   // postMessage keeps its chat's lastMessageAt current
   writes: ["chat"],
   collections: { byChat: { anchor: chatContract } },
@@ -67,28 +67,28 @@ export const messageService = qd.defineService(messageContract, {
     withAuthor: {
       select: {
         chatId: true,
-        userId: true,
-        content: true,
+        authorId: true,
+        text: true,
         role: true,
         createdAt: true,
-        user: { select: { id: true, name: true, image: true } },
+        author: { select: { id: true, name: true, image: true } },
       },
       map: (row: {
         id: string;
         chatId: string;
-        userId: string;
-        content: string;
+        authorId: string;
+        text: string;
         role: string;
         createdAt: Date;
-        user: { id: string; name: string | null; image: string | null };
+        author: { id: string; name: string | null; image: string | null };
       }) => ({
         id: row.id,
         chatId: row.chatId,
-        userId: row.userId,
-        content: row.content,
+        authorId: row.authorId,
+        text: row.text,
         role: row.role,
         createdAt: row.createdAt.toISOString(),
-        user: row.user,
+        author: row.author,
       }),
     },
   },
@@ -109,11 +109,11 @@ export const messageService = qd.defineService(messageContract, {
               // so a send repeated after a lost answer writes nothing twice
               id: input.id,
               chatId: input.chatId,
-              userId: ctx.principal.userId,
-              content: input.content,
+              authorId: ctx.principal.userId,
+              text: input.text,
               role: input.role ?? "user",
             },
-            select: { id: true, chatId: true, userId: true, content: true, createdAt: true },
+            select: { id: true, chatId: true, authorId: true, text: true, createdAt: true },
           });
           // The chat's latest activity: the myChats lists order by it
           await tx.chat.update({

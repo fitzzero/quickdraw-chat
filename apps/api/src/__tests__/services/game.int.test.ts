@@ -517,7 +517,7 @@ describe("what changes the game's topic and the world chat's lists", () => {
     expect(app.frames({ event: "qd:c", socketId: boSocket.socket.id })).toHaveLength(0);
 
     // ...while a message in the world chat moves it in Bo's list, once
-    await as(ada.id).messageService.postMessage({ chatId: must(chatId), content: "hi" });
+    await as(ada.id).messageService.postMessage({ chatId: must(chatId), text: "hi" });
     await app.frames.waitFor({ event: "qd:c", socketId: boSocket.socket.id });
     await settle();
     expect(app.frames({ event: "qd:c", socketId: boSocket.socket.id })).toHaveLength(1);

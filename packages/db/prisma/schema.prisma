@@ -14,6 +14,7 @@ datasource db {
 // User & Authentication Models
 // ============================================================================
 
+// In schema.org: https://schema.org/Person
 model User {
   id            String    @id @default(cuid())
   email         String    @unique
@@ -118,7 +119,8 @@ model Session {
 // - "All chats user X can access"
 // - "All members of chat Y"
 // - Membership counts, etc.
-
+//
+// In schema.org: https://schema.org/Conversation
 model Chat {
   id        String   @id @default(cuid())
   title     String
@@ -169,25 +171,26 @@ model ChatMember {
 }
 
 // Access to a message is its chat's (messageService inherits it through
-// chatId), plus Admin for its author (owner on userId), who may delete it.
+// chatId), plus Admin for its author (owner on authorId), who may delete it.
+// In schema.org: https://schema.org/Message
 model Message {
   id        String   @id @default(cuid())
   chatId    String   @map("chat_id")
-  userId    String   @map("user_id")
-  content   String
+  authorId  String   @map("user_id")
+  text      String   @map("content")
   role      String   @default("user") // "user", "assistant", "system"
 
   createdAt DateTime @default(now()) @map("created_at")
   
   // Relations
-  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chat   Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
   @@index([chatId, createdAt])
   // A user's messages: a delete of the user reads and removes them
   // (apps/api/src/services/user/delete.ts), and so would the cascade of
   // their row, without an index reading every message
-  @@index([userId])
+  @@index([authorId])
   @@map("messages")
 }
 
@@ -200,11 +203,12 @@ model Message {
 // - You don't need to query "all documents user X can access" efficiently
 // - Access patterns are straightforward (owner + optional collaborators)
 // - You want minimal schema complexity
-
+//
+// In schema.org: https://schema.org/DigitalDocument
 model Document {
   id        String   @id @default(cuid())
   title     String
-  content   String   @default("")
+  text      String   @default("") @map("content")
   ownerId   String   @map("owner_id")
 
   // Entry-level ACL stored as a JSON array

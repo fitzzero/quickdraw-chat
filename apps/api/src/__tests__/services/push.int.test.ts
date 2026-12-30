@@ -395,7 +395,7 @@ describe("PushService new-message pushes", () => {
 
     await as(users.admin.id).messageService.postMessage({
       chatId: chat.id,
-      content: "Hello offline friends",
+      text: "Hello offline friends",
     });
 
     // the push goes out fire-and-forget after the post: wait for delivery
@@ -419,7 +419,7 @@ describe("PushService new-message pushes", () => {
 
     await as(users.admin.id).messageService.postMessage({
       chatId: chat.id,
-      content: "x".repeat(500),
+      text: "x".repeat(500),
     });
 
     await vi.waitFor(() => {
@@ -439,7 +439,7 @@ describe("PushService new-message pushes", () => {
 
     // the push runs detached (a unit of work of its own): the post answers
     // first, the endpoint is deleted when the push service has refused it
-    await as(users.admin.id).messageService.postMessage({ chatId: chat.id, content: "Anyone?" });
+    await as(users.admin.id).messageService.postMessage({ chatId: chat.id, text: "Anyone?" });
 
     await vi.waitFor(async () => {
       expect(await testPrisma.pushSubscription.count()).toBe(0);

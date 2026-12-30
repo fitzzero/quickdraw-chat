@@ -90,7 +90,7 @@ async function seed(): Promise<Fixture> {
   });
   const [message, document, subscription] = await Promise.all([
     // Admin on it as its author, where the chat gives them Read
-    createTestMessage({ chatId: chat.id, userId: member.id }),
+    createTestMessage({ chatId: chat.id, authorId: member.id }),
     testPrisma.document.create({
       data: {
         title: "Owner's notes",

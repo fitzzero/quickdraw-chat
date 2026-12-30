@@ -44,7 +44,7 @@ describe("DocumentService (read/write kit)", () => {
   it("creates a document owned by the caller", async () => {
     const created = await as(users.regular.id).documentService.create({
       title: "My Document",
-      content: "Document content here",
+      text: "Document text here",
     });
     expect(created).toMatchObject({ title: "My Document", ownerId: users.regular.id, acl: [] });
 
@@ -75,15 +75,15 @@ describe("DocumentService (read/write kit)", () => {
 
   it("gets, updates and deletes a document", async () => {
     const regular = as(users.regular.id);
-    const created = await regular.documentService.create({ title: "Draft", content: "v1" });
+    const created = await regular.documentService.create({ title: "Draft", text: "v1" });
 
     expect(await regular.documentService.get({ id: created.id })).toMatchObject({
       title: "Draft",
-      content: "v1",
+      text: "v1",
     });
     expect(
-      await regular.documentService.update({ id: created.id, title: "Final", content: "v2" }),
-    ).toMatchObject({ title: "Final", content: "v2" });
+      await regular.documentService.update({ id: created.id, title: "Final", text: "v2" }),
+    ).toMatchObject({ title: "Final", text: "v2" });
     expect(await regular.documentService.delete({ id: created.id })).toBeNull();
     expect(await testPrisma.document.findUnique({ where: { id: created.id } })).toBeNull();
   });
@@ -107,13 +107,13 @@ describe("DocumentService (read/write kit)", () => {
     await subscribeEntity(reader, "documentService", created.id);
     app.frames.clear();
 
-    await owner.documentService.update({ id: created.id, content: "Edited" });
+    await owner.documentService.update({ id: created.id, text: "Edited" });
 
     const frame = await app.frames.waitFor({ event: "qd:e", userId: users.moderator.id });
     expect(frame.data).toMatchObject({
       s: "documentService",
       id: created.id,
-      d: { content: "Edited" },
+      d: { text: "Edited" },
     });
     reader.close();
   });
@@ -300,7 +300,7 @@ describe("DocumentService access matrix", () => {
           input: { title: "New" },
           allow: ["owner", "editor", "reader", "stranger"],
         },
-        { method: "update", input: { id: doc.id, content: "x" }, allow: ["owner", "editor"] },
+        { method: "update", input: { id: doc.id, text: "x" }, allow: ["owner", "editor"] },
         { method: "listShares", input: { id: doc.id }, allow: ["owner", "editor", "reader"] },
         {
           method: "setLevel",

@@ -29,7 +29,7 @@ describePage("/chats", "the list of chats", () => {
     await api.as(demo.adminId).messageService.postMessage({
       id: crypto.randomUUID(),
       chatId: demo.chatId,
-      content: "Anybody here?",
+      text: "Anybody here?",
     });
     await expect(titles).toContainText(["Welcome 👋", "New plans", "Older plans"]);
   });

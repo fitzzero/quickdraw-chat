@@ -149,10 +149,10 @@ export async function deleteUserRows(tx: Tx, userId: string): Promise<void> {
   // Their messages left in other chats: when each chat last heard from them
   const posted = await tx.message.groupBy({
     by: ["chatId"],
-    where: { userId },
+    where: { authorId: userId },
     _max: { createdAt: true },
   });
-  await tx.message.deleteMany({ where: { userId } });
+  await tx.message.deleteMany({ where: { authorId: userId } });
   await rewindChatActivity(
     tx,
     new Map(

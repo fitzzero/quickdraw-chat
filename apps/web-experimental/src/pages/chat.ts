@@ -93,10 +93,10 @@ export class LiveChat {
     this.posting = mutationOf(this.store, {
       contract: messageContract,
       method: "postMessage",
-      optimistic: ({ id, chatId, content }, cache) => {
-        const { me: userId } = this.at;
-        const user = { id: userId, name: null, image: null };
-        const item = { id, chatId, userId, content, role: "user", createdAt: this.next(), user };
+      optimistic: ({ id, chatId, text }, cache) => {
+        const { me: authorId } = this.at;
+        const author = { id: authorId, name: null, image: null };
+        const item = { id, chatId, authorId, text, role: "user", createdAt: this.next(), author };
         cache.addItem("byChat", chatId, item, { onRefused: "keep" });
       },
     });
@@ -152,8 +152,8 @@ export class LiveChat {
   }
 
   /** Sends something. What becomes of it stands with the list, also for whoever comes back later. */
-  public send(content: string): void {
-    this.posting.mutate({ id: newId(), chatId: this.at.id, content });
+  public send(text: string): void {
+    this.posting.mutate({ id: newId(), chatId: this.at.id, text });
     this.tell();
   }
 
@@ -232,9 +232,9 @@ export class LiveChat {
   }
 
   private messageOf(item: MessageDTO, above: Message | undefined): Message {
-    const { id, userId: by, content: words, createdAt } = item;
-    const name = this.people.nameOf(by, item.user.name ?? "User");
-    const face = this.people.faceOf(by, item.user.image);
+    const { id, authorId: by, text: words, createdAt } = item;
+    const name = this.people.nameOf(by, item.author.name ?? "User");
+    const face = this.people.faceOf(by, item.author.image);
     const at = new Date(createdAt);
     const isFirst = !goesOn(above, by, at);
     const { item: was, message: last } = this.known.get(id) ?? {};
@@ -247,7 +247,7 @@ export class LiveChat {
 }
 
 const refusedOf = (one: RefusedItem<MessageDTO>): Refused => ({
-  ...{ id: one.item.id, words: one.item.content, error: one.error },
+  ...{ id: one.item.id, words: one.item.text, error: one.error },
   // It's the same one, so it never gets there twice
   retry: () => {
     void one.retry();
