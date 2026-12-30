@@ -93,6 +93,8 @@ interface Rows {
   /** Documents of the admin's. The demo has one, "Getting started". */
   documents(titles: readonly string[]): Promise<void>;
   // ── quickdraw-experimental:start ──
+  /** One of the demo's people is called something else, and has a picture at this address. */
+  rename(person: Person, name: string, image: string): Promise<void>;
   /** An empty board of the admin's, shared with these people; the id. The demo has none. */
   board(title: string, others: Partial<Record<Person, AccessLevel>>): Promise<string>;
   // ── quickdraw-experimental:end ──
@@ -229,6 +231,9 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
         });
       },
       // ── quickdraw-experimental:start ──
+      rename: async (person, name, image) => {
+        await testPrisma.user.update({ where: { id: idOf(person) }, data: { name, image } });
+      },
       board: async (title, others) => {
         const acl = PEOPLE.flatMap((person) => {
           const level = others[person];
