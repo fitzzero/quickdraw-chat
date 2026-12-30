@@ -482,11 +482,12 @@ server is `boardService`.
 - **How large a board gets, and how long a stroke may take, the `Room` says,** and it takes one that
   makes a full board smaller. It counts boxes and letters. What a board costs the server besides,
   `size.ts` counts here: how long the row gets, and how much memory the open board takes. Both are asked
-  before a stroke is done, so it says what a stroke adds at most (`growthOf`).
+  before a stroke is done, so it says what a stroke adds at most (`growthOf`). A small one only needs room beside
+  what stands on the board, because it takes the place of an old one.
 - **What an open board takes in memory** says `weight.ts`: what its `Room` knows of itself, and what that leaves
   out, such as long addresses, what a box says about itself, and where a stroke has put pages. `weight.test.ts`
-  compares it with the real heap. When a later quickdraw-ui has something new that a stroke can bring, look into
-  both first.
+  compares it with the real heap. Look into both first when a later quickdraw-ui has something new that a stroke
+  can bring, or when the image gets another Node. The numbers are those of Node 24, and a pod can have another one.
 - **All open boards have a third of the server's heap together** (`space.ts`), and each counts for a quarter
   of a megabyte at least, so whoever is at a small one can always draw there. When it's in use, those close
   that nobody is at, the one first that has rested longest (`open-boards.ts`). After that, whoever wants one

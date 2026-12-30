@@ -113,7 +113,8 @@ closed) is the linked `quickdraw-access.md`.
     wait hears that before anything of the board is read, and the next time after four seconds at the earliest.
   - _That only helps when the count is right._ `weight.ts` says what a board takes in memory, also what
     quickdraw-ui leaves out of a `Room`'s weight, and `weight.test.ts` compares it with the real heap. So whatever
-    else an open board keeps one day goes into both.
+    else an open board keeps one day goes into both. The numbers are those of Node 24, as in the image and in CI.
+    Another version can take more for the same, so run that test with it first.
 - **The door of a board** (`services/board/doors.ts`): anybody who is signed in can knock
   at any address, five times a minute. They never hear whether there's a board, whether
   somebody is there, or that somebody has said no. After a no, nobody hears them there for

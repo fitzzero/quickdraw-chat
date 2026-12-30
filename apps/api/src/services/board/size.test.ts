@@ -139,6 +139,13 @@ describe("what a stroke adds", () => {
     grows([{ do: "add", into: last, box: { name: "List", inside: boxes(900) } }], 900 * 2 * 240);
     grows([{ do: "rename", box: `${last}.List`, name }], 900 * 2 * 95);
     grows([{ do: "rename", box: home, name: `${name} 2` }], 900 * 2 * 95);
+    // The board keeps the address of each box that a stroke changes several times, to take that back
+    const list = `${last.replace(home, `${name} 2`)}.${name}`;
+    const changed = Array.from({ length: 150 }, (_, k) => `Box ${String(k)}`);
+    grows(
+      changed.map((one) => ({ do: "rename", box: `${list}.${one}`, name: `${one}x` })),
+      150 * 3 * 2 * list.length,
+    );
     grows([{ do: "add", box: { name: "Shop", inside: boxes(900) } }], 900 * 440);
     grows([{ do: "move", box: "Shop", into: last.replace(home, `${name} 2`) }], 900 * 2 * 240);
   });
@@ -230,8 +237,8 @@ describe("what a stroke adds", () => {
       const sent = sentTo(room, changes, more);
       const { letters, bytes } = growthOf(room, sent);
       expect(letters).toBe(0);
-      expect(bytes).toBeGreaterThan(200);
-      expect(bytes).toBeLessThan(1_300);
+      expect(bytes).toBeGreaterThan(1_500);
+      expect(bytes).toBeLessThan(3_500);
       // Only what takes something away goes through when nothing else does
       expect(onlyTakesAway(sent)).toBe(isLess);
     }
@@ -245,23 +252,34 @@ describe("a board that gets full", () => {
   it("takes large strokes for a shorter time than small ones, and what takes something away longest", () => {
     const most = 10_000_000;
     const takes = (bytes: number, more: typeof LARGE, isLess = false): boolean =>
-      tooMuch({ letters: 0, bytes, most }, more, isLess) === undefined;
+      tooMuch({ letters: 0, bytes, there: () => bytes, most }, more, isLess) === undefined;
     expect([takes(5_000_000, LARGE), takes(5_000_000, SMALL)]).toEqual([true, true]);
     expect([takes(9_000_000, LARGE), takes(9_000_000, SMALL)]).toEqual([false, true]);
     expect([takes(most, SMALL), takes(most, LARGE, true)]).toEqual([false, true]);
     expect(takes(2 * most, SMALL, true)).toBe(false);
   });
 
+  it("goes on taking small strokes as long as it isn't full of what stands there, but of strokes that it keeps", () => {
+    const most = 10_000_000;
+    const takes = (there: number, more: typeof LARGE, isLess = false): boolean =>
+      tooMuch({ letters: 0, bytes: 1.4 * most, there: () => there, most }, more, isLess) ===
+      undefined;
+    expect([takes(5_000_000, SMALL), takes(5_000_000, SMALL, true)]).toEqual([true, true]);
+    expect([takes(5_000_000, LARGE), takes(5_000_000, LARGE, true)]).toEqual([false, false]);
+    expect([takes(most, SMALL), takes(most, SMALL, true)]).toEqual([false, false]);
+  });
+
   it("has a row of so many letters, and a little more for what comes back", () => {
     const with_ = (letters: number, isLess = false): string | undefined =>
-      tooMuch({ letters, bytes: 0, most: 1e9 }, LARGE, isLess);
+      tooMuch({ letters, bytes: 0, there: () => 0, most: 1e9 }, LARGE, isLess);
     expect(with_(2_300_000)).toBeUndefined();
     expect(with_(2_450_000)).toMatch(/as large as it can get/u);
     expect(with_(2_450_000, true)).toBeUndefined();
     expect(with_(2_950_000, true)).toMatch(/as large as it can get/u);
     // A page that only lies somewhere else is no longer there
     const moved = { letters: 0, bytes: 1_000 };
-    expect(tooMuch({ letters: 2_900_000, bytes: 0, most: 1e9 }, moved, false)).toBeUndefined();
+    const full = { letters: 2_900_000, bytes: 0, there: () => 0, most: 1e9 };
+    expect(tooMuch(full, moved, false)).toBeUndefined();
   });
 
   it("remembers of what it has refused only the first sentences", () => {

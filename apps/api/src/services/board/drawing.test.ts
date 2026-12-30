@@ -260,6 +260,32 @@ describe("whose the memory of a board is", () => {
   });
 });
 
+describe("a board that is as heavy as it can get", () => {
+  it("still takes small strokes and words, and gets lighter with them", () => {
+    const board = new Board(EMPTY, 8_000_000);
+    const { forOne } = new Space([], 8_000_000);
+    const page = add(
+      "Large",
+      range(900).map((k) => ({ name: `Box ${String(k)}` })),
+    );
+    board.draws(ADA, [page]);
+    // Somebody removes a page and takes that back, again and again. The board keeps all of that for a while
+    do {
+      board.draws(ADA, [{ do: "remove", box: "Large" }]);
+    } while (board.drawing.take(board.back(ADA), ADA).wrong.length === 0);
+    expect(board.drawing.weight).toBeGreaterThan(1.1 * forOne);
+    expect(board.drawing.take(board.sent(BEN, [page]), BEN).wrong).toEqual([
+      expect.stringMatching(/too much for this board/u),
+    ]);
+
+    expect(() => {
+      board.drawing.refuseWord(BEN);
+    }).not.toThrow();
+    board.drawsOn(BEN, 400);
+    expect(board.drawing.weight).toBeLessThan(0.75 * forOne);
+  });
+});
+
 describe("when the server has no room for more", () => {
   const waits = (board: Board, sent: Sent): boolean => {
     try {

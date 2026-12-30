@@ -755,13 +755,13 @@ the API has:
 | The API has | Open boards have | Boards like this app's own pages, with 400 strokes each | Small boards, with 400 boxes at most |
 | ----------- | ---------------- | ------------------------------------------------------- | ------------------------------------ |
 | 512 MB      | 90 MB            | 55                                                      | 320                                  |
-| 1 GB        | 180 MB           | 110                                                     | 640                                  |
-| 2 GB        | 360 MB           | 220                                                     | 1,300                                |
-| 4 GB        | 730 MB           | 440                                                     | 2,600                                |
+| 1 GB        | 180 MB           | 105                                                     | 640                                  |
+| 2 GB        | 360 MB           | 210                                                     | 1,300                                |
+| 4 GB        | 730 MB           | 420                                                     | 2,600                                |
 
-The first two rows are measured (December 2026), and the others follow from them. Only open boards count,
-however many are stored. A board stays open while somebody is at it, and for ten minutes after that. When
-others need the room sooner, those close first that nobody is at.
+The first two rows are measured (December 2026, with Node 24 as in the image), and the others follow from them.
+Only open boards count, however many are stored. A board stays open while somebody is at it, and for ten minutes
+after that. When others need the room sooner, those close first that nobody is at.
 
 - **For more boards, give the API more memory:** `--memory` in `.github/workflows/deploy.yml`, where it says
   `512Mi`. From 4 GB up to 15, Node takes no more by itself. There it needs

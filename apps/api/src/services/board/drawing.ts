@@ -186,8 +186,11 @@ export class Drawing {
     const isLess =
       changes.some((one) => one.do === "remove") ||
       (undoes !== undefined && this.knows(undoes, page));
-    const why = (): string | undefined =>
-      tooMuch({ letters: this.letters, bytes: this.weight, most: this.space.forOne }, more, isLess);
+    const why = (): string | undefined => {
+      const { letters, weight: bytes } = this;
+      const size = { letters, bytes, there: () => this.there, most: this.space.forOne };
+      return tooMuch(size, more, isLess);
+    };
     if (why() === undefined) return undefined;
     // The letters only go up as they're counted. So before anybody hears no, the row says how many there are
     this.down();
@@ -200,13 +203,12 @@ export class Drawing {
       this.space.refuseMore(by);
       return;
     }
-    const kept = this.kept.reduce((sum, { bytes }) => sum + bytes, 0);
-    this.space.refuseLess(by, this.weight - kept);
+    this.space.refuseLess(by, this.there);
   }
 
   /** Throws when there's no room for anything more that somebody says at this board. */
   public refuseWord(by: Who): void {
-    if (this.weight > this.space.forOne) throw new QuickdrawError("CONFLICT", NO_WORDS);
+    if (this.there > this.space.forOne) throw new QuickdrawError("CONFLICT", NO_WORDS);
     if (this.weight > LEAST) this.space.refuseMore(by.id);
   }
 
@@ -233,6 +235,11 @@ export class Drawing {
   /** What of that the last strokes take, and those that were refused. */
   private get kept(): readonly Own[] {
     return [...this.room.since(0).map(ownOf), ...this.refused];
+  }
+
+  /** The rest is what stands on the board. */
+  private get there(): number {
+    return this.kept.reduce((rest, { bytes }) => rest - bytes, this.weight);
   }
 
   /** Whose all of it is, when all but these counts for this one. */

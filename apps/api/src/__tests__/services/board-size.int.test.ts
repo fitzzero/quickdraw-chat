@@ -151,7 +151,7 @@ describe("a stroke that was refused", () => {
 
 describe("strokes that wait for their turn", () => {
   it("are only so many letters of one person's, and a page keeps what is over that", async () => {
-    const { app, ada, id, draws } = await adas(100);
+    const { app, ada, id, draws } = await adas(200);
     const names = Array.from({ length: 9 }, (_, k) => `Long ${String(k)}`);
     await draws(HOME, ...names.map(inHome));
     const { call } = await app.connect(user(ada));

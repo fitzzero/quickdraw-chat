@@ -44,6 +44,8 @@ class Somebody {
   private one: Opened | undefined;
   private board = "";
   private isAway = false;
+  /** Their line is there again after that. */
+  private back = Promise.resolve();
   private mine: string[] = [];
   /** How often they saw that what they had drawn waits for room. */
   public waited = 0;
@@ -70,6 +72,7 @@ class Somebody {
         this.one = undefined;
       }
     }
+    await this.back;
   }
 
   /** A server is there that has room for all. Whatever waits arrives now. */
@@ -110,13 +113,16 @@ class Somebody {
     if (this.isAway) return;
     this.isAway = true;
     server.loses(one);
-    setTimeout(
-      () => {
-        server.finds(one);
-        this.isAway = false;
-      },
-      this.next(3) === 0 ? 300 + this.next(900) : this.next(200),
-    );
+    this.back = this.comesBack(one, this.next(3) === 0 ? 300 + this.next(900) : this.next(200));
+  }
+
+  private async comesBack(one: Opened, after: number): Promise<void> {
+    await pause(after);
+    // In the middle of a deploy, there's no server for a moment
+    await vi.waitFor(() => {
+      server.finds(one);
+    }, 10_000);
+    this.isAway = false;
   }
 
   private draws({ page }: Opened, name: string): void {

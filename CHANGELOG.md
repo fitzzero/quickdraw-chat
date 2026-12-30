@@ -144,9 +144,9 @@ what `packages/shared/src/contracts/index.ts` names of it.
   two closes some.
 - **A single board only gets so large.** Its row has 5 million letters at most. In memory it takes about 50 MB
   at most, or half of what all have together, if that's less. Whoever wants more reads why it doesn't go, and can
-  still take something away.
-- **The server counts all that an open board keeps in memory:** the drawing, its last 400 strokes with the places of
-  pages in them, what was refused, and the threads. A test compares that with what Node really needs for it
+  still take something away. A small stroke only needs room beside what stands on the board.
+- **The server counts all that an open board keeps in memory:** the drawing, its last 400 strokes with all that takes
+  them back, what was refused, and the threads. A test compares that with what Node 24 really needs for it
   (`weight.test.ts`).
 - **A page that closes tells the server,** so its board can soon make room for another one. When a page has only
   lost its line, it has ten minutes to come back, and its board stays open for it.

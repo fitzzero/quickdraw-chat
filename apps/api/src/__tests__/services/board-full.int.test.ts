@@ -6,6 +6,7 @@ import type { Change } from "@fitzzero/quickdraw-ui/bones";
 import { testPrisma } from "@project/db/testing";
 import { isNoRoom } from "@project/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { boards } from "../../services/board/rooms.js";
 import { agent, user } from "../utils/app.js";
 import { otherServer } from "../utils/other-server.js";
 import {
@@ -220,35 +221,50 @@ describe("whoever has more than a quarter", () => {
     }
   });
 
-  it("keeps it also when the others draw hundreds of strokes meanwhile, and what they take back", async () => {
-    // One page of hers has removed two others by mistake, and on another one she draws
-    const first = [...large("One"), ...large("Two"), removes("One"), removes("Two")];
-    const all = await full({ small: 28, many: 11, first });
-    const { id, ben, cleos, others, before: mistaken, adas: draws } = all;
-    mistaken.page.undo();
-    mistaken.page.undo();
-    draws.page.draw([{ do: "add", into: "Page 2", box: { name: "Hers" } }]);
-    await Promise.all([waits(mistaken), waits(draws)]);
-    draws.page.draw([HOME]);
-    // Her board gets lighter as it forgets her old strokes, and others take that room
-    for (const one of cleos.slice(0, 3)) others.push(await server.own(one));
-    const bens = await server.comes(id, ben);
-    bens.page.draw([{ do: "rename", box: "Page 2", name: "Second" }]);
-    await isThere(bens);
-    // The server only knows the last 400, and does none that somebody has made before those
-    const { n } = bens.page.copy;
-    await drawOn(id, cleos.slice(0, 7), 60, n);
-    await vi.waitFor(() => {
-      expect([mistaken, draws].map(({ page }) => page.copy.n)).toEqual([n + 420, n + 420]);
-    }, 8_000);
-    expect([mistaken, draws].map(({ page }) => page.isWaiting)).toEqual([true, true]);
-    for (const { page } of others) page.close();
-    await agreed(mistaken, draws, bens);
-    for (const { page } of [mistaken, draws]) expect([page.said, page.refusals]).toEqual([[], []]);
-    expect(textOf(bens)).toMatch(/^Second: screen(\n .*)*\n {2}Hers$/mu);
-    expect(textOf(bens)).toContain("Home: screen");
-    expect(textsIn(bens)).toBe(24);
-  });
+  it.each([
+    ["what they take back", false],
+    ["what they take back comes first", true],
+  ])(
+    "keeps it also when the others draw hundreds of strokes meanwhile, and %s",
+    async (_what, isLater) => {
+      // One page of hers has removed two others by mistake, and on another one she draws
+      const first = [...large("One"), ...large("Two"), removes("One"), removes("Two")];
+      const all = await full({ small: 28, many: 11, first });
+      const { id, ben, cleos, others, before: mistaken, adas: draws } = all;
+      mistaken.page.undo();
+      mistaken.page.undo();
+      draws.page.draw([{ do: "add", into: "Page 2", box: { name: "Hers" } }]);
+      await Promise.all([waits(mistaken), waits(draws)]);
+      draws.page.draw([HOME]);
+      // Her board gets lighter as it forgets her old strokes, and others take that room
+      for (const one of cleos.slice(0, 3)) others.push(await server.own(one));
+      const bens = await server.comes(id, ben);
+      bens.page.draw([{ do: "rename", box: "Page 2", name: "Second" }]);
+      await isThere(bens);
+      // The server only knows the last 400, and does none that somebody has made before those
+      const { n } = bens.page.copy;
+      await drawOn(id, cleos.slice(0, 7), 60, n);
+      await vi.waitFor(() => {
+        expect([mistaken, draws].map(({ page }) => page.copy.n)).toEqual([n + 420, n + 420]);
+      }, 8_000);
+      expect([mistaken, draws].map(({ page }) => page.isWaiting)).toEqual([true, true]);
+      if (isLater) server.loses(draws);
+      for (const { page } of others) page.close();
+      if (isLater) {
+        // Two large pages come back at once. With all that the board keeps of them, that's more than one can have
+        await agreed(mistaken, bens);
+        await boards().at(id)?.store();
+        expect(weightOf(id)).toBeGreaterThan(14);
+        server.finds(draws);
+      }
+      await agreed(mistaken, draws, bens);
+      for (const { page } of [mistaken, draws])
+        expect([page.said, page.refusals]).toEqual([[], []]);
+      expect(textOf(bens)).toMatch(/^Second: screen(\n .*)*\n {2}Hers$/mu);
+      expect(textOf(bens)).toContain("Home: screen");
+      expect(textsIn(bens)).toBe(24);
+    },
+  );
 
   it("never gets what is left for the others, with however many boards", async () => {
     await server.start(6);

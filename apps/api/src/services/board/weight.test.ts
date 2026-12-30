@@ -4,6 +4,7 @@ import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { type Box, type Change, entries } from "@fitzzero/quickdraw-ui/bones";
 import { Room, type Sent } from "@fitzzero/quickdraw-ui/board";
+import { boardContract } from "@project/shared";
 import { describe, expect, it } from "vitest";
 import { Drawing } from "./drawing.js";
 import { drawingAt } from "./pins.js";
@@ -32,14 +33,22 @@ const page = (name: string, inside: readonly Box[] = []): Change => ({
 });
 const HOME = page("Home", [{ name: "Menu" }]);
 const PAGES = range(500).map((k) => `Page ${String(k)}`);
-const SIDES = ["behind", "in front of", "right of", "left of", "above", "below"] as const;
-/** A page of boxes that each stand beside six others, whose names are in other letters. */
+/** Six boxes whose names are a letter each, and on which side of them another one stands. */
+const SIDES = [
+  ["behind", "Д"],
+  ["in front of", "Е"],
+  ["right of", "Ж"],
+  ["left of", "З"],
+  ["above", "И"],
+  ["below", "К"],
+] as const;
+/** A page of boxes that each stand beside all of those. That's little to say, and more can't be in one stroke. */
 const besideOthers = (name: string): Change =>
   page(name, [
-    ...SIDES.map((side) => ({ name: `д ${side}` })),
+    ...SIDES.map(([, other]) => ({ name: other })),
     ...range(330).map((k) => ({
       name: `${String(k)}x`,
-      near: SIDES.map((side) => ({ side, to: `${name}.д ${side}`, by: k + 1 })),
+      near: SIDES.map(([side, other]) => ({ side, to: `${name}.${other}` })),
     })),
   ]);
 /** Somebody draws a page, removes it, and draws the next one. The board keeps each for whoever wants it back. */
@@ -72,25 +81,25 @@ const KINDS: Record<string, (draw: Draw) => void> = {
     ]);
   },
   "whose boxes far in others get names": (draw) => {
-    const names = longNames(97, "a");
+    const names = longNames(5, "д");
+    const called = (k: number, turn: number): string => `${String(k)}x${String(turn)}`;
+    const boxes = range(40).map((k) => ({ name: called(k, 0) }));
+    draw([{ do: "add", box: chain(names, boxes) }]);
+    for (const turn of range(60)) {
+      const at = (k: number): string => [...names, called(k, turn)].join(".");
+      draw(range(40).map((k) => ({ do: "rename", box: at(k), name: called(k, turn + 1) })));
+    }
+  },
+  "on which somebody does one small thing after the other": (draw) => {
     draw([
-      {
-        do: "add",
-        box: chain(
-          names,
-          range(160).map((k) => ({ name: `${String(k)}x` })),
-        ),
-      },
+      page(
+        "Home",
+        range(200).map((k) => ({ name: `${String(k)}x` })),
+      ),
     ]);
-    for (const k of range(20)) {
-      const some = range(8).map((j) => 8 * k + j);
-      draw(
-        some.map((j) => ({
-          do: "rename",
-          box: `${names.join(".")}.${String(j)}x`,
-          name: `N${String(j)}`,
-        })),
-      );
+    for (const k of range(400)) {
+      const facts = { kind: "text", words: `Words ${String(k)}` } as const;
+      draw([{ do: "set", box: `Home.${String(k % 200)}x`, facts }]);
     }
   },
   "with boxes beside others": (draw) => {
@@ -128,6 +137,11 @@ const KINDS: Record<string, (draw: Draw) => void> = {
   },
 };
 
+/** A stroke as the server gets it: over the line, and then through the contract. So nothing in it is there anyway. */
+function overTheLine(sent: Sent): Sent {
+  const line = JSON.stringify({ id: "one", sent });
+  return boardContract.methods.stroke.input.parse(JSON.parse(line)).sent;
+}
 /** Draws all of that on a new board, and says what it takes then: really, and as the server counts it. */
 function weigh(act: (draw: Draw) => void): { readonly real: number; readonly counted: number } {
   const before = heap();
@@ -137,9 +151,10 @@ function weigh(act: (draw: Draw) => void): { readonly real: number; readonly cou
   act((changes, beside) => {
     count += 1;
     const sent = { id: String(count), page: "ada", at: drawing.room.n, changes };
-    // A copy, as it comes over the line. So nothing in it is there anyway
-    drawing.take(structuredClone({ ...sent, ...(beside && { beside }) }), ADA);
+    drawing.take(overTheLine({ ...sent, ...(beside && { beside }) }), ADA);
   });
+  // Node 24 only has the parts of a long address, until the server looks for a box by it
+  expect(entries(drawing.room.tree).some(({ path }) => path.startsWith("Nobody."))).toBe(false);
   const real = heap() - before;
   return { real, counted: drawing.weight };
 }
@@ -155,7 +170,7 @@ describe("what a board takes in memory", () => {
       });
       const { real, counted } = weigh(act);
       expect(real).toBeGreaterThan(500_000);
-      expect(counted).toBeGreaterThan(0.9 * real - 100_000);
+      expect(counted).toBeGreaterThan(0.9 * real - 50_000);
       expect(counted).toBeLessThan(3 * real + 200_000);
     },
   );

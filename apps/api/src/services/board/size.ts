@@ -10,7 +10,7 @@
 import type { Box, Change, Tree } from "@fitzzero/quickdraw-ui/bones";
 import type { Kept, Room, Sent } from "@fitzzero/quickdraw-ui/board";
 import { isIn, landsAt, whereIs } from "./pins.js";
-import { A_PLACE, extentOf, longer } from "./weight.js";
+import { A_PLACE, extentOf, lettersOf, longer } from "./weight.js";
 
 /** What a stroke adds at most. */
 export interface Growth {
@@ -26,6 +26,8 @@ export interface Size {
   readonly letters: number;
   /** So much it takes in memory, */
   readonly bytes: number;
+  /** so much of that is what stands on it, without the strokes that it keeps for a while, */
+  readonly there: () => number;
   /** and so much it may take there. */
   readonly most: number;
 }
@@ -42,9 +44,15 @@ const [MOST_LETTERS, MOST_WITH_LESS] = [2_500_000, 3_000_000];
 const WITH_LESS = 1.25;
 /**
  * And one that only adds something needs so many times the room that it takes. So on a board that gets
- * full, the large strokes stop first. The small ones go on, and each takes the place of an old one.
+ * full, the large strokes stop first.
  */
 const SPARE = 4;
+/**
+ * One that adds so little is small: a few boxes, or pages that go somewhere else. It takes the place of an old one.
+ * So it only needs room beside what stands on the board, also when that keeps a lot of what others have taken away
+ * and back. After 400 of them all of that is gone, and they take a few megabytes.
+ */
+const SMALL = 10_000;
 
 const TOO_LONG =
   "This board is as large as it can get. Take something away first, or go on with a new one.";
@@ -60,8 +68,10 @@ const SPACES = 2;
 const WRITTEN = 2.5;
 /** The server writes a name with each remark. */
 const A_NAME = 150;
-/** What each of these takes in memory, together with what its stroke keeps. A letter can be in both. */
-const [A_BOX, A_CHANGE, A_REMARK, A_PAGE, A_LETTER] = [450, 900, 600, 300, 4];
+/** What each of these takes in memory, together with what its stroke keeps, */
+const [A_STROKE, A_BOX, A_CHANGE, A_REMARK, A_PAGE] = [1_500, 450, 900, 600, 300];
+/** and a letter: in a new box, and anywhere else. A stroke keeps each address up to five times. */
+const [A_LETTER, AND_ELSEWHERE] = [4, 10];
 
 /** How many boxes an address leads through. The top level is none. */
 const levelsIn = (address: string): number => (address === "" ? 0 : address.split(".").length);
@@ -163,13 +173,16 @@ export function growthOf(room: Drawing, sent: Sent): Growth {
     return place !== null && (before === undefined || lengthOf(place) > lengthOf(before));
   });
   const { many, around, far } = boxesIn(room, sent);
+  const [length, elsewhere] = [lengthOf([changes, beside]), lettersOf([changes, beside])];
   const isLonger = all.length + remarks.length + wider.length > 0;
   const written = isLonger ? WRITTEN * lengthOf([all, remarks, wider]) : 0;
   const besides = A_REMARK * notes.length + A_PLACE * pages.length + A_PAGE * wider.length;
   return {
     letters: written + SPACES * around + A_NAME * remarks.length,
     bytes:
-      A_LETTER * lengthOf([changes, beside]) +
+      A_STROKE +
+      A_LETTER * (length - elsewhere) +
+      AND_ELSEWHERE * elsewhere +
       A_BOX * many +
       A_CHANGE * changes.length +
       besides +
@@ -181,10 +194,11 @@ export function growthOf(room: Drawing, sent: Sent): Growth {
 export function tooMuch(size: Size, more: Growth, isLess: boolean): string | undefined {
   const most = isLess ? MOST_WITH_LESS : MOST_LETTERS;
   if (more.letters > 0 && size.letters + more.letters > most) return TOO_LONG;
-  const isTooHeavy = isLess
-    ? size.bytes + more.bytes > WITH_LESS * size.most
-    : size.bytes + SPARE * more.bytes > size.most;
-  return isTooHeavy ? TOO_HEAVY : undefined;
+  const fits = isLess
+    ? size.bytes + more.bytes <= WITH_LESS * size.most
+    : size.bytes + SPARE * more.bytes <= size.most;
+  if (fits) return undefined;
+  return more.bytes <= SMALL && size.there() + more.bytes <= size.most ? undefined : TOO_HEAVY;
 }
 
 /** So many letters a room keeps of why it has refused a stroke. */
