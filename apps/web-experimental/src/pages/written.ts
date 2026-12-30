@@ -1,6 +1,5 @@
 // The HTML that each page has before any script, for the build (scripts/written.ts). It runs in Node, and
 // takes the same code and the same drawings as a browser does. So nobody keeps a second page.
-import { write } from "@fitzzero/quickdraw-ui/twin";
 import {
   SITE_NAME,
   SITE_PICTURE,
@@ -11,6 +10,7 @@ import {
 import { type Chosen, EACH_CHOICE, lettersIn, unnamed, usualIn } from "../looks/choices";
 import type { Light } from "../looks/light";
 import type { PageLook } from "../looks/look";
+import { writeApart } from "./drawn";
 import { firstOf } from "./first";
 import { LATEST } from "./frame";
 import { type AnyPage, EACH_PAGE as OURS } from "./pages";
@@ -90,7 +90,7 @@ function shownIn(page: AnyPage, own: PageLook, address: string, wide: number): S
   const draw = once(({ look, wears }, light) => {
     const { filled } = firstOf(page, address, wide, { ...KNOWN, look });
     if (filled === undefined) throw new Error(`${address} shows nothing`);
-    const { body, head } = write(filled, wears(own, light));
+    const { body, head } = writeApart(filled, wears(own, light));
     return { body, rules: rulesFor(body, head), letters: lettersFor(body, head) };
   });
   return shownWith(address, draw);
