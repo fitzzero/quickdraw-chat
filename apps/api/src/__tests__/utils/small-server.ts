@@ -122,6 +122,12 @@ export class SmallServer {
     return this.app.url;
   }
 
+  /** Somebody's calls, without a page. */
+  public as(userId: string): ReturnType<ApiTestApp["connect"]> {
+    if (this.app === undefined) throw new Error("This server doesn't run");
+    return this.app.connect(user(userId));
+  }
+
   /** Somebody opens a page at a board. */
   public async open(id: string, userId: string): Promise<Opened> {
     const line = await Line.open(this.url);

@@ -67,8 +67,9 @@ what `packages/shared/src/contracts/index.ts` names of it.
 - **While the server has no room,** `enter`, `stroke`, `say` and what an agent draws or says are refused with
   CONFLICT and `hasNoRoom` in the error's data (`isNoRoom` in `@project/shared`). Nothing was done then, and
   the same call goes through later. `BoardWire` takes care of that for a page.
-- **A stroke that takes back one which the board doesn't know any more** can only be as large as any other. One that
-  has to wait for room stays what it is, however much the others draw meanwhile.
+- **A stroke that takes back one which the board doesn't know any more** can only be as large as any other. But the
+  board knows the last 100 strokes that have taken away a lot, and what a page wants to take back, however much the
+  others draw meanwhile.
 - **`createBoards` takes the memory for open boards as well** (`memory`, in bytes), for tests with little of it.
 - **During a deploy, something that waits for room can get lost:** when others draw more than 400 strokes on the same
   board at the older server meanwhile. The page says so (`DEPLOYMENT.md`, "A deploy while people draw").

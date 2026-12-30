@@ -70,8 +70,7 @@ const add = (name: string, inside?: { name: string }[]): Change => ({
 const range = (many: number): number[] => Array.from({ length: many }, (_, k) => k);
 
 /** Ada's page with so many arrows that it takes more than any other stroke may have to bring it back, once she has removed it. */
-function withLargePage(start?: Start, memory?: number): Board {
-  const board = new Board(start, memory);
+function withLargePage(board = new Board()): Board {
   board.draws(ADA, [
     add(
       "Large",
@@ -97,9 +96,11 @@ const hasLarge = ({ drawing }: Board): boolean =>
 
 describe("a stroke that takes back a large one", () => {
   it("is as large as it has to be, also when it has waited while others drew hundreds", () => {
-    const board = withLargePage();
-    const back = board.back(ADA);
+    const before = withLargePage();
+    const back = before.back(ADA);
     expect(back.changes.length).toBeGreaterThan(500);
+    // The server has started again since then, so all that it knows of that one is its name
+    const board = new Board(before.drawing.down().start);
     expect(board.drawing.wrongBack(back)).toBeUndefined();
     board.drawsOn(BEN, 420);
     // The page makes it anew then, because it's from before all of these
@@ -109,17 +110,50 @@ describe("a stroke that takes back a large one", () => {
     expect(hasLarge(board)).toBe(true);
   });
 
-  it("is like any other when the board has forgotten that one before anybody wanted it back", () => {
+  it("is as large as it has to be, also when nobody has wanted that one back for hundreds of strokes", () => {
+    // As after a while without a connection, or behind another one of her page that had to wait
     const board = withLargePage();
     const back = board.back(ADA);
-    board.drawsOn(BEN, 420);
+    board.drawsOn(BEN, 450);
+    const late = { ...back, at: board.drawing.room.n };
+    // Somebody else's page can't use it, and neither can one with another name for it
+    for (const other of [{ page: BEN.id }, { undoes: "ada:none" }]) {
+      expect(board.drawing.wrongBack({ ...late, ...other })).toMatch(/at most 500 changes/u);
+    }
+    expect(board.drawing.wrongBack(late)).toBeUndefined();
+    expect(board.drawing.take(late, ADA).stroke).toBeDefined();
+    expect(hasLarge(board)).toBe(true);
+  });
+
+  it("can be too large for any other although what it brings back isn't", () => {
+    const text = (k: number, letters: number) =>
+      ({ name: `Text ${String(k)}`, kind: "text", words: "a".repeat(letters) }) as const;
+    const pageWith = (last: number): Change =>
+      add("Large", [...range(9).map((k) => text(k, 10_000)), text(9, last)]);
+    const board = new Board();
+    const lettersIn = (value: unknown): number => JSON.stringify(value).length;
+    board.draws(ADA, [pageWith(99_960 - lettersIn([pageWith(0)]))]);
+    board.draws(ADA, [{ do: "remove", box: "Large" }]);
+    const back = board.back(ADA);
+    expect(lettersIn(back.changes)).toBeLessThan(100_000);
+    expect(lettersIn(back)).toBeGreaterThan(100_000);
+    board.drawsOn(BEN, 450);
+    expect(board.drawing.wrongBack(back)).toBeUndefined();
+  });
+
+  it("is like any other when so many large ones have come since that the board has forgotten it", () => {
+    const board = withLargePage();
+    const back = board.back(ADA);
+    const words = "a".repeat(10_000);
+    const inside = range(11).map(
+      (k) => ({ name: `Text ${String(k)}`, kind: "text", words }) as const,
+    );
+    for (let k = 0; k < 100; k += 1) {
+      board.draws(BEN, [{ do: "add", box: { name: "Bens", inside } }]);
+      board.draws(BEN, [{ do: "remove", box: "Bens" }]);
+    }
+    board.drawsOn(BEN, 250);
     expect(board.drawing.wrongBack(back)).toMatch(/at most 500 changes/u);
-    // Somebody else's page can't use it either
-    const other = withLargePage();
-    const hers = other.back(ADA);
-    expect(other.drawing.wrongBack(hers)).toBeUndefined();
-    other.drawsOn(BEN, 420);
-    expect(other.drawing.wrongBack({ ...hers, page: BEN.id })).toMatch(/at most 500 changes/u);
   });
 
   it("is only answered again when it was drawn before, also after the server has started again", () => {
@@ -182,6 +216,22 @@ describe("whose the memory of a board is", () => {
     const { start } = board.drawing.down();
     board.drawing.again({ n: 1, tree: board.drawing.room.tree }, start);
     expect(of(board, BEN)).toBe(0);
+  });
+
+  it("has only so much of what was refused as the board remembers of it", () => {
+    const board = new Board();
+    board.draws(ADA, [add("Home")]);
+    const gone: Change[] = [{ do: "remove", box: "Nothing" }];
+    const first = board.sent(BEN, gone);
+    board.drawing.take(first, BEN);
+    const his = of(board, BEN);
+    expect(his).toBeGreaterThan(500);
+    // The same one again, one from after the newest stroke, and one whose name is too long
+    const ahead = board.sent(BEN, gone, { at: 99 });
+    for (const sent of [first, ahead, board.sent(BEN, gone, { id: "a".repeat(9_000) })]) {
+      expect(board.drawing.take(sent, BEN).wrong).toHaveLength(1);
+      expect(of(board, BEN)).toBe(his);
+    }
   });
 
   it("counts for whoever puts pages somewhere else, again and again", () => {

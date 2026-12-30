@@ -11,6 +11,7 @@
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import {
   type Answer,
+  type Answered,
   isNewer,
   Room,
   type Sent,
@@ -22,7 +23,7 @@ import {
 import { tooLong } from "@project/shared";
 import { again } from "./again.js";
 import { andThen, doneSaid, type Drawn, drawnIn, KNOWN, type Row } from "./database.js";
-import { forgetMost, type Growth, growthOf, onlyTakesAway, tooMuch } from "./size.js";
+import { forgetMost, type Growth, growthOf, onlyTakesAway, tookMuch, tooMuch } from "./size.js";
 import type { Space } from "./space.js";
 import {
   LEAST,
@@ -42,7 +43,7 @@ interface Written {
 }
 const lettersIn = ({ start, beside }: Written): number => start.text.length + beside.length;
 
-/** For so many pages, a board remembers what they want to take back. */
+/** A board remembers so many strokes that somebody may want to take back later, and so many that a page takes back now. */
 const MOST_WANTED = 100;
 const NOBODY: Who = { id: "", name: "" };
 
@@ -62,6 +63,11 @@ export class Drawing {
    * the others can draw hundreds meanwhile. Then the board still knows these.
    */
   private wanted: readonly Drawn[] = [];
+  /**
+   * The last strokes that have taken away a lot. Somebody can want that back much later, as after a while without
+   * a connection. Or a page has several, and the first one waits for room, so nobody has heard of the next yet.
+   */
+  private large: readonly Drawn[] = [];
   /** What the room keeps of the last strokes that it has refused, and who has sent them. */
   private refused: readonly Own[] = [];
   private written: Written | undefined;
@@ -107,8 +113,8 @@ export class Drawing {
    * for it, that throws, and the page keeps its stroke.
    */
   public take(sent: Sent, who: Who): Omit<Answer, "n"> & { readonly stroke?: Stroke } {
-    const before = this.drawnBefore(sent);
-    if (before !== undefined) return { stroke: before, wrong: [] };
+    const before = this.answerTo(sent);
+    if (before.stroke !== undefined) return before;
     const { n } = this.room;
     const more = growthOf(this.room, sent);
     const onlyLess = onlyTakesAway(sent);
@@ -116,33 +122,44 @@ export class Drawing {
     if (why !== undefined) return { wrong: [why] };
     // Every board has room for so much, whatever else is open
     if (this.weight + more.bytes > LEAST) this.refuse(who.id, onlyLess);
-    const { stroke, ...answer } = this.room.take(sent, who);
+    const answer = this.room.take(sent, who);
     const wrong = [...answer.wrong];
-    if (stroke === undefined) {
+    if (answer.stroke === undefined) {
       forgetMost(answer.wrong);
-      const bytes = weightOfNo([sent.page, sent.id, ...answer.wrong].join("").length);
-      this.refused = [...this.refused, { by: who.id, bytes }].slice(-KNOWN);
-      return { ...answer, wrong };
-    }
-    if (stroke.n > n) {
-      this.drawn = andThen(this.drawn, [stroke]);
+      // Of some, the room keeps nothing. And the same one again gets the answer that it has kept
+      if (answer !== before && answer === this.answerTo(sent)) {
+        const bytes = weightOfNo([sent.page, sent.id, ...answer.wrong].join("").length);
+        this.refused = [...this.refused, { by: who.id, bytes }].slice(-KNOWN);
+      }
+    } else if (answer.stroke.n > n) {
+      this.remember(answer.stroke);
       this.letters += more.letters;
     }
-    return { stroke, ...answer, wrong };
+    return { ...answer, wrong };
   }
 
   /**
-   * The same stroke, if it was drawn before. quickdraw-ui, to go with a later version: only the room knows
-   * that, and one can only ask it with a stroke. This one comes from after the newest one, so it does nothing.
+   * What the room answers to a stroke with this name, without doing anything: the stroke itself if it was drawn
+   * before, or the same no as then. quickdraw-ui, to go with a later version: one can only ask with a stroke.
+   * This one comes from after the newest one, so nothing else becomes of it.
    */
-  private drawnBefore({ id, page }: Sent): Stroke | undefined {
-    return this.room.take({ id, page, at: this.room.n + 1, changes: [] }, NOBODY).stroke;
+  private answerTo({ id, page }: Sent): Answered {
+    return this.room.take({ id, page, at: this.room.n + 1, changes: [] }, NOBODY);
+  }
+
+  /** The board knows a stroke that was just drawn, and for longer when only its undo can bring back what it took. */
+  private remember(stroke: Stroke): void {
+    const { id, page, n } = stroke;
+    this.drawn = andThen(this.drawn, [stroke]);
+    if (this.room.since(n - 1).some(tookMuch)) {
+      this.large = [...this.large, { id, page }].slice(-MOST_WANTED);
+    }
   }
 
   /** Whether the board still knows a stroke that somebody takes back. */
   private knows(id: string, page: string): boolean {
     const isIt = (one: Drawn): boolean => one.id === id && (one.page ?? page) === page;
-    return this.drawn.some(isIt) || this.wanted.some(isIt);
+    return [this.drawn, this.wanted, this.large].some((all) => all.some(isIt));
   }
 
   /**
@@ -153,7 +170,7 @@ export class Drawing {
   public wrongBack({ undoes, ...sent }: Sent): string | undefined {
     const { page } = sent;
     // One that was drawn before is only answered again
-    if (undoes === undefined || this.drawnBefore(sent) !== undefined) return undefined;
+    if (undoes === undefined || this.answerTo(sent).stroke !== undefined) return undefined;
     if (!this.knows(undoes, page)) return wrongSent(sent) ?? tooLong(sent);
     const others = this.wanted.filter((one) => one.page !== page);
     this.wanted = [...others, { id: undoes, page }].slice(-MOST_WANTED);

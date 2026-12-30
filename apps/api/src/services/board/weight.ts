@@ -62,12 +62,14 @@ export async function weightOfRow(db: Db, id: string): Promise<number | undefine
   return A_LINE * lines + A_LETTER * drawing + BESIDE * beside + weightOf(threads);
 }
 
-// --- quickdraw-ui, to go with a later version: `Room.weight` leaves out how long an address is, and where a
-// stroke has put pages. That's little on most boards. But a room keeps the whole address of each box, and all
-// that a stroke has said.
+// --- quickdraw-ui, to go with a later version: `Room.weight` leaves out how long an address is, most of what a
+// box says about itself, and where a stroke has put pages. That's little on most boards. But a room keeps the
+// whole address of each box, and all that a stroke has said or taken away.
 
 /** So much a letter takes when they aren't all Latin ones. */
 const IN_MEMORY = 2;
+/** So much of that the room itself says for each letter that one reads. */
+const A_ROOM_SAYS = 1.2;
 /** What the room says for a box, or for each part of a stroke, has room for so many bytes of that. */
 const SHORT = 180;
 /** So much a stroke keeps of a page that it has put somewhere: where it is, and where it was. */
@@ -77,37 +79,56 @@ export const A_PLACE = 245;
 export const longer = (letters: number, parts: number): number =>
   Math.max(0, IN_MEMORY * letters - SHORT * parts);
 
+const said = new WeakMap<Box, number>();
+/** What a box says about itself, such as what it stands beside, takes so many bytes more than the room says. */
+function factsOf(box: Box): number {
+  const before = said.get(box);
+  if (before !== undefined) return before;
+  const { name: _name, inside: _inside, ...facts } = box;
+  const { words = "" } = facts;
+  // without the brackets around all of it
+  const letters = JSON.stringify(facts).length - 2;
+  const bytes = Math.max(0, Math.round(IN_MEMORY * letters - A_ROOM_SAYS * words.length));
+  said.set(box, bytes);
+  return bytes;
+}
+
 /** A box with all that is in it. */
 interface Extent {
   readonly boxes: number;
   /** How far each of them is in this one, all added up, */
   readonly levels: number;
-  /** and how many letters their addresses have from this one on. */
+  /** how many letters their addresses have from this one on, */
   readonly letters: number;
+  /** and what all that they say about themselves takes, in bytes. */
+  readonly facts: number;
 }
 const known = new WeakMap<Box, Extent>();
 /** No box ever changes: after a change, it's another one. So each is only looked at once. */
 export function extentOf(box: Box): Extent {
   const { name, inside = [] } = box;
-  if (inside.length === 0) return { boxes: 1, levels: 0, letters: name.length };
+  if (inside.length === 0) {
+    return { boxes: 1, levels: 0, letters: name.length, facts: factsOf(box) };
+  }
   const before = known.get(box);
   if (before !== undefined) return before;
-  let [boxes, levels, letters] = [1, 0, 0];
+  let [boxes, levels, letters, facts] = [1, 0, 0, factsOf(box)];
   for (const one of inside) {
     const its = extentOf(one);
     boxes += its.boxes;
     levels += its.levels + its.boxes;
     // with the dot before each
     letters += its.letters + its.boxes;
+    facts += its.facts;
   }
-  const all = { boxes, levels, letters: letters + boxes * name.length };
+  const all = { boxes, levels, letters: letters + boxes * name.length, facts };
   known.set(box, all);
   return all;
 }
 
 const besides = new WeakMap<Stroke, number>();
 /** What a stroke keeps besides what the room says. */
-function besidesIn(stroke: Stroke): number {
+function besidesIn({ stroke, did }: Kept): number {
   const before = besides.get(stroke);
   if (before !== undefined) return before;
   const { changes, beside: { places = {}, notes = [] } = {} } = stroke;
@@ -115,20 +136,26 @@ function besidesIn(stroke: Stroke): number {
   const { length } = JSON.stringify(stroke, (key, value: unknown) =>
     key === "box" && typeof value === "object" ? undefined : value,
   );
+  // Those that it has taken away are only here
+  const gone = did.flatMap(({ back }) => back);
+  const facts = gone.reduce(
+    (sum, one) => sum + (one.do === "add" ? extentOf(one.box).facts : 0),
+    0,
+  );
   const pages = Object.keys(places).length;
-  const bytes = A_PLACE * pages + longer(length, changes.length + notes.length + pages);
+  const bytes = facts + A_PLACE * pages + longer(length, changes.length + notes.length + pages);
   besides.set(stroke, bytes);
   return bytes;
 }
 
 /** What a room takes, with all that it leaves out itself. */
 export function weightOfRoom(room: Room): number {
-  const far = room.tree.boxes.reduce((sum, page) => {
-    const { boxes, letters } = extentOf(page);
-    return sum + longer(letters, boxes);
+  const pages = room.tree.boxes.reduce((sum, page) => {
+    const { boxes, letters, facts } = extentOf(page);
+    return sum + facts + longer(letters, boxes);
   }, 0);
-  const kept = room.since(0).reduce((sum, { stroke }) => sum + besidesIn(stroke), 0);
-  return room.weight + far + kept;
+  const strokes = room.since(0).reduce((sum, one) => sum + besidesIn(one), 0);
+  return room.weight + pages + strokes;
 }
 
 /** What a room keeps of a stroke that it has refused, with so many letters in its name and in why. */
@@ -150,7 +177,7 @@ export type Shares = ReadonlyMap<string, number>;
  */
 export function ownOf(kept: Kept): Own {
   const { takes, keeps, before, stroke } = { takes: 0, keeps: 0, ...kept };
-  const bytes = takes + (before === undefined ? 0 : keeps) + besidesIn(stroke);
+  const bytes = takes + (before === undefined ? 0 : keeps) + besidesIn(kept);
   return { by: stroke.by.id, bytes };
 }
 

@@ -730,7 +730,8 @@ others need the room sooner, those close first that nobody is at.
   <!-- ── quickdraw-game:start ── -->
   A guest has an account, too.
   <!-- ── quickdraw-game:end ── -->
-- **What only takes something away goes through for longer,** also for whoever has to wait with everything else.
+- **What only takes something away goes through for longer,** so whoever has to wait can make room like that. But a
+  page sends one thing after the other. As long as something waits on it, that only works in another tab.
 - **The log says when it's time for more memory:** "The open boards have all the memory that they get", every
   ten minutes at most, with how many are open.
 

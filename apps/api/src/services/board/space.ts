@@ -2,12 +2,12 @@
  * The part of the server's memory that all open boards have together, and who can have how much of it
  * (`weight.ts` counts that).
  *
- * There's always something left for others: whoever has more than a quarter waits once only a quarter is
- * free. That one is for everybody else. They open boards until nothing is left, and what they draw goes
- * on a little longer than that. Then they wait, too.
+ * One person alone never gets all of it: whoever has more than a quarter waits once only a quarter is free.
+ * That one is for everybody else. They open boards until nothing is left, and what they draw goes on a little
+ * longer than that. Then they wait, too.
  *
- * What only takes something away goes through all the same. But a board keeps that for a while, so somebody
- * who has taken away thousands of things, one by one, waits as well in the end.
+ * What only takes something away goes through for longer. But a board keeps that for a while, so somebody who
+ * has taken away thousands of things, one by one, waits as well in the end.
  */
 
 import { getHeapStatistics } from "node:v8";
@@ -80,7 +80,8 @@ export class Space {
 
   /**
    * The same for what only takes something away from a board. What stands on that one (`there`) doesn't count
-   * here, or nobody could make a large one smaller.
+   * here, or nobody could make a large one smaller. But a page sends one stroke after the other. So while one
+   * waits there, somebody can only make room from another page.
    */
   public refuseLess(by: string, there: number): void {
     const { all, own } = this.count(by);

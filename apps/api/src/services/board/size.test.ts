@@ -192,12 +192,15 @@ describe("what a stroke adds", () => {
       id: `note ${String(k)}`,
       says: "Hello",
     }));
+    const beside = (to: string): Facts["near"] =>
+      (["behind", "right of", "above"] as const).map((side) => ({ side, to, by: 8 }));
     for (const [changes, more] of [
       [[{ do: "add", box: { name: "Home", kind: "screen", inside: boxes(1_500) } }]],
       [many((k) => ({ do: "set", box: at(k), facts: { kind: "text", words: "a".repeat(100) } }))],
       [many((k) => ({ do: "connect", arrow: { from: at(k), to: at(k + 1), does: "opens" } }))],
       [many((k) => ({ do: "rename", box: at(k), name: `Another ${String(k)}` }))],
       [[], { beside: { notes: remarks } }],
+      [many((k) => ({ do: "set", box: at(1_000 + k), facts: { near: beside(at(500 + k)) } }))],
     ] as [Change[], Partial<Sent>?][]) {
       const sent = sentTo(room, changes, more);
       const [{ bytes }, before] = [growthOf(room, sent), weightOfRoom(room)];

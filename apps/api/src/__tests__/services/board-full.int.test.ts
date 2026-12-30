@@ -33,11 +33,11 @@ const server = new SmallServer();
 afterEach(() => server.end());
 
 /** A page with more words than any stroke can bring, but for one that takes back that somebody has removed it. */
-const LARGE: readonly Change[][] = [
-  [{ do: "add", box: { name: "Large", kind: "screen" } }],
+const large = (name: string): readonly Change[][] => [
+  [{ do: "add", box: { name, kind: "screen" } }],
   ...[0, 1, 2].map((part) => [
     {
-      ...({ do: "add", into: "Large" } as const),
+      ...({ do: "add", into: name } as const),
       box: {
         name: `Part ${String(part)}`,
         inside: Array.from({ length: 4 }, (_, k) => {
@@ -47,6 +47,28 @@ const LARGE: readonly Change[][] = [
     },
   ]),
 ];
+/** So many texts of such pages are there. */
+const textsIn = (one: Opened): number => textOf(one).match(/a{10000}/gu)?.length ?? 0;
+const removes = (box: string): Change[] => [{ do: "remove", box }];
+
+/** Each of these people puts a page somewhere else so often, all of them at once. Their first strokes are from after `n`. */
+async function drawOn(id: string, whos: readonly string[], often: number, n: number) {
+  await Promise.all(
+    whos.map(async (who, k) => {
+      const line = await server.as(who);
+      const { boardService } = line.call;
+      const page = `on ${String(n)} ${String(k)}`;
+      await boardService.enter({ id, page });
+      let at = n;
+      for (let j = 0; j < often; j += 1) {
+        const beside = { places: { "Page 1": [k, j] as const } };
+        const sent = { id: `${page} ${String(j)}`, page, at, changes: [], beside };
+        ({ n: at = at } = await boardService.stroke({ id, sent }));
+      }
+      line.close();
+    }),
+  );
+}
 
 /**
  * Two others have a small board each, and Ada draws on hers until there's only a quarter left. Or Ben does, who
@@ -78,6 +100,26 @@ async function full({
   }
   return { app, id, ada, ben, cleos, before, adas, others };
 }
+
+describe("whoever has removed a large page by mistake", () => {
+  it("gets it back also after a while without a line, when the others have drawn hundreds of strokes since", async () => {
+    await server.start(16);
+    const [ada = "", ...others] = await people("Ada", "Ben", "Cleo", "Dan", "Eve", "Fay", "Gus");
+    const id = await boardOf(ada, Object.fromEntries(others.map((one) => [one, "Moderate"])));
+    const [adas, bens] = [await server.comes(id, ada), await server.comes(id, others[0] ?? "")];
+    for (const changes of [[pageOf("Page 1", 9)], ...large("One"), removes("One")]) {
+      adas.page.draw(changes);
+    }
+    await agreed(adas, bens);
+    await drawOn(id, others, 50, bens.page.copy.n);
+    server.loses(adas);
+    adas.page.undo();
+    await drawOn(id, others, 25, bens.page.copy.n);
+    server.finds(adas);
+    await agreed(adas, bens);
+    expect([adas.page.said, adas.page.refusals, textsIn(bens)]).toEqual([[], [], 12]);
+  });
+});
 
 describe("whoever has more than a quarter", () => {
   it("keeps on their page what they draw then, and it arrives once there's room", async () => {
@@ -179,41 +221,33 @@ describe("whoever has more than a quarter", () => {
   });
 
   it("keeps it also when the others draw hundreds of strokes meanwhile, and what they take back", async () => {
-    // One page of hers has removed something by mistake, and on another one she draws
-    const first = [...LARGE, [{ do: "remove", box: "Large" } satisfies Change]];
-    const { app, id, cleos, others, ...hers } = await full({ small: 16, many: 7, first });
-    const { before: removes, adas: draws } = hers;
-    removes.page.undo();
+    // One page of hers has removed two others by mistake, and on another one she draws
+    const first = [...large("One"), ...large("Two"), removes("One"), removes("Two")];
+    const all = await full({ small: 28, many: 11, first });
+    const { id, ben, cleos, others, before: mistaken, adas: draws } = all;
+    mistaken.page.undo();
+    mistaken.page.undo();
     draws.page.draw([{ do: "add", into: "Page 2", box: { name: "Hers" } }]);
-    await Promise.all([waits(removes), waits(draws)]);
+    await Promise.all([waits(mistaken), waits(draws)]);
     draws.page.draw([HOME]);
+    // Her board gets lighter as it forgets her old strokes, and others take that room
+    for (const one of cleos.slice(0, 3)) others.push(await server.own(one));
+    const bens = await server.comes(id, ben);
+    bens.page.draw([{ do: "rename", box: "Page 2", name: "Second" }]);
+    await isThere(bens);
     // The server only knows the last 400, and does none that somebody has made before those
-    const { n } = draws.page.copy;
-    const drawsOn = async (who: string, k: number): Promise<void> => {
-      const { call } = await app.connect(user(who));
-      const page = `p${String(k)}`;
-      await call.boardService.enter({ id, page });
-      let at = n;
-      for (let j = 0; j < 60; j += 1) {
-        const isFirst = j + k === 0;
-        const changes: Change[] = isFirst ? [{ do: "rename", box: "Page 2", name: "Second" }] : [];
-        const beside = { places: { "Page 1": [k, j] as const } };
-        const sent = { id: `${page} ${String(j)}`, page, at, changes, beside };
-        ({ n: at = at } = await call.boardService.stroke({ id, sent }));
-      }
-    };
-    await Promise.all(cleos.map(drawsOn));
+    const { n } = bens.page.copy;
+    await drawOn(id, cleos.slice(0, 7), 60, n);
     await vi.waitFor(() => {
-      expect([removes, draws].map(({ page }) => page.copy.n)).toEqual([n + 420, n + 420]);
+      expect([mistaken, draws].map(({ page }) => page.copy.n)).toEqual([n + 420, n + 420]);
     }, 8_000);
-    expect([removes, draws].map(({ page }) => page.isWaiting)).toEqual([true, true]);
+    expect([mistaken, draws].map(({ page }) => page.isWaiting)).toEqual([true, true]);
     for (const { page } of others) page.close();
-    await agreed(removes, draws);
-    for (const { page } of [removes, draws]) expect([page.said, page.refusals]).toEqual([[], []]);
-    const text = textOf(draws);
-    expect(text).toMatch(/^Second: screen(\n .*)*\n {2}Hers$/mu);
-    expect(text).toContain("Home: screen");
-    expect(text.match(/a{10000}/gu)).toHaveLength(12);
+    await agreed(mistaken, draws, bens);
+    for (const { page } of [mistaken, draws]) expect([page.said, page.refusals]).toEqual([[], []]);
+    expect(textOf(bens)).toMatch(/^Second: screen(\n .*)*\n {2}Hers$/mu);
+    expect(textOf(bens)).toContain("Home: screen");
+    expect(textsIn(bens)).toBe(24);
   });
 
   it("never gets what is left for the others, with however many boards", async () => {

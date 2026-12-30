@@ -8,7 +8,7 @@
  */
 
 import type { Box, Change, Tree } from "@fitzzero/quickdraw-ui/bones";
-import type { Room, Sent } from "@fitzzero/quickdraw-ui/board";
+import type { Kept, Room, Sent } from "@fitzzero/quickdraw-ui/board";
 import { isIn, landsAt, whereIs } from "./pins.js";
 import { A_PLACE, extentOf, longer } from "./weight.js";
 
@@ -60,8 +60,8 @@ const SPACES = 2;
 const WRITTEN = 2.5;
 /** The server writes a name with each remark. */
 const A_NAME = 150;
-/** What each of these takes in memory, together with what its stroke keeps. */
-const [A_BOX, A_CHANGE, A_REMARK, A_PAGE, A_LETTER] = [450, 900, 600, 300, 2.4];
+/** What each of these takes in memory, together with what its stroke keeps. A letter can be in both. */
+const [A_BOX, A_CHANGE, A_REMARK, A_PAGE, A_LETTER] = [450, 900, 600, 300, 4];
 
 /** How many boxes an address leads through. The top level is none. */
 const levelsIn = (address: string): number => (address === "" ? 0 : address.split(".").length);
@@ -106,6 +106,17 @@ export function onlyTakesAway({
 }
 
 const lengthOf = (value: unknown): number => JSON.stringify(value).length;
+
+/** Half of the changes and of the letters that a stroke can have, unless it takes another one back. */
+const [MANY_CHANGES, MANY_LETTERS] = [250, 50_000];
+/**
+ * Whether a stroke has taken away so much that perhaps no other one can bring it back but its undo. That one says
+ * a little more than what has gone. So half of the limits is enough.
+ */
+export function tookMuch({ did, besideBack = {} }: Kept): boolean {
+  const back = did.flatMap((one) => one.back);
+  return back.length > MANY_CHANGES || lengthOf([back, besideBack]) > MANY_LETTERS;
+}
 
 /** How much the boxes add in a stroke. */
 interface Boxes {

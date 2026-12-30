@@ -32,6 +32,23 @@ const page = (name: string, inside: readonly Box[] = []): Change => ({
 });
 const HOME = page("Home", [{ name: "Menu" }]);
 const PAGES = range(500).map((k) => `Page ${String(k)}`);
+const SIDES = ["behind", "in front of", "right of", "left of", "above", "below"] as const;
+/** A page of boxes that each stand beside six others, whose names are in other letters. */
+const besideOthers = (name: string): Change =>
+  page(name, [
+    ...SIDES.map((side) => ({ name: `д ${side}` })),
+    ...range(330).map((k) => ({
+      name: `${String(k)}x`,
+      near: SIDES.map((side) => ({ side, to: `${name}.д ${side}`, by: k + 1 })),
+    })),
+  ]);
+/** Somebody draws a page, removes it, and draws the next one. The board keeps each for whoever wants it back. */
+function comesAndGoes(draw: Draw, each: (name: string) => Change): void {
+  for (const name of PAGES.slice(0, 40)) {
+    draw([each(name)]);
+    draw([{ do: "remove", box: name }]);
+  }
+}
 
 /** What people do again and again, and what takes a lot although it says little. */
 const KINDS: Record<string, (draw: Draw) => void> = {
@@ -75,6 +92,17 @@ const KINDS: Record<string, (draw: Draw) => void> = {
         })),
       );
     }
+  },
+  "with boxes beside others": (draw) => {
+    for (const name of PAGES.slice(0, 10)) draw([besideOthers(name)]);
+  },
+  "whose pages of boxes beside others come and go": (draw) => {
+    comesAndGoes(draw, besideOthers);
+  },
+  "whose pages with words in other letters come and go": (draw) => {
+    const words = "д".repeat(10_000);
+    const texts = range(9).map((k) => ({ name: `${String(k)}x`, kind: "text", words }) as const);
+    comesAndGoes(draw, (name) => page(name, texts));
   },
   "with a walk whose step changes": (draw) => {
     const names = longNames(16, "a");
@@ -120,10 +148,14 @@ describe("what a board takes in memory", () => {
   it.each(Object.entries(KINDS))(
     "is what the server counts, or a little less, for one %s",
     (_kind, act) => {
-      // The first time, there's also what the code itself takes
+      // The first time, there's also what the code itself takes. And what was drawn last isn't gone at once
       weigh(act);
+      weigh((draw) => {
+        draw([HOME]);
+      });
       const { real, counted } = weigh(act);
-      expect(counted).toBeGreaterThan(0.8 * real - 200_000);
+      expect(real).toBeGreaterThan(500_000);
+      expect(counted).toBeGreaterThan(0.9 * real - 100_000);
       expect(counted).toBeLessThan(3 * real + 200_000);
     },
   );
