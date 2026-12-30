@@ -45,9 +45,9 @@ export async function watchLoads(page: Page): Promise<void> {
       const logo = document.querySelector<HTMLImageElement>("#page img");
       const isDrawn = logo?.closest('[data-picture="there"]') !== null;
       const isSeen = logo?.checkVisibility() === true && logo.complete;
-      const isThere = isSeen && (isDrawn || getComputedStyle(logo).opacity === "1");
-      seen.hasLost ||= seen.hasLogo && !isThere;
-      seen.hasLogo ||= isThere;
+      const hasCome = isSeen && (isDrawn || getComputedStyle(logo).opacity === "1");
+      seen.hasLost ||= seen.hasLogo && !hasCome;
+      seen.hasLogo ||= hasCome;
       requestAnimationFrame(look);
     };
     look();
@@ -134,6 +134,12 @@ const coverWords = (page: Page, isCovered: boolean): Promise<void> =>
     document.body.append(patches);
   }, isCovered);
 
+/** Waits until one sees the page's title, or the field that it's known by. Until then, some of it can be missing. */
+export async function titleShows(page: Page, name: string): Promise<void> {
+  const title = page.getByRole("heading", { name, exact: true });
+  await expect(title.or(page.getByRole("textbox", { name, exact: true }))).toBeVisible();
+}
+
 /**
  * Looks at a page. What comes back says whether it's still the same. A browser may put letters on whole
  * pixels, and the engine never does. So where words begin between two, which depends on the font, a few
@@ -145,8 +151,6 @@ export async function lookAt(
   name: string,
   called = "it",
 ): Promise<() => Promise<void>> {
-  const title = page.getByRole("heading", { name, exact: true });
-  const isThere = expect(title.or(page.getByRole("textbox", { name, exact: true })));
   const all = async () => ({
     ...{ name: await page.title(), bars: await barsOf(page), places: await places(page) },
   });
@@ -154,7 +158,7 @@ export async function lookAt(
     [`${called} before.png`, false, 600],
     [`${called} without words.png`, true, 40],
   ] as const;
-  await isThere.toBeVisible();
+  await titleShows(page, name);
   const before = await all();
   for (const [picture, isCovered] of pictures) {
     await coverWords(page, isCovered);
@@ -162,7 +166,7 @@ export async function lookAt(
   }
   await coverWords(page, false);
   return async () => {
-    await isThere.toBeVisible();
+    await titleShows(page, name);
     expect(await all()).toEqual(before);
     for (const [picture, isCovered, maxDiffPixels] of pictures) {
       await coverWords(page, isCovered);

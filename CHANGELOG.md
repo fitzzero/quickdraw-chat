@@ -24,6 +24,25 @@ for its ten minutes, and the check of `DB_QUERY_TIMEOUT_MS` in `apps/api/src/ind
 - **A message that was stored without an answer reaches the others in the chat.** Until now they only saw it with
   their next load.
 
+## The picture below a shared link is a file (2026-12-30)
+
+No migration. An app that was made before takes over `apps/web/src/lib/site.ts` with `layout.tsx`, and deletes
+`apps/web/src/app/opengraph-image.tsx`. **To keep your app's name in the picture,** first save `/opengraph-image` of
+the running app, and then put that file in the place of the new `apps/web/public/shared-link.png`. An app that has the
+quickdraw-ui one takes over `apps/web-experimental` with it, and one on Cloudflare `apps/web-cloudflare`. The line
+about the picture in `.github/workflows/ci.yml` has another address, too.
+
+### Changed
+
+- **The picture below a link to the site is `apps/web/public/shared-link.png`,** with the logo and without words.
+  Until now Next.js drew one with the app's name for whoever asked. Other sites keep a picture for weeks by its
+  address, so a new one best gets a new name (`SITE_PICTURE` in `site.ts`).
+- **The quickdraw-ui app says how large that picture is,** as the standard one always did.
+- **What the quickdraw-ui app takes from the standard one stands in one place:** `src/from-standard`, and
+  `scripts/standard.ts` for its scripts. A test says when something goes past them.
+- **The web app on Cloudflare is smaller,** because nothing in it draws pictures any more.
+- **The tests of the browser's build of `packages/shared` are in that package,** and no longer in the standard app.
+
 ## Whoever signs in is back in the quickdraw-ui app at once (2026-12-30)
 
 No migration. An app that has the quickdraw-ui one takes over `apps/web-experimental` and the line about

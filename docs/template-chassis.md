@@ -21,7 +21,7 @@ each one's diff:
 ```bash
 git fetch template dev
 git diff --stat template/dev..HEAD -- package.json 'apps/*/package.json' \
-  'packages/*/package.json' turbo.json packages/db/turbo.json knip.json \
+  'packages/*/package.json' turbo.json 'packages/*/turbo.json' knip.json \
   .oxlintrc.json tsconfig.json 'apps/*/tsconfig*.json' \
   'packages/*/tsconfig.json' .github/dependabot.yml .gitignore .dockerignore \
   apps/api/Dockerfile apps/web/Dockerfile .husky scripts/audit.mjs scripts/load-env.sh \
