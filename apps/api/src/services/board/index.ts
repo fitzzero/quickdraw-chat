@@ -161,8 +161,9 @@ export const boardService = qd.defineService(boardContract, {
     wait: {
       ...forAgents,
       access: { entry: "Read" },
-      // it answers after 50 seconds by itself
+      // it answers after 50 seconds by itself, and until then the log has nothing to say about it
       timeoutMs: 60_000,
+      slowMs: 55_000,
       handler: async ({ input: { id, agent, at, last }, ctx, db }) => {
         const { board, title, visitor } = await comes(id, agent, ctx, db);
         const told = await board.agents.wait(visitor, {
@@ -286,15 +287,8 @@ export const boardService = qd.defineService(boardContract, {
         (boards().at(id) ?? (await openFor(id, ctx.principal))).talk.threads(),
       validate: "development",
     },
-    knocks: {
-      seed: (id, { principal }) => {
-        // quickdraw-5.0 finding: a stream can't say which kinds of principal it's for
-        if (principal?.kind !== "user") {
-          throw new QuickdrawError("FORBIDDEN", "Only a person lets somebody in");
-        }
-        return [{ people: boards().doors.at(id) }];
-      },
-    },
+    // Only a person lets somebody in
+    knocks: { ...forPeople, seed: (id) => [{ people: boards().doors.at(id) }] },
   },
   channels: {
     hand: ({ id, page, hand }, ctx) => {

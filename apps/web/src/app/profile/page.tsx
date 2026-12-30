@@ -17,7 +17,6 @@ import { useTranslations } from "next-intl";
 import { useQuickdraw } from "@fitzzero/quickdraw-core/client";
 import { isComposing } from "../../lib/keys";
 import { qd } from "../../lib/quickdraw";
-import { reloadPage } from "../../lib/reload";
 import { LoadFailed } from "../../components/feedback";
 import { useErrorText } from "../../hooks/useErrorText";
 
@@ -26,7 +25,8 @@ type UserRow = NonNullable<ReturnType<typeof qd.userService.useEntity>["data"]>;
 export default function ProfilePage(): React.ReactElement {
   const t = useTranslations("ProfilePage");
   const { userId } = useQuickdraw();
-  const { data: user, isLoading, error, isRemoved } = qd.userService.useEntity(userId);
+  const row = qd.userService.useEntity(userId);
+  const { data: user, isLoading, error, isRemoved } = row;
 
   return (
     <Box sx={{ maxWidth: 600, mx: "auto" }}>
@@ -36,7 +36,7 @@ export default function ProfilePage(): React.ReactElement {
 
       {/* A profile on screen stays there when a later read fails */}
       {user === undefined && (error !== null || isRemoved) ? (
-        <LoadFailed title={t("loadFailed")} error={error} onRetry={reloadPage} />
+        <LoadFailed title={t("loadFailed")} error={error} onRetry={() => row.refresh()} />
       ) : (
         <ProfileCard userId={userId} user={user} isLoading={isLoading} />
       )}

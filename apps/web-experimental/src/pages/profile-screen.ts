@@ -17,17 +17,9 @@ interface State {
   /** The server hasn't answered yet, so nobody can ask twice. */
   readonly isSaving: boolean;
   readonly whyNot: string | undefined;
-  // quickdraw-5.0 finding: the answer to a call comes a moment before the row that it has changed. So the
-  // new name stands here until then. Gone with the next release of quickdraw-core (#204)
-  readonly renamed: { readonly from: string; readonly to: string } | undefined;
 }
 const READING = { newName: undefined, isSaving: false, whyNot: undefined } as const;
 
-/** What I'm called, as soon as the server has said yes. */
-function nameIn({ around: { who }, renamed }: State): string | undefined {
-  if (typeof who === "string") return undefined;
-  return who.name === renamed?.from ? renamed.to : who.name;
-}
 /** The field for another name, and its buttons. */
 function editing({ newName, isSaving, whyNot }: State, set: Setter<State>, save: () => void) {
   return {
@@ -60,12 +52,12 @@ function mine(now: State, set: Setter<State>, save: () => void) {
     Mine: who === "too old" || me?.error !== undefined ? "failed" : isThere,
     Beside: me === undefined ? "loading" : isKnown,
     Face: { src: me?.face, letter: me?.name ?? "" },
-    "My name": nameIn(now),
+    "My name": me?.name,
     "My email": me?.email,
     Edit: {
       says: "Edit display name",
       onPress: () => {
-        set(() => ({ ...READING, newName: nameIn(now) }));
+        set(() => ({ ...READING, newName: me?.name }));
       },
     },
     ...editing(now, set, save),
@@ -80,7 +72,7 @@ function profileScreen({ connection, frame }: Stand): Screen<State> {
     const { who } = now.around;
     const name = newName.trim();
     if (typeof who === "string" || now.isSaving) return;
-    if (name === "" || name === nameIn(now)) {
+    if (name === "" || name === who.name) {
       set(() => READING);
       return;
     }
@@ -93,7 +85,6 @@ function profileScreen({ connection, frame }: Stand): Screen<State> {
     };
     rename(connection, who.id, name).then(
       (taken) => {
-        if (!taken) set(() => ({ renamed: { from: who.name, to: name } }));
         settle(taken ? { whyNot: "That name is already taken" } : READING);
       },
       (error: unknown) => {
@@ -102,14 +93,10 @@ function profileScreen({ connection, frame }: Stand): Screen<State> {
     );
   }
   return {
-    start: () => ({ around: frame.now, ...READING, renamed: undefined }),
+    start: () => ({ around: frame.now, ...READING }),
     follow: (set) =>
       frame.follow((around) => {
-        const { who } = around;
-        set(({ renamed }) => {
-          const isOld = typeof who !== "string" && who.name === renamed?.from;
-          return { around, renamed: isOld ? renamed : undefined };
-        });
+        set(() => ({ around }));
       }),
     show: (now, set) => {
       const { around } = now;

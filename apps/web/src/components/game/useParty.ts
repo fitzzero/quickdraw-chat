@@ -57,7 +57,7 @@ export interface PartySession {
   readonly ended: PartyEnd | null;
   /** The party's latest leaderboard, from its host (each player's round trip, the fair link). */
   readonly leaderboard: PartyLeaderboard | null;
-  /** The party's feeds may subscribe: a guest's at once, a host's once its page serves the party. */
+  /** There's a world to play in: a guest's party has it at once, a host's once its page serves it. */
   readonly serving: boolean;
   readonly host: () => void;
   readonly join: (code: string) => void;
@@ -195,16 +195,8 @@ export function useParty(options: {
   const hosting = usePartyHost(party?.role === "host" ? party : null, options.fairLink, () => {
     if (party !== null) endedBy(party.worldId, "hostLeft");
   });
-  // quickdraw-5.0 finding: the host's own feed of a room it hosts reaches it
-  // over an in-process link, but one subscribed before `serve` (core 5.1.4)
-  // never gets its seed or items: the host's page subscribes once it serves.
-  // Filed upstream as the quickdraw suggestion "A host's own feed subscribed
-  // before serve never gets its seed"
   const serving = party?.role !== "host" || hosting.serving;
-  const events = qd.gameService.partyEvents.useStream(party?.worldId ?? null, {
-    max: 200,
-    enabled: serving,
-  });
+  const events = qd.gameService.partyEvents.useStream(party?.worldId ?? null, { max: 200 });
   // a list a new seed replaced holds no news: the deaths in it were heard
   useNewItems(
     events.items,

@@ -9,6 +9,7 @@ import {
   callData,
   holdEntity,
   liveStoreOf,
+  onEvent,
 } from "@fitzzero/quickdraw-core/client/core";
 import { boardContract } from "@project/shared";
 import { sessionOf } from "../session";
@@ -76,6 +77,10 @@ export class Boards {
   public follow(show: (seen: Seen) => void): () => void {
     this.show = show;
     const timer = setInterval(this.tell, TICK);
+    // Somebody has shared a board with this person
+    const levels = onEvent(this.store, { contract: boardContract, event: "level" }, () => {
+      this.refresh();
+    });
     const ends = [
       this.connection.subscribe(this.tell),
       this.connection.onHello(({ userId }) => {
@@ -83,14 +88,11 @@ export class Boards {
         this.userId = userId ?? undefined;
         this.refresh();
       }),
-      // Somebody has shared a board with this person
-      this.store.events.on(boardContract.name, "level", () => {
-        this.refresh();
-      }),
     ];
     this.tell();
     return () => {
       clearInterval(timer);
+      levels.release();
       for (const end of ends) end();
       this.forget();
       this.show = () => undefined;

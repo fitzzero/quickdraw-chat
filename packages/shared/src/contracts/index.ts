@@ -35,7 +35,6 @@ export {
   isNoRoom,
   KNOCK_LASTS,
   NO_ROOM,
-  parseBoardLevel,
   tooLong,
 } from "./board.js";
 // ── quickdraw-experimental:end ──

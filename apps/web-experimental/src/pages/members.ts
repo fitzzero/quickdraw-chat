@@ -6,45 +6,10 @@ import {
   type QuickdrawConnection,
   callData,
   liveStoreOf,
+  onEvent,
 } from "@fitzzero/quickdraw-core/client/core";
-import { type ChatMemberDTO, chatContract, isAccessLevel } from "@project/shared";
+import { type ChatMemberDTO, chatContract } from "@project/shared";
 import { People } from "../people";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isNullableString(value: unknown): value is string | null {
-  return typeof value === "string" || value === null;
-}
-
-function parseMember(value: unknown): ChatMemberDTO {
-  if (isRecord(value) && isRecord(value.user)) {
-    const { id, userId, level, user } = value;
-    const { id: profileId, name, image } = user;
-    if (
-      typeof id === "string" &&
-      typeof userId === "string" &&
-      isAccessLevel(level) &&
-      typeof profileId === "string" &&
-      isNullableString(name) &&
-      isNullableString(image)
-    ) {
-      return { id, userId, level, user: { id: profileId, name, image } };
-    }
-  }
-  throw new TypeError("Expected a chat member { id, userId, level, user }");
-}
-
-function parseMemberUpdate(value: unknown): {
-  readonly chatId: string;
-  readonly members: readonly ChatMemberDTO[];
-} {
-  if (isRecord(value) && typeof value.chatId === "string" && Array.isArray(value.members)) {
-    return { chatId: value.chatId, members: value.members.map(parseMember) };
-  }
-  throw new TypeError("Expected a memberUpdate event { chatId, members }");
-}
 
 export interface Member {
   /** The person's. */
@@ -100,16 +65,19 @@ export class LiveMembers {
   public start(): void {
     seen.set(this.connection, this);
     this.error = undefined;
-    const { name } = chatContract;
+    const event = { contract: chatContract, event: "memberUpdate" } as const;
+    const news = onEvent(liveStoreOf(this.connection), event, ({ chatId, members }) => {
+      if (chatId !== this.at.id) return;
+      this.told += 1;
+      this.take(members);
+    });
     this.stops = [
-      liveStoreOf(this.connection).events.on(name, "memberUpdate", (said) => {
-        const { chatId, members } = parseMemberUpdate(said);
-        if (chatId !== this.at.id) return;
-        this.told += 1;
-        this.take(members);
-      }),
+      () => {
+        news.release();
+      },
       // Whoever asks hears of every change from then on, on this connection. It says so at once when
-      // there is one
+      // there is one.
+      // `holdJoin` does this too. Until core has a file for each function, all pages would load 0.8 KB for it
       this.connection.onHello(this.again),
     ];
     this.tell();
