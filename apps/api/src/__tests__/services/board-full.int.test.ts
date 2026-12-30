@@ -31,13 +31,16 @@ const NO_MORE = /no room for more on this board right now.*try again in a minute
 const server = new SmallServer();
 afterEach(() => server.end());
 
-/** Two others have a small board each, and Ada draws on hers until there's only a quarter left. */
-async function full() {
+/**
+ * Two others have a small board each, and Ada draws on hers until there's only a quarter left. Or Ben does, who
+ * may draw there.
+ */
+async function full(isBen = false) {
   const app = await server.start(4);
   const [ada = "", ben = "", cleo = "", dan = ""] = await people("Ada", "Ben", "Cleo", "Dan");
   const id = await boardOf(ada, { [ben]: "Moderate" });
   const others = [await server.own(cleo), await server.own(dan)] as const;
-  const adas = await server.comes(id, ada);
+  const adas = await server.comes(id, isBen ? ben : ada);
   for (let k = 1; weightOf(id) <= 1.01; k += 1) {
     adas.page.draw([pageOf(`Page ${String(k)}`, 75)]);
     await isThere(adas);
@@ -75,6 +78,17 @@ describe("whoever has more than a quarter", () => {
     await isThere(adas);
     expect(adas.page.isWaiting).toBe(false);
     expect(textOf(adas)).not.toContain("Page 1:");
+  });
+
+  it("waits no longer once they may not draw there any more, and reads why", async () => {
+    const { app, id, ada, ben, adas: bens } = await full(true);
+    bens.page.draw([HOME]);
+    await waits(bens);
+    await app.as(user(ada)).boardService.setLevel({ id, userId: ben, level: "Read" });
+    await isThere(bens);
+    expect([bens.page.isWaiting, bens.page.canDraw]).toEqual([false, false]);
+    expect(bens.page.said).toHaveLength(1);
+    expect(textOf(bens)).not.toContain("Home");
   });
 
   it("isn't somebody else at the same board", async () => {

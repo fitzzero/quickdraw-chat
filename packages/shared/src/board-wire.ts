@@ -206,18 +206,17 @@ export class BoardWire implements Wire {
     const { visit } = this;
     const turn = (this.sends += 1);
     const isLast = (): boolean => visit === this.visit && turn === this.sends;
+    const ends = (answer: Answer): Answer => {
+      this.unsent = undefined;
+      if (isLast()) this.hasRoom();
+      return answer;
+    };
     this.wake();
     for (;;) {
       try {
-        const answer = await this.call<Answer>("stroke", { id: this.options.id, sent });
-        this.unsent = undefined;
-        if (isLast()) this.hasRoom();
-        return answer;
+        return ends(await this.call<Answer>("stroke", { id: this.options.id, sent }));
       } catch (error) {
-        if (isFinal(error)) {
-          this.unsent = undefined;
-          return { wrong: [error.message] };
-        }
+        if (isFinal(error)) return ends({ wrong: [error.message] });
         if (!isNoRoom(error)) {
           if (visit === this.visit && this.isConnected()) this.comeBack();
           throw error;
