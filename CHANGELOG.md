@@ -1,5 +1,39 @@
 # Changelog
 
+## The home page stands free, and its tree is a body (2026-12-30)
+
+No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental` and `apps/browser-tests` together.
+
+**If your app has a logo of its own,** change one line at the top of `src/pages/home-sketches.ts`. Then your logo stands
+above the name again, and you can delete `src/tree` and `tests/tree-here.spec.ts`.
+
+**If you have a look of your own,** the compiler asks for two things. `tree` has the colors of the tree, as in `office.ts`
+(all in one color) or `book.ts` (with a shadow). `way` is the job of a link in the new bar. The job `light` is gone.
+
+### Changed
+
+- **The home page has no menu beside it any more.** A bar at its top has the logo, the name, all pages, and at its end
+  "Sign In" or one's own face, the switch to the standard app, and GitHub. It stays when one reads on. On a phone, the
+  pages are behind "Open menu", as before. All other pages keep their menu.
+- **The first screen takes most of the window,** and the cards have more room: three beside each other on a desk.
+- **A tree stands there, half leaves and half wires.** It leans a little to the mouse, breathes, and light runs through
+  its wires. Each look has its own: of light in Quickdraw, with a shadow in Day and Book, in one blue in Office, and
+  drawn in thin lines in the bones. Before its script, on paper and without a graphics card, a plain one stands there.
+- **It costs nothing where nobody sees it.** It rests out of sight, and whoever wants less motion has it standing still.
+  On a slow device it has 30 pictures a second, and where that is still too much, it stands still.
+- **A little light goes with the mouse** on the home page, in Quickdraw and in Day.
+- **What this weighs,** packed, in Quickdraw, and with all that draws a page. Of what is new, 20 KB are quickdraw-ui's code
+  for whatever an app draws by itself, and 5 KB are the leaves. Whoever opens a chat loads none of it:
+
+  | Page          | Its scripts were | They are       | Its HTML was | It is   |
+  | ------------- | ---------------- | -------------- | ------------ | ------- |
+  | the home page | 186.7 KB in 29   | 214.1 KB in 32 | 17.9 KB      | 18.8 KB |
+  | the chats     | 181.3 KB in 31   | 182.0 KB in 32 | 10.9 KB      | 11.0 KB |
+  | a chat        | 193.0 KB in 34   | 193.8 KB in 35 | 15.5 KB      | 15.6 KB |
+
+- **On a slow phone, one sees the page as soon as before,** and the first press works 0.07 seconds later.
+
 ## Another look comes as a wave (2026-12-30)
 
 No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over

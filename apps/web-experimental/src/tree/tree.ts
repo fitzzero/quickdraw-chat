@@ -8,7 +8,7 @@ import { engine } from "../pages/engine";
 import { colorsIn } from "./colors";
 import { AT_REST, type Pose, drawLines, drawPlain } from "./plain";
 
-/** In milliseconds: so long nothing has happened after a pause. */
+/** In milliseconds: after so long without a picture, it was a pause. */
 const PAUSE = 1000;
 /** So long the leaves take to come, once the engine draws and their code is there. */
 const COMES = 600;
