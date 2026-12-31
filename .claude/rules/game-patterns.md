@@ -127,8 +127,9 @@ world's events, counts as its audience, and may send input. A reconnected
 socket is in no room until it calls again, so clients call on every
 connection:
 
-1. subscribe to the `world` stream (`qd:stream:sub`; the page's transport
-   and the bots' subscribe again on every hello, `pageTransport.ts` and
+1. subscribe to the `world` stream (the page's transport holds it with
+   `holdStream`, which subscribes again on every connection,
+   `pageTransport.ts`; the bots send `qd:stream:sub`,
    `socket-transport.ts`);
 2. call `watchWorld` or `joinGame` over the same socket (bootstrap);
 3. send input frames (each message with the unacknowledged ones before its
@@ -257,17 +258,13 @@ place of them: one member is served by the server or by a host, never both.
   shows each player's round trip and the lag.
 - **The web client**: the page's `useParty` hosts or joins on the page's
   socket, and the same game client plays the party (the canvas is keyed by
-  user and world): `PartyWire.tsx` takes `partyWorld` and `partyEvents`
-  with `useStream` and sends `partyInput` with `useChannel`, which reach
-  the room's host over the link the typed client opens, and hands each
-  item to the client's `PartyTransport`, which tells a keyframe (a seed)
-  from a snapshot by its send time (a seed has none); a keyframe ask holds
-  the world feed off for a moment, so its next subscription answers a fresh
-  seed (a `quickdraw-5.0 finding`, with the bridge itself: without React, a
-  host-served member needs a live store, which a `QuickdrawProvider`'s
-  connection can't have, so the 40 Hz feed crosses a React component; and a
-  stream has no refresh); the dialog respawns with
-  `playParty`. Never open a peer link or speak host mode's framing from app
+  user and world): its `PartyTransport` holds `partyWorld` and
+  `partyEvents` with `holdStream` and sends `partyInput` with `channelOf`
+  on the page's live data (`useQuickdraw().live`), which reach the room's
+  host over the link the typed client opens, and no item renders a
+  component. It tells a keyframe (a seed) from a snapshot by its send time
+  (a seed has none); a keyframe ask is the world feed's `refresh()`; the
+  dialog respawns with `playParty`. Never open a peer link or speak host mode's framing from app
   code.
 - **Limits**: a party runs the default tunables (`PARTY_TUNABLES`; admin
   edits of the snake definition reach the server's world only). A server

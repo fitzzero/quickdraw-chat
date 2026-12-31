@@ -57,8 +57,8 @@ const TOP_SCORES_PAYLOAD = { worldId: GLOBAL_WORLD_ID, limit: 5 };
  *
  * A party (host mode) is the same surface over another world: the dialog
  * hosts one (this page then runs its world, usePartyHost) or joins one by
- * its code, and the same client plays it over the host's link (its feeds
- * through PartyWire, on this socket).
+ * its code, and the same client plays it over the host's link, on this
+ * socket.
  */
 export function GameSurface({
   guestFlow,

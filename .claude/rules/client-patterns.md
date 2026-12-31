@@ -178,22 +178,20 @@ not an engine embed, in three layers:
   (`tier2.frameWorkMs`, reported).
 
 A party (host mode) is the same client over the host's link: `useParty`
-hosts or joins on the page's socket, and `PartyWire.tsx` bridges the
-host-served feeds (`useStream` of `partyWorld` and `partyEvents`,
-`useChannel` of `partyInput`) into the client's `PartyTransport`, under a
-`quickdraw-5.0 finding` marker: what quickdraw has for code without React
-(`holdStream`, `channelOf`, `onEvent`) takes a live store, and a connection
-that a `QuickdrawProvider` has can't have one. The game client itself never
+hosts or joins on the page's socket, and the client's `PartyTransport`
+(`wire/partyTransport.ts`) holds the host-served feeds (`partyWorld` and
+`partyEvents`) and sends `partyInput` on it. The game client itself never
 opens a link.
 
 One socket per user: the page's. `GameSurface` joins the world's room
 (`useJoin(watchWorld)`, and `joinGame` while the user plays), and the
-client's transport (`wire/pageTransport.ts`) subscribes the world stream
-and sends input on the same connection, speaking the protocol's frames on
-`connection.socket` under a `quickdraw-5.0 finding` marker and a lint
-override scoped to that folder, for the same reason: the page's connection
-is the provider's. The local snake is placed by the first own
-snapshot after the page's join, never from the bootstrap, which may be
+client's transport (`wire/pageTransport.ts`) holds the world stream, hears
+the world's events and sends input on the same connection. Both transports
+use quickdraw's functions for code without React (`holdStream`, `onEvent`,
+`channelOf`) on the page's live data, `useQuickdraw().live`: nothing that
+arrives at the tick rate goes through a hook, and none of it is a raw
+socket frame (lint's `no-raw-socket` holds there too). The local snake is
+placed by the first own snapshot after the page's join, never from the bootstrap, which may be
 ticks old. `?gpu=webgl|webgpu` picks the backend (Pixi's default is WebGL;
 both are measured), `?debug=1` shows the renderer's stats (the backend, fps, the main thread's
 work per frame as mean/p99 ms, draw calls, builds, the newest tick),

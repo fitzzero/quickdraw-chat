@@ -169,14 +169,11 @@ export class SocketTransport implements GameTransport {
   }
 
   public sendInput(frames: GameInput[]): void {
-    // `qd:ch`: fire and forget on Socket.IO's volatile flag, which drops a
-    // message while the transport is still writing the last one (a second
-    // send in the same task, before engine.io's drain a microtask later) and
-    // never looks at a backlog; the next message repeats a dropped one's
-    // frames. useChannel and channelOf drop one only on a real backlog. That
-    // rule comes here when channelOf replaces the page's hand-written wire,
-    // which this one follows (what it waits for: apps/web's pageTransport.ts)
-    this.socket?.volatile.emit("qd:ch", ["gameService", "input", { frames }]);
+    // `qd:ch`: fire and forget. The page's `channelOf` drops a message while
+    // the connection is down, or backed up by 64 packets or 32 KiB, which a
+    // bot's on this machine never is
+    if (this.socket?.connected !== true) return;
+    this.socket.emit("qd:ch", ["gameService", "input", { frames }]);
   }
 
   public respawn(): void {

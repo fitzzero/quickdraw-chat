@@ -6,7 +6,6 @@ paths:
   - "env.example"
   - ".env*"
   - "DEPLOYMENT.md"
-  - "scripts/audit.mjs"
   - "scripts/load-env.sh"
   - "package.json"
   - ".github/dependabot.yml"
@@ -201,8 +200,8 @@ closed) is the linked `quickdraw-access.md`.
   `app-ci.yml` and `app-advisories.yml` in quickdraw's repository, without
   secrets. The first may only read. The second may also write issues, and
   installs nothing.
-- **Dependency audit** (`bun run audit`, `scripts/audit.mjs`; CI runs
-  quickdraw's copy of it): `bun audit` over `bun.lock`, without the few
+- **Dependency audit** (`bun run audit`: `quickdraw-audit` from
+  `@fitzzero/quickdraw-lint`, which CI runs too): `bun audit` over `bun.lock`, without the few
   advisories under `auditIgnore` in the root `package.json`, each with the
   copy it covers, why it does not reach the app and when it comes out (an
   entry that matches nothing any more fails the audit). Bare `bun audit`
