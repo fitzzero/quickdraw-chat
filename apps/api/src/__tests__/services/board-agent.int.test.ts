@@ -2,42 +2,27 @@
 // open: a server with the real sign-in, its routes and its push route. Then what
 // an agent does with it, through its tools and beside a page of a person.
 
-import express from "express";
 import { PROTOCOL_VERSION } from "@fitzzero/quickdraw-core";
 import { issueSession } from "@fitzzero/quickdraw-core/server/auth";
-import { createTestApp, type TestApp } from "@fitzzero/quickdraw-core/testing";
 import { type Change, writeText } from "@fitzzero/quickdraw-ui/bones";
 import type { Word } from "@fitzzero/quickdraw-ui/board";
 import { resetDatabase, testDb, testPrisma } from "@project/db/testing";
 import { AGENT, contracts } from "@project/shared";
 import { io } from "socket.io-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  boardKeyFor,
-  boardKeysProblem,
-  createAgentsRouter,
-  takesBoardKeys,
-} from "../../auth/board-keys.js";
 import { boardAccessFrom, boardTools } from "../../board-tools.js";
+import { boardKeyFor, boardKeysProblem, takesBoardKeys } from "../../services/board/keys.js";
 import { createBoards } from "../../services/board/rooms.js";
 import { ABOUT_BOARDS, WHOM_TO_DRAW_FOR } from "../../services/board/whose.js";
-import { services } from "../../services/index.js";
-import { registerPushRoutes } from "../../services/push-subscription/rest.js";
 import { createTestUser } from "../factories/user-factory.js";
-import { createTestAuth, TEST_JWT_SECRET, TEST_WEB_ORIGIN } from "../utils/auth.js";
+import { serveApp, TEST_JWT_SECRET, TEST_WEB_ORIGIN, type ServedApp } from "../utils/auth.js";
 import { user } from "../utils/app.js";
 import { agentWith } from "../utils/board-agent.js";
 import { BoardPage } from "../utils/board-page.js";
 import { takeATurn } from "../utils/board-turn.js";
 import { newerTakesOver, otherServer } from "../utils/other-server.js";
 
-// as in index.ts
-const auth = createTestAuth({
-  onRevoke: (userId, sessionId) => {
-    if (sessionId === null) boards.sendAway(userId);
-  },
-});
-let app: TestApp<typeof services>;
+let app: ServedApp;
 let boards: ReturnType<typeof createBoards>;
 const pages: BoardPage[] = [];
 
@@ -45,23 +30,8 @@ beforeEach(async () => {
   await resetDatabase();
   // One secret signs a key and checks it, as on a server. CI sets another one
   vi.stubEnv("JWT_SECRET", TEST_JWT_SECRET);
-  const routes = express();
-  routes.use(express.json());
-  routes.use(auth.routes);
-  app = await createTestApp({
-    services,
-    db: testDb,
-    app: routes,
-    auth: auth.server,
-    // ── quickdraw-game:start ──
-    // the game's parties are host mode, which runs over peer links
-    peers: true,
-    // ── quickdraw-game:end ──
-  });
+  app = await serveApp();
   boards = createBoards(testDb);
-  registerPushRoutes(routes, auth.keys);
-  const { dispatcher } = app.server;
-  routes.use(createAgentsRouter({ dispatcher, prisma: testPrisma, jwtSecret: TEST_JWT_SECRET }));
 });
 afterEach(async () => {
   for (const page of pages.splice(0)) page.close();
@@ -155,7 +125,7 @@ describe.each([
 
   it("is no sign-in: no route and no socket takes it, and nobody gets signed out with it", async () => {
     const { ada } = await shop();
-    const { token } = await issueSession(auth.keys, ada, { provider: "test" });
+    const { token } = await issueSession(app.keys, ada, { provider: "test" });
     const key = await keyOf(ada);
     for (const sent of [key, key.replace(/^board_/u, "")]) {
       for (const [path, expected] of [
@@ -196,7 +166,7 @@ describe.each([
 
   it("is all that its own entrance takes", async () => {
     const { ada } = await shop();
-    const { token } = await issueSession(auth.keys, ada, { provider: "test" });
+    const { token } = await issueSession(app.keys, ada, { provider: "test" });
     expect((await atBoards("list", token)).status).toBe(401);
     expect((await atBoards("list", `board_${token}`)).status).toBe(401);
     expect((await atBoards("list", undefined)).status).toBe(401);
@@ -218,7 +188,7 @@ describe.each([
     await testPrisma.session.deleteMany({ where: { userId: ada, provider: "board-key" } });
     expect((await atBoards("list", adas)).status).toBe(401);
     expect((await atBoards("list", bens)).status).toBe(200);
-    const { token } = await issueSession(auth.keys, ben, { provider: "test" });
+    const { token } = await issueSession(app.keys, ben, { provider: "test" });
     expect((await post("/auth/logout-all", token)).status).toBe(204);
     expect((await atBoards("list", bens)).status).toBe(401);
   });
@@ -389,7 +359,7 @@ describe("a key that somebody makes for another machine", () => {
     await makes(ada, "And another");
     expect((await keysOf(ada)).keys).toHaveLength(5);
     // and nobody ends a sign-in this way
-    const { session } = await issueSession(auth.keys, ada, { provider: "test" });
+    const { session } = await issueSession(app.keys, ada, { provider: "test" });
     await takeKeyBack({ key: session.id });
     expect(await testPrisma.session.count({ where: { id: session.id } })).toBe(1);
   });
@@ -602,7 +572,7 @@ describe("an agent that waits for its turn", () => {
     await vi.waitFor(() => {
       expect(agentsAt(page)).toEqual(["waits"]);
     });
-    const { token } = await issueSession(auth.keys, ada, { provider: "test" });
+    const { token } = await issueSession(app.keys, ada, { provider: "test" });
     expect((await post("/auth/logout-all", token)).status).toBe(204);
     await next;
     await isGone();
@@ -850,7 +820,7 @@ describe("an agent at a board", () => {
       );
       expect(there).toEqual([4, 5, 6, 7, 8].map((k) => `${AGENT}${cleo}:${String(k)}`));
     });
-    const { token } = await issueSession(auth.keys, ada, { provider: "test" });
+    const { token } = await issueSession(app.keys, ada, { provider: "test" });
     expect((await post("/qd/boardService/read", token, { id, agent: "a" })).status).toBe(403);
   });
 
@@ -1080,7 +1050,7 @@ describe("an agent at a board", () => {
     await vi.waitFor(() => {
       expect(page.copy.n).toBeGreaterThan(0);
     });
-    const { token } = await issueSession(auth.keys, ben, { provider: "test" });
+    const { token } = await issueSession(app.keys, ben, { provider: "test" });
     const key = await keyOf(ben);
     const name = `${AGENT}${ada}:a`;
     await atBoards("read", await keyOf(ada), { id, agent: "a" });

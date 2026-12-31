@@ -3,53 +3,34 @@
 // trusting one), signed out by the routes with the open sockets ended; and
 // the kit's GET /auth/providers as this app configures it: what the login
 // page offers.
-import { once } from "node:events";
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from "vitest";
-import express from "express";
 import { io, type Socket } from "socket.io-client";
 import { PROTOCOL_VERSION, type HelloFrame } from "@fitzzero/quickdraw-core";
-import { issueSession } from "@fitzzero/quickdraw-core/server/auth";
-import { createTestApp, type TestApp } from "@fitzzero/quickdraw-core/testing";
+import {
+  createGrantsLoader,
+  issueSession,
+  withFreeName,
+} from "@fitzzero/quickdraw-core/server/auth";
 import { testDb, testPrisma, resetDatabase, seedTestUsers } from "@project/db/testing";
 import type { AccessLevel } from "@project/shared";
-import { allowedOriginsFromEnv } from "../../auth/config.js";
-import { createGrantsLoader } from "../../auth/grants.js";
-import { withFreeName } from "../../auth/free-name.js";
-import { createAppAuth } from "../../auth/index.js";
-import type { SignInProfile } from "../../auth/users.js";
-import { services, serviceNames } from "../../services/index.js";
+import { serviceNames } from "../../services/index.js";
 import {
-  createTestAuth,
+  serveApp,
   signIn,
   signInProfile,
-  TEST_JWT_SECRET,
   TEST_WEB_ORIGIN,
+  type ServedApp,
+  type SignInProfile,
 } from "../utils/auth.js";
 import { createTestUser } from "../factories/user-factory.js";
 
 type Users = Awaited<ReturnType<typeof seedTestUsers>>;
 
-let app: TestApp<typeof services>;
+let app: ServedApp;
 let users: Users;
-const auth = createTestAuth({
-  onRevoke: (userId, sessionId) =>
-    app.server.access.disconnectUser(userId, sessionId === null ? {} : { sessionId }),
-});
 
 beforeAll(async () => {
-  const routes = express();
-  routes.use(express.json());
-  routes.use(auth.routes);
-  app = await createTestApp({
-    services,
-    db: testDb,
-    app: routes,
-    auth: auth.server,
-    // ── quickdraw-game:start ──
-    // the game's parties are host mode, which runs over peer links
-    peers: true,
-    // ── quickdraw-game:end ──
-  });
+  app = await serveApp();
 });
 
 afterAll(async () => {
@@ -88,7 +69,7 @@ async function connect(
 
 describe("sessions on sockets", () => {
   it("signs a socket in with a session's token, with the user's grants", async () => {
-    const { token } = await issueSession(auth.keys, users.moderator.id, { provider: "test" });
+    const { token } = await issueSession(app.keys, users.moderator.id, { provider: "test" });
     const { socket, hello } = await connect({ token });
     expect(hello.userId).toBe(users.moderator.id);
     // the stored grant over SERVICE_DEFAULT_ACCESS (setup.ts)
@@ -97,7 +78,7 @@ describe("sessions on sockets", () => {
   });
 
   it("signs a socket in with the session cookie from an allowed page", async () => {
-    const { token } = await issueSession(auth.keys, users.regular.id, { provider: "test" });
+    const { token } = await issueSession(app.keys, users.regular.id, { provider: "test" });
     const { socket, hello } = await connect(
       {},
       { cookie: `session=${token}`, origin: TEST_WEB_ORIGIN },
@@ -140,7 +121,7 @@ describe("HTTP calls (POST /qd) with the session cookie", () => {
   }
 
   it("answers a call from an allowed page, and refuses another site's page (403)", async () => {
-    const { token } = await issueSession(auth.keys, users.regular.id, { provider: "test" });
+    const { token } = await issueSession(app.keys, users.regular.id, { provider: "test" });
 
     const allowed = await getMe(token, { Origin: TEST_WEB_ORIGIN });
     expect(allowed.status).toBe(200);
@@ -153,7 +134,7 @@ describe("HTTP calls (POST /qd) with the session cookie", () => {
   });
 
   it("answers a call without Origin (a server forwarding the cookie), unless it says another site sent it", async () => {
-    const { token } = await issueSession(auth.keys, users.regular.id, { provider: "test" });
+    const { token } = await issueSession(app.keys, users.regular.id, { provider: "test" });
 
     // what createServerCaller sends from a server rendering a page
     const forwarded = await getMe(token);
@@ -164,7 +145,7 @@ describe("HTTP calls (POST /qd) with the session cookie", () => {
   });
 
   it("checks no Origin for a bearer token, which no other page can send", async () => {
-    const { token } = await issueSession(auth.keys, users.regular.id, { provider: "test" });
+    const { token } = await issueSession(app.keys, users.regular.id, { provider: "test" });
     const response = await fetch(`${app.url}/qd/userService/getMe`, {
       method: "POST",
       headers: {
@@ -181,7 +162,7 @@ describe("HTTP calls (POST /qd) with the session cookie", () => {
 
 describe("the session routes", () => {
   it("answers /auth/me, then signs out: the session ends and its sockets close", async () => {
-    const { session, token } = await issueSession(auth.keys, users.regular.id, {
+    const { session, token } = await issueSession(app.keys, users.regular.id, {
       provider: "test",
     });
     const me = await fetch(`${app.url}/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
@@ -208,8 +189,8 @@ describe("the session routes", () => {
   });
 
   it("signs out every session of a user", async () => {
-    const first = await issueSession(auth.keys, users.regular.id, { provider: "test" });
-    await issueSession(auth.keys, users.regular.id, { provider: "test" });
+    const first = await issueSession(app.keys, users.regular.id, { provider: "test" });
+    await issueSession(app.keys, users.regular.id, { provider: "test" });
 
     const response = await fetch(`${app.url}/auth/logout-all`, {
       method: "POST",
@@ -566,61 +547,29 @@ describe("a new user whose name somebody has already", () => {
 describe("the production allow-list on the sign-in routes and cookie sockets", () => {
   const CODESPACE = "https://someone-else-3000.app.github.dev";
   const WEB = "https://app.example.com";
-  let production: TestApp<typeof services>;
-  const mockBefore = process.env.ENABLE_MOCK_OAUTH;
-
-  /** Sets one environment variable, or removes it for `undefined`. */
-  function setEnv(name: string, value: string | undefined): void {
-    if (value === undefined) delete process.env[name];
-    else process.env[name] = value;
-  }
-
-  /** The allowed origins as the API computes them at boot in production. */
-  function productionOrigins(): ReturnType<typeof allowedOriginsFromEnv> {
-    const nodeEnv = process.env.NODE_ENV;
-    const clientUrl = process.env.CLIENT_URL;
-    process.env.NODE_ENV = "production";
-    process.env.CLIENT_URL = WEB;
-    try {
-      return allowedOriginsFromEnv();
-    } finally {
-      setEnv("NODE_ENV", nodeEnv);
-      setEnv("CLIENT_URL", clientUrl);
-    }
-  }
+  let production: ServedApp;
 
   beforeAll(async () => {
-    // the mock provider's start route checks returnTo as every provider's does
-    process.env.ENABLE_MOCK_OAUTH = "true";
-    const productionAuth = createAppAuth({
-      prisma: testPrisma,
-      db: testDb,
-      serviceNames,
-      jwtSecret: TEST_JWT_SECRET,
-      allowedOrigins: productionOrigins(),
-    });
-    const routes = express();
-    routes.use(express.json());
-    routes.use(productionAuth.routes);
-    production = await createTestApp({
-      services,
-      db: testDb,
-      app: routes,
-      auth: productionAuth.server,
-      // ── quickdraw-game:start ──
-      peers: true,
-      // ── quickdraw-game:end ──
-    });
+    // As it starts in production. A test asks it afterwards from a plain http address
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("CLIENT_URL", WEB);
+    vi.stubEnv("API_URL", "https://api.example.com");
+    vi.stubEnv("GITHUB_CLIENT_ID", "github-id");
+    vi.stubEnv("GITHUB_CLIENT_SECRET", "github-secret");
+    try {
+      production = await serveApp();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   afterAll(async () => {
     await production.close();
-    setEnv("ENABLE_MOCK_OAUTH", mockBefore);
   });
 
   it("refuses a Codespace as a sign-in's returnTo, as any other site", async () => {
     const start = (returnTo: string): Promise<Response> =>
-      fetch(`${production.url}/auth/mock/start?returnTo=${encodeURIComponent(returnTo)}`, {
+      fetch(`${production.url}/auth/github/start?returnTo=${encodeURIComponent(returnTo)}`, {
         redirect: "manual",
       });
     expect((await start(WEB)).status).toBe(302);
@@ -632,7 +581,7 @@ describe("the production allow-list on the sign-in routes and cookie sockets", (
   });
 
   it("refuses the session cookie on a socket from a Codespace page", async () => {
-    const { token } = await issueSession(auth.keys, users.regular.id, { provider: "test" });
+    const { token } = await issueSession(app.keys, users.regular.id, { provider: "test" });
     const cookie = `__Host-session=${token}`;
     const { socket, hello } = await connect({}, { cookie, origin: WEB }, production.url);
     expect(hello.userId).toBe(users.regular.id);
@@ -642,7 +591,7 @@ describe("the production allow-list on the sign-in routes and cookie sockets", (
   });
 
   it("refuses the session cookie on an HTTP call from a Codespace page (403)", async () => {
-    const { token } = await issueSession(auth.keys, users.regular.id, { provider: "test" });
+    const { token } = await issueSession(app.keys, users.regular.id, { provider: "test" });
     const call = (origin: string): Promise<Response> =>
       fetch(`${production.url}/qd/userService/getMe`, {
         method: "POST",
@@ -673,7 +622,7 @@ describe("GET /auth/providers: what the login page offers, as the API configures
     "ENABLE_MOCK_OAUTH",
   ];
 
-  let api: { url: string; close: () => Promise<void> } | undefined;
+  let api: ServedApp | undefined;
 
   afterEach(async () => {
     await api?.close();
@@ -681,27 +630,10 @@ describe("GET /auth/providers: what the login page offers, as the API configures
     vi.unstubAllEnvs();
   });
 
-  /** The app's sign-in made in this environment, as index.ts mounts it, on a free port. */
+  /** The app as it starts in this environment, on a free port. */
   async function serveWith(env: Readonly<Record<string, string>>): Promise<string> {
     for (const name of SIGN_IN_VARIABLES) vi.stubEnv(name, env[name]);
-    const appAuth = createTestAuth();
-    const routes = express();
-    routes.use(appAuth.routes);
-    const server = routes.listen(0, "127.0.0.1");
-    await once(server, "listening");
-    const address = server.address();
-    if (address === null || typeof address === "string") throw new Error("expected a TCP port");
-    api = {
-      url: `http://127.0.0.1:${address.port}`,
-      close: async () => {
-        server.closeAllConnections();
-        await new Promise<void>((resolve) => {
-          server.close(() => {
-            resolve();
-          });
-        });
-      },
-    };
+    api = await serveApp();
     return api.url;
   }
 

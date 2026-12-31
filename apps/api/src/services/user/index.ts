@@ -59,8 +59,8 @@ const userAdmin = admin.handlers(userContract, {
   fieldOverrides: { serviceAccess: { showInTable: false, showInForm: false } },
   // an address an admin types is no provider's: stored unverified, it
   // matches no ADMIN_EMAILS entry and links a sign-in only to a user nobody
-  // has signed in to yet, until a provider verifies it (auth/users.ts,
-  // auth/grants.ts)
+  // has signed in to yet, until a provider verifies it (quickdraw's
+  // sign-in)
   onWrite: async ({ method, id, before, after }, _ctx, tx: TrackedTransaction<PrismaClient>) => {
     if (method === "adminUpdate" && before?.email !== after?.email) {
       await tx.user.update({

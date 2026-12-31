@@ -1,10 +1,8 @@
 import { createServer, type Server, type Socket } from "node:net";
 import { describe, it, expect, beforeAll, afterAll, beforeEach, onTestFinished, vi } from "vitest";
-import express from "express";
 import webpush from "web-push";
 import { z } from "zod";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import { issueSession } from "@fitzzero/quickdraw-core/server/auth";
 import { describeAccessMatrix } from "@fitzzero/quickdraw-core/testing";
 import { testPrisma, resetDatabase, seedTestUsers } from "@project/db/testing";
 import type { PushNotificationPayload } from "@project/shared";
@@ -14,10 +12,9 @@ import {
   pushService,
   type PushTransport,
 } from "../../services/push-subscription/index.js";
-import { registerPushRoutes } from "../../services/push-subscription/rest.js";
 import { agent, startTestApp, user, type ApiTestApp } from "../utils/app.js";
-import { createTestAuth, TEST_WEB_ORIGIN } from "../utils/auth.js";
 import { createTestChat } from "../factories/chat-factory.js";
+import { OUTSIDE_THE_LIST } from "../utils/no-push-service.js";
 
 const KEYS = { p256dh: "test-p256dh-key", auth: "test-auth-secret" };
 
@@ -36,17 +33,6 @@ const sends: { endpoint: string; payload: PushNotificationPayload }[] = [];
 const onlineUsers = new Set<string>();
 const deadEndpoints = new Set<string>();
 
-/** Addresses that are no https address of a push service in the list. */
-const OUTSIDE_THE_LIST = [
-  "https://push.example.com/device",
-  "http://fcm.googleapis.com/fcm/send/device",
-  "https://fcm.googleapis.com:8443/fcm/send/device",
-  "https://fcm.googleapis.com.example.com/device",
-  "https://notpush.apple.com/device",
-  "https://push.example.com/?at=fcm.googleapis.com",
-  "https://fcm.googleapis.com@push.example.com/device",
-];
-
 const transport: PushTransport = (subscription, payload) => {
   if (deadEndpoints.has(subscription.endpoint)) {
     return Promise.reject(Object.assign(new Error("gone"), { statusCode: 410 }));
@@ -58,21 +44,11 @@ const transport: PushTransport = (subscription, payload) => {
   return Promise.resolve();
 };
 
-// The app's sign-in, as index.ts builds it: the REST route takes the same
-// session keys as the auth routes, whose allowed origins its cookie check
-// applies (the web app's, TEST_WEB_ORIGIN)
-const { keys } = createTestAuth();
-
 let app: ApiTestApp;
 let users: Users;
 
 beforeAll(async () => {
-  // The service-worker REST route is served by the test server too
-  const routes = express();
-  routes.use(express.json());
-  registerPushRoutes(routes, keys);
   app = await startTestApp({
-    app: routes,
     push: { transport, isUserOnline: (userId) => Promise.resolve(onlineUsers.has(userId)) },
   });
 });
@@ -496,150 +472,5 @@ describe("PushService access matrix", () => {
         { method: "adminReemit", input: { id: endpointRow.id }, allow: ["pushAdmin"] },
       ],
     });
-  });
-});
-
-describe("Push resubscribe REST", () => {
-  async function resubscribe(token: string | null, body: unknown): Promise<Response> {
-    return fetch(`${app.url}/api/push/resubscribe`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token === null ? {} : { Authorization: `Bearer ${token}` }),
-      },
-      body: JSON.stringify(body),
-    });
-  }
-
-  it("renews a subscription for the session's user", async () => {
-    const { token } = await issueSession(keys, users.regular.id, { provider: "test" });
-
-    const response = await resubscribe(token, {
-      endpoint: "https://fcm.googleapis.com/fcm/send/renewed",
-      keys: KEYS,
-    });
-    expect(response.status).toBe(200);
-
-    const row = await testPrisma.pushSubscription.findUnique({
-      where: { endpoint: "https://fcm.googleapis.com/fcm/send/renewed" },
-    });
-    expect(row?.userId).toBe(users.regular.id);
-  });
-
-  /** The renewal with the session cookie and `headers`, as a page or a service worker sends it. */
-  async function resubscribeWithCookie(
-    token: string,
-    endpoint: string,
-    headers: Record<string, string>,
-  ): Promise<Response> {
-    return fetch(`${app.url}/api/push/resubscribe`, {
-      method: "POST",
-      // plain HTTP: the cookie is `session` (`__Host-session` over HTTPS)
-      headers: { "Content-Type": "application/json", Cookie: `session=${token}`, ...headers },
-      body: JSON.stringify({ endpoint, keys: KEYS }),
-    });
-  }
-
-  it("takes the session cookie the service worker sends, from the web app's origin", async () => {
-    const { token } = await issueSession(keys, users.regular.id, { provider: "test" });
-
-    const endpoint = "https://fcm.googleapis.com/fcm/send/from-cookie";
-    const response = await resubscribeWithCookie(token, endpoint, { Origin: TEST_WEB_ORIGIN });
-    expect(response.status).toBe(200);
-
-    const row = await testPrisma.pushSubscription.findUnique({ where: { endpoint } });
-    expect(row?.userId).toBe(users.regular.id);
-  });
-
-  it("refuses the session cookie from another site's page (403), writing nothing", async () => {
-    const { token } = await issueSession(keys, users.regular.id, { provider: "test" });
-
-    // a cross-site page's fetch (or form) carrying the user's cookie
-    const endpoint = "https://fcm.googleapis.com/fcm/send/cross-site";
-    const crossSite = await resubscribeWithCookie(token, endpoint, {
-      Origin: "http://evil.example.com",
-    });
-    expect(crossSite.status).toBe(403);
-    expect(await crossSite.json()).toMatchObject({ error: "FORBIDDEN" });
-    // without an Origin, but saying another site sent it
-    const flagged = await resubscribeWithCookie(token, endpoint, {
-      "Sec-Fetch-Site": "cross-site",
-    });
-    expect(flagged.status).toBe(403);
-    expect(await testPrisma.pushSubscription.findUnique({ where: { endpoint } })).toBeNull();
-
-    // a bearer token is no ambient credential: no Origin rule
-    const bearer = await fetch(`${app.url}/api/push/resubscribe`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-        Origin: "http://evil.example.com",
-      },
-      body: JSON.stringify({ endpoint, keys: KEYS }),
-    });
-    expect(bearer.status).toBe(200);
-  });
-
-  it("decides by a Bearer token alone beside the cookie: a bad one answers 401, never the cookie's user", async () => {
-    // the web app's own cookie, from its origin, on every request below
-    const cookie = await issueSession(keys, users.regular.id, { provider: "test" });
-    async function withToken(authorization: string, endpoint: string): Promise<Response> {
-      return resubscribeWithCookie(cookie.token, endpoint, {
-        Origin: TEST_WEB_ORIGIN,
-        Authorization: authorization,
-      });
-    }
-
-    const revokedSession = await issueSession(keys, users.moderator.id, { provider: "test" });
-    await keys.sessions.revoke(revokedSession.session.id);
-    const revoked = await withToken(
-      `Bearer ${revokedSession.token}`,
-      "https://fcm.googleapis.com/fcm/send/a",
-    );
-    expect(revoked.status).toBe(401);
-    const garbage = await withToken(
-      "Bearer not-a-session-token",
-      "https://fcm.googleapis.com/fcm/send/b",
-    );
-    expect(garbage.status).toBe(401);
-    expect(await testPrisma.pushSubscription.count()).toBe(0);
-
-    // a live token renews for its own user, whoever the cookie names
-    const live = await issueSession(keys, users.moderator.id, { provider: "test" });
-    const endpoint = "https://fcm.googleapis.com/fcm/send/token-user";
-    expect((await withToken(`Bearer ${live.token}`, endpoint)).status).toBe(200);
-    const row = await testPrisma.pushSubscription.findUnique({ where: { endpoint } });
-    expect(row?.userId).toBe(users.moderator.id);
-  });
-
-  it("rejects unauthenticated requests, and signed-out sessions, with 401", async () => {
-    const anonymous = await resubscribe(null, {
-      endpoint: "https://fcm.googleapis.com/fcm/send/renewed",
-      keys: KEYS,
-    });
-    expect(anonymous.status).toBe(401);
-
-    const { session, token } = await issueSession(keys, users.regular.id, { provider: "test" });
-    await keys.sessions.revoke(session.id);
-    const revoked = await resubscribe(token, {
-      endpoint: "https://fcm.googleapis.com/fcm/send/renewed",
-      keys: KEYS,
-    });
-    expect(revoked.status).toBe(401);
-  });
-
-  it.each(OUTSIDE_THE_LIST)("refuses %s with 400", async (endpoint) => {
-    const { token } = await issueSession(keys, users.regular.id, { provider: "test" });
-    const response = await resubscribe(token, { endpoint, keys: KEYS });
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: "VALIDATION" });
-    expect(await testPrisma.pushSubscription.count()).toBe(0);
-  });
-
-  it("rejects malformed bodies with 400", async () => {
-    const { token } = await issueSession(keys, users.regular.id, { provider: "test" });
-    const response = await resubscribe(token, { endpoint: "not-a-url" });
-    expect(response.status).toBe(400);
   });
 });

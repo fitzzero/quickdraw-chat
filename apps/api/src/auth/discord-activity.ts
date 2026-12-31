@@ -24,17 +24,18 @@
  */
 
 import type { Express, Request, Response } from "express";
+import { validateRequest } from "@fitzzero/quickdraw-core/server/app";
 import {
   issueSession,
   type OAuthTokenResponse,
   type SessionKeys,
+  upsertOAuthUser,
 } from "@fitzzero/quickdraw-core/server/auth";
 import type { Tracked } from "@fitzzero/quickdraw-core/prisma";
 import type { PrismaClient } from "@project/db";
+import { z } from "zod";
 import { qd } from "../quickdraw.js";
 import { logger } from "../utils/logger.js";
-import { validateRequest, z } from "../utils/validate-request.js";
-import { upsertOAuthUser } from "./users.js";
 
 /** How long an Activity session lasts: the auth routes' default, 7 days. */
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -155,6 +156,7 @@ export function registerDiscordActivityRoutes(app: Express, deps: DiscordActivit
               tokens,
             },
             "discord",
+            { logger },
           ),
         );
         if (userId === null) {

@@ -1,12 +1,20 @@
-import type { PrismaClient } from "../prisma/generated/prisma/client.js";
 import { trackPrisma, type Tracked } from "@fitzzero/quickdraw-core/prisma";
+import {
+  type Database,
+  type DatabaseOptions,
+  openDatabase,
+} from "@fitzzero/quickdraw-core/prisma/postgres";
 import { resetDatabase as coreResetDatabase } from "@fitzzero/quickdraw-core/testing/prisma";
-import { openDatabase } from "./client.js";
+import { PrismaClient } from "../prisma/generated/prisma/client.js";
 
 export { seedDemo, type DemoRows } from "./demo.js";
-export { openDatabase };
 
 const HOUR = 3_600_000;
+
+/** A database of a test's own, opened as the server opens its one. Whoever opens it closes it. */
+export function openTestDatabase(options: DatabaseOptions): Database<PrismaClient> {
+  return openDatabase((made) => new PrismaClient(made), options);
+}
 
 let _testPrisma: PrismaClient | undefined;
 let _testDb: Tracked<PrismaClient> | undefined;
@@ -22,8 +30,8 @@ export function setTestPrisma(client: PrismaClient): void {
 
 function getTestPrisma(): PrismaClient {
   if (!_testPrisma) {
-    const connectionString = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
-    if (connectionString === undefined || connectionString === "") {
+    const url = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
+    if (url === undefined || url === "") {
       throw new Error(
         "No test database configured. Either call setTestPrisma() with a PGlite-backed client, " +
           "or set TEST_DATABASE_URL / DATABASE_URL environment variable.",
@@ -33,7 +41,7 @@ function getTestPrisma(): PrismaClient {
     // Its limits go by the clock that a test can move: with the server's 20 s, a write that takes a
     // few milliseconds counts as lost once a test has let half a minute pass
     const limits = { limitMs: HOUR, connectMs: HOUR };
-    _testPrisma = openDatabase(connectionString, { ...limits, max: 10, min: 0 }).client;
+    _testPrisma = openTestDatabase({ url, ...limits, max: 10, min: 0 }).prisma;
   }
   return _testPrisma;
 }
@@ -61,6 +69,17 @@ export const testDb: Tracked<PrismaClient> = new Proxy({} as Tracked<PrismaClien
     return Reflect.get(_testDb, prop);
   },
 });
+
+/**
+ * The test database in the shape that an app takes its database in:
+ * `app.build({ database: testDatabase })`. Closing it does nothing, since the
+ * worker goes on using it.
+ */
+export const testDatabase = {
+  db: testDb,
+  prisma: testPrisma,
+  close: (): Promise<void> => Promise.resolve(),
+};
 
 /**
  * Reset the test database by truncating all public tables (dynamic discovery,

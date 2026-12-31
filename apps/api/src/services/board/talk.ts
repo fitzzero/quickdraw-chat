@@ -17,7 +17,7 @@ import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import type { Room, Thread, Who } from "@fitzzero/quickdraw-ui/board";
 import { boardContract } from "@project/shared";
 import { qd } from "../../quickdraw.js";
-import { createServiceLogger, errorMeta } from "../../utils/logger.js";
+import { createServiceLogger } from "../../utils/logger.js";
 import { type Db, newQueue, type Row, waitForNewer } from "./database.js";
 import { helperFor, type Here } from "./helper.js";
 import {
@@ -460,7 +460,7 @@ export class Talk {
     const at = this.newest;
     const write = () => qd.run(() => storeHelpers(this.db, matters, at), { detached: true });
     this.inOrder(write).catch((error: unknown) => {
-      logger.error("A thread wasn't stored", { board: this.board, error: errorMeta(error) });
+      logger.error("A thread wasn't stored", { board: this.board, error });
     });
   }
 

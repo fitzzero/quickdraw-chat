@@ -5,7 +5,7 @@ import { z } from "zod";
 import { liveSession } from "@fitzzero/quickdraw-core/server/auth";
 import { testDb, testPrisma, resetDatabase } from "@project/db/testing";
 import { registerDiscordActivityRoutes } from "../../auth/discord-activity.js";
-import { createTestAuth } from "../utils/auth.js";
+import { TEST_KEYS } from "../utils/auth.js";
 
 /** The route's answer: the session's token, which the Activity signs in with. */
 const answerSchema = z.object({ token: z.string() });
@@ -18,8 +18,6 @@ const answerSchema = z.object({ token: z.string() });
 describe("Discord Activity auth", () => {
   let server: Server;
   let baseUrl: string;
-  // the session store and secret the auth routes use
-  const { keys } = createTestAuth();
 
   beforeAll(async () => {
     process.env.DISCORD_CLIENT_ID = "test-client-id";
@@ -28,7 +26,7 @@ describe("Discord Activity auth", () => {
     const app = express();
     app.use(express.json());
     registerDiscordActivityRoutes(app, {
-      keys,
+      keys: TEST_KEYS,
       db: testDb,
       exchangeCode: (code) => {
         if (code !== "good-code") return Promise.reject(new Error("bad code"));
@@ -96,21 +94,25 @@ describe("Discord Activity auth", () => {
     expect(user?.emailVerified).toBe(false);
 
     // The token names a live session of that user, stored as an Activity sign-in
-    const session = await liveSession(keys, token);
+    const session = await liveSession(TEST_KEYS, token);
     expect(session?.userId).toBe(user?.id);
     const stored = await testPrisma.session.findUniqueOrThrow({ where: { id: session?.id ?? "" } });
     expect(stored.provider).toBe("discord-activity");
   });
 
   it("sets no cookie: the Activity signs in with the token it answers, in production too", async () => {
-    const nodeEnv = process.env.NODE_ENV;
-    process.env.NODE_ENV = "production";
+    vi.stubEnv("NODE_ENV", "production");
+    // outside development and tests, no provider's token is stored as it is
+    vi.stubEnv("ENCRYPTION_KEY", "0".repeat(64));
     try {
       const response = await exchange("good-code");
       expect(response.status).toBe(200);
       expect(response.headers.get("set-cookie")).toBeNull();
+      const { accessToken } = await testPrisma.account.findFirstOrThrow();
+      expect(accessToken).toBeTruthy();
+      expect(accessToken).not.toContain("access-123");
     } finally {
-      process.env.NODE_ENV = nodeEnv;
+      vi.unstubAllEnvs();
     }
   });
 
@@ -144,7 +146,7 @@ describe("Discord Activity auth", () => {
 
     const response = await exchange("good-code");
     const { token } = answerSchema.parse(await response.json());
-    const session = await liveSession(keys, token);
+    const session = await liveSession(TEST_KEYS, token);
     expect(session?.userId).toBe(existing.id);
   });
 
@@ -154,7 +156,7 @@ describe("Discord Activity auth", () => {
     const response = await exchange("good-code");
     expect(response.status).toBe(200);
     const { token } = answerSchema.parse(await response.json());
-    const session = await liveSession(keys, token);
+    const session = await liveSession(TEST_KEYS, token);
     const user = await testPrisma.user.findUniqueOrThrow({ where: { id: session?.userId ?? "" } });
     expect(user.name).toMatch(/^Snake Fan#\d{4}$/u);
   });
@@ -188,7 +190,7 @@ describe("Discord Activity auth when Discord does not answer", () => {
     process.env.DISCORD_CLIENT_SECRET = "test-secret";
     const app = express();
     app.use(express.json());
-    registerDiscordActivityRoutes(app, { keys: createTestAuth().keys, db: testDb });
+    registerDiscordActivityRoutes(app, { keys: TEST_KEYS, db: testDb });
     server = createServer(app);
     await new Promise<void>((resolve) => {
       server.listen(0, () => {

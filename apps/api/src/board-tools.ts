@@ -18,7 +18,7 @@ import { QuickdrawError, type ErrorCode } from "@fitzzero/quickdraw-core";
 import { BOARD_PAGE } from "@fitzzero/quickdraw-ui/board";
 import { PAGE } from "@fitzzero/quickdraw-ui/bones";
 import { z } from "zod";
-import { AGENTS_PATH } from "./auth/board-keys.js";
+import { AGENTS_PATH } from "./services/board/keys.js";
 import { ABOUT_BOARDS, quoted, WHOM_TO_DRAW_FOR } from "./services/board/whose.js";
 
 /** Where the boards are, and as whom. */

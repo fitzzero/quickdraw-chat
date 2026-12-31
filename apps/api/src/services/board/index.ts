@@ -2,7 +2,7 @@ import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { admin, crud, custom, jsonAcl } from "@fitzzero/quickdraw-core/server";
 import { wrongSent } from "@fitzzero/quickdraw-ui/board";
 import { boardContract, boardOfRoom, boardRoom } from "@project/shared";
-import { listBoardKeys, newBoardKey, takeBoardKeyBack } from "../../auth/board-keys.js";
+import { listBoardKeys, newBoardKey, takeBoardKeyBack } from "./keys.js";
 import { qd } from "../../quickdraw.js";
 import { knownFrom, NOTHING_YET } from "./agents.js";
 import {
@@ -17,7 +17,7 @@ import {
   stillMay,
   whoIs,
 } from "./callers.js";
-import { addressOf, boards } from "./rooms.js";
+import { addressOf, boards, createBoards } from "./rooms.js";
 import { leaveBoard, shares } from "./shares.js";
 
 /** The read/write kit, on a board's row. What is drawn on it goes by `enter` and `stroke`. */
@@ -55,7 +55,7 @@ const forPeople = { kinds: ["user"] } as const;
  * What is drawn lives in the open boards of the server (`rooms.ts`), and
  * quickdraw-ui knows what it means. An agent has the level of the person it
  * works for, but can neither share a board nor delete one (`kinds: ["user"]`).
- * It comes with a key (`auth/board-keys.ts`), and reads and writes text
+ * It comes with a key (`keys.ts`), and reads and writes text
  * (`agents.ts`).
  */
 export const boardService = qd.defineService(boardContract, {
@@ -63,8 +63,20 @@ export const boardService = qd.defineService(boardContract, {
   access: jsonAcl("acl", { owner: "ownerId" }),
   // the only service that a key for boards opens
   kinds: ["user", "agent", "board-agent"],
-  // a key is a session, and has a name beside it (auth/board-keys.ts)
+  // a key is a session, and has a name beside it (keys.ts)
   writes: ["session", "boardKey", "boardThread", "boardWord", "boardPin"],
+  // The boards that somebody is at, in memory, as long as the server runs. When it
+  // closes, that ends first: it frees every call that waits at a board, and whatever
+  // was drawn is stored while the database is still there
+  onStart: ({ db }) => {
+    const open = createBoards(db);
+    return () => open.close();
+  },
+  // Whoever signs out everywhere, or is deleted, takes the keys of their agents
+  // back, too. One session that ends has nothing to do with them
+  onDisconnectUser: ({ userId, sessionId }) => {
+    if (sessionId === undefined) boards().sendAway(userId);
+  },
   methods: {
     ...rows,
     delete: { ...rows.delete, kinds: ["user"] },

@@ -15,7 +15,7 @@ const ENTRY = resolve(process.cwd(), "src/index.ts");
 const MCP_ENTRY = resolve(process.cwd(), "src/mcp-server.ts");
 const TSX = resolve(process.cwd(), "node_modules/.bin/tsx");
 
-/** An empty working directory: no .env file there for dotenv to load. */
+/** An empty working directory: no file with settings in it. */
 const cwd = mkdtempSync(join(tmpdir(), "api-boot-"));
 
 afterAll(() => {
@@ -29,6 +29,9 @@ const SETTINGS = {
   CLIENT_URL: "https://app.example.com",
   API_URL: "https://api.example.com",
   ENCRYPTION_KEY: "0".repeat(64),
+  // somebody has to be able to sign in
+  GITHUB_CLIENT_ID: "boot-client-id",
+  GITHUB_CLIENT_SECRET: "boot-client-secret",
 };
 
 /** How a server's process ended: its exit code and what it wrote. */
@@ -111,6 +114,23 @@ describe("the API's boot checks", { timeout: 60_000 }, () => {
     expect(status).toBe(1);
     expect(output).toMatch(/Missing required environment variables: .*JWT_SECRET/u);
     expect(output).toContain("refusing to start");
+  });
+
+  it("names every wrong setting at once", () => {
+    const { status, output } = boot({ ...SETTINGS, API_URL: "", TRUST_PROXY: "true" });
+    expect(status).toBe(1);
+    expect(output).toContain(
+      "Missing required environment variables: API_URL — refusing to start",
+    );
+    expect(output).toContain('not "true" — refusing to start');
+  });
+
+  it("refuses one half of a sign-in's two keys", () => {
+    const { status, output } = boot({ ...SETTINGS, GITHUB_CLIENT_SECRET: "" });
+    expect(status).toBe(1);
+    expect(output).toContain(
+      "GITHUB_CLIENT_SECRET is missing: GITHUB_CLIENT_ID is set — refusing to start",
+    );
   });
 
   it("refuses a development sign-in under NODE_ENV staging, its settings all there", () => {

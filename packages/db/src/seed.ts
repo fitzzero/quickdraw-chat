@@ -5,7 +5,7 @@
  */
 
 import { DEMO_ADMIN_EMAIL, seedDemo } from "./demo.js";
-import { disconnectPrisma, prisma } from "./index.js";
+import { close, prisma } from "./index.js";
 
 // Nobody waits for an answer here, so a query of a large seed may take ten minutes. The client reads
 // this at its first query
@@ -34,7 +34,7 @@ async function run(): Promise<void> {
     console.error("Seed failed:", error);
     process.exitCode = 1;
   } finally {
-    await disconnectPrisma();
+    await close();
   }
 }
 

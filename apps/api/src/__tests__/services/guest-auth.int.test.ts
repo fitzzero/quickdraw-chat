@@ -2,41 +2,22 @@
 // provider over the app's createUser. Deleted with the game by
 // scripts/strip-game.mjs.
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
-import express from "express";
-import { createServer, type Server } from "http";
 import { z } from "zod";
 import { liveSession } from "@fitzzero/quickdraw-core/server/auth";
 import { testPrisma, resetDatabase } from "@project/db/testing";
-import { createTestAuth, TEST_WEB_ORIGIN } from "../utils/auth.js";
+import { serveApp, TEST_WEB_ORIGIN, type ServedApp } from "../utils/auth.js";
 
 /** The guest route's answer: the user, the name it got, and the session's token. */
 const guestSchema = z.object({ userId: z.string(), name: z.string(), token: z.string() });
 
-const auth = createTestAuth();
-let server: Server;
-let baseUrl: string;
+let app: ServedApp;
 
 beforeAll(async () => {
-  const app = express();
-  app.use(express.json());
-  app.use(auth.routes);
-  server = createServer(app);
-  await new Promise<void>((resolve) => {
-    server.listen(0, () => {
-      resolve();
-    });
-  });
-  const address = server.address();
-  if (address === null || typeof address === "string") throw new Error("no port");
-  baseUrl = `http://localhost:${address.port}`;
+  app = await serveApp();
 });
 
 afterAll(async () => {
-  await new Promise<void>((resolve) => {
-    server.close(() => {
-      resolve();
-    });
-  });
+  await app.close();
 });
 
 beforeEach(async () => {
@@ -44,7 +25,7 @@ beforeEach(async () => {
 });
 
 async function createGuest(name: string): Promise<Response> {
-  return fetch(`${baseUrl}/auth/guest`, {
+  return fetch(`${app.url}/auth/guest`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Origin: TEST_WEB_ORIGIN },
     body: JSON.stringify({ name }),
@@ -74,13 +55,13 @@ describe("Guest auth", () => {
     expect(user.email).toMatch(/@guest\.local$/);
 
     // The cookie names a live session of the guest, stored with its provider
-    const session = await liveSession(auth.keys, cookieToken(response));
+    const session = await liveSession(app.keys, cookieToken(response));
     expect(session?.userId).toBe(body.userId);
     const stored = await testPrisma.session.findUniqueOrThrow({ where: { id: session?.id ?? "" } });
     expect(stored.provider).toBe("guest");
 
     // The body carries the same session's token, for clients without cookies
-    expect((await liveSession(auth.keys, body.token))?.id).toBe(session?.id);
+    expect((await liveSession(app.keys, body.token))?.id).toBe(session?.id);
   });
 
   it("uniquifies colliding names with a numeric tag", async () => {

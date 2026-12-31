@@ -28,18 +28,18 @@ import {
   type HttpRouter,
   type HttpRouterOptions,
 } from "@fitzzero/quickdraw-core/server";
+import { apiUrl, isDevelopmentEnv, jwtSecretFromEnv } from "@fitzzero/quickdraw-core/server/app";
 import {
   bearerAuth,
   createJWT,
   issueSession,
+  prismaSessions,
   type SessionKeys,
 } from "@fitzzero/quickdraw-core/server/auth";
 import { createCallLimiter } from "@fitzzero/quickdraw-core/server/express";
 import type { PrismaClient } from "@project/db";
-import type { AppPrincipal } from "../quickdraw.js";
-import { logger } from "../utils/logger.js";
-import { apiUrl, isDevelopmentEnv, jwtSecretFromEnv } from "./config.js";
-import { prismaSessions } from "./sessions.js";
+import type { AppPrincipal } from "../../quickdraw.js";
+import { logger } from "../../utils/logger.js";
 
 /** Where an agent with a key calls: `{AGENTS_PATH}/boardService/{method}`. */
 export const AGENTS_PATH = "/agents";

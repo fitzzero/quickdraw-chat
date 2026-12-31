@@ -1,7 +1,8 @@
 /**
  * The API's test app: every service on quickdraw's own test server
- * (`createTestApp`), over the worker's database through the tracked client
- * (`testDb`), so writes send the frames production sends. A socket from
+ * (`testServer` over app.ts), with the worker's database behind it through the
+ * tracked client, so writes send the frames production sends. It has no
+ * sign-in and none of the app's routes: `serveApp` (auth.ts) does. A socket from
  * `app.connect(user(userId))` and a caller from `app.as(user(userId))` act
  * for that user with their grants from the production loader
  * (User.serviceAccess over SERVICE_DEFAULT_ACCESS, see setup.ts), read at
@@ -11,15 +12,15 @@
 import type { Express } from "express";
 import type { CollectionSubscribeReply, EntitySubscribeReply } from "@fitzzero/quickdraw-core";
 import {
-  createTestApp,
   emitWithAck,
+  testServer,
   type TestApp,
   type TestConnection,
 } from "@fitzzero/quickdraw-core/testing";
-import { testDb, testPrisma } from "@project/db/testing";
-import { createGrantsLoader } from "../../auth/grants.js";
+import { testDatabase } from "@project/db/testing";
+import { app as api } from "../../app.js";
 import { agentPrincipal, userPrincipal, type AppPrincipal } from "../../quickdraw.js";
-import { serviceNames, services } from "../../services/index.js";
+import type { services } from "../../services/index.js";
 import { configurePush, type PushServiceOptions } from "../../services/push-subscription/index.js";
 import { configureUsers } from "../../services/user/index.js";
 // ── quickdraw-game:start ──
@@ -46,9 +47,6 @@ export function agent(userId: string): AppPrincipal {
   return agentPrincipal(userId);
 }
 
-/** A user's grants, as the server loads them for their sockets. */
-const loadServiceAccess = createGrantsLoader({ prisma: testPrisma, serviceNames });
-
 export interface StartOptions {
   /** Push transport and online check (default: no sends). */
   readonly push?: PushServiceOptions;
@@ -63,33 +61,28 @@ export interface StartOptions {
 /** Starts the API's services on a test server; close it with `app.close()`. */
 export async function startTestApp(options: StartOptions = {}): Promise<ApiTestApp> {
   configurePush(options.push ?? {});
-  const app = await createTestApp({
-    services,
-    db: testDb,
+  // N+1 reads, unbounded reads and nested writes in a call fail the test
+  const app = await testServer(api, {
+    database: testDatabase,
     ...(options.app ? { app: options.app } : {}),
-    // N+1 reads, unbounded reads and nested writes in a call fail the test
-    strictWarnings: true,
-    auth: { loadServiceAccess, serviceAccessSource: { model: "user", column: "serviceAccess" } },
-    // ── quickdraw-game:start ──
-    // a party is host mode, which runs over peer links (as in production)
-    peers: true,
-    // ── quickdraw-game:end ──
   });
   // a deleted user's open sockets end, as in production
   configureUsers({ disconnectUser: (userId) => app.server.access.disconnectUser(userId) });
   // ── quickdraw-game:start ──
   // Fixed seed for deterministic spawns; NPCs off (tests assert exact player
   // sets); the loop is never started (tests drive loop.tickOnce())
-  createGameRuntime(testDb, { simSeed: 42, tunables: { npcCount: 0 } });
+  createGameRuntime(testDatabase.db, { simSeed: 42, tunables: { npcCount: 0 } });
   // ── quickdraw-game:end ──
   // ── quickdraw-experimental:start ──
-  // Boards of its own, as every server has, and they stop as in index.ts
-  const boards = createBoards(testDb, options.boards);
-  const server = { ...app };
-  app.close = async () => {
-    await boards.close();
-    await server.close();
-  };
+  // In the place of the boards that the service has opened
+  if (options.boards !== undefined) {
+    const boards = createBoards(testDatabase.db, options.boards);
+    const { close } = app;
+    app.close = async () => {
+      await boards.close();
+      await close();
+    };
+  }
   // ── quickdraw-experimental:end ──
   return app;
 }

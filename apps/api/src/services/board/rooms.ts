@@ -5,8 +5,8 @@
  */
 
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
+import { allowedOriginsFromEnv } from "@fitzzero/quickdraw-core/server/app";
 import { boardContract, KNOCK_LASTS } from "@project/shared";
-import { allowedOriginsFromEnv } from "../../auth/config.js";
 import { qd } from "../../quickdraw.js";
 import { Doors, type DoorTimes } from "./doors.js";
 import { wordsIn } from "./matters.js";

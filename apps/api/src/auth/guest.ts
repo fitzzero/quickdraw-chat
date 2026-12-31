@@ -13,10 +13,14 @@
  */
 
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import { guest, type GuestProvider, type GuestUser } from "@fitzzero/quickdraw-core/server/auth";
+import {
+  guest,
+  type GuestProvider,
+  type GuestUser,
+  withFreeName,
+} from "@fitzzero/quickdraw-core/server/auth";
 import type { PrismaClient } from "@project/db";
 import { z } from "zod";
-import { withFreeName } from "./free-name.js";
 
 const guestBodySchema = z.object({
   name: z
