@@ -196,9 +196,10 @@ const nextConfig = {
   // upgrades come as pull requests here (docs/upgrades.md)
   experimental: { agentUpgrade: false },
   // The build's type check leaves out the integration tests
-  // (tsconfig.build.json): they import the API's test set-up across apps,
-  // which the web image's pruned workspace (turbo prune @project/web) does
-  // not hold. `bun run typecheck` checks them with tsconfig.json.
+  // and the tests' set-up, dom-setup.ts (tsconfig.build.json): they import
+  // the API's test set-up across apps, which the web image's pruned workspace
+  // (turbo prune @project/web) does not hold. `bun run typecheck` checks them
+  // with tsconfig.json.
   typescript: { tsconfigPath: "tsconfig.build.json" },
   // ── quickdraw-experimental:start ──
   generateBuildId: () => BUILD,

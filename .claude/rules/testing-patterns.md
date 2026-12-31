@@ -33,9 +33,10 @@ error codes) and the testing helpers (`createTestApp`, `describeAccessMatrix`,
 - `bun run test` runs both. Always through `bun run`, never bare `bun test`.
 - A test has a minute, in the configs, and what a page has to show has 5 seconds
   (`dom-setup.ts`). `vi.waitFor` has the same 5 seconds, from the set-up files
-  (`utils/patient-wait.ts`), unless a call names its own timeout. All are only there to end what hangs: `bun run test` runs all
-  lanes at once, and then a test can take several times as long as by itself. On a
-  small computer, `bun run test --concurrency=1` runs one after the other.
+  (`utils/patient-wait.ts`), unless a call names its own timeout. All are only
+  there to end what hangs: `bun run test` runs all lanes at once, and then a test
+  can take several times as long as by itself. On a small computer,
+  `bun run test --concurrency=1` runs one after the other.
 - **Browser** (`apps/browser-tests/tests/*.spec.ts`): every page in a real
   Chromium (`bun run test:browser`, below).
 
