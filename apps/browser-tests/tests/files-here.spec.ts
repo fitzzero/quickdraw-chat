@@ -83,15 +83,19 @@ for (const [visitor, who] of VISITORS) {
     const page = await open(who, "/nowhere");
     await isTaken(page);
     expect(await versionsAskedFor(page)).not.toEqual([]);
+    /** What has come so far. Some code comes late, and a visit can be over before it does: then the next one asks. */
+    const had = new Set<string>();
     for (const path of pagesFor(who, demo.chatId)) {
       const come = async (): Promise<void> => {
+        for (const { name } of await filesOf(page)) had.add(name);
         await leave(page);
         await page.goto(addressOf(path));
         await isTaken(page);
       };
       await come();
       await come();
-      expect(await versionsAskedFor(page), path).toEqual([]);
+      const again = (await versionsAskedFor(page)).filter((name) => had.has(name));
+      expect(again, path).toEqual([]);
     }
   });
 }
