@@ -15,7 +15,7 @@ const VISITORS = [
 ] as const;
 /** Its pages. Whoever is signed in goes on from the sign-in at once. */
 const pagesFor = (who: "user" | null, chatId: string): readonly string[] => [
-  ...["/", "/chats", `/chats/${chatId}`, "/profile", "/account", "/admin"],
+  ...["/", "/chats", `/chats/${chatId}`, "/profile", "/account", "/admin", "/inputs"],
   ...(who === null ? ["/auth/login"] : []),
   // ── quickdraw-game:start ──
   "/scores",

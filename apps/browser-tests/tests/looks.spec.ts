@@ -23,6 +23,7 @@ import {
   // ── quickdraw-game:end ──
   isTaken,
   loseWhatDraws,
+  makeMistakes,
   pictureOf,
   places,
 } from "../pages-steps.js";
@@ -67,6 +68,7 @@ test.describe("nothing moves when somebody takes another look", () => {
     ["/chats", "Your Chats"],
     ["/chats/[chatId]", "Welcome 👋"],
     ["/admin", "Access Denied"],
+    ["/inputs", "Every input"],
     ["/nowhere", "Not Found"],
   ] as const) {
     test(`on ${path}, for somebody who is signed in`, async ({ demo, open }) => {
@@ -129,6 +131,8 @@ test.describe("one can read all words, whatever is behind them", () => {
     ["/profile", "Profile"],
     ["/admin", "Admin Dashboard"],
     ["/admin", "Access Denied"],
+    ["/inputs", "Every input"],
+    ["/inputs", "Every input", makeMistakes],
     // ── quickdraw-game:start ──
     ["/scores", "High Scores"],
     // ── quickdraw-game:end ──

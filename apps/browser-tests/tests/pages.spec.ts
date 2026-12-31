@@ -133,6 +133,7 @@ test("each page has exactly one main title, for whoever listens to it", async ({
     ["/account", "Account Settings"],
     // Whoever has nothing to look after
     ["/admin", "Access Denied"],
+    ["/inputs", "Every input"],
     // ── quickdraw-game:start ──
     ["/scores", "High Scores"],
     // ── quickdraw-game:end ──

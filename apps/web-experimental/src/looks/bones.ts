@@ -66,12 +66,12 @@ function jobsOf(shades: Shades): Every<Look> {
   };
 }
 
-const colorsOf = ({ fill, edge, ink, pressed, off, on }: Look = {}): Colors => ({
+const colorsOf = ({ fill, edge, ink, pressed, off, on, wrong }: Look = {}): Colors => ({
   ...(fill !== undefined && { fill }),
   ...(edge !== undefined && { edge }),
   ...(ink !== undefined && { ink }),
   ...(pressed !== undefined && { pressed }),
-  ...{ ...(off && { off }), ...(on && { on }) },
+  ...{ ...(off && { off }), ...(on && { on }), ...(wrong && { wrong }) },
 });
 /** The colors of each kind. How large it is, all looks say together. */
 function kindsOf({ kinds }: Pick<Skin, "kinds">, shades: Shades) {

@@ -61,12 +61,15 @@ export async function places(page: Page): Promise<string[]> {
   const all: string[] = [];
   for (const role of [
     "button",
+    "combobox",
     "heading",
     "img",
     "link",
     "list",
     "listitem",
     "paragraph",
+    "switch",
+    "textbox",
   ] as const) {
     // All at once: one by one, a long page takes a slow computer half a minute
     const those = await page.getByRole(role).evaluateAll((ones) =>
@@ -79,6 +82,30 @@ export async function places(page: Page): Promise<string[]> {
     all.push(...those.map((one) => `${role} ${one}`));
   }
   return all;
+}
+
+/**
+ * On the page with every input, the server refuses a name and an address, and the page itself says no to two days that
+ * are in the wrong order. Nothing of that is saved, so one can do it again and again.
+ */
+export async function makeMistakes(page: Page): Promise<void> {
+  const type = async (name: string, words: string): Promise<void> => {
+    const field = page.getByRole("textbox", { name, exact: true });
+    await field.fill(words);
+    await field.press("Enter");
+  };
+  await type("Your name", "Nobody");
+  await type("E-mail address, optional", "ada");
+  await page.getByRole("textbox", { name: "From" }).fill("2027-03-14");
+  await type("Until", "2027-03-12");
+  for (const words of [
+    "That can't be: somebody is there",
+    "That's no e-mail address",
+    "That's after it ends",
+    "That's before it begins",
+  ]) {
+    await expect(page.getByText(words)).toBeVisible();
+  }
 }
 
 /** What the build has written has a mark, until the script takes it over or writes the page itself. */
