@@ -2,7 +2,7 @@
 
 import type { Locator, Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
-import { holdAnswers, leave } from "../pages-steps.js";
+import { goOnBy, holdAnswers, leave, stopTime } from "../pages-steps.js";
 import { staysPut } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has this page");
@@ -140,17 +140,16 @@ test("a switch that somebody turns again and again is sent twice at most", async
       if (payload.toString().includes(UPDATE)) sent.push(payload.toString());
     });
   });
+  await page.clock.install();
   await page.goto(addressOf("/inputs"));
   await expect(packed(page)).toBeEnabled();
-  // Eleven times, one with each picture: far less than a second, however long a test takes for a click
-  // oxlint-disable-next-line project/by-role-and-name -- it presses what it has found by its name
-  await packed(page).evaluate(async (one) => {
-    if (!(one instanceof HTMLElement)) throw new Error("Nobody can press it");
-    for (let k = 0; k < 11; k += 1) {
-      one.click();
-      await new Promise(requestAnimationFrame);
-    }
-  });
+  // Eleven times within half a second, by the page's own clock: a busy computer takes longer for that
+  await stopTime(page);
+  for (let k = 0; k < 11; k += 1) {
+    await packed(page).click();
+    await goOnBy(page, 1);
+  }
+  await page.clock.resume();
   await expect(packed(page)).toBeChecked();
   await says(page, "Saved");
   await expect(packed(other)).toBeChecked();
