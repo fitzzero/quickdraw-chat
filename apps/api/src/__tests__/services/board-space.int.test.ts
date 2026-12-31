@@ -140,18 +140,30 @@ describe("when all of the memory for open boards is in use", () => {
   it("others go in between when somebody opens many at once", async () => {
     await server.start(40);
     const [eve = "", ben = ""] = await people("Eve", "Ben");
-    const wants = [eve, eve, eve, ben];
-    const ids = await Promise.all(wants.map((one) => boardOf(one)));
+    const hers = [await boardOf(eve), await boardOf(eve), await boardOf(eve)];
+    const his = await boardOf(ben);
+    // Her first one takes until he is in. By the clock alone, a slow connection could make him the last
+    let goesOn = (): void => undefined;
+    const takesLong = new Promise<void>((resolve) => {
+      goesOn = resolve;
+    });
+    const read = vi.spyOn(Talk.prototype, "load").mockReturnValueOnce(takesLong);
     const order: string[] = [];
-    await Promise.all(
-      ids.map(async (id, k) => {
-        const who = wants[k] ?? "";
-        await boards().load(id, { principal: user(who) }, () => Promise.resolve());
-        order.push(who);
-      }),
-    );
+    const opens = async (id: string, who: string): Promise<void> => {
+      await boards().load(id, { principal: user(who) }, () => Promise.resolve());
+      order.push(id);
+    };
+    const all = Promise.all(hers.map((id) => opens(id, eve)));
+    await vi.waitFor(() => {
+      expect(read).toHaveBeenCalledOnce();
+    });
+    await opens(his, ben);
     // His one opens beside her first one, and her others one after the other
-    expect(new Set(order.slice(0, 2))).toEqual(new Set([eve, ben]));
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(order).toEqual([his]);
+    goesOn();
+    await all;
+    expect(order).toEqual([his, ...hers]);
   });
 
   it("nobody waits for somebody else's board that takes long to open, and it counts already", async () => {
