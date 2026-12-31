@@ -187,13 +187,22 @@ export function startListening(onAboveReady: () => void): () => void {
       }
     }
     pointer = undefined;
+    lastPointerAt = -Infinity;
+    lastTouchAt = 0;
+    glidingUntil = 0;
+    hasSeenLook = false;
+    lastColors = undefined;
     since = undefined;
     lastTime = undefined;
+    lastSteppedAt = -Infinity;
+    cachedTime = -1;
+    cachedMuch = 0;
     lastQuickKey = "";
     aboveReady = false;
     notifyAbove = undefined;
     sleeping = false;
     isTired = false;
+    minEvery = 0;
     frameDeltas.length = 0;
   };
 }
@@ -292,8 +301,8 @@ function advanceForFrame(room: SketchRoom, colors: SnakeColors | undefined): num
   const { time, isCalm } = room;
   calmMode = isCalm;
   lastViewHigh = room.high;
-  const byMs = ensureArrivalTime(time, isCalm);
   if (!aboveReady || !syncGround(room, colors)) return 0;
+  const byMs = ensureArrivalTime(time, isCalm);
 
   noteLookChange(time, colors);
   const idle = dialogOpen ? 0 : Math.max(0, (performance.now() - lastTouchAt) / 1000);
@@ -310,6 +319,10 @@ let cachedMuch = 0;
 
 export function drawLayer(pen: Pencil, room: SketchRoom, isFront: boolean): void {
   if (!engine.isDrawing) return;
+  const first = room.rectOf("First screen");
+  if (first !== undefined) {
+    currentScroll = (first.x <= 16 ? 72 : 80) - first.y;
+  }
   const colors = colorsIn(room.paper);
   if (room.time !== cachedTime) {
     cachedTime = room.time;

@@ -229,18 +229,19 @@ function scrollAndIdle(
 }
 
 describe("snakes on the home page", () => {
-  for (const [label, isPhone] of [
-    ["on a desk (20 minutes fast clock)", false],
-    ["on a phone (20 minutes fast clock)", true],
+  for (const [label, isPhone, isBook, halfWidth] of [
+    ["on a desk (20 minutes fast clock)", false, false, 5],
+    ["in Book on a desk (20 minutes fast clock)", false, true, 6.8],
+    ["on a phone (20 minutes fast clock)", true, false, 3.8],
   ] as const) {
     it(`keeps off words, card edges, and within >= 6px separation ${label}`, () => {
       const room = fakeHomeRoom(isPhone);
-      const measured = measureLayout(room, false);
+      const measured = measureLayout(room, isBook);
       expect(measured).toBeDefined();
       if (measured === undefined) return;
 
       const world = new SnakeWorld();
-      world.settle(measured.layout, isPhone ? 3.8 : 5, false);
+      world.settle(measured.layout, halfWidth, false);
       expect(world.list.length).toBeGreaterThanOrEqual(5);
       expect(world.list.length).toBeLessThanOrEqual(12);
       if (isPhone) expect(world.list.length).toBe(5);
@@ -260,7 +261,7 @@ describe("snakes on the home page", () => {
         );
         idle = nextIdle;
         world.step(dt, {
-          pace: 44,
+          pace: isBook ? 38 : 44,
           scroll,
           viewHigh: room.high,
           pointer: null,

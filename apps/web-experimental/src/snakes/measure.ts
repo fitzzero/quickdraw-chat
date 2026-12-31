@@ -18,6 +18,7 @@ export interface GroundLayout {
   readonly wide: number;
   readonly high: number;
   readonly isPhone: boolean;
+  readonly isBook: boolean;
   readonly cards: readonly BoxRect[];
   readonly inks: readonly InkRect[];
 }
@@ -267,6 +268,7 @@ export function measureLayout(
       wide: room.wide,
       high,
       isPhone,
+      isBook,
       cards,
       inks,
     },

@@ -419,7 +419,7 @@ function checkPointCards(
   const x = raw.x[i] ?? 0;
   const y = raw.y[i] ?? 0;
   const n = raw.x.length;
-  const bodyHigh = G.r * 2;
+  const { bodyHigh } = G;
   let touchesRim = false;
   for (const [cardIdx, box] of G.cards.entries()) {
     if (distToBox(x, y, box) >= fat - 0.3) continue;

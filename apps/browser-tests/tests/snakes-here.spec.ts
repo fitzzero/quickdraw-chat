@@ -22,6 +22,12 @@ const treeOn = (page: Page): Locator =>
   page.locator('main [data-picture="there"]:not(:has(img))').filter({ visible: true });
 
 const shotOf = async (page: Page): Promise<string> => (await page.screenshot()).toString("base64");
+const cardShotOf = async (card: Locator): Promise<string> =>
+  (
+    await card.screenshot({
+      animations: "disabled",
+    })
+  ).toString("base64");
 
 interface HeldSnakes {
   readonly asked: () => number;
@@ -165,14 +171,81 @@ async function openWithSnakes(page: Page, look: LookName): Promise<void> {
   await expect(aboveOn(page)).toHaveCount(1);
 }
 
-test("whoever wants less motion has a few lying still", async ({ open }) => {
+const FEATURE_TITLES = [
+  /^Typed realtime/u,
+  /^Access policies/u,
+  /^Multiplayer game/u,
+  /^Auth, all of it/u,
+  /^Generic admin/u,
+  /^Dual-mode testing/u,
+  /^CI\/CD included/u,
+  /^Guardrails/u,
+  /^Fork in one command/u,
+];
+
+async function findCardBeforeArrival(
+  page: Page,
+): Promise<{ readonly card: Locator; readonly clean: string }[]> {
+  const viewHigh = page.viewportSize()?.height ?? 800;
+  await page.mouse.move(4, 300);
+  await page.mouse.wheel(0, 640);
+  await expect(aboveOn(page)).toHaveCount(0);
+
+  const candidates: { readonly card: Locator; readonly clean: string }[] = [];
+  for (const title of FEATURE_TITLES) {
+    const card = main(page).getByRole("button", { name: title });
+    const box = await card.boundingBox();
+    if (box === null || box.y < 165 || box.y + box.height > viewHigh - 85) continue;
+    candidates.push({ card, clean: await cardShotOf(card) });
+  }
+  return candidates;
+}
+
+test("whoever wants less motion has a few lying still", async ({ isMobile, open }) => {
   const page = await open(null, "/nowhere");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await countPictures(page);
-  await openWithSnakes(page, "office");
+  await page.clock.install();
+  await keeps(page, { look: "office" });
+  const { asked, letCome } = await holdSnakes(page);
+  await page.goto(addressOf("/"));
+  await isDrawing(page);
+  await expect.poll(asked).toBe(1);
 
-  await page.mouse.move(4, 300);
-  await page.mouse.wheel(0, 880);
+  const candidates = isMobile ? [] : await findCardBeforeArrival(page);
+  letCome();
+  await stopTime(page);
+  await goOnBy(page, 24);
+  await expect(aboveOn(page)).toHaveCount(1);
+
+  if (isMobile) {
+    await page.mouse.move(4, 300);
+    await page.mouse.wheel(0, 880);
+  } else {
+    let picked: { readonly card: Locator; readonly beforeScroll: string } | undefined;
+    let bestPixels = 0;
+    for (const item of candidates) {
+      const withSnakes = await cardShotOf(item.card);
+      const snakePixels = await differ(page, item.clean, withSnakes);
+      if (snakePixels > bestPixels) {
+        bestPixels = snakePixels;
+        picked = { card: item.card, beforeScroll: withSnakes };
+      }
+    }
+    expect(bestPixels, "an above-card snake lies on a visible card").toBeGreaterThan(100);
+    if (picked !== undefined) {
+      const fromTop = await topOf(picked.card);
+      await page.mouse.wheel(0, 90);
+      await goOnBy(page, 6);
+      await expect.poll(() => topOf(picked.card)).toBeCloseTo(fromTop - 90, 0);
+      const afterScroll = await cardShotOf(picked.card);
+      expect(
+        await differ(page, picked.beforeScroll, afterScroll),
+        "above-card snake moves with its card on scroll",
+      ).toBeLessThan(35);
+    }
+  }
+
   await goOnBy(page, 12);
   const still = await shotOf(page);
   await page.mouse.move(4, 360);

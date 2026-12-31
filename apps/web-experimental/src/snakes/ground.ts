@@ -35,6 +35,7 @@ export class Ground {
   readonly high: number;
   readonly isPhone: boolean;
   readonly r: number;
+  readonly bodyHigh: number;
   readonly free: Float32Array;
   readonly isle: Int16Array;
   readonly used: Uint8Array;
@@ -51,6 +52,7 @@ export class Ground {
 
   constructor(layout: GroundLayout, halfWidth: number) {
     this.r = halfWidth;
+    this.bodyHigh = layout.isBook ? halfWidth * 0.85 : halfWidth * 2;
     this.wide = layout.wide;
     this.high = layout.high;
     this.isPhone = layout.isPhone;
