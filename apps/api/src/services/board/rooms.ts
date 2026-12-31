@@ -76,11 +76,12 @@ class Boards {
   }
 
   /** The same for somebody who is mostly there already, so nobody has asked for their name. */
-  public async opens(id: string, by: Caller, askAgain: AskAgain): Promise<OpenBoard> {
+  public opens(id: string, by: Caller, askAgain: AskAgain): Promise<OpenBoard> {
+    const opens = (): Promise<OpenBoard> => this.load(id, by, askAgain);
     // ── quickdraw-game:start ──
-    if (this.at(id) === undefined) await this.nameOf(by.principal.userId);
+    if (this.at(id) === undefined) return this.nameOf(by.principal.userId).then(opens);
     // ── quickdraw-game:end ──
-    return this.load(id, by, askAgain);
+    return opens();
   }
 
   /**
@@ -100,7 +101,7 @@ class Boards {
       },
     });
     // ── quickdraw-game:start ──
-    if (user?.isGuest === true) this.open.isGuest(userId);
+    if (user?.isGuest === true) this.open.addGuest(userId);
     // ── quickdraw-game:end ──
     return user?.name;
   }

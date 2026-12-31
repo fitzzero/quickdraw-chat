@@ -86,7 +86,7 @@ export class Space {
 
   // ── quickdraw-game:start ──
   /** This one is a guest, so from now on all that they have counts together with what the others have. */
-  public isGuest(userId: string): void {
+  public addGuest(userId: string): void {
     // What was counted before that has them as somebody else
     if (!this.guests.has(userId)) this.until = 0;
     this.guests.set(userId, Date.now());

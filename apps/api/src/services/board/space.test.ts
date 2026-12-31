@@ -98,7 +98,7 @@ describe("the memory for all open boards", () => {
   it("counts all guests as one, who never open a board in the last quarter", () => {
     const opens = (has: Record<string, number>, who: string, isBack = false): boolean => {
       const space = spaceWith(has);
-      for (const one of ["gil", "gus", "gwen"]) space.isGuest(one);
+      for (const one of ["gil", "gus", "gwen"]) space.addGuest(one);
       return goesOn(() => {
         space.refuseBoard(who, 1, isBack);
       });
@@ -115,7 +115,7 @@ describe("the memory for all open boards", () => {
   it("knows a guest for as long as they are here or have something, and a while after that", () => {
     vi.useFakeTimers({ now: 0 });
     const space = spaceWith({ gus: 38, gwen: 1, cleo: 35 });
-    for (const one of ["gus", "gwen", "gil"]) space.isGuest(one);
+    for (const one of ["gus", "gwen", "gil"]) space.addGuest(one);
     const draws = (who: string): boolean =>
       goesOn(() => {
         space.refuseMore(who);

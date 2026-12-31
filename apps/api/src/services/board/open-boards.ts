@@ -214,8 +214,8 @@ export class OpenBoards {
 
   // ── quickdraw-game:start ──
   /** This one is a guest. The server has to know that before a board opens for them. */
-  public isGuest(userId: string): void {
-    this.space.isGuest(userId);
+  public addGuest(userId: string): void {
+    this.space.addGuest(userId);
   }
   // ── quickdraw-game:end ──
 
