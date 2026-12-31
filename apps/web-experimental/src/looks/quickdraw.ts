@@ -28,6 +28,15 @@ export const quickdraw = putsOn(
       ...{ "glow of the wires": 0x7dcfff3d, "glow of the leaves": 0x5a35d84d },
       "its shadow": 0,
     },
+    // ── quickdraw-game:start ──
+    snakes: {
+      ...{ "snake, first": VIOLET, "snake, second": 0x7dcfffff, "snake, third": 0xf7768eff },
+      ...{ "snake, fourth": 0x9ece6aff, "snake, fifth": 0xbb9af7ff, "snake, sixth": BLUE },
+      ...{ "snake, eyes": 0xffffffff, "snake, wings": 0xbfe8ffd8, "snake, wingtips": 0x7c4dffb8 },
+      ...{ "light on a snake": 0xffffffff, "glow of a snake": 0xffffff8c },
+      ...{ "folds of a snake": 0, "shadow of a snake": 0 },
+    },
+    // ── quickdraw-game:end ──
     atMouse: 0x4f5fff1c,
     rim: { from: 0x7dcfffa0, via: 0x7aa2f74d, to: 0x9d6bffa0, goes: "down right" },
     faint: { from: 0x7dcfff52, via: 0x7aa2f726, to: 0x9d6bff52, goes: "down right" },

@@ -22,7 +22,7 @@ interface Colors {
   readonly ink: Color;
 }
 
-export interface Light extends Pick<Dress, "name" | "behind" | "paper" | "tree" | "atMouse"> {
+export interface Light extends Omit<Dress, "kinds" | "jobs" | "corners"> {
   /** It falls on the glass from the top left. There an edge has the first color, and the last one at the other end. */
   readonly rim: Run;
   readonly faint: Run;
@@ -228,8 +228,28 @@ function jobsIn(light: Light, pieces: Pieces): Dress["jobs"] {
 
 /** The glass in this light. */
 export function glassIn(light: Light): Dress {
-  const { name, behind, paper, tree, atMouse = 0 } = light;
+  const {
+    name,
+    behind,
+    paper,
+    tree,
+    // ── quickdraw-game:start ──
+    snakes,
+    // ── quickdraw-game:end ──
+    atMouse = 0,
+  } = light;
   const pieces = piecesIn(light);
   const [kinds, jobs] = [kindsIn(light, pieces), jobsIn(light, pieces)];
-  return { name, behind, paper, tree, atMouse, kinds, jobs };
+  return {
+    name,
+    behind,
+    paper,
+    tree,
+    // ── quickdraw-game:start ──
+    snakes,
+    // ── quickdraw-game:end ──
+    atMouse,
+    kinds,
+    jobs,
+  };
 }

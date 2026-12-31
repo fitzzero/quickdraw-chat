@@ -41,6 +41,9 @@ const tiny = { words: { size: 12, line: 16 }, ...soft } as const;
 const BOXES: Boxes<typeof Drawing> = {
   Home: { pad: 0, gap: 0 },
   "Home phone": { pad: 0, gap: 0 },
+  // ── quickdraw-game:start ──
+  "Home.Above": { wide: 0, high: 0, round: 0, job: "logo" },
+  // ── quickdraw-game:end ──
   "Home.Bar": { ...bar, pad: [6, 20], gap: 8 },
   "Home.Bar.Brand": { pad: [6, 12], gap: 10, round: 12, job: "way" },
   "Home.Bar.Brand.Logo": { job: "logo" },

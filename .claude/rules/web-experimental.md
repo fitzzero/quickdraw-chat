@@ -23,6 +23,9 @@ paths:
   - "apps/browser-tests/first-steps.ts"
   - "apps/browser-tests/tests/home-here.spec.ts"
   - "apps/browser-tests/tests/tree-here.spec.ts"
+  # ── quickdraw-game:start ──
+  - "apps/browser-tests/tests/snakes-here.spec.ts"
+  # ── quickdraw-game:end ──
   - "apps/browser-tests/tests/letters-here.spec.ts"
   - "apps/browser-tests/letters.ts"
   - "apps/browser-tests/tests/lab.spec.ts"
@@ -383,7 +386,12 @@ preview have it at the same address, and hear of changes, too.
   - It knows no color: `tree` in each look has all of them (`TreeColors` in `look.ts`). The bones have none, so there it's a
     drawing in thin lines.
   - There are two of it. The plain one (`plain.ts`) is in the HTML, on paper, and where there's no graphics card. The real one
-    (`body.ts`, `crown.ts`) comes once the engine draws, and no other page asks for it.
+  (`body.ts`, `crown.ts`) comes once the engine draws, and no other page asks for it.
+  <!-- ── quickdraw-game:start ── -->
+- **The snakes of the game are in `src/snakes/`,** and come once the engine draws: one sketch behind the page beside the
+  mouse light, and one in `Above` over the cards and below the bar. They keep off words and buttons, make room for the
+  mouse, and after eight quiet seconds the one with wings flies.
+  <!-- ── quickdraw-game:end ── -->
 - **It only moves while somebody sees it.** On a slow device it has 30 pictures a second. When a picture takes more than 60
   milliseconds even so, it stands still, and tries again after a pause. For whoever wants less motion, it never moves. While another look comes, it
   waits: only when both looks draw the same shapes in the same order, the one glides into the other. So each look draws all

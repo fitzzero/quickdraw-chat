@@ -137,6 +137,23 @@ interface TreeColors extends Readonly<Record<Part | `${Part}, dark`, Color>> {
   readonly "glow of the wires": Color;
   readonly "glow of the leaves": Color;
 }
+// ── quickdraw-game:start ──
+type SnakeNumber = "first" | "second" | "third" | "fourth" | "fifth" | "sixth";
+/**
+ * The snakes on the home page, in the order in which they take their colors. Of the last four, how much one sees of a color
+ * says how strong that is: whether they look round, shine by themselves, are folded like paper, or throw a shadow. A look
+ * without them draws thin lines.
+ */
+interface SnakeColors extends Readonly<Record<`snake, ${SnakeNumber}`, Color>> {
+  readonly "snake, eyes": Color;
+  readonly "snake, wings": Color;
+  readonly "snake, wingtips": Color;
+  readonly "light on a snake": Color;
+  readonly "glow of a snake": Color;
+  readonly "folds of a snake": Color;
+  readonly "shadow of a snake": Color;
+}
+// ── quickdraw-game:end ──
 /** All that a look has to say something about. */
 export type Every<L> = Jobs<L> & Readonly<Record<keyof Inks, L>>;
 /** The jobs of words, out of their colors. */
@@ -406,6 +423,9 @@ export interface Dress extends Worn<BoxLook> {
   readonly behind: WholeLook["behind"];
   readonly paper: Omit<WholeLook["paper"], "names" | "depths" | "things">;
   readonly tree: TreeColors;
+  // ── quickdraw-game:start ──
+  readonly snakes: SnakeColors;
+  // ── quickdraw-game:end ──
   /** A little light goes with the mouse on the home page, behind all that stands there. */
   readonly atMouse?: Color;
 }
@@ -414,13 +434,34 @@ export const AT_MOUSE = "light at the mouse";
 /** `dress` is quickdraw-ui's, from `/flesh` or from `/solid`: a flat look doesn't bring along what makes things solid. */
 export function putsOn(
   dress: (drawing: Drawing, look: WholeLook) => Skin,
-  { name, behind, paper, tree, atMouse = 0, ...worn }: Dress,
+  {
+    name,
+    behind,
+    paper,
+    tree,
+    // ── quickdraw-game:start ──
+    snakes,
+    // ── quickdraw-game:end ──
+    atMouse = 0,
+    ...worn
+  }: Dress,
 ): Puts {
   const whole = {
     ...{ name, behind, words: LETTERS, over: OVER },
     // No page shows the names of its boxes. Each box has only the color that the look gives to it. And whatever code draws
     // finds its colors by their names
-    paper: { ...paper, names: paper.hint, depths: [0], things: { ...tree, [AT_MOUSE]: atMouse } },
+    paper: {
+      ...paper,
+      names: paper.hint,
+      depths: [0],
+      things: {
+        ...tree,
+        // ── quickdraw-game:start ──
+        ...snakes,
+        // ── quickdraw-game:end ──
+        [AT_MOUSE]: atMouse,
+      },
+    },
   };
   return (page) => dress(page.drawing, { ...whole, ...boxesIn(page, worn) });
 }

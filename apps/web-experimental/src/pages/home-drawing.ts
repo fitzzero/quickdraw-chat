@@ -83,6 +83,9 @@ export default drawing({
         License: text("MIT licensed. Fork it and go.").example.at("top middle"),
       }),
     }),
+    // ── quickdraw-game:start ──
+    Above: picture.over("Home"),
+    // ── quickdraw-game:end ──
     // quickdraw-ui, to go with a later version: what lies on top is no `<header>`, and Tab comes to it after the page
     Bar: row.high(56).over("Home").at("top")({
       Brand: link.row({ Logo: picture.wide(28).high(28), App: text("quickdraw").example }),
@@ -148,6 +151,9 @@ export default drawing({
 
   "Home phone": screen.wide(390).high(844)({
     Main: same("Home.Main"),
+    // ── quickdraw-game:start ──
+    Above: same("Home.Above").over("Home phone"),
+    // ── quickdraw-game:end ──
     // Before the sidebar, so that lies over both of them
     Bar: row.high(56).over("Home phone").at("top")({
       Open: same("Frame phone.Header.Open"),

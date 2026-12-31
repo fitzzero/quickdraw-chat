@@ -27,6 +27,15 @@ export const day = putsOn(
       ...{ "glow of the wires": 0, "glow of the leaves": 0 },
       "its shadow": 0x3f4a8c3d,
     },
+    // ── quickdraw-game:start ──
+    snakes: {
+      ...{ "snake, first": VIOLET, "snake, second": 0x249fe8ff, "snake, third": 0xe04f6dff },
+      ...{ "snake, fourth": 0x5ca62bff, "snake, fifth": 0x8f5cf2ff, "snake, sixth": 0x3b6ee8ff },
+      ...{ "snake, eyes": 0xffffffff, "snake, wings": 0xd6effff0, "snake, wingtips": 0x7c52ffd8 },
+      ...{ "light on a snake": 0xffffffff, "glow of a snake": 0 },
+      ...{ "folds of a snake": 0, "shadow of a snake": 0x3f4a8c52 },
+    },
+    // ── quickdraw-game:end ──
     atMouse: 0xffffff1c,
     rim: { from: 0x58b7f2c0, via: 0x7f93f080, to: 0x8a5cffc0, goes: "down right" },
     faint: { from: 0x58b7f280, via: 0x8a9af04d, to: 0x8a5cff80, goes: "down right" },
