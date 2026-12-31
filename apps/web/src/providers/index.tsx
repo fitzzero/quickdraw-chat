@@ -1,9 +1,7 @@
 "use client";
 
 import * as React from "react";
-// ── quickdraw-game:start ──
 import { usePathname } from "next/navigation";
-// ── quickdraw-game:end ──
 import { QuickdrawProvider } from "@fitzzero/quickdraw-core/client";
 import { ThemeProvider } from "./ThemeProvider";
 import { LayoutProvider } from "./LayoutProvider";
@@ -12,6 +10,7 @@ import { ToastProvider } from "./ToastProvider";
 import { ClientShell } from "../components/layout";
 import { useServiceWorker } from "../hooks/useServiceWorker";
 import { API_URL } from "../lib/api";
+import { forgetReturnTo } from "../lib/auth";
 import { qd } from "../lib/quickdraw";
 
 interface ProvidersProps {
@@ -22,9 +21,13 @@ export function Providers({ children }: ProvidersProps): React.ReactElement {
   // PWA: register the service worker (installability + web push)
   useServiceWorker(API_URL);
 
-  // ── quickdraw-game:start ──
+  // Whoever is on another page than the login is back from it
   const pathname = usePathname();
+  React.useEffect(() => {
+    forgetReturnTo(pathname);
+  }, [pathname]);
 
+  // ── quickdraw-game:start ──
   // The Discord Activity route runs inside Discord's sandboxed iframe: no
   // app chrome, and its own QuickdrawProvider that connects through the
   // /.proxy path with token auth (third-party cookies don't survive there).

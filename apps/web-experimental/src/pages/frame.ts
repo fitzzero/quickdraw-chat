@@ -6,10 +6,10 @@ import {
   holdCollection,
   holdEntity,
   liveStoreOf,
+  whoIsHere,
 } from "@fitzzero/quickdraw-core/client/core";
 import { chatContract, userContract } from "@project/shared";
 import { type LookName, USUAL } from "../looks/names";
-import { type Session, sessionOf } from "../session";
 import type { Services } from "./admin";
 
 export interface Chat {
@@ -64,8 +64,6 @@ const isGuest = (user: object): boolean => "isGuest" in user && user.isGuest ===
 
 /** So many chats stand in the sidebar. */
 export const LATEST = 3;
-/** A normal connection is there long before that, in milliseconds. */
-const SLOW = 2_500;
 /** So long one can read what it says. */
 const READING = 6_000;
 
@@ -81,15 +79,15 @@ export class Frame {
   public now = NOTHING_YET;
   private readonly heard = new Set<(now: Around) => void>();
   private held: ReturnType<Frame["hold"]> | undefined;
-  /** Whose page it is. Somebody else gets it anew (pages-page.ts), and until then it says that nobody is here. */
-  private owner: string | undefined;
+  /** It remembers whose page this is. For somebody else it loads anew, and until then it says that nobody is here. */
+  private readonly here: ReturnType<typeof whoIsHere>;
   /** Chats that are on their way. */
   private readonly asked = new Set<string>();
-  private slow: ReturnType<typeof setTimeout> | undefined;
   private reading: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly connection: QuickdrawConnection) {
-    connection.subscribe(this.look);
+    this.here = whoIsHere(connection);
+    this.here.subscribe(this.look);
     this.look();
   }
 
@@ -131,29 +129,21 @@ export class Frame {
   }
 
   private readonly look = (): void => {
-    const state = this.connection.getState();
-    const session = sessionOf(state);
-    const somebody = session.is === "signed in" ? session.userId : undefined;
-    this.owner ??= somebody;
-    const userId = somebody === this.owner ? somebody : undefined;
+    const { userId, isSlow, isLost } = this.here.current();
     if (this.held?.userId !== userId) {
       this.held?.user.release();
       this.held?.chats.release();
       this.held = userId === undefined ? undefined : this.hold(userId);
     }
-    const who = this.who(somebody === userId ? session.is : "signed out");
-    this.wait(who === "connecting");
-    this.set({ me: userId, who, chats: this.chats(), isLost: state.reconnecting });
+    this.set({ me: userId, who: this.who(), chats: this.chats(), isSlow, isLost });
   };
 
-  private who(is: Session["is"]): Around["who"] {
-    // Once a session is over, all stays as it is until the server says who is here by now
-    const isOver = is === "connecting" && this.now.who === "nobody";
-    if (is === "signed out" || isOver) return "nobody";
-    if (is === "failed") return "too old";
+  private who(): Around["who"] {
+    const { is, isAdmin } = this.here.current();
+    if (is === "signed out" || is === "somebody else") return "nobody";
+    if (is === "too old") return is;
     if (this.held === undefined) return "connecting";
     const { data: user, error } = this.held.user.current();
-    const isAdmin = Object.values(this.connection.getState().serviceAccess ?? {}).includes("Admin");
     if (user === undefined) {
       // Without that row, one can still do everything else
       const unnamed = { id: this.held.userId, name: "User", email: "", face: null };
@@ -190,15 +180,5 @@ export class Frame {
     };
     // Without them, the list stays as it is until the next change
     this.held?.chats.loadItems(missing).then(settle, settle);
-  }
-
-  private wait(isWaiting: boolean): void {
-    if (isWaiting === (this.slow !== undefined)) return;
-    clearTimeout(this.slow);
-    const late = (): void => {
-      this.set({ isSlow: true });
-    };
-    this.slow = isWaiting ? setTimeout(late, SLOW) : undefined;
-    if (!isWaiting) this.set({ isSlow: false });
   }
 }

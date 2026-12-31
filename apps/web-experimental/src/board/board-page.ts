@@ -2,6 +2,7 @@
 // whole window, and puts our title, "Share" and "Agents" into its upper corners.
 // Where there's no board, a few words stand there (board.html).
 import { type Board, openBoard } from "@fitzzero/quickdraw-ui/web/board";
+import { whoIsHere } from "@fitzzero/quickdraw-core/client/core";
 import { connect, find, reload, signIn } from "../app";
 import { offerAgents } from "./agents";
 import { type OneBoard, type Seen, openOne } from "./board";
@@ -47,11 +48,15 @@ const NO_MORE =
   "The server has no room for more right now. What you draw stays on this page and goes out by itself. It helps to close another board.";
 
 const connection = connect();
+/** For somebody else, it loads the page anew. */
+const here = whoIsHere(connection);
 const id = decodeURIComponent(location.pathname.split("/").at(-1) ?? "");
 /** What this page has at the board, for as long as it's there. */
 let there: { readonly one: OneBoard; readonly board: Board } | undefined;
 /** The closed door, where it waits instead. */
 let door: Door | undefined;
+/** It says that nobody is signed in any more. */
+let isOut = false;
 const title = titleOf(async (name) => {
   await there?.one.rename(name);
 });
@@ -59,11 +64,18 @@ const share = offerShare(connection, id);
 const agents = offerAgents(connection);
 const corners = cornersOf();
 come();
+// Whoever has signed in again in another window, and comes back to this one, is at the board again
+here.subscribe(({ is }) => {
+  if (is !== "signed in" || !isOut) return;
+  door?.leave();
+  door = undefined;
+  come();
+});
 connection.open();
 
 /** Comes to the board: at first, and again when somebody lets this person in. */
 function come(): void {
-  const one = openOne(connection, id, tell);
+  const one = openOne(connection, id, { here, show: tell });
   const board = openBoard(find("#board", HTMLElement), { wire: one.wire, ...wearing(), corners });
   there = { one, board };
 }
@@ -85,12 +97,11 @@ function tell(seen: Seen): void {
   }
   leave();
   if (seen.is === "not here") {
-    door = new Door(connection, id, { onOpen: come, show: say });
+    door = new Door(connection, id, { here, onOpen: come, show: say });
     return;
   }
   agents.close();
-  if (seen.is === "somebody else") reload();
-  else say(seen.is);
+  if (seen.is !== "somebody else") say(seen.is);
 }
 
 /**
@@ -111,6 +122,7 @@ function leave(): void {
 }
 
 function say(what: keyof typeof WORDS): void {
+  isOut = what === "signed out";
   const [says, button = "", press = null] = WORDS[what];
   [words.textContent, next.textContent] = [says, button];
   next.hidden = button === "";

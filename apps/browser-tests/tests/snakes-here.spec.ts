@@ -157,6 +157,25 @@ test("when their code never comes, nobody asks again and again, and the page goe
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 
+/**
+ * Stops the page's time once the snakes' code is on its way, and goes on until they are there. That code waits for a few
+ * seconds of the page's time when it begins. On a busy computer that's only after the time has stopped, so then it takes
+ * more of it.
+ */
+async function arrive(page: Page): Promise<void> {
+  await stopTime(page);
+  await goOnBy(page, 24);
+  await expect(async () => {
+    try {
+      await expect(aboveOn(page)).toHaveCount(1, { timeout: 1_000 });
+    } catch (error) {
+      await goOnBy(page, 5, 1_100);
+      await goOnBy(page, 24);
+      throw error;
+    }
+  }).toPass({ timeout: 20_000 });
+}
+
 /** Opens the home page, waits for the lazy snake code to arrive, pauses time, and steps past arrival. */
 async function openWithSnakes(page: Page, look: LookName): Promise<void> {
   await page.clock.install();
@@ -166,9 +185,7 @@ async function openWithSnakes(page: Page, look: LookName): Promise<void> {
   await page.goto(addressOf("/"));
   await isDrawing(page);
   await expect.poll(asked).toBe(1);
-  await stopTime(page);
-  await goOnBy(page, 24);
-  await expect(aboveOn(page)).toHaveCount(1);
+  await arrive(page);
 }
 
 const FEATURE_TITLES = [
@@ -214,9 +231,7 @@ test("whoever wants less motion has a few lying still", async ({ isMobile, open 
 
   const candidates = isMobile ? [] : await findCardBeforeArrival(page);
   letCome();
-  await stopTime(page);
-  await goOnBy(page, 24);
-  await expect(aboveOn(page)).toHaveCount(1);
+  await arrive(page);
 
   if (isMobile) {
     await page.mouse.move(4, 300);

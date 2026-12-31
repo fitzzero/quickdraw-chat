@@ -1,6 +1,6 @@
 // What the page of one board says, against the real server. What is drawn there
 // has its tests in the API (board.int.test.ts), at the end of the same wire.
-import { createQuickdrawConnection } from "@fitzzero/quickdraw-core/client/core";
+import { createQuickdrawConnection, whoIsHere } from "@fitzzero/quickdraw-core/client/core";
 import type { Newer, Start, Stroke } from "@fitzzero/quickdraw-ui/board";
 import { testPrisma } from "@project/db/testing";
 import type { PageHand } from "@project/shared/board-wire";
@@ -35,8 +35,11 @@ function open(userId: string | null, board = id) {
     socketOptions: { reconnectionDelay: 20, reconnectionDelayMax: 50 },
   });
   const all: Seen[] = [];
-  const one = openOne(connection, board, (seen) => {
-    all.push(seen);
+  const one = openOne(connection, board, {
+    here: whoIsHere(connection),
+    show: (seen) => {
+      all.push(seen);
+    },
   });
   const heard: (Start | Stroke | Newer)[] = [];
   one.wire.follow((item) => {

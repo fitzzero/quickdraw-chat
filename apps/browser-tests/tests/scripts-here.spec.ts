@@ -29,8 +29,6 @@ const RUNS: Readonly<Record<keyof typeof DOCUMENTS, IsThere>> = {
   "/board": titled("Boards"),
   "/board/[id]": titled("Shop"),
   "/lab": titled("Sidebar"),
-  // It goes on by itself
-  "/auth/callback": (page) => expect(page).toHaveURL(addressOf("/")),
 };
 /** All pages of this app, for whoever is signed in or not. */
 function pagesFor(who: "user" | null, chat: string, board: string): (readonly [string, IsThere])[] {

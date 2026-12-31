@@ -83,10 +83,7 @@ const documents = {
   boards: withLook(html("boards"), pages.INK_GROUNDS),
 } satisfies Record<keyof typeof DOCUMENTS, string>;
 for (const [name, text] of Object.entries(documents)) writePage(name, text);
-for (const [to, from] of COPIED) {
-  if (to.endsWith(".html")) writePage(to.slice(0, -".html".length), readFileSync(from, "utf8"));
-  else copyFileSync(from, `${out}/${to}`);
-}
+for (const [to, from] of COPIED) copyFileSync(from, `${out}/${to}`);
 const made = {
   ...{ html: documents.pages, css: readFileSync(`${out}/pages.css`, "utf8") },
   ...{ outputs, version, built },

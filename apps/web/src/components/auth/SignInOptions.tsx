@@ -14,7 +14,7 @@ import {
 import GitHubIcon from "@mui/icons-material/GitHub";
 import { useTranslations } from "next-intl";
 import { signInUrl, type AuthProviderInfo } from "@fitzzero/quickdraw-core/client";
-import { AUTH_ROUTES } from "../../lib/auth";
+import { AUTH_ROUTES, signInReturnTo } from "../../lib/auth";
 
 // Discord icon SVG
 function DiscordIcon(): React.ReactElement {
@@ -50,11 +50,12 @@ function GoogleIcon(): React.ReactElement {
 }
 
 /**
- * Starts a sign-in: the API's `/auth/{provider}/start`, which returns to this
- * page's origin (`/auth/callback`) once the provider let the user in.
+ * Starts a sign-in: the API's `/auth/{provider}/start`, which returns to the
+ * page the user came from once the provider let them in.
  */
 function startSignIn(provider: string): void {
-  window.location.href = signInUrl(provider, AUTH_ROUTES);
+  const returnTo = signInReturnTo(window.location.origin);
+  window.location.href = signInUrl(provider, { ...AUTH_ROUTES, returnTo });
 }
 
 /**

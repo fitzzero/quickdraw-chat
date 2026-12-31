@@ -159,6 +159,8 @@ test("cards come and go with somebody's rights, until none is left", async ({
 test("says when nobody knows the services, and asks again", async ({ api, open, rows }) => {
   const id = await rows.user("Chat Keeper", { chatService: "Admin" });
   const page = await open({ id }, "/nowhere");
+  // The page asks once more by itself before it says so
+  api.refuseNext("adminMeta");
   api.refuseNext("adminMeta");
   await page.goto(addressOf("/admin"));
   await expect(page.getByRole("heading", { name: "Couldn't load the services" })).toBeVisible();

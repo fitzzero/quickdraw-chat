@@ -66,12 +66,10 @@ export const filesOf = (name: DocumentName): { readonly in: string; readonly out
   { in: `${DOCUMENTS[name]}-page.ts`, out: name },
 ];
 
-/** The files that go to a browser just as they are, by where they go. Only an HTML gets its policy, as all others do. */
+/** The files that go to a browser just as they are, by where they go. */
 export const COPIED: ReadonlyMap<string, string> = new Map([
   // For the standard app's router, which asks for a page that isn't its own (its next.config.mjs)
   ["elsewhere.txt", "elsewhere.txt"],
-  // Where every sign-in comes back to
-  ["callback.html", "callback.html"],
   ...lettersOfLooks(),
 ]);
 /**

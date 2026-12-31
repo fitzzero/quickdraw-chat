@@ -3,12 +3,12 @@
 // where there's no board at all, so a stranger learns nothing.
 import {
   type QuickdrawConnection,
+  type WhoIsHere,
   callData,
   liveStoreOf,
   onEvent,
 } from "@fitzzero/quickdraw-core/client/core";
 import { KNOCK_LASTS, boardContract } from "@project/shared";
-import { sessionOf } from "../session";
 
 /**
  * How it stands at the door: this person hasn't knocked, or somebody may see it, or
@@ -18,6 +18,8 @@ import { sessionOf } from "../session";
 export type AtDoor = "closed" | "knocked" | "nobody" | "unheard" | "signed out" | "failed";
 
 interface Around {
+  /** Who is at the page. There's one of these for each connection. */
+  readonly here: WhoIsHere;
   /** Somebody has let this person in. It's called once, and then the door is over. */
   readonly onOpen: () => void;
   readonly show: (now: AtDoor) => void;
@@ -45,9 +47,9 @@ export class Door {
         levels.release();
       },
       connection.onHello(() => void this.look(this.now === "knocked")),
-      connection.subscribe(() => {
-        const { is } = sessionOf(connection.getState());
-        if (is === "signed out" || is === "failed") this.turn(is);
+      around.here.subscribe(({ is }) => {
+        if (is === "signed out") this.turn(is);
+        else if (is === "too old") this.turn("failed");
       }),
     ];
     around.show(this.now);

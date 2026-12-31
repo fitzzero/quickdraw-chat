@@ -17,6 +17,7 @@ import { GameCanvas, type GameLoadState, type GamePartyMode } from "../../game";
 import { GameLoading } from "./GameLoading";
 import { GameHud } from "./GameHud";
 import { GameChatOverlay } from "./GameChatOverlay";
+import { RETURN_TO_KEY } from "../../lib/auth";
 import { qd } from "../../lib/quickdraw";
 import { useErrorText } from "../../hooks/useErrorText";
 import { PreGameDialog, type PreGameDialogProps } from "./PreGameDialog";
@@ -24,7 +25,6 @@ import { useParty, type PartySession, type PartyState } from "./useParty";
 
 /** Survives the socket cycle (AuthGate remounts the page) and full reloads. */
 const PENDING_START_KEY = "game:pendingStart";
-const RETURN_TO_KEY = "returnTo";
 
 interface GameSurfaceProps {
   /** Offer the signed-out guest flow (off inside the Discord Activity). */

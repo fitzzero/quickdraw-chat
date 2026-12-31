@@ -1,7 +1,7 @@
-// The ways to sign in, asked of a server that breaks off. The browser tests ask the real one.
+// What the page where one signs in counts on, with a server that breaks off. The browser tests ask the real one.
 import { type RequestListener, createServer } from "node:http";
+import { waysToSignIn } from "@fitzzero/quickdraw-core/client/core";
 import { expect, it, onTestFinished } from "vitest";
-import { askWays } from "./ways";
 
 /** A server that answers like this. Says where it is. */
 async function serve(answer: RequestListener): Promise<string> {
@@ -31,8 +31,8 @@ it("asks once more when the server breaks off, and knows who is a demo", async (
     if (asked === 1) request.destroy();
     else response.setHeader("Content-Type", "application/json").end(ALL);
   });
-  expect(await askWays(url)).toEqual({
-    others: [{ id: "google", name: "Google", kind: "oauth" }],
+  expect(await waysToSignIn({ apiUrl: url })).toMatchObject({
+    oauth: [{ id: "google", name: "Google", kind: "oauth" }],
     hasDemo: true,
   });
 });
@@ -43,6 +43,6 @@ it("has no answer when that doesn't help", async () => {
     asked += 1;
     request.destroy();
   });
-  expect(await askWays(url)).toBeUndefined();
+  expect(await waysToSignIn({ apiUrl: url })).toBeUndefined();
   expect(asked).toBe(2);
 });

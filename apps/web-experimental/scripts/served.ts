@@ -25,8 +25,6 @@ interface Served {
   /** What the server says, if that isn't 200. */
   readonly status?: number;
 }
-/** Where every sign-in comes back to. It loads no script, so it's looked at by itself. */
-const BACK = "/auth/callback";
 /** An address for this page: a chat that nobody has is there, too, before its script. */
 const pathOf = (address: string): string => address.replaceAll(/\[\w+\]/gu, "any");
 const THEIRS = STANDARD.map(pathOf);
@@ -37,9 +35,9 @@ const SERVED: readonly Served[] = [
   { path: "/anywhere", script: "pages.js", status: 404 },
   // Only scripts/dev.ts has something there
   { path: DEV.changes, script: "pages.js", status: 404 },
-  ...Object.entries(DOCUMENTS)
-    .filter(([address]) => address !== BACK)
-    .map(([address, file]) => ({ path: pathOf(address), script: `${file}.js` })),
+  ...Object.entries(DOCUMENTS).map(([address, file]) => ({
+    ...{ path: pathOf(address), script: `${file}.js` },
+  })),
 ];
 
 interface Asked extends RequestInit {
@@ -203,22 +201,6 @@ for (const { path, script, file, status } of SERVED) {
     throw new Error(`${address} never gets what draws it`);
   }
   console.log(`${address}: ${scripts.size} scripts, for the API at ${api}`);
-}
-
-// Each app has a page of its own there. Only the standard one loads Next.js for it
-for (const [whose, headers, loadsNext] of [
-  ["ours", {}, false],
-  ["the standard app's", CHOSEN, true],
-] as const) {
-  const address = web + BACK;
-  const answer = await ask(address, "html", { headers });
-  isNotKept(address, answer);
-  const html = await answer.text();
-  if (html.includes("/_next/") !== loadsNext) {
-    throw new Error(`${address} has to be ${whose}, and it's the other app's`);
-  }
-  if (!loadsNext) runsOnlyOurs(address, html);
-  console.log(`${address}: ${whose}`);
 }
 
 const others = THEIRS.filter((path) => !isOurs(path));

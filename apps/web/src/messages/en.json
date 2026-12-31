@@ -53,8 +53,7 @@
   "Auth": {
     "signIn": "Sign In",
     "signOut": "Sign Out",
-    "signOutFailed": "Not signed out: {reason}",
-    "completingSignIn": "Completing sign in..."
+    "signOutFailed": "Not signed out: {reason}"
   },
   "ErrorBoundary": {
     "title": "Something went wrong",

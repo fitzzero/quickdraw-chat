@@ -124,9 +124,13 @@ how the web app uses it.
   (`UserServiceAccessEditor`, written through `adminUpdate`), shown for the
   field the kit marks `kind: "grants"`.
 - **Sign-in and sign-out** go through the auth routes kit with the client's
-  `signInUrl(provider, AUTH_ROUTES)`, `signOut(AUTH_ROUTES)` and
-  `signOutEverywhere(AUTH_ROUTES)` (`AUTH_ROUTES` in `apps/web/src/lib/auth.ts`
-  says where the API is); a sign-out that rejects left the session live.
+  `signInUrl(provider, { ...AUTH_ROUTES, returnTo })`, `signOut(AUTH_ROUTES)`
+  and `signOutEverywhere(AUTH_ROUTES)` (`AUTH_ROUTES` in
+  `apps/web/src/lib/auth.ts` says where the API is, and `signInReturnTo` there
+  makes the page to come back to); a sign-out that rejects left the session
+  live. A page without React asks `whoIsHere`, `waysToSignIn` and
+  `holdAdminServices` of `@fitzzero/quickdraw-core/client/core` instead of
+  these hooks.
   The login page offers the sign-ins the API lists in `GET /auth/providers`
   (`authProviders(AUTH_ROUTES)` under a plain TanStack `useQuery`: no
   quickdraw method serves it), each by the `name` the API gives it, never

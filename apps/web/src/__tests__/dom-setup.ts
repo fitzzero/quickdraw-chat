@@ -18,7 +18,7 @@ waitPatiently();
 // Node 25 and later have a localStorage and sessionStorage of their own,
 // undefined without --localstorage-file, and vitest's jsdom environment
 // keeps a global the runtime already has, so jsdom's storage never shows
-// (the sign-in callback reads its return path from sessionStorage). Put
+// (a sign-in reads its return path from sessionStorage). Put
 // jsdom's in their place, without reading Node's (which warns): on CI's
 // Node 24, which has neither, vitest already put the same objects there.
 const jsdom: unknown = Reflect.get(globalThis, "jsdom");

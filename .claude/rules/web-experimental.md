@@ -76,10 +76,14 @@ the time when it was an experiment.
   names. These may be invisible, but they lie where the thing is drawn, or a
   click goes nowhere.
 - **One signs in on a page of our own** (`src/pages/signin-screen.ts`), and `comeBackHere`
-  (`src/app.ts`) leaves where from. Every provider leads back to `/auth/callback`, a small file of ours
-  (`callback.html`) that reads that and goes there before anything else loads. Whoever has chosen the
-  standard app gets that one's page there. A sign-in that failed lands on `/auth/login`, the only
-  address that the API knows for it, and there one gets the app that one has chosen.
+  (`src/app.ts`) leaves where from. `signInWith` gives that page to the server as `returnTo`, and every provider
+  leads straight back there. A sign-in that failed or was called off lands on `/auth/login`, and the tab still
+  knows where one came from. On any other page `app.ts` forgets it. `waysToSignIn` of quickdraw-core says which
+  ways the server has, and asks it once more when it doesn't answer.
+- **Who is at a page** is `whoIsHere(connection)` of quickdraw-core: one for each connection, made before that
+  opens. `Frame` and `Boards` have their own, and the page of a board hands its one to `openOne` and `Door`. It
+  loads the page anew for somebody else, and asks the server again when somebody comes back to a page whose
+  session is over.
 - **What the browser keeps goes through `src/storage.ts`.** Some browsers keep nothing for
   some pages, and throw when they're only asked.
 - **What has its version in its address stays in the browser for a year** (`KEPT` in
@@ -307,7 +311,7 @@ preview have it at the same address, and hear of changes, too.
   (`nowhere-screen.ts`). That's a page of its own, "Sign In Required", and quickdraw-ui puts it there at the same
   address, with its title in the tab. The private one keeps its state meanwhile. So when somebody signs in
   again in another window and comes back to this one, what they had typed is still there. No server tells this window
-  of it, so it asks as soon as somebody looks at it (`askAgain` in `pages-page.ts`). Whoever signs in with the
+  of it, so it asks as soon as somebody looks at it (`whoIsHere`). Whoever signs in with the
   button of this page loads it anew, and what they had typed is gone. `editsOf` lets go of it with the session, too.
   So the page about oneself has the new name in its state as well, and on the page with every input it's gone.
 - **`me` is known before `who`** (`frame.ts`): whose session it is, before what they're called. A page
@@ -315,8 +319,8 @@ preview have it at the same address, and hear of changes, too.
 - **At `/admin` and below, the menu has the services in the place of the pages** (`Admin menu` beside `Menu` in
   `frame-parts.ts`), with "Back to App" at its lower end. All else of the frame stays. Whoever has nothing to
   look after, or isn't signed in, keeps the menu of the pages (`hasServices` in `frame-screen.ts`).
-- **What somebody may look after** is `watchServices` (`admin.ts`): it asks `adminMeta` of each service that they have
-  a right to, once, and again when that right comes back. The admin's page asks for it on the first visit and hands
+- **What somebody may look after** is `watchServices` (`admin.ts`), which is `holdAdminServices` of quickdraw-core and, beside that,
+  why a service gave no answer and how to ask it again. The admin's page asks for it on the first visit and hands
   it to the frame (`services`), and from then on it stays live. With only one service, the page goes on to that by a
   real load that takes its own place in the history (`goInstead`), because the standard app has the tables.
 - **When the server takes long to wake up, the page itself says so** (`isSlow`), as the sidebar does,

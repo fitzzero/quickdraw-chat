@@ -1,6 +1,6 @@
 // What the page of a board says while the server has no room for more, against the real server. What becomes of
 // the strokes then has its tests in the API (board-full.int.test.ts).
-import { createQuickdrawConnection } from "@fitzzero/quickdraw-core/client/core";
+import { createQuickdrawConnection, whoIsHere } from "@fitzzero/quickdraw-core/client/core";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { user } from "../../../api/src/__tests__/utils/app";
 import {
@@ -22,8 +22,11 @@ function open(userId: string, id: string) {
     auth: { principal: user(userId) },
   });
   const all: Seen[] = [];
-  const one = openOne(connection, id, (seen) => {
-    all.push(seen);
+  const one = openOne(connection, id, {
+    here: whoIsHere(connection),
+    show: (seen) => {
+      all.push(seen);
+    },
   });
   one.wire.follow(() => undefined);
   connection.open();

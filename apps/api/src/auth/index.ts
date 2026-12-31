@@ -129,7 +129,6 @@ export function createAppAuth(options: AppAuthOptions): AppAuth {
     onLogin: (profile, provider) => qd.run(() => upsertOAuthUser(options.db, profile, provider)),
     allowedOrigins,
     publicUrl: apiUrl(),
-    successPath: "/auth/callback",
     errorPath: "/auth/login",
     onRevoke: options.onRevoke,
     logger,
