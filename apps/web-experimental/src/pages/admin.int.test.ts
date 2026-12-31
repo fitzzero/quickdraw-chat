@@ -125,7 +125,7 @@ it("says why nobody knows them, and asks again when somebody wants that", async 
   await says(page, "Chats", "Users");
 });
 
-it("asks again by itself after a lost connection, and only for what it doesn't know", async () => {
+it("asks again by itself after a lost connection, and what is there stays meanwhile", async () => {
   const line = server(true);
   const page = await open({ chatService: "Admin" });
   await vi.waitFor(() => {
@@ -135,6 +135,7 @@ it("asks again by itself after a lost connection, and only for what it doesn't k
   page.connection.socket.io.engine.close();
   // It rests for a moment before it tries again
   await vi.waitFor(() => says(page, "Chats"), { timeout: 10_000 });
+  const since = page.told.length;
   const { asked } = line;
   page.connection.socket.io.engine.close();
   await vi.waitFor(
@@ -146,6 +147,13 @@ it("asks again by itself after a lost connection, and only for what it doesn't k
     },
     { timeout: 10_000 },
   );
+  // quickdraw waits up to two seconds with that, so not all pages ask at once
+  await vi.waitFor(
+    () => {
+      expect(line.asked).toBeGreaterThan(asked);
+    },
+    { timeout: 10_000 },
+  );
   await says(page, "Chats");
-  expect(line.asked).toBe(asked);
+  expect(page.told.slice(since).filter(({ all }) => all?.length !== 1)).toEqual([]);
 });

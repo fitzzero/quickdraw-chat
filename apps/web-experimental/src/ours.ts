@@ -47,8 +47,6 @@ export const DOCUMENTS = {
   "/board": "boards",
   "/board/[id]": "board",
   "/lab": "lab",
-  // This one loads no script. So scripts/parts.ts copies it, and doesn't have it among its own DOCUMENTS
-  "/auth/callback": "callback",
 } as const;
 
 /** Whether an address is one of these: `/chats/[chatId]` stands for any chat. */

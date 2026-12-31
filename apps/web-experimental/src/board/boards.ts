@@ -10,9 +10,9 @@ import {
   holdEntity,
   liveStoreOf,
   onEvent,
+  whoIsHere,
 } from "@fitzzero/quickdraw-core/client/core";
 import { boardContract } from "@project/shared";
-import { sessionOf } from "../session";
 import { People } from "../people";
 import { ago, companyOf } from "./words";
 
@@ -47,6 +47,8 @@ const isGone = ({ isRemoved, error }: EntitySnapshot<unknown>): boolean =>
 
 export class Boards {
   private readonly store: LiveStore;
+  /** For somebody else, it loads the page anew. */
+  private readonly here: ReturnType<typeof whoIsHere>;
   private show: (seen: Seen) => void = () => undefined;
   private userId: string | undefined;
   /** What the server listed, */
@@ -68,6 +70,7 @@ export class Boards {
 
   constructor(private readonly connection: QuickdrawConnection) {
     this.store = liveStoreOf(connection);
+    this.here = whoIsHere(connection);
     this.people = new People(this.store, () => {
       this.tell();
     });
@@ -82,7 +85,7 @@ export class Boards {
       this.refresh();
     });
     const ends = [
-      this.connection.subscribe(this.tell),
+      this.here.subscribe(this.tell),
       this.connection.onHello(({ userId }) => {
         if (userId !== this.userId) this.forget();
         this.userId = userId ?? undefined;
@@ -190,8 +193,11 @@ export class Boards {
   }
 
   private seen(): Seen {
-    const session = sessionOf(this.connection.getState());
-    if (session.is !== "signed in") return session;
+    const { is } = this.here.current();
+    if (is === "signed out") return { is };
+    // Signing in again would not help there, a reload does
+    if (is === "too old") return { is: "failed" };
+    if (is !== "signed in") return { is: "connecting" };
     if (this.listed === undefined) return { is: this.hasFailed ? "failed" : "connecting" };
     for (const [id, board] of [...this.live]) {
       // At once: somebody may be let in again, and then it has to be asked for anew

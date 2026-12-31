@@ -3,6 +3,7 @@ import {
   type QuickdrawConnection,
   callData,
   createQuickdrawConnection,
+  whoIsHere,
 } from "@fitzzero/quickdraw-core/client/core";
 import { testDb, testPrisma } from "@project/db/testing";
 import { afterAll, beforeAll, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -108,6 +109,7 @@ async function comeTo(connection: QuickdrawConnection, lasts?: number) {
   const said: AtDoor[] = [];
   const opened = vi.fn<() => void>();
   const door = new Door(connection, id, {
+    here: whoIsHere(connection),
     onOpen: opened,
     show: (now) => {
       said.push(now);

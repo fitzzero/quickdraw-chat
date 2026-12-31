@@ -23,8 +23,10 @@ server root (the API, the tests) signs in the same way:
 - **Routes** (`createAuthRoutes`, one Express middleware): each provider's
   `/auth/{provider}/start` and `/callback`, `/auth/providers`, `/auth/me`,
   `/auth/logout` and `/auth/logout-all` (POST, rate limited by the kit). A
-  sign-in returns to the web app's `/auth/callback`, or to
-  `/auth/login?error=...`.
+  sign-in returns to the page that its `returnTo` names (its address, query
+  and hash, on one of the allowed origins; the kit refuses any other with
+  422), to `/` when it names none, or to `/auth/login?error=...`. There is no
+  page of the web app's own in between.
   <!-- ── quickdraw-game:start ── -->
   Plus `POST /auth/guest` (`guest.ts`): a real user marked `isGuest`, so
   signed-out visitors can play; it answers `{ userId, name, token }` (the
@@ -148,14 +150,22 @@ anonymous caller, called as `qd.caller(null)`).
 
 ## The web side
 
-The client's helpers speak the kit's routes: `signInUrl(provider,
-AUTH_ROUTES)` is `/auth/{provider}/start?returnTo=<origin>`, and
+The client's helpers speak the kit's routes: `signInUrl(provider, {
+...AUTH_ROUTES, returnTo })` is `/auth/{provider}/start?returnTo=<page>`, and
 `signOut(AUTH_ROUTES)` and `signOutEverywhere(AUTH_ROUTES)` POST
 `/auth/logout` and `/auth/logout-all` with the cookie (`AUTH_ROUTES`, in
 `apps/web/src/lib/auth.ts`, is where the API is). A sign-out rejects when the
 API refuses or cannot be reached (the session may still be live: say so);
 follow a successful one with a full page navigation so the socket reconnects
 signed out.
+
+A page that sends somebody to `/auth/login` keeps its path in the tab
+(`sessionStorage`, `RETURN_TO_KEY`), and the login page makes the `returnTo` of
+it (`signInReturnTo`, `lib/auth.ts`: a path of this site, or home). It stays
+there while one is at `/auth/login`, so whoever calls a sign-in off at the
+provider and tries again still gets back; every other page forgets it
+(`forgetReturnTo`, in `Providers`). The quickdraw-ui app does the same in its
+`src/app.ts`, with the same key.
 
 The login page offers the sign-ins the API serves (the linked
 `quickdraw-client.md`): it reads `authProviders(AUTH_ROUTES)` (the kit's

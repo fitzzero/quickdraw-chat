@@ -1,17 +1,20 @@
 // What the page shows where one signs in. There's no frame around it, as in the standard app.
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
-import type { AuthProviderInfo } from "@fitzzero/quickdraw-core/client/core";
+import {
+  type AuthProviderInfo,
+  type WaysToSignIn,
+  waysToSignIn,
+} from "@fitzzero/quickdraw-core/client/core";
 import { API, goOn, signInWith } from "../app";
 import { SIGN_IN } from "../standard";
 import type { Around } from "./frame";
 import { type OurPage, frame } from "./pages";
 import Drawing from "./signin-drawing";
 import { look } from "./signin-look";
-import { type Ways, askWays } from "./ways";
 import { isPhone } from "./windows";
 
 interface State {
-  readonly ways: "loading" | "no answer" | Ways;
+  readonly ways: "loading" | "no answer" | WaysToSignIn;
 }
 
 /** What the address says about a sign-in that failed. */
@@ -40,16 +43,16 @@ function card(
   const isEarly = (around.who === "connecting" && !around.isSlow) || isIn(around);
   const now = typeof ways !== "string" && isEarly ? "loading" : ways;
   const isThere = typeof now !== "string";
-  const { others, hasDemo } = isThere ? now : { others: [], hasDemo: false };
-  const isNone = isThere && others.length === 0 && !hasDemo;
+  const { oauth, hasDemo } = isThere ? now : { oauth: [], hasDemo: false };
+  const isNone = isThere && oauth.length === 0 && !hasDemo;
   return {
     is: says === undefined ? null : "after a mistake",
     "For what": SIGN_IN.what,
     Mistake: says,
     "Ways in": isNone ? "none" : isThere ? "there" : now,
     Loading: around.isSlow ? "slow" : null,
-    Ways: hasDemo ? (others.length > 0 ? ["demo", "both"] : "demo") : null,
-    "Way in": each(others, Way),
+    Ways: hasDemo ? (oauth.length > 0 ? ["demo", "both"] : "demo") : null,
+    "Way in": each(oauth, Way),
     "Continue as demo user": () => {
       signInWith("mock");
     },
@@ -72,7 +75,7 @@ const signIn: OurPage<"/auth/login?error", State> = {
     };
     ask = () => {
       set(() => ({ ways: "loading" }));
-      void askWays(API).then((ways) => {
+      void waysToSignIn({ apiUrl: API }).then((ways) => {
         set(() => ({ ways: ways ?? "no answer" }));
       });
     };

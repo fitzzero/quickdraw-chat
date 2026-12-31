@@ -4,6 +4,7 @@
 import type { EntityOf } from "@fitzzero/quickdraw-core";
 import {
   type QuickdrawConnection,
+  type WhoIsHere,
   callData,
   holdEntity,
   liveStoreOf,
@@ -11,14 +12,13 @@ import {
 } from "@fitzzero/quickdraw-core/client/core";
 import { boardContract } from "@project/shared";
 import { BoardWire } from "@project/shared/board-wire";
-import { sessionOf } from "../session";
 
 /** What the page has to say right now. */
 export type Seen =
   | { readonly is: "connecting" | "signed out" | "failed" }
   /** The server has no room for one more open board. This goes on by itself once somebody closes one. */
   | { readonly is: "waiting" }
-  /** Another person has signed in since. What is on this page was the first one's. */
+  /** Another person has signed in since. What is on this page was the first one's, and it loads anew by itself. */
   | { readonly is: "somebody else" }
   /** There's no such board, or this person may not see it, or not any more. */
   | { readonly is: "not here" }
@@ -48,14 +48,20 @@ const mayShare = (
 ): boolean =>
   board?.ownerId === userId || board?.acl?.find((one) => one.userId === userId)?.level === "Admin";
 
-/** Comes to a board as soon as the connection opens. `show` hears what the page has to say, now and whenever it changes. */
+interface Around {
+  /** Who is at the page. There's one of these for each connection. */
+  readonly here: WhoIsHere;
+  /** Hears what the page has to say, now and whenever it changes. */
+  readonly show: (seen: Seen) => void;
+}
+
+/** Comes to a board as soon as the connection opens. */
 export function openOne(
   connection: QuickdrawConnection,
   id: string,
-  show: (seen: Seen) => void,
+  { here, show }: Around,
 ): OneBoard {
   const store = liveStoreOf(connection);
-  let who: string | undefined;
   let isRefused = false;
   let isWaiting = false;
   /** Undefined until the whole board has come for the first time. A break after that is the board's to tell. */
@@ -87,22 +93,22 @@ export function openOne(
     callData(connection, { service, method, kind, input });
 
   function seen(): Seen {
-    const session = sessionOf(connection.getState());
-    if (session.is !== "signed in") return session;
-    who ??= session.userId;
-    if (who !== session.userId) return { is: "somebody else" };
+    const { is, userId } = here.current();
+    // Signing in again would not help there, a reload does
+    if (is === "too old") return { is: "failed" };
+    if (is !== "signed in") return { is };
     const { data, isLoading, isRemoved } = row.current();
     if (isRemoved) return { is: "deleted" };
     if (isRefused) return { is: "not here" };
     if (canDraw === undefined || isLoading) return { is: isWaiting ? "waiting" : "connecting" };
-    const canShare = mayShare(session.userId, data);
+    const canShare = mayShare(userId ?? "", data);
     // Without its title, a board is still a board
     const there = { is: "there", title: data?.title ?? "Board", canDraw, canShare } as const;
     return isWaiting ? { ...there, isWaiting } : there;
   }
 
   const ends = [
-    connection.subscribe(update),
+    here.subscribe(update),
     wire.line((line) => {
       if (line.isUp || canDraw !== undefined) canDraw = line.canDraw;
       update();

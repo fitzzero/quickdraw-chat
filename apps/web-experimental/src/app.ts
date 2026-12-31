@@ -35,17 +35,20 @@ export const connect = (): QuickdrawConnection =>
 
 /** Where one signs in, in both apps. The API sends whoever couldn't sign in there, too. */
 export const SIGN_IN_AT = "/auth/login";
-/** Whoever signs in now comes back to this page: `/auth/callback` reads that, which is our `callback.html`. */
+/** Whoever signs in now comes back to this page. The tab keeps that for as long as they are at `SIGN_IN_AT`. */
 export function comeBackHere(): void {
-  inTab.set("returnTo", location.pathname + location.search);
+  inTab.set("returnTo", location.pathname + location.search + location.hash);
 }
+// On any other page they are back, or have gone elsewhere, so the next sign-in counts anew. Whoever only calls it off
+// at a provider lands on `SIGN_IN_AT` again, and still gets to where they wanted to
+if (typeof location !== "undefined" && location.pathname !== SIGN_IN_AT) inTab.remove("returnTo");
 export function signIn(): void {
   comeBackHere();
   location.assign(SIGN_IN_AT);
 }
 /**
  * Where somebody wanted to go when they came to sign in, or else our home page. It's a path of this
- * site and nothing else, as in `/auth/callback`.
+ * site and nothing else, as in the standard app's `signInReturnTo`.
  */
 function wanted(): string {
   const address = inTab.get("returnTo") ?? "";
@@ -63,8 +66,8 @@ export function goInstead(path: string): void {
 }
 /** Signs in with this provider of the server, such as Google, and comes back to where one wanted to go. */
 export function signInWith(provider: string): void {
-  inTab.set("returnTo", wanted());
-  location.assign(signInUrl(provider, { apiUrl: API }));
+  const returnTo = new URL(wanted(), location.origin).href;
+  location.assign(signInUrl(provider, { apiUrl: API, returnTo }));
 }
 
 /** Signs out on all devices, here too. When that fails, the sessions may still be there, so one stays. */

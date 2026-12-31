@@ -152,13 +152,19 @@ it("shows nothing of somebody else's once another person is signed in", async ()
     ["Ben's own", "Ben's · Just now"],
     ["Ada's own", "Just now"],
   ]);
+  const reload = vi.fn<() => void>();
+  vi.stubGlobal("location", { reload });
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
   const before = list.all.length;
   list.signIn(ben);
-  await says(list, [["Ben's own", "With Ada · Just now"]]);
-  const titles = list.all
-    .slice(before)
-    .flatMap((seen) => (seen.is === "there" ? seen.rows.map(({ title }) => title) : []));
-  expect(new Set(titles)).toEqual(new Set(["Ben's own"]));
+  // The page loads anew for Ben, and until then nothing stands there
+  await vi.waitFor(() => {
+    expect(reload).toHaveBeenCalledOnce();
+  });
+  await says(list, "connecting");
+  expect(list.all.slice(before).filter(({ is }) => is === "there")).toEqual([]);
 });
 
 it("shows older boards when somebody wants more", async () => {

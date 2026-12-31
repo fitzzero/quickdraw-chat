@@ -6,8 +6,9 @@
 import * as React from "react";
 import { fireEvent, render, screen, type RenderResult } from "@testing-library/react";
 import type { AuthProviderInfo } from "@fitzzero/quickdraw-core/client";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { IntlProvider } from "../../providers/IntlProvider";
+import { RETURN_TO_KEY } from "../../lib/auth";
 import { SignInOptions, type SignInOptionsProps } from "./SignInOptions";
 
 const GOOGLE: AuthProviderInfo = { id: "google", name: "Google", kind: "oauth" };
@@ -28,7 +29,38 @@ function buttons(): string[] {
   return screen.getAllByRole("button").map((button) => button.textContent ?? "");
 }
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
+
+/** Where this button leads, on a page of app.example with this path stored to come back to. */
+function leadsTo(name: string, stored: string): URL {
+  sessionStorage.setItem(RETURN_TO_KEY, stored);
+  const location = { origin: "https://app.example", href: "" };
+  vi.stubGlobal("location", location);
+  renderOptions({ providers: [GOOGLE, MOCK] });
+  fireEvent.click(screen.getByRole("button", { name }));
+  return new URL(location.href);
+}
+
 describe("SignInOptions", () => {
+  it.each([
+    ["Continue with Google", "/auth/google/start"],
+    ["Continue as demo user", "/auth/mock/start"],
+  ])("%s comes back to the page the user came from", (name, path) => {
+    const url = leadsTo(name, "/game?x=1#top");
+    expect(url.pathname).toBe(path);
+    expect(url.searchParams.get("returnTo")).toBe("https://app.example/game?x=1#top");
+    // Whoever calls it off at the provider tries again from here
+    expect(sessionStorage.getItem(RETURN_TO_KEY)).toBe("/game?x=1#top");
+  });
+
+  it("comes back home, and never to another site", () => {
+    const url = leadsTo("Continue with Google", "//example.com");
+    expect(url.searchParams.get("returnTo")).toBe("https://app.example/");
+  });
+
   it("offers every OAuth provider served, by the name the API gives it, then the demo-user picker", () => {
     const github: AuthProviderInfo = { id: "github", name: "GitHub", kind: "oauth" };
     renderOptions({ providers: [GOOGLE, DISCORD, github, MOCK, GUEST] });

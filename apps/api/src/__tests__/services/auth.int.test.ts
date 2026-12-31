@@ -624,7 +624,10 @@ describe("the production allow-list on the sign-in routes and cookie sockets", (
         redirect: "manual",
       });
     expect((await start(WEB)).status).toBe(302);
+    // a page of the web app too: the sign-in comes back to that one
+    expect((await start(`${WEB}/chats?from=mail#last`)).status).toBe(302);
     expect((await start(CODESPACE)).status).toBe(422);
+    expect((await start(`${CODESPACE}/chats`)).status).toBe(422);
     expect((await start("https://evil.example.com")).status).toBe(422);
   });
 

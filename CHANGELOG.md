@@ -1,5 +1,34 @@
 # Changelog
 
+## A sign-in leads straight back, on quickdraw 5.10.0 (2026-12-31)
+
+No migration. An app takes the version with `bunx @fitzzero/quickdraw-codemod@latest upgrade .`.
+
+**Take the server's and the web apps' part of this together.** `/auth/callback` is gone from both web apps, and
+`successPath` from `createAuthRoutes` in `apps/api/src/auth/index.ts`. A server that still has it sends whoever signs in
+without a `returnTo` to a page that isn't there. While the new version rolls out, that can also happen to somebody who is
+at a provider right then. They are signed in, and the home page is one press away.
+
+**If you have a page of your own that sends people to sign in,** it goes on as before: it writes its path into
+`sessionStorage` as `returnTo`. If you have your own `signInUrl(provider, AUTH_ROUTES)`, give it the page as `returnTo`
+(`signInReturnTo` in `apps/web/src/lib/auth.ts`), or it leads home.
+
+### Changed
+
+- **Whoever signs in lands on the page where they were,** with its question and its place on the page (`#last`). No page
+  comes in between any more, which is one load less.
+- **Whoever comes back to a board or to the list of boards after they have signed in again in another window** finds it
+  there again. Until now that took a reload.
+- **On the list of boards, the page loads anew when somebody else has signed in,** as all other pages do.
+- **The quickdraw-ui app leaves to quickdraw what it did itself:** who is at a page (`whoIsHere`), the ways to sign in
+  (`waysToSignIn`), and what somebody may look after (`holdAdminServices`).
+- **"Warming up the server" stands there only until the server has said who is here.** It no longer waits for the name.
+
+### Removed
+
+- **The page `/auth/callback`** of both apps (`callback.html` and `app/auth/callback/page.tsx`), and in the quickdraw-ui app
+  `session.ts` and `ways.ts`.
+
 ## Every input holds a real value, and says what is wrong with it (2026-12-31)
 
 One migration adds the table `inputs`. It's only for an app that kept the quickdraw-ui one. Such an app takes over

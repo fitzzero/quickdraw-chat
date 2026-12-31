@@ -131,21 +131,4 @@ window.addEventListener(
 window.addEventListener("pageshow", ({ persisted }) => {
   if (persisted && isStandardChosen()) location.reload();
 });
-// Whatever is there belongs to whoever was signed in, so somebody else begins anew
-let known: string | undefined;
-connection.onHello(({ userId }) => {
-  if (known !== undefined && userId !== null && known !== userId) location.reload();
-  known ??= userId ?? undefined;
-});
-/**
- * After the end of their session, the page still has what somebody was typing. They can have signed in again in another
- * window, and no server tells this one.
- */
-const askAgain = (): void => {
-  if (known === undefined || frame.now.who !== "nobody" || document.hidden) return;
-  connection.close();
-  connection.open();
-};
-window.addEventListener("focus", askAgain);
-document.addEventListener("visibilitychange", askAgain);
 connection.open();
