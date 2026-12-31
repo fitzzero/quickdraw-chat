@@ -1,5 +1,14 @@
 # Changelog
 
+## Old sign-ins are cleared away in small steps (2026-12-31)
+
+No migration. An app that was made before takes over `deleteExpiredSessions` in `apps/api/src/auth/sessions.ts`.
+
+### Fixed
+
+- **The hourly clean-up of old sign-ins gets done, however many there are.** It deletes 1,000 at a time now. In one
+  statement, the database stopped it after 21 seconds and undid all of it, each hour anew.
+
 ## quickdraw finds a write whose answer got lost (2026-12-31)
 
 No migration. `@fitzzero/quickdraw-core`, `-lint` and `-skills` are 5.7.1 now, and two workarounds are gone.
