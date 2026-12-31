@@ -1462,12 +1462,7 @@ describe("who may do what on a board", () => {
         { method: "listShares", input: { id }, allow: mayLook },
         {
           method: "share",
-          // The agents have drawn. The server stores that a moment later, in the row that also has everybody's
-          // rights, and PostgreSQL lets only one of two such changes through
-          input: async () => {
-            await boards().at(id)?.store();
-            return { id, userId: ben, level: "Moderate" } as const;
-          },
+          input: { id, userId: ben, level: "Moderate" },
           allow: ["owner", "admin"],
         },
         {

@@ -90,6 +90,7 @@ for (const path of [
   "apps/api/src/__tests__/services/board-talk.int.test.ts",
   "apps/api/src/__tests__/services/board-full.int.test.ts",
   "apps/api/src/__tests__/services/board-random.int.test.ts",
+  "apps/api/src/__tests__/services/board-shares.int.test.ts",
   "apps/api/src/__tests__/services/board-size.int.test.ts",
   "apps/api/src/__tests__/services/board-space.int.test.ts",
   "apps/api/src/__tests__/services/__budgets__/board.int.test.ts.json",
