@@ -13,7 +13,15 @@ import {
   mainTitles,
   pictureOf,
 } from "../pages-steps.js";
-import { main, menu, openMine, tabTo, topOf } from "../steps.js";
+import {
+  // ── quickdraw-game:start ──
+  main,
+  // ── quickdraw-game:end ──
+  menu,
+  openMine,
+  tabTo,
+  topOf,
+} from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has these");
 
