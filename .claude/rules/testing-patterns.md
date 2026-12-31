@@ -140,7 +140,8 @@ Close it in `afterAll`. Then:
   <!-- ── quickdraw-experimental:start ── -->
   The boards' suites have a stroke (one statement), a hand (none), an agent's
   wait (none as long as it lasts), a word, and a knock (one statement, the
-  same with a board behind the door or none).
+  same with a board behind the door or none). The inputs' suite has the first
+  visit, the next one (one statement) and a change.
   <!-- ── quickdraw-experimental:end ── -->
   Commit the file `expectBudget` writes; under CI a step that grows (or
   shrinks without a commit) fails.

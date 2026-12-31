@@ -1,5 +1,42 @@
 # Changelog
 
+## Every input holds a real value, and says what is wrong with it (2026-12-31)
+
+One migration adds the table `inputs`. It's only for an app that kept the quickdraw-ui one. Such an app takes over
+`apps/web-experimental` and `apps/browser-tests` together, and writes `"@fitzzero/quickdraw-ui": "^0.6.0"` into the
+`package.json` of `apps/api` and `packages/shared` as well.
+
+**Does your server have boards already?** A server with quickdraw-ui 0.5.1 can't read a board that the new one has stored.
+So [while both run](DEPLOYMENT.md#a-deploy-while-people-draw), whoever is still at the older one reads that they have to
+load the page again.
+
+**If you have pages of your own there** with a field that saves, look at `inputs.ts` and `inputs-screen.ts`. What was a
+state for the text, one for "on its way" and one for the refusal can be one line for each field. Nothing asks you to.
+
+### Added
+
+- **The page `/inputs` has every input that there is:** a name, a text of many lines, an e-mail address, a number with −
+  and +, a choice, a switch, and two days that wait for a button. Each of them holds a value on the server. It saves by
+  itself, says there what the server has against it, waits as long as there's no connection, and follows another window.
+  With "Nobody may change them", one sees them as somebody does who may only read. It's in the menu, as "Inputs".
+- **`inputsService`** has one row for each person. An agent can change it, too. Its table has a column for each input that
+  is planned, so the next ones need no migration.
+- **What is wrong with a field, a choice or a switch stands below it,** and its edge is thicker then, and red in every look
+  but the bones. A look says nothing about that by itself: the edge has the color of its words for what went wrong.
+
+### Changed
+
+- **The page about oneself saves the name by quickdraw's `editsOf`,** and `me.ts` is gone. A name with nothing in it stays
+  in the field, with "Give yourself a name". Until now, the field just closed. As long as nobody has typed in it, it shows
+  a new name from elsewhere.
+- **`updateUser` says in words what is wrong with a name:** "Give yourself a name", or "Fifty letters at most".
+- **quickdraw-ui is at 0.6.0.** Its [changelog](https://github.com/fitzzero/quickdraw-ui/blob/main/CHANGELOG.md) has all
+  of it. Each page loads about 4 KB more (packed), a board 9 KB, and the page about oneself 10 KB.
+- **The build knows which pages the standard app doesn't have.** From one of those, "Standard app" leads to its home page,
+  and no page has to say so itself.
+- **A drawing with a table is data in a finished build, too.** So is one with a choice, and it brings along only the 2 KB
+  that a choice needs.
+
 ## Whoever comes back to their board gets in, and two accounts can't take all the room (2026-12-31)
 
 No migration.

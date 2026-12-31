@@ -304,9 +304,11 @@ each method, the row policies, the field levels), is
 
 <!-- ── quickdraw-experimental:start ── -->
 
-The app that quickdraw-ui draws brings one more: `boardService`, drawings that people
+The app that quickdraw-ui draws brings two more. `boardService` has drawings that people
 and agents change together, live. A board is shared like a document. The list of
-one's boards is at `/board`, and each board has an address of its own.
+one's boards is at `/board`, and each board has an address of its own. `inputsService`
+has what each person has chosen at `/inputs`: a page with every input there is, where each
+one saves by itself, says what is wrong, and follows another window.
 
 <!-- ── quickdraw-experimental:end ── -->
 
