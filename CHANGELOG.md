@@ -1,5 +1,18 @@
 # Changelog
 
+## The old names of messages and documents are gone (2026-12-31)
+
+No migration. **If your app took over the new names** (`text`, `authorId`, `author`), take this only once the release that
+has both is live. Otherwise a page that was open before the deploy reads names that are no longer there.
+
+### Removed
+
+- **A message has only `text`, `authorId` and `author` now,** and a document only `text`. The server no longer sends
+  `content`, `userId` and `user` beside them in a chat's messages, and no longer takes `content` for `text`. So a message
+  is shorter on its way again.
+- **An agent that still says `content`** gets an error when it posts a message. A document is stored without its text,
+  and without an error.
+
 ## The checks on GitHub are quickdraw's (2026-12-31)
 
 No migration. `ci.yml` and `advisories.yml` only call quickdraw's own workflows now, so a fix to a check reaches every app

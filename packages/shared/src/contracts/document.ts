@@ -5,7 +5,7 @@
 
 import { admin, crud, defineContract, sharing } from "@fitzzero/quickdraw-core";
 import { z } from "zod";
-import { aceSchema, isoDateSchema, takesContent } from "./helpers.js";
+import { aceSchema, isoDateSchema } from "./helpers.js";
 
 const ABOUT_TEXT = "Any text, Markdown for example. It's stored as it is.";
 const textSchema = z.string().max(100000);
@@ -49,13 +49,12 @@ export const documentContract = defineContract("documentService", {
       entity: documentSchema,
       get: { describe: "Reads one document." },
       list: { filter: ["ownerId"], sort: ["updatedAt", "title", "createdAt"] },
-      // old names: only the two schemas stay with the release after this one
       create: {
-        input: takesContent(newDocumentSchema),
+        input: newDocumentSchema,
         describe: "Creates a document owned by the caller.",
       },
       update: {
-        input: takesContent(documentPatchSchema),
+        input: documentPatchSchema,
         describe: "Changes a document's title or text.",
       },
       delete: { describe: "Deletes a document." },
