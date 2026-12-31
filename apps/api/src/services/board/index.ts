@@ -12,6 +12,7 @@ import {
   draws,
   heard,
   openFor,
+  opens,
   pageBoard,
   says,
   stillMay,
@@ -75,12 +76,11 @@ export const boardService = qd.defineService(boardContract, {
         if (socketId === undefined) {
           throw new QuickdrawError("VALIDATION", "Enter a board over a socket");
         }
-        const [user] = await Promise.all([
-          db.user.findUnique({ where: { id: principal.userId }, select: { name: true } }),
-          boards().load(input.id, ctx, () => askAgain(input.id, "Read", ctx, db)),
-        ]);
+        const name = await boards().nameOf(principal.userId);
+        const by = { principal, signal: ctx.signal, isBack: input.at !== undefined };
+        await boards().load(input.id, by, () => askAgain(input.id, "Read", ctx, db));
         const canDraw = await ctx.access.can(boardContract, input.id, "Moderate");
-        const me = whoIs(principal, user?.name);
+        const me = whoIs(principal, name);
         const board = pageBoard(input.id);
         board.enter(input.page, { socketId, who: me, canDraw });
         // false for a socket that has gone meanwhile, whose leaving nobody would hear
@@ -180,12 +180,9 @@ export const boardService = qd.defineService(boardContract, {
       access: { entry: "Read" },
       handler: async ({ input: { id, word }, ctx, db }) => {
         const again = (): Promise<void> => askAgain(id, "Read", ctx, db);
-        const [board, user] = await Promise.all([
-          boards().load(id, ctx, again),
-          db.user.findUnique({ where: { id: ctx.principal.userId }, select: { name: true } }),
-        ]);
+        const by = whoIs(ctx.principal, await boards().nameOf(ctx.principal.userId));
+        const board = await boards().load(id, ctx, again);
         const { says: text, ...others } = word;
-        const by = whoIs(ctx.principal, user?.name);
         // also when the server stops, since a word is stored before it's answered
         const say = () => board.talk.say({ ...others, by, says: [text] });
         await boards().say(ctx, say, again);
@@ -204,13 +201,13 @@ export const boardService = qd.defineService(boardContract, {
         const { access, principal } = ctx;
         if (await access.can(boardContract, id, "Moderate")) return true;
         if (!(await access.can(boardContract, id, "Read"))) return false;
-        await boards().load(id, ctx, () => stillMay(id, "Read", ctx));
+        await opens(id, ctx, () => stillMay(id, "Read", ctx));
         return boardAt(id).talk.beganBy(thread) === principal.userId;
       }),
       // the form asks for their level on this board
       rowless: true,
       handler: async ({ input: { id, thread, ...to }, ctx, db }) => {
-        await boards().load(id, ctx, () => askAgain(id, "Read", ctx, db));
+        await opens(id, ctx, () => askAgain(id, "Read", ctx, db));
         await boardAt(id).talk.change(thread, to);
         return {};
       },

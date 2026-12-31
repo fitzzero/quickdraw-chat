@@ -588,9 +588,10 @@ server is `boardService`.
   of a megabyte at least, so whoever is at a small one can always draw there. When it's in use, those close
   that nobody is at, the one first that has rested longest (`open-boards.ts`). After that, whoever wants one
   more waits. Somebody with more than a quarter waits sooner, once only a quarter is left, also with their
-  strokes. What only takes something away goes on for longer. But a page sends one stroke after the other, so
-  while one waits there, somebody can only make room from another tab. `DEPLOYMENT.md` says how many boards
-  that is.
+  strokes, and any two together leave an eighth. A page that comes back says so (`at` in `enter`), and gets in
+  up to a quarter beyond all of it. What only takes something away goes on for longer. But a page sends one
+  stroke after the other, so while one waits there, somebody can only make room from another tab.
+  `DEPLOYMENT.md` says how many boards that is.
 - **Nothing that somebody has drawn may depend on that.** Three rules, and `board-space`, `board-full` and
   `board-size` in the API's tests watch over them:
   - A board with somebody at it never closes and never begins anew. That's also a page whose line has broken
@@ -607,9 +608,9 @@ server is `boardService`.
   anything, since that goes out by itself. A server only knows the last 400 strokes, so when the others have drawn hundreds by then,
   the page makes its own anew (`OLD`). And the board remembers which strokes have taken away a lot, and what each
   page wants to take back (`large` and `wanted` in `drawing.ts`). So an undo is still one after that, also when it
-  comes for the first time then. A page whose board isn't open yet asks for that in the same way. During a deploy,
-  it can lose what it hasn't sent: once others have drawn more than 400 strokes at the older server meanwhile
-  (`DEPLOYMENT.md`).
+  comes for the first time then. A page whose board isn't open yet asks for that in the same way. When one that
+  comes back has to wait even so, it can lose what it hasn't sent: once others have drawn more than 400 strokes at
+  the older server meanwhile (`DEPLOYMENT.md`).
 - **A page that closes says so,** with a hand that has nothing in it (`BoardWire.close`, at `pagehide`).
   Without that, the server waits ten minutes for it to come back. It waits ten seconds all the same, because
   whoever loads a page again closes it first.

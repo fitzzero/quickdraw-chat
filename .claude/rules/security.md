@@ -107,9 +107,14 @@ closed) is the linked `quickdraw-access.md`.
   - _What a board costs the server, the server counts itself:_ a row has 5,000,000 letters at most, and an
     open board takes about 50 MB of memory at most, or half of what all have, if that's less (`size.ts`). All
     open boards have a third of the server's heap together, and a quarter of that is only for whoever has
-    less than a quarter (`space.ts`). Each account counts for itself there, so two can have all of it. A stroke
-    counts for whoever has drawn it, and the rest of a board for whoever has it open. What only takes something
-    away waits much later, but then it does, too, because a board keeps each stroke for a while. Whoever has to
+    less than a quarter (`space.ts`). Any two accounts leave an eighth to all others. A page that comes back (`at`
+    in `enter`) gets in up to a quarter beyond all of it, unless its person has more than a quarter. The server
+    can't check that a page has been there, so that quarter is as much as somebody gets who only says so.
+    <!-- ── quickdraw-game:start ── -->
+    All guests together count as one account, and open no board in the last quarter.
+    <!-- ── quickdraw-game:end ── -->
+    A stroke counts for whoever has drawn it, and the rest of a board for whoever has it open. What only takes
+    something away waits much later, but then it does, too, because a board keeps each stroke for a while. Whoever has to
     wait hears that before anything of the board is read, and the next time after four seconds at the earliest.
   - _That only helps when the count is right._ `weight.ts` says what a board takes in memory, also what
     quickdraw-ui leaves out of a `Room`'s weight, and `weight.test.ts` compares it with the real heap. So whatever

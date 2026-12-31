@@ -124,8 +124,8 @@ export class BoardWire implements Wire {
   private now: Line = { isUp: false, canDraw: false };
   /** The stroke that the server hasn't answered. */
   private unsent: string | undefined;
-  /** The number of the newest stroke that has come. */
-  private newest = 0;
+  /** The number of the newest stroke that has come. Without one, this page hasn't been at the board yet. */
+  private newest: number | undefined;
   /** Why this page can't come back to the board. */
   private refusal: QuickdrawError | undefined;
   /** Whose hands the page shows. */
@@ -234,7 +234,7 @@ export class BoardWire implements Wire {
     for (;;) {
       try {
         const answer = await this.call<Answer>("stroke", { id: this.options.id, sent });
-        const isTooOld = answer.n === undefined && this.newest - sent.at > OLD;
+        const isTooOld = answer.n === undefined && (this.newest ?? 0) - sent.at > OLD;
         return ends(isTooOld ? ANEW : answer);
       } catch (error) {
         if (isFinal(error)) return ends({ wrong: [error.message] });
@@ -346,9 +346,10 @@ export class BoardWire implements Wire {
   private async enter(): Promise<void> {
     this.leave();
     const { visit } = this;
-    const { id } = this.options;
+    // A page that comes back says so, and gets in sooner when there's little room
+    const input = { id: this.options.id, page: this.page, at: this.newest };
     try {
-      const { canDraw } = await this.call<{ canDraw: boolean }>("enter", { id, page: this.page });
+      const { canDraw } = await this.call<{ canDraw: boolean }>("enter", input);
       if (visit !== this.visit) return;
       this.turn({ canDraw });
       this.hear();

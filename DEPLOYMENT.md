@@ -780,13 +780,14 @@ after that. When others need the room sooner, those close first that nobody is a
 - **When all of it is in use, whoever opens one more board waits.** The page says so, and opens it by itself once
   there's room. Whoever is at a board already draws on, until the open boards have grown to a quarter more than
   that. Then all wait whose board isn't small. What they draw meanwhile stays on their page, and goes out by
-  itself. Only during a deploy, [something that waits can get lost](#a-deploy-while-people-draw).
+  itself. Whoever comes back to a board, as after a deploy, gets in for as long as that.
 - **One person alone never gets all of it.** Whoever has more than a quarter waits as soon as only a quarter is
   left: for one more board, and also with what they draw or put somewhere else. Nobody else notices anything.
-- **Two of them can,** because each account counts for itself. Then nobody opens another board until one of the two
-  closes some.
+- **Nor do two of them together.** They wait once only an eighth is left of what others don't have, so somebody
+  who has no board open yet gets in at once. With three accounts or more, all of it can still be in use.
   <!-- ── quickdraw-game:start ── -->
-  A guest has an account, too.
+- **All guests together count as one person,** and they open no board in the last quarter. So however many come,
+  whoever has signed in gets in.
   <!-- ── quickdraw-game:end ── -->
 - **What only takes something away goes through for longer,** so whoever has to wait can make room like that. But a
   page sends one thing after the other. As long as something waits on it, that only works in another tab.
@@ -813,11 +814,10 @@ Whoever opens or loads a page comes to the new one.
   That's what the older server has taken and not stored yet. Its log says which strokes these were ("A newer
   server has this board"). A page that has shown one of them then also drops all that still waits there, and
   says that the board went back to an earlier state.
-- **What waits for room can get lost, too.** Somebody's connection to the older server breaks, and the new one has
-  [no room for their board](#how-many-boards-have-room) right now. So their page waits there, with what it hasn't
-  sent yet. When others draw more than 400 strokes on the same board at the older server meanwhile, the page drops
-  what it hasn't sent, as after a long time without a connection. It says "Too much has changed here while this
-  page was away".
+- **Whoever comes to the new one gets in there,** also when it has [no room for one more board](#how-many-boards-have-room).
+  A quarter more is there for them. Only when that is gone as well, or when they have more than a quarter themselves,
+  their page waits with what it hasn't sent. If others then draw more than 400 strokes on the same board at the older
+  server, the page drops that, and says "Too much has changed here while this page was away".
 
 **Once, everybody has to go before the new one comes:** when boards are on your server already, and it still
 has quickdraw-ui 2026.12.2 or older. Those versions don't look whether a board is newer than they are. They

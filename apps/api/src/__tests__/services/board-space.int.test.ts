@@ -12,7 +12,10 @@ import { Talk } from "../../services/board/talk.js";
 import { LEAST, weightOfRow } from "../../services/board/weight.js";
 import { agent, type ApiConnection, user } from "../utils/app.js";
 import { addThreads } from "../utils/board-threads.js";
-import { writeRow } from "../utils/other-server.js";
+import { otherServer, writeRow } from "../utils/other-server.js";
+// ── quickdraw-game:start ──
+import { createTestUser } from "../factories/user-factory.js";
+// ── quickdraw-game:end ──
 import {
   agreed,
   boardOf,
@@ -21,6 +24,7 @@ import {
   inHome,
   isEmpty,
   isThere,
+  type Opened,
   pageOf,
   pause,
   people,
@@ -334,6 +338,137 @@ describe("when all of the memory for open boards is in use", () => {
     await isThere({ page, line });
     expect(page.said).toHaveLength(1);
     expect(textOf({ page, line })).not.toContain("Page 1:");
+  });
+});
+
+/** They all open boards and draw on them, until each of them has to wait. Answers their last pages. */
+async function takeAll(whos: readonly string[]): Promise<Opened[]> {
+  return Promise.all(
+    whos.map(async (who) => {
+      for (;;) {
+        const one = await server.open(await boardOf(who), who);
+        for (let k = 0; k < 3; k += 1) one.page.draw([pageOf(`Page ${String(k)}`, 150)]);
+        await vi.waitFor(() => {
+          expect(one.page.isDone || one.page.isWaiting).toBe(true);
+        }, 8_000);
+        if (one.page.isWaiting) return one;
+      }
+    }),
+  );
+}
+
+describe("while some take all the room that they get", () => {
+  it("two together leave some, and whoever has none yet opens a board at once", async () => {
+    await server.start(16);
+    const [ada = "", ben = "", cleo = "", dan = ""] = await people("Ada", "Ben", "Cleo", "Dan");
+    // Alone she gets three quarters. He has less than one after that, so he could take the rest
+    const theirs = [...(await takeAll([ada])), ...(await takeAll([ben]))];
+    const cleos = await server.own(cleo);
+    cleos.page.draw([HOME, inHome("Hers")]);
+    await isThere(cleos);
+    // With somebody else there, they don't get more of it
+    await pause(300);
+    const dans = await server.own(dan);
+    expect([...theirs, cleos, dans].map(({ page }) => page.isWaiting)).toEqual([
+      ...[true, true, false, false],
+    ]);
+  });
+
+  it("nor do two when the second one opens a single large board", async () => {
+    await server.start(8);
+    const [ada = "", ben = "", cleo = ""] = await people("Ada", "Ben", "Cleo");
+    for (let k = 0; k < 6; k += 1) await server.own(ada);
+    const id = await boardOf(ben);
+    await writeRow(id, large(2).start());
+    // There would be room for it, but then for nobody else
+    const takes = ((await weightOfRow(testDb, id)) ?? 0) / LEAST;
+    expect(takes).toBeGreaterThan(1.05);
+    expect(takes).toBeLessThan(2);
+    const bens = await server.open(id, ben);
+    await waits(bens);
+    const cleos = await server.own(cleo);
+    expect([bens, cleos].map(({ page }) => page.isWaiting)).toEqual([true, false]);
+  });
+  // ── quickdraw-game:start ──
+
+  it("three guests leave as much as one person, and whoever signs in opens a board at once", async () => {
+    await server.start(16);
+    const guests = await Promise.all(
+      ["Gil", "Gus", "Gwen"].map((name) => createTestUser({ name, isGuest: true })),
+    );
+    const theirs = await takeAll(guests.map(({ id }) => id));
+    const [ada = ""] = await people("Ada");
+    const adas = [await server.own(ada), await server.own(ada)];
+    expect([...theirs, ...adas].map(({ page }) => page.isWaiting)).toEqual([
+      ...[true, true, true, false, false],
+    ]);
+  });
+  // ── quickdraw-game:end ──
+});
+
+describe("whoever comes back when all of it is in use", () => {
+  it.each([
+    ["with something on it", [HOME], "Hers"],
+    ["that was empty", [], "First"],
+  ])("gets into a board %s at once, and nothing gets lost", async (_what, before, name) => {
+    // Her line to the older server breaks, and at the newer one others were quicker
+    await server.start(4, { open: 300 });
+    const [ada = "", ...others] = await people("Ada", "Ben", "Cleo", "Dan", "Eve", "Fay");
+    const fay = others.pop() ?? "";
+    const { id, ...adas } = await server.own(ada);
+    if (before.length > 0) adas.page.draw(before);
+    await isThere(adas);
+    server.loses(adas);
+    adas.page.draw([{ do: "add", box: { name, kind: "screen" } }]);
+    await vi.waitFor(() => {
+      expect(isOpen(id)).toBe(false);
+    }, 8_000);
+    for (const one of others) await server.own(one);
+    const fays = await server.open(await boardOf(fay), fay);
+    await waits(fays);
+    server.finds(adas);
+    await isThere(adas);
+    expect([adas.page.waits, fays.page.isWaiting]).toEqual([[], true]);
+
+    // Now others can draw as much as they like at the older one
+    const there = await otherServer(id);
+    await there.draw({ do: "add", box: { name: "There", kind: "screen" } });
+    for (let k = 0; k < 420; k += 1) {
+      await there.draw({
+        do: "rename",
+        box: k % 2 ? "Here" : "There",
+        name: k % 2 ? "There" : "Here",
+      });
+    }
+    const again = await server.comes(id, ada);
+    await agreed(adas, again);
+    expect(adas.page.said).toEqual([]);
+    expect(textOf(again)).toContain(`${name}: screen`);
+    expect(textOf(again)).toContain("There: screen");
+  });
+
+  it("waits like everybody else once a quarter more is gone", async () => {
+    await server.start(4, { open: 300 });
+    const [ada = "", ben = "", ...others] = await people(
+      ...["Ada", "Ben", "Cleo", "Dan", "Eve", "Fay"],
+    );
+    const both = [await server.own(ada), await server.own(ben)] as const;
+    for (const one of both) {
+      server.loses(one);
+      one.page.draw([HOME]);
+    }
+    await vi.waitFor(() => {
+      expect(both.map(({ id }) => isOpen(id))).toEqual([false, false]);
+    }, 8_000);
+    const theirs: Opened[] = [];
+    for (const one of others) theirs.push(await server.own(one));
+    server.finds(both[0]);
+    await isThere(both[0]);
+    server.finds(both[1]);
+    await waits(both[1]);
+    theirs[0]?.page.close();
+    await isThere(both[1]);
+    expect(both.map(({ page }) => page.said)).toEqual([[], []]);
   });
 });
 

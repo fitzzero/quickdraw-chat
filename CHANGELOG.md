@@ -1,5 +1,20 @@
 # Changelog
 
+## Whoever comes back to their board gets in, and two accounts can't take all the room (2026-12-31)
+
+No migration.
+
+### Fixed
+
+- **Whoever comes back to a board gets in sooner than somebody who opens one more.** When a page lost its connection
+  during a deploy and the new server had no room, it waited there with what it hadn't sent, and could lose that. Now a
+  quarter more is there for it, the one in which people already draw on. A page tells `enter` with `at` that it comes back.
+- **Two accounts together can no longer keep everybody else from opening a board.** They leave an eighth of the memory for
+  open boards to all others.
+  <!-- ── quickdraw-game:start ── -->
+- **All guests together count as one account there,** and they open no board in the last quarter.
+  <!-- ── quickdraw-game:end ── -->
+
 ## A board says that the server has no room only when that's so (2026-12-31)
 
 No migration.

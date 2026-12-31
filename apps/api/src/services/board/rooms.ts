@@ -68,10 +68,33 @@ class Boards {
 
   /**
    * The board as its row is now, for a page that comes. When there's no room for it, that throws
-   * (`isNoRoom`). It can take a while until one opens. Then `askAgain` comes right before that.
+   * (`isNoRoom`), later for one that comes back (`by.isBack`). It can take a while until one opens. Then
+   * `askAgain` comes right before that.
    */
   public load(id: string, by: Caller, askAgain: AskAgain): Promise<OpenBoard> {
     return this.open.load(id, by, askAgain);
+  }
+
+  /**
+   * What somebody is called who comes.
+   * ── quickdraw-game:start ──
+   * All guests share their room for open boards. So this comes before a board opens for somebody.
+   * ── quickdraw-game:end ──
+   */
+  public async nameOf(userId: string): Promise<string | null | undefined> {
+    const user = await this.db.user.findUnique({
+      where: { id: userId },
+      select: {
+        name: true,
+        // ── quickdraw-game:start ──
+        isGuest: true,
+        // ── quickdraw-game:end ──
+      },
+    });
+    // ── quickdraw-game:start ──
+    if (user?.isGuest === true) this.open.isGuest(userId);
+    // ── quickdraw-game:end ──
+    return user?.name;
   }
 
   /** The last words of a thread. Each word is stored before anybody hears it, so the board needn't be open. */
