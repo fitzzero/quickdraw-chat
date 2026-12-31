@@ -103,8 +103,8 @@ input: (payload, ctx) => {
 // ...and each subscriber starts from the world now (every snake, all the food)
 streams: { world: { seed: () => [runtime.keyframe()], validate: "development" } },
 
-// The page's game client speaks the same wire (quickdraw protocol v5):
-// connection.socket.volatile.emit("qd:ch", ["gameService", "input", { frames }])`,
+// The page's game loop sends without a hook, on useQuickdraw().live:
+// channelOf(live, { contract: gameContract, channel: "input" }).send({ frames })`,
   },
   // ── quickdraw-game:end ──
 

@@ -5,6 +5,8 @@ import { Box } from "@mui/material";
 import { useQuickdraw } from "@fitzzero/quickdraw-core/client";
 import {
   createQuickdrawConnection,
+  liveStoreOf,
+  type LiveData,
   type QuickdrawConnection,
 } from "@fitzzero/quickdraw-core/client/core";
 import {
@@ -17,7 +19,6 @@ import {
 } from "@project/shared";
 import { qd } from "../lib/quickdraw";
 import { BenchTelemetry } from "./bench";
-import { PartyWire } from "./PartyWire";
 import { GameProbe } from "./probe";
 import { GAME_BACKGROUND_CSS } from "./render/palette";
 import { createPixiRenderer } from "./render/pixi";
@@ -77,7 +78,7 @@ export function GameCanvas({
 }: GameCanvasProps): React.ReactElement {
   const hostRef = React.useRef<HTMLDivElement>(null);
   const shellRef = React.useRef<GameShell | null>(null);
-  const { connection, userId, status } = useQuickdraw();
+  const { connection, live, userId, status } = useQuickdraw();
   const [stats, setStats] = React.useState<GameStats | null>(null);
   const flags = React.useMemo(readFlags, []);
   const partyWorldId = party?.worldId ?? null;
@@ -101,21 +102,26 @@ export function GameCanvas({
   );
   const stateChangeRef = React.useRef(onStateChange);
   stateChangeRef.current = onStateChange;
-  // The party's wire: fed by PartyWire below, read by the core like the
-  // server's; a feed the host refused is this client's error
+  // The party's wire, read by the core like the server's; a feed the host
+  // refused is this client's error
   const partyTransport = React.useMemo(
     () =>
       partyWorldId === null
         ? null
         : new PartyTransport({
+            live,
             worldId: partyWorldId,
             bounds: PARTY_BOUNDS,
             onPlayer: (meta) => shellRef.current?.addPlayer(meta),
             onError: (error) =>
               stateChangeRef.current?.({ phase: "error", message: error.message }),
           }),
-    [partyWorldId],
+    [live, partyWorldId],
   );
+  const partyReady = party?.ready ?? false;
+  React.useEffect(() => {
+    partyTransport?.setReady(partyReady);
+  }, [partyTransport, partyReady]);
   const bootstrapRef = React.useRef(bootstrap);
   bootstrapRef.current = bootstrap;
   const hasBootstrap = bootstrap !== null;
@@ -133,7 +139,7 @@ export function GameCanvas({
     host.appendChild(canvas);
     const client = createClient({
       canvas,
-      connection,
+      live,
       userId,
       bench:
         benchApi === undefined || benchUser === undefined
@@ -159,7 +165,7 @@ export function GameCanvas({
       canvas.remove();
     };
   }, [
-    connection,
+    live,
     userId,
     benchApi,
     benchUser,
@@ -199,9 +205,6 @@ export function GameCanvas({
           {formatStats(stats)}
         </Box>
       )}
-      {party !== undefined && party !== null && partyTransport !== null && (
-        <PartyWire worldId={party.worldId} transport={partyTransport} enabled={party.ready} />
-      )}
     </Box>
   );
 }
@@ -240,11 +243,12 @@ function makeCanvas(): HTMLCanvasElement {
 
 interface ClientInputs {
   canvas: HTMLCanvasElement;
-  connection: QuickdrawConnection;
+  /** The page's live data. */
+  live: LiveData;
   userId: string | null;
   bench: GameBenchMode | null;
   bootstrap: () => WorldBootstrap | null;
-  /** The party's transport, fed by PartyWire; null for the server's world. */
+  /** The party's transport; null for the server's world. */
   party: PartyTransport | null;
   /** The browser tests' probe, or null. */
   probe: GameProbe | null;
@@ -256,13 +260,13 @@ interface ClientInputs {
 
 /**
  * The client: the transport over the page's connection (or, in bench mode,
- * one of its own to the bench server; or the party's, fed by the bridge),
+ * one of its own to the bench server; or the party's, over its host's link),
  * the PixiJS renderer and the shell that drives them; started here, stopped
  * by the effect's cleanup.
  */
 function createClient(inputs: ClientInputs): { shell: GameShell; renderer: GameRenderer } {
   const { bench, flags } = inputs;
-  const own = ownConnection(inputs);
+  const own = ownLive(inputs);
   const player = bench?.userId ?? inputs.userId;
   const renderer = createPixiRenderer(inputs.tunables);
   const sink = bench === null ? undefined : window.QuickdrawBench;
@@ -272,7 +276,7 @@ function createClient(inputs: ClientInputs): { shell: GameShell; renderer: GameR
       inputs.probe,
       inputs.party ??
         new PageTransport({
-          connection: own ?? inputs.connection,
+          live: own ?? inputs.live,
           join: own === null ? { kind: "page", bootstrap: inputs.bootstrap } : { kind: "self" },
           userId: player,
           onPlayer: (meta) => {
@@ -307,10 +311,12 @@ function probed(probe: GameProbe | null, transport: GameTransport, party: boolea
   return probe === null ? transport : probe.wrap(transport, party);
 }
 
-/** Bench mode's connection of the client's own, to the bench server; none for the page's world or a party. */
-function ownConnection({ bench, party }: ClientInputs): QuickdrawConnection | null {
+/** Bench mode's live data on a connection of the client's own, to the bench server; none for the page's world or a party. */
+function ownLive({ bench, party }: ClientInputs): LiveData | null {
   if (bench === null || party !== null) return null;
-  return createQuickdrawConnection({ url: bench.apiUrl, auth: { userId: bench.userId } });
+  return liveStoreOf(
+    createQuickdrawConnection({ url: bench.apiUrl, auth: { userId: bench.userId } }),
+  );
 }
 
 interface GameFlags {

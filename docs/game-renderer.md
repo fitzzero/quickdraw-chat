@@ -27,8 +27,7 @@ Everything outside `render/pixi/` is engine-neutral:
   debug overlay (`?debug=1`, which `bench:play` reads too) and the bench.
 - **The input** (`input.ts`): the pointer, aimed through the renderer's
   `worldPointAt`.
-- **The wire and the page**: `wire/`, `GameCanvas.tsx`, `PartyWire.tsx`,
-  the bench telemetry (`bench.ts`) and the browser tests' probe (`probe.ts`).
+- **The wire and the page**: `wire/`, `GameCanvas.tsx`, the bench telemetry (`bench.ts`) and the browser tests' probe (`probe.ts`).
 - **Three files beside the interface**, in `render/`: `bodyPath.ts` (a
   snake's body, walked back from where its head has been, as the server
   derives it), `palette.ts` (the game's colors, as `0xRRGGBB` numbers that

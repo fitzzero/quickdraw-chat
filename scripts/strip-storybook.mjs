@@ -182,15 +182,15 @@ editJson("knip.json", (data) => {
   web.project = web.project
     .filter((glob) => !glob.startsWith(".storybook/"))
     .map((glob) => glob.replace(",mdx}", "}"));
-  // The last fork script to run takes the root's script entry with it: each
-  // one deletes itself. The project pattern stays for scripts/audit.mjs, the
-  // one module left there, whose entry is the root's audit script
+  // The last fork script to run takes the root's patterns for scripts with it:
+  // each one deletes itself, and no other module is left there
   const others = readdirSync("scripts").filter(
     (name) => /^strip-.*\.mjs$/.test(name) && name !== "strip-storybook.mjs",
   );
   if (others.length === 0) {
     const root = data.workspaces["."];
     root.entry = root.entry.filter((glob) => !glob.startsWith("scripts/"));
+    root.project = root.project.filter((glob) => !glob.startsWith("scripts/"));
     if (root.entry.length === 0) delete root.entry;
   }
 });
