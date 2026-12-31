@@ -159,10 +159,7 @@ export function boardsScreen(around: Around): Screen<State> {
         },
         "Sign in": around.signIn,
         Again: around.reload,
-        // Only this app has boards
-        Standard: () => {
-          toStandard(HOME);
-        },
+        Standard: toStandard,
         "New board": askFor(now, set, around),
         Goodbye: goodbye(now, set, around),
       });

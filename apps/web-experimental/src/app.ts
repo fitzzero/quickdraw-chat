@@ -7,12 +7,13 @@ import {
   signOutEverywhere,
 } from "@fitzzero/quickdraw-core/client/core";
 import { previewApiUrl } from "./from-standard/preview";
-import { chooseStandard } from "./ours";
+import { chooseStandard, isLike } from "./ours";
 import { inTab } from "./storage";
 
-/** scripts/parts.ts writes in here the API's address, and whether `bun run dev` made this. */
+/** scripts/parts.ts writes in here the API's address, whether `bun run dev` made this, and which pages only this app has. */
 declare const API_URL: string;
 declare const WATCHING: boolean;
+declare const ONLY_HERE: readonly string[];
 /** The build runs this file as well, in Node, where there's no `location`. */
 const beside =
   typeof location !== "undefined" && WATCHING
@@ -76,11 +77,11 @@ export function reload(): void {
   location.reload();
 }
 
-/** Changes over to the standard app. It has the same address for this page, or it begins at another one. */
-export function toStandard(address = location.href): void {
+/** Changes over to the standard app, at the same address. Where only this app has a page, that one begins at home. */
+export function toStandard(): void {
   chooseStandard(true);
-  if (address === location.href) location.reload();
-  else location.assign(address);
+  if (ONLY_HERE.some((address) => isLike(location.pathname, address))) location.assign(HOME);
+  else location.reload();
 }
 
 /** It rejects where a browser gives no page the clipboard: anywhere but at https and on localhost. */

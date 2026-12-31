@@ -25,7 +25,7 @@ export interface Around extends SharedNow, Open {
 }
 type Opens = Setter<Open>;
 
-/** The pages in the menu, by the standard app's addresses. */
+/** The pages in the menu, by their addresses. */
 interface Entry {
   readonly id: string;
   readonly name: string;
@@ -37,6 +37,7 @@ const MENU: readonly Entry[] = [
   { id: "/game", name: "Game" },
   { id: "/scores", name: "High Scores" },
   // ── quickdraw-game:end ──
+  { id: "/inputs", name: "Inputs" },
 ];
 /** One comes to these by the menu about oneself. The bar says where one is all the same. */
 const ABOUT_ME: readonly Entry[] = [
@@ -201,6 +202,7 @@ const sidebar = (around: Around, frame: Frame, set: Opens): Part<"Frame.Sidebar"
   Play: leads("/game", around),
   Scores: leads("/scores", around),
   // ── quickdraw-game:end ──
+  Inputs: leads("/inputs", around),
   // These aren't pages in the frame, so they come as documents of their own
   Boards: "/board",
   Lab: "/lab",
