@@ -55,6 +55,9 @@ error codes) and the testing helpers (`createTestApp`, `describeAccessMatrix`,
   cloned from a migrated template. Only there does
   `silent-database.int.test.ts` run: the database in memory has no line that
   could go silent (`utils/silent-line.ts`).
+  <!-- ── quickdraw-experimental:start ── -->
+  Nor does `board-shares.int.test.ts` run in memory: one connection has no conflicts.
+  <!-- ── quickdraw-experimental:end ── -->
 
 `beforeEach` truncates every table (`resetDatabase()` from
 `@project/db/testing`). Seed with `seedTestUsers()` (an admin, a moderator

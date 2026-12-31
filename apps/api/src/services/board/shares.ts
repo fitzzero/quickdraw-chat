@@ -36,8 +36,11 @@ async function whoIsCalled(name: string, db: Pick<Db, "user">): Promise<string |
   return (one ?? (alike.length === 1 ? alike[0] : undefined))?.id;
 }
 
-/** By the call's context: what has to happen once the change is stored. */
-const afterwards = new WeakMap<object, () => void>();
+/**
+ * By the call's context: what has to happen once the change is stored. The kit starts over when
+ * somebody else writes the row in the same moment, so the last try's word counts.
+ */
+const afterwards = new WeakMap<object, (isStored: boolean) => Promise<void>>();
 
 /** What the kit changes counts at once, on the open board too. */
 const hooks = {
@@ -50,40 +53,56 @@ const hooks = {
     }
     return id ?? null;
   },
-  onChange: async ({ kind, id, userId, before, after }: SharingChange, ctx: KitContext) => {
+  // It runs before the change is stored, and once for each try. So nothing outside the database happens in here
+  onChange: ({ kind, id, userId, before, after }: SharingChange, ctx: KitContext) => {
     // Two people answer the same knock, or somebody types the name of an admin. That lowers nobody
     if (kind === "share" && before !== null) {
       throw new QuickdrawError("CONFLICT", "They are on this board already");
     }
-    const board = boards().at(id);
     const canDraw = after === "Moderate" || after === "Admin";
-    board?.allow(userId, canDraw);
-    if (after !== null) {
-      afterwards.set(ctx, () => {
+    afterwards.set(ctx, async (isStored) => {
+      const board = boards().at(id);
+      if (isStored || !canDraw) board?.allow(userId, canDraw);
+      if (after === null) {
+        board?.agents.sendAway(userId);
+        await qd.rooms.leave(boardRoom(id), { userId });
+      } else if (isStored) {
         // Whoever is at the closed door comes in when they hear this
         qd.rooms.emitToUser(userId, boardContract, "level", { id, canDraw });
         boards().doors.leave(id, userId);
-      });
-      return;
-    }
-    board?.agents.sendAway(userId);
-    await qd.rooms.leave(boardRoom(id), { userId });
+      }
+    });
   },
 };
 const kit = sharing.handlers(boardContract, hooks);
 /** The same for one's own place on the list, for which nobody has to be an admin. */
 const own = sharing.handlers(boardContract, { ...hooks, access: { unshare: { entry: "Read" } } });
 
-/** A method of the kit, for people only. `onChange` runs before the change is stored, so the rest waits for the end. */
+/** Changes the list, and then what is in memory. */
+async function change<Answer>(
+  method: { readonly handler: (call: KitHandlerArgs<Db>) => Answer },
+  call: KitHandlerArgs<Db>,
+): Promise<Awaited<Answer>> {
+  try {
+    const answer = await method.handler(call);
+    await afterwards.get(call.ctx)?.(true);
+    return answer;
+  } catch (error) {
+    // Nobody knows whether it's stored. Then nobody gets a right, but whoever was to lose one does:
+    // if the list still has them, they can come back
+    if (error instanceof QuickdrawError && error.code === "TIMEOUT") {
+      await afterwards.get(call.ctx)?.(false);
+    }
+    throw error;
+  }
+}
+
+/** A method of the kit, for people only. */
 function byPeople<Access>(method: { readonly access: Access; readonly handler: KitHandler<Db> }) {
   return {
     access: method.access,
     kinds: ["user"] as const,
-    handler: async (call: KitHandlerArgs<Db>) => {
-      const answer = await method.handler(call);
-      afterwards.get(call.ctx)?.();
-      return answer;
-    },
+    handler: (call: KitHandlerArgs<Db>) => change(method, call),
   };
 }
 
@@ -102,7 +121,7 @@ export async function leaveBoard({
   if (board?.ownerId === userId) {
     throw new QuickdrawError("CONFLICT", "It's yours. You can only delete it");
   }
-  await own.unshare.handler({ input: { id, userId }, ctx, db });
+  await change(own.unshare, { input: { id, userId }, ctx, db });
 }
 
 export const shares = {
