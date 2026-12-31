@@ -4,7 +4,16 @@ import { type Around, type Open, looks } from "./frame-screen";
 import { barOnDesk, barOnPhone } from "./home-bar";
 import Drawing from "./home-drawing";
 import { look, lookIn } from "./home-look";
-import { light, lightUp, signOn } from "./home-sketches";
+import {
+  hasBehind,
+  light,
+  lightUp,
+  // ── quickdraw-game:start ──
+  overHome,
+  watchSnakes,
+  // ── quickdraw-game:end ──
+  signOn,
+} from "./home-sketches";
 import {
   BUILT_WITH,
   CODE,
@@ -29,6 +38,10 @@ interface State extends Open {
   readonly reads?: string | undefined;
   /** Somebody has moved a mouse here. */
   readonly hasMouse?: boolean;
+  // ── quickdraw-game:start ──
+  /** The layer over the cards is ready to draw. */
+  readonly hasAbove?: boolean;
+  // ── quickdraw-game:end ──
 }
 
 const Part = (name: string): Fill<typeof Drawing, "Part"> => name;
@@ -157,6 +170,11 @@ const home: OurPage<"/", State> = {
       lightUp(() => {
         set(() => ({ hasMouse: true }));
       }),
+      // ── quickdraw-game:start ──
+      watchSnakes(() => {
+        set(() => ({ hasAbove: true }));
+      }),
+      // ── quickdraw-game:end ──
       watchHeight((high) => {
         app.set(() => ({ high }));
       }),
@@ -167,8 +185,17 @@ const home: OurPage<"/", State> = {
   },
   show: (now, set) => {
     const own = page(now, open);
-    const over = { Looks: { "Each look": looks(now, frame) }, "One feature": dialog(now, set) };
-    const lies = now.hasMouse === true ? { behind: light } : {};
+    // ── quickdraw-game:start ──
+    void now.hasAbove;
+    // ── quickdraw-game:end ──
+    const over = {
+      // ── quickdraw-game:start ──
+      Above: overHome(now.reads !== undefined || now.open !== undefined),
+      // ── quickdraw-game:end ──
+      Looks: { "Each look": looks(now, frame) },
+      "One feature": dialog(now, set),
+    };
+    const lies = now.hasMouse === true || hasBehind() ? { behind: light } : {};
     return isPhone(now)
       ? fill(Drawing, "Home phone", { ...barOnPhone(now, frame, set), Main: own, ...over }, lies)
       : fill(Drawing, "Home", { ...barOnDesk(now, frame, set), ...own, ...over }, lies);

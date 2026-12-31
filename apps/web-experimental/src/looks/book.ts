@@ -81,6 +81,15 @@ export const book = putsOn(dress, {
     ...{ "glow of the wires": 0, "glow of the leaves": 0 },
     "its shadow": 0x5a3c205c,
   },
+  // ── quickdraw-game:start ──
+  snakes: {
+    ...{ "snake, first": RED, "snake, second": 0x2f6f6aff, "snake, third": 0xd08a1eff },
+    ...{ "snake, fourth": NAVY, "snake, fifth": 0x7a3b6bff, "snake, sixth": 0x5e7a34ff },
+    ...{ "snake, eyes": CREAM, "snake, wings": 0xf4e3bdff, "snake, wingtips": 0xd08a1eff },
+    ...{ "light on a snake": 0xffffffa6, "glow of a snake": 0 },
+    ...{ "folds of a snake": 0xfff5dc6b, "shadow of a snake": 0x5a3c2066 },
+  },
+  // ── quickdraw-game:end ──
   corners: { round: 4, pill: 3 },
   kinds: {
     title: { ink: INK, words: SMALL },

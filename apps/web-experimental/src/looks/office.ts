@@ -55,6 +55,15 @@ export const office = putsOn(dress, {
     ...{ "light on it": 0, "light in it": 0, "its shadow": 0 },
     ...{ "glow of the wires": 0, "glow of the leaves": 0 },
   },
+  // ── quickdraw-game:start ──
+  snakes: {
+    ...{ "snake, first": 0x8fa7d4ff, "snake, second": 0x7f9bc9ff, "snake, third": 0x88a8c7ff },
+    ...{ "snake, fourth": 0x9aa6bcff, "snake, fifth": 0x859ec4ff, "snake, sixth": 0x92a8c2ff },
+    ...{ "snake, eyes": 0x4b5b78ff, "snake, wings": 0xd3ddefff, "snake, wingtips": 0xa8bbdfff },
+    ...{ "light on a snake": 0, "glow of a snake": 0 },
+    ...{ "folds of a snake": 0, "shadow of a snake": 0x1b2f5524 },
+  },
+  // ── quickdraw-game:end ──
   corners: { round: 8, pill: Infinity },
   kinds: {
     title: { ink: INK },

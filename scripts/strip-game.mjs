@@ -78,6 +78,8 @@ const DELETE_PATHS = [
   "apps/web-experimental/src/pages/scores-drawing.ts",
   "apps/web-experimental/src/pages/scores-look.ts",
   "apps/web-experimental/src/pages/scores-screen.ts",
+  "apps/web-experimental/src/snakes",
+  "apps/browser-tests/tests/snakes-here.spec.ts",
   // the best runs are the only query that somebody watches
   "apps/web-experimental/src/watched.ts",
   "apps/web-experimental/src/watched.int.test.ts",
