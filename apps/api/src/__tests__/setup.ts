@@ -11,7 +11,10 @@ import {
   workerDatabaseUrl,
 } from "@fitzzero/quickdraw-core/testing/prisma";
 import { afterAll, beforeAll, beforeEach } from "vitest";
+import { waitPatiently } from "./utils/patient-wait.js";
 import { TEST_TEMPLATE } from "./utils/test-template.js";
+
+waitPatiently();
 
 process.env.NODE_ENV = "test";
 process.env.LOG_LEVEL = "error";
