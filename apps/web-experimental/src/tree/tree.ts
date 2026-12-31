@@ -3,9 +3,8 @@
 //
 // An app with a sign of its own takes it out with one line (../pages/home-sketches.ts), and then the folder can go.
 import { type Pencil, type SketchRoom, sketch } from "@fitzzero/quickdraw-ui/sketch";
-import type { TreeColors } from "../looks/look";
 import { engine } from "../pages/engine";
-import { colorsIn } from "./colors";
+import { type TreeColors, colorsIn } from "./colors";
 import { AT_REST, type Pose, drawLines, drawPlain } from "./plain";
 
 /** In milliseconds: after so long without a picture, it was a pause. */

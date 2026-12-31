@@ -126,7 +126,7 @@ type Part = "trunk" | "leaves" | "wires" | "fruits";
  * how much one sees of a color says how strong that is, so with 0 there's nothing of it. A look that says nothing about the
  * tree gets a drawing in thin lines.
  */
-export interface TreeColors extends Readonly<Record<Part | `${Part}, dark`, Color>> {
+interface TreeColors extends Readonly<Record<Part | `${Part}, dark`, Color>> {
   /** It falls on all that is round. Without it, the tree is flat. */
   readonly "light on it": Color;
   /** It runs through the wires, from the roots into the fruits. */

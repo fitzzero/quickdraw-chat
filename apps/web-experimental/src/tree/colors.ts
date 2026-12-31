@@ -1,7 +1,9 @@
 // What the tree makes of the colors that a look gives to it (../looks/look.ts). It knows none itself.
 import type { SketchRoom } from "@fitzzero/quickdraw-ui/sketch";
-import type { Color, TreeColors } from "../looks/look";
+import type { Color, Dress } from "../looks/look";
 
+/** All that a look says about it. */
+export type TreeColors = Dress["tree"];
 // Each look has all of them, or none (`putsOn`)
 const isTree = (things: object): things is TreeColors => "trunk" in things;
 /** Nothing for a look that has no color for it. Then it's a drawing in thin lines. */

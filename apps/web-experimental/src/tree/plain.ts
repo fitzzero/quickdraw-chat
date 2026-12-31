@@ -1,8 +1,8 @@
 // The tree in a few lines. That's what stands in the HTML, where the real one would be thirty times as much, on paper, and
 // where there's no graphics card. And in a look without colors for it, it's a drawing in thin lines from beginning to end.
 import { type Pencil, type Point, type SketchRoom, faded } from "@fitzzero/quickdraw-ui/sketch";
-import type { Color, TreeColors } from "../looks/look";
-import { mixed } from "./colors";
+import type { Color } from "../looks/look";
+import { type TreeColors, mixed } from "./colors";
 import { BALLS, CLUMPS, type Clump, RINGS, type Stem, TRUNK, WIRES } from "./figure";
 
 /** How it stands: turned to its side and to us, in radians, and at which second of its life. */

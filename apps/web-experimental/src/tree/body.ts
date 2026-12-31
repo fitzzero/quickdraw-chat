@@ -1,8 +1,8 @@
 // The real tree: its roots and branches are round, its wires have light in them, and its crown is made of leaves (crown.ts). A
 // camera of its own turns all of that. A page only asks for this file once the engine draws (tree.ts).
 import type { Pencil, Point, SketchRoom } from "@fitzzero/quickdraw-ui/sketch";
-import type { Color, TreeColors } from "../looks/look";
-import { type Dyed, dyed, seen, strengthOf } from "./colors";
+import type { Color } from "../looks/look";
+import { type Dyed, type TreeColors, dyed, seen, strengthOf } from "./colors";
 import { crownIn } from "./crown";
 import { BALLS, CLUMPS, RINGS, type Stem, TRUNK, WIRES } from "./figure";
 import {
