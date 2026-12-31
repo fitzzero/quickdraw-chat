@@ -1834,11 +1834,14 @@ describe("a board that goes", () => {
   it("goes for whoever is at it, and leaves nothing behind", async () => {
     const { id, owner, pageA, pageB } = await together();
     await owner.delete({ id });
+    // Each page lets go of its other streams by itself once it has heard that one of them has
+    // ended. So how many of them the server still has to end depends on who is quicker
     await vi.waitFor(() => {
-      expect(app.frames({ event: "qd:revoked" }).length).toBeGreaterThanOrEqual(4);
-    });
-    await vi.waitFor(() => {
-      for (const { page } of [pageA, pageB]) expect(page.refused?.code).toBe("FORBIDDEN");
+      for (const { page } of [pageA, pageB]) {
+        const { id: socketId = "" } = page.socket;
+        expect(app.frames({ event: "qd:revoked", socketId })).not.toHaveLength(0);
+        expect(page.refused?.code).toBe("FORBIDDEN");
+      }
     });
     pageA.page.close();
     pageB.page.close();
