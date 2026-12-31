@@ -229,6 +229,12 @@ done
   -e "s|^ADMIN_EMAILS: .*|ADMIN_EMAILS: you@example.com|" \
   apps/api/env.cloudrun.yaml
 
+# ── 1d. quickdraw's workflows ────────────────────────────────────────
+# The template tries their next version (@dev). An app takes the released one.
+"${SED_I[@]}" -E \
+  "s#(fitzzero/quickdraw/\.github/workflows/app-(ci|advisories)\.yml)@dev#\1@main#" \
+  .github/workflows/ci.yml .github/workflows/advisories.yml
+
 # ── 2. Backend port (targeted patterns — bare '4000' can be a timeout) ─
 if [ -n "$PORT" ]; then
   echo "$FILES" | xargs "${SED_I[@]}" \

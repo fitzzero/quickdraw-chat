@@ -54,6 +54,11 @@ day, and you trust whoever can push to that branch.
   the file is gone from the default branch. You can still upgrade by hand:
   `bunx @fitzzero/quickdraw-codemod@latest upgrade .`
 
+The checks are quickdraw's, too: `ci.yml` and `advisories.yml` call
+[`app-ci.yml`](https://github.com/fitzzero/quickdraw/blob/main/.github/workflows/app-ci.yml) and
+[`app-advisories.yml`](https://github.com/fitzzero/quickdraw/blob/main/.github/workflows/app-advisories.yml)
+there. They get no secrets either. The first may only read, and the second may also write issues.
+
 ## What doesn't come by itself
 
 - **Major versions** of any package but quickdraw's. They need changes, and often

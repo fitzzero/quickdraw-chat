@@ -1,15 +1,13 @@
 #!/usr/bin/env node
 /**
  * The dependency audit (`bun run audit`): `bun audit` over bun.lock, without
- * the advisories ignored below.
+ * the advisories that `auditIgnore` in the root package.json names. CI runs
+ * quickdraw's copy of it, on the same list (.github/workflows/ci.yml).
  *
- *   bun run audit                     fail on every open advisory (a pull
- *                                     request into main, and the daily check)
+ *   bun run audit                     fail on every open advisory
  *   bun run audit --new-since <ref>   fail only on what the checkout adds to
- *                                     <ref> (every other pull request)
- *   bun run audit --markdown          print the report as Markdown, for the
- *                                     issue .github/workflows/advisories.yml
- *                                     keeps
+ *                                     <ref>
+ *   bun run audit --markdown          print the report as Markdown
  *
  * Exit codes: 0 nothing to do, 1 findings, 2 the audit could not run.
  *
@@ -19,7 +17,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,35 +25,19 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
- * An advisory is ignored only while no release inside its parent's range
- * fixes it and its vector does not reach this app. Each entry names the copy
- * it covers, why it does not reach the app and when it comes out. An entry
- * covers every copy of its package, so keep the list short and read it again
- * whenever the lockfile moves. An entry that matches nothing any more fails
- * the audit: take it out. The `overrides` in the root package.json are the
- * other half: they lift a copy that a parent pins narrowly onto a patched
- * release (.claude/rules/security.md lists them).
+ * The advisories to ignore: `auditIgnore` in the root package.json, which CI's
+ * audit (quickdraw's own command) reads too. An advisory is ignored only while
+ * no release inside its parent's range fixes it and its vector does not reach
+ * this app. Each entry names the copy it covers, why it does not reach the app
+ * and when it comes out. An entry covers every copy of its package, so keep the
+ * list short and read it again whenever the lockfile moves. An entry that
+ * matches nothing any more fails the audit: take it out. The `overrides` beside
+ * it are the other half: they lift a copy that a parent pins narrowly onto a
+ * patched release (.claude/rules/security.md lists them).
  */
-const IGNORES = [
-  {
-    id: "GHSA-g7r4-m6w7-qqqr",
-    package: "esbuild",
-    copy: "tsup's own esbuild 0.27 (tsup 8 takes ^0.27), the only affected copy",
-    reason:
-      "low: esbuild's development server reads any file on Windows, and tsup never starts that server",
-    until: "tsup moves to esbuild 0.28.1 or later",
-  },
-  // ── quickdraw-game:start ──
-  {
-    id: "GHSA-mrhx-c7xc-m3w5",
-    package: "zod",
-    copy: "@discord/embedded-app-sdk's zod 3 (the app's own zod is 4.6.7)",
-    reason:
-      "high: validating an oversized constrained collection exhausts memory, fixed in zod 4.6.6 and no 3.x release; this copy only checks the Discord client's messages inside the Activity's page",
-    until: "the SDK moves to zod 4",
-  },
-  // ── quickdraw-game:end ──
-];
+function readIgnores() {
+  return JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).auditIgnore ?? [];
+}
 
 /** The audit itself failed: it says nothing about the dependencies. */
 class AuditError extends Error {}
@@ -130,12 +112,12 @@ export function toMarkdown({ open, stale }) {
           ]),
         ),
       ].join("\n"),
-      "Update the package or lift it with an override. Ignore it in `scripts/audit.mjs` only with a reason and an end (`.claude/rules/security.md`).",
+      "Update the package or lift it with an override. Ignore it under `auditIgnore` in `package.json` only with a reason and an end (`.claude/rules/security.md`).",
     );
   }
   if (stale.length > 0) {
     parts.push(
-      "These entries of the ignore list in `scripts/audit.mjs` match nothing any more. Take them out:",
+      "These entries of `auditIgnore` in `package.json` match nothing any more. Take them out:",
       stale.map((entry) => `- ${code(entry.package)} ${entry.id}`).join("\n"),
     );
   }
@@ -150,11 +132,11 @@ function toText({ open, stale, known }, since) {
       lines.push(`  ${name} (${severity}) ${id}: ${title}`, `    ${url}`);
     }
     lines.push(
-      "Update the package or lift it with an override. Ignore it in scripts/audit.mjs only with a reason and an end.",
+      'Update the package or lift it with an override. Ignore it under "auditIgnore" in package.json only with a reason and an end.',
     );
   }
   if (stale.length > 0) {
-    lines.push("Ignored in scripts/audit.mjs, but nothing matches any more. Take them out:");
+    lines.push('Under "auditIgnore" in package.json, but nothing matches any more. Take them out:');
     for (const entry of stale) lines.push(`  ${keyOf(entry)}`);
   }
   if (lines.length === 0) {
@@ -224,7 +206,7 @@ function main(args) {
     else throw new AuditError("usage: bun run audit [--new-since <ref>] [--markdown]");
   }
   const base = since === undefined ? undefined : auditAt(since);
-  const result = judge({ head: auditIn(ROOT), base, ignores: IGNORES });
+  const result = judge({ head: auditIn(ROOT), base, ignores: readIgnores() });
   const report = markdown ? toMarkdown(result) : toText(result, since);
   if (report !== "") console.log(report);
   return result.open.length + result.stale.length > 0 ? 1 : 0;
