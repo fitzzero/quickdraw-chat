@@ -365,30 +365,85 @@ describe.skipIf(database === "")("a database that goes silent", () => {
       expect(page.ok).toBe(true);
     });
 
-    it("a message whose answer got lost is there once, and everybody hears it", async () => {
+    /** Ben is in the chat, and has its messages open. */
+    async function withBen() {
       const { id: ben } = await direct.client.user.create({
         data: { name: "Ben", email: "ben@test.com" },
       });
       await app.as(user(ada)).chatService.inviteUser({ id: chatId, userId: ben, level: "Read" });
       const socket = await app.connect(user(ben));
-      await subscribeScope(socket, "messageService", "byChat", chatId);
+      expect((await subscribeScope(socket, "messageService", "byChat", chatId)).ok).toBe(true);
+      app.frames.clear();
+      return { ben, socket };
+    }
+
+    it("a message whose answer got lost is there once, and everybody hears it", async () => {
+      const { ben } = await withBen();
       const message = { id: randomUUID(), chatId, text: "Is anybody there?" };
       const send = (): Promise<unknown> => app.as(user(ada)).messageService.postMessage(message);
-      const hears = async (): Promise<string> => {
-        app.frames.clear();
-        const frame = app.frames.waitFor({ event: "qd:c", userId: ben });
-        await timed(send());
-        return JSON.stringify(await frame);
-      };
 
       // It's stored, and Ada hears that nobody knows. Her page looks, and may send it again
       line.loseAnswerTo("COMMIT");
-      expect(await hears()).toContain(message.text);
-      expect(await direct.client.message.count({ where: { chatId } })).toBe(1);
+      const frame = app.frames.waitFor({ event: "qd:c", userId: ben });
+      expect(codeOf((await timed(send())).error)).toBe("TIMEOUT");
+      expect(JSON.stringify(await frame)).toContain(message.text);
       expect(codeOf((await timed(send())).error)).toBe("CONFLICT");
-      // Ben also hears it if the database was still silent the first time
-      expect(await hears()).toContain(message.text);
       expect(await direct.client.message.count({ where: { chatId } })).toBe(1);
+    });
+
+    it("everybody hears it also when the database is still silent at the first look", async () => {
+      const { ben } = await withBen();
+      const message = { id: randomUUID(), chatId, text: "Is anybody there?" };
+      line.loseAnswerTo("COMMIT");
+      const sent = timed(app.as(user(ada)).messageService.postMessage(message));
+      await vi.waitFor(async () => {
+        expect(await direct.client.message.count({ where: { chatId } })).toBe(1);
+      });
+      line.goSilent();
+      expect(codeOf((await sent).error)).toBe("TIMEOUT");
+      // The first look gets no answer either
+      await new Promise((go) => {
+        setTimeout(go, LIMIT + SLACK);
+      });
+      expect(app.frames({ event: "qd:c", userId: ben })).toEqual([]);
+      line.forget();
+      // quickdraw looks again after five seconds
+      const frame = await app.frames.waitFor({ event: "qd:c", userId: ben }, 15_000);
+      expect(JSON.stringify(frame)).toContain(message.text);
+    });
+
+    it("whoever is taken out while the answer gets lost hears nothing more", async () => {
+      const { ben, socket } = await withBen();
+      const ours = await app.connect(user(ada));
+      await subscribeScope(ours, "messageService", "byChat", chatId);
+      const heardBy = (userId: string): string =>
+        JSON.stringify(app.frames({ event: "qd:c", userId }));
+      const post = async (text: string): Promise<void> => {
+        await app.as(user(ada)).messageService.postMessage({ chatId, text });
+        await vi.waitFor(() => {
+          expect(heardBy(ada)).toContain(text);
+        });
+      };
+      await post("Hello, Ben");
+      await vi.waitFor(() => {
+        expect(heardBy(ben)).toContain("Hello, Ben");
+      });
+      app.frames.clear();
+
+      line.loseAnswerTo("COMMIT");
+      const removal = app.as(user(ada)).chatService.removeUser({ id: chatId, userId: ben });
+      expect(codeOf((await timed(removal)).error)).toBe("TIMEOUT");
+      expect(await direct.client.chatMember.count({ where: { chatId, userId: ben } })).toBe(0);
+      // Right away: nobody waits until the server has found out
+      await post("Ben is out");
+      const again = await app.connect(user(ben));
+      const { ok } = await subscribeScope(again, "messageService", "byChat", chatId);
+      expect(ok).toBe(false);
+      await vi.waitFor(() => {
+        expect(socket.socket.connected).toBe(false);
+      });
+      await post("And stays out");
+      expect(heardBy(ben)).not.toContain("out");
     });
 
     it("nobody in another chat loads their messages anew when the database stays away", async () => {
@@ -404,7 +459,7 @@ describe.skipIf(database === "")("a database that goes silent", () => {
       await vi.waitFor(async () => {
         expect(await direct.client.message.count({ where: { chatId } })).toBe(1);
       });
-      // Also the server's own look for the message gets no answer
+      // Also quickdraw's own look for the message gets no answer
       line.goSilent();
       expect(codeOf((await sent).error)).toBe("TIMEOUT");
       await new Promise((go) => {

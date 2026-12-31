@@ -5,8 +5,8 @@
     "": {
       "name": "quickdraw-starter",
       "devDependencies": {
-        "@fitzzero/quickdraw-lint": "^5.5.0",
-        "@fitzzero/quickdraw-skills": "^5.5.0",
+        "@fitzzero/quickdraw-lint": "^5.7.1",
+        "@fitzzero/quickdraw-skills": "^5.7.1",
         "@rallycry/conveyor-skills": "^1.0.33",
         "@types/node": "^24.19.5",
         "@typescript/native-preview": "^7.0.0-dev",
@@ -25,7 +25,7 @@
       "name": "@project/api",
       "version": "0.0.1",
       "dependencies": {
-        "@fitzzero/quickdraw-core": "^5.5.0",
+        "@fitzzero/quickdraw-core": "^5.7.1",
         "@opentelemetry/api": "~1.9.1",
         "@opentelemetry/exporter-trace-otlp-proto": "^0.223.3",
         "@opentelemetry/resources": "^2.12.2",
@@ -92,7 +92,7 @@
         "@emotion/cache": "^11.11.0",
         "@emotion/react": "^11.11.0",
         "@emotion/styled": "^11.11.0",
-        "@fitzzero/quickdraw-core": "^5.5.0",
+        "@fitzzero/quickdraw-core": "^5.7.1",
         "@mui/icons-material": "^7.0.0",
         "@mui/material": "^7.0.0",
         "@project/shared": "workspace:*",
@@ -141,7 +141,7 @@
       "name": "@project/web-experimental",
       "version": "0.0.1",
       "dependencies": {
-        "@fitzzero/quickdraw-core": "^5.5.0",
+        "@fitzzero/quickdraw-core": "^5.7.1",
         "@fitzzero/quickdraw-ui": "^0.5.1",
         "@project/shared": "workspace:*",
         "socket.io-client": "^4.8.0",
@@ -167,7 +167,7 @@
       "name": "@project/db",
       "version": "0.0.1",
       "dependencies": {
-        "@fitzzero/quickdraw-core": "^5.5.0",
+        "@fitzzero/quickdraw-core": "^5.7.1",
         "@prisma/adapter-pg": "^7.0.0",
         "@prisma/client": "^7.0.0",
         "pg": "^8.13.0",
@@ -185,7 +185,7 @@
       "name": "@project/shared",
       "version": "0.0.1",
       "dependencies": {
-        "@fitzzero/quickdraw-core": "^5.5.0",
+        "@fitzzero/quickdraw-core": "^5.7.1",
         "zod": "^4.2.0",
       },
       "devDependencies": {
@@ -499,11 +499,11 @@
 
     "@exodus/bytes": ["@exodus/bytes@1.16.0", "", { "peerDependencies": { "@noble/hashes": "^1.8.0 || ^2.0.0" }, "optionalPeers": ["@noble/hashes"] }, "sha512-IcpW84uEn3N7ETtNZMlxKhfl6Pec8rUNGOTBtWbK1FKhJxIFAptZyVrvVRVBimAJxJCgc3PxepxkdWWG4DVzfA=="],
 
-    "@fitzzero/quickdraw-core": ["@fitzzero/quickdraw-core@5.5.0", "", { "dependencies": { "acorn": "^8.15.0", "jose": "^6.0.0", "socket.io-parser": "^4.2.4" }, "peerDependencies": { "@electric-sql/pglite": "^0.3.16 || ^0.4.0 || ^0.5.0", "@opentelemetry/api": "^1.7.0", "@prisma/client": "^7.0.0", "@socket.io/redis-adapter": "^8.0.0", "@tanstack/react-query": "^5.20.0", "@testing-library/react": "^16.0.0", "express": "^4.18.0 || ^5.0.0", "express-rate-limit": "^8.0.0", "pg": "^8.13.0", "react": "^19.0.0", "redis": "^4.6.0 || ^5.0.0 || ^6.0.0", "socket.io": "^4.8.0", "socket.io-client": "^4.8.0", "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["@electric-sql/pglite", "@opentelemetry/api", "@prisma/client", "@socket.io/redis-adapter", "@tanstack/react-query", "@testing-library/react", "express", "express-rate-limit", "pg", "react", "redis", "socket.io", "socket.io-client", "zod"], "bin": { "quickdraw-docs": "dist/cli/quickdraw-docs.js", "quickdraw-stats": "dist/cli/quickdraw-stats.js" } }, "sha512-ewGCrpKX8cWZmlmz8sAwheeFYOeM9z4Mnq2wAFYCV7her4nLfFPmfT0IcXWTdnWX4LyVjzaald6MsjtIB3w/mw=="],
+    "@fitzzero/quickdraw-core": ["@fitzzero/quickdraw-core@5.7.1", "", { "dependencies": { "acorn": "^8.15.0", "jose": "^6.0.0", "socket.io-parser": "^4.2.4" }, "peerDependencies": { "@electric-sql/pglite": "^0.3.16 || ^0.4.0 || ^0.5.0", "@opentelemetry/api": "^1.7.0", "@opentelemetry/exporter-trace-otlp-proto": ">=0.200.0 <0.300.0", "@opentelemetry/resources": "^2.0.0", "@opentelemetry/sdk-trace-node": "^2.0.0", "@prisma/adapter-pg": "^7.0.0", "@prisma/client": "^7.0.0", "@prisma/instrumentation": "^7.0.0", "@socket.io/redis-adapter": "^8.0.0", "@tanstack/react-query": "^5.20.0", "@testing-library/react": "^16.0.0", "express": "^4.18.0 || ^5.0.0", "express-rate-limit": "^8.0.0", "pg": "^8.13.0", "pglite-prisma-adapter": "^0.7.2", "react": "^19.0.0", "redis": "^4.6.0 || ^5.0.0 || ^6.0.0", "socket.io": "^4.8.0", "socket.io-client": "^4.8.0", "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["@electric-sql/pglite", "@opentelemetry/api", "@opentelemetry/exporter-trace-otlp-proto", "@opentelemetry/resources", "@opentelemetry/sdk-trace-node", "@prisma/adapter-pg", "@prisma/client", "@prisma/instrumentation", "@socket.io/redis-adapter", "@tanstack/react-query", "@testing-library/react", "express", "express-rate-limit", "pg", "pglite-prisma-adapter", "react", "redis", "socket.io", "socket.io-client", "zod"], "bin": { "quickdraw-docs": "dist/cli/quickdraw-docs.js", "quickdraw-stats": "dist/cli/quickdraw-stats.js" } }, "sha512-8xkjWiOp+nY2NDaMTEe+aeZC0sJy+nrg93Oo+yOpgjJRo2QHNdrTcB0qRwJD1GwcCrLgP5hT4K7N2auSyWe0hA=="],
 
-    "@fitzzero/quickdraw-lint": ["@fitzzero/quickdraw-lint@5.5.0", "", { "peerDependencies": { "oxlint": "^1.52.0", "oxlint-tsgolint": ">=0.15.0" }, "optionalPeers": ["oxlint-tsgolint"], "bin": { "quickdraw-lint": "bin/quickdraw-lint.mjs" } }, "sha512-QlCVbhQAd1VtYeRsv2MQhZ7vYcx1wtCnqQEtBDPyMhIRTWk5eZlko+aNueAH6Xq+xGh8eKY8FONH+l+DVuMdPQ=="],
+    "@fitzzero/quickdraw-lint": ["@fitzzero/quickdraw-lint@5.7.1", "", { "peerDependencies": { "oxlint": "^1.52.0", "oxlint-tsgolint": ">=0.15.0" }, "optionalPeers": ["oxlint-tsgolint"], "bin": { "quickdraw-lint": "bin/quickdraw-lint.mjs" } }, "sha512-WRrSU/wc8nQQOjlaGx6N98AQCaQCXt6mXslI2mpx/t6tzoiOdSau1Bv4hkNGeGmJNjqOexU+cLPzWAQnLy++/Q=="],
 
-    "@fitzzero/quickdraw-skills": ["@fitzzero/quickdraw-skills@5.5.0", "", { "bin": { "quickdraw-skills": "bin/cli.mjs" } }, "sha512-z/s/XGbTQ0oGPFvQMF9mRwBOiWcUygxCYNt94zXEWy7r7GuABpuYkfAaawuSf6wgZl8BbEtFC4giG3D9eXjJeg=="],
+    "@fitzzero/quickdraw-skills": ["@fitzzero/quickdraw-skills@5.7.1", "", { "bin": { "quickdraw-skills": "bin/cli.mjs" } }, "sha512-bGtpSJC3pXsZIhkPiQT34cd/zqQrn3KhwiNdJJ/JSR+W8AXVrcJnE1knNdWh2O6kLyJxlcm9cX/Sloat1WuJJQ=="],
 
     "@fitzzero/quickdraw-ui": ["@fitzzero/quickdraw-ui@0.5.1", "", { "peerDependencies": { "esbuild": "*" }, "optionalPeers": ["esbuild"], "bin": { "quickdraw-ui": "bin/quickdraw-ui.js" } }, "sha512-WBe4xxv7eKdEvn1diGWM+t1lElUxVGYp/AUSt+odwfBJkV8JDf39UYFpirD7E5YrZFlkMKjyGWE+Nsn0HF7WOQ=="],
 

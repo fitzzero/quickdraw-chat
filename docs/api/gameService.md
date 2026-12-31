@@ -24,18 +24,18 @@ It also `writes` models no service's rows live in: `gameScore`.
 
 ## Entity
 
-| Field        | Type             | Notes                                                                   |
-| ------------ | ---------------- | ----------------------------------------------------------------------- |
-| `id`         | `string`         |                                                                         |
-| `slug`       | `string`         |                                                                         |
-| `name`       | `string`         |                                                                         |
-| `kind`       | `string`         | "server" (the server runs it) or "party" (a player's browser hosts it). |
-| `code`       | `string \| null` | A party's join code; null for a server world.                           |
-| `hostUserId` | `string \| null` | The user who hosts a party; null for a server world.                    |
-| `closedAt`   | `string \| null` | When a party ended; null while it is open, and for a server world.      |
-| `chatId`     | `string \| null` |                                                                         |
-| `createdAt`  | `string`         | format date-time                                                        |
-| `updatedAt`  | `string`         | format date-time                                                        |
+| Field        | Type             | Notes                                                                                |
+| ------------ | ---------------- | ------------------------------------------------------------------------------------ |
+| `id`         | `string`         |                                                                                      |
+| `slug`       | `string`         |                                                                                      |
+| `name`       | `string`         |                                                                                      |
+| `kind`       | `string`         | "server" (the server runs it) or "party" (a player's browser hosts it).              |
+| `code`       | `string \| null` | A party's join code; null for a server world.                                        |
+| `hostUserId` | `string \| null` | The user who hosts a party; null for a server world.                                 |
+| `closedAt`   | `string \| null` | format date-time; When a party ended; null while it is open, and for a server world. |
+| `chatId`     | `string \| null` |                                                                                      |
+| `createdAt`  | `string`         | format date-time                                                                     |
+| `updatedAt`  | `string`         | format date-time                                                                     |
 
 ## Methods
 
