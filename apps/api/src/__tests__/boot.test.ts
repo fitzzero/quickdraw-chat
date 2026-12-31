@@ -119,9 +119,7 @@ describe("the API's boot checks", { timeout: 60_000 }, () => {
   it("names every wrong setting at once", () => {
     const { status, output } = boot({ ...SETTINGS, API_URL: "", TRUST_PROXY: "true" });
     expect(status).toBe(1);
-    expect(output).toContain(
-      "Missing required environment variables: API_URL — refusing to start",
-    );
+    expect(output).toContain("Missing required environment variables: API_URL — refusing to start");
     expect(output).toContain('not "true" — refusing to start');
   });
 

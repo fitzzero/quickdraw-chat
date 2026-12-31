@@ -18,7 +18,6 @@ import {
   seedDemo,
   setTestPrisma,
   testDatabase,
-  testDb,
   testPrisma,
   type DemoRows,
 } from "@project/db/testing";
@@ -153,7 +152,7 @@ export class BrowserServer {
     // ── quickdraw-game:start ──
     // In the place of the one that the app has started, which has bots
     activeGameRuntime()?.loop.stop();
-    this.game = createGameRuntime(testDb, world);
+    this.game = createGameRuntime(testDatabase.db, world);
     this.game.loop.start();
     // ── quickdraw-game:end ──
     // ── quickdraw-experimental:start ──
@@ -202,7 +201,7 @@ export class BrowserServer {
   /** From now on and until the next test, only so many small boards have room at a time. Nobody is at one yet. */
   public async giveRoomFor(small: number): Promise<void> {
     await this.boards?.close();
-    this.boards = createBoards(testDb, { memory: small * LEAST, comes: 0 });
+    this.boards = createBoards(testDatabase.db, { memory: small * LEAST, comes: 0 });
     this.hasLittle = true;
   }
 

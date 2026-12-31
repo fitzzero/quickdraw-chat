@@ -80,24 +80,24 @@ points at; delete the tag in the Conveyor project too.
 
 ## Context paths
 
-| Tag                    | Context paths                                                                                                                                        |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `service-architecture` | `apps/api/src/services` (folder), `apps/api/src/index.ts` (file), `apps/api/src/quickdraw.ts` (file), `.claude/rules/service-architecture.md` (rule) |
-| `chat`                 | `apps/api/src/services/chat` (folder), `apps/web/src/components/chat` (folder), `docs/api/chatService.md` (doc)                                      |
-| `message`              | `apps/api/src/services/message` (folder), `docs/api/messageService.md` (doc)                                                                         |
-| `document`             | `apps/api/src/services/document` (folder), `docs/api/documentService.md` (doc)                                                                       |
-| `user`                 | `apps/api/src/services/user` (folder), `apps/web/src/components/user` (folder), `docs/api/userService.md` (doc)                                      |
-| `api-conventions`      | `apps/api/src` (folder), `apps/api/src/mcp-server.ts` (file), `.claude/rules/api-conventions.md` (rule)                                              |
-| `client-patterns`      | `apps/web/src` (folder), `apps/web/src/hooks` (folder), `.claude/rules/client-patterns.md` (rule)                                                    |
-| `database`             | `packages/db` (folder), `packages/db/prisma/schema.prisma` (file), `.claude/rules/database-patterns.md` (rule)                                       |
-| `testing`              | `apps/api/src/__tests__` (folder), `apps/api/vitest.int.config.ts` (file), `.claude/rules/testing-patterns.md` (rule)                                |
-| `auth`                 | `apps/api/src/auth` (folder), `.claude/rules/auth.md` (rule)                                                                                         |
-| `dev-auth`             | `apps/api/src/auth/dev-credentials.ts` (file), `scripts/load-env.sh` (file), `.claude/rules/dev-auth.md` (rule)                                      |
-| `security`             | `apps/web/next.config.mjs` (file), `apps/api/src/auth/index.ts` (file), `apps/api/src/auth/config.ts` (file), `.claude/rules/security.md` (rule)     |
-| `linting`              | `.oxlintrc.json` (file), `eslint-plugin-project` (folder), `.claude/rules/linting.md` (rule)                                                         |
-| `pwa-push`             | `apps/web/public/sw.js` (file), `apps/api/src/services/push-subscription` (folder), `docs/pwa.md` (doc)                                              |
-| `deployment`           | `.github/workflows` (folder), `apps/api/Dockerfile` (file), `apps/web-cloudflare` (folder), `DEPLOYMENT.md` (doc)                                    |
-| `conveyor-setup`       | `.devcontainer/conveyor` (folder), `scripts/bake-setup.sh` (file), `scripts/claudespace-start.sh` (file), `docs/conveyor-setup.md` (doc)             |
+| Tag                    | Context paths                                                                                                                                      |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `service-architecture` | `apps/api/src/services` (folder), `apps/api/src/app.ts` (file), `apps/api/src/quickdraw.ts` (file), `.claude/rules/service-architecture.md` (rule) |
+| `chat`                 | `apps/api/src/services/chat` (folder), `apps/web/src/components/chat` (folder), `docs/api/chatService.md` (doc)                                    |
+| `message`              | `apps/api/src/services/message` (folder), `docs/api/messageService.md` (doc)                                                                       |
+| `document`             | `apps/api/src/services/document` (folder), `docs/api/documentService.md` (doc)                                                                     |
+| `user`                 | `apps/api/src/services/user` (folder), `apps/web/src/components/user` (folder), `docs/api/userService.md` (doc)                                    |
+| `api-conventions`      | `apps/api/src` (folder), `apps/api/src/mcp-server.ts` (file), `.claude/rules/api-conventions.md` (rule)                                            |
+| `client-patterns`      | `apps/web/src` (folder), `apps/web/src/hooks` (folder), `.claude/rules/client-patterns.md` (rule)                                                  |
+| `database`             | `packages/db` (folder), `packages/db/prisma/schema.prisma` (file), `.claude/rules/database-patterns.md` (rule)                                     |
+| `testing`              | `apps/api/src/__tests__` (folder), `apps/api/vitest.int.config.ts` (file), `.claude/rules/testing-patterns.md` (rule)                              |
+| `auth`                 | `apps/api/src/app.ts` (file), `.claude/rules/auth.md` (rule)                                                                                       |
+| `dev-auth`             | `scripts/load-env.sh` (file), `.claude/rules/dev-auth.md` (rule)                                                                                   |
+| `security`             | `apps/web/next.config.mjs` (file), `apps/api/src/app.ts` (file), `.claude/rules/security.md` (rule)                                                |
+| `linting`              | `.oxlintrc.json` (file), `eslint-plugin-project` (folder), `.claude/rules/linting.md` (rule)                                                       |
+| `pwa-push`             | `apps/web/public/sw.js` (file), `apps/api/src/services/push-subscription` (folder), `docs/pwa.md` (doc)                                            |
+| `deployment`           | `.github/workflows` (folder), `apps/api/Dockerfile` (file), `apps/web-cloudflare` (folder), `DEPLOYMENT.md` (doc)                                  |
+| `conveyor-setup`       | `.devcontainer/conveyor` (folder), `scripts/bake-setup.sh` (file), `scripts/claudespace-start.sh` (file), `docs/conveyor-setup.md` (doc)           |
 
 ## Rules for maintaining it
 

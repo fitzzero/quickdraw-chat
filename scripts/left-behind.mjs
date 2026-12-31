@@ -40,6 +40,8 @@ const ON_PURPOSE = [
   // each takes one part out, and names what it takes and who calls it
   /^scripts\/strip-\w+\.mjs$/,
   /^bun\.lock$/,
+  // nobody may change a migration that a database has, so it says what was there on its day
+  /^packages\/db\/prisma\/migrations\//,
 ];
 const texts = now
   .filter((file) => !ON_PURPOSE.some((pattern) => pattern.test(file)))

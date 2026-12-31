@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- all of the server is put together here
 /**
  * What this server is. `index.ts` starts it, `mcp-server.ts` serves it to an
  * agent, and the tests build it over their own database. quickdraw brings the
@@ -6,7 +7,12 @@
  * for calls, traces, and the end when the process is told to stop.
  */
 
-import { defineApp } from "@fitzzero/quickdraw-core/server/app";
+import {
+  // ── quickdraw-experimental:start ──
+  apiUrl,
+  // ── quickdraw-experimental:end ──
+  defineApp,
+} from "@fitzzero/quickdraw-core/server/app";
 import { createAuthLimiter } from "@fitzzero/quickdraw-core/server/express";
 import * as database from "@project/db";
 import { agentPrincipal, qd, userPrincipal } from "./quickdraw.js";
@@ -22,7 +28,6 @@ import { guestProvider } from "./auth/guest.js";
 import { startGame } from "./services/game/start.js";
 // ── quickdraw-game:end ──
 // ── quickdraw-experimental:start ──
-import { apiUrl } from "@fitzzero/quickdraw-core/server/app";
 import { boardAccessFrom, boardTools } from "./board-tools.js";
 import {
   boardKeyFor,
@@ -50,7 +55,11 @@ export const app = defineApp(qd, {
   problems: [boardKeysProblem],
   // ── quickdraw-experimental:end ──
 
-  signIn: ({ prisma }: typeof database) => ({
+  signIn: (
+    // ── quickdraw-game:start ──
+    { prisma }: typeof database,
+    // ── quickdraw-game:end ──
+  ) => ({
     // In the order in which the login page lists them. One without its keys isn't there
     with: [
       "google",
@@ -73,7 +82,8 @@ export const app = defineApp(qd, {
   server: { peers: true },
   // ── quickdraw-game:end ──
 
-  routes: async (express, { server, keys, database: { db, prisma } }) => {
+  routes: (express, running) => {
+    const { server, keys } = running;
     // Push sends: web-push from the VAPID keys (none without them); chat pushes
     // skip members with a live socket (quickdraw's presence)
     configurePush();
@@ -85,24 +95,28 @@ export const app = defineApp(qd, {
     // A user the admin screens delete loses their open sockets: their sessions
     // went with them
     configureUsers({
-      disconnectUser: (userId) =>
-        server.access.disconnectUser(userId, { reason: "user deleted" }),
+      disconnectUser: (userId) => server.access.disconnectUser(userId, { reason: "user deleted" }),
     });
 
     // ── quickdraw-game:start ──
     // Discord Activity (Embedded App SDK) code exchange, on the sign-in's sessions
     express.use("/auth/discord/activity", createAuthLimiter());
-    registerDiscordActivityRoutes(express, { keys, db });
-    await startGame(server.httpServer, { db, prisma });
+    registerDiscordActivityRoutes(express, { keys, db: running.database.db });
     // ── quickdraw-game:end ──
 
     // ── quickdraw-experimental:start ──
     // Agents draw on boards by an entrance of their own, with a key
     if (takesBoardKeys()) {
       const { dispatcher } = server;
+      const { prisma } = running.database;
       express.use(createAgentsRouter({ dispatcher, prisma, jwtSecret: keys.jwtSecret }));
     }
     // ── quickdraw-experimental:end ──
+
+    // ── quickdraw-game:start ──
+    // The server listens once the world is there
+    return startGame(server.httpServer, running.database);
+    // ── quickdraw-game:end ──
   },
 
   mcp: {

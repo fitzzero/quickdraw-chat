@@ -1,7 +1,7 @@
 ---
 paths:
   - "apps/api/src/services/**/*"
-  - "apps/api/src/index.ts"
+  - "apps/api/src/app.ts"
   - "apps/api/src/quickdraw.ts"
   - "apps/api/src/mcp-server.ts"
   - "packages/shared/src/index.ts"

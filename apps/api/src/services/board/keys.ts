@@ -112,6 +112,7 @@ function newNotes(prisma: Pick<Store, "boardKey">): (key: string) => void {
     noted.add(id);
     setTimeout(() => noted.delete(id), MINUTE).unref();
     // Many, because one that an agent made by itself has no row there
+    // oxlint-disable-next-line quickdraw/no-untracked-write -- no page watches when a key was used last
     prisma.boardKey
       .updateMany({ where: { id }, data: { lastUsedAt: new Date() } })
       .catch((error: unknown) => {

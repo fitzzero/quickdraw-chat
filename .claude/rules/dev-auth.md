@@ -1,12 +1,11 @@
 ---
 paths:
-  - "apps/api/src/auth/**/*"
   - "scripts/load-env.sh"
   - ".env.infra"
   - ".env.infra.codespaces"
   - "env.example"
   - "pm2.config.cjs"
-  - "apps/api/src/index.ts"
+  - "apps/api/src/app.ts"
 ---
 
 # Dev Auth & Environment
@@ -27,26 +26,23 @@ scripts already run through the loader.
 
 - **Mock OAuth** (`ENABLE_MOCK_OAUTH=true`, on in `.env.infra`): "Continue
   as demo user" on the login page runs a real OAuth code flow against
-  `/auth/mock/provider/*`, served by the API itself (the auth routes kit's
-  `mock({ listUsers })` provider). The page shows it when the API lists it
+  `/auth/mock/provider/*`, served by the API itself (`"demo"` in `signIn.with`). The page shows it when the API lists it
   in `GET /auth/providers` (no web-side flag). The picker lists users from
   the database: run `bun run db:seed` first (admin@demo.local,
   moderator@demo.local, user@demo.local).
 - **Development credentials** (`ENABLE_DEV_CREDENTIALS=true`): a socket may
   sign in by naming a user in its handshake (`auth: { userId }`, no token),
-  through `socketAuth({ devCredentials })` and `auth/dev-credentials.ts`;
-  an unknown user id is refused. The integration tests use it.
+  as somebody in the table `User`; an unknown user id is refused. The integration tests use it.
   <!-- ── quickdraw-game:start ── -->
   So do the netcode bench's bots.
   <!-- ── quickdraw-game:end ── -->
 
 Both run **only under `NODE_ENV` `development` or `test`** (`.env.infra`
 sets `NODE_ENV=development`; vitest sets `test`): the API refuses to boot
-with either flag set under any other `NODE_ENV`, unset included
-(`index.ts`), `devCredentials` answers nothing there, quickdraw's
-`socketAuth` throws at startup when given development credentials there and
-refuses such a handshake, and the kit serves none of the mock provider's
-routes there. Keep every layer when touching auth.
+with either flag set under any other `NODE_ENV`, unset included, and there
+quickdraw's `socketAuth` refuses such a handshake and the kit serves none of
+the mock provider's routes. An app that signs people in some other way than
+by `defineApp` keeps every layer.
 
 ## A hosted development instance
 
@@ -57,10 +53,9 @@ dev instance") keeps the mock on and needs, besides `CLIENT_URL`:
   under any other `NODE_ENV` the API refuses to boot with the mock's flag.
 - `API_URL`, its public URL. With `CLIENT_URL` or an `EXTRA_ALLOWED_ORIGINS`
   entry off localhost and no `API_URL`, the API refuses to boot in every
-  `NODE_ENV` (`apiUrlProblem` in `config.ts`; `apiUrl()` throws the same)
-  rather than send sign-ins to `http://localhost:<port>`. Local development
+  `NODE_ENV` (`apiUrl()` throws the same) rather than send sign-ins to `http://localhost:<port>`. Local development
   keeps that fallback.
-- `TRUST_PROXY` (`trustProxyFromEnv`), the proxies in front, as a hop
+- `TRUST_PROXY`, the proxies in front, as a hop
   count (the linked `quickdraw-services.md`); unset, 1 in production and
   for an `https:` `API_URL` (logged as inferred), else off.
 
@@ -70,10 +65,10 @@ picker, plus Google, Discord or GitHub only where their credentials are set.
 ## Bootstrap access
 
 - `ADMIN_EMAILS`: comma-separated emails that get Admin on every service at
-  their next sign-in or handshake (`grants.ts`), once a sign-in provider
+  their next sign-in or handshake once a sign-in provider
   verified the address for that user (`User.emailVerified`; the mock
   provider verifies every address it signs in).
 - `SERVICE_DEFAULT_ACCESS`: grants every signed-in user starts with, under
   their own (format `serviceName:Level,...`; `.env.infra` gives
   `userService:Read`). Under any `NODE_ENV` but development and test, a level
-  above `Read` refuses to boot (`defaultAccessProblem` in `config.ts`).
+  above `Read` refuses to boot.

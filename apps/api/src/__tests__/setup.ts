@@ -22,7 +22,7 @@ process.env.ENABLE_DEV_CREDENTIALS = "true";
 // The sign-in's settings, whatever this machine has (utils/auth.ts)
 process.env.JWT_SECRET = "test-jwt-secret-of-at-least-32-characters";
 process.env.CLIENT_URL = "http://localhost:3000";
-delete process.env.API_URL;
+process.env.API_URL = "http://localhost:4000";
 
 // Set default service access for tests (matches production behavior)
 // userService:Read allows any authenticated user to view profiles

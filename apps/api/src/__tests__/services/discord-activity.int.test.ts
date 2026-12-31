@@ -2,10 +2,15 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } 
 import express from "express";
 import { createServer, type Server } from "http";
 import { z } from "zod";
-import { liveSession } from "@fitzzero/quickdraw-core/server/auth";
+import { liveSession, prismaSessions } from "@fitzzero/quickdraw-core/server/auth";
 import { testDb, testPrisma, resetDatabase } from "@project/db/testing";
 import { registerDiscordActivityRoutes } from "../../auth/discord-activity.js";
-import { TEST_KEYS } from "../utils/auth.js";
+
+/** Where the sessions are, and what signs them. */
+const KEYS = {
+  sessions: prismaSessions(testPrisma),
+  jwtSecret: "discord-test-secret-of-at-least-32-characters",
+};
 
 /** The route's answer: the session's token, which the Activity signs in with. */
 const answerSchema = z.object({ token: z.string() });
@@ -26,7 +31,7 @@ describe("Discord Activity auth", () => {
     const app = express();
     app.use(express.json());
     registerDiscordActivityRoutes(app, {
-      keys: TEST_KEYS,
+      keys: KEYS,
       db: testDb,
       exchangeCode: (code) => {
         if (code !== "good-code") return Promise.reject(new Error("bad code"));
@@ -94,7 +99,7 @@ describe("Discord Activity auth", () => {
     expect(user?.emailVerified).toBe(false);
 
     // The token names a live session of that user, stored as an Activity sign-in
-    const session = await liveSession(TEST_KEYS, token);
+    const session = await liveSession(KEYS, token);
     expect(session?.userId).toBe(user?.id);
     const stored = await testPrisma.session.findUniqueOrThrow({ where: { id: session?.id ?? "" } });
     expect(stored.provider).toBe("discord-activity");
@@ -146,7 +151,7 @@ describe("Discord Activity auth", () => {
 
     const response = await exchange("good-code");
     const { token } = answerSchema.parse(await response.json());
-    const session = await liveSession(TEST_KEYS, token);
+    const session = await liveSession(KEYS, token);
     expect(session?.userId).toBe(existing.id);
   });
 
@@ -156,7 +161,7 @@ describe("Discord Activity auth", () => {
     const response = await exchange("good-code");
     expect(response.status).toBe(200);
     const { token } = answerSchema.parse(await response.json());
-    const session = await liveSession(TEST_KEYS, token);
+    const session = await liveSession(KEYS, token);
     const user = await testPrisma.user.findUniqueOrThrow({ where: { id: session?.userId ?? "" } });
     expect(user.name).toMatch(/^Snake Fan#\d{4}$/u);
   });
@@ -190,7 +195,7 @@ describe("Discord Activity auth when Discord does not answer", () => {
     process.env.DISCORD_CLIENT_SECRET = "test-secret";
     const app = express();
     app.use(express.json());
-    registerDiscordActivityRoutes(app, { keys: TEST_KEYS, db: testDb });
+    registerDiscordActivityRoutes(app, { keys: KEYS, db: testDb });
     server = createServer(app);
     await new Promise<void>((resolve) => {
       server.listen(0, () => {

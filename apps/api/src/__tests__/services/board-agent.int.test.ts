@@ -15,7 +15,7 @@ import { boardKeyFor, boardKeysProblem, takesBoardKeys } from "../../services/bo
 import { createBoards } from "../../services/board/rooms.js";
 import { ABOUT_BOARDS, WHOM_TO_DRAW_FOR } from "../../services/board/whose.js";
 import { createTestUser } from "../factories/user-factory.js";
-import { serveApp, TEST_JWT_SECRET, TEST_WEB_ORIGIN, type ServedApp } from "../utils/auth.js";
+import { serveApp, TEST_WEB_ORIGIN, type ServedApp } from "../utils/auth.js";
 import { user } from "../utils/app.js";
 import { agentWith } from "../utils/board-agent.js";
 import { BoardPage } from "../utils/board-page.js";
@@ -28,8 +28,6 @@ const pages: BoardPage[] = [];
 
 beforeEach(async () => {
   await resetDatabase();
-  // One secret signs a key and checks it, as on a server. CI sets another one
-  vi.stubEnv("JWT_SECRET", TEST_JWT_SECRET);
   app = await serveApp();
   boards = createBoards(testDb);
 });
@@ -41,7 +39,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-const keyOf = (userId: string): Promise<string> => boardKeyFor(userId, testPrisma, TEST_JWT_SECRET);
+const keyOf = (userId: string): Promise<string> =>
+  boardKeyFor(userId, testPrisma, app.keys.jwtSecret);
 
 /** One call over HTTP, at any path. */
 async function post(path: string, token: string | undefined, input: object = {}) {
@@ -472,6 +471,10 @@ describe("an agent that waits for its turn", () => {
     const { id, ada, ben } = await shop();
     const [page, tool] = [await pageAt(id, ben, "ben's"), agentOf(ada)];
     page.draw([{ do: "add", box: { name: "Home", kind: "screen" } }]);
+    // or the word can be there before its box
+    await vi.waitFor(() => {
+      expect(page.isDone).toBe(true);
+    });
     await page.wire.talk.say({ id: "w", thread: "t", says: "make this blue", on: ["Home"] });
     const told = '@"Ben" tells you in "make this blue", 1 = Home: "make this blue"';
     // the first answer brings the pages about the language, and what somebody says stands below

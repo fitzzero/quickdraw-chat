@@ -29,7 +29,8 @@ const database = openDatabase((options) => new PrismaClient(options));
  * No query waits for ever: .claude/rules/database-patterns.md, "When the
  * database goes silent".
  */
+// oxlint-disable-next-line typescript/unbound-method -- quickdraw says to take them out like this, and neither uses `this`
 export const { prisma, close, problem } = database;
-// Beside the others with its type written out: found by itself, it is written into
-// the built types as a copy of quickdraw's own, and the API's `qd` takes no copy
+// quickdraw-5.0 finding: `db` has its type written out. The one that TypeScript finds by
+// itself goes into the built types as a copy of quickdraw's mark, and `qd` takes no copy
 export const db: Tracked<PrismaClient> = database.db;

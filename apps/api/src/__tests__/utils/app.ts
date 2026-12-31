@@ -77,10 +77,10 @@ export async function startTestApp(options: StartOptions = {}): Promise<ApiTestA
   // In the place of the boards that the service has opened
   if (options.boards !== undefined) {
     const boards = createBoards(testDatabase.db, options.boards);
-    const { close } = app;
+    const server = { ...app };
     app.close = async () => {
       await boards.close();
-      await close();
+      await server.close();
     };
   }
   // ── quickdraw-experimental:end ──

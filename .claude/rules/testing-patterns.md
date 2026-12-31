@@ -69,10 +69,10 @@ through the untracked `testPrisma`.
 ## The test app
 
 `startTestApp()` (`apps/api/src/__tests__/utils/app.ts`) is quickdraw's
-`createTestApp` with:
+`testServer` over `app.ts`, with:
 
-- every service, over the tracked `testDb`;
-- the production grants loader (`User.serviceAccess` over
+- every service, over the test database;
+- the production grants (`User.serviceAccess` over
   `SERVICE_DEFAULT_ACCESS`);
 - `strictWarnings: true`, so an N+1 read, an unbounded read or a nested
   write in a call fails the test that made it.
@@ -94,10 +94,10 @@ Close it in `afterAll`. Then:
 - `subscribeEntity` and `subscribeScope` in `utils/app.ts` open a row or a
   collection scope over a socket and return the server's answer; assert on
   `app.frames` (`waitFor({ event: "qd:c", userId })`), not internals.
-- REST routes under test go on an Express app passed to `startTestApp({ app })`;
-  sign in there with `issueSession(keys, userId, { provider: "test" })`.
-- The auth routes' own tests build the app's sign-in over the test database
-  with `createTestAuth()` (`utils/auth.ts`, a fixed 32-character secret).
+- A test of the sign-in or of a REST route asks the whole app, as `index.ts` starts it:
+  `serveApp()` (`utils/auth.ts`), with its limits. Sign in there with
+  `issueSession(app.keys, userId, { provider: "test" })`. Only one app at a time can be a
+  test file's, since `qd` speaks to the one that was made last.
 
 ## What this app's suites pin
 

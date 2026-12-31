@@ -21,7 +21,7 @@ model User {
   // Whether a sign-in provider verified `email` for this user. Only a
   // verified address links a second provider or matches ADMIN_EMAILS; a
   // provider that did not verify its address gets a placeholder
-  // (`<id>@<provider>.local`) instead (apps/api/src/auth/users.ts)
+  // (`<id>@<provider>.local`) instead
   emailVerified Boolean   @default(false) @map("email_verified")
   name          String?   @unique
   image         String?
@@ -78,8 +78,7 @@ model Account {
   @@map("accounts")
 }
 
-// A signed-in session, stored by the auth routes' SessionStore
-// (apps/api/src/auth/sessions.ts). The session cookie carries a JWT naming the
+// A signed-in session, stored by quickdraw's sign-in. The session cookie carries a JWT naming the
 // user and this row's id (`sid`); revoking the row signs the session out at
 // once, whatever the JWT's own expiry.
 model Session {
@@ -347,7 +346,7 @@ model BoardPin {
 
 // What somebody calls a key for their agents, and when one used it last. The key
 // itself is a row in `sessions` with the provider "board-key", and this goes with it
-// (apps/api/src/auth/board-keys.ts). It has a table of its own, because `sessions`
+// (apps/api/src/services/board/keys.ts). It has a table of its own, because `sessions`
 // belongs to the sign-in, and nobody could sign in while a database lacks a column.
 
 model BoardKey {

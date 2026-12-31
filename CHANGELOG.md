@@ -1,5 +1,55 @@
 # Changelog
 
+## The server, its sign-in and its database come from quickdraw (2026-12-31)
+
+One migration adds an index on the users' addresses in small letters (`users_lower_email_idx`), and no table or column.
+People stay signed in.
+
+`apps/api/src/app.ts` says now what the server is, with quickdraw's `defineApp`. Some 1,600 lines that every app had a
+copy of are gone, and a fix to them comes with the next version of quickdraw.
+
+**If you have changed one of the files that are gone,** look where that belongs now:
+
+| It was in                                                         | Now                                                                             |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `apps/api/src/index.ts`: a route of your own                      | `routes` in `app.ts`                                                            |
+| `index.ts`: something that starts with the server and has to end  | `onStart` of its service, which gives back what ends it                         |
+| `index.ts`: a refusal to start                                    | a function in `problems`                                                        |
+| `auth/index.ts`: a provider                                       | `signIn.with`                                                                   |
+| `auth/users.ts`: what somebody new begins with                    | `signIn.onNewUser`, in the same transaction                                     |
+| `auth/config.ts`: more origins                                    | `allowedOrigins`                                                                |
+| `mcp-server.ts`: what an agent doesn't get, and tools of your own | `mcp`                                                                           |
+| `packages/db/src/client.ts`                                       | `openDatabase` in `packages/db/src/index.ts`. `disconnectPrisma()` is `close()` |
+
+**If you have an MCP client that isn't set up by `.mcp.json`,** let it start `apps/api/dist/mcp-server.js`.
+`mcp-bootstrap.js` is gone.
+
+**If your API has another port than 4000 and starts without `BACKEND_PORT` and `PORT`,** set one of them. `.env.infra`
+does, and the image of the API has it as `PORT` now. Take over `apps/api/Dockerfile` with this.
+
+### Changed
+
+- **A server that can't start names everything that is wrong,** and not only the first thing. It also refuses a `JWT_SECRET`
+  that is too short, an address or a port that is none, wrong numbers for the pool (`DB_POOL_MAX`, `DB_POOL_MIN`), and, outside
+  development and tests, one on which nobody could sign in.
+- **An address counts however it's written.** Whoever signs in as `Ada@example.com` is the user with `ada@example.com`, and
+  new addresses are stored in small letters.
+- **No provider's token is ever stored as it is outside development and tests.** Without `ENCRYPTION_KEY`, such a sign-in fails.
+- **A server that stops stores its boards first,** as before, and now `boardService` does that itself (`onStart`). It also
+  takes the keys of somebody's agents out of the open boards when that person signs out everywhere or is deleted
+  (`onDisconnectUser`).
+- **In the log, an error is a field of its own** (`error.message`), also where its text stood at the end of the line. Prisma's
+  errors no longer show the values of a row.
+- **Traces and the MCP server have the name `quickdraw-starter`,** without `-api` and `-mcp`. `OTEL_SERVICE_NAME` gives the
+  traces another one.
+
+### Removed
+
+- From `apps/api/src`: `telemetry.ts`, `mcp-bootstrap.ts`, `auth/{index,config,users,sessions,grants,dev-credentials,free-name}.ts`
+  and `utils/{error-handler,safe-image-url,validate-request}.ts`. `auth/board-keys.ts` is `services/board/keys.ts`.
+- From `packages/db/src`: `client.ts` and `answers.ts`.
+- `cookie-parser`, `cors`, `dotenv`, `helmet` and `winston` from the API's dependencies.
+
 ## A sign-in leads straight back, on quickdraw 5.10.0 (2026-12-31)
 
 No migration. An app takes the version with `bunx @fitzzero/quickdraw-codemod@latest upgrade .`.

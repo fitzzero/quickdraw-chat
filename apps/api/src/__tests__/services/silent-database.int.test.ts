@@ -75,11 +75,11 @@ it.each(away)(
     const port = typeof address === "object" && address !== null ? address.port : 0;
     const tls = _ === "fails at TLS" ? "?sslmode=require" : "";
     const url = `postgresql://nobody:nothing@127.0.0.1:${String(port)}/none${tls}`;
-    const { prisma, close } = openTestDatabase({ url, limitMs: LIMIT });
+    const opened = openTestDatabase({ url, limitMs: LIMIT });
     const { error } = await timed(
-      prisma.user.create({ data: { name: "Ada", email: "ada@test.com" } }),
+      opened.prisma.user.create({ data: { name: "Ada", email: "ada@test.com" } }),
     );
-    await close();
+    await opened.close();
     proxy.close();
     expect(error).toBeInstanceOf(Error);
     expect(codeOf(error)).not.toBe("TIMEOUT");
@@ -284,9 +284,9 @@ describe.skipIf(database === "")("a database that goes silent", () => {
   });
 
   it("the database works on no more queries than the pool may have connections", async () => {
-    const { prisma, close } = openTestDatabase({ url: database, limitMs: LIMIT, max: 2, min: 0 });
+    const small = openTestDatabase({ url: database, limitMs: LIMIT, max: 2, min: 0 });
     const slow = async (): Promise<unknown> =>
-      codeOf((await timed(prisma.$queryRaw`SELECT pg_sleep(8)::text AS given_up`)).error);
+      codeOf((await timed(small.prisma.$queryRaw`SELECT pg_sleep(8)::text AS given_up`)).error);
     for (let round = 0; round < 3; round += 1) {
       // And we come first with the word for that, or a page would ask the same once more
       expect(await Promise.all([slow(), slow()])).toEqual(["TIMEOUT", "TIMEOUT"]);
@@ -294,7 +294,7 @@ describe.skipIf(database === "")("a database that goes silent", () => {
     const rows = await direct.prisma.$queryRaw<{ working: number }[]>`
       SELECT count(*)::int AS working FROM pg_stat_activity
       WHERE state = 'active' AND query LIKE '%given_up%' AND pid <> pg_backend_pid()`;
-    await close();
+    await small.close();
     expect(rows[0]?.working).toBeLessThanOrEqual(2);
   });
 

@@ -30,14 +30,14 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   `db.$transaction` (both from `@fitzzero/quickdraw-core/prisma`), so the
   untracked client handed to one is a type error. `prisma` is untracked:
   seeds, the auth routes' `Session` rows and the bootstrap admin's grants
-  (`grants.ts`: every load answers a bootstrap admin those grants, so a
-  reload of their sockets would change nothing).
+  (every load answers a bootstrap admin those grants, so a reload of their
+  sockets would change nothing).
   <!-- ── quickdraw-game:start ── -->
   The guest sign-in creates its users through it too: no subscriber can
   hold a user made that moment.
   <!-- ── quickdraw-game:end ── -->
   Both are created on first use, so importing the package needs no
-  `DATABASE_URL`. One-shot scripts end with `disconnectPrisma()`.
+  `DATABASE_URL`. One-shot scripts end with `close()`.
 - Access lives in the data three ways, each read by a row policy:
   `User.serviceAccess` (service-wide grants, JSON), `Document.acl` (a
   `[{ userId, level }]` JSON list) and the `ChatMember` membership table.
@@ -78,8 +78,8 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   `migrate-check` CI job (`prisma migrate diff --exit-code`) fails a schema
   without its migration.
   Commit `packages/db/prisma/migrations/` with the schema.
-- Every pool comes from `openDatabase` (`packages/db/src/client.ts`), never from
-  `new Pool(...)`: see "When the database goes silent" below.
+- Every pool comes from quickdraw's `openDatabase` (`packages/db/src/index.ts`; a
+  test's own from `openTestDatabase`), never from `new Pool(...)`: see "When the database goes silent" below.
 - Migrations also feed the test databases: the PGlite template is cached by
   a fingerprint of the migrations and rebuilds when they change.
 - Seeding: `packages/db/src/seed.ts` (`bun run db:seed`) creates the demo
@@ -87,8 +87,8 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   it idempotent. The rows are `seedDemo` in `demo.ts`, which every browser test
   starts from too.
 - Test helpers: `packages/db/src/testing.ts` (`@project/db/testing`):
-  `testPrisma` (untracked, for seeding), `testDb` (tracked, for
-  `createTestApp`), `resetDatabase()` and `seedTestUsers()`.
+  `testPrisma` (untracked, for seeding), `testDb` (tracked), `testDatabase` (both,
+  as `app.build` and `testServer` take them), `resetDatabase()` and `seedTestUsers()`.
 - Models: `User`, `Account`, `Session`, `Chat`, `ChatMember`, `Message`,
   `Document`, `PushSubscription`.
   <!-- ── quickdraw-game:start ── -->
@@ -101,7 +101,7 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
 
 ## When the database goes silent
 
-A line can go dead without anybody saying so. `openDatabase` ends a query after
+A line can go dead without anybody saying so. quickdraw's `openDatabase` ends a query after
 `DB_QUERY_TIMEOUT_MS` (20 s: a delete with `timeout: 20_000` can need all of it for one
 query). `silent-database.int.test.ts` has each case, and most of them need
 `TEST_DATABASE_URL`.
@@ -109,7 +109,7 @@ query). `silent-database.int.test.ts` has each case, and most of them need
 **`query_timeout` in the pool alone loses data without a word.** When the query and the
 ROLLBACK after it both get no answer, Prisma's adapter gives the connection back without an
 error, and its transaction is still open. The next write lands in there, its caller hears
-that it's stored, and nobody ever commits it. So these belong together:
+that it's stored, and nobody ever commits it. So quickdraw does these together:
 
 - **`release`:** a connection that comes back with something open
   (`getTransactionStatus()` isn't `"I"`) is ended.
@@ -125,7 +125,7 @@ that it's stored, and nobody ever commits it. So these belong together:
   alone, since in a silence its word doesn't arrive.
 - **The other connections that have rested since then go too.** Each would cost another
   request its time. Their sockets are destroyed, since a goodbye never gets an answer.
-- **The error is `TIMEOUT`** (`answers.ts`), also when the line of a write breaks before the
+- **The error is `TIMEOUT`**, also when the line of a write breaks before the
   limit: nobody knows. A page then looks, and doesn't say "failed". Two keep their errors: a
   query that was never sent, since a page would wait for it in vain, and a read whose line
   breaks, since a page asks that once more.
