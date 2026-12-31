@@ -48,9 +48,6 @@ The other services its declarations name: its row policy, `writes`, `affects`, `
 | `role`      | `string`                                                      |                                                           |
 | `createdAt` | `string`                                                      | format date-time                                          |
 | `author`    | `{ id: string; name: string \| null; image: string \| null }` |                                                           |
-| `userId?`   | `string`                                                      | The old name of authorId                                  |
-| `user?`     | `{ id: string; name: string \| null; image: string \| null }` | The old name of author                                    |
-| `content?`  | `string`                                                      | The old name of text                                      |
 
 ## Methods
 

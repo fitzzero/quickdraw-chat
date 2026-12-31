@@ -68,22 +68,6 @@ export const pushSubscriptionSchema = z.object({
   }),
 });
 
-/**
- * old names: goes with the release after this one. A page or an agent from before the deploy still says
- * `content`, and zod drops a key that it doesn't know. A document would be stored without its words, and
- * nobody would hear of it.
- */
-export const takesContent = <Schema extends z.ZodType>(
-  schema: Schema,
-): z.ZodPreprocess<Schema, z.input<Schema>> =>
-  z.preprocess<unknown, Schema, z.input<Schema>>(
-    (input: unknown) =>
-      typeof input === "object" && input !== null && "content" in input
-        ? { text: input.content, ...input }
-        : input,
-    schema,
-  );
-
 // ============================================================================
 // Wire shapes the contracts share
 // ============================================================================

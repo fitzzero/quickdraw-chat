@@ -48,10 +48,6 @@ export const messageService = qd.defineService(messageContract, {
         role: row.role,
         createdAt: row.createdAt.toISOString(),
         author: row.author,
-        // old names: a page from before the deploy reads these. They go with the release after this one
-        userId: row.authorId,
-        user: row.author,
-        content: row.text,
       }),
     },
   },

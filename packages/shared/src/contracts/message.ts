@@ -10,7 +10,6 @@ import {
   idResultSchema,
   isoDateSchema,
   publicProfileSchema,
-  takesContent,
 } from "./helpers.js";
 
 /**
@@ -63,10 +62,6 @@ const messageSchema = z.object({
 /** A message with its author's public profile: what a chat's history shows. */
 const messageWithAuthorSchema = messageSchema.extend({
   author: publicProfileSchema,
-  // old names: a page from before the deploy reads these. They go with the release after this one
-  userId: z.string().optional().describe("The old name of authorId"),
-  user: publicProfileSchema.optional().describe("The old name of author"),
-  content: z.string().optional().describe("The old name of text"),
 });
 
 export const messageContract = defineContract("messageService", {
@@ -76,8 +71,7 @@ export const messageContract = defineContract("messageService", {
   projections: { withAuthor: messageWithAuthorSchema },
   methods: {
     postMessage: mutation({
-      // old names: only the schema stays with the release after this one
-      input: takesContent(postMessageSchema),
+      input: postMessageSchema,
       output: idResultSchema,
       describe:
         "Posts a message to a chat the caller is a member of, under the id the caller made for it (a UUID) if it gave one: an id that exists answers CONFLICT and writes nothing.",
