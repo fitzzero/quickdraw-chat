@@ -24,6 +24,7 @@ import { gameService } from "./game/index.js";
 // ── quickdraw-game:end ──
 // ── quickdraw-experimental:start ──
 import { boardService } from "./board/index.js";
+import { inputsService } from "./inputs/index.js";
 // ── quickdraw-experimental:end ──
 
 export const services = [
@@ -38,6 +39,7 @@ export const services = [
   // ── quickdraw-game:end ──
   // ── quickdraw-experimental:start ──
   boardService,
+  inputsService,
   // ── quickdraw-experimental:end ──
 ] as const;
 

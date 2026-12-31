@@ -54,6 +54,7 @@ const PAGES = {
   "/account": () => import("./account-screen"),
   "/profile": () => import("./profile-screen"),
   "/admin": () => import("./admin-screen"),
+  "/inputs": () => import("./inputs-screen"),
   // ── quickdraw-game:start ──
   "/scores": () => import("./scores-screen"),
   // ── quickdraw-game:end ──

@@ -73,6 +73,10 @@ the running sim (`onChanged`).
 
 `boardService` has the rights of a document, and a drawing that lives in the
 server's memory while somebody is at the board: `web-experimental.md`, "Boards".
+`inputsService` is the smallest one: a row for each person with their own id
+(`owner("id")`), a method that makes it the first time, and the read/write kit's
+`update`. The sentences that its page shows stand in its schema:
+`web-experimental.md`, "What somebody changes".
 
 <!-- ── quickdraw-experimental:end ── -->
 

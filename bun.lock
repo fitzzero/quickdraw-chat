@@ -46,7 +46,7 @@
       },
       "devDependencies": {
         "@electric-sql/pglite": "^0.5.17",
-        "@fitzzero/quickdraw-ui": "^0.5.1",
+        "@fitzzero/quickdraw-ui": "^0.6.0",
         "@types/cookie-parser": "^1.4.10",
         "@types/cors": "^2.8.17",
         "@types/express": "^4.17.21",
@@ -141,7 +141,7 @@
       "version": "0.0.1",
       "dependencies": {
         "@fitzzero/quickdraw-core": "^5.8.0",
-        "@fitzzero/quickdraw-ui": "^0.5.1",
+        "@fitzzero/quickdraw-ui": "^0.6.0",
         "@project/shared": "workspace:*",
         "socket.io-client": "^4.8.0",
       },
@@ -188,7 +188,7 @@
         "zod": "^4.2.0",
       },
       "devDependencies": {
-        "@fitzzero/quickdraw-ui": "^0.5.1",
+        "@fitzzero/quickdraw-ui": "^0.6.0",
         "tsup": "^8.0.0",
         "typescript": "^5.9.0",
         "vitest": "^4.0.17",
@@ -504,7 +504,7 @@
 
     "@fitzzero/quickdraw-skills": ["@fitzzero/quickdraw-skills@5.8.0", "", { "bin": { "quickdraw-skills": "bin/cli.mjs" } }, "sha512-hlq7+JFOBjLb1MnHwoxCWfGKd9PV7G3/8Xl4xHhhjgeLhjEvKdQkmDDLomvgvi4BkIozeh/HfPqwbi4IMhBlFg=="],
 
-    "@fitzzero/quickdraw-ui": ["@fitzzero/quickdraw-ui@0.5.1", "", { "peerDependencies": { "esbuild": "*" }, "optionalPeers": ["esbuild"], "bin": { "quickdraw-ui": "bin/quickdraw-ui.js" } }, "sha512-WBe4xxv7eKdEvn1diGWM+t1lElUxVGYp/AUSt+odwfBJkV8JDf39UYFpirD7E5YrZFlkMKjyGWE+Nsn0HF7WOQ=="],
+    "@fitzzero/quickdraw-ui": ["@fitzzero/quickdraw-ui@0.6.0", "", { "peerDependencies": { "esbuild": "*" }, "optionalPeers": ["esbuild"], "bin": { "quickdraw-ui": "bin/quickdraw-ui.js" } }, "sha512-6cjhxQKE8pseKeTGReVX3aRe7UyPD3X14RZB9L5kc5xaQ7564kvrnPglv/R+vyNTT9yEsfbFRqSdZL2pfvCicg=="],
 
     "@formatjs/fast-memoize": ["@formatjs/fast-memoize@3.1.8", "", {}, "sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA=="],
 

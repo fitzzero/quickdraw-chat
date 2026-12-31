@@ -1,8 +1,8 @@
 // Loads this app's pages from a server that runs, as a browser does, with every script
 // that they import: `bun run served http://localhost:3000 http://localhost:4000`. The
 // second address is the API's that the pages have to call. And the standard app has to
-// come at the same addresses for whoever has chosen that one, and for everybody where only
-// that one has a page.
+// come at the same addresses for whoever has chosen that one. Where only one of the two has
+// a page, everybody gets that.
 //
 // CI asks the web image with it. The pages share files, and nothing would fail for want of
 // one of them before somebody opens a page. And a browser keeps those files for a year, so
@@ -29,6 +29,7 @@ interface Served {
 const BACK = "/auth/callback";
 /** An address for this page: a chat that nobody has is there, too, before its script. */
 const pathOf = (address: string): string => address.replaceAll(/\[\w+\]/gu, "any");
+const THEIRS = STANDARD.map(pathOf);
 const SERVED: readonly Served[] = [
   ...Object.entries(PAGES).map(([address, file]) => ({
     ...{ path: pathOf(address), script: "pages.js", file },
@@ -107,6 +108,8 @@ function isNotKept(address: string, answer: Response): void {
   }
 }
 
+/** So somebody asks who has chosen the standard app. */
+const CHOSEN = { cookie: `${CHOICE.name}=${CHOICE.value}` };
 /** The standard app is there, with a cookie or without. */
 async function isStandard(
   address: string,
@@ -180,9 +183,12 @@ for (const { path, script, file, status } of SERVED) {
         await load(`${web}${FILES}/first/${file}.${name}.0.css?v=${version}`, "css");
       }
     }
-    isNotKept(address, answer);
-    const chosen = await isStandard(address, { cookie: `${CHOICE.name}=${CHOICE.value}` });
-    isNotKept(address, chosen);
+    if (THEIRS.includes(path)) {
+      isNotKept(address, answer);
+      isNotKept(address, await isStandard(address, CHOSEN));
+    } else if ((await (await ask(address, "html", { headers: CHOSEN })).text()) !== html) {
+      throw new Error(`${address} is only ours, and whoever wants the standard app gets another`);
+    }
     // The standard app's router gets no page that it can't use
     await ask(address, "text/plain", { headers: { rsc: "1" } });
   }
@@ -202,7 +208,7 @@ for (const { path, script, file, status } of SERVED) {
 // Each app has a page of its own there. Only the standard one loads Next.js for it
 for (const [whose, headers, loadsNext] of [
   ["ours", {}, false],
-  ["the standard app's", { cookie: `${CHOICE.name}=${CHOICE.value}` }, true],
+  ["the standard app's", CHOSEN, true],
 ] as const) {
   const address = web + BACK;
   const answer = await ask(address, "html", { headers });
@@ -215,6 +221,6 @@ for (const [whose, headers, loadsNext] of [
   console.log(`${address}: ${whose}`);
 }
 
-const others = STANDARD.map(pathOf).filter((path) => !isOurs(path));
+const others = THEIRS.filter((path) => !isOurs(path));
 await Promise.all(others.map((path) => isStandard(web + path)));
 console.log(`Only the standard app's: ${others.join(", ")}`);

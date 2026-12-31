@@ -5,9 +5,9 @@ import { readFileSync, realpathSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import type { BuildOptions, Metafile } from "esbuild";
 import { LOOKS } from "../src/looks/names.ts";
-import { FILES } from "../src/ours.ts";
+import { FILES, PAGES, DOCUMENTS as OTHERS } from "../src/ours.ts";
 import { withPolicy } from "./policy.ts";
-import { landing } from "./standard.ts";
+import { STANDARD, landing } from "./standard.ts";
 
 /** A setting from the environment. An empty one (a Docker build argument left out) counts as none. */
 export function setting(name: string): string | undefined {
@@ -36,6 +36,10 @@ export const defined = (isWatching: boolean, built: string): Readonly<Record<str
   BUILT: JSON.stringify(built),
   // What the home page says. Only that one needs it, and what pages import ends up in a file that all of them load
   LANDING: JSON.stringify(landing()),
+  // Where the standard app has no page
+  ONLY_HERE: JSON.stringify(
+    Object.keys({ ...PAGES, ...OTHERS }).filter((address) => !STANDARD.includes(address)),
+  ),
 });
 
 export const OPTIONS = {

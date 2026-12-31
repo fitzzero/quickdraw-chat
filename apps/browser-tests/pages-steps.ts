@@ -61,12 +61,15 @@ export async function places(page: Page): Promise<string[]> {
   const all: string[] = [];
   for (const role of [
     "button",
+    "combobox",
     "heading",
     "img",
     "link",
     "list",
     "listitem",
     "paragraph",
+    "switch",
+    "textbox",
   ] as const) {
     // All at once: one by one, a long page takes a slow computer half a minute
     const those = await page.getByRole(role).evaluateAll((ones) =>
@@ -79,6 +82,62 @@ export async function places(page: Page): Promise<string[]> {
     all.push(...those.map((one) => `${role} ${one}`));
   }
   return all;
+}
+
+/**
+ * Somebody signs out in another window of the same browser, so this page only says that they have to sign in. `signIn` does
+ * that over there again, as somebody with this name, and `comeBack` leads back to this window.
+ */
+export async function signOutElsewhere(page: Page): Promise<{
+  readonly signIn: (name: string) => Promise<void>;
+  readonly comeBack: () => Promise<void>;
+}> {
+  const address = page.url();
+  const other = await page.context().newPage();
+  await other.goto(addressOf("/account"));
+  await other.getByRole("button", { name: "Sign Out All Devices" }).click();
+  const question = other.getByRole("dialog");
+  await question.getByRole("button", { name: "Sign Out All Devices" }).click();
+  await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
+  await expect(page).toHaveURL(address);
+  return {
+    signIn: async (name) => {
+      // That window has gone there by itself
+      await expect(other).toHaveURL(addressOf("/auth/login"));
+      await other.getByRole("button", { name: "Continue as demo user" }).click();
+      await other.getByRole("link", { name }).click();
+      await expect(other).toHaveURL(addressOf("/"));
+    },
+    comeBack: () =>
+      // oxlint-disable-next-line project/by-role-and-name -- for Playwright, each window always has the focus
+      page.evaluate(() => {
+        window.dispatchEvent(new Event("focus"));
+      }),
+  };
+}
+
+/**
+ * On the page with every input, the server refuses a name and an address, and the page itself says no to two days that
+ * are in the wrong order. Nothing of that is saved, so one can do it again and again.
+ */
+export async function makeMistakes(page: Page): Promise<void> {
+  const type = async (name: string, words: string): Promise<void> => {
+    const field = page.getByRole("textbox", { name, exact: true });
+    await field.fill(words);
+    await field.press("Enter");
+  };
+  await type("Your name", "Nobody");
+  await type("E-mail address, optional", "ada");
+  await page.getByRole("textbox", { name: "From" }).fill("2027-03-14");
+  await type("Until", "2027-03-12");
+  for (const words of [
+    "That can't be: somebody is there",
+    "That's no e-mail address",
+    "That's after it ends",
+    "That's before it begins",
+  ]) {
+    await expect(page.getByText(words)).toBeVisible();
+  }
 }
 
 /** What the build has written has a mark, until the script takes it over or writes the page itself. */

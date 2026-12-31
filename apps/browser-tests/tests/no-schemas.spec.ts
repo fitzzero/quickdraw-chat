@@ -100,6 +100,7 @@ test("nor does somebody who is, on any page", async ({
   if (app.name === "quickdraw-ui") {
     const board = await rows.board("Sketch", { user: "Read" });
     await visit(page, app, [
+      ["/", "/inputs", (at) => at.getByRole("combobox", { name: "Shirt size" })],
       ["/", "/board", (at) => at.getByRole("button", { name: "New" })],
       ["/", `/board/${board}`, (at) => at.getByText("Sketch")],
     ]);

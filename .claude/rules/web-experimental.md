@@ -5,7 +5,9 @@ paths:
   - "apps/api/src/board-tools*"
   - "apps/api/src/auth/board-keys.ts"
   - "apps/api/src/__tests__/**/board*"
+  - "apps/api/src/services/inputs/**/*"
   - "packages/shared/src/contracts/board.ts"
+  - "packages/shared/src/contracts/inputs.ts"
   - "packages/shared/src/board-wire.ts"
   - "apps/web/next.config.mjs"
   - "apps/web/src/components/layout/ExperimentalSwitch*"
@@ -22,6 +24,7 @@ paths:
   - "apps/browser-tests/tests/first-here.spec.ts"
   - "apps/browser-tests/first-steps.ts"
   - "apps/browser-tests/tests/home-here.spec.ts"
+  - "apps/browser-tests/tests/inputs-here.spec.ts"
   - "apps/browser-tests/tests/tree-here.spec.ts"
   # ── quickdraw-game:start ──
   - "apps/browser-tests/tests/snakes-here.spec.ts"
@@ -92,8 +95,9 @@ the time when it was an experiment.
   its schemas and descriptions. While one develops, all of core is there.
 - **In a finished build, a drawing is data** (`scripts/drawings.ts`): what quickdraw-ui's `drawing` makes of it, which
   its docs call a `tree`. So no phone looks for mistakes in it again, and no page loads the words that one can draw
-  with. Such a file has nothing but `export default drawing({ … })`, and its name ends with `-drawing.ts`. Only a drawing
-  with a `table` stays code, because that word brings along what a table needs.
+  with. Such a file has nothing but `export default drawing({ … })`, and its name ends with `-drawing.ts`. Two words bring
+  code along, `table` and `choice`, and the data of such a drawing asks for that by itself. While one develops, that word
+  is there. So only a finished build shows when that goes wrong: then nobody can choose anything.
 - **A page loads some twenty-five files, and not forty** (`scripts/together.ts`). esbuild makes a file for whatever exactly
   the same scripts need, and here each page and each look needs something else. So in a finished build, every script also
   names what all pages have. A page names all of that, but a look, a board or the library only what is quickdraw-ui's:
@@ -149,7 +153,8 @@ preview have it at the same address, and hear of changes, too.
 - **What is open or typed stands in the state of its screen, as a word:** `question: "delete"`, or the id of what a
   dialog is about. The next code begins with that (`src/dev/going-on.ts`). Whatever is on its way is a `true`, such as
   `isSaving`, and never goes over, because only the old code would hear the answer. What is open and stands anywhere
-  else closes with each change.
+  else closes with each change. What `editsOf` keeps does, too, once the page has other code: what saves by itself is
+  sent then, and what waits for a button is gone.
 - **A mistake is one line at the top of the page,** with the file and the line, and the page stays as it was. When
   the code only fails as it runs, there's just the file, and the browser's console says more.
 - **A page that is open doesn't get a file that is only half written.** Most editors empty a file before they write it.
@@ -173,12 +178,14 @@ preview have it at the same address, and hear of changes, too.
   sends anything. Whoever sends a link around sends it for both apps.
 - **A page that only one app has is there for everybody.** The game, the page of each of the
   admin's services (`/admin/<service>`) and `/discord` are the standard app's, and
-  the boards and the lab are ours. An address that no page has is our "Not Found", with status 404. A rewrite answers 200 with each file that it sends,
-  so a route of Next's sends this one (`apps/web/src/app/%5Fui/nowhere`). And a page of ours that waits
-  for the web server takes a 404 for an answer, too.
+  the boards, the lab and the page with every input are ours. An address that no page has is our "Not Found",
+  with status 404. A rewrite answers 200 with each file that it sends, so a route of Next's sends this one
+  (`apps/web/src/app/%5Fui/nowhere`). And a page of ours that waits for the web server takes a 404 for an
+  answer, too.
 - **The switch stands in the bar of both apps** (`toStandard` in `src/app.ts`, and
   `ExperimentalSwitch.tsx` in the standard one). It changes the cookie and loads the same address
-  again. From a page that only one app has, the other one begins at its home page.
+  again. From a page that only one app has, the other one begins at its home page. Which ones are only
+  ours, the build finds out (`ONLY_HERE` in `scripts/parts.ts`).
 - **On a phone, the switch is only its sign ⇄,** in both apps: on a small one, a title leaves no room
   for the words. Whoever listens hears them all the same. Other computers have wider letters than yours,
   also the one in CI. So `pages.spec.ts` looks at the bar with wider ones than any phone has.
@@ -277,7 +284,8 @@ preview have it at the same address, and hear of changes, too.
   beside the smallest thing that does it here. A newer version takes both away. Right now: cards are cut
   into rows (`rows.ts`), as many as have room (`across`). A long title in the bar goes on in the next line.
   A page's policy still allows styles in the HTML (`scripts/policy.ts`). Since a board knows every word that one can
-  draw with, each page would load all of them, and the code for tables (`scripts/drawings.ts`). As somebody leaves a
+  draw with, each page would load all of them, and the code for tables (`scripts/drawings.ts`). And data finds the code
+  for a table or a choice only by the package's own name for it (in the same file). As somebody leaves a
   page, it can still ask for a picture that has just come, and the policy refuses that (`scripts-here.spec.ts`). No box
   can say how much of the window it takes at least (`So high` in `home-drawing.ts`). What lies on top of a page is no
   `<header>`, and Tab only comes to it after the page (`Bar`, in the same file). A sheet that ends in one point is half as
@@ -300,7 +308,8 @@ preview have it at the same address, and hear of changes, too.
   address, with its title in the tab. The private one keeps its state meanwhile. So when somebody signs in
   again in another window and comes back to this one, what they had typed is still there. No server tells this window
   of it, so it asks as soon as somebody looks at it (`askAgain` in `pages-page.ts`). Whoever signs in with the
-  button of this page loads it anew, and what they had typed is gone.
+  button of this page loads it anew, and what they had typed is gone. `editsOf` lets go of it with the session, too.
+  So the page about oneself has the new name in its state as well, and on the page with every input it's gone.
 - **`me` is known before `who`** (`frame.ts`): whose session it is, before what they're called. A page
   asks for its data with `me`, so it waits for no name, and it's there when that never comes.
 - **At `/admin` and below, the menu has the services in the place of the pages** (`Admin menu` beside `Menu` in
@@ -325,13 +334,13 @@ preview have it at the same address, and hear of changes, too.
   the last one is still on its way, nothing can go. So it goes as soon as it can: once, and what stands in
   the field by then. Whoever has emptied the field sends nothing, and whoever has gone on doesn't have to
   come back for it.
-- **What somebody does is there at once,** by core's `mutationOf`: a message, and the new name of a chat
-  or of oneself. When the server refuses, core takes it back. The list says which messages are on their way
+- **What somebody does is there at once,** by core's `mutationOf`: a message, and the new name of a chat. When
+  the server refuses, core takes it back. The list says which messages are on their way
   (`pending`), which ones have lost their answer with the line (`checking`), so that core asks the server
-  about them, and which ones were `refused`, each with its `retry()` and `dismiss()`. A "no" that is an
-  answer and no error, such as a name that somebody else has, counts as a yes there: then the row is asked
-  for once more (`me.ts`). And when the server refuses the list just as the line comes back, core asks
-  for it again by itself, after about a second and then less and less often. So nothing in `chat.ts` does.
+  about them, and which ones were `refused`, each with its `retry()` and `dismiss()`. And when the server
+  refuses the list just as the line comes back, core asks for it again by itself, after about a second and then
+  less and less often. So nothing in `chat.ts` does. What one types or chooses goes by `editsOf` ("What somebody
+  changes").
 - **A late answer changes nothing on the page after that.** What somebody has done outlives the page
   where they did it: core keeps a message that is refused meanwhile for whoever comes back, and
   `details-screen.ts` what became of an invitation. And what says its
@@ -361,9 +370,45 @@ preview have it at the same address, and hear of changes, too.
 - **A page can have no frame,** such as the one where one signs in. Then its look has no name
   (`lookOf(Drawing, undefined, …)`), and nothing of the frame is in it.
 - **What went wrong has one tone,** `wrong` with `wrongWords`: words in the middle, by themselves,
-  that nobody takes for a field or a button.
+  that nobody takes for a field or a button. What is wrong with a field, a choice or a switch stands below it, at
+  its left edge. Then its own edge is thicker, and as red as those words: `putsOn` in `look.ts` says that for each
+  look. The bones have no red, so there it's only thicker.
 - **All that holds for the pages holds in each look.** Their browser tests run in the bones, and once more
   in the glass (`playwright.config.ts`).
+
+## What somebody changes
+
+`/inputs` has every input that quickdraw-core and quickdraw-ui have, and each of them holds a real value, in the
+row that a person has in `inputsService`. So one sees there how each is saved, refused, and followed by another
+window.
+
+- **`editsOf` keeps what somebody changes until the server has it** (`inputs.ts`, `profile.ts`). The row itself comes
+  from where the page has it already. `edits.of(row)` gives each input just what its box takes, so an input is one
+  line: `Name: its.text("name")`.
+- **There's one for each kind of box:** `text`, `long` (many lines) and `number` for a `field`, `toggle` for a `toggle`,
+  and `choice`. When a field may be empty, the line says what it is then: `its.text("email", null)`.
+- **There are three ways to save.** With `"each"`, the usual one, every input saves by itself: with Enter, as somebody
+  leaves it, a text of many lines after a pause as well, and a switch or a choice at once. With `"together"`, nothing goes
+  before somebody presses `save`. And `"new"` is for a row that isn't there yet.
+- **`its.save` and `its.back` go to a button as they are.** They are `null` as long as there's nothing to press for, and
+  `save` also while it's on its way. In code, that's `its.save?.()`.
+- **What is wrong stands at its field, in the words of the contract's schema:** `.min(1, "What are you called?")`. The
+  server says them, because no page has a schema. `check` is for what a page can say by itself, such as two days in the
+  wrong order, or a number that is none. It's only asked about what somebody has changed. A change is everywhere at once,
+  until the server refuses it. So whatever must never be seen needs a `check`, too: the menu would have an account without
+  a name. `refused` has the words for a "no" that is an answer and no error, and `its.wrong` those that belong to no field.
+- **The drawing has a text for that,** below the field: `text("What are you called?").for("Name").onlyIn("wrong")`. Code
+  says nothing about it, only `wrong` at the field, and that's in what `editsOf` gives.
+- **What `editsOf` gives stands in the state of the page.** `follow` puts the newest one there at once, and with each
+  change. While one develops, other code would go on with the old one otherwise.
+- **"Saved" is a promise about the whole page.** So where a page has two of them, it only says so when nothing is left in
+  either (`standsOf` in `inputs-screen.ts`).
+- **Whoever asks for a row that isn't there hears "forbidden",** because it's nobody's. So `open` makes it, and only then
+  the page holds it (`watchMine`).
+- **An agent changes it as well, and the page has that at once.** Only what the MCP server over stdio writes comes with the
+  page's next read: that is a process of its own, and no page listens to it.
+- **The next input needs no migration.** The table has a column for each one that is planned. So it's a box, a line, and a
+  word in both tests (`inputs.int.test.ts` and `inputs-here.spec.ts`).
 
 ## The home page
 

@@ -4,7 +4,7 @@
 import type { Page } from "playwright/test";
 import { addressOf, expect, test, type Person } from "../fixtures.js";
 import { badWords, setLetters, sizes } from "../letters.js";
-import { isTaken } from "../pages-steps.js";
+import { isTaken, makeMistakes } from "../pages-steps.js";
 import { details, main, menu, openMine } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does all of this");
@@ -56,6 +56,9 @@ const VIEWS: Readonly<Record<string, readonly View[]>> = {
     { who: LONG, path: "/account", has: LONG, opens: [press("Sign Out All Devices")] },
   ],
   "the admins' page": [{ who: "admin", path: "/admin", has: "Documents" }],
+  "every input, and of what is wrong there": [
+    { who: "user", path: "/inputs", has: "Each one saves by itself", opens: [makeMistakes] },
+  ],
   "what somebody gets who isn't signed in": [
     { who: null, path: "/auth/login" },
     { who: null, path: "/profile" },

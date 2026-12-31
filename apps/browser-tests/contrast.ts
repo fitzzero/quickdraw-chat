@@ -108,15 +108,14 @@ function hideWords(): Words[] {
     range.selectNodeContents(node);
     take(node.parentElement, text, [...range.getClientRects()]);
   }
-  for (const field of document.querySelectorAll<HTMLInputElement>("input, textarea")) {
+  for (const field of document.querySelectorAll<
+    HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+  >("input, textarea, select")) {
     const { x, y, width, height } = field.getBoundingClientRect();
-    const pseudo = field.value === "" ? "::placeholder" : undefined;
-    take(
-      field,
-      field.placeholder,
-      [new DOMRect(x + 14, y + height / 2 - 8, width - 28, 16)],
-      pseudo,
-    );
+    const isChoice = field instanceof HTMLSelectElement;
+    const says = isChoice ? (field.selectedOptions[0]?.text ?? "") : field.placeholder;
+    const pseudo = !isChoice && field.value === "" ? "::placeholder" : undefined;
+    take(field, says, [new DOMRect(x + 14, y + height / 2 - 8, width - 28, 16)], pseudo);
   }
   // The letter in the place of a face stands in no element
   for (const face of document.querySelectorAll<HTMLElement>(

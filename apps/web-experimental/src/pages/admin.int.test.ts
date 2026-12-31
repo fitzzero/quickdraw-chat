@@ -84,8 +84,10 @@ it("has the one that somebody has a right to", async () => {
 
 it("has all of them in the order of the standard app, asks each once, and tells them together", async () => {
   const line = server();
-  const every = Object.keys(contracts);
-  const page = await open(Object.fromEntries(every.map((name) => [name, "Admin"])));
+  const names = Object.keys(contracts);
+  // This one has no screen for whoever looks after it
+  const every = names.filter((name) => name !== "inputsService");
+  const page = await open(Object.fromEntries(names.map((name) => [name, "Admin"])));
   await vi.waitFor(() => {
     expect(page.told.at(-1)?.all?.map(({ id }) => id)).toEqual(every);
   });

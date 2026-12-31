@@ -105,6 +105,17 @@ test("from a page that only one app has, the other one begins at its home page",
   await toStandard(page).click();
   await expect(toOurs(page)).toBeVisible();
   await expect(page).toHaveURL(addressOf("/"));
+  // This one stands in the frame with all others
+  await changeToOurs(page);
+  await menu(page, "Chats");
+  // On a phone, the menu of the page before is still open until then
+  await expect(page.getByRole("heading", { name: "Your Chats" })).toBeVisible();
+  await menu(page, "Inputs");
+  await expect(page).toHaveURL(addressOf("/inputs"));
+  await expect(page.getByRole("heading", { name: "Every input" })).toBeVisible();
+  await toStandard(page).click();
+  await expect(toOurs(page)).toBeVisible();
+  await expect(page).toHaveURL(addressOf("/"));
 });
 
 test("whoever has chosen the standard app goes through its pages without loading any", async ({

@@ -452,6 +452,8 @@ export function putsOn(
     // finds its colors by their names
     paper: {
       ...paper,
+      // The edge of a field, a choice or a switch with something wrong is as red as the words that say so
+      alarm: worn.jobs.wrong.ink ?? paper.ink,
       names: paper.hint,
       depths: [0],
       things: {

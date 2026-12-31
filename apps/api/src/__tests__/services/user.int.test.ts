@@ -564,6 +564,32 @@ describe("UserService delete (adminDelete): the user's rows in every service go 
 
     expect(await testPrisma.pushSubscription.count({ where: { userId: doomed.id } })).toBe(0);
   });
+  // ── quickdraw-experimental:start ──
+
+  it("deletes what they have chosen on the page with every input, and tells whoever has it open", async () => {
+    const doomed = await createTestUser();
+    const { id } = await as(doomed.id).inputsService.open({});
+    // whoever looks after the service may read each of them, and stays
+    const keeper = await createTestUser({ serviceAccess: { inputsService: "Admin" } });
+    const socket = await app.connect(user(keeper.id));
+    expect(await subscribeEntity(socket, "inputsService", id)).toMatchObject({
+      ok: true,
+      r: [{ ok: true, d: { id } }],
+    });
+    app.frames.clear();
+
+    await deleteUser(doomed.id);
+
+    const frame = await app.frames.waitFor({
+      event: "qd:e",
+      userId: keeper.id,
+      where: ({ data }) => data.s === "inputsService" && data.id === id,
+    });
+    expect(frame.data).toMatchObject({ t: "r", s: "inputsService", id });
+    expect(await testPrisma.inputs.count({ where: { id } })).toBe(0);
+    socket.close();
+  });
+  // ── quickdraw-experimental:end ──
 });
 
 describe("UserService access matrix", () => {

@@ -40,7 +40,7 @@ export default drawing({
                   editing: {
                     Editing: column({
                       "New name": field("Display name"),
-                      "Why not": text("That name is already taken").example.onlyIn("not saved"),
+                      "Why not": text("That name is already taken").for("New name").onlyIn("wrong"),
                       Both: row({
                         Save: button("Save"),
                         Cancel: button("Cancel"),

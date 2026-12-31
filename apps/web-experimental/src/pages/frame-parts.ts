@@ -49,6 +49,7 @@ export const frame = {
         Scores: link("High Scores"),
         // ── quickdraw-game:end ──
         "Only here": column({
+          Inputs: link("Inputs"),
           Boards: link("Boards"),
           Lab: link("Lab"),
         }),

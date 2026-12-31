@@ -16,8 +16,13 @@ import { oneLine } from "../names.js";
 const updateUserSchema = z.object({
   id: cuidSchema("user ID"),
   data: z.object({
-    // on one line, since others read it in the middle of their own text
-    name: z.string().overwrite(oneLine).min(1).max(50).optional(),
+    // on one line, since others read it in the middle of their own text. Whoever fills this in reads these sentences
+    name: z
+      .string()
+      .overwrite(oneLine)
+      .min(1, "Give yourself a name")
+      .max(50, "Fifty letters at most")
+      .optional(),
     // shown to other users: https only
     image: httpsUrlSchema.optional(),
   }),

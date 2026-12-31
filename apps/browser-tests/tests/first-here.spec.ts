@@ -43,6 +43,7 @@ const PAGES = [
   ["/profile", "Profile"],
   ["/account", "Account Settings"],
   ["/admin", "Admin Dashboard"],
+  ["/inputs", "Every input"],
   // ── quickdraw-game:start ──
   ["/scores", "High Scores"],
   // ── quickdraw-game:end ──
@@ -157,7 +158,7 @@ test("a browser that paints before it knows the look lets nothing glide to it", 
   expect(await seenOn(page)).toEqual({ glides: [], hasLogo: true, hasLost: false });
 });
 
-for (const path of ["/chats", CHAT, "/profile", "/admin"]) {
+for (const path of ["/chats", CHAT, "/profile", "/admin", "/inputs"]) {
   test(`${path} says that the server takes long, and nothing moves for that`, async ({
     context,
   }) => {
