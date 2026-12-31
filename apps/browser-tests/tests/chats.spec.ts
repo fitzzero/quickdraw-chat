@@ -35,13 +35,26 @@ describePage("/chats", "the list of chats", () => {
   });
 
   test("a list that didn't load says so, and Try again loads it", async ({ api, open }) => {
-    const mend = api.failLists();
+    const mend = api.failLists("when asked");
     const page = await open("user", "/chats");
     const sorry = main(page).getByRole("heading", { name: "Couldn't load your chats" });
     await expect(sorry).toBeVisible();
     mend();
     await main(page).getByRole("button", { name: "Try again" }).click();
     await expect(main(page).getByRole("link", { name: "Welcome 👋" })).toBeVisible();
+    await expect(sorry).toBeHidden();
+  });
+
+  test("a list that didn't load comes by itself once it can", async ({ api, open }) => {
+    const mend = api.failLists();
+    const page = await open("user", "/chats");
+    const sorry = main(page).getByRole("heading", { name: "Couldn't load your chats" });
+    await expect(sorry).toBeVisible();
+    mend();
+    // It's asked for again after 35 seconds at most
+    await expect(main(page).getByRole("link", { name: "Welcome 👋" })).toBeVisible({
+      timeout: 45_000,
+    });
     await expect(sorry).toBeHidden();
   });
 

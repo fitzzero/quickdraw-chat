@@ -103,12 +103,23 @@ describePage("/chats/[chatId]", "when something fails", () => {
   });
 
   test("a chat that didn't load says so, and Try again loads it", async ({ api, demo, open }) => {
-    const mend = api.failRows();
+    const mend = api.failRows("when asked");
     const page = await open("admin", `/chats/${demo.chatId}`);
     await expect(page.getByRole("heading", { name: "Couldn't load this chat" })).toBeVisible();
     mend();
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByText(SEEDED)).toBeVisible();
+  });
+
+  test("a chat that didn't load comes by itself once it can", async ({ api, demo, open }) => {
+    const mend = api.failRows();
+    const page = await open("admin", `/chats/${demo.chatId}`);
+    const sorry = page.getByRole("heading", { name: "Couldn't load this chat" });
+    await expect(sorry).toBeVisible();
+    mend();
+    // It's asked for again after 35 seconds at most
+    await expect(page.getByText(SEEDED)).toBeVisible({ timeout: 45_000 });
+    await expect(sorry).toBeHidden();
   });
 
   test("the connection drops: the page says so, and catches up afterwards", async ({
