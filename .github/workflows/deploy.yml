@@ -129,7 +129,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      # Pinned as in ci.yml: the action by commit, its image by version
+      # Pinned as in quickdraw's app-ci.yml: the action by commit, its image by version
       - name: Scan for secrets
         uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
         with:

@@ -58,8 +58,7 @@
     "oxlint-tsgolint": "^0.16.0",
     "tsx": "^4.23.16",
     "turbo": "^2.11.17",
-    "typescript": "^5.9.0",
-    "vitest": "^4.0.17"
+    "typescript": "^5.9.0"
   },
   "overrides": {
     "effect": "^3.22.1",
@@ -72,5 +71,21 @@
   "engines": {
     "node": ">=24"
   },
-  "packageManager": "bun@1.3.10"
+  "packageManager": "bun@1.3.10",
+  "auditIgnore": [
+    {
+      "id": "GHSA-g7r4-m6w7-qqqr",
+      "package": "esbuild",
+      "copy": "tsup's own esbuild 0.27 (tsup 8 takes ^0.27), the only affected copy",
+      "reason": "low: esbuild's development server reads any file on Windows, and tsup never starts that server",
+      "until": "tsup moves to esbuild 0.28.1 or later"
+    },
+    {
+      "id": "GHSA-mrhx-c7xc-m3w5",
+      "package": "zod",
+      "copy": "@discord/embedded-app-sdk's zod 3 (the app's own zod is 4.6.7)",
+      "reason": "high: validating an oversized constrained collection exhausts memory, fixed in zod 4.6.6 and no 3.x release; this copy only checks the Discord client's messages inside the Activity's page",
+      "until": "the SDK moves to zod 4"
+    }
+  ]
 }

@@ -192,8 +192,13 @@ closed) is the linked `quickdraw-access.md`.
 - **The token for Cloudflare** (`CLOUDFLARE_API_TOKEN`, only with `DEPLOY_WEB=cloudflare`) may edit the
   account's Workers and one domain's routes, and no DNS record. Only the two steps of `deploy.yml` that ask
   Cloudflare get it, never the install or the build. `DEPLOYMENT.md` lists its rights.
-- **Dependency audit** (`bun run audit`, `scripts/audit.mjs`): `bun audit`
-  over `bun.lock`, without the few advisories ignored there, each with the
+- **CI is quickdraw's own workflow.** `ci.yml` and `advisories.yml` only call
+  `app-ci.yml` and `app-advisories.yml` in quickdraw's repository, without
+  secrets. The first may only read. The second may also write issues, and
+  installs nothing.
+- **Dependency audit** (`bun run audit`, `scripts/audit.mjs`; CI runs
+  quickdraw's copy of it): `bun audit` over `bun.lock`, without the few
+  advisories under `auditIgnore` in the root `package.json`, each with the
   copy it covers, why it does not reach the app and when it comes out (an
   entry that matches nothing any more fails the audit). Bare `bun audit`
   lists those too. A pull request into `dev` fails only on the advisories it
@@ -255,8 +260,8 @@ starts the API to pin these refusals.
 - Give a new admin kit its `editable` list (`[]` when the screens only read
   and delete): lint fails without one (`quickdraw/require-admin-editable`).
 - Keep the dependency audit green: fix an advisory by an update or an
-  override; ignore one in `scripts/audit.mjs` only with its reason and
-  exit. The daily `advisories.yml` starts once it is on the default branch.
+  override; ignore one under `auditIgnore` in the root `package.json` only with its
+  reason and exit. The daily `advisories.yml` starts once it is on the default branch.
 
 ## Tightening the CSP
 

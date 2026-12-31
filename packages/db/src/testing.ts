@@ -6,6 +6,8 @@ import { openDatabase } from "./client.js";
 export { seedDemo, type DemoRows } from "./demo.js";
 export { openDatabase };
 
+const HOUR = 3_600_000;
+
 let _testPrisma: PrismaClient | undefined;
 let _testDb: Tracked<PrismaClient> | undefined;
 
@@ -27,8 +29,11 @@ function getTestPrisma(): PrismaClient {
           "or set TEST_DATABASE_URL / DATABASE_URL environment variable.",
       );
     }
-    // The same client as the server's. PostgreSQL takes 100 connections, and several workers share them
-    _testPrisma = openDatabase(connectionString, { limitMs: 20_000, max: 10, min: 0 }).client;
+    // The same client as the server's. PostgreSQL takes 100 connections, and several workers share them.
+    // Its limits go by the clock that a test can move: with the server's 20 s, a write that takes a
+    // few milliseconds counts as lost once a test has let half a minute pass
+    const limits = { limitMs: HOUR, connectMs: HOUR };
+    _testPrisma = openDatabase(connectionString, { ...limits, max: 10, min: 0 }).client;
   }
   return _testPrisma;
 }

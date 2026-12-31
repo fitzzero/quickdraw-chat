@@ -240,6 +240,12 @@ editJson("package.json", (data) => {
   delete data.scripts?.["bench:compare"];
   delete data.scripts?.["bench:play"];
   delete data.scripts?.["bench:web"];
+  // The advisory of the Discord SDK's own zod goes with the SDK: an entry that
+  // matches nothing any more fails the audit
+  data.auditIgnore = data.auditIgnore?.filter(
+    ({ copy }) => !copy.includes("@discord/embedded-app-sdk"),
+  );
+  if (data.auditIgnore?.length === 0) delete data.auditIgnore;
 });
 
 editJson("apps/api/package.json", (data) => {

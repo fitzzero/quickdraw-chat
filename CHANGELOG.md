@@ -1,5 +1,26 @@
 # Changelog
 
+## The checks on GitHub are quickdraw's (2026-12-31)
+
+No migration. `ci.yml` and `advisories.yml` only call quickdraw's own workflows now, so a fix to a check reaches every app
+by itself.
+
+**To take it over,** wait until quickdraw's `main` has `app-ci.yml`. Then:
+
+- Copy both files, and call the workflows at `@main`: only the template calls them at `@dev`. A job that only your app has
+  stays in `ci.yml`, beside `ci`.
+- Move the advisories that you ignore from `scripts/audit.mjs` to `auditIgnore` in the root `package.json`, and take the new
+  `scripts/audit.mjs`.
+- Take `vitest` out of the root `package.json`. Only the old `ci.yml` used it there, so `knip` fails on it now.
+- **Does your branch protection require checks by name?** Each has `ci / ` in front now: `ci / build`, `ci / browser-tests`.
+
+### Changed
+
+- **The checks are the same as before.** The workflow looks by itself for what an app has, so one without a part needs no
+  setting.
+- **`bun run audit` and CI read one list,** `auditIgnore` in `package.json`. `strip-game.mjs` takes the Discord SDK's entry
+  out of it.
+
 ## Old sign-ins are cleared away in small steps (2026-12-31)
 
 No migration. An app that was made before takes over `deleteExpiredSessions` in `apps/api/src/auth/sessions.ts`.
