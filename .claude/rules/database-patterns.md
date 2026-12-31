@@ -132,23 +132,28 @@ that it's stored, and nobody ever commits it. So these belong together:
 
 **A write that says `TIMEOUT` may be stored.** What somebody sees then:
 
-| Write                                           | Done again                                                                  |
-| ----------------------------------------------- | --------------------------------------------------------------------------- |
-| A message with an id (both web apps)            | `CONFLICT`, there once. `postMessage` touches the row, so the chat hears it |
-| A message without an id (an agent)              | There twice                                                                 |
-| A new chat, document or key                     | There twice. The empty one can be deleted                                   |
-| Members, levels, shares                         | Nothing changes, or it says that they are in, or gone, already              |
-| A change of a title, a profile, a push endpoint | The same again                                                              |
-| A guest's sign-in                               | A second guest                                                              |
-| A delete, or leaving a chat                     | `FORBIDDEN`. Only a service-wide Admin hears `NOT_FOUND` after a delete     |
+| Write                                           | Done again                                                              |
+| ----------------------------------------------- | ----------------------------------------------------------------------- |
+| A message with an id (both web apps)            | `CONFLICT`, which means that it's there, once                           |
+| A message without an id (an agent)              | There twice                                                             |
+| A new chat, document or key                     | There twice. The empty one can be deleted                               |
+| Members, levels, shares                         | Nothing changes, or it says that they are in, or gone, already          |
+| A change of a title, a profile, a push endpoint | The same again                                                          |
+| A guest's sign-in                               | A second guest                                                          |
+| A delete, or leaving a chat                     | `FORBIDDEN`. Only a service-wide Admin hears `NOT_FOUND` after a delete |
 
-Whoever has the list open hears of such a write when they load the page anew. To connect anew
-isn't enough. A message with an id is the exception: `postMessage` looks for it and touches it.
-Touch only what is there: when quickdraw can't read a touched row, it makes every open list on
-the server load anew.
+**quickdraw looks for such a write by itself,** and once it's stored, every open page gets it
+like any other. When the database is still silent, it looks again every few seconds, for two
+minutes after the first answer. So let the error go on to the caller: never look for the row,
+and never touch it. Outside of a transaction it can't find a create without an id.
 
-**Whoever is taken out of a chat while that answer gets lost goes on reading it,** until their
-page connects anew. quickdraw tells nobody of a transaction that failed, as far as it knows.
+**Whoever is taken out of a chat while that answer gets lost is out all the same.** They hear
+nothing that is written later, and their connection is closed: at once when quickdraw finds the
+removal stored, and after a second without an answer. Their page connects anew by itself, and gets
+what they may still read.
+
+What our own code does after the commit doesn't run then. Nobody gets a push for such a message,
+and whoever has the list of members open sees a removal when they open it anew (`memberUpdate`).
 
 Give a new method that creates something an id that the page makes, as `postMessage` has it,
 when having it twice would be more than an annoyance.

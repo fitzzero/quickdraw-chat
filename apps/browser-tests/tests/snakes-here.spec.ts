@@ -236,13 +236,16 @@ test("whoever wants less motion has a few lying still", async ({ isMobile, open 
     if (picked !== undefined) {
       const fromTop = await topOf(picked.card);
       await page.mouse.wheel(0, 90);
-      await goOnBy(page, 6);
       await expect.poll(() => topOf(picked.card)).toBeCloseTo(fromTop - 90, 0);
-      const afterScroll = await cardShotOf(picked.card);
-      expect(
-        await differ(page, picked.beforeScroll, afterScroll),
-        "above-card snake moves with its card on scroll",
-      ).toBeLessThan(35);
+      // The page hears of it a little later than the browser has done it, and draws only as its time goes on
+      await expect(async () => {
+        await goOnBy(page, 6);
+        const afterScroll = await cardShotOf(picked.card);
+        expect(
+          await differ(page, picked.beforeScroll, afterScroll),
+          "above-card snake moves with its card on scroll",
+        ).toBeLessThan(35);
+      }).toPass({ timeout: 20_000 });
     }
   }
 

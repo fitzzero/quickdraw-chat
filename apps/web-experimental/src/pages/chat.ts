@@ -1,7 +1,6 @@
 // One chat, live from the server: what it's called, what people have written there, and how somebody
 // writes something. It knows no page, so a test runs it against the real server.
 import {
-  type CollectionSnapshot,
   type LiveMutation,
   type LiveStore,
   type QuickdrawConnection,
@@ -59,9 +58,6 @@ const goesOn = (from: Message | undefined, by: string, at: Date): boolean =>
   at.getTime() - from.at.getTime() < PAUSE &&
   at.toDateString() === from.at.toDateString();
 
-/** So long after the server has refused a list that was there, it's asked for again, in milliseconds. */
-const MOMENT = 3_000;
-
 /**
  * One chat, for as long as the app is open. It hears of the server from the first `start` until `end`,
  * and tells it from each `start` until `rest`.
@@ -74,7 +70,6 @@ export class LiveChat {
   private held: ReturnType<LiveChat["hold"]> | undefined;
   /** What the server is asked for once more. Until it answers, nothing of it is shown. */
   private asked: typeof this.held;
-  private soon: ReturnType<typeof setTimeout> | undefined;
   /** Whoever shows it right now. */
   private show: ((talk: Talk) => void) | undefined;
   /** A message is the same object for as long as nothing in it changes, so a page draws only the others. */
@@ -176,23 +171,11 @@ export class LiveChat {
     const list = { contract: messageContract, collection: "byChat", scope: id } as const;
     return {
       chat: holdEntity(this.store, { contract: chatContract, id }, this.tell),
-      list: holdCollection(this.store, list, this.hear),
+      list: holdCollection(this.store, list, this.tell),
     };
   }
 
-  // quickdraw-5.0 finding: when the server refuses a list just as it comes back with the line, core only
-  // asks for it again after some five minutes, and until then it hears no news. A message of mine would say
-  // "Checking…" for as long, or go from the page after ten seconds, though the server has it
-  private readonly hear = ({ items, error }: CollectionSnapshot<unknown, unknown>): void => {
-    clearTimeout(this.soon);
-    if (items.length > 0 && error !== null) {
-      this.soon = setTimeout(() => void this.held?.list.refresh(), MOMENT);
-    }
-    this.tell();
-  };
-
   private release(): void {
-    clearTimeout(this.soon);
     this.held?.chat.release();
     this.held?.list.release();
     this.held = undefined;

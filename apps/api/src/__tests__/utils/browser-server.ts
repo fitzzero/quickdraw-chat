@@ -87,6 +87,14 @@ type Caller = ReturnType<Server["dispatcher"]["caller"]>;
 /** What a packet is stopped for, if it is: the answer the page gets instead. */
 type Refusal = (event: string, method: unknown) => ErrorCode | undefined;
 
+/**
+ * quickdraw asks for a refused row or list again by itself: after about 1, 3, 10 and 30 seconds, or
+ * not before the server says. This is the longest it waits, and no test takes that long.
+ */
+const NOT_BY_ITSELF = { retryAfterMs: 5 * 60_000 };
+/** Whether the page gets what was refused by itself afterwards, or only once somebody asks for it. */
+type Comes = "by itself" | "when asked";
+
 function methodOf(envelope: unknown): unknown {
   return typeof envelope === "object" && envelope !== null && "m" in envelope
     ? envelope.m
@@ -127,7 +135,8 @@ export class BrowserServer {
   /** The open boards have little memory (`giveRoomFor`). */
   private hasLittle = false;
   // ── quickdraw-experimental:end ──
-  private readonly refusals = new Set<Refusal>();
+  /** What is refused, and what the page hears beside the code. */
+  private readonly refusals = new Map<Refusal, typeof NOT_BY_ITSELF | undefined>();
 
   private constructor(
     public readonly port: number,
@@ -284,32 +293,32 @@ export class BrowserServer {
       this.refusals.delete(refusal);
       return code;
     };
-    this.refusals.add(refusal);
+    this.refusals.set(refusal, undefined);
   }
 
   /** No live row can be read until the returned function runs, as when the database is away. */
-  public failRows(): () => void {
-    return this.refuseAll("qd:sub");
+  public failRows(comes: Comes = "by itself"): () => void {
+    return this.refuseAll("qd:sub", comes);
   }
 
   /** The same for the live lists. */
-  public failLists(): () => void {
-    return this.refuseAll("qd:col:sub");
+  public failLists(comes: Comes = "by itself"): () => void {
+    return this.refuseAll("qd:col:sub", comes);
   }
 
-  private refuseAll(refused: string): () => void {
+  private refuseAll(refused: string, comes: Comes): () => void {
     const refusal: Refusal = (event) => (event === refused ? "INTERNAL" : undefined);
-    this.refusals.add(refusal);
+    this.refusals.set(refusal, comes === "when asked" ? NOT_BY_ITSELF : undefined);
     return () => {
       this.refusals.delete(refusal);
     };
   }
 
   private pass([event, envelope, reply]: unknown[], next: () => void): void {
-    for (const refusal of this.refusals) {
+    for (const [refusal, data] of this.refusals) {
       const code = refusal(String(event), methodOf(envelope));
       if (code !== undefined && isReply(reply)) {
-        reply({ ok: false, e: { code, message: "Refused by the test" } });
+        reply({ ok: false, e: { code, message: "Refused by the test", data } });
         return;
       }
     }

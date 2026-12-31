@@ -164,7 +164,7 @@ describePage("/admin/[serviceName]", "somebody's rights", () => {
     const page = await open("admin", "/admin/userService");
     const row = page.getByRole("row", { name: "user@demo.local" });
     await expect(row).toBeVisible();
-    const mend = api.failRows();
+    const mend = api.failRows("when asked");
     await row.click();
     await expect(page.getByText("Couldn't load this user's rights")).toBeVisible();
     await page.getByRole("button", { name: "Edit" }).click();

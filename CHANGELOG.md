@@ -1,5 +1,22 @@
 # Changelog
 
+## quickdraw finds a write whose answer got lost (2026-12-31)
+
+No migration. `@fitzzero/quickdraw-core`, `-lint` and `-skills` are 5.7.1 now, and two workarounds are gone.
+
+**If your app looks for a lost write itself,** as `postMessage` did with `tellOf`, delete that. Let the error go on to the
+caller. **If it asks for a refused list again after a while,** as `LiveChat` did, delete that, too.
+
+### Changed
+
+- **When the database's answer to a write gets lost, the server looks for it by itself.** Once it's stored, every open page
+  gets it. Until now that was only so for a message.
+- **Whoever is taken out of a chat while that answer gets lost is out at once.** They went on reading until their page
+  connected anew.
+- **A list that the server refuses just as the line is back is asked for again by quickdraw,** also in the quickdraw-ui app.
+- **A browser test that presses "Try again" can lose a race with that.** Such tests call `api.failRows("when asked")` or
+  `api.failLists("when asked")` now. Then quickdraw waits, and only the button asks again.
+
 ## The home page stands free, and its tree is a body (2026-12-30)
 
 No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
