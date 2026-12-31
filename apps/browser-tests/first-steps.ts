@@ -150,8 +150,11 @@ export async function comesFromAnother(
     await route.fulfill({ response, body: as(html) });
   });
 }
-/** What lives on a page, such as the tree at home, is another one with each picture. A picture that code draws has no image. */
-const LIVES = '[data-picture="there"]:not(:has(img))';
+/**
+ * What lives on a page, such as the tree at home, is another one with each picture. A picture that code draws has no image.
+ * One that lets every press through can lie over the whole page: a patch over that would hide all the rest.
+ */
+const LIVES = '[data-picture="there"]:not(:has(img)):not([data-through])';
 type Covers = "what lives" | "words, too";
 /**
  * Lays a patch over whatever lives, and also over each word, each field's hint and each edge between two pixels. Or it takes

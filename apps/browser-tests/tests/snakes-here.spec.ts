@@ -285,15 +285,18 @@ test("press, tap, and wheel all pass through them", async ({ isMobile, open }) =
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
+/**
+ * Goes on until the engine draws nothing any more. Only the page's own time counts, 20 seconds of it at most, however long
+ * the computer takes for that. A key every two seconds keeps the quiet from getting so long that one wants to fly.
+ */
 async function settleToRest(page: Page): Promise<void> {
-  await expect
-    .poll(async () => {
-      await page.keyboard.press("Shift");
-      const drawn = await picturesIn(page, 8);
-      if (drawn > 0) await goOnBy(page, 24, 50);
-      return drawn;
-    })
-    .toBe(0);
+  let drawn = Infinity;
+  for (let k = 0; k < 10 && drawn > 0; k += 1) {
+    await page.keyboard.press("Shift");
+    await goOnBy(page, 28);
+    drawn = await picturesIn(page, 12);
+  }
+  expect(drawn, "they have come to rest").toBe(0);
   expect(await picturesIn(page, 12)).toBe(0);
 }
 
@@ -301,6 +304,7 @@ test("they rest at zero cost, make room for the mouse, and after eight quiet sec
   isMobile,
   open,
 }) => {
+  test.slow();
   const page = await open(null, "/nowhere");
   await countPictures(page);
   await openWithSnakes(page, "office");
