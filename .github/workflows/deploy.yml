@@ -445,8 +445,10 @@ jobs:
           }
           if [ -n "$VERSION" ]; then
             look_at "$VERSION" 120
-            # Cloudflare itself answers this, at each address that goes through it
-            if ! curl -fs -m 10 --retry 2 -o /dev/null "$NEXT_PUBLIC_SITE_URL/cdn-cgi/trace"; then
+            # Cloudflare itself answers this, at each address that goes through it.
+            # Another host can answer, too, but not with these words
+            if ! curl -fs -m 10 --retry 2 "$NEXT_PUBLIC_SITE_URL/cdn-cgi/trace" |
+              node apps/web-cloudflare/scripts/trace.ts "$NEXT_PUBLIC_SITE_URL"; then
               said="$NEXT_PUBLIC_SITE_URL doesn't lead to Cloudflare yet, so visitors still get what was there before. DEPLOYMENT.md says what to change (\"The web app on Cloudflare\")"
               echo "::warning::$said"
               echo "- **Web app:** $said" >>"$GITHUB_STEP_SUMMARY"
