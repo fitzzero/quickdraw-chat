@@ -3,6 +3,9 @@
 
 import type { Locator, Page } from "playwright/test";
 import { EACH_LOOK, LOOKS } from "../../web-experimental/src/looks/names.js";
+// ── quickdraw-game:start ──
+import { HEAD_TAPER } from "../../web-experimental/src/snakes/taper.js";
+// ── quickdraw-game:end ──
 import {
   ELSEWHERE,
   WAYS,
@@ -31,6 +34,26 @@ import {
 import { main, openMine, staysPut, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does all of this");
+
+// ── quickdraw-game:start ──
+/**
+ * The snakes come to the home page a few seconds after its first picture, so on a busy computer they would come between two
+ * pictures that have to be the same. Here their code never comes; snakes-here.spec.ts has the tests of them.
+ */
+test.beforeEach(async ({ context }) => {
+  // Only their own code has these numbers
+  const some = HEAD_TAPER.join(",");
+  await context.route(/\/_ui\/chunks\//u, async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes(some)) await route.fulfill({ status: 404 });
+    else await route.fulfill({ response });
+  });
+});
+test.afterEach(async ({ context }) => {
+  // What is still on its way when a test ends is no error
+  await context.unrouteAll({ behavior: "ignoreErrors" });
+});
+// ── quickdraw-game:end ──
 
 /** One that nobody has, but its page is there before it can know that. */
 const CHAT = "/chats/cm0000000000000000000000";
