@@ -43,7 +43,7 @@ export default defineConfig<ProjectOptions>({
     wait: { stdout: /localhost:(?<qd_web_port>\d+)/ },
   },
   // First all of the desk, and then all of the phone: both have as many tests, so of the
-  // four machines in CI (`--shard`) two take the desk, and two the phone
+  // six machines in CI (`--shard`) three take the desk, and three the phone
   projects: SCREENS.flatMap(({ name, ...screen }) => [
     ...APPS.map((app) => ({ name: `${app.name} ${name}`, use: { ...screen, app } })),
     // ── quickdraw-experimental:start ──

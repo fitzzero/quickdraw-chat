@@ -6,7 +6,16 @@ import { standInARow } from "../board-steps.js";
 import { paleWords, withoutCard } from "../contrast.js";
 import { keeps } from "../first-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
-import { choiceOf, choose, filesOfLooks, hasArrived, nameOf } from "../look-steps.js";
+import {
+  choiceOf,
+  choose,
+  filesOfLooks,
+  hasArrived,
+  // ── quickdraw-game:start ──
+  isComing,
+  // ── quickdraw-game:end ──
+  nameOf,
+} from "../look-steps.js";
 import {
   // ── quickdraw-game:start ──
   holdCode,
@@ -195,6 +204,9 @@ test.describe("somebody who changes the look while a page is on its way", () => 
     await hasArrived(page, look);
     const picture = await pictureOf(title);
     await page.reload();
+    await expect(title).toBeVisible();
+    await isTaken(page);
+    await isComing(page, look);
     await isDrawing(page);
     expect((await pictureOf(title)) === picture, "it looks as after loading it again").toBe(true);
   }

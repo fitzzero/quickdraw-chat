@@ -207,15 +207,19 @@ closed) is the linked `quickdraw-access.md`.
   which it closes when none is left. The root `package.json` `overrides`
   lift a copy that a parent pins narrowly onto a patched release; take each
   out once its parent's own range reaches the fix:
-  - `ws` `^8.23.1` (GHSA-37g9-w4hg-h9qr, pong flood): `engine.io-client`
-    still takes `ws ~8.21.0`;
+  - `ws` `^8.23.4` (GHSA-37g9-w4hg-h9qr, GHSA-rx28-c24h-x234,
+    GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525):
+    `engine.io-client` still takes `ws ~8.21.0`;
   - `tinypool` `^2.1.2`: `oxfmt` 0.37 pins `2.1.0`;
   - `effect` `^3.22.1`: `@prisma/config` pins `3.20.0`;
   - `mysql2` `^3.24.7` (GHSA-f763-mv98-7rv9): `prisma` 7.10.1 pins `3.24.4`;
   - `terser` `^5.51.3` (GHSA-6jpm-p5cq-9q44): OpenNext's `@node-minify/terser` pins `5.46.0`;
-  <!-- ── quickdraw-storybook:start ── -->
-  - `glob` `^14.0.6`: Storybook's docgen plugin takes `glob ^13`.
-  <!-- ── quickdraw-storybook:end ── -->
+  - `glob` `^15.0.20` (GHSA-ph72-6qx5-m2gq, GHSA-c2rc-mfgr-7g6v,
+    GHSA-hp5p-9wvv-f553, GHSA-w4g8-mp59-hhc3): `@opennextjs/cloudflare` takes
+    `glob ^14.0.6`.
+    <!-- ── quickdraw-storybook:start ── -->
+    Storybook's docgen plugin also takes `glob ^13`.
+    <!-- ── quickdraw-storybook:end ── -->
 
 ## Required outside development (the API refuses to boot without them)
 
