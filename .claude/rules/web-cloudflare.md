@@ -40,6 +40,8 @@ what an owner does: the account, the token, the DNS record, and the way back.
 - **To a token that lacks a right, Cloudflare only says "Authentication error".** So `scripts/rights.ts` looks before
   anything is built, and `scripts/deploy.ts` reads out of wrangler's words what is missing. A deploy that asks for
   something new, such as a bucket, needs its right in both, and in `DEPLOYMENT.md`.
+- **A version's message is the site's host, and nothing else.** By it, the next deploy knows whether the Worker of
+  that name is this app, whatever other routes it has. A version without one is judged by its routes.
 - **Nobody can try a deploy without an account.** But `workerd`, which runs in `wrangler dev`, is the server that
   Cloudflare has, too. `bun run test:cloudflare` runs the browser tests about what a server says against it.
   <!-- ── quickdraw-experimental:start ── -->

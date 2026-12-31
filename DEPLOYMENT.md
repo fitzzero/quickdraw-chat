@@ -457,7 +457,8 @@ take the paid plan ($5 a month, in December 2026), and deploy once more after th
 5. **Say what it's called:** `name` in `apps/web-cloudflare/wrangler.jsonc`. Each app in the
    account needs its own, or one writes over the other. And set `CLIENT_URL` and `API_URL` as
    in [step 3](#3-placeholders) above. The site's address stands nowhere else: each deploy
-   takes it from there.
+   takes it from there. It also writes it into the version's message, and stops when the
+   live version belongs to another address.
 
 #### 2. The first deploy, and a look at it
 
@@ -502,6 +503,13 @@ In Cloudflare's dashboard, at your domain → DNS → Records:
 - **Without any record yet,** make one: type `AAAA`, address `100::`, proxied. That one leads
   nowhere, and the Worker answers in its place. Change the old record to this, too, before
   you switch the old host off.
+- **A second address, such as `www.your-domain.com`:** after the first deploy, add a route
+  for it (`www.your-domain.com/*`) at the Worker → Settings → Domains & Routes, and a proxied
+  record. Each deploy keeps the routes at the site's own domain. One can look at the site
+  there, but signing in needs the address in `EXTRA_ALLOWED_ORIGINS`, too.
+- **The site moves to another address:** take the Worker's old routes away, and change
+  `CLIENT_URL`. If the old address is at another domain, the token needs the right for that
+  one, too, until the first deploy is through.
 - **The API's record stays "DNS only"** when the API is on Cloud Run. Otherwise Google can't
   renew its certificate, which one only notices months later.
 

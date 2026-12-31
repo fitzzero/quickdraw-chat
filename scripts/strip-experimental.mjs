@@ -76,6 +76,9 @@ for (const path of [
   "apps/browser-tests/look-steps.ts",
   "apps/browser-tests/pages-steps.ts",
   ".claude/rules/web-experimental.md",
+  // only deploy.yml's look at production asks them
+  "apps/web-cloudflare/scripts/trace.ts",
+  "apps/web-cloudflare/scripts/trace.test.ts",
   "packages/shared/src/contracts/board.ts",
   "packages/shared/src/board-wire.ts",
   "packages/shared/src/board-talk-wire.ts",
@@ -177,6 +180,8 @@ editJson("turbo.json", (data) => {
 });
 editJson("knip.json", (data) => {
   delete data.workspaces["apps/web-experimental"];
+  const cloudflare = data.workspaces["apps/web-cloudflare"];
+  cloudflare.entry = cloudflare.entry.map((glob) => glob.replace(",trace}", "}"));
   // the last strip script to run takes the root's script entry with it
   const others = readdirSync("scripts").filter(
     (name) => /^strip-.*\.mjs$/.test(name) && name !== "strip-experimental.mjs",

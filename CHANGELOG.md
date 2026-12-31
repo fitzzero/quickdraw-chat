@@ -1,5 +1,18 @@
 # Changelog
 
+## The deploy to Cloudflare knows its app (2026-12-31)
+
+No migration. An app on Cloudflare takes over `apps/web-cloudflare/scripts/`, and in `deploy.yml` the look at
+`/cdn-cgi/trace`. Has its Worker a second address already, such as `www`? Then take that route away before the next deploy,
+and add it again afterwards. Later deploys keep it.
+
+### Fixed
+
+- **Two apps with one Worker name no longer write over each other at two domains.** Each deploy writes the site's address
+  into its version, and stops when the live one belongs to another. Until now it only looked at the site's own domain.
+- **One app can have two addresses at its domain.** The deploy stopped at the second one's route.
+- **An old host that answers everything with its first page** no longer passes for Cloudflare in the look at production.
+
 ## The checks on GitHub are quickdraw's (2026-12-31)
 
 No migration. `ci.yml` and `advisories.yml` only call quickdraw's own workflows now, so a fix to a check reaches every app
