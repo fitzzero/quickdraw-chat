@@ -16,6 +16,9 @@ export const renamingOf = (connection: QuickdrawConnection, onSaved: () => void)
     key: "data",
     saves: "together",
     why: whyOf,
+    // In the server's words, before it's asked: a new name is there at once, and so the menu would have none until the
+    // server has refused it
+    check: { name: (name) => (name?.trim() === "" ? "Give yourself a name" : undefined) },
     refused: (answer) => ("error" in answer ? "That name is already taken" : undefined),
     onSaved,
   });

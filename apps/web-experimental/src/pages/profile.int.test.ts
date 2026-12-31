@@ -137,20 +137,32 @@ it("has the newest name in the field until somebody types, and keeps what they h
   });
 });
 
-it("takes no name that has nothing in it, and says so", async () => {
+it("takes no name that has nothing in it, and says so without the server when one can see that", async () => {
   const ada = await createTestUser({ name: "Ada" });
+  const held = hold();
   const { now, frame } = await open(ada.id);
+  const isRefused = (name: string): Promise<void> =>
+    vi.waitFor(() => {
+      expect(now()).toMatchObject({
+        ...{ Beside: "editing", "New name": { value: name, wrong: "Give yourself a name" } },
+      });
+    });
   for (const nothing of ["", "   "]) {
     type(now, nothing);
     now()["New name"].onEnter?.();
-    await vi.waitFor(() => {
-      expect(now()).toMatchObject({
-        ...{ Beside: "editing", "New name": { value: nothing, wrong: "Give yourself a name" } },
-      });
-    });
+    await isRefused(nothing);
     now()["New name"].onEscape?.();
     expect(now()).toMatchObject({ Beside: "seen", "My name": "Ada" });
   }
+  expect(held).toEqual([]);
+  // Nobody sees this sign, and only the server knows that. It says the same
+  type(now, "\u200B");
+  now().Save?.();
+  await vi.waitFor(() => {
+    expect(held).toHaveLength(1);
+  });
+  held[0]?.();
+  await isRefused("\u200B");
   expect(frame.now).toMatchObject({ who: { name: "Ada" } });
 });
 

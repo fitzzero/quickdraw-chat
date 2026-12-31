@@ -394,8 +394,9 @@ window.
   `save` also while it's on its way. In code, that's `its.save?.()`.
 - **What is wrong stands at its field, in the words of the contract's schema:** `.min(1, "What are you called?")`. The
   server says them, because no page has a schema. `check` is for what a page can say by itself, such as two days in the
-  wrong order, or a number that is none. It's only asked about what somebody has changed. `refused` has the words for a
-  "no" that is an answer and no error, and `its.wrong` those that belong to no field.
+  wrong order, or a number that is none. It's only asked about what somebody has changed. A change is everywhere at once,
+  until the server refuses it. So whatever must never be seen needs a `check`, too: the menu would have an account without
+  a name. `refused` has the words for a "no" that is an answer and no error, and `its.wrong` those that belong to no field.
 - **The drawing has a text for that,** below the field: `text("What are you called?").for("Name").onlyIn("wrong")`. Code
   says nothing about it, only `wrong` at the field, and that's in what `editsOf` gives.
 - **What `editsOf` gives stands in the state of the page.** `follow` puts the newest one there at once, and with each
