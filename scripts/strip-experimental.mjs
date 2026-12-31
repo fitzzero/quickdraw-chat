@@ -183,13 +183,14 @@ editJson("knip.json", (data) => {
   delete data.workspaces["apps/web-experimental"];
   const cloudflare = data.workspaces["apps/web-cloudflare"];
   cloudflare.entry = cloudflare.entry.map((glob) => glob.replace(",trace}", "}"));
-  // the last strip script to run takes the root's script entry with it
+  // the last strip script to run takes the root's patterns for scripts with it
   const others = readdirSync("scripts").filter(
     (name) => /^strip-.*\.mjs$/.test(name) && name !== "strip-experimental.mjs",
   );
   if (others.length === 0) {
     const root = data.workspaces["."];
     root.entry = root.entry.filter((glob) => !glob.startsWith("scripts/"));
+    root.project = root.project.filter((glob) => !glob.startsWith("scripts/"));
     if (root.entry.length === 0) delete root.entry;
   }
 });

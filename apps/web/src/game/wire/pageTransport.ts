@@ -1,60 +1,49 @@
 /**
- * The world's wire for the web client: quickdraw protocol v5 frames on a
- * QuickdrawConnection's socket, exactly what the bench bots speak
- * (apps/api/src/bench/bot/socket-transport.ts): `qd:stream:sub` of the
- * world stream (its seed a keyframe, asked again for a keyframe), `qd:stream`
- * items unpacked by one SnapshotDecoder (kept across subscriptions, reset
- * for another server's world), `qd:event` deaths, leaves and joins, `qd:ch`
- * input as a volatile emit. In the page the socket is already in the
- * world's room: GameSurface's useJoin calls watchWorld on every connection,
- * and joinGame while the user plays, so this transport never joins; the
- * world's bounds come from the join's bootstrap. In bench mode (`join:
- * "self"`) it joins and respawns itself on a connection of its own.
- *
- * quickdraw-5.0 finding: without React, `holdStream`, `channelOf` and
- * `onEvent` hold a stream, send on a channel and hear an event, but each
- * takes a live store, and a connection that a QuickdrawProvider has can't
- * have one (`liveStoreOf` throws). In the page this transport runs on such
- * a connection, and `useStream`, `useChannel` and `useEvent` are React
- * hooks, unfit for a 40 Hz game loop. So this module speaks the frames on
- * `connection.socket` itself, under a `no-raw-socket` lint override scoped
- * to this folder (`.oxlintrc.json`). Quickdraw's card "A game inside a
- * React page sends and hears without a hook" asks for a way; when it
- * ships, those three replace the frames, and the override goes.
+ * The world's wire for the web client, over live data of a quickdraw
+ * connection and without a React hook, so a feed of 40 ticks a second
+ * renders no component: `holdStream` holds the world stream (its seed a
+ * keyframe, asked again with `refresh()`), whose items one SnapshotDecoder
+ * unpacks (kept across subscriptions, reset for another server's world);
+ * `onEvent` hears deaths, leaves and joins; `channelOf` sends the input. In
+ * the page the live data is the provider's (`useQuickdraw().live`), and the
+ * socket is already in the world's room: GameSurface's useJoin calls
+ * watchWorld on every connection, and joinGame while the user plays, so this
+ * transport never joins; the world's bounds come from the join's bootstrap.
+ * In bench mode (`join: "self"`) it joins and respawns itself on a
+ * connection of its own.
  */
 
-import type {
-  EventFrame,
-  HelloFrame,
-  StreamFrame,
-  StreamSubscribeReply,
-} from "@fitzzero/quickdraw-core";
-import { callData, type QuickdrawConnection } from "@fitzzero/quickdraw-core/client/core";
+import type { HelloFrame } from "@fitzzero/quickdraw-core";
+import {
+  callData,
+  channelOf,
+  holdStream,
+  onEvent,
+  type LiveChannel,
+  type LiveData,
+  type QuickdrawConnection,
+  type StreamHolding,
+} from "@fitzzero/quickdraw-core/client/core";
 import type {
   GameBootstrap,
   GameInput,
+  GameInputs,
   GameJoin,
   GamePlayerMeta,
   GameTransport,
   GameWire,
+  PackedWorldItem,
   WorldBootstrap,
 } from "@project/shared";
-import {
-  GLOBAL_WORLD_ID,
-  SnapshotDecoder,
-  isGameDeathEvent,
-  isGamePlayerMeta,
-  isPackedWorldItem,
-  isPlayerLeft,
-} from "@project/shared";
+import { GLOBAL_WORLD_ID, SnapshotDecoder, gameContract } from "@project/shared";
+import { NewItems } from "./newItems";
 
 const WORLD = { worldId: GLOBAL_WORLD_ID };
-const WORLD_STREAM = { s: "gameService", stream: "world", scope: GLOBAL_WORLD_ID };
-const SUBSCRIBE_TIMEOUT_MS = 15_000;
 const CONNECT_TIMEOUT_MS = 30_000;
 
 export interface PageTransportOptions {
-  connection: QuickdrawConnection;
+  /** The live data to play on: the page's (`useQuickdraw().live`), or a store of bench mode's own connection. */
+  live: LiveData;
   /**
    * How the socket got into the world's room. `page`: the page's own join
    * calls did and do; the bootstrap watchWorld answered gives the bounds.
@@ -72,50 +61,48 @@ export class PageTransport implements GameTransport {
   /** Unpacks the world stream: kept across resubscribes, reset for another server's world. */
   private readonly decoder = new SnapshotDecoder();
   private serverId: string | null = null;
-  private wire: GameWire | null = null;
+  /** The world stream while the client runs. */
+  private world: StreamHolding<PackedWorldItem> | null = null;
+  private readonly input: LiveChannel<GameInputs>;
   private readonly cleanups: (() => void)[] = [];
   private closed = false;
 
-  constructor(private readonly opts: PageTransportOptions) {}
+  constructor(private readonly opts: PageTransportOptions) {
+    this.input = channelOf(opts.live, { contract: gameContract, channel: "input" });
+  }
 
   public get needsKeyframe(): boolean {
     return this.decoder.needsKeyframe;
   }
 
   public async start(wire: GameWire, spectator: boolean): Promise<GameJoin> {
-    this.wire = wire;
-    const { connection, join } = this.opts;
-    const { socket } = connection;
+    const { live, join } = this.opts;
+    const { connection } = live;
 
     // The hello names the server (another one has another id table and a
-    // world whose ticks start over) and comes with every connection: a new
-    // socket is in no room and holds no subscription, so the world stream
-    // is subscribed again on each. A connection already up hands a new
-    // listener its hello at once (in a microtask)
+    // world whose ticks start over) and comes with every connection, before
+    // the seed that the stream's new subscription brings. A connection
+    // already up hands a new listener its hello at once (in a microtask)
     const onHello = (hello: HelloFrame): void => {
       if (hello.serverId !== this.serverId) this.decoder.reset();
       this.serverId = hello.serverId;
       wire.follow(hello.serverId);
-      void this.subscribeWorld();
     };
     this.cleanups.push(connection.onHello(onHello));
-
-    const onStream = ([service, stream, , item]: StreamFrame): void => {
-      if (service === "gameService" && stream === "world" && isPackedWorldItem(item)) {
-        wire.snapshot(this.decoder.decode(item.b));
-      }
-    };
-    const onEvent = ([service, event, payload]: EventFrame): void => {
-      if (service !== "gameService") return;
-      if (event === "death" && isGameDeathEvent(payload)) wire.death(payload);
-      else if (event === "playerLeft" && isPlayerLeft(payload)) wire.left(payload.id);
-      else if (event === "playerJoined" && isGamePlayerMeta(payload)) this.opts.onPlayer?.(payload);
-    };
-    socket.on("qd:stream", onStream);
-    socket.on("qd:event", onEvent);
+    this.holdWorld(wire);
+    const held = [
+      onEvent(live, { contract: gameContract, event: "death" }, (death) => {
+        wire.death(death);
+      }),
+      onEvent(live, { contract: gameContract, event: "playerLeft" }, ({ id }) => {
+        wire.left(id);
+      }),
+      onEvent(live, { contract: gameContract, event: "playerJoined" }, (meta) => {
+        this.opts.onPlayer?.(meta);
+      }),
+    ];
     this.cleanups.push(() => {
-      socket.off("qd:stream", onStream);
-      socket.off("qd:event", onEvent);
+      for (const each of held) each.release();
     });
 
     if (join.kind === "self" && connection.getState().hello === null) {
@@ -123,10 +110,7 @@ export class PageTransport implements GameTransport {
       await waitForHello(connection);
     }
 
-    // Bench mode opens a connection of its own, so its first hello (and the
-    // subscription it brings) lands before the join below, as the bots order
-    // them; on a connection already up the subscription follows a microtask
-    // later, and the seed is a keyframe the next snapshots supersede anyway
+    // The stream is subscribed before the join below, as the bots order them
     if (join.kind === "self") return this.joinSelf(connection, spectator);
 
     const bootstrap = join.bootstrap();
@@ -159,52 +143,48 @@ export class PageTransport implements GameTransport {
     return { bounds: bootstrap.bounds, ...(own === undefined ? {} : { own }) };
   }
 
-  /** Subscribes the world stream; its seed (a keyframe) names every player and replaces the food held. */
-  private subscribeWorld(): Promise<boolean> {
-    if (this.closed) return Promise.resolve(false);
-    return new Promise((resolve) => {
-      const timeout = setTimeout(() => {
-        resolve(false);
-      }, SUBSCRIBE_TIMEOUT_MS);
-      this.opts.connection.socket.emit(
-        "qd:stream:sub",
-        WORLD_STREAM,
-        (reply: StreamSubscribeReply) => {
-          clearTimeout(timeout);
-          if (reply.ok) {
-            for (const seed of reply.seed) {
-              if (isPackedWorldItem(seed)) this.wire?.keyframe(this.decoder.decode(seed.b));
-            }
-          }
-          resolve(reply.ok);
-        },
-      );
+  /**
+   * Holds the world stream, which is subscribed again on every connection. A
+   * seed is a keyframe: it names every player and replaces the food held. It
+   * carries no send time, and every tick's snapshot does.
+   */
+  private holdWorld(wire: GameWire): void {
+    const items = new NewItems<PackedWorldItem>(({ b }) => {
+      const snapshot = this.decoder.decode(b);
+      if (snapshot.t === undefined) wire.keyframe(snapshot);
+      else wire.snapshot(snapshot);
+    });
+    const world = holdStream(
+      this.opts.live,
+      { contract: gameContract, stream: "world", scope: GLOBAL_WORLD_ID },
+      (feed) => {
+        items.take(feed.items);
+      },
+    );
+    items.startFresh(world);
+    this.world = world;
+    this.cleanups.push(() => {
+      world.release();
     });
   }
 
-  /** A held feed subscribed again answers a fresh seed. */
+  /** A new seed; resolves once it went to the wire. */
   public async requestKeyframe(): Promise<void> {
-    await this.subscribeWorld();
+    await this.world?.refresh();
   }
 
+  /**
+   * Fire and forget: dropped while the connection is down or backed up, and
+   * the next message repeats a dropped one's frames.
+   */
   public sendInput(frames: GameInput[]): void {
-    // `qd:ch`: fire and forget on Socket.IO's volatile flag, which drops a
-    // message while the transport is still writing the last one (a second
-    // send in the same task, before engine.io's drain a microtask later) and
-    // never looks at a backlog; the next message repeats a dropped one's
-    // frames. useChannel and channelOf drop one only on a real backlog, and
-    // that rule comes here when channelOf can replace this wire
-    // (the finding above). Nothing goes out while the connection is down (a
-    // closing socket logs each write as an error): the next message after
-    // the hello carries the frames
-    if (this.opts.connection.getState().status !== "connected") return;
-    this.opts.connection.socket.volatile.emit("qd:ch", ["gameService", "input", { frames }]);
+    this.input.send({ frames });
   }
 
   /** Bench mode respawns itself; in the page the dialog's Respawn runs joinGame again. */
   public respawn(): void {
     if (this.opts.join.kind !== "self" || this.closed) return;
-    callData(this.opts.connection, {
+    callData(this.opts.live.connection, {
       service: "gameService",
       method: "respawn",
       input: WORLD,
@@ -216,18 +196,10 @@ export class PageTransport implements GameTransport {
 
   public close(): void {
     this.closed = true;
-    for (const cleanup of this.cleanups.splice(0)) cleanup();
-    const { connection, join } = this.opts;
-    if (join.kind === "self") {
-      connection.close();
-      return;
-    }
     // The page's socket outlives this client (a party, another route of the
-    // app): leave the world stream, or its snapshots keep arriving for
-    // nobody. A new socket holds no subscription, so a closed one needs none
-    if (connection.getState().status === "connected") {
-      connection.socket.emit("qd:stream:unsub", WORLD_STREAM);
-    }
+    // app): letting go of the world stream unsubscribes it
+    for (const cleanup of this.cleanups.splice(0)) cleanup();
+    if (this.opts.join.kind === "self") this.opts.live.connection.close();
   }
 }
 

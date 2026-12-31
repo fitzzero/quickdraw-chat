@@ -21,7 +21,7 @@
     "bench:server": "tsx src/bench/standalone.ts"
   },
   "dependencies": {
-    "@fitzzero/quickdraw-core": "^5.7.1",
+    "@fitzzero/quickdraw-core": "^5.8.0",
     "@opentelemetry/api": "~1.9.1",
     "@opentelemetry/exporter-trace-otlp-proto": "^0.223.3",
     "@opentelemetry/resources": "^2.12.2",

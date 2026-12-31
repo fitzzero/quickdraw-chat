@@ -290,10 +290,9 @@ if (existsSync(apiDocsIndex)) {
 }
 
 editJson(".oxlintrc.json", (data) => {
-  // The bench and game-client overrides target paths DELETE_PATHS removes.
+  // The bench's override targets paths DELETE_PATHS removes.
   data.overrides = (data.overrides ?? []).filter(
-    (override) =>
-      !override.files?.some((glob) => glob.includes("bench") || glob.includes("apps/web/src/game")),
+    (override) => !override.files?.some((glob) => glob.includes("bench")),
   );
 });
 
@@ -304,15 +303,15 @@ editJson("knip.json", (data) => {
   // quickdraw-docs (docs:generate) loads the contracts with the root's tsx,
   // which knip cannot see once no root script runs it (bench:compare did)
   data.workspaces["."].ignoreDependencies = ["tsx"];
-  // The last fork script to run takes the root's script entry with it: each
-  // one deletes itself. The project pattern stays for scripts/audit.mjs, the
-  // one module left there, whose entry is the root's audit script
+  // The last fork script to run takes the root's patterns for scripts with it:
+  // each one deletes itself, and no other module is left there
   const others = readdirSync("scripts").filter(
     (name) => /^strip-.*\.mjs$/.test(name) && name !== "strip-game.mjs",
   );
   if (others.length === 0) {
     const root = data.workspaces["."];
     root.entry = root.entry.filter((glob) => !glob.startsWith("scripts/"));
+    root.project = root.project.filter((glob) => !glob.startsWith("scripts/"));
     if (root.entry.length === 0) delete root.entry;
   }
 });

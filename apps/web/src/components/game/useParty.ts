@@ -7,8 +7,8 @@
  * leaving or ending it, and what the page reads of it: the party's events
  * from its host (the page's own death, the leaderboard) and the server's
  * word that it ended (partyClosed, hostLeft). The game itself plays in
- * the page's game client, which takes the party's feeds through PartyWire
- * on this same socket (one socket per user).
+ * the page's game client, which holds the party's feeds on this same
+ * socket (one socket per user).
  *
  * The page's socket outlives the page (the provider is the app's): a page
  * that stops showing its party (another page of the app) ends it as its

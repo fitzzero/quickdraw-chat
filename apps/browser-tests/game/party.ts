@@ -5,7 +5,7 @@
  * relay to the host (a Node host has no WebRTC):
  *
  *   1. both join the party (the dialog's code field: joinParty, then
- *      partyEvents and partyWorld from the host through PartyWire) and
+ *      partyEvents and partyWorld from the host, over its link) and
  *      play (Start: playParty, the host spawns them);
  *   2. each sees the other's snake move, from the host's snapshots;
  *   3. a death reaches both on partyEvents, and the dead player respawns
