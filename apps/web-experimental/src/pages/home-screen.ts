@@ -1,11 +1,13 @@
 // What the home page shows, and the dialog with the code of one thing that the starter has.
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
-import { CODE, LOGO, TITLE } from "../standard";
-import { type Around, type Open, looks, onDesk, onPhone } from "./frame-screen";
+import { type Around, type Open, looks } from "./frame-screen";
+import { barOnDesk, barOnPhone } from "./home-bar";
 import Drawing from "./home-drawing";
-import { look } from "./home-look";
+import { look, lookIn } from "./home-look";
+import { light, lightUp, signOn } from "./home-sketches";
 import {
   BUILT_WITH,
+  CODE,
   COMMANDS,
   CORE_NPM_URL,
   FEATURES,
@@ -15,15 +17,18 @@ import {
   type Feature,
   type Line,
   type Piece,
+  TITLE,
   WORDS,
 } from "./home-words";
-import { type OurPage, type Setter, frame } from "./pages";
+import { type OurPage, type Setter, app, frame } from "./pages";
 import { type Place, type Some, inRows, placesIn } from "./rows";
 import { across, isPhone } from "./windows";
 
 interface State extends Open {
   /** The one whose code somebody reads, by its id. */
   readonly reads?: string | undefined;
+  /** Somebody has moved a mouse here. */
+  readonly hasMouse?: boolean;
 }
 
 const Part = (name: string): Fill<typeof Drawing, "Part"> => name;
@@ -70,9 +75,10 @@ const LineOf = ({ pieces }: Line): Fill<typeof Drawing, "Line"> => ({
 
 /** The page itself, on a desk as on a phone. */
 function page(around: Around, open: (feature: Feature) => void) {
-  const size = across(around);
+  // Nothing stands beside the page, so each desk has room for three
+  const size = isPhone(around) ? across(around) : 3;
   return {
-    "Large logo": LOGO,
+    ...signOn(isPhone(around) ? "on a phone" : "on a desk"),
     Name: WORDS.title,
     Tagline: WORDS.tagline,
     Subtitle: WORDS.subtitle,
@@ -115,6 +121,26 @@ function dialog({ reads }: State, set: Setter<State>) {
   };
 }
 
+/** So long nobody has to pull at the edge of the window until the page goes by its new height, in milliseconds. */
+const RESTS = 150;
+/** Says how high the window is, and once more each time that this has changed. Answers with how to stop. */
+function watchHeight(tell: (high: number) => void): () => void {
+  let rests: ReturnType<typeof setTimeout> | undefined;
+  const now = (): void => {
+    tell(innerHeight);
+  };
+  const soon = (): void => {
+    clearTimeout(rests);
+    rests = setTimeout(now, RESTS);
+  };
+  now();
+  addEventListener("resize", soon);
+  return () => {
+    clearTimeout(rests);
+    removeEventListener("resize", soon);
+  };
+}
+
 let read = (_: string): void => undefined;
 /** One function for all cards, so none of them runs again for nothing. */
 const open = ({ id }: Feature): void => {
@@ -122,19 +148,30 @@ const open = ({ id }: Feature): void => {
 };
 const home: OurPage<"/", State> = {
   tab: TITLE,
-  skin: ({ puts }) => puts(look),
+  skin: ({ puts, high }) => puts(lookIn(high)),
   follow: (set) => {
     read = (reads) => {
       set(() => ({ reads }));
     };
-    return undefined;
+    const stops = [
+      lightUp(() => {
+        set(() => ({ hasMouse: true }));
+      }),
+      watchHeight((high) => {
+        app.set(() => ({ high }));
+      }),
+    ];
+    return () => {
+      for (const stop of stops) stop();
+    };
   },
   show: (now, set) => {
     const own = page(now, open);
     const over = { Looks: { "Each look": looks(now, frame) }, "One feature": dialog(now, set) };
+    const lies = now.hasMouse === true ? { behind: light } : {};
     return isPhone(now)
-      ? fill(Drawing, "Home phone", { ...onPhone(now, frame, set), Main: own, ...over })
-      : fill(Drawing, "Home", { ...onDesk(now, frame, set), ...own, ...over });
+      ? fill(Drawing, "Home phone", { ...barOnPhone(now, frame, set), Main: own, ...over }, lies)
+      : fill(Drawing, "Home", { ...barOnDesk(now, frame, set), ...own, ...over }, lies);
   },
 };
 export default home;

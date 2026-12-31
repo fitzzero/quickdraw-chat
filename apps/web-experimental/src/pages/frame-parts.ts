@@ -102,7 +102,7 @@ export const frame = {
           "This chat": title("Weekend trip").example.rest.onlyIn("in a chat"),
           "Gray name": box.wide(140).high(20).at("left middle").onlyIn("in some chat"),
         }),
-        Look: button.row.high(44).at("right middle").onlyIn("with the look")({
+        Look: button.row.high(44).at("right middle")({
           Half: text("◐").at("middle"),
           // As wide as the longest name, so nothing beside it moves
           "Its name": text("Quickdraw").example.wide(96).onlyIn("with its name"),

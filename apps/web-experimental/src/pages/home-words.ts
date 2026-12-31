@@ -17,6 +17,7 @@ declare const LANDING: string;
 export const WORDS = JSON.parse(LANDING) as Landing;
 
 export { CORE_NPM_URL };
+export { CODE, TITLE } from "../standard";
 export const BUILT_WITH: readonly string[] = STACK_CHIPS;
 export const COMMANDS: readonly string[] = CLONE_COMMANDS;
 // ── quickdraw-template:start ──

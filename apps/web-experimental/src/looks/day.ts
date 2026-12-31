@@ -18,6 +18,16 @@ export const day = putsOn(
       ...{ shade: 0x1d214470, shadow: 0x3f4a8cff, ink: INK, hint: 0x5a628fff },
       ...{ ring: VIOLET, mark: 0x7c4dff40 },
     },
+    tree: {
+      ...{ trunk: 0x9a80f5ff, "trunk, dark": 0x4a32b8ff },
+      ...{ leaves: 0xc3adffff, "leaves, dark": 0x5a3ad6ff },
+      ...{ wires: 0x3fa9efff, "wires, dark": 0x2457c9ff },
+      ...{ fruits: 0x52bdf5ff, "fruits, dark": 0x2f74e0ff },
+      ...{ "light on it": 0xffffffff, "light in it": 0xe8fbff99 },
+      ...{ "glow of the wires": 0, "glow of the leaves": 0 },
+      "its shadow": 0x3f4a8c3d,
+    },
+    atMouse: 0xffffff1c,
     rim: { from: 0x58b7f2c0, via: 0x7f93f080, to: 0x8a5cffc0, goes: "down right" },
     faint: { from: 0x58b7f280, via: 0x8a9af04d, to: 0x8a5cff80, goes: "down right" },
     lit: { from: 0x2f9fe6ff, via: 0x5c74f2ff, to: 0x7a45ffff, goes: "down right" },
@@ -47,7 +57,6 @@ export const day = putsOn(
     goingEdge: [0xd5c8ffff, 0xc5b4fbff],
     code: { fill: 0xf4f6ffff, edge: 0x7f93f059 },
     ...{ gray: 0x5c6bd91f, danger: 0xd0455f99 },
-    light: { fill: 0xffffff59, light: 0xffffffff, glow: { soft: 260, strong: 0.95 } },
     inks: {
       ...{
         name: 0x4a35c9ff,

@@ -1,6 +1,7 @@
 // The boxes of the home page, beside the frame: how large they are, and what for.
-import { inTheMiddle, lookOf, small } from "../looks/look";
+import { type Boxes, type PageLook, freeLookOf, inTheMiddle, only, small } from "../looks/look";
 import Drawing from "./home-drawing";
+import { HIGH } from "./windows";
 
 /** Letters of code are all equally wide. */
 const code = {
@@ -18,69 +19,116 @@ const heading = {
   words: { size: 26, line: 34, track: -0.5 },
   job: "headline",
 } as const;
-const way = { pad: [12, 22], middle: true, words: { weight: 600 } } as const;
+const start = { pad: [12, 22], middle: true, words: { weight: 600 } } as const;
 const shell = { pad: 20, round: 16, job: "code" } as const;
 const [plain, prompt] = [
   { words: code, job: "plain" },
   { words: code, job: "keyword" },
 ] as const;
 const soft = { job: "soft" } as const;
+/**
+ * What comes after the first screen. On a phone 390 wide, its first title is a bit wider than the room that this leaves: so it
+ * has two lines in each look, and not only where a title has wider letters.
+ */
+const section = { pad: [32, 12], gap: 12 } as const;
 
-export const look = lookOf(Drawing, "Home", {
-  "Home.Page.Main.Top": { pad: [40, 0] },
-  "Home.Page.Main.Top.Pitch": { pad: [24, 0], gap: 18, circle: 220, job: "light" },
-  "Home.Page.Main.Top.Pitch.Large logo": { job: "logo" },
-  "Home.Page.Main.Top.Pitch.Name": {
+/** It goes from one edge of the window to the other. */
+const bar = { round: 0, job: "bar" } as const;
+const way = { job: "way" } as const;
+/** What doesn't fit beside the pages in one line. */
+const tiny = { words: { size: 12, line: 16 }, ...soft } as const;
+
+const BOXES: Boxes<typeof Drawing> = {
+  Home: { pad: 0, gap: 0 },
+  "Home phone": { pad: 0, gap: 0 },
+  "Home.Bar": { ...bar, pad: [6, 20], gap: 8 },
+  "Home.Bar.Brand": { pad: [6, 12], gap: 10, round: 12, job: "way" },
+  "Home.Bar.Brand.Logo": { job: "logo" },
+  // The pages stand right beside it. In letters of its own, it would move them
+  "Home.Bar.Brand.App": { words: { size: 17, weight: 600, line: 24 }, job: "named" },
+  "Home.Bar.Menu": { pad: [0, 8], gap: 2 },
+  "Home.Bar.Menu.Start": way,
+  "Home.Bar.Menu.Chats": way,
+  // ── quickdraw-game:start ──
+  "Home.Bar.Menu.Play": way,
+  "Home.Bar.Menu.Scores": way,
+  // ── quickdraw-game:end ──
+  "Home.Bar.Menu.Boards": way,
+  "Home.Bar.User": { gap: 8 },
+  "Home.Bar.User.Me": { pad: 4, circle: 22, job: "can" },
+  "Home.Bar.User.Me.Face": { circle: 18, job: "face" },
+  "Home.Bar.User.Sign In": { pad: [8, 16], words: { weight: 600 }, job: "me" },
+  "Home.Bar.User.Gray me": { round: 12, job: "gray" },
+  "Home.Bar.User.Slow": tiny,
+  "Home.Bar.User.Old": tiny,
+  "Home.Bar.User.Load again": { job: "still" },
+  "Home.Bar.Standard": only,
+  "Home.Bar.Code": way,
+  "Home phone.Bar": { ...bar, pad: [6, 8], gap: 4 },
+  // At both ends there's so much room that the bar and the looks lie on nothing there. Whoever goes through the page by
+  // keyboard always has that much around the place where they are, too
+  "Home.Main": { pad: [80, 24], gap: 16 },
+  "Home phone.Main": { pad: [72, 12] },
+  "Home.Main.First screen": { gap: 0 },
+  "Home.Main.First screen.Around": { pad: 0, gap: 0 },
+  "Home.Main.First screen.Around.Pitch": { pad: 0, gap: 12 },
+  "Home.Main.First screen.Around.Pitch.Tree": { job: "logo" },
+  "Home.Main.First screen.Around.Pitch.Small tree": { job: "logo" },
+  "Home.Main.First screen.Around.Pitch.Large logo": { job: "logo" },
+  "Home.Main.First screen.Around.Pitch.Name": {
     ...{ ...inTheMiddle, words: { size: 60, weight: 800, line: 68, track: -2 }, job: "name" },
   },
-  "Home.Page.Main.Top.Pitch.Tagline": {
+  "Home.Main.First screen.Around.Pitch.Tagline": {
     ...{ middle: true, words: { size: 20, weight: 600, line: 28 }, job: "strong" },
   },
-  "Home.Page.Main.Top.Pitch.Subtitle": { middle: true, words: { size: 16, line: 25 }, ...soft },
-  "Home.Page.Main.Top.Pitch.Ways": { pad: [8, 0] },
+  "Home.Main.First screen.Around.Pitch.Subtitle": {
+    middle: true,
+    words: { size: 16, line: 25 },
+    ...soft,
+  },
+  "Home.Main.First screen.Around.Pitch.Ways": { pad: [8, 0] },
   // ── quickdraw-game:start ──
-  "Home.Page.Main.Top.Pitch.Ways.Play the demo": { ...way, job: "first" },
+  "Home.Main.First screen.Around.Pitch.Ways.Play the demo": { ...start, job: "first" },
   // ── quickdraw-game:end ──
-  "Home.Page.Main.Top.Pitch.Ways.View on GitHub": { ...way, job: "second" },
-  "Home.Page.Main.Top.Pitch.Built with": { gap: 8 },
-  "Home.Page.Main.Top.Pitch.Built with.Parts": { pad: 0, gap: 8 },
-  "Home.Page.Main.Top.Pitch.Built with.Parts.Part": {
+  "Home.Main.First screen.Around.Pitch.Ways.View on GitHub": { ...start, job: "second" },
+  "Home.Main.First screen.Around.Pitch.Built with": { gap: 8 },
+  "Home.Main.First screen.Around.Pitch.Built with.Parts": { pad: 0, gap: 8 },
+  "Home.Main.First screen.Around.Pitch.Built with.Parts.Part": {
     ...{ pad: [5, 13], pill: 15, words: small, job: "chip" },
   },
-  "Home.Page.Main.What you get": { pad: [32, 0], gap: 12 },
-  "Home.Page.Main.What you get.Over": over,
-  "Home.Page.Main.What you get.Promise": heading,
-  "Home.Page.Main.What you get.Shelf": { pad: [3, 0], gap: 12 },
-  "Home.Page.Main.What you get.Shelf.Place": { pad: 0 },
-  "Home.Page.Main.What you get.Shelf.Place.Feature": {
+  "Home.Main.What you get": section,
+  "Home.Main.What you get.Over": over,
+  "Home.Main.What you get.Promise": heading,
+  "Home.Main.What you get.Shelf": { pad: [3, 0], gap: 12 },
+  "Home.Main.What you get.Shelf.Place": { pad: 0 },
+  "Home.Main.What you get.Shelf.Place.Feature": {
     ...{ pad: 20, gap: 8, round: 18, middle: false },
     ...{ words: { weight: 400 }, job: "thing" },
   },
-  "Home.Page.Main.What you get.Shelf.Place.Feature.Sign": { words: { size: 26, line: 36 } },
-  "Home.Page.Main.What you get.Shelf.Place.Feature.Feature title": {
+  "Home.Main.What you get.Shelf.Place.Feature.Sign": { words: { size: 26, line: 36 } },
+  "Home.Main.What you get.Shelf.Place.Feature.Feature title": {
     ...{ words: { size: 16, weight: 600 }, job: "named" },
   },
-  "Home.Page.Main.What you get.Shelf.Place.Feature.Short": {
+  "Home.Main.What you get.Shelf.Place.Feature.Short": {
     words: { size: 14, line: 21 },
     ...soft,
   },
-  "Home.Page.Main.What you get.Shelf.Place.Feature.View the code": { words: small, job: "over" },
-  "Home.Page.Main.Quick start": { pad: [32, 0], gap: 12 },
-  "Home.Page.Main.Quick start.Over it": over,
-  "Home.Page.Main.Quick start.In four commands": heading,
-  "Home.Page.Main.Quick start.Terminal": shell,
-  "Home.Page.Main.Quick start.Terminal.All": { gap: 8 },
-  "Home.Page.Main.Quick start.Terminal.All.Command": { pad: 0 },
-  "Home.Page.Main.Quick start.Terminal.All.Command.Prompt": prompt,
-  "Home.Page.Main.Quick start.Terminal.All.Command.Types": plain,
+  "Home.Main.What you get.Shelf.Place.Feature.View the code": { words: small, job: "over" },
+  "Home.Main.Quick start": section,
+  "Home.Main.Quick start.Over it": over,
+  "Home.Main.Quick start.In four commands": heading,
+  "Home.Main.Quick start.Terminal": shell,
+  "Home.Main.Quick start.Terminal.All": { gap: 8 },
+  "Home.Main.Quick start.Terminal.All.Command": { pad: 0 },
+  "Home.Main.Quick start.Terminal.All.Command.Prompt": prompt,
+  "Home.Main.Quick start.Terminal.All.Command.Types": plain,
   // ── quickdraw-template:start ──
-  "Home.Page.Main.Quick start.Terminal.All.Then": { words: code, job: "comment" },
-  "Home.Page.Main.Quick start.Terminal.All.Fork.Another prompt": prompt,
-  "Home.Page.Main.Quick start.Terminal.All.Fork.Fork command": plain,
+  "Home.Main.Quick start.Terminal.All.Then": { words: code, job: "comment" },
+  "Home.Main.Quick start.Terminal.All.Fork.Another prompt": prompt,
+  "Home.Main.Quick start.Terminal.All.Fork.Fork command": plain,
   // ── quickdraw-template:end ──
-  "Home.Page.Main.Quick start.Links": { pad: [16, 0], gap: 8 },
-  "Home.Page.Main.Quick start.License": { words: small, ...soft },
-  "Home.Page.Main.Below the looks": { job: "room" },
+  "Home.Main.Quick start.Links": { pad: [16, 0], gap: 8 },
+  "Home.Main.Quick start.License": { words: small, ...soft },
   // It cuts off the shadow around them, so there's room for that
   "Home.Looks": { pad: [12, 24] },
   "Home.Looks.All": { pad: 5, gap: 2, pill: 27, job: "looks" },
@@ -113,4 +161,14 @@ export const look = lookOf(Drawing, "Home", {
   "Home.One feature.Story.Both.View source": {
     ...{ pad: [8, 16], words: { weight: 600 }, job: "first" },
   },
-});
+};
+
+/** So much of the window the first screen takes at least, in pixels. Then what comes after it looks out below. */
+const mostOf = (window: number): number => Math.max(480, Math.round(window * 0.76));
+/** For a window that is so many pixels high. */
+export const lookIn = (window: number): PageLook =>
+  freeLookOf(Drawing, {
+    ...BOXES,
+    "Home.Main.First screen.So high": { high: mostOf(window), job: "room" },
+  });
+export const look = lookIn(HIGH);

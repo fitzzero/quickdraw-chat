@@ -20,6 +20,9 @@ paths:
   - "apps/browser-tests/tests/develop-here.spec.ts"
   - "apps/browser-tests/develop-steps.ts"
   - "apps/browser-tests/tests/first-here.spec.ts"
+  - "apps/browser-tests/first-steps.ts"
+  - "apps/browser-tests/tests/home-here.spec.ts"
+  - "apps/browser-tests/tests/tree-here.spec.ts"
   - "apps/browser-tests/tests/letters-here.spec.ts"
   - "apps/browser-tests/letters.ts"
   - "apps/browser-tests/tests/lab.spec.ts"
@@ -194,7 +197,7 @@ preview have it at the same address, and hear of changes, too.
 
 ## Pages in the frame
 
-`src/pages/`, at `/` and below.
+`src/pages/`, at `/` and below. The home page has no frame around it (below), and all else holds for that one, too.
 
 - **One script for all of them** (`pages-page.ts`), one line to the server, and one `Frame`:
   who is here, and their latest chats. So nothing of that is asked for again when somebody goes on, and
@@ -272,7 +275,10 @@ preview have it at the same address, and hear of changes, too.
   into rows (`rows.ts`), as many as have room (`across`). A long title in the bar goes on in the next line.
   A page's policy still allows styles in the HTML (`scripts/policy.ts`). Since a board knows every word that one can
   draw with, each page would load all of them, and the code for tables (`scripts/drawings.ts`). As somebody leaves a
-  page, it can still ask for a picture that has just come, and the policy refuses that (`scripts-here.spec.ts`). A
+  page, it can still ask for a picture that has just come, and the policy refuses that (`scripts-here.spec.ts`). No box
+  can say how much of the window it takes at least (`So high` in `home-drawing.ts`). What lies on top of a page is no
+  `<header>`, and Tab only comes to it after the page (`Bar`, in the same file). A sheet that ends in one point is half as
+  strong there, so a leaf has a blunt tip (`src/tree/crown.ts`). A
   stroke that has waited for long is made anew (`OLD` in `board-wire.ts`). And the server counts what a `Room` leaves
   out of its weight (`weight.ts`), asks it with an empty stroke whether it has drawn one already (`drawing.ts`),
   shortens what it keeps of a refusal (`size.ts`), and gives out copies of an older drawing (`pins.ts`).
@@ -356,6 +362,39 @@ preview have it at the same address, and hear of changes, too.
   that nobody takes for a field or a button.
 - **All that holds for the pages holds in each look.** Their browser tests run in the bones, and once more
   in the glass (`playwright.config.ts`).
+
+## The home page
+
+`home-*.ts` in `src/pages/`, at `/`.
+
+- **It stands free:** nothing of the frame is around it, also for somebody who is signed in. Its own bar (`home-bar.ts`) lies
+  over the page and has what is in the menu of all others. On a phone, that same menu opens at the same button.
+- **What stands beside something else in the bar has the letters of all looks,** so the app's name there is `named`. As a
+  `title`, it would be wider in Book, and all pages beside it would move.
+- **The first screen is as high as 76 % of the window,** and 480 pixels at least. quickdraw-ui can't say that yet. So a box that
+  nobody sees is that high (`So high`), and its look comes from `lookIn(high)`. The window's height is in what all pages share,
+  because a page may only choose its look by that. Until the script comes, `pages.css` says the same.
+- **What code draws there is in `home-sketches.ts`:** the tree, and a little light that goes with the mouse. The light has its
+  color in a look (`atMouse`), and a look without one has none. It only lies on the page once somebody moves a mouse, so a
+  phone never has it. `home-here.spec.ts` looks whether one can read all words in it.
+- **The tree is in `src/tree/`,** and nothing else needs that folder. An app with a sign of its own changes one line at the top
+  of `home-sketches.ts`. Then the folder and `tree-here.spec.ts` can go.
+  - `figure.ts` has its shape and `leaves.ts` its leaves, both only in numbers. `tree.ts` says when it moves.
+  - It knows no color: `tree` in each look has all of them (`TreeColors` in `look.ts`). The bones have none, so there it's a
+    drawing in thin lines.
+  - There are two of it. The plain one (`plain.ts`) is in the HTML, on paper, and where there's no graphics card. The real one
+    (`body.ts`, `crown.ts`) comes once the engine draws, and no other page asks for it.
+- **It only moves while somebody sees it.** On a slow device it has 30 pictures a second. When a picture takes more than 60
+  milliseconds even so, it stands still, and tries again after a pause. For whoever wants less motion, it never moves. While another look comes, it
+  waits: only when both looks draw the same shapes in the same order, the one glides into the other. So each look draws all
+  of them, also those that nobody sees in it.
+- **Code that draws asks `engine` who draws the page right now** (`engine.ts`): quickdraw-ui, or still the browser.
+- **What code draws in a first picture goes into the style sheets of each look** (`drawn.ts`), in as few letters as possible.
+  quickdraw-ui would write it into the HTML, in the colors of one look, and that has to be the same in all of them. It can only
+  be lines, sheets and dots in one color. Anything else stops the build.
+- **A test stops the page's clock before it looks at the tree** (`stopTime` and `goOnBy` in `pages-steps.ts`). A computer without
+  a graphics card draws so few pictures that the tree would stand still. And whoever compares two pictures of a page covers
+  what lives on it (`cover` in `first-steps.ts`).
 
 ## Looks
 

@@ -332,6 +332,8 @@ echo "   4. Start it, as README.md says under 'Quick Start' (database: $DB_NAME)
 echo "   5. What the app says of itself is in apps/web/src/lib/site.ts and in apps/web/src/messages/en.json"
 echo "      ('Landing'), and its logo, its icons and the picture below a shared link"
 echo "      (shared-link.png) are in apps/web/public"
+[ -z "$STANDARD_ONLY" ] && echo "      The home page has a tree above the app's name. For your logo there, change one line in" &&
+  echo "      apps/web-experimental/src/pages/home-sketches.ts"
 [ -z "$WITHOUT_GAME" ] && echo "   6. Another engine than PixiJS for the game? See docs/game-renderer.md"
 echo ""
 echo "   A merge into main deploys nothing until you say where to: DEPLOYMENT.md has the ways."

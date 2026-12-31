@@ -3,6 +3,9 @@
 // any script. So quickdraw-ui has to go by the same widths.
 export const WIDTHS = [600, 900, 1180] as const;
 
+/** The build writes each page for a window that is so many pixels high. Until its script is there, CSS knows better. */
+export const HIGH = 800;
+
 /** What a page knows of its window: the largest of these widths that it has, or 0. */
 interface InWindow {
   readonly here: { readonly wide: number };

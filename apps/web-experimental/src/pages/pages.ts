@@ -22,6 +22,8 @@ export const frame = frameOn(connection);
 export interface Shared extends Around {
   /** Puts the look on a page that somebody wears. */
   readonly puts: Puts;
+  /** How high the window is, in pixels. Only the home page goes by that, so it's as it was there last. */
+  readonly high: number;
   /** While one develops, it's another one for each new code of the page that is there. */
   readonly times?: number;
 }
@@ -31,6 +33,7 @@ export type SharedNow = Now<Shared>;
 export type OurPage<Address extends string, State extends object> = Page<Shared, Address, State>;
 /** What changes something there. */
 export type { Setter } from "@fitzzero/quickdraw-ui/engine";
+export { engine } from "./engine";
 /** A page as the build sees it, which only asks what it shows at first. What else is true there, its own code knows. */
 export interface AnyPage {
   readonly tab: string | ((now: never) => string);
@@ -92,7 +95,7 @@ export const app = pages(steady(PAGES), {
     const puts = (): Skin => {
       throw new Error("No look has come yet");
     };
-    return { ...NOTHING_YET, look, awaited, puts };
+    return { ...NOTHING_YET, look, awaited, puts, high: innerHeight };
   },
 });
 

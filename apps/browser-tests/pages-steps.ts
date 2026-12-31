@@ -21,6 +21,18 @@ export async function pictureOf(what: Locator): Promise<string> {
   return picture;
 }
 
+/** From here on, the page's time only goes on when the test says so. Before that, it needs `page.clock.install()`. */
+export async function stopTime(page: Page): Promise<void> {
+  // oxlint-disable-next-line project/by-role-and-name -- the page's own clock
+  const now = await page.evaluate(() => Date.now());
+  // A busy computer takes a while until it gets there, and there's no way back
+  await page.clock.pauseAt(now + 10_000);
+}
+/** Goes on by so many pictures. For the page, so many milliseconds lie between two of them, however long the computer takes. */
+export async function goOnBy(page: Page, pictures: number, each = 50): Promise<void> {
+  for (let k = 0; k < pictures; k += 1) await page.clock.fastForward(each);
+}
+
 /**
  * What the browser tells a screen reader to be the main title. While a page runs, `aria-level` hands that on
  * from one title to the next, and Playwright's own `level` only knows whether something is an `<h1>`.

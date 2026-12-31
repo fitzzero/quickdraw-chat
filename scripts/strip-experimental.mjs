@@ -60,6 +60,8 @@ for (const path of [
   "apps/browser-tests/tests/chat-here.spec.ts",
   "apps/browser-tests/tests/files-here.spec.ts",
   "apps/browser-tests/tests/first-here.spec.ts",
+  "apps/browser-tests/tests/home-here.spec.ts",
+  "apps/browser-tests/tests/tree-here.spec.ts",
   "apps/browser-tests/tests/details-here.spec.ts",
   "apps/browser-tests/tests/letters-here.spec.ts",
   "apps/browser-tests/tests/mine-here.spec.ts",
