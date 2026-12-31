@@ -34,10 +34,12 @@ const wear: Wear = (puts, from) => {
       const own = puts(page);
       skin = own;
       // As soon as quickdraw-ui has asked for this, it puts that on by itself, all of it at the same time. So a wave has
-      // to begin right before that, and only once
+      // to begin right before that, and only once — unless another page or look has replaced `skin` before it runs
       if (place) {
         const wave = { from: place };
-        queueMicrotask(() => playing?.wear(own, wave));
+        queueMicrotask(() => {
+          if (skin === own) playing?.wear(own, wave);
+        });
       }
       place = undefined;
       return own;
