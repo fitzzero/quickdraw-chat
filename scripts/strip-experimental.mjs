@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Remove the web app that quickdraw-ui draws (apps/web-experimental), the
- * switch to it, and the boards that only it shows. Then everybody gets the
- * standard app, at the same addresses.
+ * switch to it, and what only it shows: the boards, and the page with every
+ * input. Then everybody gets the standard app, at the same addresses.
  *
  * Called by `init-fork.sh <name> --standard-only`, or run standalone:
  *
@@ -61,6 +61,7 @@ for (const path of [
   "apps/browser-tests/tests/files-here.spec.ts",
   "apps/browser-tests/tests/first-here.spec.ts",
   "apps/browser-tests/tests/home-here.spec.ts",
+  "apps/browser-tests/tests/inputs-here.spec.ts",
   "apps/browser-tests/tests/tree-here.spec.ts",
   "apps/browser-tests/tests/snakes-here.spec.ts",
   "apps/browser-tests/tests/details-here.spec.ts",
@@ -82,7 +83,9 @@ for (const path of [
   "packages/shared/src/contracts/board.ts",
   "packages/shared/src/board-wire.ts",
   "packages/shared/src/board-talk-wire.ts",
+  "packages/shared/src/contracts/inputs.ts",
   "apps/api/src/services/board",
+  "apps/api/src/services/inputs",
   "apps/api/src/auth/board-keys.ts",
   "apps/api/src/board-tools.ts",
   "apps/api/src/__tests__/services/board.int.test.ts",
@@ -96,10 +99,12 @@ for (const path of [
   "apps/api/src/__tests__/services/board-shares.int.test.ts",
   "apps/api/src/__tests__/services/board-size.int.test.ts",
   "apps/api/src/__tests__/services/board-space.int.test.ts",
+  "apps/api/src/__tests__/services/inputs.int.test.ts",
   "apps/api/src/__tests__/services/__budgets__/board.int.test.ts.json",
   "apps/api/src/__tests__/services/__budgets__/board-door.int.test.ts.json",
   "apps/api/src/__tests__/services/__budgets__/board-space.int.test.ts.json",
   "apps/api/src/__tests__/services/__budgets__/board-talk.int.test.ts.json",
+  "apps/api/src/__tests__/services/__budgets__/inputs.int.test.ts.json",
   "apps/api/src/__tests__/utils/board-agent.ts",
   "apps/api/src/__tests__/utils/board-page.ts",
   "apps/api/src/__tests__/utils/board-threads.ts",
@@ -109,8 +114,9 @@ for (const path of [
   "apps/api/src/__tests__/utils/line.ts",
   "apps/api/src/__tests__/utils/other-server.ts",
   "docs/api/boardService.md",
+  "docs/api/inputsService.md",
   // safe: a fork starts on a fresh database
-  ...globSync("packages/db/prisma/migrations/*_board{s,_keys,_talk}"),
+  ...globSync("packages/db/prisma/migrations/*_{boards,board_keys,board_talk,inputs}"),
 ]) {
   rmSync(path, { recursive: true, force: true });
   console.log(`  deleted ${path}`);
@@ -159,10 +165,11 @@ for (const path of ["apps/api/package.json", "packages/shared/package.json"]) {
 }
 // Under CI the snapshot fails for a cell that nobody records any more
 editJson("apps/api/src/__tests__/services/__access__/access-snapshot.int.test.ts.json", (data) => {
-  /** The boards' own cells, and the caller with a key for boards in all the others. */
+  /** The cells of what only that app shows, and the caller with a key for boards in all the others. */
+  const isGone = (key) => /^(?:board|inputs)Service/.test(key) || key === "boardAgent";
   const drop = (cells) => {
     for (const [key, value] of Object.entries(cells ?? {})) {
-      if (key.startsWith("boardService") || key === "boardAgent") delete cells[key];
+      if (isGone(key)) delete cells[key];
       else if (typeof value === "object") drop(value);
     }
   };
@@ -210,6 +217,8 @@ const WORDS = [
   "board-wire",
   "boardTools",
   "BOARD_KEY",
+  "inputsService",
+  "inputsContract",
 ];
 // A changelog is a historical record, docs/template-chassis.md is about the
 // template itself, and the last two name the workspace and the boards until
