@@ -50,12 +50,20 @@ export function boardOfRoom(room: string): string | undefined {
  * the server gives them. Nothing is lost then, and the same call goes through once others have closed one.
  */
 export const NO_ROOM = { hasNoRoom: true } as const;
+/**
+ * The same, but only because too many of their own strokes wait already. Those go out by themselves, so it
+ * doesn't help to close a board. An older page reads only the first part, and waits as well.
+ */
+export const TOO_MUCH_WAITS = { ...NO_ROOM, isOnlyYours: true } as const;
 
-/** Whether an error only says that somebody has to wait for room. */
-export function isNoRoom(error: unknown): boolean {
+function says(error: unknown, what: keyof typeof TOO_MUCH_WAITS): boolean {
   const { data } = error instanceof Error && "data" in error ? error : { data: undefined };
-  return typeof data === "object" && data !== null && "hasNoRoom" in data;
+  return typeof data === "object" && data !== null && what in data;
 }
+/** Whether an error only says that somebody has to wait for room. */
+export const isNoRoom = (error: unknown): boolean => says(error, "hasNoRoom");
+/** Whether they wait only for their own strokes, and not for the server's memory. */
+export const isOnlyYours = (error: unknown): boolean => says(error, "isOnlyYours");
 
 const titleSchema = z.string().min(1).max(200);
 
@@ -277,7 +285,7 @@ export const boardContract = defineContract("boardService", {
       input: z.object({ id: z.string().min(1), sent: sentSchema }),
       output: answerSchema,
       describe:
-        "Draws a stroke, for a page that has entered the board on this socket (CONFLICT for any other). Answers the stroke's number in the board's order and what couldn't be done (`wrong`, in words). Without a number, nothing was done. `isTaken` says that a name in it was taken, and `isGone` that a box isn't there any more. A stroke that is sent again with the same id is answered again, and drawn only once. While a newer server has the board, it's refused (CONFLICT), and the page keeps it for that one. The same happens while the server has no room for more (`hasNoRoom` in the error's data). Then the page sends it again after a while, and nothing is lost.",
+        "Draws a stroke, for a page that has entered the board on this socket (CONFLICT for any other). Answers the stroke's number in the board's order and what couldn't be done (`wrong`, in words). Without a number, nothing was done. `isTaken` says that a name in it was taken, and `isGone` that a box isn't there any more. A stroke that is sent again with the same id is answered again, and drawn only once. While a newer server has the board, it's refused (CONFLICT), and the page keeps it for that one. The same happens while the server has no room for more (`hasNoRoom` in the error's data), or while too many of the caller's own strokes wait (`isOnlyYours` as well). Then the page sends it again after a while, and nothing is lost.",
     }),
     make: mutation({
       input: z.object({ title: titleSchema }),

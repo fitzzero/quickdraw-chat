@@ -1,5 +1,15 @@
 # Changelog
 
+## A board says that the server has no room only when that's so (2026-12-31)
+
+No migration.
+
+### Fixed
+
+- **Whoever sends very much at once** no longer reads that the server has no room and that it helps to close another
+  board. When over a million letters of one person's strokes wait, the page just waits, and all of it goes out by itself.
+  The error has `isOnlyYours` in its data then, beside `hasNoRoom`, so a page from before still sends the stroke again.
+
 ## The deploy to Cloudflare knows its app (2026-12-31)
 
 No migration. An app on Cloudflare takes over `apps/web-cloudflare/scripts/`, and in `deploy.yml` the look at

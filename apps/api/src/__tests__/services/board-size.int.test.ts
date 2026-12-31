@@ -1,11 +1,13 @@
 // How large one board can get, over real sockets. What counts: whoever hears no hears why, and a board that is
 // full stays one on which people draw, take something away and undo.
 
+import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import type { Change } from "@fitzzero/quickdraw-ui/bones";
 import type { Sent } from "@fitzzero/quickdraw-ui/board";
 import { testPrisma } from "@project/db/testing";
-import { isNoRoom } from "@project/shared";
-import { afterEach, describe, expect, it } from "vitest";
+import { isNoRoom, isOnlyYours, NO_ROOM, TOO_MUCH_WAITS } from "@project/shared";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Turns } from "../../services/board/turns.js";
 import { user } from "../utils/app.js";
 import { addThreads } from "../utils/board-threads.js";
 import { takeATurn } from "../utils/board-turn.js";
@@ -173,5 +175,60 @@ describe("strokes that wait for their turn", () => {
     expect(over).toHaveLength(2);
     // Nothing waits any more, so it goes through now
     expect(await stroke(20)).toBe("drawn");
+  });
+
+  it("make the same person's page wait, which doesn't say that the server has no room", async () => {
+    const { app, ada, id, one, draws } = await adas(200);
+    const names = Array.from({ length: 9 }, (_, k) => `Long ${String(k)}`);
+    await draws(HOME, ...[...names, "Mine"].map(inHome));
+    const { call } = await app.connect(user(ada));
+    await call.boardService.enter({ id, page: "p" });
+    const long = (words: string, boxes = names): Change[] =>
+      boxes.map((name) => ({
+        do: "set",
+        box: `Home.${name}`,
+        facts: { kind: "text", words: words.repeat(10_000) },
+      }));
+    await takeATurn(user(ada));
+    const keep = vi.spyOn(Turns.prototype, "keep");
+    // As many as can wait, from another page of theirs
+    const others = Array.from({ length: 11 }, (_, k) =>
+      call.boardService.stroke({
+        id,
+        sent: { id: String(k), page: "p", at: 1, changes: long(k.toString(36)) },
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(keep).toHaveBeenCalledTimes(others.length);
+    });
+    // In a box of its own, since they aren't drawn in the order in which they came
+    one.page.draw(long("z", ["Mine"]));
+    const answers = await Promise.all(others);
+    expect(answers.every(({ n }) => n !== undefined)).toBe(true);
+    await isThere(one);
+    const ends = await Promise.allSettled(keep.mock.results.map(({ value }) => value as unknown));
+    const refused = ends.flatMap((end) =>
+      end.status === "rejected" ? [end.reason as unknown] : [],
+    );
+    expect(refused.length).toBeGreaterThan(0);
+    expect(refused.every((error) => isNoRoom(error) && isOnlyYours(error))).toBe(true);
+    expect(textOf(one)).toContain("zzz");
+    expect([one.page.waits, one.page.said]).toEqual([[], []]);
+  });
+
+  it("leave it said that the server has no room, until something goes through", async () => {
+    const { one, draws } = await adas();
+    const keep = vi.spyOn(Turns.prototype, "keep");
+    const seen: boolean[] = [];
+    for (const data of [TOO_MUCH_WAITS, NO_ROOM, TOO_MUCH_WAITS, TOO_MUCH_WAITS]) {
+      keep.mockImplementationOnce(() => {
+        seen.push(one.page.isWaiting);
+        return Promise.reject(new QuickdrawError("CONFLICT", "Not now", data));
+      });
+    }
+    await draws(HOME);
+    expect(seen).toEqual([false, false, true, true]);
+    expect(one.page.waits).toEqual([true, false]);
+    expect(textOf(one)).toContain("Home: screen");
   });
 });

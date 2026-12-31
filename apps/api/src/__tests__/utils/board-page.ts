@@ -26,6 +26,8 @@ export class BoardPage {
   public refused: QuickdrawError | undefined;
   /** The server has no room for its board, or for what was drawn here. */
   public isWaiting = false;
+  /** All that it has said about that, in order. */
+  public readonly waits: boolean[] = [];
   /** How often the whole board has come. */
   public comes = 0;
   public readonly wire: BoardWire;
@@ -57,6 +59,7 @@ export class BoardPage {
       },
       onWaits: (isWaiting) => {
         this.isWaiting = isWaiting;
+        this.waits.push(isWaiting);
       },
       // A real page takes seconds
       waits: [50, 100],

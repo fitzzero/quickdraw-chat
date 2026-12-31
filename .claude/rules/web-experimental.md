@@ -603,7 +603,8 @@ server is `boardService`.
     after the other, and nothing is sent to anybody else.
 - **That there's no room is no error for a page** (`isNoRoom`). It stays at the board, keeps the stroke and
   sends it again after 5 seconds, then after 10, 20 and 30. Meanwhile it hears the others and says why it
-  waits (`onWaits`). A server only knows the last 400 strokes, so when the others have drawn hundreds by then,
+  waits (`onWaits`). When only too much of the same person's waits already (`isOnlyYours`), it doesn't say
+  anything, since that goes out by itself. A server only knows the last 400 strokes, so when the others have drawn hundreds by then,
   the page makes its own anew (`OLD`). And the board remembers which strokes have taken away a lot, and what each
   page wants to take back (`large` and `wanted` in `drawing.ts`). So an undo is still one after that, also when it
   comes for the first time then. A page whose board isn't open yet asks for that in the same way. During a deploy,

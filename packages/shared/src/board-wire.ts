@@ -10,7 +10,8 @@
  *
  * When the server has no room, for the board or for a stroke, the page keeps what it
  * has and asks again, each time after a longer while. For a stroke it stays at the
- * board meanwhile, so it still hears the others, and nothing is sent to it anew.
+ * board meanwhile, so it still hears the others, and nothing is sent to it anew. When only
+ * too much of the same person's waits already, it does the same, but tells nobody.
  */
 
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
@@ -35,7 +36,7 @@ import type {
   Wire,
 } from "@fitzzero/quickdraw-ui/board";
 import { TalkWire, type ThreadNews } from "./board-talk-wire.js";
-import { boardContract, isNoRoom, tooLong } from "./contracts/board.js";
+import { boardContract, isNoRoom, isOnlyYours, tooLong } from "./contracts/board.js";
 
 /** Whether the line is up, and whether one may draw. */
 export interface Line {
@@ -135,6 +136,8 @@ export class BoardWire implements Wire {
   private tries = 0;
   /** The same for want of room, also for a stroke. */
   private full = 0;
+  /** Whether it has said that it waits for room. */
+  private hasTold = false;
   private again: ReturnType<typeof setTimeout> | undefined;
   /** Counts the strokes that it was given to send. The same one can come again while it still waits. */
   private sends = 0;
@@ -239,31 +242,38 @@ export class BoardWire implements Wire {
           if (visit === this.visit && this.isConnected()) this.comeBack();
           throw error;
         }
-        if (isLast()) await this.waitForRoom();
+        if (isLast()) await this.waitForRoom(error);
         // Meanwhile the line can have gone, or the page has sent the same stroke once more
         if (!isLast()) throw error;
       }
     }
   }
 
-  /** The server has no room. Answers how long the page waits before it asks again. */
-  private noRoom(): number {
+  /**
+   * The server has no room, or too much of this person's waits already. Only the first is told, and stays
+   * so until something goes through. Answers how long the page waits before it asks again.
+   */
+  private noRoom(error: unknown): number {
     const { onWaits, waits = FOR_ROOM } = this.options;
-    if (this.full === 0) onWaits?.(true);
+    if (!this.hasTold && !isOnlyYours(error)) {
+      this.hasTold = true;
+      onWaits?.(true);
+    }
     this.full += 1;
     return waits[this.full - 1] ?? waits.at(-1) ?? 0;
   }
 
   /** There's room again, or it's not for that that the page waits. */
   private hasRoom(): void {
-    if (this.full === 0) return;
     this.full = 0;
+    if (!this.hasTold) return;
+    this.hasTold = false;
     this.options.onWaits?.(false);
   }
 
-  private waitForRoom(): Promise<void> {
+  private waitForRoom(error: unknown): Promise<void> {
     return new Promise((resolve) => {
-      const timer = setTimeout(resolve, this.noRoom());
+      const timer = setTimeout(resolve, this.noRoom(error));
       this.wake = (): void => {
         clearTimeout(timer);
         resolve();
@@ -350,7 +360,7 @@ export class BoardWire implements Wire {
   /** The server doesn't let this page in, or something went wrong. */
   private fail(error: unknown): void {
     if (!isFinal(error)) {
-      this.comeBack(isNoRoom(error) ? this.noRoom() : undefined);
+      this.comeBack(isNoRoom(error) ? this.noRoom(error) : undefined);
       return;
     }
     this.close();
