@@ -159,7 +159,7 @@ Output: `{ me: { id: string; name: string; isAgent?: true }; canDraw: boolean }`
 
 ### `stroke`
 
-Draws a stroke, for a page that has entered the board on this socket (CONFLICT for any other). Answers the stroke's number in the board's order and what couldn't be done (`wrong`, in words). Without a number, nothing was done. `isTaken` says that a name in it was taken, and `isGone` that a box isn't there any more. A stroke that is sent again with the same id is answered again, and drawn only once. While a newer server has the board, it's refused (CONFLICT), and the page keeps it for that one. The same happens while the server has no room for more (`hasNoRoom` in the error's data). Then the page sends it again after a while, and nothing is lost.
+Draws a stroke, for a page that has entered the board on this socket (CONFLICT for any other). Answers the stroke's number in the board's order and what couldn't be done (`wrong`, in words). Without a number, nothing was done. `isTaken` says that a name in it was taken, and `isGone` that a box isn't there any more. A stroke that is sent again with the same id is answered again, and drawn only once. While a newer server has the board, it's refused (CONFLICT), and the page keeps it for that one. The same happens while the server has no room for more (`hasNoRoom` in the error's data), or while too many of the caller's own strokes wait (`isOnlyYours` as well). Then the page sends it again after a while, and nothing is lost.
 
 A mutation.
 

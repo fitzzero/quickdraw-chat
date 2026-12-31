@@ -1,5 +1,15 @@
 # Changelog
 
+## A board says that the server has no room only when that's so (2026-12-31)
+
+No migration.
+
+### Fixed
+
+- **Whoever sends very much at once** no longer reads that the server has no room and that it helps to close another
+  board. When over a million letters of one person's strokes wait, the page just waits, and all of it goes out by itself.
+  The error has `isOnlyYours` in its data then, beside `hasNoRoom`, so a page from before still sends the stroke again.
+
 ## The old names of messages and documents are gone (2026-12-31)
 
 No migration. **If your app took over the new names** (`text`, `authorId`, `author`), take this only once the release that

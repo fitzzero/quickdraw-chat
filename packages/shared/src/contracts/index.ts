@@ -33,8 +33,10 @@ export {
   boardRoom,
   boardStartSchema,
   isNoRoom,
+  isOnlyYours,
   KNOCK_LASTS,
   NO_ROOM,
+  TOO_MUCH_WAITS,
   tooLong,
 } from "./board.js";
 // ── quickdraw-experimental:end ──
