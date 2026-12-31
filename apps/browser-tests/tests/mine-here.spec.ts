@@ -2,7 +2,7 @@
 
 import type { Page } from "playwright/test";
 import { expect, test } from "../fixtures.js";
-import { barsOf } from "../pages-steps.js";
+import { barsOf, signOutElsewhere } from "../pages-steps.js";
 import { main, menu } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does this");
@@ -110,4 +110,19 @@ test("the pencil marks the whole name, and Cancel takes nothing over", async ({ 
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(main(page).getByRole("heading", { name: "Demo User" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit display name" })).toBeFocused();
+});
+
+test("whoever signs in again in another window finds the name that they had begun here", async ({
+  open,
+}) => {
+  const page = await open("user", "/profile");
+  await page.getByRole("button", { name: "Edit display name" }).click();
+  const name = page.getByRole("textbox", { name: "Display name" });
+  await name.fill("Robin");
+  const { signIn, comeBack } = await signOutElsewhere(page);
+  await signIn("Demo User");
+  await comeBack();
+  await expect(name).toHaveValue("Robin");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(main(page).getByRole("heading", { name: "Robin" })).toBeVisible();
 });

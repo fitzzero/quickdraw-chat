@@ -3,7 +3,7 @@
 
 import type { Locator } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
-import { holdAnswers, isTaken } from "../pages-steps.js";
+import { holdAnswers, isTaken, signOutElsewhere } from "../pages-steps.js";
 import { main, menu, say, staysPut, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does all of this");
@@ -80,26 +80,7 @@ test.describe("whoever signs out in one window, and comes back to a chat in anot
     const page = await open("user", `/chats/${demo.chatId}`);
     await expect(page.getByText(SEEDED)).toBeVisible();
     await page.getByRole("textbox", { name: "Message" }).fill("Half a thought");
-    const other = await page.context().newPage();
-    await other.goto(addressOf("/account"));
-    await other.getByRole("button", { name: "Sign Out All Devices" }).click();
-    const question = other.getByRole("dialog");
-    await question.getByRole("button", { name: "Sign Out All Devices" }).click();
-    await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
-    await expect(page).toHaveURL(addressOf(`/chats/${demo.chatId}`));
-    const comeBack = (): Promise<void> =>
-      // oxlint-disable-next-line project/by-role-and-name -- for Playwright, each window always has the focus
-      page.evaluate(() => {
-        window.dispatchEvent(new Event("focus"));
-      });
-    const signIn = async (name: string): Promise<void> => {
-      // That window has gone there by itself
-      await expect(other).toHaveURL(addressOf("/auth/login"));
-      await other.getByRole("button", { name: "Continue as demo user" }).click();
-      await other.getByRole("link", { name }).click();
-      await expect(other).toHaveURL(addressOf("/"));
-    };
-    return { page, comeBack, signIn };
+    return { page, ...(await signOutElsewhere(page)) };
   }
 
   test("finds it as it was once they have signed in there again", async ({ demo, open }) => {

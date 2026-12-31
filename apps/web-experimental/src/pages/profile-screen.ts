@@ -12,30 +12,50 @@ import { isPhone } from "./windows";
 interface State extends Open {
   /** One reads my name, or has the field for another one. */
   readonly is: "seen" | "editing";
-  /** The other one, as long as the server doesn't have it. */
+  /**
+   * What somebody has typed there.
+   *
+   * quickdraw-5.0 finding: `edits` has it, too, but lets go of it once the session has ended. Whoever signs in again
+   * finds this page as they have left it.
+   */
+  readonly typed: string | undefined;
+  /** What becomes of that, until the server has it. */
   readonly edits: Renaming;
 }
+const READING = { is: "seen", typed: undefined } as const;
 
 /** The field for another name, and its buttons. */
-function editing({ edits }: State, me: { readonly id: string } | undefined, set: Setter<State>) {
+function editing(
+  { typed, edits }: State,
+  me: { readonly id: string } | undefined,
+  set: Setter<State>,
+) {
   const its = edits.of(me);
   const name = its.text("name");
   const close = (): void => {
     its.back?.();
-    set(() => ({ is: "seen" }));
+    set(() => READING);
   };
+  const save = (): void => {
+    if (typed !== undefined) name.onType?.(typed);
+    // Whoever has changed nothing is done
+    (its.save ?? close)();
+  };
+  // While a name is on its way, nobody can ask twice
   const isGoing = its.is === "saving" || its.is === "waiting";
-  // Whoever has changed nothing is done. And while a name is on its way, nobody can ask twice
-  const save = its.save ?? (isGoing ? null : close);
   return {
     "New name": {
-      ...name,
+      value: typed ?? name.value,
+      onType: (words: string) => {
+        name.onType?.(words);
+        set(() => ({ typed: words }));
+      },
+      onEnter: isGoing ? undefined : save,
+      onEscape: close,
       // What the server has against all of it stands here as well: there's only this one field
       wrong: name.wrong ?? its.wrong,
-      onEnter: save ?? undefined,
-      onEscape: close,
     },
-    Save: save,
+    Save: isGoing ? null : save,
     Cancel: close,
   } as const;
 }
@@ -69,14 +89,14 @@ const renaming = renamingOf(connection, () => {
 const profile: OurPage<"/profile", State> = {
   tab: "Profile",
   skin: ({ puts }) => puts(look),
-  start: () => ({ is: "seen", edits: renaming.current() }),
+  start: () => ({ ...READING, edits: renaming.current() }),
   follow: (set) => {
     const hear = (): void => {
       set(() => ({ edits: renaming.current() }));
     };
     hear();
     field.close = () => {
-      set(() => ({ is: "seen" }));
+      set(() => READING);
     };
     return renaming.subscribe(hear);
   },

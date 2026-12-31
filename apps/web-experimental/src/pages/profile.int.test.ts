@@ -115,6 +115,28 @@ it("asks nobody when the name is the same", async () => {
   expect(held).toEqual([]);
 });
 
+it("has the newest name in the field until somebody types, and keeps what they have typed after that", async () => {
+  const ada = await createTestUser({ name: "Ada" });
+  const { now } = await open(ada.id);
+  const elsewhere = (name: string): Promise<unknown> =>
+    app.as(user(ada.id)).userService.updateUser({ id: ada.id, data: { name } });
+  now().Edit.onPress();
+  await elsewhere("Ada B");
+  await vi.waitFor(() => {
+    expect(now()["New name"].value).toBe("Ada B");
+  });
+  now()["New name"].onType?.("Ada L");
+  await elsewhere("Ada C");
+  await vi.waitFor(() => {
+    expect(now()["My name"]).toBe("Ada C");
+  });
+  expect(now()["New name"].value).toBe("Ada L");
+  now().Save?.();
+  await vi.waitFor(() => {
+    expect(now()).toMatchObject({ Beside: "seen", "My name": "Ada L" });
+  });
+});
+
 it("takes no name that has nothing in it, and says so", async () => {
   const ada = await createTestUser({ name: "Ada" });
   const { now, frame } = await open(ada.id);
