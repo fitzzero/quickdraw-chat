@@ -164,8 +164,13 @@ A page that sends somebody to `/auth/login` keeps its path in the tab
 it (`signInReturnTo`, `lib/auth.ts`: a path of this site, or home). It stays
 there while one is at `/auth/login`, so whoever calls a sign-in off at the
 provider and tries again still gets back; every other page forgets it
-(`forgetReturnTo`, in `Providers`). The quickdraw-ui app does the same in its
-`src/app.ts`, with the same key.
+(`forgetReturnTo`, in `Providers`).
+
+<!-- ── quickdraw-experimental:start ── -->
+
+The quickdraw-ui app does the same in its `src/app.ts`, with the same key.
+
+<!-- ── quickdraw-experimental:end ── -->
 
 The login page offers the sign-ins the API serves (the linked
 `quickdraw-client.md`): it reads `authProviders(AUTH_ROUTES)` (the kit's
