@@ -51,6 +51,7 @@ model User {
   boards        Board[]
   boardThreads  BoardThread[]
   boardWords    BoardWord[]
+  inputs        Inputs?
   // ── quickdraw-experimental:end ──
 
   @@map("users")
@@ -357,6 +358,42 @@ model BoardKey {
   session Session @relation(fields: [id], references: [id], onDelete: Cascade)
 
   @@map("board_keys")
+}
+
+// What each person has chosen on the page with every input (apps/web-experimental), one
+// row for each. Some columns still wait for their input in quickdraw-ui, so that each new
+// one is a line there and no migration here. A day and a time are text, because neither
+// is a moment.
+// In schema.org: name, description, email, size, startDate, endDate, color, ratingValue
+
+model Inputs {
+  id          String   @id // the person's own
+  name        String   @default("Ada Moss")
+  description String   @default("")
+  email       String?
+  seats       Int      @default(2)
+  isPacked    Boolean  @default(false) @map("is_packed")
+  size        String?
+  startDate   String?  @map("start_date")
+  endDate     String?  @map("end_date")
+
+  hasRead     Boolean  @default(false) @map("has_read")
+  extras      String[] @default([])
+  day         String?
+  time        String?
+  color       String?
+  city        String?
+  ratingValue Int?     @map("rating_value")
+  scale       Int?
+  loud        Int      @default(30)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user User @relation(fields: [id], references: [id], onDelete: Cascade)
+
+  @@map("inputs")
 }
 // ── quickdraw-experimental:end ──
 

@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "budgets": {
+    "change one input": {
+      "statements": 2,
+      "bytes": 365,
+      "calls": [
+        {
+          "call": "inputsService.update",
+          "statements": 1,
+          "bytes": 365
+        }
+      ]
+    },
+    "open it again": {
+      "statements": 1,
+      "bytes": 365,
+      "calls": [
+        {
+          "call": "inputsService.open",
+          "statements": 1,
+          "bytes": 365
+        }
+      ]
+    },
+    "open the page for the first time": {
+      "statements": 2,
+      "bytes": 365,
+      "calls": [
+        {
+          "call": "inputsService.open",
+          "statements": 2,
+          "bytes": 365
+        }
+      ]
+    }
+  }
+}

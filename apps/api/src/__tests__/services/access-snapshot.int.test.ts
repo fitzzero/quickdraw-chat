@@ -143,6 +143,8 @@ async function seed(): Promise<Fixture> {
     },
     select: { id: true },
   });
+  // it has the owner's own id
+  await testPrisma.inputs.create({ data: { id: owner.id } });
   // for `answer`: a question of each agent called "a", in a thread called like its person
   await Promise.all(
     [owner, admin].map(({ id }) => {
@@ -217,8 +219,9 @@ describe("the access snapshot", () => {
         definitionService: seeded.definition,
         // ── quickdraw-game:end ──
         // ── quickdraw-experimental:start ──
-        // scripts/strip-experimental.mjs drops the boards' cells from the file
+        // scripts/strip-experimental.mjs drops the cells of both from the file
         boardService: seeded.board,
+        inputsService: seeded.owner,
         // ── quickdraw-experimental:end ──
       }),
       // a real user to invite, remove or share with, and a row to create:

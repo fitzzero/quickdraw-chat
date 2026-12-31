@@ -107,6 +107,7 @@ export const userService = qd.defineService(userContract, {
     "board",
     "boardThread",
     "boardWord",
+    "inputs",
     // ── quickdraw-experimental:end ──
   ],
   methods: {

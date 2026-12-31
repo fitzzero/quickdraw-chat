@@ -11,6 +11,7 @@ One page per service, generated from its contract by `quickdraw-docs`.
 | [definitionService](definitionService.md) | Data-driven game content (tunables, items, spells), addressed by type and key: anyone may read the enabled rows, and service-wide Admins edit them.                                                        | 10      | 0           | 0       | 0        | 0      |
 | [documentService](documentService.md)     | Documents a user writes and shares with other users at a level: create, read, update and delete them, and change who they are shared with.                                                                 | 16      | 0           | 0       | 0        | 0      |
 | [gameService](gameService.md)             | The realtime snake game: spectate or join a world, steer and respawn a snake, and read the high scores.                                                                                                    | 18      | 0           | 3       | 2        | 8      |
+| [inputsService](inputsService.md)         | What a person has chosen on the page that shows every input: a name, a size, some days. Nothing else reads it.                                                                                             | 2       | 0           | 0       | 0        | 0      |
 | [messageService](messageService.md)       | The messages of chats: post one to a chat the caller is a member of, read a chat's history, and delete a message.                                                                                          | 9       | 1           | 0       | 0        | 0      |
 | [pushService](pushService.md)             | The Web Push endpoints of the caller's browsers, which get a notification of each new message while the user is away.                                                                                      | 9       | 0           | 0       | 0        | 0      |
 | [userService](userService.md)             | Users: anyone signed in may read a user's public profile; a user reads their own row and changes their name or image, as may a service-wide Moderate.                                                      | 10      | 0           | 0       | 0        | 0      |
@@ -28,6 +29,7 @@ graph LR
   userService -->|writes| chatService
   userService -->|writes| documentService
   userService -->|writes| gameService
+  userService -->|writes| inputsService
   userService -->|writes| messageService
   userService -->|writes| pushService
 ```

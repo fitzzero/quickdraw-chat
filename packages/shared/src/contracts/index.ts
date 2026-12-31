@@ -13,6 +13,7 @@ import { gameContract, worldSnapshotSchema } from "./game.js";
 // ── quickdraw-game:end ──
 // ── quickdraw-experimental:start ──
 import { boardContract } from "./board.js";
+import { inputsContract } from "./inputs.js";
 // ── quickdraw-experimental:end ──
 
 export { chatContract, documentContract, messageContract, pushContract, userContract };
@@ -24,7 +25,7 @@ export { isPushServiceUrl, PUSH_SERVICE_HOSTS, pushSubscriptionSchema } from "./
 export { definitionContract, gameContract, worldSnapshotSchema };
 // ── quickdraw-game:end ──
 // ── quickdraw-experimental:start ──
-export { boardContract };
+export { boardContract, inputsContract };
 // What a stored board is read with, the app room of the pages at one, an agent's name there, and what
 // says that somebody has to wait for room
 export {
@@ -53,5 +54,6 @@ export const contracts = {
   // ── quickdraw-game:end ──
   // ── quickdraw-experimental:start ──
   boardService: boardContract,
+  inputsService: inputsContract,
   // ── quickdraw-experimental:end ──
 };

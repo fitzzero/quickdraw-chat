@@ -1191,6 +1191,30 @@
       "serviceModerator": "NOT_FOUND",
       "stranger": "NOT_FOUND"
     },
+    "inputsService.open": {
+      "admin": "ok",
+      "agent": "ok",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "boardAgent": "FORBIDDEN",
+      "member": "ok",
+      "moderator": "ok",
+      "owner": "ok",
+      "serviceModerator": "ok",
+      "stranger": "ok"
+    },
+    "inputsService.update": {
+      "admin": "ok",
+      "agent": "ok",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "boardAgent": "FORBIDDEN",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "ok",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
+    },
     "messageService.adminDelete": {
       "admin": "ok",
       "agent": "FORBIDDEN",
@@ -1704,6 +1728,18 @@
       "owner": "ok",
       "serviceModerator": "ok",
       "stranger": "ok"
+    },
+    "inputsService": {
+      "admin": "ok",
+      "agent": "ok",
+      "agentAdmin": "ok",
+      "anonymous": "UNAUTHENTICATED",
+      "boardAgent": "FORBIDDEN",
+      "member": "FORBIDDEN",
+      "moderator": "FORBIDDEN",
+      "owner": "ok",
+      "serviceModerator": "FORBIDDEN",
+      "stranger": "FORBIDDEN"
     },
     "messageService": {
       "admin": "ok",

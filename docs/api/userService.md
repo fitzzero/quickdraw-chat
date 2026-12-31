@@ -26,6 +26,7 @@ The other services its declarations name: its row policy, `writes`, `affects`, `
 | `chatService`     | `writes`: its `chat` model             |
 | `documentService` | `writes`: its `document` model         |
 | `gameService`     | `writes`: its `gameWorld` model        |
+| `inputsService`   | `writes`: its `inputs` model           |
 | `messageService`  | `writes`: its `message` model          |
 | `pushService`     | `writes`: its `pushSubscription` model |
 
