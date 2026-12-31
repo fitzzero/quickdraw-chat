@@ -1,5 +1,29 @@
 # Changelog
 
+## The game runs beside the page's hooks, on quickdraw 5.8.0 (2026-12-31)
+
+No migration. An app takes the version with
+`bunx @fitzzero/quickdraw-codemod@latest upgrade .`, and the rest as it likes.
+
+**To take the audit over,** make `"audit"` in the root `package.json` `quickdraw-audit`, and delete `scripts/audit.mjs` and
+`apps/api/src/__tests__/audit.test.ts`. The advisories that you ignore stay in `auditIgnore`. In `docs/template-chassis.md`,
+take the script out of the command and the table.
+
+### Changed
+
+- **The game no longer renders React for each tick of a party.** Both of its transports (`apps/web/src/game/wire/`) use the
+  page's own connection through `useQuickdraw().live`: `holdStream` for the world, `onEvent` for deaths, joins and leaves,
+  `channelOf` for the input. A client that lost track of the world asks with the stream's `refresh()`.
+- **`bun run audit` is `quickdraw-audit`,** the command that CI runs too. It comes with `@fitzzero/quickdraw-lint`.
+- **Input is dropped only on a real backlog** (64 packets or 32 KiB waiting), and no longer when two messages go out at once.
+  The bench's bots do the same.
+
+### Removed
+
+- **`PartyWire.tsx`,** the component between a party's feeds and the game.
+- **The game's own protocol frames,** and the exception from lint's `no-raw-socket` for `apps/web/src/game/wire/`.
+- **`scripts/audit.mjs`** and its test, and `isGamePlayerMeta` of `@project/shared`, which only those frames needed.
+
 ## A board says that the server has no room only when that's so (2026-12-31)
 
 No migration.

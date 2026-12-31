@@ -190,9 +190,8 @@ the world's events and sends input on the same connection. Both transports
 use quickdraw's functions for code without React (`holdStream`, `onEvent`,
 `channelOf`) on the page's live data, `useQuickdraw().live`: nothing that
 arrives at the tick rate goes through a hook, and none of it is a raw
-socket frame (lint's `no-raw-socket` holds there too).
-The local snake is placed by the first own
-snapshot after the page's join, never from the bootstrap, which may be
+socket frame (lint's `no-raw-socket` holds there too). The local snake is
+placed by the first own snapshot after the page's join, never from the bootstrap, which may be
 ticks old. `?gpu=webgl|webgpu` picks the backend (Pixi's default is WebGL;
 both are measured), `?debug=1` shows the renderer's stats (the backend, fps, the main thread's
 work per frame as mean/p99 ms, draw calls, builds, the newest tick),
