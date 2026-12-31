@@ -45,13 +45,13 @@ function cameLongAgo(id: string): void {
 }
 
 const ADA = { id: "ada", name: "Ada" };
-/** A board with so many pages of 1,500 boxes each. */
-function large(pages: number): Room {
+/** A board with so many pages, and so many boxes on each. */
+function large(pages: number, boxes = 1_500): Room {
   const room = new Room(undefined, Date.now);
   // On a busy computer, one can take more than a second
   room.patience = Infinity;
   for (let k = 0; k < pages; k += 1) {
-    const changes = [pageOf(`Page ${String(k)}`, 1_500)];
+    const changes = [pageOf(`Page ${String(k)}`, boxes)];
     room.take({ id: String(k), page: "ada", at: k, changes }, ADA);
   }
   return room;
@@ -107,7 +107,12 @@ describe("when all of the memory for open boards is in use", () => {
     for (const one of all) one.page.draw([HOME, inHome("Last")]);
     await Promise.all(all.map(isThere));
     for (const k of [1, 0, 2] as const) {
-      all[k].page.close();
+      const { page } = all[k];
+      page.close();
+      // Its connection ends a moment later, and until then somebody is still there
+      await vi.waitFor(() => {
+        expect(page.socket?.connected ?? false).toBe(false);
+      });
       await pause(30);
     }
     const areOpen = (): boolean[] => all.map(({ id }) => isOpen(id));
@@ -379,7 +384,7 @@ describe("while some take all the room that they get", () => {
     const [ada = "", ben = "", cleo = ""] = await people("Ada", "Ben", "Cleo");
     for (let k = 0; k < 6; k += 1) await server.own(ada);
     const id = await boardOf(ben);
-    await writeRow(id, large(2).start());
+    await writeRow(id, large(1, 750).start());
     // There would be room for it, but then for nobody else
     const takes = ((await weightOfRow(testDb, id)) ?? 0) / LEAST;
     expect(takes).toBeGreaterThan(1.05);

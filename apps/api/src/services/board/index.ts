@@ -12,7 +12,6 @@ import {
   draws,
   heard,
   openFor,
-  opens,
   pageBoard,
   says,
   stillMay,
@@ -201,13 +200,13 @@ export const boardService = qd.defineService(boardContract, {
         const { access, principal } = ctx;
         if (await access.can(boardContract, id, "Moderate")) return true;
         if (!(await access.can(boardContract, id, "Read"))) return false;
-        await opens(id, ctx, () => stillMay(id, "Read", ctx));
+        await boards().opens(id, ctx, () => stillMay(id, "Read", ctx));
         return boardAt(id).talk.beganBy(thread) === principal.userId;
       }),
       // the form asks for their level on this board
       rowless: true,
       handler: async ({ input: { id, thread, ...to }, ctx, db }) => {
-        await opens(id, ctx, () => askAgain(id, "Read", ctx, db));
+        await boards().opens(id, ctx, () => askAgain(id, "Read", ctx, db));
         await boardAt(id).talk.change(thread, to);
         return {};
       },

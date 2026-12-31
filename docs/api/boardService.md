@@ -139,7 +139,7 @@ Output: `null`.
 
 ### `enter`
 
-Brings a page to a board, over a socket: its strokes are taken and its hand is seen until that socket goes. A page enters on every new connection, before it follows the streams and sends anything, since it may come from another server with strokes that this one has to fetch first. Answers who the caller is to the others there, and whether they may draw. That can change with their level on the board, and entering again tells. All open boards have a part of the server's memory together. While that is in use, a board that isn't open yet is refused (CONFLICT, with `hasNoRoom` in the error's data), and the same call goes through once others have closed one.
+Brings a page to a board, over a socket: its strokes are taken and its hand is seen until that socket goes. A page enters on every new connection, before it follows the streams and sends anything, since it may come from another server with strokes that this one has to fetch first. Answers who the caller is to the others there, and whether they may draw. That can change with their level on the board, and entering again tells. All open boards have a part of the server's memory together. While that is in use, a board that isn't open yet is refused (CONFLICT, with `hasNoRoom` in the error's data), and the same call goes through once others have closed one. A page that comes back (`at`) is let in for longer, since it may have strokes that nobody else has.
 
 A mutation.
 
@@ -150,10 +150,11 @@ Access: `{ entry: "Read" }`: Read or more on the row `input.id` names.
 
 Input:
 
-| Field  | Type     | Notes                |
-| ------ | -------- | -------------------- |
-| `id`   | `string` | at least 1 character |
-| `page` | `string` | 1 to 100 characters  |
+| Field  | Type      | Notes                                                                                                                                                      |
+| ------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`   | `string`  | at least 1 character                                                                                                                                       |
+| `page` | `string`  | 1 to 100 characters                                                                                                                                        |
+| `at?`  | `integer` | non-negative; The number of the last stroke that this page has heard, when it comes back to the board. A page that comes for the first time leaves it out. |
 
 Output: `{ me: { id: string; name: string; isAgent?: true }; canDraw: boolean }`.
 

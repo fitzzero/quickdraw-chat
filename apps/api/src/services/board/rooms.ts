@@ -75,6 +75,14 @@ class Boards {
     return this.open.load(id, by, askAgain);
   }
 
+  /** The same for somebody who is mostly there already, so nobody has asked for their name. */
+  public async opens(id: string, by: Caller, askAgain: AskAgain): Promise<OpenBoard> {
+    // ── quickdraw-game:start ──
+    if (this.at(id) === undefined) await this.nameOf(by.principal.userId);
+    // ── quickdraw-game:end ──
+    return this.load(id, by, askAgain);
+  }
+
   /**
    * What somebody is called who comes.
    * ── quickdraw-game:start ──

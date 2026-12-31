@@ -234,8 +234,7 @@ export class BoardWire implements Wire {
     for (;;) {
       try {
         const answer = await this.call<Answer>("stroke", { id: this.options.id, sent });
-        const isTooOld = answer.n === undefined && (this.newest ?? 0) - sent.at > OLD;
-        return ends(isTooOld ? ANEW : answer);
+        return ends(answer.n === undefined && this.isOld(sent) ? ANEW : answer);
       } catch (error) {
         if (isFinal(error)) return ends({ wrong: [error.message] });
         if (!isNoRoom(error)) {
@@ -247,6 +246,11 @@ export class BoardWire implements Wire {
         if (!isLast()) throw error;
       }
     }
+  }
+
+  /** Whether others have drawn so much since then that no server knows any more what was there. */
+  private isOld({ at }: Sent): boolean {
+    return (this.newest ?? 0) - at > OLD;
   }
 
   /**
