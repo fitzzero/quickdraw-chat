@@ -14,6 +14,8 @@ import type { AppPrincipal } from "../../quickdraw.js";
 export interface Caller {
   readonly principal: AppPrincipal;
   readonly signal?: AbortSignal | undefined;
+  /** Their page has been at this board before, so it can have something that nobody else has. */
+  readonly isBack?: boolean;
 }
 /** Comes after a wait, because a lot can have happened meanwhile. It throws when somebody may not go on any more. */
 export type AskAgain = () => Promise<void>;
