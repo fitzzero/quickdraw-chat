@@ -8,7 +8,7 @@ import type { AnyPage, SharedNow } from "./pages";
 import { HIGH } from "./windows";
 
 /** Somebody's frame, once it knows what they're called. */
-export async function frameOf(id: string) {
+async function frameOf(id: string) {
   const connection = connect(id);
   const frame = new Frame(connection);
   connection.open();
