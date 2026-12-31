@@ -8,6 +8,9 @@ export interface TestUserOverrides {
   /** Whether a sign-in provider verified the email: false, as for a row nobody signed in to. */
   emailVerified?: boolean;
   name?: string;
+  // ── quickdraw-game:start ──
+  isGuest?: boolean;
+  // ── quickdraw-game:end ──
   serviceAccess?: Record<string, AccessLevel>;
 }
 
@@ -24,6 +27,9 @@ export async function createTestUser(
       email: overrides.email ?? `factory-user-${userCounter}@test.com`,
       emailVerified: overrides.emailVerified ?? false,
       name: overrides.name ?? `Factory User ${userCounter}`,
+      // ── quickdraw-game:start ──
+      isGuest: overrides.isGuest ?? false,
+      // ── quickdraw-game:end ──
       ...(overrides.serviceAccess && { serviceAccess: overrides.serviceAccess }),
     },
     select: { id: true, email: true, name: true },

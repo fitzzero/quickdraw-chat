@@ -38,7 +38,7 @@ export const pageBoard = (id: string): OpenBoard => boards().at(id) ?? notEntere
 /** The board, for somebody who hears it and hasn't entered it. When it takes a while to open, they have to do that first. */
 export function openFor(id: string, principal: AppPrincipal | null): Promise<OpenBoard> {
   // A stream asks only once whether somebody may hear it, when it begins
-  return principal === null ? notEntered() : boards().load(id, { principal }, notEntered);
+  return principal === null ? notEntered() : boards().opens(id, { principal }, notEntered);
 }
 
 const listSchema = z.array(z.object({ userId: z.string(), level: z.string() }));
@@ -54,10 +54,10 @@ type Level = "Read" | "Moderate";
 /** An agent comes to a board: who it is there, and what the board is called. It needs this level for what it does then. */
 export async function comes(id: string, agent: string, call: Call, db: Db, level: Level = "Read") {
   const { principal, access } = call;
+  const person = calledBy(await boards().nameOf(principal.userId));
   // All else is asked after that, since the board can take a while to open
   await boards().load(id, call, () => askAgain(id, level, call, db));
-  const [user, { title, ownerId, acl }, canDraw] = await Promise.all([
-    db.user.findUnique({ where: { id: principal.userId }, select: { name: true } }),
+  const [{ title, ownerId, acl }, canDraw] = await Promise.all([
     db.board.findUniqueOrThrow({
       where: { id },
       select: { title: true, ownerId: true, acl: true },
@@ -66,7 +66,6 @@ export async function comes(id: string, agent: string, call: Call, db: Db, level
   ]);
   // With its person in its name, nobody can take the one of somebody else's
   const name = `${AGENT}${principal.userId}:${agent}`;
-  const person = calledBy(user?.name);
   const { key } = principal.claims ?? {};
   const visitor: Visitor = {
     name,

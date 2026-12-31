@@ -5,6 +5,8 @@
  *   the one first that has rested longest. Before that, each is stored.
  * - **After that, whoever wants more has to wait.** Nothing is lost by it: they ask again, and what they
  *   have drawn stays on their page. And they make no work for the others by asking.
+ * - **Whoever comes back gets in before that,** in the room that is there for those who draw. Otherwise what
+ *   they have drawn without a line could wait until nobody knows any more where it belongs.
  * - **A board counts as soon as somebody begins to read it.** So each time it's known how much room there is,
  *   also when many come at once, as after a deploy. But each person opens one after the other.
  */
@@ -83,7 +85,7 @@ export class OpenBoards {
   private async afterOthers(id: string, by: Caller, askAgain: AskAgain): Promise<OpenBoard> {
     const { userId } = by.principal;
     // Mostly a no costs nothing at all
-    this.space.refuseBoard(userId, 0);
+    this.space.refuseBoard(userId, 0, by.isBack);
     const before = this.opening.get(userId);
     const open = async (): Promise<OpenBoard> => {
       await Promise.allSettled([before]);
@@ -118,7 +120,7 @@ export class OpenBoards {
     }
     const bytes = Math.max(guess, this.heavier.get(id) ?? 0);
     // Until it counts, nothing here waits, or two of them could take the same room
-    this.space.refuseBoard(userId, bytes);
+    this.space.refuseBoard(userId, bytes, by.isBack);
     const board = this.read(id, by, bytes);
     this.coming.set(id, { board, shares: sharesOf([], bytes, userId) });
     try {
@@ -143,12 +145,12 @@ export class OpenBoards {
    * A board takes so much, and the database has guessed less. It can't see how long the addresses of the boxes
    * are. So now it's asked again whether there's room, and the next time that's known before anybody reads it.
    */
-  private weigh(id: string, { principal }: Caller, guess: number, bytes: number): void {
+  private weigh(id: string, { principal, isBack }: Caller, guess: number, bytes: number): void {
     const coming = this.coming.get(id);
     if (coming === undefined || bytes <= guess) return;
     this.heavier.set(id, bytes);
     this.coming.delete(id);
-    this.space.refuseBoard(principal.userId, bytes);
+    this.space.refuseBoard(principal.userId, bytes, isBack);
     this.coming.set(id, { ...coming, shares: sharesOf([], bytes, principal.userId) });
   }
 
@@ -210,6 +212,13 @@ export class OpenBoards {
     );
   }
 
+  // ── quickdraw-game:start ──
+  /** This one is a guest. The server has to know that before a board opens for them. */
+  public addGuest(userId: string): void {
+    this.space.addGuest(userId);
+  }
+  // ── quickdraw-game:end ──
+
   /** Lets go of the boards at which nobody has been for a while. */
   public sweep(): void {
     for (const [id, board] of this.all) {
@@ -219,6 +228,10 @@ export class OpenBoards {
     }
     // Somebody can have made them smaller since then
     this.heavier.clear();
+    // ── quickdraw-game:start ──
+    const here = [...this.all.values()].flatMap((board) => board.hands().map(({ by }) => by.id));
+    this.space.forgetGuests(here, this.limits.open);
+    // ── quickdraw-game:end ──
     const now = Date.now();
     for (const [who, when] of this.told) if (when + this.limits.again < now) this.told.delete(who);
   }
