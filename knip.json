@@ -23,7 +23,7 @@
       "project": ["src/**/*.ts", "scripts/**/*.ts"]
     },
     "apps/web-cloudflare": {
-      "entry": ["worker.ts", "open-next.config.ts", "scripts/{build,deploy}.ts"],
+      "entry": ["worker.ts", "open-next.config.ts", "scripts/{build,deploy,trace}.ts"],
       "project": ["*.ts", "scripts/**/*.ts"]
     },
     "apps/bench-web": {

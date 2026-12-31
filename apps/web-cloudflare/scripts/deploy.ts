@@ -48,9 +48,9 @@ if (unset.length > 0) {
 const { name: worker = "" } = readConfig({ config: resolve(HERE, "wrangler.jsonc") });
 
 // ── 1. Whether the token may do it ──────────────────────────────────────
-const { missing, unknown } = await lookAtRights(account, worker, host);
-if (missing.length > 0) stop(...missing);
+const { missing, unknown, routes } = await lookAtRights(account, worker, host);
 for (const one of unknown) console.log(`Cloudflare didn't say whether this works. ${one}`);
+if (missing.length > 0) stop(...missing);
 if (unknown.length === 0)
   console.log(`The token sees the Workers of its account, and ${host}'s routes.`);
 if (only === "--rights") process.exit();
@@ -61,9 +61,13 @@ const written = join(folder, "wrangler.ndjson");
 let printed = "";
 const status = await new Promise<number | null>((done, failed) => {
   // A route, and no custom domain: that one would take the address away from whatever has it (wrangler.jsonc)
-  const route = ["--route", `${host}/*`];
+  // All that the Worker has here, such as www's: with a token for all domains, wrangler takes away what isn't named
+  const route = routes.flatMap((pattern) => ["--route", pattern]);
+  // The next deploy knows by this whose Worker it is (sitesOf in rights.ts)
+  const message = ["--message", host];
   const tag = commit === "" ? [] : ["--tag", commit.slice(0, 12)];
-  const args = [resolve(HERE, "node_modules/wrangler/bin/wrangler.js"), "deploy", ...route, ...tag];
+  const cli = resolve(HERE, "node_modules/wrangler/bin/wrangler.js");
+  const args = [cli, "deploy", ...route, ...message, ...tag];
   const wrangler = spawn(process.execPath, args, {
     cwd: HERE,
     env: { ...process.env, WRANGLER_OUTPUT_FILE_PATH: written },
