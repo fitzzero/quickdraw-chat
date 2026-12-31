@@ -158,10 +158,10 @@ export class Space {
       for (const some of this.open) for (const { shares } of some.values()) this.add(shares);
       this.largest = [];
       for (const one of this.own) {
-        const [first = one, second = one] = this.largest;
-        if (this.largest.length < 2 || one[1] > second[1]) {
-          this.largest = one[1] > first[1] ? [one, first] : [first, one];
-        }
+        const [first, second] = this.largest;
+        if (first === undefined) this.largest = [one];
+        else if (one[1] > first[1]) this.largest = [one, first];
+        else if (second === undefined || one[1] > second[1]) this.largest = [first, one];
       }
     }
     const who = this.countsAs(by);

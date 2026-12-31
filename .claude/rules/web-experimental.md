@@ -609,8 +609,8 @@ server is `boardService`.
   the page makes its own anew (`OLD`). And the board remembers which strokes have taken away a lot, and what each
   page wants to take back (`large` and `wanted` in `drawing.ts`). So an undo is still one after that, also when it
   comes for the first time then. A page whose board isn't open yet asks for that in the same way. When one that
-  comes back has to wait even so, it can lose what it hasn't sent: once others have drawn more than 400 strokes at
-  the older server meanwhile (`DEPLOYMENT.md`).
+  comes back has to wait even so, or gets in and its strokes wait, it can lose what it hasn't sent: once others have
+  drawn more than 400 strokes at the older server meanwhile (`DEPLOYMENT.md`).
 - **A page that closes says so,** with a hand that has nothing in it (`BoardWire.close`, at `pagehide`).
   Without that, the server waits ten minutes for it to come back. It waits ten seconds all the same, because
   whoever loads a page again closes it first.

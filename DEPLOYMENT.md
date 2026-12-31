@@ -816,8 +816,10 @@ Whoever opens or loads a page comes to the new one.
   says that the board went back to an earlier state.
 - **Whoever comes to the new one gets in there,** also when it has [no room for one more board](#how-many-boards-have-room).
   A quarter more is there for them. Only when that is gone as well, or when they have more than a quarter themselves,
-  their page waits with what it hasn't sent. If others then draw more than 400 strokes on the same board at the older
-  server, the page drops that, and says "Too much has changed here while this page was away".
+  their page waits with what it hasn't sent. And somebody with more than an eighth gets in, but what they have drawn
+  waits there while they and one other person have more than seven eighths together. If others then draw more than 400
+  strokes on the same board at the older server, the page drops what waits, and says "Too much has changed here while
+  this page was away".
 
 **Once, everybody has to go before the new one comes:** when boards are on your server already, and it still
 has quickdraw-ui 2026.12.2 or older. Those versions don't look whether a board is newer than they are. They

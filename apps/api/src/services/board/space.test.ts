@@ -94,6 +94,27 @@ describe("the memory for all open boards", () => {
     expect(most).toBe(gets);
   });
 
+  it.each<[has: Record<string, number>, part: number, isOpen: boolean]>([
+    // Two leave an eighth also when it's the larger one who opens a large board, whoever of them was first
+    [{ ada: 25, ben: 25 }, 50, false],
+    [{ ben: 25, ada: 25 }, 50, false],
+    [{ ada: 24, ben: 20 }, 50, false],
+    [{ ben: 20, ada: 24 }, 50, false],
+    [{ ada: 24, ben: 20 }, 43, true],
+    [{ ben: 20, ada: 24 }, 43, true],
+    // Only the largest other one counts, wherever they stand
+    [{ ada: 24, cleo: 2, ben: 20 }, 44, false],
+    [{ cleo: 2, ben: 20, ada: 24 }, 44, false],
+    [{ ben: 20, ada: 24, cleo: 2 }, 44, false],
+    [{ ada: 24, cleo: 2, ben: 20 }, 43, true],
+  ])("with %j has room for one of Ada's with %d: %s", (has, part, isOpen) => {
+    const space = spaceWith(has);
+    const opens = goesOn(() => {
+      space.refuseBoard("ada", (part / 100) * ALL);
+    });
+    expect(opens).toBe(isOpen);
+  });
+
   // ── quickdraw-game:start ──
   it("counts all guests as one, who never open a board in the last quarter", () => {
     const opens = (has: Record<string, number>, who: string, isBack = false): boolean => {
