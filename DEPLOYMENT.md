@@ -186,7 +186,10 @@ as soon as the database does, without a restart.
   `[PG] The database gave no answer: Query read timeout` after a silence, or what broke the
   line.
 - **Migrations have no limit,** because Prisma's own program runs them. A query of the
-  seed may take ten minutes, unless you set the variable.
+  seed may take ten minutes, unless you set the variable. Behind a pooler in transaction
+  mode this isn't so: the API's `statement_timeout` stays on a connection there, and a
+  migration can get that one next. Give migrations the database's direct address
+  (`DATABASE_MIGRATE_URL`).
 - **`query_timeout` in the pool alone loses data.** If you make a pool of your own, read
   "When the database goes silent" in `.claude/rules/database-patterns.md` first.
 
