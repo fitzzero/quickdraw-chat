@@ -8,7 +8,7 @@ import { isComposing } from "../../lib/keys";
 
 export interface MessageInputProps {
   /** Sends a message; the field clears at once (the list shows it as sending). */
-  onSend: (content: string) => void;
+  onSend: (text: string) => void;
   disabled?: boolean;
   /** A message is on its way: one at a time. */
   sending?: boolean;
@@ -23,9 +23,9 @@ export function MessageInput({
   const [message, setMessage] = React.useState("");
 
   const handleSend = () => {
-    const content = message.trim();
-    if (content && !sending && !disabled) {
-      onSend(content);
+    const text = message.trim();
+    if (text && !sending && !disabled) {
+      onSend(text);
       setMessage("");
     }
   };

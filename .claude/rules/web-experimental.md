@@ -14,10 +14,15 @@ paths:
   - "apps/browser-tests/tests/pages.spec.ts"
   - "apps/browser-tests/tests/admin-here.spec.ts"
   - "apps/browser-tests/tests/looks.spec.ts"
+  - "apps/browser-tests/tests/wave-here.spec.ts"
+  - "apps/browser-tests/look-steps.ts"
   - "apps/browser-tests/tests/files-here.spec.ts"
   - "apps/browser-tests/tests/develop-here.spec.ts"
   - "apps/browser-tests/develop-steps.ts"
   - "apps/browser-tests/tests/first-here.spec.ts"
+  - "apps/browser-tests/first-steps.ts"
+  - "apps/browser-tests/tests/home-here.spec.ts"
+  - "apps/browser-tests/tests/tree-here.spec.ts"
   - "apps/browser-tests/tests/letters-here.spec.ts"
   - "apps/browser-tests/letters.ts"
   - "apps/browser-tests/tests/lab.spec.ts"
@@ -43,8 +48,8 @@ the time when it was an experiment.
   its restart.
 - **A new page** stands in the frame that all pages of the app share (below). It's one line
   in `src/ours.ts`, with its address and the name of its HTML. Then the compiler asks for its
-  entry in `src/pages/addresses.ts`, the build writes its HTML, the web server sends it, and
-  the browser tests of the standard app's page run against it. Its code comes only when
+  entry in the table of pages (`src/pages/pages.ts`), the build writes its HTML, the web server
+  sends it, and the browser tests of the standard app's page run against it. Its code comes only when
   somebody goes there. Only what isn't a page of the app, such as a board in the whole
   window, is an HTML file with a script of its own: both are in `scripts/parts.ts`, and its
   address is in `src/ours.ts` (`DOCUMENTS` in each). What several scripts have in common
@@ -53,6 +58,9 @@ the time when it was an experiment.
   `src/pages/`: the drawing (`chat-drawing.ts`), what it shows for which state
   (`chat-screen.ts`), its live data (`chat.ts`), and its look (`chat-look.ts`).
   The live data knows no page, so a test runs it against the real server.
+- **The page itself is the `export default` of its screen,** as quickdraw-ui's `docs/pages.md` has it:
+  what stands in the browser's tab, what it wears, how its state begins, what it listens to as long as
+  somebody is there (`follow`), and what it shows for all that is true right now (`show`).
 - **Words that only show what can stand there are an `.example`** in the drawing, such as
   a name in a list. Then the compiler asks the screen for the real ones.
 - **The browser tests of the standard app are this app's too**
@@ -76,9 +84,17 @@ the time when it was an experiment.
   keeps that. `scripts/served.ts` looks at all of it on the finished image, and `files-here.spec.ts` at
   what a browser makes of it.
 - **A page loads only the functions of quickdraw-core that it uses.** `forPages`, from core's `bundler`, does
-  that in `scripts/build.ts`: it reads the names in each `import { … }`, so an `import * as` would bring all of
+  that in `scripts/together.ts`: it reads the names in each `import { … }`, so an `import * as` would bring all of
   core along. Of a contract, a page gets what the client reads (`packages/shared/tsup.config.ts`), and none of
   its schemas and descriptions. While one develops, all of core is there.
+- **In a finished build, a drawing is data** (`scripts/drawings.ts`): what quickdraw-ui's `drawing` makes of it, which
+  its docs call a `tree`. So no phone looks for mistakes in it again, and no page loads the words that one can draw
+  with. Such a file has nothing but `export default drawing({ … })`, and its name ends with `-drawing.ts`. Only a drawing
+  with a `table` stays code, because that word brings along what a table needs.
+- **A page loads some twenty-five files, and not forty** (`scripts/together.ts`). esbuild makes a file for whatever exactly
+  the same scripts need, and here each page and each look needs something else. So in a finished build, every script also
+  names what all pages have. A page names all of that, but a look, a board or the library only what is quickdraw-ui's:
+  if one of those named `pages.ts`, it would open a second line to the server.
 - **No script asks for one with `?v=` behind it.** It would do so without that, and a browser runs a file once for
   each address that leads to it. With esbuild, what several scripts need is in `chunks`, so none ever asks for the
   first one. `files-here.spec.ts` counts how often each of them runs.
@@ -124,6 +140,9 @@ preview have it at the same address, and hear of changes, too.
   the CSS, in quickdraw-ui or the contracts, and also in the list of boards, a board or the lab. After about half a
   second, the page goes on with what was typed and open, and where one was. Two things begin anew: a list has its
   newest rows, without older ones that somebody had loaded, and a board has its own zoom.
+- **For quickdraw-ui, an open page stays the same one,** and only its code is another (`src/dev/standing.ts`). With
+  another drawing or look, the old code goes on, so its live data does, too. Other code first has to show the page as
+  it is. When that goes wrong, nothing has changed. Then its live data begins anew.
 - **What is open or typed stands in the state of its screen, as a word:** `question: "delete"`, or the id of what a
   dialog is about. The next code begins with that (`src/dev/going-on.ts`). Whatever is on its way is a `true`, such as
   `isSaving`, and never goes over, because only the old code would hear the answer. What is open and stands anywhere
@@ -160,11 +179,11 @@ preview have it at the same address, and hear of changes, too.
 - **On a phone, the switch is only its sign ⇄,** in both apps: on a small one, a title leaves no room
   for the words. Whoever listens hears them all the same. Other computers have wider letters than yours,
   also the one in CI. So `pages.spec.ts` looks at the bar with wider ones than any phone has.
-- **From one app to the other there's always a real load.** Our router only takes what our script
-  draws (`isDrawn` in `src/pages/addresses.ts`). Next's own router asks for the page of a link by
-  script, gets one line instead of our HTML (`elsewhere.txt`), and then loads the page. And after a
-  change, Back can come to an entry that the other app has made without loading anything. Then ours
-  loads the page when it isn't its own (`go.ts`), and Next.js does so by itself.
+- **From one app to the other there's always a real load.** quickdraw-ui only goes to what stands in the
+  table of pages (`src/pages/pages.ts`), and any other link is the browser's. Next's own router asks for
+  the page of a link by script, gets one line instead of our HTML (`elsewhere.txt`), and then loads the
+  page. And after a change, Back can come to an entry that the other app has made without loading
+  anything. Then quickdraw-ui loads the page when it isn't in the table, and Next.js does so by itself.
 - **Nobody gets the other app out of a cache** (`keptAt` in `next.config.mjs`). A browser may keep our
   page, and asks again when the cookies are others. It keeps none of the standard app's there, because
   Next.js writes its own `Vary` over ours. A page that comes back whole with Back looks at the cookie
@@ -178,24 +197,29 @@ preview have it at the same address, and hear of changes, too.
 
 ## Pages in the frame
 
-`src/pages/`, at `/` and below.
+`src/pages/`, at `/` and below. The home page has no frame around it (below), and all else holds for that one, too.
 
 - **One script for all of them** (`pages-page.ts`), one line to the server, and one `Frame`:
-  who is here, their latest chats, and what is open. So nothing of that is asked for again when
-  somebody goes on. A page borrows the frame's parts in its drawing, and its screen fills
-  them with `onDesk` and `onPhone`.
+  who is here, and their latest chats. So nothing of that is asked for again when somebody goes on, and
+  every page has it in what is true there (`Shared` in `pages.ts`). A page borrows the frame's parts in
+  its drawing (`frame-parts.ts`), and its screen fills them with `onDesk` and `onPhone`. What lies over a page, such
+  as a menu, stands in the page's own state (`open`), so it closes when somebody goes on. The frame by itself
+  (`frame-drawing.ts`) is only for the library and for types. No page may load it, or each phone would draw it for
+  nothing.
 - **Each page is there before the script comes,** because the build writes it into its HTML
   (`written.ts`, and `scripts/written.ts`): what its own screen shows as long as nobody is known and
   nothing has come (`first.ts`), for each width of the window (`windows.ts`), by day and at night.
-  Nobody keeps a second page for that. Then the script takes over what stands there and writes
-  nothing anew (`stage.ts`), if both are from the same build. So a page's first state is what most
+  Nobody keeps a second page for that. Then quickdraw-ui takes over what stands there and writes
+  nothing anew (`written-here.ts`), if both are from the same build. So a page's first state is what most
   people see of it on a slow phone, and whatever would blink or move a moment later doesn't belong
   there: where "Sign in" or a name will be, there's a gray place, as high as that.
 - **What the build can't know, a few lines in the HTML do** (`scripts/written.ts`): which window this
   is, which look and ink somebody has chosen, and how far somebody had scrolled who comes back. The page
   for a phone stands in there, and those for wider windows in a `<noscript>` each, so nobody finds
   anything twice. Every other look has style sheets in files of its own (`first/`). And what somebody has
-  typed or pressed before the script came isn't lost, nor is Enter in a field that does something with it.
+  typed or pressed before the script came isn't lost, nor is Enter in a field that does something with it. The page
+  does that first, and hears of all news right after somebody sees what came of it (`catchUp` in `written-here.ts`):
+  they have pressed it on the page that they saw, and a long list takes a while.
 - **Letters are as large as somebody has set them,** in their browser or on their iPhone, from the first picture
   on. In a page that runs, quickdraw-ui does that. Before that, the HTML looks whether they're the usual ones, and
   asks for one more style sheet if not (`letters-<look>` in `first/`, `lettersFor` in `src/pages/rules.ts`). Until
@@ -209,11 +233,11 @@ preview have it at the same address, and hear of changes, too.
   in the menu. No name, no title and no id, because the next person here would see that before the
   server has said who they are.
 - **`first-here.spec.ts` compares the picture of a page before its script with the one after it,** and
-  `scripts/served.ts` what a server sends: each address its own HTML, which asks for its scripts at
-  once and has at most 20 KB. A private page also names the code of what stands there for everybody else
-  (`screens` in `written.ts`), because it waits for both. Only an address that no page has gets
-  `pages.html`, which is empty until the script comes. A page whose first state depends on the question behind its address
-  (`readsQuestion`) is written anew when there's one.
+  `scripts/served.ts` what a server sends: each address its own HTML, which asks for its scripts in its first
+  lines and has at most 20 KB. So it has no rules for what no box in there is, such as disabled
+  (`src/pages/rules.ts`). Only an address that no page has gets `pages.html`, which is empty until the
+  script comes. What a page reads behind the `?` stands in the table with its address (`/auth/login?error`).
+  No build knows that, so such a page is written anew when it's there.
 - **The first title that is there right now is the page's main one.** While a page runs, quickdraw-ui hands
   that on in `aria-level`, which Playwright's `level` doesn't read. A test asks `mainTitles(page)`
   (`pages-steps.ts`), or looks for a title in the bar (`banner`).
@@ -221,20 +245,21 @@ preview have it at the same address, and hear of changes, too.
   page again or come back to it. quickdraw-ui sees that, because the HTML says how far it has scrolled a
   list by itself (`dataset.scrolled` in `scripts/written.ts`). So a test of that also goes there with
   `reload` and `goBack`, and not only for the first time.
-- **The script knows every address of the standard app,** because the build reads them from
-  its folders. So it leaves a page that only that one has to the browser, and any other address
-  that isn't ours is "Not Found".
-- **`go.ts` goes from page to page without loading.** So whatever a browser would do by
-  itself has to be right there: a new tab with Ctrl or the middle button, Back and forward,
-  the title in the tab, and that only the last press counts.
-- **After a deploy the code of the next page has another name.** When it doesn't come, the
-  address is loaded for real, but only once the web server answers. Until then, the page
-  before it stays.
-- **Where somebody is on a page, only quickdraw-ui knows** (`playing.place()`): how far each
-  list is scrolled, and what has the focus. `places.ts` keeps it for each entry of the
-  history, in this tab. The app looks nothing up and scrolls nothing by itself.
-- **What somebody has opened stays opened** (`opened` in `pages-page.ts`), so whoever comes
-  back sees at once what was there. When another person signs in, the page loads anew.
+- **quickdraw-ui goes from page to page without loading.** So whatever a browser would do by itself is
+  its matter: a new tab with Ctrl or the middle button, Back and forward, the title in the tab, and that only
+  the last press counts. It asks for the code of a page as soon as the mouse or a finger is on its link.
+  From our code, one goes there by address: `app.go("/chats/[chatId]", { chatId })`.
+- **Any other link is the browser's.** The standard app can have that page, or nobody has it, and then the
+  web server says so with our "Not Found". A link to another site opens beside this one (`pages-page.ts`).
+- **After a deploy the code of the next page has another name.** When it doesn't come, the address is loaded
+  for real, but only once the web server answers. Until then, the page before it stays, and after a second it
+  says "Reconnecting…" (`here.goingTo`). It also does that when the code only takes long.
+- **Where somebody is on a page, only quickdraw-ui knows:** how far each list is scrolled, and what has the
+  focus. It keeps that in each entry of the browser's history. The app looks nothing up and scrolls nothing
+  by itself.
+- **Whoever comes back sees at once what was there.** `start` gets what was true on the page when they left
+  (`before`), and a chat has a `Chatting` of its own for as long as the app is open. When another person
+  signs in, the page loads anew.
 - **After an update of the server** that a page is too old for, quickdraw-core loads it again
   once. When that didn't help, the frame says so (`who` is "too old") and offers it.
 - **What this app takes from the standard one comes through `src/from-standard`,** and for the scripts
@@ -248,10 +273,15 @@ preview have it at the same address, and hear of changes, too.
 - **What quickdraw-ui can't do yet** is marked with `quickdraw-ui, to go with a later version`,
   beside the smallest thing that does it here. A newer version takes both away. Right now: cards are cut
   into rows (`rows.ts`), as many as have room (`across`). A long title in the bar goes on in the next line.
-  A page's policy still allows styles in the HTML (`scripts/policy.ts`). A stroke that has waited for long is made
-  anew (`OLD` in `board-wire.ts`). And the server counts what a `Room` leaves out of its weight (`weight.ts`), asks
-  it with an empty stroke whether it has drawn one already (`drawing.ts`), shortens what it keeps of a refusal
-  (`size.ts`), and gives out copies of an older drawing (`pins.ts`).
+  A page's policy still allows styles in the HTML (`scripts/policy.ts`). Since a board knows every word that one can
+  draw with, each page would load all of them, and the code for tables (`scripts/drawings.ts`). As somebody leaves a
+  page, it can still ask for a picture that has just come, and the policy refuses that (`scripts-here.spec.ts`). No box
+  can say how much of the window it takes at least (`So high` in `home-drawing.ts`). What lies on top of a page is no
+  `<header>`, and Tab only comes to it after the page (`Bar`, in the same file). A sheet that ends in one point is half as
+  strong there, so a leaf has a blunt tip (`src/tree/crown.ts`). A
+  stroke that has waited for long is made anew (`OLD` in `board-wire.ts`). And the server counts what a `Room` leaves
+  out of its weight (`weight.ts`), asks it with an empty stroke whether it has drawn one already (`drawing.ts`),
+  shortens what it keeps of a refusal (`size.ts`), and gives out copies of an older drawing (`pins.ts`).
   <!-- ── quickdraw-game:start ── -->
 - **A query that somebody watches** is `watchQuery` (`watched.ts`): it asks again when its
   models have changed, and after a lost connection. Core's `holdQuery` does that too, but the page
@@ -259,16 +289,19 @@ preview have it at the same address, and hear of changes, too.
   <!-- ── quickdraw-game:end ── -->
 - **A box called `Main` is the page's `<main>`, and `Header` its `<header>`,** on a desk and on a
   phone. So every page has a `Main` that is always there, and has its states inside of it.
-- **A menu stands at its button** (`above` and `below` in `frame-drawing.ts`), and so it does on
+- **A menu stands at its button** (`above` and `below` in `frame-parts.ts`), and so it does on
   every page that borrows both of them. On a phone, what is about oneself opens at a button in the
   sidebar, so that stays open meanwhile (`onPhone`).
-- **A page that's only for whoever is signed in** says `isPrivate` in the table of addresses, and
-  knows nothing else about it. `pages-page.ts` shows another page in its place to everybody else
-  (`SIGNED_OUT`), and changes them when a session begins or ends.
+- **A page that's only for whoever is signed in** shows `signedOut(now)` as long as `who` is "nobody"
+  (`nowhere-screen.ts`). That's a page of its own, "Sign In Required", and quickdraw-ui puts it there at the same
+  address, with its title in the tab. The private one keeps its state meanwhile. So when somebody signs in
+  again in another window and comes back to this one, what they had typed is still there. No server tells this window
+  of it, so it asks as soon as somebody looks at it (`askAgain` in `pages-page.ts`). Whoever signs in with the
+  button of this page loads it anew, and what they had typed is gone.
 - **`me` is known before `who`** (`frame.ts`): whose session it is, before what they're called. A page
   asks for its data with `me`, so it waits for no name, and it's there when that never comes.
 - **At `/admin` and below, the menu has the services in the place of the pages** (`Admin menu` beside `Menu` in
-  `frame-drawing.ts`), with "Back to App" at its lower end. All else of the frame stays. Whoever has nothing to
+  `frame-parts.ts`), with "Back to App" at its lower end. All else of the frame stays. Whoever has nothing to
   look after, or isn't signed in, keeps the menu of the pages (`hasServices` in `frame-screen.ts`).
 - **What somebody may look after** is `watchServices` (`admin.ts`): it asks `adminMeta` of each service that they have
   a right to, once, and again when that right comes back. The admin's page asks for it on the first visit and hands
@@ -277,15 +310,15 @@ preview have it at the same address, and hear of changes, too.
 - **When the server takes long to wake up, the page itself says so** (`isSlow`), as the sidebar does,
   which nobody sees on a phone. The words come below the gray places, so nothing moves for them.
 - **On paper, nothing stands beside the page** (`pages.css`): neither the menu nor a chat's members.
-- **What the chat is called that somebody is in** stands in the bar and in the browser's tab: its page
-  says it to the frame (`chat`), and whoever goes on takes it away. Until somebody knows it, that's
-  `null`, and its place is gray. The table of addresses says so too (`chat: null`), for the first picture.
+- **What the chat is called that somebody is in** stands in the bar and in the browser's tab. Its page
+  hands it to the parts of the frame (`chat` in `frame-screen.ts`). Until somebody knows it, that's `null`,
+  and its place is gray.
 - **`myChats` is one subscription,** for the sidebar and the list. So nobody asks for it with a
   `limit`: the first who holds a list says how large its pages are.
 - **A message is the same object as long as nothing in it changes** (`chat.ts`), so a new one costs one
   row and not a thousand. What is on its way and what was refused stand in lists of their own below
   the others, because a row has the boxes of all its states in the page, also those that aren't there.
-- **Enter in a chat is never forgotten** (`Writing` in `chat-screen.ts`). While the messages aren't there, or
+- **Enter in a chat is never forgotten** (`chat-writing.ts`). While the messages aren't there, or
   the last one is still on its way, nothing can go. So it goes as soon as it can: once, and what stands in
   the field by then. Whoever has emptied the field sends nothing, and whoever has gone on doesn't have to
   come back for it.
@@ -301,7 +334,8 @@ preview have it at the same address, and hear of changes, too.
   where they did it: core keeps a message that is refused meanwhile for whoever comes back, and
   `details-screen.ts` what became of an invitation. And what says its
   first word at once does that in a `start` of its own, because that word can lead back to the place
-  where it's just being made.
+  where it's just being made. A page that leads elsewhere does it by `frame.follow`, and never while it
+  says what it shows: quickdraw-ui refuses that.
 - **The messages of the last five chats that somebody has left go on listening** (`resting.ts`), so
   whoever comes back has all of them at once, with the news in them and at the same line. There's one
   `LiveChat` for each chat as long as the app is open. It tells its page from `start` to `rest`, and
@@ -328,6 +362,39 @@ preview have it at the same address, and hear of changes, too.
   that nobody takes for a field or a button.
 - **All that holds for the pages holds in each look.** Their browser tests run in the bones, and once more
   in the glass (`playwright.config.ts`).
+
+## The home page
+
+`home-*.ts` in `src/pages/`, at `/`.
+
+- **It stands free:** nothing of the frame is around it, also for somebody who is signed in. Its own bar (`home-bar.ts`) lies
+  over the page and has what is in the menu of all others. On a phone, that same menu opens at the same button.
+- **What stands beside something else in the bar has the letters of all looks,** so the app's name there is `named`. As a
+  `title`, it would be wider in Book, and all pages beside it would move.
+- **The first screen is as high as 76 % of the window,** and 480 pixels at least. quickdraw-ui can't say that yet. So a box that
+  nobody sees is that high (`So high`), and its look comes from `lookIn(high)`. The window's height is in what all pages share,
+  because a page may only choose its look by that. Until the script comes, `pages.css` says the same.
+- **What code draws there is in `home-sketches.ts`:** the tree, and a little light that goes with the mouse. The light has its
+  color in a look (`atMouse`), and a look without one has none. It only lies on the page once somebody moves a mouse, so a
+  phone never has it. `home-here.spec.ts` looks whether one can read all words in it.
+- **The tree is in `src/tree/`,** and nothing else needs that folder. An app with a sign of its own changes one line at the top
+  of `home-sketches.ts`. Then the folder and `tree-here.spec.ts` can go.
+  - `figure.ts` has its shape and `leaves.ts` its leaves, both only in numbers. `tree.ts` says when it moves.
+  - It knows no color: `tree` in each look has all of them (`TreeColors` in `look.ts`). The bones have none, so there it's a
+    drawing in thin lines.
+  - There are two of it. The plain one (`plain.ts`) is in the HTML, on paper, and where there's no graphics card. The real one
+    (`body.ts`, `crown.ts`) comes once the engine draws, and no other page asks for it.
+- **It only moves while somebody sees it.** On a slow device it has 30 pictures a second. When a picture takes more than 60
+  milliseconds even so, it stands still, and tries again after a pause. For whoever wants less motion, it never moves. While another look comes, it
+  waits: only when both looks draw the same shapes in the same order, the one glides into the other. So each look draws all
+  of them, also those that nobody sees in it.
+- **Code that draws asks `engine` who draws the page right now** (`engine.ts`): quickdraw-ui, or still the browser.
+- **What code draws in a first picture goes into the style sheets of each look** (`drawn.ts`), in as few letters as possible.
+  quickdraw-ui would write it into the HTML, in the colors of one look, and that has to be the same in all of them. It can only
+  be lines, sheets and dots in one color. Anything else stops the build.
+- **A test stops the page's clock before it looks at the tree** (`stopTime` and `goOnBy` in `pages-steps.ts`). A computer without
+  a graphics card draws so few pictures that the tree would stand still. And whoever compares two pictures of a page covers
+  what lives on it (`cover` in `first-steps.ts`).
 
 ## Looks
 
@@ -367,6 +434,12 @@ preview have it at the same address, and hear of changes, too.
 - **One chooses on the home page, or in the bar of any other page.** At home all names stand at the lower edge.
   Elsewhere there's a button with the name of the look that is on, and a menu. On a phone they stand in the
   sidebar. The menu stays open, so one can try them all.
+- **Another look comes as a wave from where somebody has pressed** (`pressed.ts`), once its file is there. With the
+  keyboard, and for a press from before the script, that's the middle of the button. What comes by itself has no such
+  place, so all of the page glides at the same time: the light of the device, and the switch for the night. quickdraw-ui
+  asks for the skin with its next picture and would put it on without a place, so `wear` in `pages-page.ts` begins the
+  wave right before that. From the bones and to them, the page changes at once: they have no light that could glide.
+  `wave-here.spec.ts` stops the page's clock and looks at the middle of it.
 - **In Quickdraw, Day and Book, what one can press on a page is a thing:** a button, or a `thing` such as a
   chat in the list. It has a side, comes toward the mouse, leans a little, and goes in when pressed. Its side
   lies below its lower edge and takes no room, so there's `APART` between two of them, in all looks.
@@ -407,7 +480,7 @@ preview have it at the same address, and hear of changes, too.
 side, by quickdraw-ui's `openLab`.
 
 - **Nobody writes a story.** All of it comes from the drawings, so a new state in a drawing is there by
-  itself. A new page comes by itself, out of the table of addresses. Any other drawing goes into
+  itself. A new page comes by itself, out of the table of pages. Any other drawing goes into
   `library.ts` or `boards.ts`, by the name that people look for, and a test says when one is missing.
 - **It wears whatever the app can wear,** with the bones in the chosen ink, on a desk or a phone, by day or at
   night. Its long words show at once where a page has no room for them. So have a look there before you

@@ -372,7 +372,7 @@ describe.skipIf(database === "")("a database that goes silent", () => {
       await app.as(user(ada)).chatService.inviteUser({ id: chatId, userId: ben, level: "Read" });
       const socket = await app.connect(user(ben));
       await subscribeScope(socket, "messageService", "byChat", chatId);
-      const message = { id: randomUUID(), chatId, content: "Is anybody there?" };
+      const message = { id: randomUUID(), chatId, text: "Is anybody there?" };
       const send = (): Promise<unknown> => app.as(user(ada)).messageService.postMessage(message);
       const hears = async (): Promise<string> => {
         app.frames.clear();
@@ -383,11 +383,11 @@ describe.skipIf(database === "")("a database that goes silent", () => {
 
       // It's stored, and Ada hears that nobody knows. Her page looks, and may send it again
       line.loseAnswerTo("COMMIT");
-      expect(await hears()).toContain(message.content);
+      expect(await hears()).toContain(message.text);
       expect(await direct.client.message.count({ where: { chatId } })).toBe(1);
       expect(codeOf((await timed(send())).error)).toBe("CONFLICT");
       // Ben also hears it if the database was still silent the first time
-      expect(await hears()).toContain(message.content);
+      expect(await hears()).toContain(message.text);
       expect(await direct.client.message.count({ where: { chatId } })).toBe(1);
     });
 
@@ -399,7 +399,7 @@ describe.skipIf(database === "")("a database that goes silent", () => {
       app.frames.clear();
 
       line.loseAnswerTo("COMMIT");
-      const message = { id: randomUUID(), chatId, content: "Is anybody there?" };
+      const message = { id: randomUUID(), chatId, text: "Is anybody there?" };
       const sent = timed(app.as(user(ada)).messageService.postMessage(message));
       await vi.waitFor(async () => {
         expect(await direct.client.message.count({ where: { chatId } })).toBe(1);

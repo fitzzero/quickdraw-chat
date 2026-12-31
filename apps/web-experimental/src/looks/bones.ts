@@ -39,9 +39,10 @@ function jobsOf(shades: Shades): Every<Look> {
   return {
     ...{ main: {}, bar: surface, side: surface, top: { fill: top.fill }, menu, card: surface },
     ...{ surface, danger: { ...surface, edge: ink, line: 1 }, mine, going: surface },
-    ...{ code: surface, gray: mine, room: { fill: NONE }, light: {} },
+    ...{ code: surface, gray: mine, room: { fill: NONE } },
     ...{ first, second: sign, thing: { ...surface, ...held, edge: NONE }, can, button: can },
     ...{ open: { ...can, ...held }, still: {}, away: {}, me: { ...can, ...held } },
+    way: { ...can, on: { fill: NONE, edge: NONE, ink } },
     ...{ looks: menu, look: { ...can, on: loud } },
     ...{ sign, face: sign, chip: surface, loud, logo: { fill: NONE } },
     // ── quickdraw-game:start ──

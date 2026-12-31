@@ -5,17 +5,20 @@
 
 import { admin, crud, defineContract, sharing } from "@fitzzero/quickdraw-core";
 import { z } from "zod";
-import { aceSchema, isoDateSchema } from "./helpers.js";
+import { aceSchema, isoDateSchema, takesContent } from "./helpers.js";
+
+const ABOUT_TEXT = "Any text, Markdown for example. It's stored as it is.";
+const textSchema = z.string().max(100000);
 
 const newDocumentSchema = z.object({
   title: z.string().min(1).max(200),
-  content: z.string().max(100000).optional(),
+  text: textSchema.optional().describe(ABOUT_TEXT),
 });
 
 /** What `update` may change: every field optional (the kit adds `id`). */
 const documentPatchSchema = z.object({
   title: z.string().min(1).max(200).optional(),
-  content: z.string().max(100000).optional(),
+  text: textSchema.optional().describe(ABOUT_TEXT),
 });
 
 /**
@@ -26,7 +29,7 @@ const documentPatchSchema = z.object({
 const documentSchema = z.object({
   id: z.string(),
   title: z.string(),
-  content: z.string(),
+  text: z.string().describe(ABOUT_TEXT),
   ownerId: z.string(),
   acl: z.array(aceSchema).nullable(),
   createdAt: isoDateSchema,
@@ -46,21 +49,28 @@ export const documentContract = defineContract("documentService", {
       entity: documentSchema,
       get: { describe: "Reads one document." },
       list: { filter: ["ownerId"], sort: ["updatedAt", "title", "createdAt"] },
-      create: { input: newDocumentSchema, describe: "Creates a document owned by the caller." },
-      update: { input: documentPatchSchema, describe: "Changes a document's title or content." },
+      // old names: only the two schemas stay with the release after this one
+      create: {
+        input: takesContent(newDocumentSchema),
+        describe: "Creates a document owned by the caller.",
+      },
+      update: {
+        input: takesContent(documentPatchSchema),
+        describe: "Changes a document's title or text.",
+      },
       delete: { describe: "Deletes a document." },
     }),
     // The sharing kit, on the access list the policy reads
     ...sharing.contract({ mode: "acl", methods: ["share", "unshare", "setLevel", "listShares"] }),
     // The admin screens: every document, for holders of a service-wide Admin
-    // grant, who may change its title and content; its owner and who it is
+    // grant, who may change its title and text; its owner and who it is
     // shared with stay the owner's and the sharing kit's. No adminCreate: a
     // document needs an owner, which no admin edit writes
     ...admin.contract({
       entity: documentSchema,
       filter: ["ownerId"],
       sort: ["updatedAt", "title", "createdAt"],
-      editable: ["title", "content"],
+      editable: ["title", "text"],
       expose: [
         "adminList",
         "adminGet",

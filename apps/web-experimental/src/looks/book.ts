@@ -72,6 +72,15 @@ export const book = putsOn(dress, {
     ...{ shade: 0x3a26187a, shadow: 0x5a3a1cff, ink: INK, hint: 0x6f6458ff },
     ...{ ring: RED, mark: 0xd9a44159 },
   },
+  tree: {
+    ...{ trunk: 0xa8734cff, "trunk, dark": 0x5a3620ff },
+    ...{ leaves: 0xa9c064ff, "leaves, dark": 0x2f5a34ff },
+    ...{ wires: 0xe0ad4aff, "wires, dark": 0x9a621aff },
+    ...{ fruits: 0xd9633cff, "fruits, dark": 0x8f2f1dff },
+    ...{ "light on it": 0xffffff80, "light in it": 0 },
+    ...{ "glow of the wires": 0, "glow of the leaves": 0 },
+    "its shadow": 0x5a3c205c,
+  },
   corners: { round: 4, pill: 3 },
   kinds: {
     title: { ink: INK, words: SMALL },
@@ -91,7 +100,7 @@ export const book = putsOn(dress, {
     mine: { ...page, fill: sheet(0xe3ebe4ff, 0xd5e1d8ff), edge: 0xa9c0afff },
     going: { ...page, fill: sheet(0xf0f3ecff, 0xe8ede4ff), edge: 0xc9d5c8ff },
     code: { line: 1, fill: NAVY, edge: 0x7f90b3ff, shadow: { far: 2, soft: 6, strong: 0.35 } },
-    ...{ gray: { fill: 0x8a5a3a26 }, room: { fill: NONE }, light: {} },
+    ...{ gray: { fill: 0x8a5a3a26 }, room: { fill: NONE } },
     ...{ first, second: button, thing, can, open: can, button: { line: 1, ...THICK } },
     still: { thick: 0, hover: STILL, press: STILL },
     away: {
@@ -102,6 +111,7 @@ export const book = putsOn(dress, {
       ...{ ...can, fill: 0xfdf8ecb3, edge: 0xd8bf8cff, hover: { ...can.hover, fill: CREAM } },
       press: { fill: 0xf3e6c8ff, ...STILL },
     },
+    way: { ...can, ink: SOFT, on: { fill: NONE, edge: NONE, ink: INK } },
     ...{ looks: { ...strip, shadow: { far: 4, soft: 14, strong: 0.4 } }, look: can },
     ...{ sign, face: { fill: NAVY, ink: CREAM }, chip: { ...sign, fill: TAN, ink: INK } },
     loud: { ...first, thick: 0, shadow: { far: 3, soft: 8, strong: 0.4 } },

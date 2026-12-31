@@ -34,11 +34,13 @@ const userSchema = z.object({
   email: z.string(),
   name: z.string().nullable(),
   image: z.string().nullable(),
-  /** Service-wide grants, by service name: `{ "chatService": "Admin" }`. */
-  serviceAccess: z.record(z.string(), accessLevelSchema).nullable(),
+  serviceAccess: z
+    .record(z.string(), accessLevelSchema)
+    .nullable()
+    .describe('Service-wide grants, by service name: { "chatService": "Admin" }.'),
   // ── quickdraw-game:start ──
-  /** An anonymous game guest (see apps/api/src/auth/guest.ts). */
-  isGuest: z.boolean(),
+  // see apps/api/src/auth/guest.ts
+  isGuest: z.boolean().describe("An anonymous game guest."),
   // ── quickdraw-game:end ──
   createdAt: isoDateSchema,
   updatedAt: isoDateSchema,

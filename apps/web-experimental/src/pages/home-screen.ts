@@ -1,14 +1,13 @@
 // What the home page shows, and the dialog with the code of one thing that the starter has.
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
-import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
-import { CODE, LOGO } from "../standard";
-import type { Code } from "./addresses";
-import type { Around, Frame } from "./frame";
-import { looks, onDesk, onPhone } from "./frame-screen";
+import { type Around, type Open, looks } from "./frame-screen";
+import { barOnDesk, barOnPhone } from "./home-bar";
 import Drawing from "./home-drawing";
-import { look } from "./home-look";
+import { look, lookIn } from "./home-look";
+import { light, lightUp, signOn } from "./home-sketches";
 import {
   BUILT_WITH,
+  CODE,
   COMMANDS,
   CORE_NPM_URL,
   FEATURES,
@@ -18,14 +17,18 @@ import {
   type Feature,
   type Line,
   type Piece,
+  TITLE,
   WORDS,
 } from "./home-words";
+import { type OurPage, type Setter, app, frame } from "./pages";
 import { type Place, type Some, inRows, placesIn } from "./rows";
+import { across, isPhone } from "./windows";
 
-interface State {
-  readonly around: Around;
+interface State extends Open {
   /** The one whose code somebody reads, by its id. */
-  readonly open: string | undefined;
+  readonly reads?: string | undefined;
+  /** Somebody has moved a mouse here. */
+  readonly hasMouse?: boolean;
 }
 
 const Part = (name: string): Fill<typeof Drawing, "Part"> => name;
@@ -71,10 +74,11 @@ const LineOf = ({ pieces }: Line): Fill<typeof Drawing, "Line"> => ({
 });
 
 /** The page itself, on a desk as on a phone. */
-function page({ around }: State, open: (feature: Feature) => void) {
-  const { across } = around;
+function page(around: Around, open: (feature: Feature) => void) {
+  // Nothing stands beside the page, so each desk has room for three
+  const size = isPhone(around) ? across(around) : 3;
   return {
-    "Large logo": LOGO,
+    ...signOn(isPhone(around) ? "on a phone" : "on a desk"),
     Name: WORDS.title,
     Tagline: WORDS.tagline,
     Subtitle: WORDS.subtitle,
@@ -82,10 +86,10 @@ function page({ around }: State, open: (feature: Feature) => void) {
     "Play the demo": { to: "/game", says: WORDS.ctaPlay },
     // ── quickdraw-game:end ──
     "View on GitHub": { to: CODE, says: WORDS.ctaGitHub },
-    Parts: each(inRows(BUILT_WITH, across === 1 ? 3 : BUILT_WITH.length), Parts),
+    Parts: each(inRows(BUILT_WITH, size === 1 ? 3 : BUILT_WITH.length), Parts),
     Over: WORDS.featuresOverline,
     Promise: WORDS.featuresTitle,
-    Shelf: each(inRows(FEATURES, across), Shelf, open),
+    Shelf: each(inRows(FEATURES, size), Shelf, open),
     "Over it": WORDS.quickStartOverline,
     "In four commands": WORDS.quickStartTitle,
     Command: each(COMMANDS, Command),
@@ -98,12 +102,12 @@ function page({ around }: State, open: (feature: Feature) => void) {
     License: WORDS.footerNote,
   } as const;
 }
-function dialog({ open }: State, set: Setter<State>) {
-  const feature = FEATURES.find(({ id }) => id === open);
+function dialog({ reads }: State, set: Setter<State>) {
+  const feature = FEATURES.find(({ id }) => id === reads);
   if (feature === undefined) return null;
   const { sign, title, story, path, source, code } = feature;
   const close = (): void => {
-    set(() => ({ open: undefined }));
+    set(() => ({ reads: undefined }));
   };
   return {
     "Its sign": sign,
@@ -117,39 +121,58 @@ function dialog({ open }: State, set: Setter<State>) {
   };
 }
 
-function homeScreen(frame: Frame): Screen<State> {
-  // One function for all cards, so none of them runs again for nothing
-  let open = (_: Feature): void => undefined;
-  return {
-    start: () => ({ around: frame.now, open: undefined }),
-    follow: (set) => {
-      open = (feature) => {
-        set(() => ({ open: feature.id }));
-      };
-      return frame.follow((around) => {
-        set(() => ({ around }));
-      });
-    },
-    show: (now, set) => {
-      const { around } = now;
-      const own = page(now, open);
-      const over = {
-        Looks: { "Each look": looks(around, frame) },
-        "One feature": dialog(now, set),
-      };
-      return around.isPhone
-        ? fill(Drawing, "Home phone", { ...onPhone(around, frame), Main: own, ...over })
-        : fill(Drawing, "Home", { ...onDesk(around, frame), ...own, ...over });
-    },
+/** So long nobody has to pull at the edge of the window until the page goes by its new height, in milliseconds. */
+const RESTS = 150;
+/** Says how high the window is, and once more each time that this has changed. Answers with how to stop. */
+function watchHeight(tell: (high: number) => void): () => void {
+  let rests: ReturnType<typeof setTimeout> | undefined;
+  const now = (): void => {
+    tell(innerHeight);
+  };
+  const soon = (): void => {
+    clearTimeout(rests);
+    rests = setTimeout(now, RESTS);
+  };
+  now();
+  addEventListener("resize", soon);
+  return () => {
+    clearTimeout(rests);
+    removeEventListener("resize", soon);
   };
 }
 
-export const home: Code = {
-  look,
-  open: ({ frame }) => {
-    const screen = homeScreen(frame);
-    return (show) => {
-      show(screen);
+let read = (_: string): void => undefined;
+/** One function for all cards, so none of them runs again for nothing. */
+const open = ({ id }: Feature): void => {
+  read(id);
+};
+const home: OurPage<"/", State> = {
+  tab: TITLE,
+  skin: ({ puts, high }) => puts(lookIn(high)),
+  follow: (set) => {
+    read = (reads) => {
+      set(() => ({ reads }));
+    };
+    const stops = [
+      lightUp(() => {
+        set(() => ({ hasMouse: true }));
+      }),
+      watchHeight((high) => {
+        app.set(() => ({ high }));
+      }),
+    ];
+    return () => {
+      for (const stop of stops) stop();
     };
   },
+  show: (now, set) => {
+    const own = page(now, open);
+    const over = { Looks: { "Each look": looks(now, frame) }, "One feature": dialog(now, set) };
+    const lies = now.hasMouse === true ? { behind: light } : {};
+    return isPhone(now)
+      ? fill(Drawing, "Home phone", { ...barOnPhone(now, frame, set), Main: own, ...over }, lies)
+      : fill(Drawing, "Home", { ...barOnDesk(now, frame, set), ...own, ...over }, lies);
+  },
 };
+export default home;
+export { look };

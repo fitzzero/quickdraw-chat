@@ -14,15 +14,15 @@ const BO = "user-bo";
 /** The part of the list on the screen, in px. */
 const WINDOW = 400;
 
-function message(id: string, userId: string, createdAt = new Date()): MessageDTO {
+function message(id: string, authorId: string, createdAt = new Date()): MessageDTO {
   return {
     id,
     chatId: "chat-1",
-    userId,
-    content: `Message ${id}`,
+    authorId,
+    text: `Message ${id}`,
     role: "user",
     createdAt: createdAt.toISOString(),
-    user: { id: userId, name: userId, image: null },
+    author: { id: authorId, name: authorId, image: null },
   };
 }
 

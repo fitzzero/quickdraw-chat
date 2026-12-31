@@ -39,13 +39,13 @@ const wornNow = (): Worn =>
     worn.change(now, wear).catch(() => undefined);
   });
 let worn = wornNow();
-const going = WATCHING ? new GoingOn() : undefined;
+const going = WATCHING ? new GoingOn(page) : undefined;
 worn.puts().then(
   (puts) => {
     const root = find("#page", HTMLElement);
     root.replaceChildren();
-    const its = WATCHING && going ? going.screen(page, look) : page;
-    playing = play(root, its, { skin: puts(look), checks, at: WATCHING ? going?.at : undefined });
+    const { screen, at } = WATCHING && going ? going : { screen: page, at: undefined };
+    playing = play(root, screen, { skin: puts(look), checks, at });
   },
   () => comeAgain(),
 );

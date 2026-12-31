@@ -21,7 +21,7 @@ export interface Named {
 }
 
 /** It only says what something looks like. A page that runs can take such a file in the place of another one. */
-const isDrawn = (file: string): boolean => /-(?:drawing|look)\.ts$|^src\/looks\//u.test(file);
+const isDrawn = (file: string): boolean => /-(?:drawing|parts|look)\.ts$|^src\/looks\//u.test(file);
 
 /**
  * Names all files of a build, which has to have put them into one folder. `says` is what it has written into the

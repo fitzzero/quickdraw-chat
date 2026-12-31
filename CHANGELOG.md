@@ -1,5 +1,130 @@
 # Changelog
 
+## The home page stands free, and its tree is a body (2026-12-30)
+
+No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental` and `apps/browser-tests` together.
+
+**If your app has a logo of its own,** change one line at the top of `src/pages/home-sketches.ts`. Then your logo stands
+above the name again, and you can delete `src/tree` and `tests/tree-here.spec.ts`.
+
+**If you have a look of your own,** the compiler asks for two things. `tree` has the colors of the tree, as in `office.ts`
+(all in one color) or `book.ts` (with a shadow). `way` is the job of a link in the new bar. The job `light` is gone.
+
+### Changed
+
+- **The home page has no menu beside it any more.** A bar at its top has the logo, the name, all pages, and at its end
+  "Sign In" or one's own face, the switch to the standard app, and GitHub. It stays when one reads on. On a phone, the
+  pages are behind "Open menu", as before. All other pages keep their menu.
+- **The first screen takes most of the window,** and the cards have more room: three beside each other on a desk.
+- **A tree stands there, half leaves and half wires.** It leans a little to the mouse, breathes, and light runs through
+  its wires. Each look has its own: of light in Quickdraw, with a shadow in Day and Book, in one blue in Office, and
+  drawn in thin lines in the bones. Before its script, on paper and without a graphics card, a plain one stands there.
+- **It costs nothing where nobody sees it.** It rests out of sight, and whoever wants less motion has it standing still.
+  On a slow device it has 30 pictures a second, and where that is still too much, it stands still.
+- **A little light goes with the mouse** on the home page, in Quickdraw and in Day.
+- **What this weighs,** packed, in Quickdraw, and with all that draws a page. Of what is new, 20 KB are quickdraw-ui's code
+  for whatever an app draws by itself, and 5 KB are the leaves. Whoever opens a chat loads none of it:
+
+  | Page          | Its scripts were | They are       | Its HTML was | It is   |
+  | ------------- | ---------------- | -------------- | ------------ | ------- |
+  | the home page | 186.7 KB in 29   | 214.1 KB in 32 | 17.9 KB      | 18.8 KB |
+  | the chats     | 181.3 KB in 31   | 182.0 KB in 32 | 10.9 KB      | 11.0 KB |
+  | a chat        | 193.0 KB in 34   | 193.8 KB in 35 | 15.5 KB      | 15.6 KB |
+
+- **On a slow phone, one sees the page as soon as before,** and the first press works 0.07 seconds later.
+
+## Another look comes as a wave (2026-12-30)
+
+No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental` and `apps/browser-tests` together.
+
+### Changed
+
+- **Another look spreads over the page from where somebody has pressed,** in 0.9 seconds. With the keyboard, it comes
+  from the button. The switch for the night and the light of the device change all of the page at the same time, as
+  before. Whoever wants less motion has the new look at once. From the bones and to them, the page changes at once, too.
+- **A browser test that measures a page after another look waits for the end of that** (`hasArrived` in `look-steps.ts`).
+
+## The quickdraw-ui app goes from page to page with quickdraw-ui's own router (2026-12-30)
+
+No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over
+`apps/web-experimental` and `apps/browser-tests` together, and writes `"@fitzzero/quickdraw-ui": "^0.5.1"` into the
+`package.json` of `apps/api` and `packages/shared` as well. **If you have pages of your own there,** each of them
+changes like this. `chats-screen.ts` is a short example, and quickdraw-ui's `docs/pages.md` says more:
+
+| It was                                                 | It is                                                                                                     |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| an entry in `addresses.ts`                             | a line in the table in `pages.ts`                                                                         |
+| `title` in there                                       | `tab` in the page itself                                                                                  |
+| `export const mine: Code`, with `look` and `open(…)`   | `export default` a page with `tab`, `skin`, `start`, `follow` and `show`, and `export { look }` beside it |
+| `isPrivate: true`                                      | the first line of `show`: `if (now.who === "nobody") return signedOut(now);`                              |
+| `readsQuestion: true`                                  | what the page reads there stands in its address, such as `"/auth/login?error"`                            |
+| `state.around`                                         | all of it is in what `show` gets, and `here` says where somebody is and how wide the window is            |
+| `around.isPhone` and `around.across`                   | `isPhone(now)` and `across(now)`                                                                          |
+| `frame.set({ open: … })`                               | `open` is in the page's own state: `set(() => ({ open: … }))`                                             |
+| `frame.set({ chat: … })`                               | `onDesk({ ...now, chat: … }, frame, set)`                                                                 |
+| `go("/chats/…")`                                       | `app.go("/chats/[chatId]", { chatId })`                                                                   |
+| `import { frame } from "./frame-drawing"` in a drawing | the same from `"./frame-parts"`                                                                           |
+
+### Changed
+
+- **One table says which page stands at which address** (`src/pages/pages.ts`), and a page is one object with all that
+  it shows and listens to. All else about going there is quickdraw-ui's: links, Back and forward, where one was on
+  a page, what one had typed, and code that comes late or never. So `go.ts`, `places.ts`, `addresses.ts` and
+  `stage.ts` are gone.
+- **A page is a bit lighter, and asks for far fewer files,** although quickdraw-ui does more by now. Packed, and with
+  the scripts of its look:
+
+  | Page          | Its scripts were | They are       | Its HTML was | It is   |
+  | ------------- | ---------------- | -------------- | ------------ | ------- |
+  | the home page | 152.1 KB in 42   | 150.2 KB in 24 | 19.7 KB      | 17.9 KB |
+  | the chats     | 145.5 KB in 44   | 144.5 KB in 26 | 12.5 KB      | 10.9 KB |
+  | a chat        | 156.2 KB in 47   | 155.6 KB in 29 | 18.4 KB      | 15.6 KB |
+
+- **In a finished build, a drawing is data.** So a phone doesn't look for mistakes in it whenever a page begins. That
+  holds for each file whose name ends with `-drawing.ts`, and nothing else may stand in there.
+- **The browser's tab says "Sign In Required"** when that's what one sees on a page. Until now it had the title that
+  the page has for whoever is signed in.
+- **"Reconnecting…" also stands there when the next page only takes long.** It comes after a second.
+
+### Fixed
+
+- **Whoever has to sign in again finds their page as they have left it,** with what they had typed. For that, they sign
+  in again in another window, or in the standard app, and come back to this one. Until now it stayed at "Sign In
+  Required" until somebody loaded it again. When somebody else signs in there, the page loads anew.
+- **Whoever has pressed something before the page's script came gets that first,** also when the server has said by then
+  that they have to sign in.
+
+## A message has a text and an author, a document has a text (2026-12-30)
+
+No migration: the code has other names, and the database keeps its columns `content` and `user_id`. An app that was made
+before can leave its names as they are. **If it takes the new ones over,** it takes all of this together:
+`packages/db/prisma/schema.prisma` and `packages/db/src/demo.ts`, `packages/shared/src/contracts`, the four services
+`message`, `document`, `push-subscription` and `user`, both web apps and their tests. Then it runs
+`bun run db:generate`. **If it keeps its own** but takes over `apps/web-experimental` or `apps/browser-tests`, it puts
+the old names back in `pages/chat.ts` and in the browser tests.
+
+**An app with several servers behind Redis** brings the server in one release and the pages in the next. Until the older
+servers are gone, they send rows with only the old names to everybody.
+
+### Changed
+
+- **A message's `content` is its `text`, its `userId` is its `authorId`, and its `user` is its `author`.** A document's
+  `content` is its `text`, too. schema.org has these names, and they say more than ours did. All others were looked up
+  there as well, and stay.
+- **For one release, both names are there.** A page or an agent from before the deploy still says `content`, and still
+  reads `content`, `userId` and `user` in a chat's messages. So a message is up to twice as long on its way until the
+  next release. `git grep "old names:"` finds everything that goes then.
+- **In the admin screens,** two columns have another heading: "Author Id" and "Text". A page of them that was open
+  before the deploy has to be loaded again before one can correct a message or a document.
+
+### Added
+
+- **More fields say what they hold,** in `docs/api` and to agents: that a message is shown as it was typed, without
+  Markdown, for example.
+- **A rule says how the next field gets its name,** in `.claude/rules/database-patterns.md`.
+
 ## The quickdraw-ui app runs only its own scripts (2026-12-30)
 
 No migration. All of it is only for an app that has the quickdraw-ui one. Such an app takes over

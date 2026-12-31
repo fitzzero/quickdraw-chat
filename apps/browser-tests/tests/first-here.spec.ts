@@ -2,10 +2,13 @@
 // into their HTML, and the script takes it over.
 
 import type { Locator, Page } from "playwright/test";
-import { EACH_LOOK, LOOKS, type LookName } from "../../web-experimental/src/looks/names.js";
+import { EACH_LOOK, LOOKS } from "../../web-experimental/src/looks/names.js";
 import {
+  ELSEWHERE,
+  WAYS,
   comesFromAnother,
   gate,
+  holdPage,
   holdScripts,
   keeps,
   lookAt,
@@ -15,6 +18,7 @@ import {
 } from "../first-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 import { setLetters, sizes } from "../letters.js";
+import { GLASS } from "../look-steps.js";
 import {
   isDrawing,
   isTaken,
@@ -30,8 +34,6 @@ test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app d
 
 /** One that nobody has, but its page is there before it can know that. */
 const CHAT = "/chats/cm0000000000000000000000";
-/** A document of its own. So whoever comes back from there gets the page anew. */
-const ELSEWHERE = "/board";
 /** Each of its own pages, and its title, or the field that one finds there. */
 const PAGES = [
   ["/", "Everything wired, nothing hidden"],
@@ -45,9 +47,6 @@ const PAGES = [
   ["/scores", "High Scores"],
   // ── quickdraw-game:end ──
 ] as const;
-
-/** This app has two projects for each screen, and each of them takes some of the looks. */
-const GLASS: ReadonlySet<LookName | "usual"> = new Set(["quickdraw", "day"] as const);
 
 /** The first picture of a page, the one after its script has come, and what the script writes by itself. */
 async function staysTheSame(page: Page, [path, name]: (typeof PAGES)[number], called: string) {
@@ -279,7 +278,7 @@ test.describe("the menu on a desk, for somebody who is signed in", () => {
   });
 
   test("it stands still from the first picture on, once they have been here", async ({ open }) => {
-    const page = await open("user", "/");
+    const page = await open("user", "/nowhere");
     const [chat, below] = [inMenu(page, "Welcome 👋"), inMenu(page, "Lab")];
     await expect(chat).toBeVisible();
     const at = await topOf(below);
@@ -295,7 +294,7 @@ test.describe("the menu on a desk, for somebody who is signed in", () => {
   });
 
   test("whoever has signed out leaves nothing of that behind", async ({ open }) => {
-    const page = await open("user", "/");
+    const page = await open("user", "/nowhere");
     await expect(inMenu(page, "Welcome 👋")).toBeVisible();
     await openMine(page, "Demo User");
     await page.getByRole("button", { name: "Sign Out" }).click();
@@ -440,34 +439,6 @@ test("whoever changes over to the standard app before the script has come gets i
   await expect(page).toHaveURL(addressOf("/chats"));
 });
 
-/** Somebody comes to this page, and its script takes long. */
-const WAYS = {
-  "for the first time": async (page: Page, address: string) => {
-    const scripts = await holdScripts(page);
-    await page.goto(address, { waitUntil: "commit" });
-    return scripts;
-  },
-  "after loading it again": async (page: Page, address: string) => {
-    await beThere(page, address);
-    const scripts = await holdScripts(page);
-    await page.reload({ waitUntil: "commit" });
-    return scripts;
-  },
-  "after coming back": async (page: Page, address: string) => {
-    await beThere(page, address);
-    await page.goto(addressOf(ELSEWHERE));
-    const scripts = await holdScripts(page);
-    await page.goBack({ waitUntil: "commit" });
-    return scripts;
-  },
-} as const;
-/** The browser keeps where somebody was on a page, and what had the focus there. */
-async function beThere(page: Page, address: string): Promise<void> {
-  await page.goto(address);
-  await isTaken(page);
-  await page.getByRole("button", { name: "Standard app" }).focus();
-}
-
 for (const [way, comeTo] of Object.entries(WAYS)) {
   test.describe(`whoever is quicker than the script, ${way}`, () => {
     test("stays where they have scrolled", async ({ open }) => {
@@ -523,6 +494,22 @@ for (const [way, comeTo] of Object.entries(WAYS)) {
     });
   });
 }
+
+test("whoever has to sign in gets what they have pressed before they knew that", async ({
+  open,
+}) => {
+  const page = await open(null, "/nowhere");
+  // So the server has said that nobody is signed in before the page begins
+  const { isKnown, letGo } = await holdPage(page, "Create New Chat");
+  await page.goto(addressOf("/chats"), { waitUntil: "commit" });
+  // On a phone, the looks are in the menu
+  const look = page.getByRole("button", { name: /^Look: / });
+  await look.or(page.getByRole("button", { name: "Open menu" })).click();
+  await isKnown;
+  letGo();
+  await expect(page.getByRole("button", { name: LOOKS.office.name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeAttached();
+});
 
 /** Somebody writes a message in letters so many times as large as usual, and the script takes long. */
 async function writeEarly(page: Page, by: number, chatId: string) {

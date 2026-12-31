@@ -41,7 +41,7 @@ it("has what I send at once, and the server's own in its place, never twice and 
 it("has what I send below all others, also on a device whose clock is slow", async () => {
   const { ben, id, connection, page } = await together();
   const createdAt = new Date(Date.now() + 60 * 60_000);
-  const words = { chatId: id, userId: ben, content: "Who brings lamps?" };
+  const words = { chatId: id, authorId: ben, text: "Who brings lamps?" };
   await testPrisma.message.create({ data: { ...words, createdAt } });
   // The moment between the answer and the server's own copy, which has the server's time
   between((asked) => {
@@ -146,7 +146,7 @@ it("has the news again soon when the server refuses the list just as the line is
   await vi.waitFor(() => says(page, "Ben: Line 1", "Ada: I do"), { timeout: 15_000 });
   expect(server).toEqual({ isBusy: false, hasLost: true });
   expect(page.now()).toMatchObject({ coming: [], refused: [] });
-  await app.as(user(ben)).messageService.postMessage({ chatId: id, content: "Good" });
+  await app.as(user(ben)).messageService.postMessage({ chatId: id, text: "Good" });
   await says(page, "Ben: Line 1", "Ada: I do", "Ben: Good");
 });
 

@@ -1,11 +1,21 @@
 // The same pages in five looks. A look says how things look, and never what is there or where it is.
 
 import type { Locator, Page } from "playwright/test";
-import { EACH_LOOK, LOOKS, type LookName } from "../../web-experimental/src/looks/names.js";
+import { EACH_LOOK, type LookName } from "../../web-experimental/src/looks/names.js";
 import { standInARow } from "../board-steps.js";
 import { paleWords, withoutCard } from "../contrast.js";
 import { keeps } from "../first-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
+import {
+  choiceOf,
+  choose,
+  filesOfLooks,
+  hasArrived,
+  // ── quickdraw-game:start ──
+  isComing,
+  // ── quickdraw-game:end ──
+  nameOf,
+} from "../look-steps.js";
 import {
   // ── quickdraw-game:start ──
   holdCode,
@@ -16,29 +26,9 @@ import {
   pictureOf,
   places,
 } from "../pages-steps.js";
-import { again, main, menu, openMine } from "../steps.js";
+import { main, menu, openMine } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has them");
-
-const nameOf = (look: LookName): string => LOOKS[look].name;
-/**
- * One of the looks to choose. On the home page they stand at the lower edge, and elsewhere in the menu: on a desk
- * behind the button with the name of the one that is on.
- */
-async function choiceOf(page: Page, look: LookName): Promise<Locator> {
-  const choice = page.getByRole("button", { name: nameOf(look), exact: true });
-  const opener = page.getByRole("button", { name: /^(?:Look: .+|Open menu)$/u });
-  await again(async (patience) => {
-    if (!(await choice.isVisible())) await opener.click({ timeout: patience });
-    await expect(choice).toBeVisible({ timeout: patience });
-  });
-  return choice;
-}
-async function choose(page: Page, look: LookName): Promise<void> {
-  await (await choiceOf(page, look)).click();
-  const name = nameOf(look);
-  await expect(page.getByRole("button", { name, exact: true, pressed: true })).toBeVisible();
-}
 
 /** Whoever opens a page next has chosen this look before. */
 const keep = (page: Page, look: LookName): Promise<void> =>
@@ -63,25 +53,27 @@ test.describe("nothing moves when somebody takes another look", () => {
     const before = await places(page);
     for (const look of [...EACH_LOOK.slice(1), "bones"] as const) {
       await choose(page, look);
+      await hasArrived(page, look);
       const now = (await places(page)).map((line) => inBones(line, look));
       expect(now, nameOf(look)).toEqual(before);
     }
   }
 
-  test("on the pages of somebody who is signed in", async ({ demo, open }) => {
-    const page = await open("user", "/profile");
-    await nothingMoves(page, "Profile");
-    for (const [path, name] of [
-      ["/", "Everything wired, nothing hidden"],
-      ["/account", "Account Settings"],
-      ["/chats", "Your Chats"],
-      [`/chats/${demo.chatId}`, "Welcome 👋"],
-      ["/admin", "Access Denied"],
-      ["/nowhere", "Not Found"],
-    ] as const) {
-      await page.goto(addressOf(path));
-      await nothingMoves(page, name);
-    }
+  // Each look takes its time to arrive, so every page has a test of its own
+  for (const [path, name] of [
+    ["/", "Everything wired, nothing hidden"],
+    ["/profile", "Profile"],
+    ["/account", "Account Settings"],
+    ["/chats", "Your Chats"],
+    ["/chats/[chatId]", "Welcome 👋"],
+    ["/admin", "Access Denied"],
+    ["/nowhere", "Not Found"],
+  ] as const) {
+    test(`on ${path}, for somebody who is signed in`, async ({ demo, open }) => {
+      await nothingMoves(await open("user", path.replace("[chatId]", demo.chatId)), name);
+    });
+  }
+  test("on /admin, for somebody who may look after something", async ({ open }) => {
     await nothingMoves(await open("admin", "/admin"), "Admin Dashboard");
   });
 
@@ -203,12 +195,18 @@ test.describe("one can read all words, whatever is behind them", () => {
 
 // ── quickdraw-game:start ──
 test.describe("somebody who changes the look while a page is on its way", () => {
-  /** High Scores is there, and looks as after loading it again. */
-  async function isRight(page: Page): Promise<void> {
+  /** High Scores is there in this look, and looks as after loading it again. */
+  async function isRight(page: Page, look: LookName): Promise<void> {
     const title = page.getByRole("heading", { name: "High Scores" });
     await expect(title).toBeVisible();
+    // Until a wave gets there, the title stands still, too, and still has the old look
+    await isDrawing(page);
+    await hasArrived(page, look);
     const picture = await pictureOf(title);
     await page.reload();
+    await expect(title).toBeVisible();
+    await isTaken(page);
+    await isComing(page, look);
     await isDrawing(page);
     expect((await pictureOf(title)) === picture, "it looks as after loading it again").toBe(true);
   }
@@ -222,7 +220,7 @@ test.describe("somebody who changes the look while a page is on its way", () => 
     await code.isAsked();
     await choose(page, "quickdraw");
     code.letGo();
-    await isRight(page);
+    await isRight(page, "quickdraw");
   });
 
   test("and back, has the old one", async ({ open }) => {
@@ -231,12 +229,14 @@ test.describe("somebody who changes the look while a page is on its way", () => 
     await choose(page, "quickdraw");
     await code.isAsked();
     code.letPass();
-    const comes = page.waitForResponse(/\/_ui\/chunks\//u);
     await menu(page, "High Scores");
-    await comes;
+    // The page doesn't wait for the file of a look
+    await expect(page.getByRole("heading", { name: "High Scores" })).toBeVisible();
     await choose(page, "bones");
     code.letGo();
-    await isRight(page);
+    // So the menu with the looks is open on it, and stays so
+    await page.keyboard.press("Escape");
+    await isRight(page, "bones");
   });
 });
 // ── quickdraw-game:end ──
@@ -315,15 +315,7 @@ test.describe("whoever has chosen no look", () => {
 });
 
 test("nobody loads a look that they don't wear, nor its letters", async ({ browser, open }) => {
-  const page = await open("user", "/nowhere");
-  const html = await (await page.request.get(addressOf("/chats"))).text();
-  /** What the HTML asks for at once for whoever wears it (scripts/looks.ts in the app). */
-  const filesOf = (look: LookName): string[] => {
-    const [, list = ""] = new RegExp(`\\b${look}"?:\\[([^\\]]*)`, "u").exec(html) ?? [];
-    const files = [...list.matchAll(/"([^"]+)"/gu)].map(([, file = ""]) => file);
-    expect(files, `the files of ${look}`).not.toEqual([]);
-    return files;
-  };
+  const filesOf = await filesOfLooks(await open("user", "/nowhere"));
   for (const look of EACH_LOOK) {
     const window = await browser.newContext();
     const visit = await window.newPage();

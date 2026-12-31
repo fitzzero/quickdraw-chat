@@ -43,7 +43,7 @@ export default defineConfig<ProjectOptions>({
     wait: { stdout: /localhost:(?<qd_web_port>\d+)/ },
   },
   // First all of the desk, and then all of the phone: both have as many tests, so of the
-  // four machines in CI (`--shard`) two take the desk, and two the phone
+  // six machines in CI (`--shard`) three take the desk, and three the phone
   projects: SCREENS.flatMap(({ name, ...screen }) => [
     ...APPS.map((app) => ({ name: `${app.name} ${name}`, use: { ...screen, app } })),
     // ── quickdraw-experimental:start ──
@@ -51,7 +51,7 @@ export default defineConfig<ProjectOptions>({
     {
       name: `${QUICKDRAW_UI.name} ${name}, glass`,
       testMatch:
-        /(?:account|admin|chats?|details|files|first|frame|landing|letters|mine|pages|profile|sign-in)(?:-here)?\.spec\.ts$/u,
+        /(?:account|admin|chats?|details|files|first|frame|home|landing|letters|mine|pages|profile|sign-in|tree)(?:-here)?\.spec\.ts$/u,
       use: { ...screen, app: QUICKDRAW_UI, look: "quickdraw" as const },
     },
     // ── quickdraw-experimental:end ──

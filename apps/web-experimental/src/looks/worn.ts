@@ -4,6 +4,7 @@ import { type Loaded, keepLook, keptLook, loadLook, surround } from "./kept";
 import { type Light, inOneLight, keepLight, keptLight } from "./light";
 import type { Puts } from "./look";
 import { LOOKS, type LookName, USUAL } from "./names";
+import { type Place, lastPress } from "./pressed";
 
 /** What a page knows of it. */
 export interface Wearing {
@@ -12,6 +13,8 @@ export interface Wearing {
   readonly isNight: boolean;
   readonly isNightOutside: boolean;
 }
+/** Puts a look on the page. With `from`, it comes as a wave from there. */
+export type Wear = (puts: Puts, from?: Place) => void;
 /** A look that is on, or on its way. */
 interface Put {
   readonly look: LookName;
@@ -28,6 +31,8 @@ export class Worn {
   /** Without one, it's as on the device. */
   private light = keptLight();
   private put: Put;
+  /** Where somebody has pressed for the look that is on its way. Without that, it doesn't come from anywhere. */
+  private from: Place | undefined;
 
   /** `tell` hears of every other look, and of another light on the device. */
   constructor(private readonly tell: (now: Wearing) => void) {
@@ -62,12 +67,17 @@ export class Worn {
 
   /**
    * Somebody may have chosen something else, or their device has another light. `wear` puts that on the page, as soon
-   * as its file is there.
+   * as its file is there. A look that somebody has pressed comes `from` there, and all else comes by itself.
    */
-  public async change(wanted: Wearing, wear: (puts: Puts) => void): Promise<void> {
+  public async change(wanted: Wearing, wear: Wear): Promise<void> {
     const { now } = this;
-    if (wanted.look !== now.look) this.choose(wanted.look);
-    else if (wanted.isNight !== now.isNight) this.turn(lightIf(wanted.isNight));
+    if (wanted.look !== now.look) {
+      this.choose(wanted.look);
+      this.from = lastPress();
+    } else if (wanted.isNight !== now.isNight) {
+      this.turn(lightIf(wanted.isNight));
+      this.from = undefined;
+    }
     const { look, light, put } = this;
     if (look === put.look && light === put.light) return;
     const mine = { look, light, file: look === put.look ? put.file : loadLook(look) };
@@ -76,8 +86,10 @@ export class Worn {
     const puts = await this.puts();
     // By now, it can be another one
     if (mine !== this.put) return;
+    const { from } = this;
+    this.from = undefined;
     await this.surround(mine);
-    wear(puts);
+    wear(puts, from);
   }
   /** Whoever chooses what they would see anyway goes with the usual look again from now on. */
   private choose(look: LookName): void {

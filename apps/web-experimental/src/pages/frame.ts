@@ -1,6 +1,6 @@
-// What the frame around every page knows: who is here, their latest chats, whether the line is
-// there, and what is open. It's there once for all pages, so nothing of that is asked for again when
-// somebody goes on. It knows no page and no browser, so a test runs it against the real server.
+// What the frame around every page knows: who is here, their latest chats, and whether the line is there.
+// It's there once for all pages, so nothing of that is asked for again when somebody goes on. It knows no
+// page and no browser, so a test runs it against the real server.
 import {
   type QuickdrawConnection,
   holdCollection,
@@ -32,13 +32,6 @@ interface Person {
   readonly error?: unknown;
 }
 export interface Around {
-  /** Where somebody is, as the standard app calls that address. */
-  readonly path: string;
-  /** What the chat is called that somebody is in, or null as long as nobody knows that. */
-  readonly chat: string | null | undefined;
-  readonly isPhone: boolean;
-  /** So many cards have room beside each other: one, two or three. */
-  readonly across: number;
   /** Whose session it is, as soon as the server has said that. What they're called comes later. */
   readonly me: string | undefined;
   /**
@@ -55,8 +48,6 @@ export interface Around {
   readonly isSlow: boolean;
   /** The line was there, and is on its way again. */
   readonly isLost: boolean;
-  /** The next page waits for the web server. */
-  readonly isWaiting: boolean;
   readonly isFolded: boolean;
   /** Which look all pages wear. */
   readonly look: LookName;
@@ -64,8 +55,6 @@ export interface Around {
   readonly isNight: boolean;
   /** Whether it's dark on the device. */
   readonly isNightOutside: boolean;
-  /** What lies over the page: the sidebar on a phone, what is about oneself, the other pages, or all looks. */
-  readonly open: "menu" | "me" | "pages" | "looks" | "details" | null;
   /** What somebody has to hear right now. */
   readonly says: string | null;
 }
@@ -82,17 +71,18 @@ const READING = 6_000;
 
 /** Nothing has come from the server yet, and nobody has done anything. */
 export const NOTHING_YET: Around = {
-  ...{ path: "/", chat: undefined, isPhone: false, across: 3 },
   ...{ look: USUAL.day, isNight: false, isNightOutside: false },
   ...{ me: undefined, who: "connecting", chats: "loading", awaited: undefined },
   services: { isAsking: true },
-  ...{ isSlow: false, isLost: false, isWaiting: false, isFolded: false, open: null, says: null },
+  ...{ isSlow: false, isLost: false, isFolded: false, says: null },
 };
 
 export class Frame {
   public now = NOTHING_YET;
   private readonly heard = new Set<(now: Around) => void>();
   private held: ReturnType<Frame["hold"]> | undefined;
+  /** Whose page it is. Somebody else gets it anew (pages-page.ts), and until then it says that nobody is here. */
+  private owner: string | undefined;
   /** Chats that are on their way. */
   private readonly asked = new Set<string>();
   private slow: ReturnType<typeof setTimeout> | undefined;
@@ -114,11 +104,6 @@ export class Frame {
   public set(change: Partial<Around>): void {
     this.now = { ...this.now, ...change };
     for (const show of this.heard) show(this.now);
-  }
-
-  /** Opens this over the page, or closes what is open. Whoever goes on has read what it said. */
-  public open(open: Around["open"]): void {
-    this.set({ open, says: null });
   }
 
   /** Says something, for as long as it takes to read. */
@@ -148,19 +133,23 @@ export class Frame {
   private readonly look = (): void => {
     const state = this.connection.getState();
     const session = sessionOf(state);
-    const userId = session.is === "signed in" ? session.userId : undefined;
+    const somebody = session.is === "signed in" ? session.userId : undefined;
+    this.owner ??= somebody;
+    const userId = somebody === this.owner ? somebody : undefined;
     if (this.held?.userId !== userId) {
       this.held?.user.release();
       this.held?.chats.release();
       this.held = userId === undefined ? undefined : this.hold(userId);
     }
-    const who = this.who(session.is);
+    const who = this.who(somebody === userId ? session.is : "signed out");
     this.wait(who === "connecting");
     this.set({ me: userId, who, chats: this.chats(), isLost: state.reconnecting });
   };
 
   private who(is: Session["is"]): Around["who"] {
-    if (is === "signed out") return "nobody";
+    // Once a session is over, all stays as it is until the server says who is here by now
+    const isOver = is === "connecting" && this.now.who === "nobody";
+    if (is === "signed out" || isOver) return "nobody";
     if (is === "failed") return "too old";
     if (this.held === undefined) return "connecting";
     const { data: user, error } = this.held.user.current();

@@ -85,6 +85,39 @@ it("says that nobody is here any more, once the server ends the session", async 
   await says(frame, { me: undefined, who: "nobody" });
 });
 
+it("says that nobody is here until the same person is back, and nothing to another one", async () => {
+  const [ada, ben] = [await createTestUser({ name: "Ada" }), await createTestUser({ name: "Ben" })];
+  const auth = { principal: user(ada.id) };
+  const connection = createQuickdrawConnection({ url: app.url, auth });
+  onTestFinished(() => {
+    connection.close();
+  });
+  const frame = new Frame(connection);
+  connection.open();
+  await says(frame, { who: { name: "Ada" } });
+  app.server.access.disconnectUser(ada.id);
+  await says(frame, { who: "nobody" });
+
+  /** What it says in between, as long as Ada isn't here. */
+  const meanwhile = new Set<unknown>();
+  frame.follow(({ me, who }) => {
+    if (me !== ada.id) meanwhile.add(who);
+  });
+  connection.close();
+  connection.open();
+  await says(frame, { me: ada.id, who: { name: "Ada" } });
+  app.server.access.disconnectUser(ada.id);
+  await says(frame, { me: undefined, who: "nobody" });
+  connection.close();
+  connection.setAuth({ principal: user(ben.id) });
+  connection.open();
+  await vi.waitFor(() => {
+    expect(connection.getState().hello?.userId).toBe(ben.id);
+  });
+  expect(frame.now).toMatchObject({ me: undefined, who: "nobody" });
+  expect([...meanwhile]).toEqual(["nobody"]);
+});
+
 it("asks for no sign-in when the server speaks a newer protocol", async () => {
   const connection = createQuickdrawConnection({ url: app.url });
   connection.socket.auth = { qd: { protocol: 0, client: "0.0.0" } };
@@ -108,7 +141,7 @@ it("has the three chats in which something was said last, live", async () => {
     expect(titles(frame)).toEqual(["Four", "Three", "Two"]);
   });
   const { chatService, messageService } = app.as(user(ada.id));
-  await messageService.postMessage({ chatId: ids[0] ?? "", content: "Hello?" });
+  await messageService.postMessage({ chatId: ids[0] ?? "", text: "Hello?" });
   await chatService.updateTitle({ id: ids[3] ?? "", title: "The fourth" });
   await vi.waitFor(() => {
     expect(titles(frame)).toEqual(["One", "The fourth", "Three"]);

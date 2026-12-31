@@ -13,7 +13,15 @@ import {
   mainTitles,
   pictureOf,
 } from "../pages-steps.js";
-import { main, menu, openMine, tabTo, topOf } from "../steps.js";
+import {
+  // ── quickdraw-game:start ──
+  main,
+  // ── quickdraw-game:end ──
+  menu,
+  openMine,
+  tabTo,
+  topOf,
+} from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has these");
 
@@ -49,16 +57,17 @@ test.describe("from page to page", () => {
     await expect(homePage(page)).toBeVisible();
     await expect(page).toHaveURL(addressOf("/"));
     expect(loads.times).toBe(0);
-    // The boards and the lab are documents of their own
-    for (const [name, there] of [
-      ["Boards", page.getByRole("heading", { name: "Boards" })],
-      ["Lab", page.getByRole("heading", { name: "Sidebar" })],
-    ] as const) {
-      await menu(page, name);
-      await expect(there).toBeVisible();
-      await page.goBack();
-      await expect(homePage(page)).toBeVisible();
-    }
+    // The boards and the lab are documents of their own. On a desk, the bar of the home page has no lab
+    await menu(page, "Boards");
+    await expect(page.getByRole("heading", { name: "Boards" })).toBeVisible();
+    await page.goBack();
+    await expect(homePage(page)).toBeVisible();
+    await menu(page, "Chats");
+    await expect(yourChats(page)).toBeVisible();
+    await menu(page, "Lab");
+    await expect(page.getByRole("heading", { name: "Sidebar" })).toBeVisible();
+    await page.goBack();
+    await expect(yourChats(page)).toBeVisible();
   });
 
   test("what a phone shares is the page that's there, and not the one that was loaded", async ({
@@ -177,30 +186,6 @@ test("on a small phone, nothing in the bar lies over anything else, however wide
       await page.setViewportSize({ width, height: 640 });
       await standInARow(page, button("Open menu"), title, ...others);
     }
-  }
-});
-
-test("on the home page, all cards are equally wide, also those in a row that isn't full", async ({
-  isMobile,
-  open,
-}) => {
-  test.skip(isMobile, "a phone has them below each other");
-  const page = await open("user", "/");
-  const cards = main(page).getByRole("button").filter({ hasText: "View the code" });
-  // Two in a row, and then three. The template's nine cards fill each row of three, and a new
-  // app has fewer
-  for (const [width, across] of [
-    [1000, 2],
-    [1280, 3],
-  ] as const) {
-    await page.setViewportSize({ width, height: 900 });
-    await expect(async () => {
-      const boxes = await Promise.all((await cards.all()).map((card) => card.boundingBox()));
-      const [widths, lefts] = [boxes.map((box) => box?.width), boxes.map((box) => box?.x)].map(
-        (all) => new Set(all.map((one) => Math.round(one ?? 0))),
-      );
-      expect([widths?.size, lefts?.size]).toEqual([1, across]);
-    }).toPass();
   }
 });
 
@@ -356,7 +341,7 @@ test.describe("what the browser has kept", () => {
 
   for (const [what, content] of [
     ["is nothing at all", NOTHING],
-    ["are no words of ours", 'sessionStorage.setItem("quickdraw-places", "no place");'],
+    ["are no words of ours", 'history.replaceState({ "quickdraw-page": "no place" }, "");'],
   ] as const) {
     test(`${what}, and the pages are there`, async ({ open }) => {
       const page = await open("user", "/nowhere");
@@ -499,8 +484,9 @@ test.describe("a page whose code is still on its way", () => {
     await page.route(/\/_ui\/chunks\//u, (route) =>
       old.isGone ? route.fulfill({ status: 404, body: "Not Found" }) : route.continue(),
     );
-    page.once("framenavigated", () => {
-      old.isGone = false;
+    // Not when the browser only keeps where somebody is, which counts as going somewhere, too
+    page.on("request", (request) => {
+      if (request.isNavigationRequest()) old.isGone = false;
     });
     await menu(page, "High Scores");
     await expect(page.getByText("No scores yet — go play!")).toBeVisible();

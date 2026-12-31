@@ -109,6 +109,59 @@ test("a change shows by itself, and nothing that was open is lost", async ({
   await isAllThere();
 });
 
+test("another drawing asks the server for nothing, so older messages stay", async ({
+  copy,
+  open,
+  rows,
+}) => {
+  const id = await rows.chat("Plans", { admin: "Admin" });
+  await rows.messages(id, "admin", lines(70));
+  const page = await open("admin", "/nowhere");
+  await copy.leadTo(page);
+  await page.goto(addressOf(`/chats/${id}`));
+  await expect(page.getByText("Line 70", { exact: true })).toBeInViewport();
+  const older = page.getByRole("button", { name: "Load older messages" });
+  await older.scrollIntoViewIfNeeded();
+  await older.click();
+  await expect(page.getByText("Line 1", { exact: true })).toBeAttached();
+  copy.save("src/pages/chat-drawing.ts", "Type a message...", "Say something...");
+  await expect(draftIn(page, "Say something")).toBeVisible();
+  await expect(page.getByText("Line 1", { exact: true })).toBeAttached();
+});
+
+test("whoever has to sign in keeps the menu that they have opened", async ({ copy, open }) => {
+  const page = await open(null, "/nowhere");
+  await copy.leadTo(page);
+  await page.goto(addressOf("/chats"));
+  await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
+  const look = page.getByRole("button", { name: /^Look: / });
+  await look.or(page.getByRole("button", { name: "Open menu" })).click();
+  const book = page.getByRole("button", { name: "Book", exact: true });
+  await expect(book).toBeVisible();
+  const change = ["Please sign in to view this page", "Nobody sees this page"] as const;
+  copy.save("src/pages/nowhere-drawing.ts", ...change);
+  await expect(page.getByText("Nobody sees this page")).toBeVisible();
+  await expect(book).toBeVisible();
+  copy.save("src/pages/nowhere-screen.ts", '"Sign In Required"', '"Who are you?"');
+  await expect(page).toHaveTitle("Who are you?");
+  await expect(book).toBeVisible();
+});
+
+test("the list of boards loads anew, and what somebody was typing is still there", async ({
+  copy,
+  open,
+}) => {
+  const page = await open("user", "/nowhere");
+  await copy.leadTo(page);
+  await page.goto(addressOf("/board"));
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  const title = page.getByRole("dialog", { name: "New board" }).getByRole("textbox");
+  await title.fill("The lamp sh");
+  copy.save("src/board/boards-drawing.ts", 'title("Boards")', 'title("My boards")');
+  await expect(page.getByRole("heading", { name: "My boards" })).toBeVisible();
+  await expect(title).toHaveValue("The lamp sh");
+});
+
 test("a file that somebody is just writing never comes to the page half", async ({
   copy,
   open,

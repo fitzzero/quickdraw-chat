@@ -33,7 +33,7 @@ export const documentService = qd.defineService(documentContract, {
       // the caller owns what they create; the access list starts empty
       prepare: (input, ctx) => ({
         title: input.title,
-        content: input.content ?? "",
+        text: input.text ?? "",
         ownerId: ctx.principal.userId,
         acl: [],
       }),

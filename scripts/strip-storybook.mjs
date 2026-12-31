@@ -163,8 +163,6 @@ editJson("apps/web/package.json", (data) => {
 editJson("package.json", (data) => {
   delete data.scripts?.storybook;
   delete data.scripts?.["build-storybook"];
-  // the override lifted the copy Storybook's docgen plugin pins
-  delete data.overrides?.glob;
 });
 
 editJson("turbo.json", (data) => {

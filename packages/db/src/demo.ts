@@ -82,22 +82,22 @@ async function seedChat(
     data: { title: "Welcome 👋", memberCount: members.length, members: { create: members } },
   });
 
-  const messages: Array<{ userId: string; content: string }> = [
+  const messages: Array<{ authorId: string; text: string }> = [
     {
-      userId: ids.adminId,
-      content: "Welcome to the demo chat! This data comes from packages/db/src/demo.ts.",
+      authorId: ids.adminId,
+      text: "Welcome to the demo chat! This data comes from packages/db/src/demo.ts.",
     },
     {
-      userId: ids.moderatorId,
-      content: "Each of us has another access level in this chat: Admin, Moderate and Read.",
+      authorId: ids.moderatorId,
+      text: "Each of us has another access level in this chat: Admin, Moderate and Read.",
     },
     {
-      userId: ids.userId,
-      content: "Sign in as any of us through the mock OAuth picker on the login page.",
+      authorId: ids.userId,
+      text: "Sign in as any of us through the mock OAuth picker on the login page.",
     },
     {
-      userId: ids.adminId,
-      content: "Open two browsers with different demo users to watch real-time sync in action.",
+      authorId: ids.adminId,
+      text: "Open two browsers with different demo users to watch real-time sync in action.",
     },
   ];
 
@@ -106,8 +106,8 @@ async function seedChat(
     const created = await prisma.message.create({
       data: {
         chatId: chat.id,
-        userId: message.userId,
-        content: message.content,
+        authorId: message.authorId,
+        text: message.text,
       },
     });
     lastMessageAt = created.createdAt;
@@ -124,7 +124,7 @@ async function seedDocument(
   await prisma.document.create({
     data: {
       title: "Getting started",
-      content:
+      text:
         "# Getting started\n\n" +
         "This sample document demonstrates the JSON ACL pattern: the owner has " +
         "full access and the demo moderator was granted Read via the acl field.\n",
@@ -168,8 +168,8 @@ async function seedGameWorld(prisma: PrismaClient, ids: { adminId: string }): Pr
   const welcome = await prisma.message.create({
     data: {
       chatId: chat.id,
-      userId: ids.adminId,
-      content: "Welcome to the game server chat — everyone who joins the game lands here.",
+      authorId: ids.adminId,
+      text: "Welcome to the game server chat — everyone who joins the game lands here.",
     },
   });
   await prisma.chat.update({

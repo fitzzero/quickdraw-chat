@@ -1,7 +1,5 @@
 // The HTML that each page has before any script, for the build (scripts/written.ts). It runs in Node, and
 // takes the same code and the same drawings as a browser does. So nobody keeps a second page.
-import { write } from "@fitzzero/quickdraw-ui/twin";
-import { connect } from "../app";
 import {
   SITE_NAME,
   SITE_PICTURE,
@@ -11,19 +9,17 @@ import {
 } from "../from-standard/site";
 import { type Chosen, EACH_CHOICE, lettersIn, unnamed, usualIn } from "../looks/choices";
 import type { Light } from "../looks/light";
-import { OURS } from "./addresses";
+import type { PageLook } from "../looks/look";
+import { writeApart } from "./drawn";
 import { firstOf } from "./first";
-import { Frame, LATEST } from "./frame";
+import { LATEST } from "./frame";
+import { type AnyPage, EACH_PAGE as OURS } from "./pages";
 import { type Both, type Rules, apart, inBoth, lettersFor, rulesFor } from "./rules";
-import { WINDOWS, mediaOf } from "./windows";
+import { FROM, mediaOf } from "./windows";
 
 export interface Written {
+  /** The build also looks for the code of the page in `<file>-screen.ts`. */
   readonly file: string;
-  /**
-   * The screens whose code has to be there before anything happens on the page, by the names of their files:
-   * its own, and on a private one also what stands there for whoever isn't signed in (`SIGNED_OUT`).
-   */
-  readonly screens: readonly string[];
   readonly title: string;
   /** What a search engine reads, and whoever gets a link to it. */
   readonly about: readonly string[];
@@ -88,24 +84,16 @@ function shownWith(address: string, draw: (look: Chosen, light: Light) => Pictur
   if (known.size > 1) throw new Error(`${address} doesn't say the same in all looks`);
   return { body, looks, letters };
 }
-async function shownIn(address: string, window: (typeof WINDOWS)[number]): Promise<Shown> {
-  const { isPhone, across } = window;
-  const { chat, load } = OURS[address] ?? {};
-  const own = await load?.();
-  const connection = connect();
-  const stand = { path: address, connection, frame: new Frame(connection), go: () => undefined };
-  let shown: Shown | undefined;
-  own?.open(stand)((screen) => {
-    const draw = once(({ look, wears }, light) => {
-      // The most chats that can stand there. A script takes away those that aren't awaited
-      const known = { path: address, isPhone, across, look, awaited: LATEST, chat };
-      const { body, head } = write(firstOf(screen, known), wears(own.look, light));
-      return { body, rules: rulesFor(body, head), letters: lettersFor(body, head) };
-    });
-    shown = shownWith(address, draw);
+/** Without the server, that's what everybody sees of a page. `awaited`: a script takes away the chats that aren't. */
+const KNOWN = { look: "bones", awaited: LATEST } as const;
+function shownIn(page: AnyPage, own: PageLook, address: string, wide: number): Shown {
+  const draw = once(({ look, wears }, light) => {
+    const { filled } = firstOf(page, address, wide, { ...KNOWN, look });
+    if (filled === undefined) throw new Error(`${address} shows nothing`);
+    const { body, head } = writeApart(filled, wears(own, light));
+    return { body, rules: rulesFor(body, head), letters: lettersFor(body, head) };
   });
-  if (shown === undefined) throw new Error(`${address} shows nothing`);
-  return shown;
+  return shownWith(address, draw);
 }
 
 /** Windows beside each other that get the same, and the media query for all of those. */
@@ -142,13 +130,18 @@ function aboutOf(address: string): readonly string[] {
 const sheet = (rules: string, about = ""): string => `<style data-first${about}>${rules}</style>`;
 
 /** The addresses of all pages. */
-export const EACH_PAGE: readonly string[] = Object.keys(OURS);
+export const EACH_PAGE: readonly string[] = OURS.map(({ path }) => path);
 
 export async function written(address: string): Promise<Written> {
   // A page asks for its own address, and there's none in Node
   Object.assign(globalThis, { location: new URL("http://localhost/") });
-  const { file = "", title = "", isPrivate } = OURS[address] ?? {};
-  const all = await Promise.all(WINDOWS.map((window) => shownIn(address, window)));
+  const { file, load } = OURS.find(({ path }) => path === address) ?? {};
+  if (file === undefined || load === undefined) throw new Error(`No page has ${address}`);
+  const { default: page, look } = await load();
+  const { tab: title } = firstOf(page, address, 0, KNOWN);
+  // Whoever isn't signed in sees another page in the place of a private one
+  const isPrivate = firstOf(page, address, 0, { ...KNOWN, who: "nobody" }).filled === undefined;
+  const all = FROM.map((wide) => shownIn(page, look, address, wide));
   // Most rules are about how large something is, and that's the same in all looks
   const { same: everywhere } = apart(all.flatMap(({ looks }) => [...looks.values()].flat()));
   const isOwn = (rule: string): boolean => !everywhere.includes(rule);
@@ -174,11 +167,10 @@ export async function written(address: string): Promise<Written> {
     html: `<div class="qd" data-for="${String(k)}" data-in="${media}">${says}</div>`,
     shows: `@media ${media}{[data-for="${String(k)}"]{display:block}}`,
   }));
-  const shows = pages.map((page) => page.shows).join("");
+  const shows = pages.map((one) => one.shows).join("");
   const names = [...(windows[0]?.own.keys() ?? [])].filter((name) => name !== undefined);
   return {
     ...{ file, title, windows: runs.map(({ media }) => media) },
-    screens: isPrivate ? [file, "nowhere"] : [file],
     // Nobody finds a page in a search that's only for whoever is signed in
     about: isPrivate ? ['<meta name="robots" content="noindex" />'] : aboutOf(address),
     head: [

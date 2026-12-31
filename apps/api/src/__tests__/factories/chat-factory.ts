@@ -29,17 +29,17 @@ export async function createTestChat(options: {
   });
 }
 
-/** Create a message authored by userId (who holds Admin on it, as its author). */
+/** Create a message written by authorId (who holds Admin on it, as its author). */
 export async function createTestMessage(options: {
   chatId: string;
-  userId: string;
-  content?: string;
+  authorId: string;
+  text?: string;
 }): Promise<{ id: string }> {
   return testPrisma.message.create({
     data: {
       chatId: options.chatId,
-      userId: options.userId,
-      content: options.content ?? "Factory message",
+      authorId: options.authorId,
+      text: options.text ?? "Factory message",
     },
     select: { id: true },
   });

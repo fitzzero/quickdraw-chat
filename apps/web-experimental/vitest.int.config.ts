@@ -6,6 +6,8 @@ import { defineConfig } from "vitest/config";
 delete process.env.TEST_DATABASE_URL;
 
 export default defineConfig({
+  // The build writes both into the pages' code (scripts/parts.ts)
+  define: { API_URL: '"http://localhost:4000"', WATCHING: "false" },
   test: {
     include: ["src/**/*.int.test.ts"],
     globalSetup: ["../api/src/__tests__/utils/global-setup.ts"],

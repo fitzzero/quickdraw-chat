@@ -7,15 +7,15 @@ import { ChatWindow } from "./ChatWindow";
 const ME = { id: STORY_USER_ID, name: "Ada Lovelace", image: null };
 const OTHER = { id: "user-grace", name: "Grace Hopper", image: null };
 
-function message(id: number, user: typeof ME, content: string, createdAt: string): MessageDTO {
+function message(id: number, author: typeof ME, text: string, createdAt: string): MessageDTO {
   return {
     id: `msg-${String(id)}`,
     chatId: "chat-1",
-    userId: user.id,
-    content,
+    authorId: author.id,
+    text,
     role: "user",
     createdAt,
-    user,
+    author,
   };
 }
 

@@ -1,11 +1,12 @@
 // The page about oneself, against the real server: another name, and what becomes of it when the answer
 // comes late.
-import { open } from "@fitzzero/quickdraw-ui/engine";
+import { type Screen, open } from "@fitzzero/quickdraw-ui/engine";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createTestUser } from "../../../api/src/__tests__/factories/user-factory";
 import { NO, between, calls, connect } from "./chat-fixture";
 import { Frame } from "./frame";
 import { rename } from "./me";
+import { HIGH } from "./windows";
 
 /** Somebody's frame, once it knows what they're called. */
 async function frameOf(id: string) {
@@ -38,24 +39,41 @@ const isShown = (one: unknown): one is Shown =>
 /** The page itself, without a browser. `hear` is told of whatever it shows from then on. */
 async function openPage(id: string, hear: (now: Shown["Main"]) => void = () => undefined) {
   vi.stubGlobal("API_URL", "");
-  const { profile } = await import("./profile-screen");
   const { connection, frame } = await frameOf(id);
-  frame.set({ path: "/profile", isPhone: true });
-  let page: (() => Shown["Main"]) | undefined;
-  profile.open({ path: "/profile", connection, frame, go: () => undefined })((screen) => {
-    const now = (): Shown["Main"] => {
-      const { values } = opened.show();
-      if (!isShown(values)) throw new Error("It isn't the page for a phone");
-      return values.Main;
-    };
-    const opened = open(screen, () => {
-      hear(now());
-    });
-    onTestFinished(opened.close);
-    page = now;
+  // The page takes both from there
+  vi.resetModules();
+  vi.doMock("./pages", () => ({ connection, frame }));
+  const { default: page } = await import("./profile-screen");
+  // A page is a screen that also hears of what all pages share
+  const here = { path: "/profile", from: undefined, wide: 0, goingTo: undefined };
+  // Only a browser asks how it looks
+  const puts = (): never => {
+    throw new Error("Nobody sees it here");
+  };
+  const around = () => ({ ...frame.now, here, puts, high: HIGH });
+  const screen: Screen<ReturnType<typeof around> & ReturnType<typeof page.start>> = {
+    start: () => ({ ...around(), ...page.start(around(), undefined) }),
+    follow: (set) =>
+      frame.follow(() => {
+        set(around);
+        page.follow?.(set, around());
+      }),
+    show: (its, set) => {
+      const shown = page.show(its, set, () => undefined);
+      if (!("drawing" in shown)) throw new Error("Another page stands there");
+      return shown;
+    },
+  };
+  const now = (): Shown["Main"] => {
+    const { values } = opened.show();
+    if (!isShown(values)) throw new Error("It isn't the page for a phone");
+    return values.Main;
+  };
+  const opened = open(screen, () => {
+    hear(now());
   });
-  if (page === undefined) throw new Error("It shows nothing");
-  return page;
+  onTestFinished(opened.close);
+  return now;
 }
 
 it("shows a new name everywhere, and nobody sees the old one again when the field has gone", async () => {

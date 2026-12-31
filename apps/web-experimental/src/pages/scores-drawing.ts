@@ -10,7 +10,7 @@ import {
   text,
   title,
 } from "@fitzzero/quickdraw-ui/draw";
-import { frame } from "./frame-drawing";
+import { frame } from "./frame-parts";
 
 export default drawing({
   ...frame,
