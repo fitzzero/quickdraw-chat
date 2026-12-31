@@ -783,11 +783,11 @@ after that. When others need the room sooner, those close first that nobody is a
   itself. Whoever comes back to a board, as after a deploy, gets in for as long as that.
 - **One person alone never gets all of it.** Whoever has more than a quarter waits as soon as only a quarter is
   left: for one more board, and also with what they draw or put somewhere else. Nobody else notices anything.
-- **Nor do two of them together.** They wait once only an eighth is left of what others don't have, so somebody
-  who has no board open yet gets in at once. With three accounts or more, all of it can still be in use.
+- **Nor do two of them together.** They wait once both have seven eighths of it, so somebody who has no board open yet
+  gets in at once. With three accounts or more, all of it can still be in use.
   <!-- ── quickdraw-game:start ── -->
-- **All guests together count as one person,** and they open no board in the last quarter. So however many come,
-  whoever has signed in gets in.
+- **All guests together count as one person,** and they open no board in the last quarter. So guests alone
+  never keep out whoever has signed in.
   <!-- ── quickdraw-game:end ── -->
 - **What only takes something away goes through for longer,** so whoever has to wait can make room like that. But a
   page sends one thing after the other. As long as something waits on it, that only works in another tab.
