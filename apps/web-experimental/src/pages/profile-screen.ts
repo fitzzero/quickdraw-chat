@@ -12,24 +12,13 @@ import { isPhone } from "./windows";
 interface State extends Open {
   /** One reads my name, or has the field for another one. */
   readonly is: "seen" | "editing";
-  /**
-   * What somebody has typed there.
-   *
-   * quickdraw-5.0 finding: `edits` has it, too, but lets go of it once the session has ended. Whoever signs in again
-   * finds this page as they have left it.
-   */
-  readonly typed: string | undefined;
-  /** What becomes of that, until the server has it. */
+  /** What somebody has typed there, until the server has it. It stays while they sign in again. */
   readonly edits: Renaming;
 }
-const READING = { is: "seen", typed: undefined } as const;
+const READING = { is: "seen" } as const;
 
 /** The field for another name, and its buttons. */
-function editing(
-  { typed, edits }: State,
-  me: { readonly id: string } | undefined,
-  set: Setter<State>,
-) {
+function editing({ edits }: State, me: { readonly id: string } | undefined, set: Setter<State>) {
   const its = edits.of(me);
   const name = its.text("name");
   const close = (): void => {
@@ -37,7 +26,6 @@ function editing(
     set(() => READING);
   };
   const save = (): void => {
-    if (typed !== undefined) name.onType?.(typed);
     // Whoever has changed nothing is done
     (its.save ?? close)();
   };
@@ -45,10 +33,9 @@ function editing(
   const isGoing = its.is === "saving" || its.is === "waiting";
   return {
     "New name": {
-      value: typed ?? name.value,
+      value: name.value,
       onType: (words: string) => {
         name.onType?.(words);
-        set(() => ({ typed: words }));
       },
       onEnter: isGoing ? undefined : save,
       onEscape: close,

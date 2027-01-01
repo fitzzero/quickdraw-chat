@@ -194,3 +194,25 @@ it("lets a late answer change nothing that somebody has typed since", async () =
   });
   expect(now()).toMatchObject({ Beside: "editing", "New name": { value: "Ada Love" } });
 });
+
+it("still has what somebody has typed once they have signed in again, and saves it", async () => {
+  const ada = await createTestUser({ name: "Ada" });
+  const { now, connection, frame } = await open(ada.id);
+  type(now, "Ada L");
+  app.server.access.disconnectUser(ada.id);
+  await vi.waitFor(() => {
+    expect(frame.now).toMatchObject({ who: "nobody" });
+  });
+  connection.close();
+  connection.open();
+  await vi.waitFor(() => {
+    expect(frame.now).toMatchObject({ who: { name: "Ada" } });
+  });
+  expect(now()).toMatchObject({ Beside: "editing", "New name": { value: "Ada L" } });
+  now().Save?.();
+  await vi.waitFor(() => {
+    expect(now()).toMatchObject({ Beside: "seen", "My name": "Ada L" });
+  });
+  const saved = await app.as(user(ada.id)).userService.getMe({});
+  expect(saved).toMatchObject({ name: "Ada L" });
+});
