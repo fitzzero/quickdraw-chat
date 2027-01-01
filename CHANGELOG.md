@@ -1,5 +1,15 @@
 # Changelog
 
+## quickdraw 5.11.0 (2027-01-01)
+
+No migration. An app takes the version with `bunx @fitzzero/quickdraw-codemod@latest upgrade .`.
+
+### Changed
+
+- **The quickdraw-ui app leaves two more things to quickdraw.** `holdAdminServices` says itself why a service gave no
+  answer, and asks again (`refresh`). And `editsOf` keeps what somebody has typed while they sign in again, so the page
+  about oneself needs no copy of it.
+
 ## The server, its sign-in and its database come from quickdraw (2026-12-31)
 
 One migration adds an index on the users' addresses in small letters (`users_lower_email_idx`), and no table or column.
