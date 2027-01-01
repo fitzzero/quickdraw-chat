@@ -1,6 +1,7 @@
 // What one sees of the quickdraw-ui app's pages before their script has come. The build writes that
 // into their HTML, and the script takes it over.
 
+import type { OpenPage } from "@fitzzero/quickdraw-core/testing/browser";
 import type { Locator, Page } from "playwright/test";
 import { EACH_LOOK, LOOKS } from "../../web-experimental/src/looks/names.js";
 // ── quickdraw-game:start ──
@@ -35,25 +36,22 @@ import { main, openMine, staysPut, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app does all of this");
 
-// ── quickdraw-game:start ──
-/**
- * The snakes come to the home page a few seconds after its first picture, so on a busy computer they would come between two
- * pictures that have to be the same. Here their code never comes; snakes-here.spec.ts has the tests of them.
- */
-test.beforeEach(async ({ context }) => {
+/** A visitor's page that has loaded nothing yet. */
+async function visit(open: OpenPage): Promise<Page> {
+  const page = await open(null);
+  // ── quickdraw-game:start ──
+  // The snakes come to the home page a few seconds after its first picture, so on a busy computer they would come between
+  // two pictures that have to be the same. Here their code never comes; snakes-here.spec.ts has the tests of them.
   // Only their own code has these numbers
   const some = HEAD_TAPER.join(",");
-  await context.route(/\/_ui\/chunks\//u, async (route) => {
+  await page.route(/\/_ui\/chunks\//u, async (route) => {
     const response = await route.fetch();
     if ((await response.text()).includes(some)) await route.fulfill({ status: 404 });
     else await route.fulfill({ response });
   });
-});
-test.afterEach(async ({ context }) => {
-  // What is still on its way when a test ends is no error
-  await context.unrouteAll({ behavior: "ignoreErrors" });
-});
-// ── quickdraw-game:end ──
+  // ── quickdraw-game:end ──
+  return page;
+}
 
 /** One that nobody has, but its page is there before it can know that. */
 const CHAT = "/chats/cm0000000000000000000000";
@@ -88,18 +86,20 @@ async function staysTheSame(page: Page, [path, name]: (typeof PAGES)[number], ca
   await openSilent(page, path);
   await isDrawing(page);
   await isAsBefore();
+  // What is still on its way then is no error
+  await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.close();
 }
 
 for (const each of PAGES) {
   test(`${each[0]} is there without its script, and is the same with it, in each look`, async ({
-    context,
     isMobile,
     look: own,
+    open,
   }) => {
     test.slow();
     for (const look of EACH_LOOK.filter((one) => GLASS.has(one) === GLASS.has(own))) {
-      const page = await context.newPage();
+      const page = await visit(open);
       // Both have to be right, and neither depends on how wide the window is
       await page.emulateMedia({ colorScheme: isMobile ? "dark" : "light" });
       await keeps(page, { look });
@@ -110,13 +110,13 @@ for (const each of PAGES) {
 
 for (const [k, [path, name]] of PAGES.entries()) {
   test(`${path} is in letters twice as large before its script, and after it`, async ({
-    context,
     look: own,
+    open,
   }) => {
     // Every look, but not on each page
     const looks = EACH_LOOK.filter((one) => GLASS.has(one) === GLASS.has(own));
     const look = looks[k % looks.length];
-    const page = await context.newPage();
+    const page = await visit(open);
     await setLetters(page, 2);
     await keeps(page, { look });
     const { letGo } = await holdScripts(page);
@@ -135,8 +135,8 @@ for (const [k, [path, name]] of PAGES.entries()) {
 }
 
 test("whoever has chosen no look has the usual one from the first picture on, by day and at night", async ({
-  context,
   look: own,
+  open,
 }) => {
   test.skip(GLASS.has(own), "the other project has it");
   test.slow();
@@ -146,7 +146,7 @@ test("whoever has chosen no look has the usual one from the first picture on, by
     ["light", "night"],
     ["dark", "day"],
   ] as const) {
-    const page = await context.newPage();
+    const page = await visit(open);
     await page.emulateMedia({ colorScheme: device });
     await keeps(page, { look: undefined, light });
     await staysTheSame(page, PAGES[0], `${light ?? "nothing"} on a ${device} device`);
@@ -154,9 +154,9 @@ test("whoever has chosen no look has the usual one from the first picture on, by
 });
 
 test("a browser that paints before it knows the look lets nothing glide to it", async ({
-  context,
+  open,
 }) => {
-  const page = await context.newPage();
+  const page = await visit(open);
   await keeps(page, { look: "day" });
   await watchLoads(page);
   // A slow line can end anywhere, also right before the lines that say which look is on
@@ -182,10 +182,8 @@ test("a browser that paints before it knows the look lets nothing glide to it", 
 });
 
 for (const path of ["/chats", CHAT, "/profile", "/admin", "/inputs"]) {
-  test(`${path} says that the server takes long, and nothing moves for that`, async ({
-    context,
-  }) => {
-    const page = await context.newPage();
+  test(`${path} says that the server takes long, and nothing moves for that`, async ({ open }) => {
+    const page = await visit(open);
     await openSilent(page, path);
     await isTaken(page);
     const words = main(page).getByText(/^Warming up the server/u);
@@ -203,8 +201,8 @@ for (const [what, ink, light] of [
   ["the night", undefined, "night"],
   ["another ink and the day", "green", "day"],
 ] as const) {
-  test(`somebody who has chosen ${what} never sees anything else`, async ({ context }) => {
-    const page = await context.newPage();
+  test(`somebody who has chosen ${what} never sees anything else`, async ({ open }) => {
+    const page = await visit(open);
     // The device has the other light
     await page.emulateMedia({ colorScheme: light === "day" ? "dark" : "light" });
     await keeps(page, { ink, light });
@@ -221,8 +219,8 @@ for (const [what, ink, light] of [
   });
 }
 
-test("during a deploy, a script from another build writes the page itself", async ({ context }) => {
-  const page = await context.newPage();
+test("during a deploy, a script from another build writes the page itself", async ({ open }) => {
+  const page = await visit(open);
   await openSilent(page, "/chats");
   await isDrawing(page);
   const isAsBefore = await lookAt(page, "Your Chats");
@@ -249,9 +247,9 @@ test.describe("in a window that gets another width", () => {
     return Promise.all((await all.all()).map(async (one) => (await one.boundingBox())?.height));
   }
 
-  test("it's the page for that one, once the script is there", async ({ context, isMobile }) => {
+  test("it's the page for that one, once the script is there", async ({ isMobile, open }) => {
     const [here, there] = isMobile ? [phone, desk] : [desk, small];
-    const page = await context.newPage();
+    const page = await visit(open);
     await page.setViewportSize(there);
     await openSilent(page, "/chats");
     await isTaken(page);
@@ -263,9 +261,9 @@ test.describe("in a window that gets another width", () => {
     await isAsBefore();
   });
 
-  test("it keeps its look until then", async ({ context, isMobile }) => {
+  test("it keeps its look until then", async ({ isMobile, open }) => {
     const [here, there] = isMobile ? [phone, desk] : [desk, small];
-    const page = await context.newPage();
+    const page = await visit(open);
     const { letGo } = await holdScripts(page);
     await page.setViewportSize(here);
     await openSilent(page, "/chats");
@@ -288,7 +286,7 @@ test.describe("the menu on a desk, for somebody who is signed in", () => {
     page.getByRole("group", { name: "Menu" }).getByRole("link", { name, exact: true });
 
   test("nobody reads that they have to sign in before it's known", async ({ open }) => {
-    const page = await open("user", "/nowhere");
+    const page = await open("user");
     const { letGo } = await holdScripts(page);
     await page.goto(addressOf("/chats"), { waitUntil: "commit" });
     await expect(inMenu(page, "Home")).toBeVisible();
@@ -331,7 +329,7 @@ test.describe("the menu on a desk, for somebody who is signed in", () => {
 });
 
 test("the bar of a chat stands still when its name comes", async ({ open, seeded }) => {
-  const page = await open("user", "/nowhere");
+  const page = await open("user");
   const { letGo } = await holdScripts(page);
   await page.goto(addressOf(`/chats/${seeded.chatId}`), { waitUntil: "commit" });
   const standard = page.getByRole("button", { name: "Standard app" });
@@ -343,8 +341,8 @@ test("the bar of a chat stands still when its name comes", async ({ open, seeded
   expect(await standard.boundingBox()).toEqual(before);
 });
 
-test("a browser that keeps nothing promises no chats", async ({ context }) => {
-  const page = await context.newPage();
+test("a browser that keeps nothing promises no chats", async ({ open }) => {
+  const page = await visit(open);
   await page.addInitScript(() => {
     const localStorage = {
       get: (): never => {
@@ -361,7 +359,6 @@ test("a browser that keeps nothing promises no chats", async ({ context }) => {
 
 /** Opens a page. Its own code, which has these words in it, only comes once the server has said this. */
 async function openLate(page: Page, address: string, words: string, said: string): Promise<void> {
-  await leave(page);
   const { held, letGo } = gate();
   await page.route(/\/chunks\//u, async (route) => {
     const response = await route.fetch();
@@ -377,17 +374,18 @@ async function openLate(page: Page, address: string, words: string, said: string
 test("what the server says before the page's own code is there stands on it then", async ({
   open,
 }) => {
-  const mine = await open("user", "/nowhere");
+  const mine = await open("user");
   await openLate(mine, addressOf("/"), "Zero to realtime", "Demo User");
   await openMine(mine, "Demo User");
   const nobodys = await open(null, "/chats");
   const isAsBefore = await lookAt(nobodys, "Sign In Required");
+  await leave(nobodys);
   await openLate(nobodys, addressOf("/chats"), "Create New Chat", '"userId":null');
   await isAsBefore();
 });
 
-test("whoever has scrolled before the script has come stays there", async ({ context }) => {
-  const page = await context.newPage();
+test("whoever has scrolled before the script has come stays there", async ({ open }) => {
+  const page = await visit(open);
   const { letGo } = await holdScripts(page);
   await openSilent(page, "/");
   const title = "Zero to realtime in four commands";
@@ -436,8 +434,8 @@ test.describe("whoever comes back to where they have read on", () => {
   });
 });
 
-test("nothing moves when the script comes, and then the page works", async ({ context }) => {
-  const page = await context.newPage();
+test("nothing moves when the script comes, and then the page works", async ({ open }) => {
+  const page = await visit(open);
   const { letGo } = await holdScripts(page);
   await openSilent(page, "/chats");
   const title = page.getByRole("heading", { name: "Your Chats" });
@@ -448,9 +446,9 @@ test("nothing moves when the script comes, and then the page works", async ({ co
 });
 
 test("whoever changes over to the standard app before the script has come gets it then", async ({
-  context,
+  open,
 }) => {
-  const page = await context.newPage();
+  const page = await visit(open);
   const { held, letGo } = gate();
   await page.route(/\/_ui\/.+\.js/u, async (route) => {
     await held;
@@ -466,7 +464,7 @@ test("whoever changes over to the standard app before the script has come gets i
 for (const [way, comeTo] of Object.entries(WAYS)) {
   test.describe(`whoever is quicker than the script, ${way}`, () => {
     test("stays where they have scrolled", async ({ open }) => {
-      const page = await open("user", "/nowhere");
+      const page = await open("user");
       // What somebody adds to a link changes nothing
       const { letGo } = await comeTo(page, `${addressOf("/")}?from=elsewhere`);
       const title = page.getByRole("heading", { name: "Zero to realtime in four commands" });
@@ -475,7 +473,7 @@ for (const [way, comeTo] of Object.entries(WAYS)) {
     });
 
     test("loses no word that they have typed", async ({ open, seeded }) => {
-      const page = await open("user", "/nowhere");
+      const page = await open("user");
       const { letGo } = await comeTo(page, addressOf(`/chats/${seeded.chatId}`));
       const field = page.getByRole("textbox", { name: "Message" });
       await field.pressSequentially("I was quicker");
@@ -488,7 +486,7 @@ for (const [way, comeTo] of Object.entries(WAYS)) {
     });
 
     test("has sent what they have written with Enter, and only once", async ({ open, seeded }) => {
-      const page = await open("user", "/nowhere");
+      const page = await open("user");
       const { letGo } = await comeTo(page, addressOf(`/chats/${seeded.chatId}`));
       const field = page.getByRole("textbox", { name: "Message" });
       await field.pressSequentially("I was quicker");
@@ -504,7 +502,7 @@ for (const [way, comeTo] of Object.entries(WAYS)) {
     });
 
     test("gets what they have pressed", async ({ open }) => {
-      const page = await open("user", "/nowhere");
+      const page = await open("user");
       const { letGo } = await comeTo(page, addressOf("/chats"));
       await page.getByRole("button", { name: "Chats", exact: true }).click();
       await page.getByRole("button", { name: "New Chat" }).click();
@@ -522,7 +520,7 @@ for (const [way, comeTo] of Object.entries(WAYS)) {
 test("whoever has to sign in gets what they have pressed before they knew that", async ({
   open,
 }) => {
-  const page = await open(null, "/nowhere");
+  const page = await open(null);
   // So the server has said that nobody is signed in before the page begins
   const { isKnown, letGo } = await holdPage(page, "Create New Chat");
   await page.goto(addressOf("/chats"), { waitUntil: "commit" });
@@ -551,7 +549,7 @@ for (const [size, by] of [
     open,
     seeded,
   }) => {
-    const page = await open("user", "/nowhere");
+    const page = await open("user");
     const { field, letGo } = await writeEarly(page, by, seeded.chatId);
     // On a phone, the looks are in the menu
     const look = page.getByRole("button", { name: /^Look: / });
@@ -562,7 +560,7 @@ for (const [size, by] of [
   });
 }
 test("Enter counts once in letters twice as large, too", async ({ open, seeded }) => {
-  const page = await open("user", "/nowhere");
+  const page = await open("user");
   const { field, letGo } = await writeEarly(page, 2, seeded.chatId);
   await field.press("Enter");
   await letGo();

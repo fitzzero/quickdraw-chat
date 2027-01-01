@@ -21,8 +21,7 @@ test("a session that ends elsewhere takes the list along", async ({ open }) => {
   const page = await open("user", "/chats");
   const welcome = main(page).getByRole("link", { name: "Welcome 👋" });
   await expect(welcome).toBeVisible();
-  const account = await open("user", "/nowhere");
-  await account.goto(addressOf("/account"));
+  const account = await open("user", "/account");
   await account.getByRole("button", { name: "Sign Out All Devices" }).click();
   await account.getByRole("dialog").getByRole("button", { name: "Sign Out All Devices" }).click();
   await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
@@ -46,7 +45,7 @@ test("two Enters make one chat, and the dialog begins anew the next time", async
 test("whoever closes the dialog stays at the list, also when the new chat comes after that", async ({
   open,
 }) => {
-  const page = await open("user", "/nowhere");
+  const page = await open("user");
   const { letGo } = await holdAnswers(page, "createChat");
   await page.goto(addressOf("/chats"));
   await page.getByRole("button", { name: "New Chat" }).click();

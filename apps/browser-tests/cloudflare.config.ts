@@ -1,5 +1,5 @@
 import { browserTests } from "@fitzzero/quickdraw-core/testing/browser";
-import { BEGUN_BY, endsWithPlaywright, options } from "./playwright.config.js";
+import { options } from "./playwright.config.js";
 
 /**
  * `bun run test:cloudflare`: the web app as Cloudflare gets it (apps/web-cloudflare), in the server that runs there.
@@ -20,10 +20,7 @@ export default browserTests({
   // What global-setup.ts checks is about Next's own server
   globalSetup: [],
   web: {
-    command: endsWithPlaywright(
-      "node_modules/wrangler/bin/wrangler.js dev --port 0 --inspector-port 0 --show-interactive-dev-session=false",
-    ),
-    env: { BEGUN_BY },
+    command: "wrangler dev --port 0 --inspector-port 0 --show-interactive-dev-session=false",
     cwd: "../web-cloudflare",
     // The line in which it's ready, and not the first one with an address
     stdout: /Ready on http:\/\/localhost:(?<qd_web_port>\d+)/,

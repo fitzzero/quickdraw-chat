@@ -61,11 +61,11 @@ test.describe("the bar", () => {
 });
 
 test("the first screen takes most of a high window, from the first picture on", async ({
-  context,
   isMobile,
+  open,
 }) => {
   test.skip(isMobile, "no phone is that high");
-  const page = await context.newPage();
+  const page = await open(null);
   await page.setViewportSize({ width: 1280, height: 1300 });
   const { letGo } = await holdScripts(page);
   await openSilent(page, "/");
@@ -164,7 +164,7 @@ test.describe("the light that goes with the mouse", () => {
       open,
     }) => {
       test.skip(GLASS.has(own) !== has, "the other project has it");
-      const page = await open(null, "/nowhere");
+      const page = await open(null);
       await page.clock.install();
       await keeps(page, { look });
       const { letGo } = await holdScripts(page);

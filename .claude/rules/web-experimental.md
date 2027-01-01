@@ -132,8 +132,8 @@ the time when it was an experiment.
   - _Something from elsewhere_ is one address in `policyFor`: a script that counts visits, or a server that a
     page asks. A sound, a video or a frame needs a line there even when it comes from this site. A CDN can add a
     script by itself, and that one is refused, too. A page never loads again for it.
-  - _In a browser test, a refusal is an error:_ it says which page asked for what. quickdraw's `open` hears it, and for
-    Playwright's own `page` it's `hearRefusals` in `apps/browser-tests/fixtures.ts`. `scripts-here.spec.ts` opens every page, and puts scripts into it by
+  - _In a browser test, a refusal is an error:_ it says which page asked for what. quickdraw's `open` hears it.
+    `scripts-here.spec.ts` opens every page, and puts scripts into it by
     force. `scripts/served.ts` looks whether a server sends each page with its policy.
   - _Styles may still stand in the HTML,_ because quickdraw-ui writes some while a page runs.
 
@@ -288,8 +288,7 @@ preview have it at the same address, and hear of changes, too.
   into rows (`rows.ts`), as many as have room (`across`). A long title in the bar goes on in the next line.
   A page's policy still allows styles in the HTML (`scripts/policy.ts`). Since a board knows every word that one can
   draw with, each page would load all of them, and the code for tables (`scripts/drawings.ts`). And data finds the code
-  for a table or a choice only by the package's own name for it (in the same file). As somebody leaves a
-  page, it can still ask for a picture that has just come, and the policy refuses that (`scripts-here.spec.ts`). No box
+  for a table or a choice only by the package's own name for it (in the same file). No box
   can say how much of the window it takes at least (`So high` in `home-drawing.ts`). What lies on top of a page is no
   `<header>`, and Tab only comes to it after the page (`Bar`, in the same file). A sheet that ends in one point is half as
   strong there, so a leaf has a blunt tip (`src/tree/crown.ts`). A

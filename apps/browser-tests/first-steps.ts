@@ -144,6 +144,9 @@ export async function comesFromAnother(
   address: string,
   as: (html: string) => string = (html) => html,
 ): Promise<void> {
+  // Of a page that comes from a test, the browser doesn't know that it's from this computer. So it would refuse the page
+  // our own server, also what `openSilent` holds: that goes on its way as the test ends
+  await page.context().grantPermissions(["local-network-access"]);
   await page.route(address, async (route) => {
     const response = await route.fetch();
     const html = (await response.text()).replace(/data-built="\w+"/u, 'data-built="older"');

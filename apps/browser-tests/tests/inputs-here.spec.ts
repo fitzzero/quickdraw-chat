@@ -2,7 +2,7 @@
 
 import type { Locator, Page } from "playwright/test";
 import { addressOf, expect, test } from "../fixtures.js";
-import { goOnBy, holdAnswers, leave, stopTime } from "../pages-steps.js";
+import { goOnBy, holdAnswers, stopTime } from "../pages-steps.js";
 import { staysPut } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has this page");
@@ -134,9 +134,8 @@ test("the other window has it at once, and takes nothing away from whoever types
 });
 
 test("a switch that somebody turns again and again is sent twice at most", async ({ open }) => {
-  const [page, other] = [await open("user", "/inputs"), await open("user", "/inputs")];
+  const [page, other] = [await open("user"), await open("user", "/inputs")];
   await expect(packed(other)).not.toBeChecked();
-  await leave(page);
   const sent: string[] = [];
   page.on("websocket", (socket) => {
     socket.on("framesent", ({ payload }) => {
@@ -179,8 +178,7 @@ test("without a connection it waits, says so, and is sent once that's back", asy
 });
 
 test("one sees a change at once, and that it's on its way", async ({ open }) => {
-  const page = await open("user", "/inputs");
-  await leave(page);
+  const page = await open("user");
   const { letGo } = await holdAnswers(page, UPDATE);
   await page.goto(addressOf("/inputs"));
   await packed(page).click();

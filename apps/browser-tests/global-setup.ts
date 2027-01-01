@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import type { FullConfig } from "playwright/test";
 
 const BUILD = path.join(import.meta.dirname, "../web/.next-browser");
 /** Where Next keeps the pages it answered. apps/web/next.config.mjs clears it when a server starts. */
@@ -20,8 +21,9 @@ function writtenElsewhere(start: number): string[] {
  * turbo may bring both back into the same folder: what a server keeps there has
  * to be gone when the next one starts.
  */
-export default function globalSetup(): () => void {
-  const start = Date.now();
+export default function globalSetup({ metadata }: FullConfig): () => void {
+  // From playwright.config.ts: this only runs once the web server is there and quickdraw has made the database
+  const start = Number(metadata.start);
   // Both checks come after the last test: Next prints its address, which the
   // tests wait for, before it reads next.config.mjs
   return () => {

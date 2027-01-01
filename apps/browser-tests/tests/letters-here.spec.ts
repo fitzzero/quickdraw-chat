@@ -84,7 +84,7 @@ for (const [what, views] of Object.entries(VIEWS)) {
     // ── quickdraw-game:end ──
     const long = { id: await rows.user(LONG) };
     for (const { who, path, has, opens = [] } of views) {
-      const page = await open(who === LONG ? long : who, "/nowhere");
+      const page = await open(who === LONG ? long : who);
       await setLetters(page, 2);
       for (const each of [undefined, ...opens]) {
         await page.goto(addressOf(path.replace(NAME, chat)));

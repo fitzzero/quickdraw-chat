@@ -15,7 +15,6 @@ async function offer(page: Page, ...names: readonly string[]): Promise<void> {
     const headers = { "access-control-allow-origin": origin };
     return route.fulfill({ json: { providers }, headers });
   });
-  await page.reload();
 }
 
 /** Signs in as a demo person, on the page where one does that. */
@@ -87,7 +86,7 @@ test.describe("where a sign-in comes back to", () => {
 });
 
 test("whoever is signed in already goes on to where they wanted to", async ({ open }) => {
-  const page = await open("user", "/nowhere");
+  const page = await open("user");
   await page.addInitScript({
     content: `sessionStorage.setItem("returnTo", "/nowhere/at-all")`,
   });
@@ -107,8 +106,9 @@ test("a guest of the game can still sign in", async ({ open, rows }) => {
 // ── quickdraw-game:end ──
 
 test("each way in leads to the server, with this site as the way back", async ({ open }) => {
-  const page = await open(null, "/auth/login?error=failed");
+  const page = await open(null);
   await offer(page, "Google", "GitHub");
+  await page.goto(addressOf("/auth/login?error=failed"));
   await expect(page.getByText("Authentication failed. Please try again.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue as demo user" })).toBeHidden();
   await page.route(/\/auth\/github\/start/u, (route) => route.fulfill({ body: "GitHub" }));
@@ -169,7 +169,8 @@ for (const [what, title] of [
 }
 
 test("a server without any way in says so", async ({ open }) => {
-  const page = await open(null, "/auth/login");
+  const page = await open(null);
   await offer(page);
+  await page.goto(addressOf("/auth/login"));
   await expect(page.getByRole("heading", { name: "No way to sign in yet" })).toBeVisible();
 });

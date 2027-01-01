@@ -101,11 +101,10 @@ const differ = (page: Page, one: string, other: string): Promise<number> =>
   );
 
 test("none are asked for before the script, without a graphics card, or on other pages", async ({
-  context,
   open,
   seeded,
 }) => {
-  const preScript = await context.newPage();
+  const preScript = await open(null);
   const heldPre = await holdSnakes(preScript);
   await holdScripts(preScript);
   await openSilent(preScript, "/");
@@ -116,7 +115,7 @@ test("none are asked for before the script, without a graphics card, or on other
   await expect(aboveOn(preScript)).toHaveCount(0);
   await preScript.close();
 
-  const noCard = await open(null, "/nowhere");
+  const noCard = await open(null);
   await withoutCard(noCard);
   const heldNoCard = await holdSnakes(noCard);
   await noCard.goto(addressOf("/"));
@@ -128,7 +127,7 @@ test("none are asked for before the script, without a graphics card, or on other
   expect(heldNoCard.asked()).toBe(0);
   await expect(aboveOn(noCard)).toHaveCount(0);
 
-  const elsewhere = await open("user", "/nowhere");
+  const elsewhere = await open("user");
   const heldElsewhere = await holdSnakes(elsewhere);
   for (const path of ["/chats", `/chats/${seeded.chatId}`]) {
     await elsewhere.goto(addressOf(path));
@@ -140,7 +139,7 @@ test("none are asked for before the script, without a graphics card, or on other
 test("when their code never comes, nobody asks again and again, and the page goes on", async ({
   open,
 }) => {
-  const page = await open(null, "/nowhere");
+  const page = await open(null);
   await keeps(page, { look: "book" });
   const { asked } = await holdSnakes(page, true);
   await page.goto(addressOf("/"));
@@ -219,7 +218,7 @@ async function findCardBeforeArrival(
 }
 
 test("whoever wants less motion has a few lying still", async ({ isMobile, open }) => {
-  const page = await open(null, "/nowhere");
+  const page = await open(null);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await countPictures(page);
   await page.clock.install();
@@ -273,7 +272,7 @@ test("whoever wants less motion has a few lying still", async ({ isMobile, open 
 });
 
 test("press, tap, and wheel all pass through them", async ({ isMobile, open }) => {
-  const page = await open(null, "/nowhere");
+  const page = await open(null);
   await openWithSnakes(page, "quickdraw");
 
   const aboveBox = await aboveOn(page).boundingBox();
@@ -320,7 +319,7 @@ test("they rest at zero cost, make room for the mouse, and after eight quiet sec
   open,
 }) => {
   test.slow();
-  const page = await open(null, "/nowhere");
+  const page = await open(null);
   await countPictures(page);
   await openWithSnakes(page, "office");
 

@@ -138,18 +138,18 @@ test("it has reached what is near the press, and not what is far from it", async
   seeded,
 }) => {
   const press = (what: Locator) => what.click();
-  isWave(await changing(await open("user", "/nowhere"), { ...BOOK, path: "/", press }));
+  isWave(await changing(await open("user"), { ...BOOK, path: "/", press }));
   const path = `/chats/${seeded.chatId}`;
-  isWave(await changing(await open("user", "/nowhere"), { ...BOOK, path, press }));
+  isWave(await changing(await open("user"), { ...BOOK, path, press }));
 });
 
 test("with the keyboard, it comes from the button", async ({ open }) => {
   const press = (what: Locator) => what.press("Enter");
-  isWave(await changing(await open("user", "/nowhere"), { ...BOOK, path: "/", press }));
+  isWave(await changing(await open("user"), { ...BOOK, path: "/", press }));
 });
 
 test("whoever wants less motion has the new look at once", async ({ open }) => {
-  const page = await open("user", "/nowhere");
+  const page = await open("user");
   await page.emulateMedia({ reducedMotion: "reduce" });
   const press = (what: Locator) => what.click();
   const { near, far } = await changing(page, { ...BOOK, path: "/", press, after: 60 });
@@ -158,7 +158,7 @@ test("whoever wants less motion has the new look at once", async ({ open }) => {
 });
 
 test("the switch for the night changes all of the page at the same time", async ({ open }) => {
-  const { near, far } = await changing(await open("user", "/nowhere"), {
+  const { near, far } = await changing(await open("user"), {
     ...{ from: "day", to: "quickdraw", path: "/account", after: 150 },
     find: (page) => Promise.resolve(page.getByRole("switch", { name: "Dark Mode" })),
     press: (what) => what.click(),
@@ -170,7 +170,7 @@ test("the switch for the night changes all of the page at the same time", async 
 test("a look that somebody pressed before the script was there comes from its button", async ({
   open,
 }) => {
-  const page = await open("user", "/nowhere");
+  const page = await open("user");
   await page.clock.install();
   await keeps(page, { look: "quickdraw" });
   const { letGo } = await holdScripts(page);
