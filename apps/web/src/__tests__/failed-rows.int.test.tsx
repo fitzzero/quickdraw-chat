@@ -73,7 +73,7 @@ it.each([
   ["a chat", <ChatPage key="chat" />, "Couldn't load this chat", /^No messages yet/u],
   ["my profile", <ProfilePage key="profile" />, "Couldn't load your profile", EMAIL],
   ["my account", <AccountPage key="account" />, "Couldn't load your account", EMAIL],
-  ["a user's rights", null, "Couldn't load this user's rights", "Admin: Users"],
+  ["a user's rights", null, "Couldn't load this user's rights", "Users"],
 ])("Try again reads %s again, and nothing else", async (_what, page, failed, shown) => {
   const ada = await createTestUser({
     name: "Ada",

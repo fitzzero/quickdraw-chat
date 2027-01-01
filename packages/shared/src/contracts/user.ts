@@ -1,6 +1,6 @@
 // The contract of userService: the user entity and its field tiers, the
 // caller's own row, the profile update and the admin kit (which edits grants
-// too, `grants: true` in apps/api/src/services/user/index.ts).
+// too, `grants: true` here and in apps/api/src/services/user/index.ts).
 
 import { admin, defineContract, mutation, nullable, query } from "@fitzzero/quickdraw-core";
 import { z } from "zod";
@@ -77,11 +77,12 @@ export const userContract = defineContract("userService", {
         'Changes a user\'s name or https image; answers their public profile, or { error: "name_taken" } when another user has the name.',
     }),
     // The admin screens: every user, for holders of a service-wide Admin
-    // grant; `adminUpdate` also writes `serviceAccess` (the service passes
-    // `grants: true`), which replaces the user's grants and reaches their
-    // open sockets at once
+    // grant. `adminSetGrants` (`grants: true`) changes the grants it names and
+    // leaves the user's others; `adminUpdate` with `serviceAccess` replaces
+    // them all. Either reaches the user's open sockets at once
     ...admin.contract({
       entity: userSchema,
+      grants: true,
       sort: ["createdAt", "name", "email"],
       editable: [
         "email",

@@ -50,6 +50,27 @@ function sameValue(a: unknown, b: unknown): boolean {
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
 
+/**
+ * What a field holds once its box is emptied: as before if nothing was in it,
+ * `null` where the field may be left out, and else "", which the server
+ * refuses with a reason where a value is needed (never a number's 0).
+ */
+function emptied(field: AdminFieldConfig, saved: unknown): unknown {
+  if (saved === null || saved === undefined || saved === "") return saved;
+  return field.required ? "" : null;
+}
+
+/** `text` as the field's value: a box for more lines turns each "\r\n" into "\n", which is no change. */
+function textValue(text: string, field: AdminFieldConfig, saved: unknown): unknown {
+  if (text === "") return emptied(field, saved);
+  return typeof saved === "string" && saved.replace(/\r\n?/gu, "\n") === text ? saved : text;
+}
+
+/** Whether a text has more than one line, which a box for one line would join. */
+function hasLineBreaks(value: unknown): boolean {
+  return typeof value === "string" && /[\r\n]/u.test(value);
+}
+
 /** One field's value, read-only. */
 function FieldView({
   field,
@@ -102,17 +123,25 @@ function FieldView({
 /** One field's input, while editing. */
 function FieldInput({
   field,
+  saved,
   value,
+  disabled,
   onChange,
 }: {
   field: AdminFieldConfig;
+  /** The row's own value. */
+  saved: unknown;
+  /** What the form shows: the admin's change, or the row's value. */
   value: unknown;
+  /** While a save runs: it ends the edit, so what is typed then would be lost. */
+  disabled: boolean;
   onChange: (value: unknown) => void;
 }): React.ReactElement {
   switch (field.type) {
     case "boolean":
       return (
         <FormControlLabel
+          disabled={disabled}
           control={
             <Switch
               checked={Boolean(value)}
@@ -126,7 +155,7 @@ function FieldInput({
       );
     case "enum":
       return (
-        <FormControl fullWidth size="small">
+        <FormControl fullWidth size="small" disabled={disabled}>
           <InputLabel id={`admin-field-${field.name}`}>{field.label}</InputLabel>
           <Select
             labelId={`admin-field-${field.name}`}
@@ -150,10 +179,12 @@ function FieldInput({
           fullWidth
           size="small"
           type="number"
+          disabled={disabled}
           label={field.label}
           value={toDisplayString(value)}
           onChange={(e): void => {
-            onChange(Number(e.target.value));
+            const text = e.target.value;
+            onChange(text === "" ? emptied(field, saved) : Number(text));
           }}
         />
       );
@@ -164,9 +195,14 @@ function FieldInput({
           size="small"
           multiline
           rows={4}
+          disabled={disabled}
           label={field.label}
-          value={typeof value === "string" ? value : JSON.stringify(value, null, 2)}
+          value={toDisplayString(value, true)}
           onChange={(e): void => {
+            if (e.target.value === "") {
+              onChange(emptied(field, saved));
+              return;
+            }
             try {
               onChange(JSON.parse(e.target.value));
             } catch {
@@ -184,18 +220,25 @@ function FieldInput({
         <TextField
           fullWidth
           size="small"
+          disabled={disabled}
+          // a box for one line would join the lines on the first key
+          {...(hasLineBreaks(saved) || hasLineBreaks(value)
+            ? { multiline: true, minRows: 2, maxRows: 8 }
+            : {})}
           label={field.label}
           value={toDisplayString(value)}
           onChange={(e): void => {
-            onChange(e.target.value);
+            onChange(textValue(e.target.value, field, saved));
           }}
         />
       );
   }
 }
 
+type AdminUpdate = NonNullable<AdminScreen["adminUpdate"]>;
+
 interface EditActionsProps {
-  adminUpdate: NonNullable<AdminScreen["adminUpdate"]>;
+  update: ReturnType<AdminUpdate["useMutation"]>;
   entity: AdminRow;
   meta: AdminServiceMeta;
   /** The fields the admin changed, by name; null while viewing. */
@@ -208,7 +251,7 @@ interface EditActionsProps {
 
 /** Edit, then save the changed fields with adminUpdate (services whose kit exposes it). */
 function EditActions({
-  adminUpdate,
+  update,
   entity,
   meta,
   editedValues,
@@ -218,7 +261,6 @@ function EditActions({
 }: EditActionsProps): React.ReactElement {
   const t = useTranslations("Common");
   const errorText = useErrorText();
-  const update = adminUpdate.useMutation();
 
   const handleSave = (): void => {
     if (editedValues === null) return;
@@ -342,7 +384,26 @@ interface AdminEntitySidebarProps {
  * admin kit: adminGet reads it as a service administrator sees it,
  * adminUpdate writes the changed fields, adminDelete removes it.
  */
-export function AdminEntitySidebar({
+export function AdminEntitySidebar(props: AdminEntitySidebarProps): React.ReactElement {
+  const { adminUpdate } = props.admin;
+  return adminUpdate === undefined ? (
+    <EntitySidebar {...props} update={null} />
+  ) : (
+    <EditableEntitySidebar {...props} adminUpdate={adminUpdate} />
+  );
+}
+
+/** The sidebar with its save, which the fields and the buttons both follow. */
+function EditableEntitySidebar({
+  adminUpdate,
+  ...props
+}: AdminEntitySidebarProps & { adminUpdate: AdminUpdate }): React.ReactElement {
+  const update = adminUpdate.useMutation();
+  return <EntitySidebar {...props} update={update} />;
+}
+
+function EntitySidebar({
+  update,
   admin,
   adminGet,
   entryId,
@@ -350,7 +411,10 @@ export function AdminEntitySidebar({
   onClose,
   onChanged,
   onDeleted,
-}: AdminEntitySidebarProps): React.ReactElement {
+}: AdminEntitySidebarProps & {
+  /** The save, or null for a service whose kit has no adminUpdate. */
+  update: EditActionsProps["update"] | null;
+}): React.ReactElement {
   const t = useTranslations("Common");
   const tAdmin = useTranslations("Admin");
   const errorText = useErrorText();
@@ -431,6 +495,8 @@ export function AdminEntitySidebar({
               {editedValues !== null && field.editable ? (
                 <FieldInput
                   field={field}
+                  saved={entity[field.name]}
+                  disabled={update?.isPending === true}
                   value={field.name in editedValues ? editedValues[field.name] : entity[field.name]}
                   onChange={(value): void => {
                     setEditedValues((prev) => {
@@ -476,9 +542,9 @@ export function AdminEntitySidebar({
           gap: 1,
         }}
       >
-        {admin.adminUpdate !== undefined && (
+        {update !== null && (
           <EditActions
-            adminUpdate={admin.adminUpdate}
+            update={update}
             entity={entity}
             meta={meta}
             editedValues={editedValues}

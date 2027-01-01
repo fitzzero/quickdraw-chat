@@ -1,5 +1,5 @@
-// The grants editor on the mock client (no server): a save writes the
-// administrator's own changes on top of the grants the live row has then.
+// The grants editor on the mock client (no server): it shows every grant of
+// the live row, and a save sends the administrator's own changes alone.
 
 import * as React from "react";
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
@@ -54,9 +54,9 @@ function bobHolds(serviceAccess: Grants | null | undefined): void {
   mock.userService.useEntity.mockRow(serviceAccess === undefined ? row : bob(serviceAccess));
 }
 
-/** The rights listed under the switches; none when there is no list. */
+/** The rights listed under the menus; none when there is no list. */
 function otherRights(): (string | null)[] {
-  const list = screen.queryByRole("list", { name: /^Other rights of this user/u });
+  const list = screen.queryByRole("list", { name: "Other rights of this user" });
   return list === null
     ? []
     : within(list)
@@ -68,24 +68,45 @@ function otherRights(): (string | null)[] {
 async function openEditor(serviceAccess: Grants | null): Promise<void> {
   bobHolds(serviceAccess);
   render(<UserServiceAccessEditor userId={BOB} />, { wrapper: Providers });
-  await screen.findByLabelText("Admin: Users");
+  await screen.findByRole("combobox", { name: "Users" });
 }
 
-function toggle(displayName: string): void {
-  fireEvent.click(screen.getByLabelText(`Admin: ${displayName}`));
+/** Grants as somebody wrote them past the app, whatever they say. */
+function written(grants: unknown): Grants {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a value the type rules out
+  return grants as Grants;
 }
 
-function isOn(displayName: string): boolean {
-  return screen.getByLabelText<HTMLInputElement>(`Admin: ${displayName}`).checked;
+function levelOf(displayName: string): string | null {
+  return screen.getByRole("combobox", { name: displayName, hidden: true }).textContent;
 }
 
-/** Presses Save and expects one write, of exactly these grants. */
-async function expectSaved(serviceAccess: Grants): Promise<void> {
-  fireEvent.click(screen.getByRole("button", { name: "Save Access" }));
+/** Opens a service's menu and answers what it offers. */
+function offered(displayName: string): HTMLElement[] {
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: displayName, hidden: true }));
+  return within(screen.getByRole("listbox")).getAllByRole("option");
+}
+
+function choose(displayName: string, level: string): void {
+  const option = offered(displayName).find((each) => each.textContent === level);
+  if (option === undefined) throw new Error(`${displayName} does not offer ${level}`);
+  fireEvent.click(option);
+}
+
+function press(name: string): void {
+  // a menu that closes hides the page from roles until its transition ends
+  fireEvent.click(screen.getByRole("button", { name, hidden: true }));
+}
+
+function canSave(): boolean {
+  return screen.queryByRole("button", { name: "Save Access", hidden: true }) !== null;
+}
+
+/** Presses Save and expects one write, of exactly these changes. */
+async function expectSaved(changes: Record<string, AccessLevel | null>): Promise<void> {
+  press("Save Access");
   await waitFor(() => {
-    expect(mock.userService.admin.adminUpdate.calls).toEqual([
-      { id: BOB, data: { serviceAccess } },
-    ]);
+    expect(mock.userService.admin.adminSetGrants.calls).toEqual([{ id: BOB, changes }]);
   });
 }
 
@@ -99,98 +120,152 @@ describe("UserServiceAccessEditor", () => {
     mock.chatService.admin.adminMeta.mockResolvedValue(meta("chatService", "Chats"));
   });
 
-  it("leaves a grant removed that was removed while the editor was open", async () => {
-    await openEditor({ chatService: "Admin" });
-    toggle("Users");
-    act(() => {
-      bobHolds({});
-    });
-    await waitFor(() => {
-      expect(isOn("Chats")).toBe(false);
-    });
-    expect(isOn("Users")).toBe(true);
-    await expectSaved({ userService: "Admin" });
+  it("shows the level of each service, and offers every other", async () => {
+    await openEditor({ chatService: "Moderate" });
+    expect(levelOf("Chats")).toBe("Moderate");
+    expect(levelOf("Users")).toBe("None");
+    expect(offered("Chats").map((option) => option.textContent)).toEqual([
+      "None",
+      "Read",
+      "Moderate",
+      "Admin",
+    ]);
   });
 
-  it("keeps a grant that was given while the editor was open", async () => {
-    await openEditor({});
-    toggle("Users");
+  it.each(["Read", "Moderate", "Admin"] as const)(
+    "gives %s, and sends no other right",
+    async (level) => {
+      await openEditor({ chatService: "Admin", messageService: "Read" });
+      choose("Users", level);
+      await expectSaved({ userService: level });
+    },
+  );
+
+  it("takes a right away with None", async () => {
+    await openEditor({ chatService: "Read", userService: "Admin" });
+    choose("Chats", "None");
+    await expectSaved({ chatService: null });
+  });
+
+  it("shows a right that changed while the editor was open, and does not send it", async () => {
+    await openEditor({ chatService: "Admin" });
+    choose("Users", "Read");
     act(() => {
       bobHolds({ documentService: "Read" });
     });
-    await expectSaved({ documentService: "Read", userService: "Admin" });
+    await waitFor(() => {
+      expect(levelOf("Chats")).toBe("None");
+    });
+    expect(otherRights()).toHaveLength(1);
+    expect(levelOf("Users")).toBe("Read");
+    await expectSaved({ userService: "Read" });
   });
 
   it("grants all the services it shows, and leaves the others", async () => {
-    await openEditor({ messageService: "Moderate" });
-    fireEvent.click(screen.getByRole("button", { name: "Grant All" }));
-    await expectSaved({ messageService: "Moderate", userService: "Admin", chatService: "Admin" });
+    await openEditor({ messageService: "Moderate", chatService: "Admin", userService: "Read" });
+    press("Grant All");
+    expect(levelOf("Users")).toBe("Admin");
+    await expectSaved({ userService: "Admin" });
   });
 
-  it("revokes all the services it shows, whatever their level, and leaves the others", async () => {
-    await openEditor({ messageService: "Moderate", userService: "Admin", chatService: "Read" });
-    fireEvent.click(screen.getByRole("button", { name: "Revoke All" }));
-    await expectSaved({ messageService: "Moderate" });
+  it("revokes all the services it shows, and leaves the others", async () => {
+    await openEditor({ messageService: "Moderate", chatService: "Read" });
+    press("Revoke All");
+    expect(otherRights()).toEqual(["messageServiceModerateRemove"]);
+    await expectSaved({ chatService: null });
   });
 
-  it("has nothing to save once a switch is put back", async () => {
-    await openEditor({ chatService: "Moderate" });
-    toggle("Chats");
-    toggle("Users");
-    toggle("Chats");
-    await expectSaved({ chatService: "Moderate", userService: "Admin" });
-    toggle("Users");
-    expect(screen.queryByRole("button", { name: "Save Access" })).toBeNull();
+  it("keeps a removal below the menus when all are granted or revoked", async () => {
+    await openEditor({ messageService: "Moderate", chatService: "Read" });
+    press("Remove: messageService");
+    press("Grant All");
+    press("Revoke All");
+    await expectSaved({ messageService: null, chatService: null });
   });
 
-  it("lists a right on a service the administrator has no switch for", async () => {
-    await openEditor({ messageService: "Admin", userService: "Admin" });
-    expect(otherRights()).toEqual(["messageService: Admin"]);
-    fireEvent.click(screen.getByRole("button", { name: "Revoke All" }));
-    expect(isOn("Users")).toBe(false);
-    expect(otherRights()).toEqual(["messageService: Admin"]);
+  it("has nothing to save once every right is put back", async () => {
+    await openEditor({ chatService: "Moderate", goneService: "Read" });
+    choose("Chats", "Admin");
+    press("Remove: goneService");
+    expect(canSave()).toBe(true);
+    choose("Chats", "Moderate");
+    press("Undo: goneService");
+    expect(canSave()).toBe(false);
+  });
+
+  it("removes a right on a service without a menu", async () => {
+    await openEditor({ goneService: "Admin", messageService: "Read" });
+    expect(otherRights()).toEqual(["goneServiceAdminRemove", "messageServiceReadRemove"]);
+    press("Remove: goneService");
+    expect(otherRights()).toEqual(["goneServiceAdminUndo", "messageServiceReadRemove"]);
+    await expectSaved({ goneService: null });
   });
 
   it("lists a right on a service whose admin screen did not load", async () => {
     mock.chatService.admin.adminMeta.mockRejectedValue(new QuickdrawError("INTERNAL", "down"));
     await openEditor({ chatService: "Admin" });
-    expect(screen.queryByLabelText("Admin: Chats")).toBeNull();
-    expect(otherRights()).toEqual(["chatService: Admin"]);
-    fireEvent.click(screen.getByRole("button", { name: "Revoke All" }));
-    expect(otherRights()).toEqual(["chatService: Admin"]);
+    expect(screen.queryByRole("combobox", { name: "Chats" })).toBeNull();
+    expect(otherRights()).toEqual(["chatServiceAdminRemove"]);
   });
 
-  it("lists a right below Admin, whose switch is off, while a save would keep it", async () => {
-    await openEditor({ chatService: "Moderate", userService: "Read" });
-    expect(isOn("Chats")).toBe(false);
-    expect(otherRights()).toEqual(["Chats: Moderate", "Users: Read"]);
-    fireEvent.click(screen.getByRole("button", { name: "Revoke All" }));
-    expect(otherRights()).toEqual([]);
-    // on and off again: no change is left, so the save would keep the right
-    toggle("Chats");
-    toggle("Chats");
-    expect(isOn("Chats")).toBe(false);
-    expect(otherRights()).toEqual(["Chats: Moderate"]);
+  it("shows a stored value that is no level as it is, and can put it back", async () => {
+    await openEditor(written({ chatService: "Owner", goneService: "Boss", userService: "Public" }));
+    expect(levelOf("Chats")).toBe("Owner");
+    expect(levelOf("Users")).toBe("Public");
+    expect(otherRights()).toEqual(["goneServiceBossRemove"]);
+    choose("Chats", "Read");
+    expect(levelOf("Chats")).toBe("Read");
+    choose("Chats", "Owner");
+    expect(canSave()).toBe(false);
+    choose("Chats", "None");
+    press("Remove: goneService");
+    await expectSaved({ chatService: null, goneService: null });
   });
 
-  it("saves for a user with a stored level the app does not know", async () => {
-    // written past the app: the server reads it as no right, and refuses it in a write
-    const stored: unknown = { documentService: "Owner", messageService: "Read" };
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a value the type rules out
-    await openEditor(stored as Grants);
-    expect(otherRights()).toEqual(["messageService: Read"]);
-    toggle("Users");
-    await expectSaved({ messageService: "Read", userService: "Admin" });
+  it("changes nothing while a save runs", async () => {
+    await openEditor({ chatService: "Read", goneService: "Admin" });
+    let finish = (): void => undefined;
+    mock.userService.admin.adminSetGrants.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = (): void => {
+            resolve(bob({ chatService: "Admin", goneService: "Admin" }));
+          };
+        }),
+    );
+    choose("Chats", "Admin");
+    // the menu is gone, so that the page's controls have their roles again
+    await waitFor(() => {
+      expect(screen.queryByRole("listbox")).toBeNull();
+    });
+    press("Save Access");
+    const buttons = screen.getAllByRole<HTMLButtonElement>("button");
+    await waitFor(() => {
+      // Remove, Grant All, Revoke All, Save and Cancel
+      expect(buttons.map((button) => button.disabled)).toEqual([true, true, true, true, true]);
+    });
+    const menus = screen.getAllByRole("combobox");
+    expect(menus.map((menu) => menu.getAttribute("aria-disabled"))).toEqual(["true", "true"]);
+    await act(async () => {
+      finish();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(canSave()).toBe(false);
+    });
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Grant All" }).disabled).toBe(
+      false,
+    );
   });
 
   it("offers no save while the row has no rights to put the changes on", async () => {
     await openEditor({ messageService: "Moderate" });
-    toggle("Users");
+    choose("Users", "Admin");
     act(() => {
       bobHolds(undefined);
     });
-    expect(await screen.findByRole("progressbar")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Save Access" })).toBeNull();
+    expect(await screen.findByRole("progressbar", { hidden: true })).toBeTruthy();
+    expect(canSave()).toBe(false);
   });
 
   it("says so when the user can't be read, instead of waiting", async () => {
@@ -205,19 +280,19 @@ describe("UserServiceAccessEditor", () => {
 
   it("keeps the changes after a failed save, and drops them after a good one", async () => {
     await openEditor({});
-    mock.userService.admin.adminUpdate.mockRejectedValue(new QuickdrawError("INTERNAL", "down"));
-    toggle("Users");
-    fireEvent.click(screen.getByRole("button", { name: "Save Access" }));
-    expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(isOn("Users")).toBe(true);
+    mock.userService.admin.adminSetGrants.mockRejectedValue(new QuickdrawError("INTERNAL", "down"));
+    choose("Users", "Admin");
+    press("Save Access");
+    expect(await screen.findByRole("alert", { hidden: true })).toBeTruthy();
+    expect(levelOf("Users")).toBe("Admin");
 
-    mock.userService.admin.adminUpdate.mockResolvedValue(bob({ userService: "Admin" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save Access" }));
+    mock.userService.admin.adminSetGrants.mockResolvedValue(bob({ userService: "Admin" }));
+    press("Save Access");
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "Save Access" })).toBeNull();
+      expect(canSave()).toBe(false);
     });
-    expect(mock.userService.admin.adminUpdate.calls).toHaveLength(2);
+    expect(mock.userService.admin.adminSetGrants.calls).toHaveLength(2);
     // the live row alone decides again: it has not changed here
-    expect(isOn("Users")).toBe(false);
+    expect(levelOf("Users")).toBe("None");
   });
 });

@@ -101,8 +101,8 @@ server's memory while somebody is at the board: `web-experimental.md`, "Boards".
   method that only a person may use narrows it with `kinds: ["user"]`, which
   refuses an agent acting for the user whatever its grants (`pushService`;
   as methods' own, `chatService.deleteChat` and its admin-screen twin
-  `adminDelete`, and `userService`'s `adminCreate`, `adminUpdate`, which
-  writes grants, and `adminDelete`: narrow every method that does the same
+  `adminDelete`, and `userService`'s `adminCreate`, `adminUpdate` and
+  `adminSetGrants`, which write grants, and `adminDelete`: narrow every method that does the same
   thing). Never check the kind in a handler. A test principal carries one
   too (`user(id)` and `agent(id)` in `__tests__/utils/app.ts`): without it
   every call is `FORBIDDEN`.

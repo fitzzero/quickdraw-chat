@@ -239,6 +239,7 @@ describe("the access snapshot", () => {
             endpoint: "https://fcm.googleapis.com/fcm/send/snapshot",
             keys: { p256dh: "key", auth: "secret" },
           },
+          "userService.adminSetGrants": { id: ref.row, changes: { chatService: "Read" } },
           "userService.adminCreate": { data: { email: "created@test.com", name: "Created" } },
           // ── quickdraw-game:start ──
           "definitionService.adminCreate": {

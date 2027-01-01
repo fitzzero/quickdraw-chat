@@ -4,6 +4,7 @@
 
 import * as React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { adminOf } from "@fitzzero/quickdraw-core/client";
 import { createMockClient } from "@fitzzero/quickdraw-core/testing/client";
 import { contracts, type AdminServiceMeta } from "@project/shared";
@@ -307,5 +308,120 @@ describe("AdminEntitySidebar", () => {
         { id: CHAT.id, data: { title: "Renamed" } },
       ]);
     });
+  });
+
+  /** The sidebar being edited, with one more field that holds `value`. */
+  const editField = async (
+    field: Pick<AdminServiceMeta["fields"][number], "type" | "required">,
+    value: unknown,
+  ): Promise<HTMLInputElement | HTMLTextAreaElement> => {
+    const row = { ...CHAT, extra: value };
+    mock.chatService.admin.adminGet.mockResolvedValue(row);
+    mock.chatService.admin.adminUpdate.mockResolvedValue(row);
+    const extra = {
+      name: "extra",
+      label: "Extra",
+      editable: true,
+      showInTable: false,
+      sortable: false,
+      ...field,
+    };
+    render(
+      <AdminEntitySidebar
+        admin={admin}
+        adminGet={adminGet}
+        entryId={CHAT.id}
+        meta={{ ...META, fields: [...META.fields, extra] }}
+        onClose={(): void => undefined}
+        onChanged={(): void => undefined}
+        onDeleted={(): void => undefined}
+      />,
+      { wrapper: Providers },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    return screen.getByLabelText<HTMLInputElement | HTMLTextAreaElement>("Extra");
+  };
+
+  /** Saves and answers what was sent. */
+  const sent = async (): Promise<unknown> => {
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(mock.chatService.admin.adminUpdate.calls).toHaveLength(1);
+    });
+    return mock.chatService.admin.adminUpdate.calls[0]?.data;
+  };
+
+  it.each([
+    ["string", "a"],
+    ["number", "7"],
+    ["relation", "a"],
+    ["json", "7"],
+  ] as const)("sends no %s that was empty and is so again", async (type, typed) => {
+    const input = await editField({ type, required: false }, null);
+    fireEvent.change(input, { target: { value: typed } });
+    expect(input.value).toBe(typed);
+    fireEvent.change(input, { target: { value: "" } });
+    expect(input.value).toBe("");
+    expect(await sent()).toEqual({});
+  });
+
+  it.each([
+    ["an optional text", { type: "string", required: false }, "Ada", null],
+    ["an optional number", { type: "number", required: false }, 5, null],
+    ["a needed text", { type: "string", required: true }, "Ada", ""],
+    // never 0: the server says that a number is missing
+    ["a needed number", { type: "number", required: true }, 5, ""],
+  ] as const)("sends %s that was emptied without making one up", async (_what, field, was, now) => {
+    const input = await editField(field, was);
+    fireEvent.change(input, { target: { value: "" } });
+    expect(await sent()).toEqual({ extra: now });
+  });
+
+  it("sends no number that was emptied and put back", async () => {
+    const input = await editField({ type: "number", required: true }, 5);
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.change(input, { target: { value: "5" } });
+    expect(await sent()).toEqual({});
+  });
+
+  it("keeps the lines of a text", async () => {
+    const input = await editField({ type: "string", required: true }, "One\nTwo");
+    expect(input.tagName).toBe("TEXTAREA");
+    expect(input.value).toBe("One\nTwo");
+    fireEvent.change(input, { target: { value: "One\nTwo\nThree" } });
+    expect(await sent()).toEqual({ extra: "One\nTwo\nThree" });
+  });
+
+  it("sends no text with Windows line ends that was put back", async () => {
+    const input = await editField({ type: "string", required: true }, "One\r\nTwo");
+    fireEvent.change(input, { target: { value: "One\nTwo!" } });
+    fireEvent.change(input, { target: { value: "One\nTwo" } });
+    expect(await sent()).toEqual({});
+  });
+
+  it("takes no typing while a save runs, which would be lost", async () => {
+    const input = await editField({ type: "string", required: true }, "Ada");
+    const title = screen.getByLabelText<HTMLInputElement>("Title");
+    let fail = (): void => undefined;
+    mock.chatService.admin.adminUpdate.mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          fail = (): void => {
+            reject(new QuickdrawError("INTERNAL", "down"));
+          };
+        }),
+    );
+    fireEvent.change(input, { target: { value: "Robin" } });
+    expect(input.disabled).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect([input.disabled, title.disabled]).toEqual([true, true]);
+    });
+    act(() => {
+      fail();
+    });
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect([input.disabled, title.disabled]).toEqual([false, false]);
+    expect(input.value).toBe("Robin");
   });
 });

@@ -277,6 +277,91 @@ describe("UserService updateUser and grants", () => {
     const stored = await testPrisma.user.findUniqueOrThrow({ where: { id: users.regular.id } });
     expect(stored.serviceAccess).toBeNull();
   });
+
+  /** The user's grants as they are stored. */
+  async function storedGrants(id: string): Promise<unknown> {
+    return (await testPrisma.user.findUniqueOrThrow({ where: { id } })).serviceAccess;
+  }
+
+  it("changes single grants through adminSetGrants, keeps the others, and refreshes open sockets", async () => {
+    // a grant on a service the app no longer has stays too, until it is named
+    const target = await createTestUser({
+      serviceAccess: { messageService: "Moderate", goneService: "Admin" },
+    });
+    const socket = await app.connect(user(target.id));
+    app.frames.clear();
+    const { adminSetGrants } = as(users.admin.id).userService;
+
+    const first = await adminSetGrants({
+      id: target.id,
+      changes: { chatService: "Read", documentService: "Moderate", pushService: "Admin" },
+    });
+    const granted = {
+      messageService: "Moderate",
+      goneService: "Admin",
+      chatService: "Read",
+      documentService: "Moderate",
+      pushService: "Admin",
+    };
+    expect(first.serviceAccess).toEqual(granted);
+    const frame = await app.frames.waitFor({ event: "qd:access", userId: target.id });
+    expect(frame.data).toMatchObject({ serviceAccess: granted });
+
+    await adminSetGrants({ id: target.id, changes: { goneService: null, chatService: null } });
+    expect(await storedGrants(target.id)).toEqual({
+      messageService: "Moderate",
+      documentService: "Moderate",
+      pushService: "Admin",
+    });
+    socket.close();
+  });
+
+  it("keeps both of two grant changes made at the same time", async () => {
+    const { adminSetGrants } = as(users.admin.id).userService;
+    await Promise.all([
+      adminSetGrants({ id: users.regular.id, changes: { chatService: "Read" } }),
+      adminSetGrants({ id: users.regular.id, changes: { documentService: "Admin" } }),
+    ]);
+    expect(await storedGrants(users.regular.id)).toEqual({
+      chatService: "Read",
+      documentService: "Admin",
+    });
+  });
+
+  it("takes away a stored value that is no level", async () => {
+    await testPrisma.user.update({
+      where: { id: users.regular.id },
+      data: { serviceAccess: { documentService: "Owner", messageService: "Read" } },
+    });
+    await as(users.admin.id).userService.adminSetGrants({
+      id: users.regular.id,
+      changes: { documentService: null },
+    });
+    expect(await storedGrants(users.regular.id)).toEqual({ messageService: "Read" });
+  });
+
+  it("refuses adminSetGrants to whoever is no person with a userService Admin grant", async () => {
+    const chatAdmin = await createTestUser({
+      serviceAccess: { chatService: "Admin", userService: "Moderate" },
+    });
+    for (const caller of [
+      user(chatAdmin.id),
+      // Admin on their own row, which is not a grant
+      user(users.regular.id),
+      // an agent, whoever it acts for
+      agent(users.admin.id),
+    ]) {
+      expect(
+        await codeOf(
+          app.as(caller).userService.adminSetGrants({
+            id: users.regular.id,
+            changes: { userService: "Admin" },
+          }),
+        ),
+      ).toBe("FORBIDDEN");
+    }
+    expect(await storedGrants(users.regular.id)).toBeNull();
+  });
 });
 
 describe("UserService live sign-ins", () => {
@@ -603,7 +688,7 @@ describe("UserService access matrix", () => {
         userAdmin: user(users.admin.id),
         // an agent acting for the userService Admin: it reads users and edits
         // profiles (updateUser), and through the admin kit creates, edits
-        // (grants included) and deletes none (kinds: ["user"])
+        // (grants included, by either method) and deletes none (kinds: ["user"])
         agentAdmin: agent(users.admin.id),
       },
       cases: [
@@ -622,6 +707,11 @@ describe("UserService access matrix", () => {
           label: "adminUpdate (the user's grants)",
           method: "adminUpdate",
           input: { id: self.id, data: { serviceAccess: {} } },
+          allow: ["userAdmin"],
+        },
+        {
+          method: "adminSetGrants",
+          input: { id: self.id, changes: { chatService: "Read" } },
           allow: ["userAdmin"],
         },
         {
