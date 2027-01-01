@@ -1,108 +1,50 @@
-// Notifications on this device: whether they're on, and switching them. The browser's half is the
-// standard app's own code. It knows no page, so a test gives it a browser of its own.
-import { type QuickdrawConnection, callData } from "@fitzzero/quickdraw-core/client/core";
-import { pushContract } from "@project/shared";
+// The switch for notifications in this browser: quickdraw's push kit (`pushOf`), with this app's words. It knows no page,
+// so a test gives it a browser of its own.
+import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import {
+  type LivePush,
+  type PushAttempt,
   PushError,
-  type PushServer,
-  type PushSupport,
-  isPushOn,
-  pushSupport,
-  registerServiceWorker,
-  switchPushOff,
-  switchPushOn,
-} from "../from-standard/push";
+  type QuickdrawConnection,
+  pushOf,
+  whyOfPush,
+} from "@fitzzero/quickdraw-core/client/core";
+import { pushContract } from "@project/shared";
 import { whyOf } from "../standard";
 
-export interface Push {
-  /** Why there can be none here, or that there can. */
-  readonly support: PushSupport;
-  /** Somebody has forbidden them, and only the browser itself can allow them again. */
-  readonly isBlocked: boolean;
-  readonly isOn: boolean;
-  /** The browser or the server hasn't answered yet. */
-  readonly isBusy: boolean;
-}
-interface Has {
-  readonly connection: QuickdrawConnection;
-  /** The API's address. The service worker renews this device there. */
-  readonly api: string;
-  /** The server's public key, or nothing when it can't push. */
-  readonly key: string;
-}
+export type { PushSnapshot } from "@fitzzero/quickdraw-core/client/core";
 
-/** Why it didn't work, as a sentence. */
-function reasonOf(error: unknown): string {
-  if (!(error instanceof PushError)) return whyOf(error);
-  return error.reason === "not_allowed"
-    ? "You didn't allow them in your browser."
-    : "Your browser couldn't do it. Try again.";
+const FAILED: Readonly<Record<PushAttempt, string>> = {
+  on: "Notifications not switched on: ",
+  off: "Notifications not switched off: ",
+  test: "Test notification not sent: ",
+};
+
+/** Why there are none here, or why what somebody has just tried didn't work, as a sentence. */
+function whyNot(error: unknown, attempt?: PushAttempt): string {
+  // What the server answers reads as everywhere in this app. But for a push service that it doesn't
+  // know, which the kit has a sentence for
+  if (attempt !== undefined && error instanceof QuickdrawError && error.code !== "VALIDATION") {
+    return FAILED[attempt] + whyOf(error);
+  }
+  // The standard app says this one too, and one test reads both
+  return error instanceof PushError && error.reason === "not_set_up"
+    ? "Notifications aren't set up on this server"
+    : whyOfPush(error, attempt);
 }
 
-export class Notifications {
-  private isOn = false;
-  private isBusy = false;
-
-  /** `tell` hears of every change. */
-  constructor(
-    private readonly has: Has,
-    private readonly tell: () => void,
-  ) {}
-
-  public get now(): Push {
-    const support = pushSupport(this.has.key);
-    const isBlocked = support === "supported" && Notification.permission === "denied";
-    return { support, isBlocked, isOn: this.isOn, isBusy: this.isBusy };
-  }
-
-  /** Asks the browser whether they're on. Until it answers, they're off. */
-  public start(): void {
-    if (this.now.support !== "supported") return;
-    registerServiceWorker(this.has.api);
-    void isPushOn().then((isOn) => {
-      this.set({ isOn });
-    });
-  }
-
-  /** Switches them on, or off again. Answers why that didn't work, or nothing. */
-  public async turn(): Promise<string | undefined> {
-    const { isOn, has } = this;
-    this.set({ isBusy: true });
-    try {
-      await (isOn ? switchPushOff(this.server) : switchPushOn(has.key, this.server));
-      this.set({ isOn: !isOn });
-      return undefined;
-    } catch (error) {
-      return `Notifications not switched ${isOn ? "off" : "on"}: ${reasonOf(error)}`;
-    } finally {
-      this.set({ isBusy: false });
-    }
-  }
-
-  /** Sends one to each of my devices, and answers what to say about it. */
-  public async test(): Promise<string> {
-    try {
-      const { sent } = await this.ask<{ sent: number }>("sendTestPush", {});
-      return sent > 0
-        ? "Test notification sent — check this device"
-        : "No push subscriptions found for your account";
-    } catch (error) {
-      return `Test notification not sent: ${reasonOf(error)}`;
-    }
-  }
-
-  private readonly server: PushServer = {
-    subscribePush: (input) => this.ask("subscribePush", input),
-    unsubscribePush: (input) => this.ask("unsubscribePush", input),
+/**
+ * The switch, and a test. `key` is the server's public one, or nothing when it can't push. `say` hears what went wrong,
+ * and that a test has been sent.
+ */
+export function notificationsOf(
+  connection: QuickdrawConnection,
+  key: string,
+  say: (words: string) => void,
+): LivePush {
+  const tell = (_: unknown, said: string): void => {
+    say(said);
   };
-
-  private ask<T>(method: string, input: object): Promise<T> {
-    const call = { service: pushContract.name, method, kind: "mutation" } as const;
-    return callData<T>(this.has.connection, { ...call, input });
-  }
-
-  private set({ isOn = this.isOn, isBusy = this.isBusy }: Partial<Push>): void {
-    [this.isOn, this.isBusy] = [isOn, isBusy];
-    this.tell();
-  }
+  const words = { why: whyNot, onError: tell, onTest: tell };
+  return pushOf(connection, { contract: pushContract, key, ...words });
 }

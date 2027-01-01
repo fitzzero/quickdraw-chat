@@ -46,7 +46,7 @@ how the web app uses it.
 - Server data never gets a wrapper hook in `src/hooks/` and is never copied
   into React state: read it from `qd.<service>.<member>` where it is shown.
   `src/hooks/` holds UI hooks only (`useFilteredNavigation`,
-  `usePushNotifications`, `useErrorText`, ...).
+  `useErrorText`, ...).
 
 ## Patterns in this app
 

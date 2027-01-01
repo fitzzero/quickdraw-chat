@@ -23,6 +23,10 @@ process.env.ENABLE_DEV_CREDENTIALS = "true";
 process.env.JWT_SECRET = "test-jwt-secret-of-at-least-32-characters";
 process.env.CLIENT_URL = "http://localhost:3000";
 process.env.API_URL = "http://localhost:4000";
+// No test sends a real push, whatever this machine has
+process.env.VAPID_PUBLIC_KEY = "";
+process.env.VAPID_PRIVATE_KEY = "";
+process.env.VAPID_SUBJECT = "";
 
 // Set default service access for tests (matches production behavior)
 // userService:Read allows any authenticated user to view profiles

@@ -19,28 +19,38 @@ import SecurityIcon from "@mui/icons-material/Security";
 import LogoutIcon from "@mui/icons-material/Logout";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { useTranslations } from "next-intl";
-import { signOutEverywhere, useQuickdraw } from "@fitzzero/quickdraw-core/client";
+import {
+  PushError,
+  type PushAttempt,
+  type PushReason,
+  signOutEverywhere,
+  usePush,
+  useQuickdraw,
+} from "@fitzzero/quickdraw-core/client";
 import { useToast } from "../../providers";
-import { usePushNotifications } from "../../hooks";
 import { useErrorText } from "../../hooks/useErrorText";
 import { ConfirmDialog, LoadFailed } from "../../components/feedback";
-import { PushError } from "../../lib/push";
 import { qd } from "../../lib/quickdraw";
 import { AUTH_ROUTES } from "../../lib/auth";
 
-/** The line below the notifications' switch: what it does, or why it can't. */
-function notificationsLine(
-  support: ReturnType<typeof usePushNotifications>["support"],
-  permission: NotificationPermission,
-):
-  | "notificationsUnsupported"
-  | "notificationsNotSetUp"
-  | "notificationsBlocked"
-  | "notificationsDesc" {
-  if (support === "no_browser_support") return "notificationsUnsupported";
-  if (support === "not_set_up") return "notificationsNotSetUp";
-  return permission === "denied" ? "notificationsBlocked" : "notificationsDesc";
-}
+/** Why there are no notifications, as the keys of sentences. */
+const PUSH_REASONS = {
+  no_browser_support: "notificationsUnsupported",
+  not_set_up: "notificationsNotSetUp",
+  blocked: "notificationsBlocked",
+  not_allowed: "pushNotAllowed",
+  browser_failed: "pushBrowserFailed",
+  not_delivered: "testNotificationNone",
+} as const satisfies Record<PushReason, string>;
+/** What didn't work, around the reason. */
+const PUSH_FAILED = {
+  on: "notificationsOnFailed",
+  off: "notificationsOffFailed",
+  test: "testNotificationFailed",
+} as const satisfies Record<PushAttempt, string>;
+
+/** An iPhone or iPad shows notifications only for an app on its home screen, and says that this page isn't there. */
+const isOffHomeScreen = (): boolean => "standalone" in navigator && navigator.standalone === false;
 
 export default function AccountPage(): React.ReactElement {
   const t = useTranslations("AccountPage");
@@ -52,28 +62,28 @@ export default function AccountPage(): React.ReactElement {
   const { data: user, error: loadError, isRemoved } = row;
   const { showToast } = useToast();
 
-  const push = usePushNotifications();
-  const sendTestPush = qd.pushService.sendTestPush.useMutation({
-    onSuccess: (data) => {
-      showToast(t(data.sent > 0 ? "testNotificationSent" : "testNotificationNone"), "info");
+  const whyNoPush = (error: unknown, attempt?: PushAttempt): string => {
+    const isHomeless =
+      error instanceof PushError && error.reason === "no_browser_support" && isOffHomeScreen();
+    const reason = isHomeless
+      ? t("notificationsHomeScreen")
+      : error instanceof PushError
+        ? t(PUSH_REASONS[error.reason])
+        : errorText(error);
+    return attempt === undefined ? reason : t(PUSH_FAILED[attempt], { reason });
+  };
+  const push = usePush(qd.pushService, {
+    // Non-secret by design: the build has it in the page's code
+    key: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
+    why: whyNoPush,
+    onError: (_error, said) => {
+      showToast(said, "error");
     },
-    onError: (failure) => {
-      showToast(t("testNotificationFailed", { reason: errorText(failure) }), "error");
+    onTest: () => {
+      showToast(t("testNotificationSent"), "info");
     },
   });
-
-  const switchNotifications = async (): Promise<void> => {
-    const wasOn = push.isSubscribed;
-    try {
-      await (wasOn ? push.unsubscribe() : push.subscribe());
-    } catch (failure) {
-      const reason =
-        failure instanceof PushError
-          ? t(failure.reason === "not_allowed" ? "pushNotAllowed" : "pushBrowserFailed")
-          : errorText(failure);
-      showToast(t(wasOn ? "notificationsOffFailed" : "notificationsOnFailed", { reason }), "error");
-    }
-  };
+  const { toggle, sendTest } = push;
 
   const [showSignOutAllDialog, setShowSignOutAllDialog] = React.useState(false);
   const [isSigningOut, setIsSigningOut] = React.useState(false);
@@ -147,25 +157,23 @@ export default function AccountPage(): React.ReactElement {
             </ListItemIcon>
             <ListItemText
               primary={t("notifications")}
-              secondary={t(notificationsLine(push.support, push.permission))}
+              secondary={push.whyUnavailable ?? t("notificationsDesc")}
             />
             <Switch
-              checked={push.isSubscribed}
-              disabled={push.support !== "supported" || push.permission === "denied" || push.isBusy}
-              onChange={() => void switchNotifications()}
+              checked={toggle.on}
+              disabled={toggle.onToggle === null}
+              onChange={(event) => toggle.onToggle?.(event.target.checked)}
               slotProps={{ input: { "aria-label": t("notifications") } }}
             />
           </ListItem>
-          {push.isSubscribed && (
+          {push.isOn && (
             <ListItem>
               <ListItemText inset primary={t("testNotification")} />
               <Button
                 variant="outlined"
                 size="small"
-                disabled={sendTestPush.isPending}
-                onClick={() => {
-                  sendTestPush.mutate({});
-                }}
+                disabled={sendTest === null}
+                onClick={() => sendTest?.()}
               >
                 {t("sendTestNotification")}
               </Button>

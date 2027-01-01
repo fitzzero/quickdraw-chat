@@ -1,56 +1,34 @@
-import { createServer, type Server, type Socket } from "node:net";
-import { describe, it, expect, beforeAll, afterAll, beforeEach, onTestFinished, vi } from "vitest";
-import webpush from "web-push";
-import { z } from "zod";
-import { QuickdrawError } from "@fitzzero/quickdraw-core";
+// The push service as this app has it: who may call it, that a browser's subscription gets a test, and who
+// hears of a new message. How quickdraw's push kit sends, and what it refuses, its own tests say.
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { describeAccessMatrix } from "@fitzzero/quickdraw-core/testing";
 import { testPrisma, resetDatabase, seedTestUsers } from "@project/db/testing";
-import type { PushNotificationPayload } from "@project/shared";
-import {
-  configurePush,
-  createWebPushTransport,
-  pushService,
-  type PushTransport,
-} from "../../services/push-subscription/index.js";
+import { pushService } from "../../services/push-subscription/index.js";
 import { agent, startTestApp, user, type ApiTestApp } from "../utils/app.js";
 import { createTestChat } from "../factories/chat-factory.js";
-import { OUTSIDE_THE_LIST } from "../utils/no-push-service.js";
+
+/** What went out, in the place of a push service (cleared per test). */
+const sends = vi.hoisted((): { endpoint: string; payload: unknown }[] => []);
+vi.mock("../../services/push-subscription/index.js", async () => {
+  const { push } = await import("@fitzzero/quickdraw-core/server");
+  const { pushContract } = await import("@project/shared");
+  const { qd } = await import("../../quickdraw.js");
+  const transport = ({ endpoint }: { endpoint: string }, payload: string): Promise<void> => {
+    sends.push({ endpoint, payload: JSON.parse(payload) });
+    return Promise.resolve();
+  };
+  return { pushService: qd.defineService(pushContract, push.service(pushContract, { transport })) };
+});
 
 const KEYS = { p256dh: "test-p256dh-key", auth: "test-auth-secret" };
-
-type Users = Awaited<ReturnType<typeof seedTestUsers>>;
-
-/** The payload a push carries to the service worker, read back from the transport. */
-const payloadSchema = z.object({
-  title: z.string(),
-  body: z.string(),
-  url: z.string(),
-  tag: z.string().optional(),
-}) satisfies z.ZodType<PushNotificationPayload>;
-
-// Captured deliveries from the injected transport (cleared per test)
-const sends: { endpoint: string; payload: PushNotificationPayload }[] = [];
-const onlineUsers = new Set<string>();
-const deadEndpoints = new Set<string>();
-
-const transport: PushTransport = (subscription, payload) => {
-  if (deadEndpoints.has(subscription.endpoint)) {
-    return Promise.reject(Object.assign(new Error("gone"), { statusCode: 410 }));
-  }
-  sends.push({
-    endpoint: subscription.endpoint,
-    payload: payloadSchema.parse(JSON.parse(payload)),
-  });
-  return Promise.resolve();
-};
+/** The address of somebody's browser at its push service. */
+const at = (name: string): string => `https://fcm.googleapis.com/fcm/send/${name}`;
 
 let app: ApiTestApp;
-let users: Users;
+let users: Awaited<ReturnType<typeof seedTestUsers>>;
 
 beforeAll(async () => {
-  app = await startTestApp({
-    push: { transport, isUserOnline: (userId) => Promise.resolve(onlineUsers.has(userId)) },
-  });
+  app = await startTestApp();
 });
 
 afterAll(async () => {
@@ -61,366 +39,65 @@ beforeEach(async () => {
   await resetDatabase();
   users = await seedTestUsers();
   sends.length = 0;
-  onlineUsers.clear();
-  deadEndpoints.clear();
 });
 
-function as(userId: string): ReturnType<ApiTestApp["as"]> {
-  return app.as(user(userId));
-}
-
-async function codeOf(call: Promise<unknown>): Promise<string> {
-  try {
-    await call;
-    return "allow";
-  } catch (error) {
-    return error instanceof QuickdrawError ? error.code : String(error);
-  }
-}
-
-async function subscribe(userId: string, endpoint: string): Promise<void> {
-  // over a socket, as the browser registers it
-  const connection = await app.connect(user(userId));
-  await connection.call.pushService.subscribePush({ endpoint, keys: KEYS });
-  connection.close();
-}
-
-describe("PushService subscribePush", () => {
-  it("registers an endpoint for the calling user", async () => {
-    await subscribe(users.regular.id, "https://fcm.googleapis.com/fcm/send/regular-1");
-
-    const row = await testPrisma.pushSubscription.findUnique({
-      where: { endpoint: "https://fcm.googleapis.com/fcm/send/regular-1" },
-    });
-    expect(row?.userId).toBe(users.regular.id);
-    expect(row?.p256dh).toBe(KEYS.p256dh);
+it("sends a test to a browser from when it's switched on until it's switched off", async () => {
+  const connection = await app.connect(user(users.regular.id));
+  onTestFinished(() => {
+    connection.close();
   });
+  const { subscribePush, sendTestPush, unsubscribePush } = connection.call.pushService;
 
-  it("upserts on re-subscribe instead of duplicating", async () => {
-    await subscribe(users.regular.id, "https://fcm.googleapis.com/fcm/send/regular-1");
-    await subscribe(users.regular.id, "https://fcm.googleapis.com/fcm/send/regular-1");
+  await subscribePush({ endpoint: at("mine"), keys: KEYS });
+  expect(await sendTestPush({})).toEqual({ sent: 1 });
+  expect(sends).toMatchObject([{ endpoint: at("mine"), payload: { title: "Test notification" } }]);
 
-    expect(await testPrisma.pushSubscription.count({ where: { userId: users.regular.id } })).toBe(
-      1,
-    );
-  });
-
-  it("refuses anonymous callers", async () => {
-    expect(
-      await codeOf(
-        app.as(null).pushService.subscribePush({
-          endpoint: "https://fcm.googleapis.com/fcm/send/anon",
-          keys: KEYS,
-        }),
-      ),
-    ).toBe("UNAUTHENTICATED");
-  });
-
-  it("refuses non-URL endpoints", async () => {
-    expect(
-      await codeOf(
-        as(users.regular.id).pushService.subscribePush({
-          endpoint: "not-a-url",
-          keys: KEYS,
-        }),
-      ),
-    ).toBe("VALIDATION");
-  });
+  await unsubscribePush({ endpoint: at("mine") });
+  expect(await sendTestPush({})).toEqual({ sent: 0 });
+  expect(sends).toHaveLength(1);
 });
 
-describe("PushService push service hosts", () => {
-  it.each([
-    "https://fcm.googleapis.com/fcm/send/device",
-    "https://jmt17.google.com/fcm/send/device",
-    "https://updates.push.services.mozilla.com/wpush/v2/device",
-    "https://web.push.apple.com/device",
-    "https://sg2p.notify.windows.com/w/?token=device",
-  ])("takes %s", async (endpoint) => {
-    await subscribe(users.regular.id, endpoint);
-    expect(await testPrisma.pushSubscription.count({ where: { endpoint } })).toBe(1);
-  });
-
-  it.each(OUTSIDE_THE_LIST)("refuses %s over the socket", async (endpoint) => {
-    expect(await codeOf(subscribe(users.regular.id, endpoint))).toBe("VALIDATION");
-    expect(await testPrisma.pushSubscription.count()).toBe(0);
-  });
-
-  it("removes a stored row of another host at the next send, without sending to it", async () => {
-    const stored = "https://push.example.com/stored-before";
-    await testPrisma.pushSubscription.create({
-      data: { userId: users.regular.id, endpoint: stored, ...KEYS },
+describe("a new message", () => {
+  /** A chat of all three, each with a browser. The moderator has the app open. */
+  async function chatOfAll(): Promise<string> {
+    const everybody = [users.admin, users.regular, users.moderator];
+    const chat = await createTestChat({
+      title: "Push Chat",
+      members: everybody.map(({ id }) => ({ userId: id })),
     });
-    await subscribe(users.regular.id, "https://fcm.googleapis.com/fcm/send/device");
-
-    expect(await as(users.regular.id).pushService.sendTestPush({})).toEqual({ sent: 1 });
-
-    expect(sends.map((send) => send.endpoint)).toEqual([
-      "https://fcm.googleapis.com/fcm/send/device",
-    ]);
-    expect(await testPrisma.pushSubscription.count({ where: { endpoint: stored } })).toBe(0);
-  });
-
-  it("still lets a user remove a stored row of another host", async () => {
-    const endpoint = "https://push.example.com/stored-before";
-    await testPrisma.pushSubscription.create({
-      data: { userId: users.regular.id, endpoint, ...KEYS },
+    await testPrisma.pushSubscription.createMany({
+      data: everybody.map(({ id }) => ({ userId: id, endpoint: at(id), ...KEYS })),
     });
-    await as(users.regular.id).pushService.unsubscribePush({ endpoint });
-    expect(await testPrisma.pushSubscription.count()).toBe(0);
-  });
-});
-
-describe("PushService web-push transport", () => {
-  const LIMIT_MS = 1500;
-  /** Keys as a browser makes them: web-push encrypts with these. */
-  const browserKeys = {
-    p256dh: webpush.generateVAPIDKeys().publicKey,
-    auth: Buffer.alloc(16, 1).toString("base64url"),
-  };
-
-  /** A push service on this machine, which does `answer` with each connection. */
-  async function listen(
-    answer: (socket: Socket) => void,
-  ): Promise<{ url: string; open: Set<Socket>; taken: () => number }> {
-    const open = new Set<Socket>();
-    let taken = 0;
-    const server: Server = createServer((socket) => {
-      taken += 1;
-      open.add(socket);
-      socket.on("close", () => open.delete(socket));
-      socket.on("error", () => undefined);
-      socket.once("data", () => {
-        answer(socket);
-      });
-    });
-    await new Promise<void>((resolve) => {
-      server.listen(0, "127.0.0.1", resolve);
-    });
+    const connection = await app.connect(user(users.moderator.id));
     onTestFinished(() => {
-      for (const socket of open) socket.destroy();
-      server.close();
+      connection.close();
     });
-    const address = server.address();
-    if (address === null || typeof address === "string") throw new Error("no port");
-    return { url: `http://127.0.0.1:${address.port}/`, open, taken: () => taken };
+    return chat.id;
   }
 
-  const answering =
-    (status: string) =>
-    (socket: Socket): void => {
-      socket.end(`HTTP/1.1 ${status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`);
-    };
-
-  /** Writes `start`, then a byte every now and then, for as long as it's let. */
-  const dripping =
-    (start: string, everyMs: number) =>
-    (socket: Socket): void => {
-      socket.write(start);
-      const timer = setInterval(() => socket.write("a"), everyMs);
-      socket.on("close", () => {
-        clearInterval(timer);
-      });
-    };
-
-  /** The app's own transport, with each device's address led to a listener here. */
-  function deliverTo(urls: ReadonlyMap<string, string>, limitMs = LIMIT_MS): void {
-    const vapid = webpush.generateVAPIDKeys();
-    vi.stubEnv("VAPID_PUBLIC_KEY", vapid.publicKey);
-    vi.stubEnv("VAPID_PRIVATE_KEY", vapid.privateKey);
-    vi.stubEnv("VAPID_SUBJECT", "mailto:test@example.com");
-    const real = createWebPushTransport(limitMs);
-    if (!real) throw new Error("no transport");
-    const isUserOnline = (userId: string): Promise<boolean> =>
-      Promise.resolve(onlineUsers.has(userId));
-    configurePush({
-      transport: ({ endpoint }, payload) =>
-        real({ endpoint: urls.get(endpoint) ?? endpoint, keys: browserKeys }, payload),
-      isUserOnline,
-    });
+  it("notifies the members who don't have the app open, and never its author", async () => {
+    vi.stubEnv("VAPID_PUBLIC_KEY", "any");
     onTestFinished(() => {
       vi.unstubAllEnvs();
-      configurePush({ transport, isUserOnline });
     });
-  }
+    const chatId = await chatOfAll();
+    await app
+      .as(user(users.admin.id))
+      .messageService.postMessage({ chatId, text: "Hello offline friends" });
 
-  const STUCK = "https://fcm.googleapis.com/fcm/send/stuck";
-  const WORKING = "https://fcm.googleapis.com/fcm/send/working";
-
-  it.each([
-    ["never answers", () => undefined],
-    ["sends a byte of its answer now and then", dripping("HTTP/1.1 201 Created\r\nX-Slow: ", 200)],
-  ])("ends a send to a service that %s, and the other device gets its push", async (_, answer) => {
-    const [stuck, working] = await Promise.all([listen(answer), listen(answering("201 Created"))]);
-    deliverTo(
-      new Map([
-        [STUCK, stuck.url],
-        [WORKING, working.url],
-      ]),
-    );
-    await subscribe(users.regular.id, STUCK);
-    await subscribe(users.regular.id, WORKING);
-
-    const started = performance.now();
-    expect(await as(users.regular.id).pushService.sendTestPush({})).toEqual({ sent: 1 });
-    expect(performance.now() - started).toBeGreaterThanOrEqual(LIMIT_MS - 50);
-
-    expect([stuck.taken(), working.taken()]).toEqual([1, 1]);
+    // It goes out after the post has answered
     await vi.waitFor(() => {
-      expect(stuck.open.size).toBe(0);
+      expect(sends).not.toEqual([]);
     });
-    // a slow device is no dead one: it stays registered
-    expect(await testPrisma.pushSubscription.count()).toBe(2);
-  });
-
-  it("keeps no connection to a service whose answer has no end", async () => {
-    const endless = await listen(
-      dripping("HTTP/1.1 201 Created\r\nContent-Length: 100000\r\n\r\n", 200),
-    );
-    deliverTo(new Map([[WORKING, endless.url]]));
-    await subscribe(users.regular.id, WORKING);
-
-    expect(await as(users.regular.id).pushService.sendTestPush({})).toEqual({ sent: 1 });
-    await vi.waitFor(() => {
-      expect(endless.open.size).toBe(0);
-    });
-  });
-
-  it.each([
-    ["404 Not Found", 0],
-    ["410 Gone", 0],
-    ["503 Service Unavailable", 1],
-  ])("after a %s, %i subscriptions are left", async (status, left) => {
-    const service = await listen(answering(status));
-    deliverTo(new Map([[WORKING, service.url]]));
-    await subscribe(users.regular.id, WORKING);
-
-    expect(await as(users.regular.id).pushService.sendTestPush({})).toEqual({ sent: 0 });
-    expect(await testPrisma.pushSubscription.count()).toBe(left);
-  });
-
-  it("follows no redirect", async () => {
-    const target = await listen(answering("201 Created"));
-    const service = await listen((socket) => {
-      socket.end(
-        `HTTP/1.1 307 Temporary Redirect\r\nLocation: ${target.url}\r\nContent-Length: 0\r\n\r\n`,
-      );
-    });
-    deliverTo(new Map([[WORKING, service.url]]));
-    await subscribe(users.regular.id, WORKING);
-
-    expect(await as(users.regular.id).pushService.sendTestPush({})).toEqual({ sent: 0 });
-    expect(target.taken()).toBe(0);
-  });
-});
-
-describe("PushService unsubscribePush", () => {
-  it("removes the caller's endpoint", async () => {
-    await subscribe(users.regular.id, "https://fcm.googleapis.com/fcm/send/regular-1");
-    await as(users.regular.id).pushService.unsubscribePush({
-      endpoint: "https://fcm.googleapis.com/fcm/send/regular-1",
-    });
-    expect(await testPrisma.pushSubscription.count()).toBe(0);
-  });
-
-  it("does not remove another user's endpoint", async () => {
-    await subscribe(users.regular.id, "https://fcm.googleapis.com/fcm/send/regular-1");
-    await as(users.moderator.id).pushService.unsubscribePush({
-      endpoint: "https://fcm.googleapis.com/fcm/send/regular-1",
-    });
-    expect(await testPrisma.pushSubscription.count()).toBe(1);
-  });
-});
-
-describe("PushService sendTestPush", () => {
-  it("delivers to every subscription of the caller", async () => {
-    await subscribe(users.regular.id, "https://fcm.googleapis.com/fcm/send/device-1");
-    await subscribe(users.regular.id, "https://fcm.googleapis.com/fcm/send/device-2");
-
-    const result = await as(users.regular.id).pushService.sendTestPush({});
-
-    expect(result.sent).toBe(2);
-    expect(sends).toHaveLength(2);
-    expect(sends[0]?.payload.title).toBeTruthy();
-  });
-
-  it("prunes endpoints the push service reports gone (410)", async () => {
-    await subscribe(users.regular.id, "https://fcm.googleapis.com/fcm/send/expired");
-    deadEndpoints.add("https://fcm.googleapis.com/fcm/send/expired");
-
-    const result = await as(users.regular.id).pushService.sendTestPush({});
-
-    expect(result.sent).toBe(0);
-    expect(await testPrisma.pushSubscription.count()).toBe(0);
-  });
-});
-
-describe("PushService new-message pushes", () => {
-  it("notifies offline members only, never the sender", async () => {
-    const chat = await createTestChat({
+    const author = await testPrisma.user.findUniqueOrThrow({ where: { id: users.admin.id } });
+    expect(sends).toHaveLength(1);
+    expect(sends[0]?.endpoint).toBe(at(users.regular.id));
+    expect(sends[0]?.payload).toMatchObject({
       title: "Push Chat",
-      members: [
-        { userId: users.admin.id }, // sender
-        { userId: users.regular.id }, // offline → should get a push
-        { userId: users.moderator.id }, // online → skipped
-      ],
+      body: `${author.name}: Hello offline friends`,
+      url: `/chats/${chatId}`,
+      tag: `chat-${chatId}`,
     });
-    await subscribe(users.regular.id, "https://fcm.googleapis.com/fcm/send/offline-member");
-    await subscribe(users.moderator.id, "https://fcm.googleapis.com/fcm/send/online-member");
-    await subscribe(users.admin.id, "https://fcm.googleapis.com/fcm/send/sender");
-    onlineUsers.add(users.moderator.id);
-
-    await as(users.admin.id).messageService.postMessage({
-      chatId: chat.id,
-      text: "Hello offline friends",
-    });
-
-    // the push goes out fire-and-forget after the post: wait for delivery
-    await vi.waitFor(() => {
-      expect(sends).toHaveLength(1);
-    });
-    const send = sends[0];
-    expect(send?.endpoint).toBe("https://fcm.googleapis.com/fcm/send/offline-member");
-    expect(send?.payload.title).toBe("Push Chat");
-    expect(send?.payload.body).toContain("Hello offline friends");
-    expect(send?.payload.url).toBe(`/chats/${chat.id}`);
-    expect(send?.payload.tag).toBe(`chat-${chat.id}`);
-  });
-
-  it("truncates long message previews", async () => {
-    const chat = await createTestChat({
-      title: "Push Chat",
-      members: [{ userId: users.admin.id }, { userId: users.regular.id }],
-    });
-    await subscribe(users.regular.id, "https://fcm.googleapis.com/fcm/send/offline-member");
-
-    await as(users.admin.id).messageService.postMessage({
-      chatId: chat.id,
-      text: "x".repeat(500),
-    });
-
-    await vi.waitFor(() => {
-      expect(sends).toHaveLength(1);
-    });
-    expect(sends[0]?.payload.body.length).toBeLessThanOrEqual(140);
-    expect(sends[0]?.payload.body.endsWith("…")).toBe(true);
-  });
-
-  it("prunes a member's dead endpoint after the post has answered", async () => {
-    const chat = await createTestChat({
-      title: "Push Chat",
-      members: [{ userId: users.admin.id }, { userId: users.regular.id }],
-    });
-    await subscribe(users.regular.id, "https://fcm.googleapis.com/fcm/send/expired");
-    deadEndpoints.add("https://fcm.googleapis.com/fcm/send/expired");
-
-    // the push runs detached (a unit of work of its own): the post answers
-    // first, the endpoint is deleted when the push service has refused it
-    await as(users.admin.id).messageService.postMessage({ chatId: chat.id, text: "Anyone?" });
-
-    await vi.waitFor(async () => {
-      expect(await testPrisma.pushSubscription.count()).toBe(0);
-    });
-    expect(sends).toHaveLength(0);
   });
 });
 

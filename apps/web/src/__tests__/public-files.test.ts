@@ -1,7 +1,7 @@
 /**
  * The files in `public` that make the app installable and push-capable: the
  * manifest, the icons and the service worker. These catch the silent
- * regressions (manifest field dropped, SW handler renamed) that no unit test
+ * regressions (manifest field dropped, SW line changed) that no unit test
  * would notice and no reviewer reliably spots.
  */
 import { describe, it, expect } from "vitest";
@@ -61,17 +61,11 @@ describe("The files in public", () => {
     }
   });
 
-  it("has a service worker with the full handler set", () => {
+  it("has a service worker that loads quickdraw's from the API", () => {
     const sw = read("public/sw.js");
-
-    // Installability + lifecycle
-    expect(sw).toContain("skipWaiting");
-    expect(sw).toContain("clients.claim");
-    expect(sw).toContain('addEventListener("fetch"');
-    // Push pipeline
-    expect(sw).toContain('addEventListener("push"');
-    expect(sw).toContain('addEventListener("notificationclick"');
-    expect(sw).toContain('addEventListener("pushsubscriptionchange"');
-    expect(sw).toContain("/api/push/resubscribe");
+    expect(sw).toContain(
+      'const api = new URL(location.href).searchParams.get("apiUrl") || location.origin;',
+    );
+    expect(sw).toContain('importScripts(new URL("/api/push/sw.js", api).href);');
   });
 });

@@ -133,8 +133,8 @@ writing to the same `keys.sessions` object give the list). The route reads
 the session with `sessionOf<AppPrincipal>(req)` (a person's principal,
 `kind: "user"`) and calls services as `qd.caller(principal)`, which loads
 the user's grants as a socket's handshake does.
-The push renewal route also passes `tokenPrecedence: "bearer-first"`: a
-request that names a Bearer token is decided by that token alone (a bad one
+The renewal route of quickdraw's push kit takes `tokenPrecedence: "bearer-first"`, and so
+can a route of yours: a request that names a Bearer token is decided by that token alone (a bad one
 answers 401, never the cookie's user), and one without it by the cookie
 under its Origin rule. A route anyone may call takes `optionalSession`
 instead, which refuses nothing (`optionalSessionOf(req)` is `null` for an

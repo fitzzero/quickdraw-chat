@@ -72,9 +72,9 @@ dispatcher, access checks and tracked writes:
 
 Never add a REST endpoint for data: add a method to a service. REST is only
 for the auth routes (the kit's, its public `GET /auth/providers` among them,
-plus the app's own sign-in routes), `/health`, the service worker's
-`POST /api/push/resubscribe` (a service worker has no socket) and inbound
-webhooks. An app REST route:
+plus the app's own sign-in routes), `/health`, the service worker's two
+addresses (`GET /api/push/sw.js` and `POST /api/push/resubscribe`: it has no
+socket, and `defineApp` brings both with the push kit) and inbound webhooks. An app REST route:
 
 - authenticates with `requireSession(keys, { loadPrincipal: userPrincipal })`
   from `@fitzzero/quickdraw-core/server/auth` (a live session from the cookie
@@ -88,7 +88,7 @@ webhooks. An app REST route:
 - validates its body with `validateRequest(schema, req.body, res)` from
   `@fitzzero/quickdraw-core/server/app`;
 - does the work by calling the service in process
-  (`qd.caller(principal).pushService.subscribePush(body)`, which loads the
+  (`qd.caller(principal).chatService.createChat(body)`, which loads the
   user's grants as a socket's handshake does), so the method's validation,
   access check and tracked writes are the socket's;
 - is rate limited with a limiter from `@fitzzero/quickdraw-core/server/express`

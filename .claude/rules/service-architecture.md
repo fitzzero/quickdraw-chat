@@ -57,7 +57,7 @@ to this app.
 | `chatService`     | `members({ model: "chatMember", ... })`      | a membership table changed under the sharing kit's rules but one stricter (`membership.ts`: only an Admin changes a member at the caller's own level, where the kit lets peers change peers); `myChats` as a `via` collection whose item is columns only (`Chat.memberCount` is kept by each membership write); the `memberUpdate` event to the chat's roster room (`getChatMembers` joins it) |
 | `messageService`  | `anyOf(inherit({ from: chat }), owner(...))` | `byChat` anchored on the chat; `writes: ["chat"]` keeps `Chat.lastMessageAt` (the `myChats` order); a detached push                                                                                                                                                                                                                                                                            |
 | `documentService` | `jsonAcl("acl", { owner: "ownerId" })`       | the read/write, sharing and admin kits only, no hand-written method                                                                                                                                                                                                                                                                                                                            |
-| `pushService`     | `owner("userId")`                            | a service a REST route calls in process (`push-subscription/rest.ts`)                                                                                                                                                                                                                                                                                                                          |
+| `pushService`     | `owner("userId")`                            | quickdraw's push kit: the service has no method of its own                                                                                                                                                                                                                                                                                                                                     |
 
 <!-- ── quickdraw-game:start ── -->
 
@@ -112,8 +112,8 @@ server's memory while somebody is at the board: `web-experimental.md`, "Boards".
   `boardService` names it.
   <!-- ── quickdraw-experimental:end ── -->
 - What a service needs configured at start-up is module state set by each
-  root, not constructor arguments: `configurePush` (the push transport),
-  `configureUsers` (the server a deleted user's sockets end on).
+  root, not constructor arguments: `configureUsers` (the server a deleted
+  user's sockets end on).
   <!-- ── quickdraw-game:start ── -->
   The game's too: `createGameRuntime` (the sim), `onChanged` (definition
   edits).
@@ -130,6 +130,9 @@ server's memory while somebody is at the board: `web-experimental.md`, "Boards".
   `writes`.
 - Background work a handler does not await runs in
   `qd.run(fn, { detached: true })` (see `notifyNewMessage`).
+- A notification is `push.send(ctx, { to, title, ... })` from
+  `@fitzzero/quickdraw-core/server`, behind the transaction that wrote what it
+  tells of (`services/message/notify.ts`, `docs/pwa.md`).
 - A spot where the framework fell short is marked
   `// quickdraw-5.0 finding: ...` with the smallest workaround; remove both
   once a quickdraw release fixes it.

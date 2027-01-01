@@ -3,7 +3,7 @@ import type { TrackedTransaction } from "@fitzzero/quickdraw-core/prisma";
 import type { PrismaClient } from "@project/db";
 import { chatContract, messageContract } from "@project/shared";
 import { qd } from "../../quickdraw.js";
-import { notifyNewMessage } from "../push-subscription/index.js";
+import { notifyNewMessage } from "./notify.js";
 import { rewindChatActivity } from "./activity.js";
 
 // A user's delete removes their messages in every chat, as deleteMessage does one

@@ -4,6 +4,7 @@
 
 import type { Page } from "playwright/test";
 import { DOCUMENTS, PAGES } from "../../web-experimental/src/ours.js";
+import { API_URL } from "../apps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 import { isTaken } from "../pages-steps.js";
 import { openMine } from "../steps.js";
@@ -141,14 +142,19 @@ test("the service worker runs, too, which shows notifications", async ({ isMobil
   test.skip(isMobile, "a page has the same policy on every screen");
   const page = await open("user", "/account");
   await isTaken(page);
-  // The page only asks for it when the app has a key for pushes (env.example), and this one has none
+  // The page only asks for it when the app has a key for pushes (env.example), and this one has none.
+  // Its code comes from the API, whose address stands in its own
+  const worker = `/sw.js?apiUrl=${encodeURIComponent(API_URL)}`;
   // oxlint-disable-next-line project/by-role-and-name -- nothing on the page shows it
-  const runs = await page.evaluate(async () => {
-    await navigator.serviceWorker.register("/sw.js");
+  const runs = await page.evaluate(async (address) => {
+    await navigator.serviceWorker.register(address);
     const { active } = await navigator.serviceWorker.ready;
     return active?.scriptURL;
-  });
-  expect(runs).toBe(addressOf("/sw.js"));
+  }, worker);
+  expect(runs).toBe(addressOf(worker));
+  // Whoever writes another address there gets nothing from it
+  const headers = (await page.request.get(addressOf("/sw.js"))).headers();
+  expect(headers["content-security-policy"]).toContain(`script-src 'self' ${API_URL}`);
 });
 
 /**

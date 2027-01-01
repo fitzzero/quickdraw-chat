@@ -93,6 +93,18 @@ const cspEnforced = directive(
   // ── quickdraw-game:end ──
 );
 
+/**
+ * What the service worker may run: this site and the API. Its address says where the API is, and any script can write
+ * one. Both headers, or the pages' Report-Only policy would report every load of the worker.
+ * None in development, where the API of a pod's preview has another address than the one in here.
+ */
+const workerPolicy = isDev
+  ? []
+  : ["Content-Security-Policy", "Content-Security-Policy-Report-Only"].map((key) => ({
+      key,
+      value: `script-src 'self' ${apiOrigin}`,
+    }));
+
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -255,12 +267,6 @@ const nextConfig = {
   // ── quickdraw-experimental:end ──
   headers() {
     return Promise.resolve([
-      {
-        // The service worker must revalidate on every load so new versions
-        // activate without users hard-refreshing (SWs otherwise cache hard)
-        source: "/sw.js",
-        headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }],
-      },
       // ── quickdraw-experimental:start ──
       // In `next dev`, nothing may be older than the code
       ...(from === FILES ? KEPT : []),
@@ -269,6 +275,16 @@ const nextConfig = {
         .flatMap(keptAt),
       // ── quickdraw-experimental:end ──
       { source: "/:path*", headers: securityHeaders },
+      {
+        // The service worker must revalidate on every load so new versions
+        // activate without users hard-refreshing (SWs otherwise cache hard).
+        // Behind the rule for everything, or that one's policies would count
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          ...workerPolicy,
+        ],
+      },
     ]);
   },
 };

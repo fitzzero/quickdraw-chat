@@ -3,6 +3,7 @@
 // start, before it listens or reaches the database, on a production setting
 // missing outside NODE_ENV development and test, on a development sign-in
 // turned on or a default grant above Read there, and in every NODE_ENV on a TRUST_PROXY it will not take,
+// only some of the three settings for notifications,
 // a web app off localhost without API_URL, a malformed ENCRYPTION_KEY, a DB_QUERY_TIMEOUT_MS that is no number and a wrong share of traces.
 // The MCP server (`src/mcp-server.ts`) refuses the same default grants.
 import { spawnSync } from "node:child_process";
@@ -128,6 +129,14 @@ describe("the API's boot checks", { timeout: 60_000 }, () => {
     expect(status).toBe(1);
     expect(output).toContain(
       "GITHUB_CLIENT_SECRET is missing: GITHUB_CLIENT_ID is set — refusing to start",
+    );
+  });
+
+  it("refuses one of the three settings for notifications without the others", () => {
+    const { status, output } = boot({ ...SETTINGS, VAPID_PUBLIC_KEY: "a-key" });
+    expect(status).toBe(1);
+    expect(output).toContain(
+      "VAPID_PRIVATE_KEY and VAPID_SUBJECT are missing: VAPID_PUBLIC_KEY is set — refusing to start",
     );
   });
 

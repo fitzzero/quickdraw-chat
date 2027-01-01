@@ -22,21 +22,21 @@ No other service: its declarations name none.
 
 ## Entity
 
-| Field       | Type     | Notes            |
-| ----------- | -------- | ---------------- |
-| `id`        | `string` |                  |
-| `userId`    | `string` |                  |
-| `endpoint`  | `string` |                  |
-| `p256dh`    | `string` |                  |
-| `auth`      | `string` |                  |
-| `createdAt` | `string` | format date-time |
-| `updatedAt` | `string` | format date-time |
+| Field       | Type     | Notes                |
+| ----------- | -------- | -------------------- |
+| `id`        | `string` | at least 1 character |
+| `userId`    | `string` |                      |
+| `endpoint`  | `string` |                      |
+| `p256dh`    | `string` |                      |
+| `auth`      | `string` |                      |
+| `createdAt` | `string` | format date-time     |
+| `updatedAt` | `string` | format date-time     |
 
 ## Methods
 
 ### `subscribePush`
 
-Registers this browser's push endpoint for the caller. Only an https address of a browser's push service is taken.
+Registers one of the caller's browsers for notifications, with the address and the keys that its push service gave it. Only the address of a browser's push service is taken.
 
 A mutation.
 
@@ -47,16 +47,16 @@ Access: `"authenticated"`: any signed-in caller.
 
 Input:
 
-| Field      | Type                               | Notes                               |
-| ---------- | ---------------------------------- | ----------------------------------- |
-| `endpoint` | `string`                           | at most 2048 characters; format uri |
-| `keys`     | `{ p256dh: string; auth: string }` |                                     |
+| Field      | Type                               | Notes                            |
+| ---------- | ---------------------------------- | -------------------------------- |
+| `endpoint` | `string`                           | 1 to 2048 characters; format uri |
+| `keys`     | `{ p256dh: string; auth: string }` |                                  |
 
 Output: `{ success: true }`.
 
 ### `unsubscribePush`
 
-Removes one of the caller's push endpoints.
+Takes one of the caller's browsers, by its address, out of the notifications.
 
 A mutation.
 
@@ -67,15 +67,15 @@ Access: `"authenticated"`: any signed-in caller.
 
 Input:
 
-| Field      | Type     | Notes                               |
-| ---------- | -------- | ----------------------------------- |
-| `endpoint` | `string` | at most 2048 characters; format uri |
+| Field      | Type     | Notes                            |
+| ---------- | -------- | -------------------------------- |
+| `endpoint` | `string` | 1 to 2048 characters; format uri |
 
 Output: `{ success: true }`.
 
 ### `sendTestPush`
 
-Sends a test notification to each of the caller's devices; answers how many took it.
+Sends a test notification to each of the caller's browsers; answers how many took it.
 
 A mutation.
 

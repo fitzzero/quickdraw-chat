@@ -163,15 +163,19 @@ closed) is the linked `quickdraw-access.md`.
   that verifies it.
 - **Rate limits on REST**: the kit's sign-in routes 60 per 15 minutes per
   IP, its session routes 120, and `GET /auth/providers` 60 a minute apart
-  from them; the push resubscribe route `createAuthLimiter()`, 20 per 15
-  minutes.
+  from them; the push kit's renewal route 20 per 15 minutes.
   <!-- ── quickdraw-game:start ── -->
   The guest route counts as a sign-in route, and answers 403 to a page
   outside the allowlist; the Discord Activity sign-in takes
   `createAuthLimiter()` too.
   <!-- ── quickdraw-game:end ── -->
 - **Web**: security headers and a Report-Only CSP in
-  `apps/web/next.config.mjs`, with an enforced `frame-ancestors`.
+  `apps/web/next.config.mjs`, with an enforced `frame-ancestors`. The service
+  worker has an enforced policy of its own in production: it runs code from
+  this site and from the API. The page names the API in the worker's address
+  (`/sw.js?apiUrl=`), and without that policy a script that got into a page
+  could install a worker from any server, which would stay. That rule stands
+  behind the one for all paths, because the later one counts.
   <!-- ── quickdraw-game:start ── -->
   It allows self plus the Discord Activity contexts, nothing else.
   <!-- ── quickdraw-game:end ── -->
@@ -245,7 +249,8 @@ In every environment the API also refuses to boot without `API_URL` while
 `CLIENT_URL` or an `EXTRA_ALLOWED_ORIGINS` entry is off localhost (sign-ins
 would be sent to `http://localhost:<port>`), and with a `TRUST_PROXY` that
 is not a number of hops or `false` (count the proxies in front exactly;
-the linked `quickdraw-services.md` says why). `src/__tests__/boot.test.ts`
+the linked `quickdraw-services.md` says why), and with only some of
+`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`. `src/__tests__/boot.test.ts`
 starts the API to pin these refusals.
 
 ## Fork checklist

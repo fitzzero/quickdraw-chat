@@ -1,11 +1,11 @@
 // The page with one's account: who I am here, notifications, day and night, and signing out everywhere.
 import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
-import { API, leaveEverywhere, reload } from "../app";
+import { leaveEverywhere, reload } from "../app";
 import { whyOf } from "../standard";
 import Drawing from "./account-drawing";
 import { look } from "./account-look";
 import { type Around, type Open, onDesk, onPhone, onlySide, sorry } from "./frame-screen";
-import { Notifications, type Push } from "./notifications";
+import { type PushSnapshot, notificationsOf } from "./notifications";
 import { signedOut } from "./nowhere-screen";
 import { type OurPage, type Setter, connection, frame } from "./pages";
 import { isPhone } from "./windows";
@@ -15,24 +15,12 @@ declare const PUSH_KEY: string;
 
 interface State extends Open {
   /** Nothing as long as no browser has been asked. */
-  readonly push: Push | undefined;
-  /** A test notification is on its way. */
-  readonly isTesting: boolean;
+  readonly push: PushSnapshot | undefined;
   /** Whether to sign out everywhere, and that it's on its way. */
   readonly question: "sign out" | undefined;
   readonly isGoing: boolean;
 }
 
-/** What the switch for notifications does, or why nobody can use it. */
-function lineFor({ support, isBlocked }: Push): string {
-  if (support === "no_browser_support") {
-    return "This browser can't show notifications — try another one";
-  }
-  if (support === "not_set_up") return "Notifications aren't set up on this server";
-  return isBlocked
-    ? "Blocked by your browser — update this site's notification permission in browser settings"
-    : "Receive notifications for new messages";
-}
 /**
  * Day and night are the device's, until somebody chooses the other one. All that it can say there is about as long,
  * so it has as many lines on a phone.
@@ -45,25 +33,23 @@ function lineAt({ isNight, isNightOutside }: Around): string {
 const GrayWords = (_: number): Fill<typeof Drawing, "Gray words"> => ({});
 const GraySwitch = (_: number): Fill<typeof Drawing, "Gray switch"> => ({});
 
-/** What somebody can do here. */
-interface Does {
-  readonly turn: () => void;
-  readonly test: () => void;
-  readonly toNight: (isNight: boolean) => void;
-}
+const toNight = (isNight: boolean): void => {
+  frame.set({ isNight });
+};
 /** The switches, once a browser has been asked. Without `onToggle`, nobody can use one. */
-function switches(now: Around & State, { turn, test, toNight }: Does) {
-  const { push, isTesting } = now;
+function switches(now: Around & State) {
+  const { push } = now;
   // The build doesn't know which look somebody has chosen
   const isOnly = push && onlySide(now);
-  const canTurn = push?.support === "supported" && !push.isBlocked;
+  // A switch that nobody can use loses the keyboard's focus. While it waits for the browser, it keeps it
+  const onToggle = push?.isBusy === true ? () => undefined : push?.toggle.onToggle;
   return {
     Notifications: {
       on: push?.isOn ?? false,
-      ...(canTurn && { onToggle: push.isBusy ? () => undefined : turn }),
+      ...(onToggle && { onToggle }),
     },
-    "What it does": push && lineFor(push),
-    "Send test": isTesting ? null : test,
+    "What it does": push && (push.whyUnavailable ?? "Receive notifications for new messages"),
+    "Send test": push?.sendTest ?? null,
     "Dark Mode": {
       on: push !== undefined && now.isNight,
       ...(isOnly === undefined && { onToggle: toNight }),
@@ -74,7 +60,7 @@ function switches(now: Around & State, { turn, test, toNight }: Does) {
 }
 
 /** Who I am, on a desk as on a phone. */
-function mine(now: Around & State, does: Does, ask: () => void) {
+function mine(now: Around & State, ask: () => void) {
   const { who, push } = now;
   const me = typeof who === "string" ? undefined : who;
   const isOn = push?.isOn === true ? (["known", "with notifications"] as const) : "known";
@@ -85,7 +71,7 @@ function mine(now: Around & State, does: Does, ask: () => void) {
     Called: me?.name,
     "Gray words": each([1, 2], GrayWords),
     Switches: me === undefined || push === undefined ? "loading" : isOn,
-    ...switches(now, does),
+    ...switches(now),
     "Sign Out All Devices": ask,
     ...sorry(now, me?.error, reload),
   } as const;
@@ -115,44 +101,24 @@ async function leave(set: Setter<State>): Promise<void> {
     frame.say(`Not signed out: ${whyOf(error)}`);
   }
 }
-/** Whoever looks at the page hears of every change. */
-let tell = (): void => undefined;
-const push = new Notifications({ connection, api: API, key: PUSH_KEY }, () => {
-  tell();
-});
-const doesIn = (set: Setter<State>): Does => ({
-  turn: () => {
-    void push.turn().then((why) => {
-      if (why !== undefined) frame.say(why);
-    });
-  },
-  test: () => {
-    set(() => ({ isTesting: true }));
-    void push.test().then((what) => {
-      set(() => ({ isTesting: false }));
-      frame.say(what);
-    });
-  },
-  toNight: (isNight) => {
-    frame.set({ isNight });
-  },
+const notifications = notificationsOf(connection, PUSH_KEY, (words) => {
+  frame.say(words);
 });
 
 const account: OurPage<"/account", State> = {
   tab: "Account Settings",
   skin: ({ puts }) => puts(look),
-  start: () => ({ push: undefined, isTesting: false, ...CLOSED }),
+  start: () => ({ push: undefined, ...CLOSED }),
   follow: (set) => {
-    tell = () => {
-      set(() => ({ push: push.now }));
+    const hear = (): void => {
+      set(() => ({ push: notifications.current() }));
     };
-    tell();
-    push.start();
-    return undefined;
+    hear();
+    return notifications.subscribe(hear);
   },
   show: (now, set) => {
     if (now.who === "nobody") return signedOut(now);
-    const own = mine(now, doesIn(set), () => {
+    const own = mine(now, () => {
       set(() => ({ question: "sign out" }));
     });
     const Question = questionOf(now, set, () => {

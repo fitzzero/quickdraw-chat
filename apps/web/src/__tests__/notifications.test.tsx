@@ -33,11 +33,12 @@ function show(ui: React.ReactElement): void {
   );
 }
 
-/** The browser's half: what a test makes fail. */
+/** The browser's half: what a test makes fail. It remembers whether it's subscribed, and is asked after each press. */
 const browser = {
+  isSubscribed: false,
   requestPermission: vi.fn<() => Promise<NotificationPermission>>(),
   subscribe: vi.fn<() => Promise<unknown>>(),
-  getSubscription: vi.fn<() => Promise<unknown>>(),
+  getSubscription: () => Promise.resolve(browser.isSubscribed ? subscription : null),
   unsubscribe: vi.fn<() => Promise<boolean>>(),
 };
 const subscription = {
@@ -46,13 +47,21 @@ const subscription = {
   unsubscribe: browser.unsubscribe,
 };
 
-function browserWithPush(ready: Promise<unknown>): void {
+function browserWithPush(): void {
+  const registration = { pushManager: browser };
   vi.stubGlobal("PushManager", vi.fn());
   vi.stubGlobal("Notification", {
     permission: "default",
     requestPermission: browser.requestPermission,
   });
-  Object.defineProperty(navigator, "serviceWorker", { value: { ready }, configurable: true });
+  Object.defineProperty(navigator, "serviceWorker", {
+    value: {
+      ready: Promise.resolve(registration),
+      register: () => Promise.resolve(registration),
+      getRegistration: () => Promise.resolve(registration),
+    },
+    configurable: true,
+  });
 }
 
 function notifications(): HTMLInputElement {
@@ -69,17 +78,23 @@ async function expectRefused(message: string, isOn: boolean): Promise<void> {
 
 beforeEach(() => {
   browser.requestPermission.mockReset().mockResolvedValue("granted");
-  browser.subscribe.mockReset().mockResolvedValue(subscription);
-  browser.getSubscription.mockReset().mockResolvedValue(null);
-  browser.unsubscribe.mockReset().mockResolvedValue(true);
+  browser.isSubscribed = false;
+  browser.subscribe.mockReset().mockImplementation(() => {
+    browser.isSubscribed = true;
+    return Promise.resolve(subscription);
+  });
+  browser.unsubscribe.mockReset().mockImplementation(() => {
+    browser.isSubscribed = false;
+    return Promise.resolve(true);
+  });
   mock.pushService.subscribePush.mockResolvedValue({ success: true });
   mock.pushService.unsubscribePush.mockResolvedValue({ success: true });
-  browserWithPush(Promise.resolve({ pushManager: browser }));
+  browserWithPush();
 });
 afterEach(() => {
-  vi.useRealTimers();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, "serviceWorker");
+  Reflect.deleteProperty(navigator, "standalone");
 });
 
 describe("the notifications' switch", () => {
@@ -87,7 +102,19 @@ describe("the notifications' switch", () => {
     vi.unstubAllGlobals();
     show(<AccountPage />);
     expect(
-      await screen.findByText("This browser can't show notifications — try another one"),
+      await screen.findByText("This browser can't show notifications. Try another one."),
+    ).toBeTruthy();
+    expect(notifications().disabled).toBe(true);
+  });
+
+  it("says what to do on an iPhone where the app isn't on the home screen", async () => {
+    vi.unstubAllGlobals();
+    Object.defineProperty(navigator, "standalone", { value: false, configurable: true });
+    show(<AccountPage />);
+    expect(
+      await screen.findByText(
+        "Put this app on your home screen first. Notifications only work from there.",
+      ),
     ).toBeTruthy();
     expect(notifications().disabled).toBe(true);
   });
@@ -98,7 +125,6 @@ describe("the notifications' switch", () => {
     await waitFor(() => {
       expect(notifications().checked).toBe(true);
     });
-    browser.getSubscription.mockResolvedValue(subscription);
     fireEvent.click(notifications());
     await waitFor(() => {
       expect(notifications().checked).toBe(false);
@@ -133,7 +159,7 @@ describe("the notifications' switch", () => {
   });
 
   it("stays on, and says why, when the server refuses to switch them off", async () => {
-    browser.getSubscription.mockResolvedValue(subscription);
+    browser.isSubscribed = true;
     mock.pushService.unsubscribePush.mockRejectedValue(new QuickdrawError("TIMEOUT", "late"));
     show(<AccountPage />);
     await waitFor(() => {
@@ -143,15 +169,17 @@ describe("the notifications' switch", () => {
     expect(browser.unsubscribe).not.toHaveBeenCalled();
   });
 
-  it("gives up on a service worker that never gets ready", async () => {
-    browserWithPush(new Promise(() => {}));
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+  it("sends a test, and says when none of my browsers took it", async () => {
+    browser.isSubscribed = true;
+    mock.pushService.sendTestPush.mockResolvedValue({ sent: 1 });
     show(<AccountPage />);
-    fireEvent.click(notifications());
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "Notifications not switched on: Your browser couldn't do it.",
-    );
-    expect(notifications().disabled).toBe(false);
+    fireEvent.click(await screen.findByRole("button", { name: "Send test" }));
+    expect(await screen.findByText("Test notification sent.")).toBeTruthy();
+
+    mock.pushService.sendTestPush.mockResolvedValue({ sent: 0 });
+    fireEvent.click(screen.getByRole("button", { name: "Send test" }));
+    expect(
+      await screen.findByText("Test notification not sent: None of your browsers took it."),
+    ).toBeTruthy();
   });
 });

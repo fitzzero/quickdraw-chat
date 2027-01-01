@@ -16,7 +16,7 @@ function read(relPath: string): string {
 
 describe("PWA", () => {
   it("registers the service worker from the provider tree", () => {
-    expect(read("src/providers/index.tsx")).toContain("useServiceWorker(");
+    expect(read("src/providers/index.tsx")).toContain("registerServiceWorker(");
   });
 
   it("declares standalone metadata without iOS translucent-status-bar quirks", () => {
