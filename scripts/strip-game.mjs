@@ -49,6 +49,7 @@ const DELETE_PATHS = [
   "apps/api/src/utils/ttl-cache.ts",
   "apps/api/src/utils/ttl-cache.test.ts",
   "apps/api/src/__tests__/services/game.int.test.ts",
+  "apps/api/src/__tests__/services/game-start.int.test.ts",
   "apps/api/src/__tests__/services/party.int.test.ts",
   "apps/api/src/__tests__/services/party-boot.int.test.ts",
   "apps/api/src/__tests__/services/__budgets__/game.int.test.ts.json",

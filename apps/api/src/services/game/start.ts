@@ -12,7 +12,7 @@ import { logger } from "../../utils/logger.js";
 import { onChanged } from "../definition/index.js";
 import { ensureGlobalWorld, loadSnakeTunables, snakeTunablesOf } from "./bootstrap.js";
 import { deleteExpiredParties } from "./party.js";
-import { createGameRuntime } from "./runtime.js";
+import { activeGameRuntime, createGameRuntime } from "./runtime.js";
 
 const HOUR = 60 * 60 * 1_000;
 
@@ -44,17 +44,22 @@ export async function startGame(
   game.loop.start();
 
   // Admin edits to the snake tunables hot-reload the running sim; a deleted or
-  // disabled row puts the defaults back, as the next start would
-  onChanged(({ type, key, data }) => {
+  // disabled row puts the defaults back, as the next start would. The running sim
+  // is the one built last: the browser tests put their own in this one's place
+  const offChanged = onChanged(({ type, key, data }) => {
     if (type !== DEFINITION_TYPES.tunables || key !== SNAKE_TUNABLES_KEY) return;
-    game.sim.applyTunables(data === null ? DEFAULT_TUNABLES : snakeTunablesOf(data));
+    const runtime = activeGameRuntime();
+    if (runtime === undefined) return;
+    runtime.sim.applyTunables(data === null ? DEFAULT_TUNABLES : snakeTunablesOf(data));
     logger.info("Applied updated snake tunables from definition edit");
   });
 
-  void cleanupEndedParties(db);
+  // Done before the server listens, so it never outlives a server that closes soon
+  await cleanupEndedParties(db);
   const timer = setInterval(() => void cleanupEndedParties(db), HOUR);
   timer.unref();
   httpServer.once("close", () => {
+    offChanged();
     clearInterval(timer);
     game.loop.stop();
   });

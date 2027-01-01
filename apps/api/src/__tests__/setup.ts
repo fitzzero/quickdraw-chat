@@ -4,7 +4,7 @@
 // - PGlite (no TEST_DATABASE_URL, local default): boot an in-memory PGlite
 //   from the cached template dump — no PostgreSQL required.
 import { PrismaClient } from "@project/db";
-import { resetDatabase, setTestPrisma } from "@project/db/testing";
+import { closeTestDatabase, resetDatabase, setTestPrisma } from "@project/db/testing";
 import {
   openPgliteFromTemplate,
   withSavepoints,
@@ -33,6 +33,11 @@ if (process.env.TEST_DATABASE_URL !== undefined && process.env.TEST_DATABASE_URL
   // database so the lazy testPrisma in @project/db/testing picks it up.
   const poolId = process.env.VITEST_POOL_ID ?? "0";
   process.env.TEST_DATABASE_URL = workerDatabaseUrl(process.env.TEST_DATABASE_URL, poolId);
+
+  // After the test file's own afterAll, which closes its server first
+  afterAll(async () => {
+    await closeTestDatabase();
+  });
 
   beforeEach(async () => {
     await resetDatabase();
