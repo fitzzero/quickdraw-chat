@@ -1,5 +1,14 @@
 # Changelog
 
+## quickdraw 5.14.0 (2027-01-01)
+
+No migration. Only tests have changed. An app takes the version with `bunx @fitzzero/quickdraw-codemod@latest upgrade .`.
+
+### Changed
+
+- **Whoever stops `bun run test:browser` while it builds gets 130 after Ctrl+C,** and 143 after a `kill`. It was 1 before.
+  quickdraw's `runWatched` says that itself now, so `apps/browser-tests/run.ts` no longer listens for signals.
+
 ## quickdraw 5.13.1 (2027-01-01)
 
 No migration. Only tests have changed. An app takes the version with `bunx @fitzzero/quickdraw-codemod@latest upgrade .`.

@@ -179,6 +179,11 @@ builds the web app into `.next-browser` first. Its Chromium comes with
 - **`test` comes from `fixtures.ts`,** never from quickdraw. It is quickdraw's
   (`@fitzzero/quickdraw-core/testing/browser`), with the app under test, and `rows`.
   Every page comes from `open`. Nobody hears what goes wrong on Playwright's own `page` and `context`.
+  An exception is the page without scripts in `frame.spec.ts`: it needs `javaScriptEnabled: false`, so it has a window
+  of its own.
+  <!-- ── quickdraw-game:start ── -->
+  So have the game's players (`game/client.ts`), and their tests look for errors themselves.
+  <!-- ── quickdraw-game:end ── -->
 - **Each worker has a server and a database of its own, in memory.** `server.as("admin")` acts for
   somebody without a page, `server.refuseNext(method)` fails a call, `server.stop()`
   and `server.start()` are a deploy. The demo's three are `"admin"`, `"moderator"` and `"user"`,
