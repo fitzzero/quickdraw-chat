@@ -311,15 +311,18 @@ preview have it at the same address, and hear of changes, too.
   address, with its title in the tab. The private one keeps its state meanwhile. So when somebody signs in
   again in another window and comes back to this one, what they had typed is still there. No server tells this window
   of it, so it asks as soon as somebody looks at it (`whoIsHere`). Whoever signs in with the
-  button of this page loads it anew, and what they had typed is gone. `editsOf` lets go of it with the session, too.
-  So the page about oneself has the new name in its state as well, and on the page with every input it's gone.
+  button of this page loads it anew, and what they had typed is gone. `editsOf` keeps what
+  isn't saved while the session has ended, too, and has it again once the same person signs in. When somebody else
+  does, it's gone. So no page needs a copy of that in its own state.
 - **`me` is known before `who`** (`frame.ts`): whose session it is, before what they're called. A page
   asks for its data with `me`, so it waits for no name, and it's there when that never comes.
 - **At `/admin` and below, the menu has the services in the place of the pages** (`Admin menu` beside `Menu` in
   `frame-parts.ts`), with "Back to App" at its lower end. All else of the frame stays. Whoever has nothing to
   look after, or isn't signed in, keeps the menu of the pages (`hasServices` in `frame-screen.ts`).
-- **What somebody may look after** is `watchServices` (`admin.ts`), which is `holdAdminServices` of quickdraw-core and, beside that,
-  why a service gave no answer and how to ask it again. The admin's page asks for it on the first visit and hands
+- **What somebody may look after** is `watchServices` (`admin.ts`), which is `holdAdminServices` of quickdraw-core. That
+  one says itself why a service gave no answer (`error`), and asks again (`refresh()`). `watchServices` keeps what is
+  shown while it's loading (`isLoading`), but for what somebody has no right to any more, and gives the `error` only when
+  no service has answered. The admin's page asks for it on the first visit and hands
   it to the frame (`services`), and from then on it stays live. With only one service, the page goes on to that by a
   real load that takes its own place in the history (`goInstead`), because the standard app has the tables.
 - **When the server takes long to wake up, the page itself says so** (`isSlow`), as the sidebar does,

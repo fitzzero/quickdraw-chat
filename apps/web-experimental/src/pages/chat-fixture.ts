@@ -67,9 +67,14 @@ export async function together() {
   const page = watch(connection, id, ada.id);
   return { ada: ada.id, ben: ben.id, id, connection, page };
 }
-/** Messages of the past, one a minute until now. Nobody hears of them. */
-export async function before(chatId: string, authorId: string, count: number): Promise<void> {
-  const start = Date.now() - count * 60_000;
+/** Messages of the past, one a minute until now, or until another time. Nobody hears of them. */
+export async function before(
+  chatId: string,
+  authorId: string,
+  count: number,
+  until = Date.now(),
+): Promise<void> {
+  const start = until - count * 60_000;
   await testPrisma.message.createMany({
     data: Array.from({ length: count }, (_, k) => ({
       ...{ chatId, authorId, text: `Line ${String(k + 1)}` },
