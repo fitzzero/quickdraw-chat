@@ -20,6 +20,7 @@ vi.mock("../../lib/quickdraw", () => ({ qd: mock }));
 type Grants = Record<string, AccessLevel>;
 
 const BOB = "user-bob";
+const EVE = "user-eve";
 
 function Providers({ children }: { readonly children?: React.ReactNode }): React.ReactElement {
   return (
@@ -65,10 +66,23 @@ function otherRights(): (string | null)[] {
 }
 
 /** Opens Bob's grants, for an administrator of the users and the chats. */
-async function openEditor(serviceAccess: Grants | null): Promise<void> {
+async function openEditor(serviceAccess: Grants | null): Promise<ReturnType<typeof render>> {
   bobHolds(serviceAccess);
-  render(<UserServiceAccessEditor userId={BOB} />, { wrapper: Providers });
+  const view = render(<UserServiceAccessEditor userId={BOB} />, { wrapper: Providers });
   await screen.findByRole("combobox", { name: "Users" });
+  return view;
+}
+
+/** The administrator loses their own right on the chats, and with it the menu. */
+async function loseChatsMenu(): Promise<void> {
+  act(() => {
+    mock.$session({ userId: "user-ada", serviceAccess: { userService: "Admin" } });
+  });
+  // the closing list too: it hides the page's roles until it is gone
+  await waitFor(() => {
+    expect(screen.queryByRole("combobox", { name: "Chats", hidden: true })).toBeNull();
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
 }
 
 /** Grants as somebody wrote them past the app, whatever they say. */
@@ -294,5 +308,40 @@ describe("UserServiceAccessEditor", () => {
     expect(mock.userService.admin.adminSetGrants.calls).toHaveLength(2);
     // the live row alone decides again: it has not changed here
     expect(levelOf("Users")).toBe("None");
+  });
+
+  it("starts anew for another user, without a key from its caller", async () => {
+    const { rerender } = await openEditor({});
+    mock.userService.useEntity.mockRow({ ...bob({ chatService: "Moderate" }), id: EVE });
+    mock.userService.admin.adminSetGrants.mockRejectedValue(new QuickdrawError("INTERNAL", "down"));
+    choose("Users", "Admin");
+    press("Save Access");
+    expect(await screen.findByRole("alert", { hidden: true })).toBeTruthy();
+
+    rerender(<UserServiceAccessEditor userId={EVE} />);
+    await waitFor(() => {
+      expect(levelOf("Chats")).toBe("Moderate");
+    });
+    expect(levelOf("Users")).toBe("None");
+    expect(canSave()).toBe(false);
+    expect(screen.queryByRole("alert", { hidden: true })).toBeNull();
+  });
+
+  it("shows a chosen level whose menu is gone, as a save sends it", async () => {
+    await openEditor({ chatService: "Read" });
+    choose("Chats", "Moderate");
+    await loseChatsMenu();
+    expect(otherRights()).toEqual(["chatServiceModerateRemove"]);
+    await expectSaved({ chatService: "Moderate" });
+  });
+
+  it("shows a chosen level whose menu is gone where the user has no right yet", async () => {
+    await openEditor({});
+    choose("Chats", "Moderate");
+    await loseChatsMenu();
+    expect(otherRights()).toEqual(["chatServiceModerateRemove"]);
+    press("Remove: chatService");
+    expect(otherRights()).toEqual([]);
+    expect(canSave()).toBe(false);
   });
 });
