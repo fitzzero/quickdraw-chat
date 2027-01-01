@@ -765,7 +765,8 @@ server is `boardService`.
   wakes nobody, and no answer tells it. `read` says how the pages lie in rows.
 - **`board-page.ts` in the API's tests is a whole page without a picture,**
   `board-agent.ts` an agent without a model, and `other-server.ts` another server beside this one,
-  also a newer one. In the browser tests, that's `api.agentOf(id)` and `api.newerDraws(board, …)`.
+  also a newer one. It stores as every server does: only over what it knows.
+  In the browser tests, that's `api.agentOf(id)` and `api.newerDraws(board, …)`.
   A test in which somebody waits because they keep the server busy
   takes their turn with `takeATurn` (`board-turn.ts`). After real strokes the wait
   depends on the machine. An agent's own turn has a test with a clock that it moves
