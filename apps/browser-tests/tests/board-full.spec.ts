@@ -12,11 +12,11 @@ const isThere = (page: Page, title: string): Promise<void> =>
   expect(page.getByRole("heading", { name: title })).toBeVisible();
 
 test("a page waits for room for its board, until somebody else has closed one", async ({
-  api,
+  boards,
   open,
   rows,
 }) => {
-  await api.giveRoomFor(1);
+  await boards.giveRoomFor(1);
   const [shop, plants] = [
     await rows.board("Shop", {}),
     await rows.board("Plants", { user: "Moderate" }),
@@ -42,15 +42,15 @@ test("a page waits for room for its board, until somebody else has closed one", 
 });
 
 test("what somebody draws while there's no room stays on the page, and goes out by itself", async ({
-  api,
-  demo,
+  boards,
   hasTouch,
   open,
   rows,
+  seeded,
 }) => {
-  await api.giveRoomFor(4);
+  await boards.giveRoomFor(4);
   const board = await rows.board("Shop", { user: "Moderate" });
-  await api.talked(board, demo.adminId, 9);
+  await boards.talked(board, seeded.adminId, 9);
   const page = await open("admin", `/board/${board}`);
   await isThere(page, "Shop");
   // Then only a quarter is left, and that's for whoever has less

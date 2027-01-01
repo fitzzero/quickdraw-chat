@@ -121,14 +121,17 @@ test.describe("from page to page", () => {
   });
 });
 
-test("each page has exactly one main title, for whoever listens to it", async ({ demo, open }) => {
+test("each page has exactly one main title, for whoever listens to it", async ({
+  open,
+  seeded,
+}) => {
   const mine = await open("user", "/nowhere");
   const isCalled = (page: Page, name: unknown): Promise<void> =>
     expect.poll(() => mainTitles(page)).toEqual([name]);
   for (const [path, name] of [
     ["/", expect.any(String)],
     ["/chats", "Your Chats"],
-    [`/chats/${demo.chatId}`, "Welcome 👋"],
+    [`/chats/${seeded.chatId}`, "Welcome 👋"],
     ["/profile", "Profile"],
     ["/account", "Account Settings"],
     // Whoever has nothing to look after
@@ -371,17 +374,17 @@ test.describe("what the browser has kept", () => {
 
 // ── quickdraw-game:start ──
 test.describe("High Scores", () => {
-  test("is live, also after a deploy", async ({ api, open, rows }) => {
+  test("is live, also after a deploy", async ({ open, rows, server }) => {
     await rows.scores({ user: 40 });
     const page = await open("user", "/scores");
     const runs = page.getByRole("list", { name: "Run" }).getByRole("listitem");
     await expect(runs).toHaveText([/^1.*Demo User.*You.*40$/u]);
     await rows.scores({ admin: 90 });
     await expect(runs).toHaveText([/^1.*Demo Admin.*90$/u, /^2.*Demo User.*You.*40$/u]);
-    await api.stop();
+    await server.stop();
     await expect(page.getByText("Reconnecting…")).toBeVisible();
     await rows.scores({ user: 120 });
-    await api.start();
+    await server.start();
     await expect(runs).toHaveText([/^1.*Demo User.*120$/u, /^2.*Demo Admin.*90$/u]);
     await expect(page.getByText("Reconnecting…")).toBeHidden();
   });
@@ -397,10 +400,10 @@ test.describe("High Scores", () => {
     expect((await pictureOf(game)) === before, "it looks as before").toBe(true);
   });
 
-  test("says when nobody has played, and when it doesn't load", async ({ api, open }) => {
+  test("says when nobody has played, and when it doesn't load", async ({ open, server }) => {
     const page = await open(null, "/scores");
     await expect(page.getByText("No scores yet — go play!")).toBeVisible();
-    api.refuseNext("getHighScores");
+    server.refuseNext("getHighScores");
     await page.reload();
     await expect(
       page.getByRole("heading", { name: "Couldn't load the high scores" }),

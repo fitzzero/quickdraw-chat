@@ -3,10 +3,10 @@ import { details, main } from "../steps.js";
 
 describePage(["/profile", "/chats/[chatId]"], "my name", () => {
   test("a taken name is refused, a new one shows here and at once in a chat that is open elsewhere", async ({
-    demo,
     open,
+    seeded,
   }) => {
-    const other = await open("admin", `/chats/${demo.chatId}`);
+    const other = await open("admin", `/chats/${seeded.chatId}`);
     await expect(main(other).getByText("Demo User", { exact: true })).toBeVisible();
     const page = await open("user", "/profile");
     await page.getByRole("button", { name: "Edit display name" }).click();

@@ -3,7 +3,7 @@
 // kit then starts over. It needs a real PostgreSQL (TEST_DATABASE_URL, as in CI), since the database
 // in memory has one connection only, on which nothing happens at the same time.
 import type { PrismaClient } from "@project/db";
-import { openTestDatabase, setTestPrisma } from "@project/db/testing";
+import { openTestDatabase, testDatabase } from "@project/db/testing";
 import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { boards } from "../../services/board/rooms.js";
@@ -12,7 +12,7 @@ import { startTestApp, user, type ApiTestApp } from "../utils/app.js";
 import { BoardPage } from "../utils/board-page.js";
 import { SilentLine } from "../utils/silent-line.js";
 
-const { TEST_DATABASE_URL: database = "" } = process.env;
+const database = testDatabase.url ?? "";
 /** So often the kit tries. */
 const TRIES = 3;
 
@@ -42,7 +42,7 @@ describe.skipIf(database === "")("a board that is stored while its list changes"
       },
     });
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an extension that only waits leaves every method as it is
-    setTestPrisma(client as unknown as PrismaClient);
+    testDatabase.use(client as unknown as PrismaClient);
   });
   afterAll(async () => {
     await opened.close();

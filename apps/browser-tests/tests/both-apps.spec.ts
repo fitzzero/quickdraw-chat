@@ -2,8 +2,9 @@
 // change over to the standard one with one press, and back with one more. Which pages are whose is in
 // apps/web-experimental/src/ours.ts.
 
+import { webUrl } from "@fitzzero/quickdraw-core/testing/browser";
 import type { Locator, Page } from "playwright/test";
-import { STANDARD, webUrl } from "../apps.js";
+import { STANDARD } from "../apps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 import { again, main, menu, userMenu } from "../steps.js";
 
@@ -60,11 +61,11 @@ test("somebody new gets our app, and the standard one where only that has a page
 });
 
 test("one press changes the app at the same address, and one more changes it back", async ({
-  demo,
   open,
+  seeded,
 }) => {
   const page = await open("user", "/nowhere");
-  for (const path of ["/", "/chats?from=mail", `/chats/${demo.chatId}`, "/account"]) {
+  for (const path of ["/", "/chats?from=mail", `/chats/${seeded.chatId}`, "/account"]) {
     await page.goto(addressOf(path));
     await toStandard(page).click();
     await expect(toOurs(page), path).toBeVisible();

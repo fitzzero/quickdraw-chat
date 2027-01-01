@@ -1,16 +1,21 @@
 // What gets lost between a page and the server, such as during a deploy. Nobody has to do anything about it.
 
+import { webUrl } from "@fitzzero/quickdraw-core/testing/browser";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import type { Route } from "playwright/test";
-import { webUrl } from "../apps.js";
 import { drawFromTo, drawPage, hasInTheMiddle, pageTool, selected } from "../board-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 import { isOfWebServer, leave } from "../pages-steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has boards");
 
-test("what somebody draws without a connection isn't lost", async ({ api, demo, open, rows }) => {
+test("what somebody draws without a connection isn't lost", async ({
+  boards,
+  open,
+  rows,
+  seeded,
+}) => {
   const board = await rows.board("Shop", { user: "Moderate" });
   const [one, other] = [
     await open("admin", `/board/${board}`),
@@ -21,23 +26,23 @@ test("what somebody draws without a connection isn't lost", async ({ api, demo, 
   await drawPage(one, "Home");
   await one.context().setOffline(false);
   await hasInTheMiddle(other, "Home");
-  const read = await api.agentOf(demo.adminId)("board_read", { board });
+  const read = await boards.agentOf(seeded.adminId)("board_read", { board });
   expect(read.match(/^Home: screen/gmu)).toHaveLength(1);
 });
 
 test("a stroke of somebody else that got lost is there after the next one", async ({
-  api,
-  demo,
+  boards,
   open,
   rows,
+  seeded,
 }) => {
   const board = await rows.board("Shop", { user: "Moderate" });
   const page = await open("user", "/board");
   await leave(page);
   const next = { isLost: false };
   await page.routeWebSocket(/\/socket\.io\//u, (socket) => {
-    const server = socket.connectToServer();
-    server.onMessage((message) => {
+    const theirs = socket.connectToServer();
+    theirs.onMessage((message) => {
       const isStroke = String(message).includes('"boardService","strokes"');
       if (isStroke && next.isLost) next.isLost = false;
       else socket.send(message);
@@ -45,7 +50,7 @@ test("a stroke of somebody else that got lost is there after the next one", asyn
   });
   await page.goto(addressOf(`/board/${board}`));
   await expect(page.getByRole("heading", { name: "Shop" })).toBeVisible();
-  const agent = api.agentOf(demo.adminId);
+  const agent = boards.agentOf(seeded.adminId);
   const draws = (lines: string) => agent("board_change", { board, lines });
   await draws("add Home: screen, 390 x 844");
   await hasInTheMiddle(page, "Home");
@@ -58,11 +63,11 @@ test("a stroke of somebody else that got lost is there after the next one", asyn
 });
 
 test("while a newer server has drawn a board, its pages say so, and keep what they haven't sent", async ({
-  api,
-  demo,
+  boards,
   hasTouch,
   open,
   rows,
+  seeded,
 }) => {
   const board = await rows.board("Shop", { user: "Moderate", moderator: "Read" });
   const page = await open("admin", `/board/${board}`);
@@ -77,7 +82,11 @@ test("while a newer server has drawn a board, its pages say so, and keep what th
   await drawFromTo(page, "Box", { hand, from: [0.35, 0.4], to: [0.65, 0.6] });
   await expect(selected(page, "Box")).toBeVisible();
 
-  const { takesOver } = await api.newerDraws(board, { do: "rename", box: "Home", name: "Start" });
+  const { takesOver } = await boards.newerDraws(board, {
+    do: "rename",
+    box: "Home",
+    name: "Start",
+  });
   const isNewer = "A newer version has drawn this board.";
   const waits = `${isNewer} Leave this page open until it has sent what you have drawn.`;
   // The older server sees that before it takes the next stroke
@@ -97,7 +106,7 @@ test("while a newer server has drawn a board, its pages say so, and keep what th
   for (const one of [page, other]) {
     await expect(selected(one, "Box").or(selected(one, "Box 2"))).toBeVisible();
   }
-  const agent = api.agentOf(demo.adminId);
+  const agent = boards.agentOf(seeded.adminId);
   await expect
     .poll(() => agent("board_read", { board }))
     .toMatch(/^Start: screen.*(?:\n {2}Box(?: 2)?: .*){2}$/mu);

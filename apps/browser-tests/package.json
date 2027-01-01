@@ -12,6 +12,7 @@
     "typecheck": "tsgo --noEmit"
   },
   "devDependencies": {
+    "@fitzzero/quickdraw-core": "^5.11.1",
     "@project/bench": "workspace:*",
     "@project/db": "workspace:*",
     "@project/shared": "workspace:*",

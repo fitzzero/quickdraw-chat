@@ -132,8 +132,8 @@ the time when it was an experiment.
   - _Something from elsewhere_ is one address in `policyFor`: a script that counts visits, or a server that a
     page asks. A sound, a video or a frame needs a line there even when it comes from this site. A CDN can add a
     script by itself, and that one is refused, too. A page never loads again for it.
-  - _In a browser test, a refusal is an error:_ it says which page asked for what (`hearRefusals` in
-    `apps/browser-tests/fixtures.ts`). `scripts-here.spec.ts` opens every page, and puts scripts into it by
+  - _In a browser test, a refusal is an error:_ it says which page asked for what. quickdraw's `open` hears it, and for
+    Playwright's own `page` it's `hearRefusals` in `apps/browser-tests/fixtures.ts`. `scripts-here.spec.ts` opens every page, and puts scripts into it by
     force. `scripts/served.ts` looks whether a server sends each page with its policy.
   - _Styles may still stand in the HTML,_ because quickdraw-ui writes some while a page runs.
 
@@ -766,7 +766,7 @@ server is `boardService`.
 - **`board-page.ts` in the API's tests is a whole page without a picture,**
   `board-agent.ts` an agent without a model, and `other-server.ts` another server beside this one,
   also a newer one. It stores as every server does: only over what it knows.
-  In the browser tests, that's `api.agentOf(id)` and `api.newerDraws(board, …)`.
+  In the browser tests, that's `boards.agentOf(id)` and `boards.newerDraws(board, …)`.
   A test in which somebody waits because they keep the server busy
   takes their turn with `takeATurn` (`board-turn.ts`). After real strokes the wait
   depends on the machine. An agent's own turn has a test with a clock that it moves

@@ -26,15 +26,15 @@ describePage("/auth/login", "when it fails", () => {
   });
 
   test("a server that doesn't answer: the page says so, and Try again asks it again", async ({
-    api,
     open,
+    server,
   }) => {
-    await api.stop();
+    await server.stop();
     const page = await open(null, "/auth/login");
     await expect(
       page.getByText("Couldn't reach the server to load the ways to sign in."),
     ).toBeVisible();
-    await api.start();
+    await server.start();
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByRole("button", { name: "Continue as demo user" })).toBeVisible();
   });

@@ -11,16 +11,18 @@ test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app d
 const SEEDED = "Sign in as any of us through the mock OAuth picker on the login page.";
 
 test("the bar and the tab say what it's called, also when somebody gives it another name", async ({
-  api,
-  demo,
   open,
+  seeded,
+  server,
 }) => {
-  const page = await open("user", `/chats/${demo.chatId}`);
+  const page = await open("user", `/chats/${seeded.chatId}`);
   // On a desk it's there once more, beside the chat
   const inBar = (name: string): Locator => page.getByRole("banner").getByRole("heading", { name });
   await expect(inBar("Welcome 👋")).toBeVisible();
   await expect(page).toHaveTitle("Welcome 👋");
-  await api.as(demo.adminId).chatService.updateTitle({ id: demo.chatId, title: "Release day" });
+  await server
+    .as(seeded.adminId)
+    .chatService.updateTitle({ id: seeded.chatId, title: "Release day" });
   await expect(inBar("Release day")).toBeVisible();
   await expect(page).toHaveTitle("Release day");
   await menu(page, "Chats");
@@ -29,8 +31,8 @@ test("the bar and the tab say what it's called, also when somebody gives it anot
   await expect(inBar("Release day")).toBeHidden();
 });
 
-test("on paper, a chat has the whole width", async ({ demo, isMobile, open, viewport }) => {
-  const page = await open("user", `/chats/${demo.chatId}`);
+test("on paper, a chat has the whole width", async ({ isMobile, open, seeded, viewport }) => {
+  const page = await open("user", `/chats/${seeded.chatId}`);
   await expect(page.getByText("Open two browsers with different demo users")).toBeVisible();
   const [menuLink, members] = [
     page.getByRole("link", { name: "Home", exact: true }),
@@ -48,8 +50,8 @@ test("on paper, a chat has the whole width", async ({ demo, isMobile, open, view
   await expect(page.getByRole("banner").getByRole("heading", { name: "Welcome 👋" })).toBeVisible();
 });
 
-test("signed out, one reads that, signs in, and is in the chat", async ({ demo, open }) => {
-  const path = `/chats/${demo.chatId}`;
+test("signed out, one reads that, signs in, and is in the chat", async ({ open, seeded }) => {
+  const path = `/chats/${seeded.chatId}`;
   const page = await open(null, path);
   await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
   await main(page).getByRole("link", { name: "Sign In" }).click();
@@ -59,8 +61,11 @@ test("signed out, one reads that, signs in, and is in the chat", async ({ demo, 
   await expect(page.getByText(SEEDED)).toBeVisible();
 });
 
-test("a session that ends elsewhere takes the chat along, and its name", async ({ demo, open }) => {
-  const page = await open("user", `/chats/${demo.chatId}`);
+test("a session that ends elsewhere takes the chat along, and its name", async ({
+  open,
+  seeded,
+}) => {
+  const page = await open("user", `/chats/${seeded.chatId}`);
   await expect(page.getByText(SEEDED)).toBeVisible();
   const account = await open("user", "/nowhere");
   await account.goto(addressOf("/account"));
@@ -74,17 +79,17 @@ test("a session that ends elsewhere takes the chat along, and its name", async (
 test.describe("whoever signs out in one window, and comes back to a chat in another one", () => {
   /** A chat with a message that somebody has begun, and another window of theirs, where they sign out. */
   async function signOut({
-    demo,
     open,
-  }: Pick<Parameters<Parameters<typeof test>[2]>[0], "demo" | "open">) {
-    const page = await open("user", `/chats/${demo.chatId}`);
+    seeded,
+  }: Pick<Parameters<Parameters<typeof test>[2]>[0], "open" | "seeded">) {
+    const page = await open("user", `/chats/${seeded.chatId}`);
     await expect(page.getByText(SEEDED)).toBeVisible();
     await page.getByRole("textbox", { name: "Message" }).fill("Half a thought");
     return { page, ...(await signOutElsewhere(page)) };
   }
 
-  test("finds it as it was once they have signed in there again", async ({ demo, open }) => {
-    const { page, comeBack, signIn } = await signOut({ demo, open });
+  test("finds it as it was once they have signed in there again", async ({ open, seeded }) => {
+    const { page, comeBack, signIn } = await signOut({ open, seeded });
     await comeBack();
     await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
     await signIn("Demo User");
@@ -98,8 +103,8 @@ test.describe("whoever signs out in one window, and comes back to a chat in anot
     await expect(field).toHaveValue("");
   });
 
-  test("and somebody else finds nothing of theirs", async ({ demo, open }) => {
-    const { page, comeBack, signIn } = await signOut({ demo, open });
+  test("and somebody else finds nothing of theirs", async ({ open, seeded }) => {
+    const { page, comeBack, signIn } = await signOut({ open, seeded });
     await signIn("Demo Admin");
     const isAnew = page.waitForEvent("load");
     await comeBack();
@@ -222,11 +227,11 @@ test("Enter while the last message is still on its way sends the next one after 
 });
 
 test("whoever has sent something writes the next one, with the mouse, the keys or a finger", async ({
-  demo,
   isMobile,
   open,
+  seeded,
 }) => {
-  const page = await open("user", `/chats/${demo.chatId}`);
+  const page = await open("user", `/chats/${seeded.chatId}`);
   const field = page.getByRole("textbox", { name: "Message" });
   const send = page.getByRole("button", { name: "Send message" });
   await field.pressSequentially("The first one");
@@ -301,8 +306,8 @@ test("whoever loads older messages goes on reading, however long the server take
   });
 });
 
-test("what I had begun to write is still there when I come back", async ({ demo, open }) => {
-  const page = await open("user", `/chats/${demo.chatId}`);
+test("what I had begun to write is still there when I come back", async ({ open, seeded }) => {
+  const page = await open("user", `/chats/${seeded.chatId}`);
   const field = page.getByRole("textbox", { name: "Message" });
   await field.fill("On Saturday I");
   // Whoever wants a new line isn't done yet
@@ -319,13 +324,13 @@ test("what I had begun to write is still there when I come back", async ({ demo,
 });
 
 test("what the server didn't take is still there when I come back, and goes on from there", async ({
-  api,
-  demo,
   open,
+  seeded,
+  server,
 }) => {
-  const page = await open("user", `/chats/${demo.chatId}`);
+  const page = await open("user", `/chats/${seeded.chatId}`);
   await expect(page.getByText(SEEDED)).toBeVisible();
-  api.refuseNext("postMessage");
+  server.refuseNext("postMessage");
   await say(page, "Will it arrive?");
   const sorry = page.getByText("Not sent: Something went wrong. Try again.");
   await expect(sorry).toBeVisible();
@@ -338,8 +343,8 @@ test("what the server didn't take is still there when I come back, and goes on f
   await expect(page.getByText("Will it arrive?")).toHaveCount(1);
 });
 
-test("a chat that I open twice is gone when I leave it", async ({ api, demo, open }) => {
-  const page = await open("user", `/chats/${demo.chatId}`);
+test("a chat that I open twice is gone when I leave it", async ({ open, seeded, server }) => {
+  const page = await open("user", `/chats/${seeded.chatId}`);
   await expect(page.getByText(SEEDED)).toBeVisible();
   await menu(page, "Welcome 👋");
   await expect(page.getByText(SEEDED)).toBeVisible();
@@ -347,7 +352,7 @@ test("a chat that I open twice is gone when I leave it", async ({ api, demo, ope
   await expect(page.getByRole("heading", { name: "Your Chats" })).toBeVisible();
   // The list has heard of the second name, so whoever still held the chat would know the first one
   for (const title of ["Release day", "Release week"]) {
-    await api.as(demo.adminId).chatService.updateTitle({ id: demo.chatId, title });
+    await server.as("admin").chatService.updateTitle({ id: seeded.chatId, title });
     await expect(main(page).getByRole("link", { name: title })).toBeVisible();
   }
   await expect(page).toHaveTitle("Your Chats");
@@ -355,17 +360,16 @@ test("a chat that I open twice is gone when I leave it", async ({ api, demo, ope
 });
 
 test("whoever writes several messages in a row is named once, at the first one that is there", async ({
-  api,
-  demo,
   open,
   rows,
+  server,
 }) => {
   const chatId = await rows.chat("Weekend", { admin: "Admin", moderator: "Read", user: "Read" });
-  const { messageService } = api.as(demo.moderatorId);
+  const { messageService } = server.as("moderator");
   const first = crypto.randomUUID();
   await messageService.postMessage({ id: first, chatId, text: "The lamps are here" });
   await messageService.postMessage({ chatId, text: "And the cable" });
-  await api.as(demo.adminId).messageService.postMessage({ chatId, text: "Great" });
+  await server.as("admin").messageService.postMessage({ chatId, text: "Great" });
   const page = await open("user", `/chats/${chatId}`);
   const [lamps, cable, great] = ["The lamps are here", "And the cable", "Great"].map((words) =>
     page.getByText(words, { exact: true }),
@@ -391,14 +395,13 @@ const lines = (count: number): string[] =>
   Array.from({ length: count }, (_, k) => `Line ${String(k + 1)}`);
 
 test("what I read stays where it is when another message says who has written it", async ({
-  api,
-  demo,
   open,
   rows,
+  server,
 }) => {
   const chatId = await rows.chat("Weekend", { admin: "Admin", moderator: "Read", user: "Read" });
   await rows.messages(chatId, "moderator", lines(60));
-  const { messageService } = api.as(demo.adminId);
+  const { messageService } = server.as("admin");
   const first = crypto.randomUUID();
   await messageService.postMessage({ id: first, chatId, text: "The first of a run" });
   await messageService.postMessage({ chatId, text: "The second one" });
@@ -423,10 +426,9 @@ test("what I read stays where it is when another message says who has written it
 });
 
 test("whoever comes back has the chat at once, also far up, with the news in it", async ({
-  api,
-  demo,
   open,
   rows,
+  server,
 }) => {
   const chatId = await rows.chat("Weekend", { admin: "Admin", user: "Read" });
   await rows.messages(chatId, "admin", lines(130));
@@ -442,9 +444,9 @@ test("whoever comes back has the chat at once, also far up, with the news in it"
   const before = await topOf(read);
   await menu(page, "Home");
   await expect(read).toBeHidden();
-  await api.as(demo.adminId).messageService.postMessage({ chatId, text: "The news" });
+  await server.as("admin").messageService.postMessage({ chatId, text: "The news" });
   // Whoever asked for the messages again would only read that they didn't load
-  const mend = api.failLists();
+  const mend = server.failLists();
   await page.goBack();
   await expect(read).toBeInViewport();
   expect(Math.abs((await topOf(read)) - before)).toBeLessThan(1);
@@ -453,10 +455,9 @@ test("whoever comes back has the chat at once, also far up, with the news in it"
 });
 
 test("the newest stays in sight in a smaller window, and I come back to where I was", async ({
-  api,
-  demo,
   open,
   rows,
+  server,
 }) => {
   const id = await rows.chat("Weekend", { admin: "Admin", user: "Read" });
   await rows.messages(id, "admin", lines(45));
@@ -477,7 +478,7 @@ test("the newest stays in sight in a smaller window, and I come back to where I 
   await menu(page, "Home");
   await expect(newest).toBeHidden();
   const text = "Written meanwhile";
-  await api.as(demo.adminId).messageService.postMessage({ chatId: id, text });
+  await server.as("admin").messageService.postMessage({ chatId: id, text });
   await page.goBack();
   await expect(page.getByText(text)).toBeAttached();
   await expect(read).toBeInViewport();

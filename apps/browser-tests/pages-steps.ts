@@ -1,7 +1,7 @@
 /** What the tests of the quickdraw-ui app's pages have in common: how things look, and their code. */
 
+import { webUrl } from "@fitzzero/quickdraw-core/testing/browser";
 import type { Locator, Page } from "playwright/test";
-import { webUrl } from "./apps.js";
 import { addressOf, expect } from "./fixtures.js";
 
 /** Pages and their files, but nothing of the API. */

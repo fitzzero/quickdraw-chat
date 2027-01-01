@@ -71,11 +71,6 @@ export const APPS: readonly App[] = [
 /**
  * The API's address as the build has it (NEXT_PUBLIC_API_URL's fallback,
  * apps/web/src/lib/api.ts). Nothing listens there: each worker's browser is
- * led from it to the worker's own server (fixtures.ts).
+ * led from it to the worker's own server, by quickdraw's `test`.
  */
 export const API_URL = "http://localhost:4000";
-
-/** The web server's address: a free port, which playwright.config.ts reads from its first lines. */
-export function webUrl(): string {
-  return `http://localhost:${process.env.QD_WEB_PORT ?? "0"}`;
-}

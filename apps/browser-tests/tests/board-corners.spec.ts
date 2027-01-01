@@ -18,11 +18,11 @@ import { pictureOf } from "../pages-steps.js";
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has boards");
 
 test("the title and Share stand in the corners, beside whoever is there", async ({
-  api,
-  demo,
+  boards,
   isMobile,
   open,
   rows,
+  seeded,
 }) => {
   const title = "Plants, an app for people who forget to water them";
   const board = await rows.board(title, { user: "Moderate", moderator: "Moderate" });
@@ -44,7 +44,8 @@ test("the title and Share stand in the corners, beside whoever is there", async 
   await expect(here.getByRole("button")).toHaveCount(2);
   await standInARow(page, ...corners, here, share, agents, threads);
   // with two more, a phone has a number for them and no room for "Agents", and a desk none for the words
-  for (const id of [demo.userId, demo.adminId]) await api.agentOf(id)("board_wait", { board });
+  for (const id of [seeded.userId, seeded.adminId])
+    await boards.agentOf(id)("board_wait", { board });
   await expect(here.getByRole("button")).toHaveCount(isMobile ? 3 : 4);
   await standInARow(page, ...corners, here, share, threads);
   await expect(agents).toBeVisible({ visible: !isMobile });
@@ -126,10 +127,10 @@ test("somebody's knock lies over nobody who is there, no thread and no dialog", 
 });
 
 test("a knock stands at the edge again for whoever has lost their board with the threads open", async ({
-  api,
-  demo,
   open,
   rows,
+  seeded,
+  server,
 }) => {
   const id = await rows.board("Shop", { user: "Admin" });
   const [host, guest] = [
@@ -138,10 +139,10 @@ test("a knock stands at the edge again for whoever has lost their board with the
   ];
   await host.getByRole("button", { name: "Threads" }).click();
   await expect(host.getByRole("complementary", { name: "Threads" })).toBeVisible();
-  const { boardService } = api.as(demo.adminId);
-  await boardService.unshare({ id, userId: demo.userId });
+  const { boardService } = server.as("admin");
+  await boardService.unshare({ id, userId: seeded.userId });
   await expect(host.getByRole("button", { name: "Knock" })).toBeVisible();
-  await boardService.share({ id, userId: demo.userId, level: "Admin" });
+  await boardService.share({ id, userId: seeded.userId, level: "Admin" });
   await expect(host.getByRole("heading", { name: "Shop" })).toBeVisible();
   await guest.getByRole("button", { name: "Knock" }).click();
   const card = host.getByRole("listitem", { name: "Demo Moderator" });
@@ -151,15 +152,15 @@ test("a knock stands at the edge again for whoever has lost their board with the
 });
 
 test("the die turns the board and back, and from the side one selects what one presses", async ({
-  api,
-  demo,
+  boards,
   open,
   rows,
+  seeded,
 }) => {
   const board = await rows.board("Shop", {});
   const page = await open("admin", `/board/${board}`);
   const lines = "add Home: screen, 390 x 844\n  List: rest";
-  await api.agentOf(demo.adminId)("board_change", { board, lines });
+  await boards.agentOf(seeded.adminId)("board_change", { board, lines });
   await hasInTheMiddle(page, "List");
   /** A mark for what one sees of the drawing. */
   const drawing = async (): Promise<string> => {

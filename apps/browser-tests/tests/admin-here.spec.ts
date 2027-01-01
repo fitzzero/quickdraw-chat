@@ -120,12 +120,12 @@ test("with one service one goes straight to it, and Back leads to where one was 
   await expect(page.getByRole("heading", { name: "Account Settings" })).toBeVisible();
 });
 
-test("the first right lets somebody in at once", async ({ api, demo, open }) => {
+test("the first right lets somebody in at once", async ({ open, seeded, server }) => {
   const page = await open("user", "/admin");
   await expect(denied(page)).toBeVisible();
-  const { userService } = api.as(demo.adminId);
+  const { userService } = server.as("admin");
   await userService.adminUpdate({
-    id: demo.userId,
+    id: seeded.userId,
     data: { serviceAccess: { chatService: "Admin" } },
   });
   await expect(page).toHaveURL(addressOf("/admin/chatService"));
@@ -133,16 +133,16 @@ test("the first right lets somebody in at once", async ({ api, demo, open }) => 
 });
 
 test("cards come and go with somebody's rights, until none is left", async ({
-  api,
-  demo,
   open,
+  seeded,
+  server,
 }) => {
   const page = await open("user", "/admin");
   await expect(denied(page)).toBeVisible();
   const give = async (...services: readonly string[]): Promise<void> => {
     const serviceAccess = Object.fromEntries(services.map((name) => [name, "Admin" as const]));
-    const { userService } = api.as(demo.adminId);
-    await userService.adminUpdate({ id: demo.userId, data: { serviceAccess } });
+    const { userService } = server.as("admin");
+    await userService.adminUpdate({ id: seeded.userId, data: { serviceAccess } });
   };
   await give("chatService", "documentService", "userService");
   await expect(dashboard(page)).toBeVisible();
@@ -156,12 +156,12 @@ test("cards come and go with somebody's rights, until none is left", async ({
   await expect(page).toHaveURL(addressOf("/"));
 });
 
-test("says when nobody knows the services, and asks again", async ({ api, open, rows }) => {
+test("says when nobody knows the services, and asks again", async ({ open, rows, server }) => {
   const id = await rows.user("Chat Keeper", { chatService: "Admin" });
   const page = await open({ id }, "/nowhere");
   // The page asks once more by itself before it says so
-  api.refuseNext("adminMeta");
-  api.refuseNext("adminMeta");
+  server.refuseNext("adminMeta");
+  server.refuseNext("adminMeta");
   await page.goto(addressOf("/admin"));
   await expect(page.getByRole("heading", { name: "Couldn't load the services" })).toBeVisible();
   await page.getByRole("button", { name: "Try again" }).click();

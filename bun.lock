@@ -70,6 +70,7 @@
       "name": "@project/browser-tests",
       "version": "0.0.1",
       "devDependencies": {
+        "@fitzzero/quickdraw-core": "^5.11.1",
         "@project/bench": "workspace:*",
         "@project/db": "workspace:*",
         "@project/shared": "workspace:*",

@@ -71,8 +71,8 @@ test.describe("nothing moves when somebody takes another look", () => {
     ["/inputs", "Every input"],
     ["/nowhere", "Not Found"],
   ] as const) {
-    test(`on ${path}, for somebody who is signed in`, async ({ demo, open }) => {
-      await nothingMoves(await open("user", path.replace("[chatId]", demo.chatId)), name);
+    test(`on ${path}, for somebody who is signed in`, async ({ open, seeded }) => {
+      await nothingMoves(await open("user", path.replace("[chatId]", seeded.chatId)), name);
     });
   }
   test("on /admin, for somebody who may look after something", async ({ open }) => {
@@ -156,10 +156,10 @@ test.describe("one can read all words, whatever is behind them", () => {
     ["bones", "dark"] as const,
   ]) {
     test(`in ${nameOf(look)}${light === "dark" ? ", at night" : ""}`, async ({
-      demo,
       isMobile,
       open,
       rows,
+      seeded,
       viewport,
     }) => {
       // ── quickdraw-game:start ──
@@ -186,7 +186,7 @@ test.describe("one can read all words, whatever is behind them", () => {
         // So high that one sees all of it. The home page is the longest one, and on a phone still longer
         const home = isMobile ? 5_000 : 2_800;
         await page.setViewportSize({ width, height: path === "/" ? home : 1_400 });
-        await page.goto(addressOf(path.replace("[chatId]", demo.chatId)));
+        await page.goto(addressOf(path.replace("[chatId]", seeded.chatId)));
         await isTaken(page);
         await expect(page.getByRole("heading", { name: title, exact: true })).not.toHaveCount(0);
         await does?.(page);
@@ -453,8 +453,8 @@ test.describe("on the home page", () => {
   });
 
   test("a note stands above them, and no line of the page lies below them at its end", async ({
-    api,
     open,
+    server,
   }) => {
     const page = await open("user", "/");
     const [bones] = all(page);
@@ -470,11 +470,11 @@ test.describe("on the home page", () => {
     await expect
       .poll(async () => (await bottomOf(end)) < ((await looks.boundingBox())?.y ?? 0))
       .toBe(true);
-    await api.stop();
+    await server.stop();
     const note = page.getByText("Reconnecting…");
     await expect(note).toBeVisible();
     expect(await bottomOf(note)).toBeLessThan((await bones?.boundingBox())?.y ?? 0);
-    await api.start();
+    await server.start();
     await expect(note).toBeHidden();
   });
 });

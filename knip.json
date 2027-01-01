@@ -47,7 +47,6 @@
         "playwright.config.ts",
         "global-setup.ts",
         "cloudflare.config.ts",
-        "cloudflare-setup.ts",
         "reporter.ts",
         "tests/*.spec.ts"
       ],

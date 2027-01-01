@@ -10,32 +10,32 @@ describePage("/chats", "the list of chats", () => {
   });
 
   test("the list is alive: an invitation adds a chat, a message moves its chat to the top", async ({
-    api,
-    demo,
     open,
     rows,
+    seeded,
+    server,
   }) => {
     await rows.chat("Older plans", { admin: "Admin", user: "Read" });
     const page = await open("user", "/chats");
     const titles = main(page).getByRole("link");
     await expect(titles).toContainText(["Older plans", "Welcome 👋"]);
-    const invited = await api.as(demo.adminId).chatService.createChat({ title: "New plans" });
-    await api.as(demo.adminId).chatService.inviteUser({
+    const invited = await server.as("admin").chatService.createChat({ title: "New plans" });
+    await server.as("admin").chatService.inviteUser({
       id: invited.id,
-      userId: demo.userId,
+      userId: seeded.userId,
       level: "Read",
     });
     await expect(titles).toContainText(["New plans", "Older plans", "Welcome 👋"]);
-    await api.as(demo.adminId).messageService.postMessage({
+    await server.as("admin").messageService.postMessage({
       id: crypto.randomUUID(),
-      chatId: demo.chatId,
+      chatId: seeded.chatId,
       text: "Anybody here?",
     });
     await expect(titles).toContainText(["Welcome 👋", "New plans", "Older plans"]);
   });
 
-  test("a list that didn't load says so, and Try again loads it", async ({ api, open }) => {
-    const mend = api.failLists("when asked");
+  test("a list that didn't load says so, and Try again loads it", async ({ open, server }) => {
+    const mend = server.failLists("when asked");
     const page = await open("user", "/chats");
     const sorry = main(page).getByRole("heading", { name: "Couldn't load your chats" });
     await expect(sorry).toBeVisible();
@@ -45,8 +45,8 @@ describePage("/chats", "the list of chats", () => {
     await expect(sorry).toBeHidden();
   });
 
-  test("a list that didn't load comes by itself once it can", async ({ api, open }) => {
-    const mend = api.failLists();
+  test("a list that didn't load comes by itself once it can", async ({ open, server }) => {
+    const mend = server.failLists();
     const page = await open("user", "/chats");
     const sorry = main(page).getByRole("heading", { name: "Couldn't load your chats" });
     await expect(sorry).toBeVisible();
@@ -58,12 +58,15 @@ describePage("/chats", "the list of chats", () => {
     await expect(sorry).toBeHidden();
   });
 
-  test("a new chat that can't be made says why, and can be tried again", async ({ api, open }) => {
+  test("a new chat that can't be made says why, and can be tried again", async ({
+    open,
+    server,
+  }) => {
     const page = await open("user", "/chats");
     await page.getByRole("button", { name: "New Chat" }).click();
     const form = page.getByRole("dialog", { name: "Create New Chat" });
     await form.getByRole("textbox", { name: "Chat Title" }).fill("Weekend");
-    api.refuseNext("createChat");
+    server.refuseNext("createChat");
     await form.getByRole("button", { name: "Create" }).click();
     await expect(form.getByText("Something went wrong. Try again.")).toBeVisible();
     await expect(form.getByRole("textbox", { name: "Chat Title" })).toHaveValue("Weekend");

@@ -6,13 +6,13 @@ import { expect, test } from "../fixtures.js";
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has boards");
 
 test("a word reaches the agent at once, with the box that it's about", async ({
-  api,
-  demo,
+  boards,
   open,
   rows,
+  seeded,
 }) => {
   const board = await rows.board("Shop", { user: "Moderate" });
-  const agent = api.agentOf(demo.adminId);
+  const agent = boards.agentOf(seeded.adminId);
   await agent("board_wait", { board });
   const lines = "add Home: screen, 390 x 844\n  Plant: rest";
   await agent("board_change", { board, lines });
@@ -33,13 +33,14 @@ test("a word reaches the agent at once, with the box that it's about", async ({
 });
 
 test("a word answers an agent's question, and is there again after a deploy", async ({
-  api,
-  demo,
+  boards,
   open,
   rows,
+  seeded,
+  server,
 }) => {
   const board = await rows.board("Shop", { user: "Read" });
-  const agent = api.agentOf(demo.adminId);
+  const agent = boards.agentOf(seeded.adminId);
   await agent("board_wait", { board });
   await agent("board_change", { board, lines: "add Home: screen, 390 x 844\n  Plant: row" });
   // whoever may only look can answer as well
@@ -54,8 +55,8 @@ test("a word answers an agent's question, and is there again after a deploy", as
   expect(await wait).toContain(
     '@"Demo User", who may only look, answers your question "Water it every day?" in "Water it every day?", 1 = Home.Plant: "Once a week"',
   );
-  await api.stop();
-  await api.start();
+  await server.stop();
+  await server.start();
   const other = await open("admin", `/board/${board}`);
   await other.getByRole("button", { name: "Threads" }).click();
   await expect(other.getByText("Once a week")).toBeVisible();
