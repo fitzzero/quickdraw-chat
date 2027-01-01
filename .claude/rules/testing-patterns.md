@@ -42,25 +42,24 @@ error codes) and the testing helpers (`createTestApp`, `describeAccessMatrix`,
 
 ## The database (dual mode)
 
-`apps/api/src/__tests__/utils/global-setup.ts` and `setup.ts` pick it:
+`testDatabase` in `packages/db/src/testing.ts` is quickdraw's (`@fitzzero/quickdraw-core/testing/prisma`), and picks it.
+`utils/global-setup.ts` and `setup.ts` in `apps/api/src/__tests__` only call it:
 
 - **No `TEST_DATABASE_URL`** (the local default): each worker boots an
-  in-memory PGlite (`openPgliteFromTemplate(TEST_TEMPLATE)`, under jsdom
-  too) from a template dump cached by a fingerprint of the migrations
-  (`utils/test-template.ts`). No PostgreSQL needed; the API's suites run in
-  seconds. Its adapter is wrapped in `withSavepoints`, so on a Prisma that
-  nests transactions (7.5 and later) a nested `tx.$transaction(...)` runs
-  there as on PostgreSQL.
+  in-memory PGlite (under jsdom too) from a template dump cached by a
+  fingerprint of the migrations. No PostgreSQL needed; the API's suites run
+  in seconds. A nested `tx.$transaction(...)` runs there as on PostgreSQL.
 - **`TEST_DATABASE_URL` set** (CI): real PostgreSQL, a database per worker
-  cloned from a migrated template. Only there does
+  cloned from a migrated template (`test_quickdraw_starter…`). Only there does
   `silent-database.int.test.ts` run: the database in memory has no line that
   could go silent (`utils/silent-line.ts`).
   <!-- ── quickdraw-experimental:start ── -->
   Nor does `board-shares.int.test.ts` run in memory: one connection has no conflicts.
   <!-- ── quickdraw-experimental:end ── -->
 
-`beforeEach` truncates every table (`resetDatabase()` from
-`@project/db/testing`). Seed with `seedTestUsers()` (an admin, a moderator
+`beforeEach` truncates every table (`testDatabase.eachTest`). A test about the line itself
+puts a client of its own there with `testDatabase.use(client)`, and `testDatabase.open()` leads
+back. Seed with `seedTestUsers()` (an admin, a moderator
 and a regular user with fixed grants: never widen them, tests rely on the
 exact levels) and the factories in `apps/api/src/__tests__/factories/`
 (`createTestUser`, `createTestChat`, `createTestMessage`), which write
@@ -177,10 +176,12 @@ builds the web app into `.next-browser` first. Its Chromium comes with
 - **It says which pages it needs** (`describePage`), and `apps.ts` says which
   pages each app has. The tests of a page that isn't in the list are left out as
   "not built".
-- **Each worker has a server and a database of its own, in memory**
-  (`apps/api/src/__tests__/utils/browser-server.ts`). `api.as(id)` acts for
-  somebody without a page, `api.refuseNext(method)` fails a call, `api.stop()`
-  and `api.start()` are a deploy.
+- **`test` comes from `fixtures.ts`,** never from quickdraw. It is quickdraw's
+  (`@fitzzero/quickdraw-core/testing/browser`), with the app and the look under test, and `rows`.
+- **Each worker has a server and a database of its own, in memory.** `server.as("admin")` acts for
+  somebody without a page, `server.refuseNext(method)` fails a call, `server.stop()`
+  and `server.start()` are a deploy. The demo's three are `"admin"`, `"moderator"` and `"user"`,
+  and anybody else is `{ id }`: another name makes somebody new, without rights.
 - **Each test starts from the demo's rows** (`packages/db/src/demo.ts`), written
   that moment: they are newer than any row dated back, and an app without a
   carve-out's part has fewer. A test that counts or scrolls brings its own.
@@ -202,6 +203,6 @@ builds the web app into `.next-browser` first. Its Chromium comes with
   phone, because that's the order of the projects in `playwright.config.ts`. The check
   `browser-tests` stands for all six.
 - A page that logs an error fails its test, and so does one that its own policy
-  refuses something (`hearRefusals` in `fixtures.ts`). There are no retries: a test that
+  refuses something: quickdraw's `open` hears both. There are no retries: a test that
   fails now and then is a fault to find. `test-results/` has the page as text and
   a trace of each failure; CI uploads it.

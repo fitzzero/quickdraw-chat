@@ -28,7 +28,7 @@ git diff --stat template/dev..HEAD -- package.json 'apps/*/package.json' \
   apps/api/src/quickdraw.ts apps/api/src/app.ts apps/api/src/index.ts \
   packages/db/src/index.ts apps/api/src/mcp-server.ts apps/web/next.config.mjs apps/web/src/lib/auth.ts \
   apps/web-experimental/scripts apps/web-cloudflare apps/browser-tests eslint-plugin-project \
-  apps/api/src/__tests__/utils/browser-server.ts \
+  packages/db/src/testing.ts \
   .github/workflows/ci.yml .github/workflows/advisories.yml \
   .github/workflows/deploy.yml scripts/deploy-places.sh scripts/deploy-addresses.sh \
   pm2.config.cjs .github/workflows/quickdraw-upgrade.yml .claude
@@ -93,7 +93,7 @@ fork owns is the fork's own. These differences are in every fork:
 | `apps/web/public/sw.js`                                       | the two lines that load quickdraw's service worker from the API                                                                                                                                                                                                   | what it adds below them                                                  |
 | `apps/web-experimental/`, in a fork that kept it              | `scripts/`, the choice between the two apps in `src/ours.ts`, and the version of quickdraw-ui, the same in each `package.json` that names it: Dependabot brings its patches, and `ui:update` all others                                                           | its pages, and the addresses in `src/ours.ts` and `scripts/policy.ts`    |
 | `apps/web-cloudflare/`                                        | the settings, the scripts and `worker.ts`: a route and no custom domain, no "!" in `run_worker_first`, and the words about a token's rights                                                                                                                       | the Worker's name, and the bindings it adds                              |
-| `apps/browser-tests/`                                         | the settings, the fixtures, the steps and the reporter, with the server they start (`apps/api/src/__tests__/utils/browser-server.ts`) and the lint rule `project/by-role-and-name`                                                                                | the tests of its own pages, and its lists in `apps.ts`                   |
+| `apps/browser-tests/`                                         | the settings on quickdraw's `browserTests`, the fixtures over its `browserTest`, the steps and the reporter, with the database they open (`packages/db/src/testing.ts`) and the lint rule `project/by-role-and-name`                                              | the tests of its own pages, and its lists in `apps.ts`                   |
 | `.github/workflows/ci.yml`                                    | the call of quickdraw's `app-ci.yml`, with every gate: the secret scan, the audit, migration drift, format, lint, typecheck, the link checks, knip, `docs:check`, the build, the images, the tests and the browser tests                                          | the jobs it adds, and the call's inputs                                  |
 | `.github/workflows/advisories.yml`                            | the call of quickdraw's `app-advisories.yml`: the daily audit of `dev` and the issue it keeps                                                                                                                                                                     | the hour it runs                                                         |
 | `.github/workflows/quickdraw-upgrade.yml`                     | the call of quickdraw's own workflow, every day                                                                                                                                                                                                                   | the hour it runs, and whether a patch merges by itself (`merge-patches`) |
@@ -114,4 +114,5 @@ Run the gates the template's CI runs:
 ```bash
 bun install
 bun run audit && bun run check:ci && bun run test && bun run build && bun run test:browser
+bun run build:cloudflare && bun run test:cloudflare
 ```

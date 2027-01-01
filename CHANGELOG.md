@@ -1,5 +1,35 @@
 # Changelog
 
+## The browser tests run on quickdraw's kit (2027-01-01)
+
+No migration. Only tests have changed, and nobody who uses the app sees a difference.
+
+The server, the set-up and the pages of the browser tests come from `@fitzzero/quickdraw-core/testing/browser`, and the
+tests' database from its `testDatabase`. A fix to them comes with the next version of quickdraw. Every test is still there.
+
+**If you have browser tests of your own,** they ask for `server` and `seeded` in the place of `api` and `demo`.
+`server.as("admin")` acts for one of the demo's people, and `server.as({ id })` for anybody else. `webUrl` comes from
+quickdraw.
+
+**If you have integration tests of your own that bring a client,** call `testDatabase.use(client)` in the place of
+`setTestPrisma(client)`, and `testDatabase.open()` to get back. `testDatabase.close()` takes the place of
+`closeTestDatabase()`.
+
+### Changed
+
+- **With `TEST_DATABASE_URL`, the tests' databases are called `test_quickdraw_starter…`.** The ones before,
+  `test_worker_…`, stay on your PostgreSQL until you drop them.
+- **A page that a test opens in a second tab** fails its test, too, when it logs an error.
+- **The netcode bench runs with `TEST_DATABASE_URL`, too.**
+- **What a browser test does to boards** is in a fixture of its own: `boards.agentOf`, `boards.giveRoomFor`,
+  `boards.talked` and `boards.newerDraws`.
+
+### Removed
+
+- From `apps/api/src/__tests__/utils`: `browser-server.ts` and `test-template.ts`.
+- From `apps/browser-tests`: `cloudflare-setup.ts`, and `webUrl` in `apps.ts`.
+- From `@project/db/testing`: `setTestPrisma` and `closeTestDatabase`.
+
 ## Notifications come from quickdraw 5.11.1 (2027-01-01)
 
 No migration. Whoever gets notifications today keeps getting them.

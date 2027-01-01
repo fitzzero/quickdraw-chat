@@ -38,6 +38,8 @@ readCommitOfUi();
  * quickdraw-ui leaves whoever has done that where they are. So only what a test presses counts.
  */
 function countOnlyHands(): void {
+  // In a tab that a link has opened, Playwright runs this twice
+  if (Object.hasOwn(navigator, "userActivation")) return;
   const now = { hasBeenActive: false, isActive: false };
   const press = ({ isTrusted }: Event): void => {
     now.hasBeenActive ||= isTrusted;
