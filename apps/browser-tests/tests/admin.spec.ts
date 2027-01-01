@@ -48,7 +48,8 @@ describePage(["/admin", "/admin/[serviceName]"], "one right", () => {
     ]);
     await expect(other.getByRole("heading", { name: "Access Denied" })).toBeVisible();
     await page.getByRole("row", { name: "user@demo.local" }).click();
-    await page.getByRole("switch", { name: "Chats" }).click();
+    await page.getByRole("combobox", { name: "Chats" }).click();
+    await page.getByRole("option", { name: "Admin" }).click();
     await page.getByRole("button", { name: "Save Access" }).click();
     await expect(other.getByRole("heading", { name: "Chats", level: 1 })).toBeVisible();
   });
@@ -172,7 +173,7 @@ describePage("/admin/[serviceName]", "somebody's rights", () => {
     await name.fill("Robin");
     mend();
     await page.getByRole("button", { name: "Try again" }).click();
-    await expect(page.getByRole("switch", { name: "Chats" })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Chats" })).toBeVisible();
     await expect(name).toHaveValue("Robin");
   });
 });

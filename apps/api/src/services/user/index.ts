@@ -44,8 +44,9 @@ export function configureUsers(options: UsersOptions): void {
 
 /**
  * The admin screens: every user, for holders of a service-wide Admin grant.
- * `grants: true` shows and writes `serviceAccess` through `adminUpdate`, for
- * callers whose own userService grant is Admin only; the tracked write
+ * `grants: true` shows `serviceAccess` and writes it, single grants through
+ * `adminSetGrants` and the whole set through `adminUpdate` (the hooks below
+ * hear both as `adminUpdate`), for callers whose own userService grant is Admin only; the tracked write
  * refreshes the user's open sockets (the server names the column in
  * `auth.serviceAccessSource`). A delete removes the user's rows in every
  * service first, in its transaction (`deleteUserRows`), and once it
@@ -147,5 +148,6 @@ export const userService = qd.defineService(userContract, {
     adminCreate: { ...userAdmin.adminCreate, kinds: ["user"] },
     adminUpdate: { ...userAdmin.adminUpdate, kinds: ["user"] },
     adminDelete: { ...userAdmin.adminDelete, kinds: ["user"] },
+    adminSetGrants: { ...userAdmin.adminSetGrants, kinds: ["user"] },
   },
 });

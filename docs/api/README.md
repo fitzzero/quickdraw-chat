@@ -14,7 +14,7 @@ One page per service, generated from its contract by `quickdraw-docs`.
 | [inputsService](inputsService.md)         | What a person has chosen on the page that shows every input: a name, a size, some days. Nothing else reads it.                                                                                             | 2       | 0           | 0       | 0        | 0      |
 | [messageService](messageService.md)       | The messages of chats: post one to a chat the caller is a member of, read a chat's history, and delete a message.                                                                                          | 9       | 1           | 0       | 0        | 0      |
 | [pushService](pushService.md)             | The Web Push endpoints of the caller's browsers, which get a notification of each new message while the user is away.                                                                                      | 9       | 0           | 0       | 0        | 0      |
-| [userService](userService.md)             | Users: anyone signed in may read a user's public profile; a user reads their own row and changes their name or image, as may a service-wide Moderate.                                                      | 10      | 0           | 0       | 0        | 0      |
+| [userService](userService.md)             | Users: anyone signed in may read a user's public profile; a user reads their own row and changes their name or image, as may a service-wide Moderate.                                                      | 11      | 0           | 0       | 0        | 0      |
 
 ## Dependencies
 

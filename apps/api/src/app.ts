@@ -143,6 +143,7 @@ export const app = defineApp(qd, {
       "userService.adminCreate",
       "userService.adminUpdate",
       "userService.adminDelete",
+      "userService.adminSetGrants",
     ],
     // ── quickdraw-experimental:start ──
     tools: (running) =>

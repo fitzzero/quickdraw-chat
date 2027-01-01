@@ -121,8 +121,8 @@ how the web app uses it.
   `adminGet`'s cache (`setData`), never in React state. The forms show the
   fields whose `showInForm` is not `false`; a user's grants
   (`showInForm: false` on the server) have their own editor
-  (`UserServiceAccessEditor`, written through `adminUpdate`), shown for the
-  field the kit marks `kind: "grants"`.
+  (`UserServiceAccessEditor`, which sends only the changed grants through
+  `adminSetGrants`), shown for the field the kit marks `kind: "grants"`.
 - **Sign-in and sign-out** go through the auth routes kit with the client's
   `signInUrl(provider, { ...AUTH_ROUTES, returnTo })`, `signOut(AUTH_ROUTES)`
   and `signOutEverywhere(AUTH_ROUTES)` (`AUTH_ROUTES` in

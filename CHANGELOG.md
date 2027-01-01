@@ -6,9 +6,19 @@ No migration. An app takes the version with `bunx @fitzzero/quickdraw-codemod@la
 
 ### Changed
 
+- **An administrator sees and sets every right of a user.** Each service has a menu on the user's admin page: None, Read,
+  Moderate or Admin. Rights on other services, such as one that is gone, stand below it and can be removed. A save sends
+  only what was changed (`adminSetGrants`, for people and no agents), so it no longer undoes what somebody else has
+  changed meanwhile.
 - **The quickdraw-ui app leaves two more things to quickdraw.** `holdAdminServices` says itself why a service gave no
   answer, and asks again (`refresh`). And `editsOf` keeps what somebody has typed while they sign in again, so the page
   about oneself needs no copy of it.
+
+### Fixed
+
+- **The forms of the admin pages keep what was typed.** Their fields are locked while a save runs, which would drop it. An
+  emptied field is sent as "nothing", and a number never as 0, or not at all if nothing was in it. And a text with
+  several lines keeps them.
 
 ## The server, its sign-in and its database come from quickdraw (2026-12-31)
 

@@ -4,8 +4,8 @@ import * as React from "react";
 import {
   Box,
   Typography,
-  Switch,
-  FormControlLabel,
+  Select,
+  MenuItem,
   Button,
   Divider,
   CircularProgress,
@@ -23,89 +23,123 @@ interface UserServiceAccessEditorProps {
   userId: string;
 }
 
-/** A change to one service's grant: Admin, or `null` to take the grant away, whatever its level. */
-type GrantChange = "Admin" | null;
+/** A change to one service's grant: a level, or `null` to take the grant away. */
+type GrantChange = AccessLevel | null;
 
 /** The changed grants by service name; a service that is not here is unchanged. */
 type GrantChanges = Readonly<Record<string, GrantChange>>;
 
-/**
- * `saved` with `changes` on top: every grant the user has once they are saved.
- * A stored level the app does not know is left out: the server reads it as no
- * grant and refuses a write with it.
- */
-function withChanges(
-  saved: Readonly<Record<string, AccessLevel>> | null | undefined,
-  changes: GrantChanges,
-): Record<string, AccessLevel> {
-  const kept = Object.entries(saved ?? {}).filter(
-    ([name, level]) => !(name in changes) && isAccessLevel(level),
+/** The levels a service can be given here ("Public" says nothing as a service-wide grant). */
+const LEVELS = [
+  ["Read", "levelRead"],
+  ["Moderate", "levelModerate"],
+  ["Admin", "levelAdmin"],
+] as const;
+
+/** A menu's value for no grant. */
+const NONE = "";
+
+/** A stored grant as text, whatever was written past the app: none is "". */
+function storedText(level: unknown): string {
+  if (level === null || level === undefined) return NONE;
+  return typeof level === "string" ? level : JSON.stringify(level);
+}
+
+/** `changes` without the named services. */
+function without(changes: GrantChanges, names: ReadonlySet<string>): GrantChanges {
+  return Object.fromEntries(Object.entries(changes).filter(([name]) => !names.has(name)));
+}
+
+/** One line of the editor: the service's name, then what can be done with its grant. */
+function AccessRow({
+  label,
+  labelId,
+  children,
+}: {
+  label: string;
+  labelId?: string;
+  children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+      <Typography
+        id={labelId}
+        variant="body2"
+        sx={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}
+      >
+        {label}
+      </Typography>
+      {children}
+    </Box>
   );
-  const granted = Object.entries(changes).filter(
-    (entry): entry is [string, "Admin"] => entry[1] !== null,
-  );
-  return Object.fromEntries([...kept, ...granted]);
 }
 
 /**
- * Component for editing a user's service-level admin access.
- * Displays toggles for each service with Admin on/off.
+ * Component for editing a user's service-wide grants: a menu of levels for
+ * each service whose admin screen this administrator has, and the user's
+ * other grants (of a removed service, or one without a menu here) with a
+ * button that removes them. A stored value that is no level is shown as it is.
  *
  * The grants come from the user's live row (an administrator reads it at
- * Admin) and are written by the admin kit's `adminUpdate`, which writes
- * `serviceAccess` for callers whose own userService grant is Admin (the
- * service passes `grants: true`). The form holds only what the administrator
- * changed, and a save puts that on the live row's grants. A grant no switch
- * shows as on (below Admin, or on a service without a switch here) is listed
- * under the switches. The live row shows the saved grants once the write lands, and the user's open sockets get them
- * from the server (`qd:access`).
+ * Admin). The form holds only what the administrator changed, and a save
+ * sends only that, through the admin kit's `adminSetGrants` (for callers
+ * whose own userService grant is Admin): a grant changed elsewhere meanwhile
+ * stays. The live row shows the saved grants once the write lands, and the
+ * user's open sockets get them from the server (`qd:access`).
  */
 export function UserServiceAccessEditor({
   userId,
 }: UserServiceAccessEditorProps): React.ReactElement {
   const t = useTranslations("Admin");
   const errorText = useErrorText();
-  const unshownLabelId = React.useId();
+  const baseId = React.useId();
   const { services: adminServices, isLoading: servicesLoading } = useAdminServices(qd);
   const row = qd.userService.useEntity(userId);
   const { data: user, error, isRemoved } = row;
-  const setServiceAccess = qd.userService.admin.adminUpdate.useMutation();
-  const isSaving = setServiceAccess.isPending;
+  const setGrants = qd.userService.admin.adminSetGrants.useMutation();
+  const isSaving = setGrants.isPending;
 
   // The admin's own changes (a form draft), never a copy of the saved grants:
   // those stay the live row's, so a change made elsewhere shows here once the
-  // row has it, and is part of the next save
+  // row has it
   const [changes, setChanges] = React.useState<GrantChanges>({});
   const saved = user?.serviceAccess;
-  const access = withChanges(saved, changes);
-  const displayNames = new Map(adminServices.map((s) => [s.serviceName, s.displayName]));
-  // What the user holds, or would hold after a save, that no switch shows as
-  // on: a level below Admin, or a service this administrator has no switch
-  // for (not theirs, or its admin screen did not load)
-  const unshown = Object.entries(access).filter(
-    ([name, level]) => level !== "Admin" || !displayNames.has(name),
+  const shownNames = new Set(adminServices.map((s) => s.serviceName));
+  // What the user holds that has no menu: a removed service, one that is not
+  // this administrator's, or one whose admin screen did not load
+  const unshown = Object.entries(saved ?? {}).filter(
+    ([name, level]) => !shownNames.has(name) && storedText(level) !== NONE,
   );
   const hasChanges = Object.keys(changes).length > 0;
 
-  // Toggle admin access for a service: a switch back at the saved grant is no change
-  const handleToggle = (serviceName: string, checked: boolean): void => {
-    const isSaved = checked === (saved?.[serviceName] === "Admin");
+  /** What a menu shows: the change, or the saved grant. */
+  const levelOf = (serviceName: string): string =>
+    storedText(serviceName in changes ? changes[serviceName] : saved?.[serviceName]);
+
+  // A grant put back to the saved one is no change
+  const change = (serviceName: string, next: string): void => {
+    const isSaved = next === storedText(saved?.[serviceName]);
     setChanges((prev) => {
-      const { [serviceName]: _previous, ...rest } = prev;
-      return isSaved ? rest : { ...rest, [serviceName]: checked ? "Admin" : null };
+      const rest = without(prev, new Set([serviceName]));
+      return isSaved ? rest : { ...rest, [serviceName]: isAccessLevel(next) ? next : null };
     });
   };
 
-  // Grant or revoke every service shown here; the user's other grants stay
-  const changeAll = (change: GrantChange): void => {
-    setChanges(Object.fromEntries(adminServices.map((s) => [s.serviceName, change])));
+  // Grant or revoke every service with a menu; the user's other grants, and
+  // what was chosen for them, stay
+  const changeAll = (next: GrantChange): void => {
+    const changed = adminServices
+      .map((s) => s.serviceName)
+      .filter((name) => storedText(saved?.[name]) !== storedText(next));
+    setChanges((prev) => ({
+      ...without(prev, shownNames),
+      ...Object.fromEntries(changed.map((name) => [name, next])),
+    }));
   };
 
-  // Save changes: adminUpdate replaces every grant, so the ones the user
-  // keeps go along, as the live row has them now
   const handleSave = (): void => {
-    setServiceAccess.mutate(
-      { id: userId, data: { serviceAccess: access } },
+    setGrants.mutate(
+      { id: userId, changes },
       {
         onSuccess: () => {
           setChanges({});
@@ -117,7 +151,7 @@ export function UserServiceAccessEditor({
   // Cancel changes
   const handleCancel = (): void => {
     setChanges({});
-    setServiceAccess.reset();
+    setGrants.reset();
   };
 
   // No row will come: a spinner would wait forever
@@ -125,8 +159,8 @@ export function UserServiceAccessEditor({
     return <LoadFailed title={t("accessLoadFailed")} error={error} onRetry={() => row.refresh()} />;
   }
 
-  // Without the saved grants (a row read below Admin leaves them out) there is
-  // nothing to put the changes on: a save would drop every other grant
+  // Without the saved grants (a row read below Admin leaves them out) the
+  // menus would say "None" for a service the user may well have
   if (servicesLoading || saved === undefined) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", py: 2 }}>
@@ -152,47 +186,91 @@ export function UserServiceAccessEditor({
         </Typography>
       </Box>
 
-      {setServiceAccess.error !== null && (
+      {setGrants.error !== null && (
         <Alert severity="error" sx={{ mb: 2 }}>
-          {errorText(setServiceAccess.error)}
+          {errorText(setGrants.error)}
         </Alert>
       )}
 
-      {/* Service toggles: the services whose admin screens this administrator has */}
+      {/* The services whose admin screens this administrator has */}
       <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-        {adminServices.map((service) => (
-          <FormControlLabel
-            key={service.key}
-            control={
-              <Switch
-                checked={access[service.serviceName] === "Admin"}
-                onChange={(e): void => {
-                  handleToggle(service.serviceName, e.target.checked);
-                }}
+        {adminServices.map(({ key, serviceName, displayName }) => {
+          const labelId = `${baseId}-${serviceName}`;
+          const stored = storedText(saved?.[serviceName]);
+          return (
+            <AccessRow key={key} label={displayName} labelId={labelId}>
+              <Select
                 size="small"
-              />
-            }
-            label={
-              <Typography variant="body2">
-                {t("adminAccessFor", { service: service.displayName })}
-              </Typography>
-            }
-          />
-        ))}
+                displayEmpty
+                labelId={labelId}
+                value={levelOf(serviceName)}
+                onChange={(e): void => {
+                  change(serviceName, e.target.value);
+                }}
+                disabled={isSaving}
+                sx={{ width: 140, flexShrink: 0 }}
+              >
+                <MenuItem value={NONE}>{t("levelNone")}</MenuItem>
+                {LEVELS.map(([level, name]) => (
+                  <MenuItem key={level} value={level}>
+                    {t(name)}
+                  </MenuItem>
+                ))}
+                {/* "Public", or no level at all: shown as it is stored */}
+                {stored !== NONE && !LEVELS.some(([level]) => level === stored) && (
+                  <MenuItem value={stored}>{stored}</MenuItem>
+                )}
+              </Select>
+            </AccessRow>
+          );
+        })}
       </Box>
 
-      {/* The grants no switch shows as on: "Revoke All" can leave some */}
+      {/* The grants without a menu: "Revoke All" leaves them */}
       {unshown.length > 0 && (
         <Box sx={{ mt: 2 }}>
-          <Typography id={unshownLabelId} variant="body2" color="text.secondary">
+          <Typography id={`${baseId}-other`} variant="body2" sx={{ fontWeight: 600 }}>
             {t("otherAccess")}
           </Typography>
-          <Box component="ul" aria-labelledby={unshownLabelId} sx={{ m: 0, pl: 3 }}>
-            {unshown.map(([name, level]) => (
-              <Typography key={name} component="li" variant="body2">
-                {t("otherAccessEntry", { service: displayNames.get(name) ?? name, level })}
-              </Typography>
-            ))}
+          <Typography variant="caption" color="text.secondary">
+            {t("otherAccessHint")}
+          </Typography>
+          <Box
+            component="ul"
+            aria-labelledby={`${baseId}-other`}
+            sx={{ m: 0, p: 0, listStyle: "none" }}
+          >
+            {unshown.map(([name, level]) => {
+              const isStaged = name in changes;
+              const stored = storedText(level);
+              return (
+                <li key={name}>
+                  <AccessRow label={name}>
+                    <Typography
+                      variant="body2"
+                      component={isStaged ? "del" : "span"}
+                      color={isStaged ? "text.disabled" : "text.primary"}
+                      sx={{ overflowWrap: "anywhere" }}
+                    >
+                      {stored}
+                    </Typography>
+                    <Button
+                      size="small"
+                      color={isStaged ? "primary" : "error"}
+                      aria-label={t(isStaged ? "undoRemoveAccessFor" : "removeAccessFor", {
+                        service: name,
+                      })}
+                      onClick={(): void => {
+                        change(name, isStaged ? stored : NONE);
+                      }}
+                      disabled={isSaving}
+                    >
+                      {t(isStaged ? "undoRemoveAccess" : "removeAccess")}
+                    </Button>
+                  </AccessRow>
+                </li>
+              );
+            })}
           </Box>
         </Box>
       )}
