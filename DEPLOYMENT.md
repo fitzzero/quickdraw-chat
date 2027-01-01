@@ -886,10 +886,10 @@ verified it. Once, before the admins sign in again:
    ```
 
 2. Have each admin sign in with a provider that verifies their address. If
-   the sign-in is refused (the log says "its verified email is held by a
-   user no provider verified it for"), another user claimed the address
-   unverified: give that user another address, or delete it, then sign in
-   again:
+   the sign-in is refused (the log says "Refused a sign-in: another account
+   signs in to the user with its address, which nobody had verified for
+   them"), another user claimed the address unverified: give that user
+   another address, or delete it, then sign in again:
 
    ```sql
    UPDATE users SET email = id || '@unclaimed.local' WHERE id = '<user_id>';

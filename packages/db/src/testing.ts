@@ -16,6 +16,8 @@ export function openTestDatabase(options: DatabaseOptions): Database<PrismaClien
   return openDatabase((made) => new PrismaClient(made), options);
 }
 
+/** What getTestPrisma opened by itself, which closeTestDatabase closes. */
+let _opened: Database<PrismaClient> | undefined;
 let _testPrisma: PrismaClient | undefined;
 let _testDb: Tracked<PrismaClient> | undefined;
 
@@ -41,7 +43,8 @@ function getTestPrisma(): PrismaClient {
     // Its limits go by the clock that a test can move: with the server's 20 s, a write that takes a
     // few milliseconds counts as lost once a test has let half a minute pass
     const limits = { limitMs: HOUR, connectMs: HOUR };
-    _testPrisma = openTestDatabase({ url, ...limits, max: 10, min: 0 }).prisma;
+    _opened = openTestDatabase({ url, ...limits, max: 10, min: 0 });
+    _testPrisma = _opened.prisma;
   }
   return _testPrisma;
 }
@@ -73,13 +76,25 @@ export const testDb: Tracked<PrismaClient> = new Proxy({} as Tracked<PrismaClien
 /**
  * The test database in the shape that an app takes its database in:
  * `app.build({ database: testDatabase })`. Closing it does nothing, since the
- * worker goes on using it.
+ * test file goes on using it: `closeTestDatabase` ends it.
  */
 export const testDatabase = {
   db: testDb,
   prisma: testPrisma,
   close: (): Promise<void> => Promise.resolve(),
 };
+
+/**
+ * Closes the connections to PostgreSQL that the test clients opened, once a test
+ * file is done. A client given to `setTestPrisma` is closed by whoever made it.
+ */
+export async function closeTestDatabase(): Promise<void> {
+  const opened = _opened;
+  _opened = undefined;
+  _testPrisma = undefined;
+  _testDb = undefined;
+  await opened?.close();
+}
 
 /**
  * Reset the test database by truncating all public tables (dynamic discovery,

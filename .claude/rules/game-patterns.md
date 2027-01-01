@@ -6,6 +6,7 @@ paths:
   - "apps/api/src/__tests__/services/game.int.test.ts"
   - "apps/api/src/__tests__/services/party.int.test.ts"
   - "apps/api/src/__tests__/services/definition.int.test.ts"
+  - "apps/api/src/__tests__/services/game-start.int.test.ts"
   - "apps/api/src/__tests__/services/__budgets__/game.int.test.ts.json"
   - "apps/api/src/utils/ttl-cache.ts"
   - "apps/web/src/game/**/*"

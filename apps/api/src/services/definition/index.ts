@@ -21,11 +21,21 @@ type DefinitionChangedListener = (definition: ChangedDefinition) => void;
 const MAX_LISTED_DEFINITIONS = 500;
 
 /** Who hears about definition edits, as module state. */
-const changedListeners: DefinitionChangedListener[] = [];
+const changedListeners = new Set<DefinitionChangedListener>();
 
-/** Subscribe to admin edits (e.g. the game sim hot-reloads tunables). */
-export function onChanged(listener: DefinitionChangedListener): void {
-  changedListeners.push(listener);
+/**
+ * Subscribe to admin edits (e.g. the game sim hot-reloads tunables). Call
+ * what it returns to hear no more of them; calling it again does nothing.
+ */
+export function onChanged(listener: DefinitionChangedListener): () => void {
+  // An entry of its own, so the same listener subscribed twice ends one at a time
+  const entry: DefinitionChangedListener = (definition) => {
+    listener(definition);
+  };
+  changedListeners.add(entry);
+  return () => {
+    changedListeners.delete(entry);
+  };
 }
 
 /**
@@ -33,6 +43,7 @@ export function onChanged(listener: DefinitionChangedListener): void {
  * committed: a listener that throws is logged and stops none of the others.
  */
 export function notifyChanged(definition: ChangedDefinition): void {
+  // A set: one that unsubscribes while it is told makes no other miss its turn
   for (const listener of changedListeners) {
     try {
       listener(definition);
