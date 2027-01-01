@@ -7,7 +7,7 @@ const KINDS = [
   "user",
   "agent",
   // ── quickdraw-experimental:start ──
-  // An agent with a key for boards, which opens nothing else (auth/board-keys.ts)
+  // An agent with a key for boards, which opens nothing else (services/board/keys.ts)
   "board-agent",
   // ── quickdraw-experimental:end ──
 ] as const;

@@ -109,27 +109,24 @@ streams: { world: { seed: () => [runtime.keyframe()], validate: "development" } 
   // ── quickdraw-game:end ──
 
   featAuth: {
-    path: "apps/api/src/auth/index.ts",
-    lines: [105, 145],
+    path: "apps/api/src/app.ts",
+    lines: [43, 76],
     language: "ts",
-    code: `// quickdraw's auth routes kit, over the app's Session table:
+    code: `// The server, with its sign-in over the tables User, Account and Session:
 // /auth/{provider}/start and /callback, /auth/me, /auth/logout(-all)
-const keys = { sessions: prismaSessions(prisma), jwtSecret: jwtSecretFromEnv() };
-const routes = createAuthRoutes({
-  providers: [
-    google.optional({ clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }),
-    discord.optional({ clientId: env.DISCORD_CLIENT_ID, clientSecret: env.DISCORD_CLIENT_SECRET }),
-    mock({ listUsers: () => listMockUsers(prisma) }), // dev sign-in, refused in production
-  ],
-  ...keys,
-  // users are written through the tracked client, so a screen showing one hears a sign-in
-  onLogin: (profile, provider) => qd.run(() => upsertOAuthUser(db, profile, provider)),
-  allowedOrigins,
-  publicUrl: apiUrl(),
+export const app = defineApp(qd, {
+  name: "quickdraw-starter",
+  database,
+  services,
+  signIn: {
+    // each has its keys from the settings, and one without them isn't offered
+    with: ["google", "discord", "github", "demo"], // "demo" is refused in production
+    successPath: "/",
+  },
 });
 
-// Sockets and HTTP calls check the same revocable sessions
-qd.createServer({ app, services, db, auth: { authenticate: socketAuth({ ...keys, allowedOrigins }) } });`,
+// Sockets, HTTP calls and the app's own routes check the same revocable sessions
+await app.start();`,
   },
 
   featAdmin: {

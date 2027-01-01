@@ -4,7 +4,7 @@ import { admin, owner } from "@fitzzero/quickdraw-core/server";
 import { isPushServiceUrl, pushContract } from "@project/shared";
 import webpush from "web-push";
 import type { db as appDb } from "../../db.js";
-import { createServiceLogger, errorMeta } from "../../utils/logger.js";
+import { createServiceLogger } from "../../utils/logger.js";
 import { qd } from "../../quickdraw.js";
 
 type Db = typeof appDb;
@@ -173,7 +173,7 @@ async function sendToUsers(
           gone.push(sub.id);
           logger.info("Removing stale push subscription", { userId: sub.userId, statusCode });
         } else {
-          logger.debug("Push send failed", { userId: sub.userId, statusCode, ...errorMeta(error) });
+          logger.debug("Push send failed", { userId: sub.userId, statusCode, error });
         }
         throw error;
       }
@@ -237,7 +237,7 @@ export function notifyNewMessage(
   void qd
     .run(() => deliverMessagePush(db, message), { detached: true })
     .catch((error: unknown) => {
-      logger.error("Chat message push failed", { chatId: message.chatId, ...errorMeta(error) });
+      logger.error("Chat message push failed", { chatId: message.chatId, error });
     });
 }
 

@@ -250,15 +250,10 @@ if [ -n "$PORT" ]; then
     -e "s/0\.0\.0\.0:4000/0.0.0.0:${PORT}/g" \
     -e "s/API \(:*\)4000/API \1${PORT}/g"
 
-  # `?? 4000` fallbacks only where they mean the backend port — a blanket
-  # pass would also hit unrelated numeric defaults (e.g. toast durations)
-  "${SED_I[@]}" -e "s/?? 4000/?? ${PORT}/g" -e "s/\([?|][?|]\) \"4000\"/\1 \"${PORT}\"/g" \
-    apps/api/src/index.ts \
-    apps/api/src/auth/config.ts \
-    apps/api/src/auth/index.ts \
-    apps/web/src/lib/preview.ts
-  # the API image's health check and its comment: `|| 4000`, "else 4000"
-  "${SED_I[@]}" -e "s/|| 4000/|| ${PORT}/g" -e "s/else 4000/else ${PORT}/g" apps/api/Dockerfile
+  # What a page takes for the API's port when its address names none
+  "${SED_I[@]}" "s/|| \"4000\"/|| \"${PORT}\"/" apps/web/src/lib/preview.ts
+  # the port of the API's image, which its health check asks too
+  "${SED_I[@]}" "s/^ENV PORT=4000\$/ENV PORT=${PORT}/" apps/api/Dockerfile
   # the devcontainer's forwardPorts list, one port a line
   "${SED_I[@]}" "s/^\([[:space:]]*\)4000,\$/\1${PORT},/" .devcontainer/conveyor/devcontainer.json
 fi

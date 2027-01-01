@@ -37,7 +37,7 @@ import {
 } from "@fitzzero/quickdraw-ui/board";
 import { boardContract } from "@project/shared";
 import { qd } from "../../quickdraw.js";
-import { createServiceLogger, errorMeta } from "../../utils/logger.js";
+import { createServiceLogger } from "../../utils/logger.js";
 import { Agents } from "./agents.js";
 import { type Db, NEWER, newQueue, readBoard, type Row, waitForNewer } from "./database.js";
 import type { Drawing } from "./drawing.js";
@@ -344,7 +344,7 @@ export class OpenBoard {
       try {
         await this.write();
       } catch (error) {
-        logger.error("A board wasn't stored", { board: this.id, error: errorMeta(error) });
+        logger.error("A board wasn't stored", { board: this.id, error });
         this.soon(this.times.latest);
       }
     });

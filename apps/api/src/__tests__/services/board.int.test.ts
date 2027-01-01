@@ -598,7 +598,7 @@ describe("nothing that was drawn gets lost", () => {
   });
 
   it("nor what nobody can read, which stays with the board until somebody has looked at it", async () => {
-    const warned = vi.spyOn(logger, "warn").mockReturnValue(logger);
+    const warned = vi.spyOn(logger, "warn").mockReturnValue();
     const { id, ada } = await shop();
     // Somebody has changed the row by hand
     const original = {
@@ -740,7 +740,7 @@ describe("nothing that was drawn gets lost", () => {
       });
 
       it("and somebody hears of what can't be done there, or the log says it", async () => {
-        const warned = vi.spyOn(logger, "warn").mockReturnValue(logger);
+        const warned = vi.spyOn(logger, "warn").mockReturnValue();
         const board = await together(inHome("Menu"));
         const save: Change = { do: "add", into: "Home.Menu", box: { name: "Save" } };
         const text = await bothDraw(
@@ -897,7 +897,7 @@ describe("nothing that was drawn gets lost", () => {
       });
 
       it("lets go of it when it finds the other row, and says once what it hasn't stored", async () => {
-        const warned = vi.spyOn(logger, "warn").mockReturnValue(logger);
+        const warned = vi.spyOn(logger, "warn").mockReturnValue();
         const { id, ben, pageA, pageB } = await together();
         const newer = await elsewhere(id, { isNewer: true });
         // Both draw in the same moment: this one has taken a stroke, and the row doesn't have it yet

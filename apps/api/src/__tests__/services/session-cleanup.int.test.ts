@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { deleteExpiredSessions } from "@fitzzero/quickdraw-core/server/auth";
 import { testPrisma, resetDatabase } from "@project/db/testing";
-import { deleteExpiredSessions } from "../../auth/sessions.js";
 import { createTestUser } from "../factories/user-factory.js";
 
 describe("Expired-session cleanup", () => {

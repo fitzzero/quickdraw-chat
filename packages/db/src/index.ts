@@ -1,104 +1,36 @@
-import type { PrismaClient } from "../prisma/generated/prisma/client.js";
-import { trackPrisma, type Tracked } from "@fitzzero/quickdraw-core/prisma";
-import type { Pool } from "pg";
-import { type Logs, openDatabase, queryLimit } from "./client.js";
+import type { Tracked } from "@fitzzero/quickdraw-core/prisma";
+import { openDatabase } from "@fitzzero/quickdraw-core/prisma/postgres";
+import { PrismaClient } from "../prisma/generated/prisma/client.js";
 
-export { queryLimitProblem } from "./client.js";
-
-// Singleton pattern for Prisma client with lazy initialization
-const globalForPrisma: typeof globalThis & {
-  prisma?: PrismaClient;
-  prismaPool?: Pool;
-  db?: Tracked<PrismaClient>;
-} = globalThis;
-
-/**
- * What the client logs beside its errors: warnings under NODE_ENV development
- * (bun run dev), and every statement there only on request
- * (PRISMA_LOG_QUERIES=true), since a log of each query drowns the API's own.
- */
-function logs(): Logs {
-  if (process.env.NODE_ENV !== "development") return [];
-  return process.env.PRISMA_LOG_QUERIES === "true" ? ["query", "warn"] : ["warn"];
-}
-
-function createPrismaClient(): PrismaClient {
-  const connectionString = process.env.DATABASE_URL;
-  if (connectionString === undefined || connectionString === "") {
-    throw new Error("DATABASE_URL environment variable is not set");
-  }
-
-  // Default pool size is suitable for serverless (Cloud Run, Lambda)
-  // Adjust based on your deployment environment
-  // max/min connections via DB_POOL_MAX/DB_POOL_MIN, how long one query may
-  // take via DB_QUERY_TIMEOUT_MS; idle connections close after 30s; acquiring
-  // a connection times out after 10s
-  const { client, pool } = openDatabase(connectionString, {
-    limitMs: queryLimit(),
-    max: parseInt(process.env.DB_POOL_MAX ?? "20", 10),
-    min: parseInt(process.env.DB_POOL_MIN ?? "5", 10),
-    logs: logs(),
-  });
-  globalForPrisma.prismaPool = pool;
-  return client;
-}
-
-/**
- * Disconnect the client AND end the pg pool. Prisma does not end an
- * externally-owned pool, and its min idle connections otherwise keep the
- * process alive — one-shot scripts (seed, jobs) must call this to exit.
- */
-export async function disconnectPrisma(): Promise<void> {
-  await globalForPrisma.prisma?.$disconnect();
-  await globalForPrisma.prismaPool?.end();
-  globalForPrisma.prisma = undefined;
-  globalForPrisma.prismaPool = undefined;
-  globalForPrisma.db = undefined;
-}
-
-function untrackedClient(): PrismaClient {
-  globalForPrisma.prisma ??= createPrismaClient();
-  return globalForPrisma.prisma;
-}
-
-/**
- * The untracked client: quickdraw never sees its writes, so nobody
- * subscribed hears about them. For seeds, one-off scripts, the auth routes'
- * session store (sessions are not live data) and the bootstrap admin's
- * grants (`apps/api/src/auth/grants.ts`); everything else writes through
- * {@link db}.
- * ── quickdraw-game:start ──
- * The guest sign-in creates its users through it too: no subscriber can
- * hold a user made that moment.
- * ── quickdraw-game:end ──
- */
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a lazy proxy types itself by its target: no PrismaClient exists until first use, and the empty target is never read
-export const prisma = new Proxy({} as PrismaClient, {
-  get(_target: PrismaClient, prop: string | symbol): unknown {
-    return Reflect.get(untrackedClient(), prop) as unknown;
-  },
-});
-
-/**
- * The tracked client (`trackPrisma`, applied last): every write through it
- * reaches the quickdraw server's flush, which sends entity frames and
- * collection deltas to subscribers. The one client the API server, the MCP
- * server and the services write through (handlers receive it as `db`);
- * whatever runs on a test database tracks that one the same way
- * (`@project/db/testing`). Created on first use, like {@link prisma}, so
- * importing this module needs no `DATABASE_URL`. Its type carries
- * quickdraw's mark (`Tracked<PrismaClient>`), so a helper that writes takes
- * it by that type and the untracked {@link prisma} handed to one is a type
- * error.
- */
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a lazy proxy types itself by its target: no tracked client exists until first use, and the empty target is never read
-export const db: Tracked<PrismaClient> = new Proxy({} as Tracked<PrismaClient>, {
-  get(_target: Tracked<PrismaClient>, prop: string | symbol): unknown {
-    globalForPrisma.db ??= trackPrisma(untrackedClient());
-    return Reflect.get(globalForPrisma.db, prop) as unknown;
-  },
-});
-
-// Re-export the Prisma client module. `export *` includes PrismaClient as
-// both a value (for `new PrismaClient(...)` in tests) and a type.
+// The Prisma client module: `PrismaClient` as a value (for `new PrismaClient(...)`
+// in tests) and as a type, and the types of every row.
 export * from "../prisma/generated/prisma/client.js";
+
+const database = openDatabase((options) => new PrismaClient(options));
+
+/**
+ * The app's database, as quickdraw opens it. Nothing connects before the first
+ * use, so importing this needs no `DATABASE_URL`. `import * as database from
+ * "@project/db"` is what `defineApp` takes (`apps/api/src/app.ts`).
+ *
+ * - `db` is tracked: every write through it reaches the pages that are
+ *   subscribed. Handlers get it, and everything that somebody watches is
+ *   written through it.
+ * - `prisma` isn't: nobody hears of its writes. It's for seeds, scripts, the
+ *   sessions and the first administrator's grants.
+ *   ── quickdraw-game:start ──
+ *   The guest sign-in creates its users through it too: nobody can be
+ *   subscribed to a user made that moment.
+ *   ── quickdraw-game:end ──
+ * - `close` ends the connections. A script that doesn't call it never ends.
+ * - `problem` says why the server must not start with these settings
+ *   (`DB_QUERY_TIMEOUT_MS`, `DB_POOL_MAX`, `DB_POOL_MIN`).
+ *
+ * No query waits for ever: .claude/rules/database-patterns.md, "When the
+ * database goes silent".
+ */
+// oxlint-disable-next-line typescript/unbound-method -- quickdraw says to take them out like this, and neither uses `this`
+export const { prisma, close, problem } = database;
+// quickdraw-5.0 finding: `db` has its type written out. The one that TypeScript finds by
+// itself goes into the built types as a copy of quickdraw's mark, and `qd` takes no copy
+export const db: Tracked<PrismaClient> = database.db;

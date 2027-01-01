@@ -1,16 +1,14 @@
 /**
  * The API for one worker of the browser tests (apps/browser-tests): every
- * service and the sign-in routes, put together as index.ts does it, over a
+ * service, the sign-in and the routes, as index.ts starts them, over a
  * database of the worker's own (PGlite, in the test's process). A test can so
  * write rows, act for somebody without a page, refuse a call, and stop the
  * server and start it again on its port, all without the protocol.
  */
 
 import { randomInt } from "node:crypto";
+import { once } from "node:events";
 import { createServer as createNetServer } from "node:net";
-import cookieParser from "cookie-parser";
-import cors from "cors";
-import express, { type Express } from "express";
 import type { ErrorCode } from "@fitzzero/quickdraw-core";
 import { issueSession } from "@fitzzero/quickdraw-core/server/auth";
 import { openPgliteFromTemplate, withSavepoints } from "@fitzzero/quickdraw-core/testing/prisma";
@@ -19,18 +17,16 @@ import {
   resetDatabase,
   seedDemo,
   setTestPrisma,
-  testDb,
+  testDatabase,
   testPrisma,
   type DemoRows,
 } from "@project/db/testing";
-import { isAllowedOrigin } from "../../auth/config.js";
-import { createAppAuth, type AppAuth } from "../../auth/index.js";
-import { qd, userPrincipal } from "../../quickdraw.js";
-import { serviceNames, services } from "../../services/index.js";
-import { configureUsers } from "../../services/user/index.js";
+import { app } from "../../app.js";
+import { userPrincipal } from "../../quickdraw.js";
 import { TEST_TEMPLATE } from "./test-template.js";
 // ── quickdraw-game:start ──
 import {
+  activeGameRuntime,
   createGameRuntime,
   type GameRuntime,
   type GameRuntimeOptions,
@@ -41,18 +37,13 @@ const QUIET_WORLD: GameRuntimeOptions = { simSeed: 42, tunables: { npcCount: 0 }
 // ── quickdraw-game:end ──
 // ── quickdraw-experimental:start ──
 import type { Change } from "@fitzzero/quickdraw-ui/bones";
-import { boardKeyFor, createAgentsRouter } from "../../auth/board-keys.js";
-import { createBoards } from "../../services/board/rooms.js";
+import { boardKeyFor } from "../../services/board/keys.js";
+import { boards, createBoards } from "../../services/board/rooms.js";
 import { LEAST } from "../../services/board/weight.js";
 import { agentWith } from "./board-agent.js";
 import { addThreads } from "./board-threads.js";
 import { newerTakesOver, otherServer } from "./other-server.js";
 // ── quickdraw-experimental:end ──
-
-type CorsOrigin = (
-  from: string | undefined,
-  callback: (error: Error | null, allow?: boolean) => void,
-) => void;
 
 const silent = (): void => undefined;
 /** Errors only: what a test provokes on purpose is refused before a service runs. */
@@ -67,22 +58,8 @@ const quietLogger = {
   child: () => quietLogger,
 };
 
-function serve(app: Express, auth: AppAuth, origin: CorsOrigin) {
-  return qd.createServer({
-    app,
-    services,
-    db: testDb,
-    logger: quietLogger,
-    cors: { origin, credentials: true },
-    auth: auth.server,
-    // ── quickdraw-game:start ──
-    // a party is host mode, which runs over peer links (as in production)
-    peers: true,
-    // ── quickdraw-game:end ──
-  });
-}
-type Server = ReturnType<typeof serve>;
-type Caller = ReturnType<Server["dispatcher"]["caller"]>;
+type Server = Awaited<ReturnType<typeof app.build>>;
+type Caller = ReturnType<Server["server"]["dispatcher"]["caller"]>;
 
 /** What a packet is stopped for, if it is: the answer the page gets instead. */
 type Refusal = (event: string, method: unknown) => ErrorCode | undefined;
@@ -129,7 +106,7 @@ export class BrowserServer {
   /** The world that runs: a quiet one, or what a game's test gave to `start()`. */
   public game: GameRuntime | null = null;
   // ── quickdraw-game:end ──
-  private running: { readonly server: Server; readonly auth: AppAuth } | null = null;
+  private running: Server | null = null;
   // ── quickdraw-experimental:start ──
   private boards: ReturnType<typeof createBoards> | null = null;
   /** The open boards have little memory (`giveRoomFor`). */
@@ -165,42 +142,25 @@ export class BrowserServer {
     world: GameRuntimeOptions = QUIET_WORLD,
     // ── quickdraw-game:end ──
   ): Promise<void> {
-    const auth = createAppAuth({
-      prisma: testPrisma,
-      db: testDb,
-      serviceNames,
-      onRevoke: (userId, sessionId) =>
-        server.access.disconnectUser(userId, sessionId === null ? {} : { sessionId }),
-    });
-    const origin: CorsOrigin = (from, callback) => {
-      callback(null, from === undefined || isAllowedOrigin(auth.allowedOrigins, from));
-    };
-    const app = express();
-    app.use(cors({ origin, credentials: true }));
-    app.use(cookieParser());
-    app.use(express.json({ limit: "100kb" }));
-    app.use(auth.routes);
-    const server = serve(app, auth, origin);
-    configureUsers({ disconnectUser: (userId) => server.access.disconnectUser(userId) });
+    const running = await app.build({ database: testDatabase, logger: quietLogger });
+    const { server } = running;
     server.io.on("connection", (socket) => {
       socket.use((packet, next) => {
         this.pass(packet, next);
       });
     });
     // ── quickdraw-game:start ──
-    this.game = createGameRuntime(testDb, world);
+    // In the place of the one that the app has started, which has bots
+    activeGameRuntime()?.loop.stop();
+    this.game = createGameRuntime(testDatabase.db, world);
     this.game.loop.start();
     // ── quickdraw-game:end ──
     // ── quickdraw-experimental:start ──
-    this.boards = createBoards(testDb);
-    const { jwtSecret } = auth.keys;
-    const { dispatcher } = server;
-    app.use(createAgentsRouter({ dispatcher, prisma: testPrisma, jwtSecret }));
+    this.boards = boards();
     // ── quickdraw-experimental:end ──
-    await new Promise<void>((resolve) => {
-      server.httpServer.listen(this.port, resolve);
-    });
-    this.running = { server, auth };
+    server.httpServer.listen(this.port);
+    await once(server.httpServer, "listening");
+    this.running = running;
   }
 
   /** The server goes away, as in a deploy. */
@@ -211,7 +171,7 @@ export class BrowserServer {
     // ── quickdraw-experimental:start ──
     await this.boards?.close();
     // ── quickdraw-experimental:end ──
-    await this.running?.server.close();
+    await this.running?.close();
     this.running = null;
   }
 
@@ -241,7 +201,7 @@ export class BrowserServer {
   /** From now on and until the next test, only so many small boards have room at a time. Nobody is at one yet. */
   public async giveRoomFor(small: number): Promise<void> {
     await this.boards?.close();
-    this.boards = createBoards(testDb, { memory: small * LEAST, comes: 0 });
+    this.boards = createBoards(testDatabase.db, { memory: small * LEAST, comes: 0 });
     this.hasLittle = true;
   }
 
@@ -252,7 +212,7 @@ export class BrowserServer {
 
   /** An agent that works for `userId`, with its tools for boards. */
   public agentOf(userId: string): ReturnType<typeof agentWith> {
-    const { jwtSecret } = this.current().auth.keys;
+    const { jwtSecret } = this.current().keys;
     return agentWith({
       api: () => `http://127.0.0.1:${String(this.port)}`,
       key: () => boardKeyFor(userId, testPrisma, jwtSecret),
@@ -282,7 +242,7 @@ export class BrowserServer {
 
   /** The session cookie's value for a user, as a finished sign-in sets it. */
   public async sessionFor(userId: string): Promise<string> {
-    const { token } = await issueSession(this.current().auth.keys, userId, { provider: "test" });
+    const { token } = await issueSession(this.current().keys, userId, { provider: "test" });
     return token;
   }
 
@@ -325,7 +285,7 @@ export class BrowserServer {
     next();
   }
 
-  private current(): { readonly server: Server; readonly auth: AppAuth } {
+  private current(): Server {
     if (this.running === null) throw new Error("the server is stopped");
     return this.running;
   }

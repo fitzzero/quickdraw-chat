@@ -19,11 +19,11 @@ closed) is the linked `quickdraw-access.md`.
 
 ## Protected out of the box
 
-- **HTTP**: helmet on the API; one allowlist of web origins for CORS, the
+- **HTTP**: helmet's headers on the API; one allowlist of web origins for CORS, the
   sign-in's `returnTo`, cookie-authenticated sockets, HTTP calls and REST
   routes (`requireSession`: the cookie from another site's page answers 403) (`CLIENT_URL` and `EXTRA_ALLOWED_ORIGINS`, plus localhost and
   the previews of its own Conveyor pod (`CONVEYOR_WORKSPACE_ID`) under
-  `NODE_ENV` development or test only, in `auth/config.ts`; no GitHub
+  `NODE_ENV` development or test only; no GitHub
   Codespace but one those name, since anyone can open one: `load-env.sh`
   makes a Codespace's own web app `CLIENT_URL`); an
   explicit 100 kB JSON body limit; `trust proxy` from `TRUST_PROXY`, else
@@ -41,7 +41,8 @@ closed) is the linked `quickdraw-access.md`.
   ends when its session expires, and an hourly sweep deletes expired rows;
   `/auth/me`, `/auth/logout` and `/auth/logout-all` answer 403 to the
   cookie from a page outside the allowlist; provider tokens AES-256-GCM
-  encrypted at rest (`ENCRYPTION_KEY`);
+  encrypted at rest (`ENCRYPTION_KEY`, without which none is stored outside
+  development and test);
   avatars restricted to https; only an email a provider verified is stored,
   links accounts or matches `ADMIN_EMAILS` (`User.emailVerified`; an
   unverified one leaves a `<id>@<provider>.local` placeholder).
@@ -62,7 +63,7 @@ closed) is the linked `quickdraw-access.md`.
   most 10,000 rows, 1,000 collection scopes and 1,000 topic watches (one
   more is `CONFLICT`).
   <!-- ── quickdraw-experimental:start ── -->
-- **Keys for boards** (`auth/board-keys.ts`): an agent draws with a key, which
+- **Keys for boards** (`services/board/keys.ts`): an agent draws with a key, which
   opens `boardService` and nothing else. It's a bearer token for one entrance
   (`/agents`), which only exists under NODE_ENV `development` or `test`. A
   server that's reached over `https:` doesn't have it either, unless somebody

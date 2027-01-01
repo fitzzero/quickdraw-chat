@@ -1,6 +1,9 @@
 ---
 paths:
+  - "apps/api/src/app.ts"
+  # ── quickdraw-game:start ──
   - "apps/api/src/auth/**/*"
+  # ── quickdraw-game:end ──
   - "apps/web/src/lib/auth.ts"
   - "apps/web/src/app/auth/**/*"
   - "apps/web/src/components/auth/**/*"
@@ -8,19 +11,20 @@ paths:
 
 # Auth
 
-How identity works in production, on quickdraw's auth routes kit
-(`@fitzzero/quickdraw-core/server/auth`). Development sign-in (the mock
-provider, development credentials, env layering) is in
-[dev-auth.md](dev-auth.md); the hardening inventory in
+How identity works in production: quickdraw's managed sign-in, which `signIn` in
+`apps/api/src/app.ts` sets up. Development sign-in (the mock provider, development
+credentials, env layering) is in [dev-auth.md](dev-auth.md); the hardening inventory in
 [security.md](security.md).
 
 ## The pieces
 
-`createAppAuth({ prisma, db, serviceNames, onRevoke })` in
-`apps/api/src/auth/index.ts` builds everything, once per database, so every
-server root (the API, the tests) signs in the same way:
+`defineApp` (`@fitzzero/quickdraw-core/server/app`) keeps sessions, accounts and users in the
+tables `Session`, `Account` and `User`. This app says only which ways there are to sign in
+(`with`), who somebody is afterwards (`loadPrincipal`), and where a sign-in ends that names no
+page (`successPath: "/"`: without it, quickdraw sends people to `/auth/callback`, which neither
+web app has). `app.build({ database })` gives a test the same sign-in over its own database.
 
-- **Routes** (`createAuthRoutes`, one Express middleware): each provider's
+- **Routes:** each provider's
   `/auth/{provider}/start` and `/callback`, `/auth/providers`, `/auth/me`,
   `/auth/logout` and `/auth/logout-all` (POST, rate limited by the kit). A
   sign-in returns to the page that its `returnTo` names (its address, query
@@ -28,60 +32,47 @@ server root (the API, the tests) signs in the same way:
   422), to `/` when it names none, or to `/auth/login?error=...`. There is no
   page of the web app's own in between.
   <!-- ── quickdraw-game:start ── -->
-  Plus `POST /auth/guest` (`guest.ts`): a real user marked `isGuest`, so
+  Plus `POST /auth/guest` (`auth/guest.ts`): a real user marked `isGuest`, so
   signed-out visitors can play; it answers `{ userId, name, token }` (the
   token for clients without cookies; the web uses the cookie).
   <!-- ── quickdraw-game:end ── -->
-- **Providers** (`providersFor`): `google.optional(...)`,
-  `discord.optional(...)` and `github.optional(...)` from the environment
-  (nothing without credentials; one of the pair alone refuses to boot), and
-  `mock(...)` for development. GitHub's email is the address its
-  `/user/emails` lists as verified; with none verified, the user gets the
-  placeholder address (below).
-- **What is served**: the kit's `GET /auth/providers` answers
+- **Providers** (`with`): `"google"`, `"discord"` and `"github"` take their keys from the
+  environment (`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and so on). One without its keys
+  isn't offered, and one of the pair alone refuses to boot. So does a server outside
+  development and tests on which nobody could sign in. `"demo"` is the mock, for development.
+  GitHub's email is the address its `/user/emails` lists as verified; with none verified, the
+  user gets the placeholder address (below).
+- **What is served**: `GET /auth/providers` answers
   `{ providers: [{ id, name, kind }] }`, the sign-ins the routes serve now,
-  in `providersFor`'s order (the mock only while `isMockOAuthEnabled()`),
-  public and never cached; `auth.routes.providers()` answers the same in
-  process. The login page reads it.
-- **Users** (`users.ts`): `onLogin` → `upsertOAuthUser` finds the user by
-  provider account, or creates one (the user, then its account, in one
-  transaction), through the tracked `db` inside `qd.run`, so a screen
-  showing the user hears what a sign-in changes on their row (an address
-  their provider now verifies); provider tokens are stored `encrypt`ed
-  when `ENCRYPTION_KEY` is set; avatars go through `safeImageUrl`. Linking
-  by email fails closed as the linked `quickdraw-services.md` says ("Sign-in
+  in the order of `with`, public and never cached. The login page reads it.
+- **Users:** a sign-in finds the user by provider account, or creates one (the user, then its
+  account, in one transaction), through the tracked `db`, so a screen showing the user hears
+  what a sign-in changes on their row. Provider tokens are stored encrypted with
+  `ENCRYPTION_KEY`, which only development and tests may lack; an avatar has to be https.
+  Linking by email fails closed as the linked `quickdraw-services.md` says ("Sign-in
   and boot fail closed": a verified address only, `User.emailVerified`,
-  else the `<providerAccountId>@<provider>.local` placeholder). This app
-  adds: a verified address never links a user someone signed in to before
-  without a provider verifying it (any address stored before 5.0): that
-  sign-in is refused. A known account's later sign-in records an address
-  its provider now verifies (the stored one, or in place of its
-  placeholder). A new user whose name is taken gets it with a tag
-  ("Alex#4821", `withFreeName` in `free-name.ts`, which every new user's
-  name goes through), and the users service's `onWrite` stores an address an
-  admin types as unverified.
-- **Sessions** (`sessions.ts`): `prismaSessions(prisma)`, the kit's
-  `SessionStore` over the `Session` table (untracked writes: sessions are
-  not live data). An hourly sweep in `index.ts` deletes expired rows.
-- **Sockets and HTTP calls**: `createServer`'s `auth.authenticate` is
-  `socketAuth(...)` over the same session keys, the allowed origins and
-  the development credentials (`dev-credentials.ts`).
-- **Grants** (`grants.ts`): `createGrantsLoader` is `auth.loadServiceAccess`:
-  the user's `User.serviceAccess` over `SERVICE_DEFAULT_ACCESS`, or Admin on
+  else the `<providerAccountId>@<provider>.local` placeholder). An address counts whichever
+  way it's written, in capitals or not (`users_lower_email_idx` serves that look), and is
+  stored in small letters. A verified address never links a user someone signed in to before
+  without a provider verifying it: that sign-in is refused. A known account's later sign-in
+  records an address its provider now verifies (the stored one, or in place of its
+  placeholder). A new user whose name is taken gets it with a tag ("Alex#4821",
+  `withFreeName`), and the users service's `onWrite` stores an address an admin types as
+  unverified.
+- **Sessions:** untracked writes, since they are not live data. An hourly sweep deletes
+  expired rows.
+- **Grants:** the user's `User.serviceAccess` over `SERVICE_DEFAULT_ACCESS`, or Admin on
   every service for an `ADMIN_EMAILS` user whose address a provider verified
   (stored on their row the first time). An `ADMIN_EMAILS` address no
   provider verified gets the defaults only, without the grants on its row.
-  `auth.serviceAccessSource` names that column, so a tracked write to it
-  (the admin screens' grants editor) reaches the user's open sockets.
-- **Settings** (`config.ts`): `jwtSecretFromEnv`, `apiUrl`, `clientUrl` and
-  `allowedOriginsFromEnv` (CORS, sign-in returns and cookie-authenticated
-  sockets share one list); `apiUrlProblem` (no `API_URL` for a web app off
-  localhost refuses to boot, in every `NODE_ENV`), `defaultAccessProblem` (a
-  `SERVICE_DEFAULT_ACCESS` level above `Read` refuses to boot outside
-  development and test) and `trustProxyFromEnv`
-  (`TRUST_PROXY`, else 1 in production or for an `https:` `API_URL`).
+  A tracked write to that column (the admin screens' grants editor) reaches the
+  user's open sockets.
+- **Settings:** quickdraw reads them, and `start()` names every wrong one and doesn't start
+  (`— refusing to start`). `apiUrl`, `jwtSecretFromEnv`, `isDevelopmentEnv` and
+  `allowedOriginsFromEnv` are there for the app's own code. A setting of the app's own is
+  checked by a function in `problems`.
 - **A Conveyor pod's previews** (development and test only): the allowed
-  origins include this pod's own (`previewOrigins`). The demo sign-in stays at
+  origins include this pod's own (`utils/preview-origins.ts`). The demo sign-in stays at
   the address that the browser came by, a preview's too, because the kit sends
   the mock's redirects to the API itself as paths.
 
@@ -92,12 +83,13 @@ the row makes it revocable. The same credential authenticates every socket,
 HTTP call and REST route, carried in an httpOnly cookie (`__Host-session`
 over HTTPS, `session` over plain HTTP or when `COOKIE_DOMAIN` shares it with
 subdomains) or as a token (`auth.token` in a handshake, a bearer header).
-No token ever appears in a URL. Signing out revokes the row, and `onRevoke`
-ends that session's sockets (`server.access.disconnectUser`).
+No token ever appears in a URL. Signing out revokes the row and ends that session's
+sockets. What a service keeps open with somebody besides, it ends in its own
+`onDisconnectUser`.
 
 <!-- ── quickdraw-game:start ── -->
 
-The Discord Activity (`discord-activity.ts`) is the one sign-in outside the
+The Discord Activity (`auth/discord-activity.ts`) is the one sign-in outside the
 kit's providers: its page POSTs the Embedded App SDK's code, and the route
 starts a session with `issueSession` and answers its token, which the page
 sends as `auth.token`. It sets no cookie: the page never
@@ -110,7 +102,7 @@ each request to Discord ends after 10 seconds (the sign-in then answers 401).
 
 ## Keys for boards
 
-An agent draws on boards with a key (`auth/board-keys.ts`), and that's no
+An agent draws on boards with a key (`services/board/keys.ts`), and that's no
 sign-in. `POST /agents/boardService/{method}` is a second `createHttpRouter` on the
 server's dispatcher, whose `authenticate` knows keys and nothing else. Never wrap
 `socketAuth` for something like this: core knows its function, and only that one
@@ -133,14 +125,14 @@ are two ways to get one:
 ## REST routes
 
 An app route that needs a signed-in user takes
-`requireSession(auth.keys, { loadPrincipal: userPrincipal })` (see
-`api-conventions.md`), never a hand-rolled JWT check: it reads the
+`requireSession(keys, { loadPrincipal: userPrincipal })` with the `keys` that `routes` in
+`app.ts` gets (see `api-conventions.md`), never a hand-rolled JWT check: it reads the
 cookie and the bearer token by the same rule as the sockets, and answers the
 cookie from a page outside the auth routes' allowed origins 403 (the routes
-writing to the same `auth.keys.sessions` object give the list). The route reads
+writing to the same `keys.sessions` object give the list). The route reads
 the session with `sessionOf<AppPrincipal>(req)` (a person's principal,
 `kind: "user"`) and calls services as `qd.caller(principal)`, which loads
-the user's grants (`auth.loadServiceAccess`) as a socket's handshake does.
+the user's grants as a socket's handshake does.
 The push renewal route also passes `tokenPrecedence: "bearer-first"`: a
 request that names a Bearer token is decided by that token alone (a bad one
 answers 401, never the cookie's user), and one without it by the cookie
@@ -181,8 +173,7 @@ fails, and a notice when nothing is served.
 
 ## Adding a provider
 
-1. Add it in `providersFor`: the kit's `google`/`discord`/`github` builders, or an
-   object implementing `OAuthSignInProvider` (`authorizeUrl`, `profile`, and
+1. Add it to `signIn.with` in `apps/api/src/app.ts`: an object implementing `OAuthSignInProvider` (`authorizeUrl`, `profile`, and
    a `name` for its button: without one the button shows its id).
 2. Register `{API_URL}/auth/{id}/callback` with the provider; add its client
    id and secret to `env.example` and the deploy secrets.

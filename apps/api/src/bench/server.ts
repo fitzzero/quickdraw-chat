@@ -4,24 +4,29 @@
  * loop and the ground-truth recorder. PGlite by default (the tick path is
  * DB-free; score writes are fire-and-forget), real PostgreSQL when
  * TEST_DATABASE_URL is set. The bots sign in with the app's own
- * `authenticate` and development credentials (`auth: { userId }`).
+ * sessions and development credentials (`auth: { userId }`).
  *
- * IMPORTANT: import this module only AFTER setting the bench env
- * (see run.ts) — the app's sign-in reads ENABLE_DEV_CREDENTIALS when built.
+ * It isn't `app.build()`: that starts the world with the stored tunables and
+ * counts calls against the limits, and a scenario brings its own.
  */
 
 import { PrismaClient } from "@project/db";
 import { setTestPrisma, testDb, testPrisma } from "@project/db/testing";
 import type { Scenario } from "@project/bench";
+import { allowedOriginsFromEnv, jwtSecretFromEnv } from "@fitzzero/quickdraw-core/server/app";
+import {
+  createGrantsLoader,
+  prismaDevCredentials,
+  prismaSessions,
+  socketAuth,
+} from "@fitzzero/quickdraw-core/server/auth";
 import {
   createPrismaTestGlobalSetup,
   openPgliteFromTemplate,
   withSavepoints,
 } from "@fitzzero/quickdraw-core/testing/prisma";
 import { TEST_TEMPLATE } from "../__tests__/utils/test-template.js";
-import { isAllowedOrigin } from "../auth/config.js";
-import { createAppAuth } from "../auth/index.js";
-import { qd } from "../quickdraw.js";
+import { qd, userPrincipal } from "../quickdraw.js";
 import { serviceNames, services } from "../services/index.js";
 import { ensureGlobalWorld } from "../services/game/bootstrap.js";
 import { createGameRuntime, type GameRuntime } from "../services/game/runtime.js";
@@ -65,11 +70,6 @@ export interface BenchServerOptions {
   readonly port?: number;
 }
 
-type CorsOrigin = (
-  origin: string | undefined,
-  callback: (err: Error | null, allow?: boolean) => void,
-) => void;
-
 export async function startBenchServer(
   scenario: Scenario,
   options: BenchServerOptions = {},
@@ -101,20 +101,26 @@ export async function startBenchServer(
     child: () => silentLogger,
   };
 
-  // bots sign in with development credentials (auth.userId)
-  const auth = createAppAuth({ prisma: testPrisma, db: testDb, serviceNames });
-  // Real browsers connect (Tier 2's pages, from the web dev server): the
-  // auth's allowed origins, CLIENT_URL and localhost
-  const origin: CorsOrigin = (from, callback) => {
-    callback(null, from === undefined || isAllowedOrigin(auth.allowedOrigins, from));
-  };
+  // Real browsers connect (Tier 2's pages, from the web dev server): CLIENT_URL
+  // and localhost
+  const allowedOrigins = allowedOriginsFromEnv();
   const server = qd.createServer({
     services,
     db: testDb,
     logger: silentLogger,
-    cors: { origin, credentials: true },
-    auth: auth.server,
-    // as the API counts its calls (index.ts), so the bench measures that too
+    cors: { origin: allowedOrigins, credentials: true },
+    auth: {
+      authenticate: socketAuth({
+        sessions: prismaSessions(testPrisma),
+        jwtSecret: jwtSecretFromEnv(),
+        allowedOrigins,
+        // bots sign in with development credentials (auth.userId)
+        devCredentials: prismaDevCredentials(testPrisma, userPrincipal),
+        loadPrincipal: userPrincipal,
+      }),
+      loadServiceAccess: createGrantsLoader({ prisma: testPrisma, serviceNames }),
+    },
+    // as the API counts its calls, so the bench measures that too
     callStats: { top: 200 },
     // a party is host mode, which runs over peer links (the session checks' party)
     peers: true,

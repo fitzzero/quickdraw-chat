@@ -19,9 +19,10 @@ waitPatiently();
 process.env.NODE_ENV = "test";
 process.env.LOG_LEVEL = "error";
 process.env.ENABLE_DEV_CREDENTIALS = "true";
-// The auth tests sign with their own 32-character secret (utils/auth.ts);
-// this covers anything else that reads the environment.
-process.env.JWT_SECRET ??= "test-jwt-secret-of-at-least-32-characters";
+// The sign-in's settings, whatever this machine has (utils/auth.ts)
+process.env.JWT_SECRET = "test-jwt-secret-of-at-least-32-characters";
+process.env.CLIENT_URL = "http://localhost:3000";
+process.env.API_URL = "http://localhost:4000";
 
 // Set default service access for tests (matches production behavior)
 // userService:Read allows any authenticated user to view profiles

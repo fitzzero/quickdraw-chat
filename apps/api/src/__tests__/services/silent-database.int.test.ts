@@ -7,7 +7,8 @@ import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { shouldRetry } from "@fitzzero/quickdraw-core/client/core";
 import { trackPrisma } from "@fitzzero/quickdraw-core/prisma";
 import type { PrismaClient } from "@project/db";
-import { openDatabase, setTestPrisma } from "@project/db/testing";
+import { openTestDatabase, setTestPrisma } from "@project/db/testing";
+import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { startTestApp, subscribeScope, user, type ApiTestApp } from "../utils/app.js";
 import { SilentLine } from "../utils/silent-line.js";
@@ -26,6 +27,15 @@ async function timed(work: Promise<unknown>): Promise<{ ms: number; error: unkno
     (why: unknown) => why,
   );
   return { ms: performance.now() - from, error };
+}
+/** The pool behind a client. quickdraw keeps it to itself, but every query asks it for a connection. */
+async function poolOf(prisma: PrismaClient): Promise<Pool> {
+  const connect = vi.spyOn(Pool.prototype, "connect");
+  await prisma.$queryRaw`SELECT 1`;
+  const pool: unknown = connect.mock.contexts[0];
+  connect.mockRestore();
+  if (!(pool instanceof Pool)) throw new Error("The client has no pool of pg's");
+  return pool;
 }
 const codeOf = (error: unknown): unknown =>
   error instanceof QuickdrawError ? error.code : (error ?? "stored");
@@ -65,12 +75,11 @@ it.each(away)(
     const port = typeof address === "object" && address !== null ? address.port : 0;
     const tls = _ === "fails at TLS" ? "?sslmode=require" : "";
     const url = `postgresql://nobody:nothing@127.0.0.1:${String(port)}/none${tls}`;
-    const { client, pool } = openDatabase(url, { limitMs: LIMIT });
+    const opened = openTestDatabase({ url, limitMs: LIMIT });
     const { error } = await timed(
-      client.user.create({ data: { name: "Ada", email: "ada@test.com" } }),
+      opened.prisma.user.create({ data: { name: "Ada", email: "ada@test.com" } }),
     );
-    await client.$disconnect();
-    await pool.end();
+    await opened.close();
     proxy.close();
     expect(error).toBeInstanceOf(Error);
     expect(codeOf(error)).not.toBe("TIMEOUT");
@@ -80,33 +89,37 @@ it.each(away)(
 describe.skipIf(database === "")("a database that goes silent", () => {
   let line: SilentLine;
   /** The server's way to the database, by the line, and the test's own, past it. */
-  let server: ReturnType<typeof openDatabase>;
-  let direct: ReturnType<typeof openDatabase>;
+  let server: ReturnType<typeof openTestDatabase>;
+  let direct: ReturnType<typeof openTestDatabase>;
   let db: PrismaClient;
 
   beforeAll(() => {
-    direct = openDatabase(database, { limitMs: 20_000, max: 2 });
+    direct = openTestDatabase({ url: database, limitMs: 20_000, max: 2, min: 0 });
   });
   afterAll(async () => {
-    await direct.client.$disconnect();
-    await direct.pool.end();
+    await direct.close();
   });
   beforeEach(async () => {
     line = await SilentLine.open(database);
-    server = openDatabase(line.url, { limitMs: LIMIT, connectMs: 2 * LIMIT, max: 10, min: 5 });
-    db = server.client;
+    server = openTestDatabase({
+      url: line.url,
+      limitMs: LIMIT,
+      connectMs: 2 * LIMIT,
+      max: 10,
+      min: 5,
+    });
+    db = server.prisma;
   });
   afterEach(async () => {
     line.cut();
-    await server.client.$disconnect();
-    await server.pool.end();
+    await server.close();
     line.close();
   });
 
   const add = (name: string): Promise<unknown> =>
     db.user.create({ data: { name, email: `${name}@test.com` } });
   const isThere = async (name: string): Promise<boolean> =>
-    (await direct.client.user.count({ where: { name } })) === 1;
+    (await direct.prisma.user.count({ where: { name } })) === 1;
   /** So many connections are open, and rest. */
   const warm = (count: number): Promise<unknown> =>
     Promise.all(Array.from({ length: count }, () => db.$queryRaw`SELECT pg_sleep(0.05)::text`));
@@ -182,6 +195,7 @@ describe.skipIf(database === "")("a database that goes silent", () => {
     });
 
     it("a hundred requests at once fail, and the pool gets well by itself", async () => {
+      const pool = await poolOf(db);
       await warm(10);
       line.goSilent();
       const { ms } = await timed(
@@ -195,9 +209,9 @@ describe.skipIf(database === "")("a database that goes silent", () => {
       expect(codeOf(error)).toBe("stored");
       // A connection that the pool was still opening in the silence takes its place until it gives up
       expect(then).toBeLessThan(2 * LIMIT + SLACK);
-      expect(await direct.client.user.count({ where: { name: { in: names } } })).toBe(100);
-      expect(server.pool.totalCount).toBeLessThanOrEqual(10);
-      expect(server.pool.waitingCount).toBe(0);
+      expect(await direct.prisma.user.count({ where: { name: { in: names } } })).toBe(100);
+      expect(pool.totalCount).toBeLessThanOrEqual(10);
+      expect(pool.waitingCount).toBe(0);
     });
   });
 
@@ -270,23 +284,23 @@ describe.skipIf(database === "")("a database that goes silent", () => {
   });
 
   it("the database works on no more queries than the pool may have connections", async () => {
-    const { client, pool } = openDatabase(database, { limitMs: LIMIT, max: 2, min: 0 });
+    const small = openTestDatabase({ url: database, limitMs: LIMIT, max: 2, min: 0 });
     const slow = async (): Promise<unknown> =>
-      codeOf((await timed(client.$queryRaw`SELECT pg_sleep(8)::text AS given_up`)).error);
+      codeOf((await timed(small.prisma.$queryRaw`SELECT pg_sleep(8)::text AS given_up`)).error);
     for (let round = 0; round < 3; round += 1) {
       // And we come first with the word for that, or a page would ask the same once more
       expect(await Promise.all([slow(), slow()])).toEqual(["TIMEOUT", "TIMEOUT"]);
     }
-    const rows = await direct.client.$queryRaw<{ working: number }[]>`
+    const rows = await direct.prisma.$queryRaw<{ working: number }[]>`
       SELECT count(*)::int AS working FROM pg_stat_activity
       WHERE state = 'active' AND query LIKE '%given_up%' AND pid <> pg_backend_pid()`;
-    await client.$disconnect();
-    await pool.end();
+    await small.close();
     expect(rows[0]?.working).toBeLessThanOrEqual(2);
   });
 
   it("a line that the system gives up before the limit says TIMEOUT, whatever it calls that", async () => {
-    server.pool.once("acquire", ({ connection }: { connection: { stream: Socket } }) => {
+    const pool = await poolOf(db);
+    pool.once("acquire", ({ connection }: { connection: { stream: Socket } }) => {
       const code = "EHOSTUNREACH";
       const why = Object.assign(new Error(`read ${code}`), { code, errno: -113, syscall: "read" });
       setTimeout(() => connection.stream.destroy(why), 100);
@@ -322,7 +336,7 @@ describe.skipIf(database === "")("a database that goes silent", () => {
     await warm(5);
     // It says so once a connection has really ended, and not when it only waits for a goodbye
     let ended = 0;
-    server.pool.on("remove", () => {
+    (await poolOf(db)).on("remove", () => {
       ended += 1;
     });
     // They have rested for longer than the limit
@@ -352,7 +366,7 @@ describe.skipIf(database === "")("a database that goes silent", () => {
     afterEach(async () => {
       line.cut();
       await app.close();
-      setTestPrisma(direct.client);
+      setTestPrisma(direct.prisma);
     });
 
     it("the page hears that it didn't load, and loads it afterwards", async () => {
@@ -367,7 +381,7 @@ describe.skipIf(database === "")("a database that goes silent", () => {
 
     /** Ben is in the chat, and has its messages open. */
     async function withBen() {
-      const { id: ben } = await direct.client.user.create({
+      const { id: ben } = await direct.prisma.user.create({
         data: { name: "Ben", email: "ben@test.com" },
       });
       await app.as(user(ada)).chatService.inviteUser({ id: chatId, userId: ben, level: "Read" });
@@ -388,7 +402,7 @@ describe.skipIf(database === "")("a database that goes silent", () => {
       expect(codeOf((await timed(send())).error)).toBe("TIMEOUT");
       expect(JSON.stringify(await frame)).toContain(message.text);
       expect(codeOf((await timed(send())).error)).toBe("CONFLICT");
-      expect(await direct.client.message.count({ where: { chatId } })).toBe(1);
+      expect(await direct.prisma.message.count({ where: { chatId } })).toBe(1);
     });
 
     it("everybody hears it also when the database is still silent at the first look", async () => {
@@ -397,7 +411,7 @@ describe.skipIf(database === "")("a database that goes silent", () => {
       line.loseAnswerTo("COMMIT");
       const sent = timed(app.as(user(ada)).messageService.postMessage(message));
       await vi.waitFor(async () => {
-        expect(await direct.client.message.count({ where: { chatId } })).toBe(1);
+        expect(await direct.prisma.message.count({ where: { chatId } })).toBe(1);
       });
       line.goSilent();
       expect(codeOf((await sent).error)).toBe("TIMEOUT");
@@ -433,7 +447,7 @@ describe.skipIf(database === "")("a database that goes silent", () => {
       line.loseAnswerTo("COMMIT");
       const removal = app.as(user(ada)).chatService.removeUser({ id: chatId, userId: ben });
       expect(codeOf((await timed(removal)).error)).toBe("TIMEOUT");
-      expect(await direct.client.chatMember.count({ where: { chatId, userId: ben } })).toBe(0);
+      expect(await direct.prisma.chatMember.count({ where: { chatId, userId: ben } })).toBe(0);
       // Right away: nobody waits until the server has found out
       await post("Ben is out");
       const again = await app.connect(user(ben));
@@ -457,7 +471,7 @@ describe.skipIf(database === "")("a database that goes silent", () => {
       const message = { id: randomUUID(), chatId, text: "Is anybody there?" };
       const sent = timed(app.as(user(ada)).messageService.postMessage(message));
       await vi.waitFor(async () => {
-        expect(await direct.client.message.count({ where: { chatId } })).toBe(1);
+        expect(await direct.prisma.message.count({ where: { chatId } })).toBe(1);
       });
       // Also quickdraw's own look for the message gets no answer
       line.goSilent();

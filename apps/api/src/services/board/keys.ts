@@ -28,18 +28,18 @@ import {
   type HttpRouter,
   type HttpRouterOptions,
 } from "@fitzzero/quickdraw-core/server";
+import { apiUrl, isDevelopmentEnv, jwtSecretFromEnv } from "@fitzzero/quickdraw-core/server/app";
 import {
   bearerAuth,
   createJWT,
   issueSession,
+  prismaSessions,
   type SessionKeys,
 } from "@fitzzero/quickdraw-core/server/auth";
 import { createCallLimiter } from "@fitzzero/quickdraw-core/server/express";
 import type { PrismaClient } from "@project/db";
-import type { AppPrincipal } from "../quickdraw.js";
-import { logger } from "../utils/logger.js";
-import { apiUrl, isDevelopmentEnv, jwtSecretFromEnv } from "./config.js";
-import { prismaSessions } from "./sessions.js";
+import type { AppPrincipal } from "../../quickdraw.js";
+import { logger } from "../../utils/logger.js";
 
 /** Where an agent with a key calls: `{AGENTS_PATH}/boardService/{method}`. */
 export const AGENTS_PATH = "/agents";
@@ -112,6 +112,7 @@ function newNotes(prisma: Pick<Store, "boardKey">): (key: string) => void {
     noted.add(id);
     setTimeout(() => noted.delete(id), MINUTE).unref();
     // Many, because one that an agent made by itself has no row there
+    // oxlint-disable-next-line quickdraw/no-untracked-write -- no page watches when a key was used last
     prisma.boardKey
       .updateMany({ where: { id }, data: { lastUsedAt: new Date() } })
       .catch((error: unknown) => {

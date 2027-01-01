@@ -69,9 +69,10 @@ COPY --from=builder --chown=node:node /app/packages/shared/dist ./packages/share
 
 USER node
 
-# The API listens on BACKEND_PORT, else PORT (Cloud Run sets 8080), else 4000
+# The API listens on BACKEND_PORT, else PORT, and Cloud Run sets its own PORT (8080)
+ENV PORT=4000
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-  CMD node -e "const port = process.env.BACKEND_PORT || process.env.PORT || 4000; require('http').get('http://localhost:' + port + '/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"
+  CMD node -e "const port = process.env.BACKEND_PORT || process.env.PORT; require('http').get('http://localhost:' + port + '/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"
 
 CMD ["node", "apps/api/dist/index.js"]

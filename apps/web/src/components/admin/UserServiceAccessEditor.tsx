@@ -32,7 +32,7 @@ type GrantChanges = Readonly<Record<string, GrantChange>>;
 /**
  * `saved` with `changes` on top: every grant the user has once they are saved.
  * A stored level the app does not know is left out: the server reads it as no
- * grant (`storedGrants` in the API's auth/grants.ts) and refuses a write with it.
+ * grant and refuses a write with it.
  */
 function withChanges(
   saved: Readonly<Record<string, AccessLevel>> | null | undefined,

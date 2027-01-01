@@ -3,7 +3,6 @@ paths:
   - "apps/web-experimental/**/*"
   - "apps/api/src/services/board/**/*"
   - "apps/api/src/board-tools*"
-  - "apps/api/src/auth/board-keys.ts"
   - "apps/api/src/__tests__/**/board*"
   - "apps/api/src/services/inputs/**/*"
   - "packages/shared/src/contracts/board.ts"
@@ -621,8 +620,8 @@ server is `boardService`.
   can't keep others from drawing.
 - **An open board lives in memory** (`open-board.ts`, and its drawing in `drawing.ts`), and its row follows. So
   nothing else writes a board's `drawing`, `beside` and `n`, and no second
-  process has boards: the MCP server doesn't serve them. A server root makes
-  them with `createBoards`, and closes them before its server, as `index.ts` does.
+  process has boards: the MCP server doesn't serve them. `boardService` opens
+  them in its `onStart` (`createBoards`), and closes them before anybody is disconnected.
   From then on it takes no stroke, so everything that was answered is stored.
 - **How large a board gets, and how long a stroke may take, the `Room` says,** and it takes one that
   makes a full board smaller. It counts boxes and letters. What a board costs the server besides,

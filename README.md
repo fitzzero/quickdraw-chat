@@ -315,7 +315,7 @@ one saves by itself, says what is wrong, and follows another window.
 ## MCP Server
 
 `apps/api/src/mcp-server.ts` serves the service methods as MCP tools over
-stdio (`createMcpRegistry` + `createMcpStdioServer`), through the same
+stdio (`startMcp`; `mcp` in `apps/api/src/app.ts` says which), through the same
 dispatcher, validation and access checks as the web app, acting as
 `MCP_USER_ID` with that user's grants, as an agent (`kind: "agent"`): the
 methods only a person may call (`kinds: ["user"]`: push subscriptions,
@@ -492,7 +492,7 @@ Real env vars (e.g. CI) always take precedence.
 
 - **The auth routes kit**: `/auth/{provider}/start` and `/callback`,
   `/auth/providers`, `/auth/me`, `/auth/logout` and `/auth/logout-all`, over
-  the app's `Session` table (`apps/api/src/auth/`). A session is a JWT naming
+  the app's `Session` table (`signIn` in `apps/api/src/app.ts`). A session is a JWT naming
   a revocable session row, carried in an httpOnly cookie (`__Host-session`
   over HTTPS) — the one credential for sockets, HTTP calls and REST routes,
   usable only from the web app's own origins; no token ever appears in a URL

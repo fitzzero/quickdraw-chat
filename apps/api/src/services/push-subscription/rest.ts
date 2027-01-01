@@ -16,11 +16,11 @@
  */
 
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
+import { validateRequest } from "@fitzzero/quickdraw-core/server/app";
 import { requireSession, sessionOf, type SessionKeys } from "@fitzzero/quickdraw-core/server/auth";
 import type { Express, Request, Response } from "express";
 import { qd, userPrincipal, type AppPrincipal } from "../../quickdraw.js";
 import { logger } from "../../utils/logger.js";
-import { validateRequest } from "../../utils/validate-request.js";
 import { pushSubscriptionSchema } from "@project/shared";
 
 export function registerPushRoutes(app: Express, keys: SessionKeys): void {

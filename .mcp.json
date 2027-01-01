@@ -2,7 +2,7 @@
   "mcpServers": {
     "quickdraw-starter": {
       "command": "scripts/load-env.sh",
-      "args": ["node", "apps/api/dist/mcp-bootstrap.js"]
+      "args": ["node", "apps/api/dist/mcp-server.js"]
     }
   }
 }

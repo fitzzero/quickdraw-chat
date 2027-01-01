@@ -40,7 +40,7 @@ chatService.getChatMembers  1,204     5.6    24.1    61.0         212   1.05 KB 
 - A large `size p95` is slow on the client even when the server is fast.
 - A row marked `*` may lack minutes: more methods were called in a minute than
   get a line of their own. The note under the table says which
-  `callStats: { top }` helps (`apps/api/src/index.ts`, 200 here).
+  `callStats: { top }` helps (`server` in `apps/api/src/app.ts`, 200 without a word).
 
 ## Why was this one call slow?
 
@@ -77,7 +77,7 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 bun run dev
 ```
 
 Use the app, wait 5 seconds, and open <http://localhost:16686>. The service is
-`quickdraw-starter-api`. A call is one line, and its queries are the
+`quickdraw-starter`, the name in `apps/api/src/app.ts`. A call is one line, and its queries are the
 `prisma:client:db_query` lines inside it, each with its SQL.
 
 - **From a log line to its trace:** a call's line has `trace_id` and

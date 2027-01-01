@@ -1,7 +1,7 @@
 import { admin } from "@fitzzero/quickdraw-core/server";
 import { definitionContract, type DefinitionDTO } from "@project/shared";
 import { qd } from "../../quickdraw.js";
-import { createServiceLogger, errorMeta } from "../../utils/logger.js";
+import { createServiceLogger } from "../../utils/logger.js";
 
 const logger = createServiceLogger("definitionService");
 
@@ -40,7 +40,7 @@ export function notifyChanged(definition: ChangedDefinition): void {
       logger.warn("A definition listener failed", {
         type: definition.type,
         key: definition.key,
-        error: errorMeta(error),
+        error,
       });
     }
   }

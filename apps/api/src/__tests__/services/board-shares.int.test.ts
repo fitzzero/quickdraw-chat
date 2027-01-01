@@ -3,7 +3,8 @@
 // kit then starts over. It needs a real PostgreSQL (TEST_DATABASE_URL, as in CI), since the database
 // in memory has one connection only, on which nothing happens at the same time.
 import type { PrismaClient } from "@project/db";
-import { openDatabase, setTestPrisma } from "@project/db/testing";
+import { openTestDatabase, setTestPrisma } from "@project/db/testing";
+import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { boards } from "../../services/board/rooms.js";
 import { createTestUser } from "../factories/user-factory.js";
@@ -17,7 +18,7 @@ const TRIES = 3;
 
 describe.skipIf(database === "")("a board that is stored while its list changes", () => {
   let line: SilentLine;
-  let opened: ReturnType<typeof openDatabase>;
+  let opened: ReturnType<typeof openTestDatabase>;
   let app: ApiTestApp;
   const pages: BoardPage[] = [];
   /** What happens once a change has read the list, and before it writes it. */
@@ -26,8 +27,8 @@ describe.skipIf(database === "")("a board that is stored while its list changes"
 
   beforeAll(async () => {
     line = await SilentLine.open(database);
-    opened = openDatabase(line.url, { limitMs: 20_000, max: 10, min: 0 });
-    const client = opened.client.$extends({
+    opened = openTestDatabase({ url: line.url, limitMs: 20_000, max: 10, min: 0 });
+    const client = opened.prisma.$extends({
       query: {
         board: {
           update: async ({ args, query }) => {
@@ -44,8 +45,7 @@ describe.skipIf(database === "")("a board that is stored while its list changes"
     setTestPrisma(client as unknown as PrismaClient);
   });
   afterAll(async () => {
-    await opened.client.$disconnect();
-    await opened.pool.end();
+    await opened.close();
     line.close();
   });
   beforeEach(async () => {
@@ -98,7 +98,7 @@ describe.skipIf(database === "")("a board that is stored while its list changes"
       await board.store();
       expect(await drawing()).toContain(name);
     };
-    const row = () => opened.client.board.findUniqueOrThrow({ where: { id } });
+    const row = () => opened.prisma.board.findUniqueOrThrow({ where: { id } });
     const drawing = async (): Promise<string> => (await row()).drawing;
     const list = async (): Promise<unknown> => (await row()).acl;
     return { id, board, owner, bens, ben: ben.id, cleo: cleo.id, drawAndStore, drawing, list };
@@ -196,7 +196,9 @@ describe.skipIf(database === "")("a board that is stored while its list changes"
    * does so here for the first ones, whatever else happens.
    */
   async function refusesAtCommit(count: number, does: () => Promise<void>): Promise<void> {
-    const run = (sql: string) => opened.pool.query(sql);
+    const direct = new Client(database);
+    await direct.connect();
+    const run = (sql: string) => direct.query(sql);
     // A sequence counts on, also when what has asked it is undone
     await run(`
       CREATE SEQUENCE refusals;
@@ -210,12 +212,13 @@ describe.skipIf(database === "")("a board that is stored while its list changes"
         DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION refuse()`);
     try {
       await does();
-      const { rows } = await opened.pool.query<{ n: number }>(
+      const { rows } = await direct.query<{ n: number }>(
         "SELECT last_value::int AS n FROM refusals",
       );
       expect(rows).toEqual([{ n: Math.min(count + 1, TRIES) }]);
     } finally {
       await run("DROP FUNCTION refuse CASCADE; DROP SEQUENCE refusals");
+      await direct.end();
     }
   }
 

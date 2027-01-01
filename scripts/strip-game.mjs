@@ -43,8 +43,8 @@ const DELETE_PATHS = [
   "apps/web/src/components/discord",
   "apps/api/src/services/game",
   "apps/api/src/services/definition",
-  "apps/api/src/auth/discord-activity.ts",
-  "apps/api/src/auth/guest.ts",
+  // quickdraw has the rest of the sign-in: only the guests' and the Activity's are here
+  "apps/api/src/auth",
   // its one caller is the party's join (wrong codes a minute)
   "apps/api/src/utils/ttl-cache.ts",
   "apps/api/src/utils/ttl-cache.test.ts",

@@ -317,11 +317,10 @@ And `NEXT_PUBLIC_DISCORD_CLIENT_ID`, for the game inside of Discord.
 Serve web and API from the same parent domain (`app.example.com` +
 `app-io.example.com`). The session cookie is SameSite=Lax, which a browser
 sends to the API only from a page on the same site, and two addresses at
-`run.app` are two sites: there, the web app's socket is never signed in. A
-fork that must serve the web from another site passes
-`cookie: { sameSite: "none" }` to `createAuthRoutes` (`apps/api/src/auth/index.ts`),
-which browsers that block third-party cookies (Safari) still refuse. Either
-way the cookie works only from the web app's origins (`CLIENT_URL`,
+`run.app` are two sites: there, the web app's socket is never signed in.
+`defineApp` has no setting for that, and a cookie for other sites wouldn't help in
+browsers that block third-party cookies (Safari). The cookie works only from the web app's
+origins (`CLIENT_URL`,
 `EXTRA_ALLOWED_ORIGINS`): a socket, an HTTP call or a REST route such as the
 service worker's push renewal answers it 403 from any other page.
 

@@ -17,7 +17,7 @@ import {
   type States,
   type Widths,
 } from "@fitzzero/quickdraw-ui/unstable";
-import { createServiceLogger, errorMeta } from "../../utils/logger.js";
+import { createServiceLogger } from "../../utils/logger.js";
 
 const logger = createServiceLogger("boardService");
 
@@ -119,7 +119,7 @@ function laidOut(tree: Tree, name: string, states: States = new Map()): Laid | u
   try {
     return layPage(tree, name, { skin: bones, ruler, states });
   } catch (error) {
-    logger.warn("A page couldn't be laid out", { page: name, error: errorMeta(error) });
+    logger.warn("A page couldn't be laid out", { page: name, error });
     return undefined;
   }
 }

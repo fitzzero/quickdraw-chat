@@ -4,7 +4,7 @@ import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import type { BaseContext } from "@fitzzero/quickdraw-core/server";
 import { AGENT, boardContract } from "@project/shared";
 import { z } from "zod";
-import { isStillWelcome } from "../../auth/board-keys.js";
+import { isStillWelcome } from "./keys.js";
 import type { AppPrincipal } from "../../quickdraw.js";
 import type { Agents, Visitor } from "./agents.js";
 import { type Db, notEntered, type OpenBoard } from "./open-board.js";
