@@ -88,7 +88,8 @@ import type { Chat, Message, Prisma, PrismaClient } from "@project/db";
   starts from too.
 - Test helpers: `packages/db/src/testing.ts` (`@project/db/testing`):
   `testPrisma` (untracked, for seeding), `testDb` (tracked), `testDatabase` (both,
-  as `app.build` and `testServer` take them), `resetDatabase()` and `seedTestUsers()`.
+  as `app.build` and `testServer` take them), `closeTestDatabase()` (ends the
+  connections they opened, once a test file is done), `resetDatabase()` and `seedTestUsers()`.
 - Models: `User`, `Account`, `Session`, `Chat`, `ChatMember`, `Message`,
   `Document`, `PushSubscription`.
   <!-- ── quickdraw-game:start ── -->

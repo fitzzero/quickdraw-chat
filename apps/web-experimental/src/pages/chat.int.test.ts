@@ -87,7 +87,8 @@ it("says once who writes, for as long as they go on within five minutes and on t
 
 it("says it at another message once older ones come in above, or the first one is gone", async () => {
   const { ada, ben, id, connection, page } = await together();
-  await before(id, ben, 60);
+  // All on one day: after midnight, the page would say again who writes
+  await before(id, ben, 60, new Date(2026, 0, 5, 14, 0).getTime());
   connection.open();
   await vi.waitFor(() => {
     expect(faces(page.now())?.slice(0, 2)).toEqual(["Ben: Line 11", "Line 12"]);
