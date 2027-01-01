@@ -64,7 +64,7 @@ test("one press changes the app at the same address, and one more changes it bac
   open,
   seeded,
 }) => {
-  const page = await open("user", "/nowhere");
+  const page = await open("user");
   for (const path of ["/", "/chats?from=mail", `/chats/${seeded.chatId}`, "/account"]) {
     await page.goto(addressOf(path));
     await toStandard(page).click();

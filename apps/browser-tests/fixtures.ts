@@ -13,7 +13,6 @@ import { STANDARD, type App, type AppPage } from "./apps.js";
 // ── quickdraw-experimental:start ──
 import { readFileSync } from "node:fs";
 import { registerHooks, stripTypeScriptTypes } from "node:module";
-import type { BrowserContext } from "playwright/test";
 import type { LookName } from "../web-experimental/src/looks/names.js";
 import type { Boards } from "./board-server.js";
 
@@ -46,32 +45,6 @@ function countOnlyHands(): void {
   };
   for (const name of ["pointerdown", "keydown"]) addEventListener(name, press, true);
   Object.defineProperty(navigator, "userActivation", { value: now });
-}
-
-/**
- * A page tells its test what the browser has refused it, because the page's own policy doesn't allow that. What a policy
- * only reports stops nothing, so it doesn't count. The pages that `open` opens do that by themselves. This is for
- * Playwright's own `page`, with which a test sees a page before it loads.
- */
-async function hearRefusals(
-  window: BrowserContext,
-  hears: (refusal: string) => void,
-): Promise<void> {
-  const [tell, known] = ["tellRefusal", new Set<string>()];
-  await window.exposeBinding(tell, (_, refusal: string) => {
-    if (!known.has(refusal)) hears(refusal);
-    known.add(refusal);
-  });
-  await window.addInitScript((name) => {
-    addEventListener("securitypolicyviolation", (event) => {
-      const { disposition, effectiveDirective, blockedURI, sourceFile, lineNumber } = event;
-      if (disposition === "report") return;
-      const where = `${location.pathname}, ${sourceFile}:${String(lineNumber)}`;
-      const refusal = `Refused by its ${effectiveDirective}: ${blockedURI} (${where})`;
-      const tells: unknown = Reflect.get(globalThis, name);
-      if (typeof tells === "function") Reflect.apply(tells, undefined, [refusal]);
-    });
-  }, tell);
 }
 // ── quickdraw-experimental:end ──
 
@@ -139,12 +112,6 @@ export const test = browserTest<typeof api, DemoRows>().extend<ProjectOptions & 
     },
     { scope: "worker" },
   ],
-  context: async ({ context }, use) => {
-    const refusals: string[] = [];
-    await hearRefusals(context, (refusal) => refusals.push(refusal));
-    await use(context);
-    expect(refusals, "what the browser refused the pages").toEqual([]);
-  },
   boards: async ({ server }, use) => {
     const { Boards: BoardsOfServer } = await import("./board-server.js");
     const boards = new BoardsOfServer(server);

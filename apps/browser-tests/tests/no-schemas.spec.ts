@@ -51,7 +51,7 @@ async function visit(page: Page, app: App, stops: readonly Stop[]): Promise<void
 }
 
 test("somebody who isn't signed in gets no schema", async ({ app, open }) => {
-  const page = await open(null, "/nowhere");
+  const page = await open(null);
   await visit(page, app, [
     ["/", "/", (at) => at.getByRole("link", { name: "Sign In" })],
     [
@@ -73,7 +73,7 @@ test("nor does somebody who is, on any page", async ({
   rows,
   // ── quickdraw-experimental:end ──
 }) => {
-  const page = await open("admin", "/nowhere");
+  const page = await open("admin");
   await visit(page, app, [
     ["/", "/", (at) => at.getByRole("button", { name: "Demo Admin" })],
     ["/chats", "/chats", titled("Your Chats")],
@@ -114,7 +114,7 @@ test("the game's schemas come once somebody hosts a party, because then their pa
   open,
 }) => {
   test.skip(!hasPage(app, "/game"), "only the standard app has the game");
-  const page = await open("user", "/nowhere");
+  const page = await open("user");
   const { all, withSchemas } = await readScripts(page);
   await page.goto(addressOf("/game"));
   const host = page.getByRole("button", { name: "Host a party" });

@@ -166,16 +166,12 @@ test.describe("one can read all words, whatever is behind them", () => {
       await rows.scores({ user: 40, admin: 90, moderator: 7 }, 3);
       // ── quickdraw-game:end ──
       await rows.board("The lamp shop", { user: "Moderate" });
-      const windows = [
-        await open("user", "/nowhere"),
-        await open(null, "/nowhere"),
-        await open("admin", "/nowhere"),
-      ];
+      const windows = [await open("user"), await open(null), await open("admin")];
       const pale: string[] = [];
       for (const page of windows) {
         await withoutCard(page);
         await page.emulateMedia({ colorScheme: light, reducedMotion: "reduce" });
-        await keep(page, look);
+        await keeps(page, { look });
       }
       const { width } = viewport ?? { width: 1280 };
       const [mine, nobodys, admins] = windows;
@@ -318,11 +314,10 @@ test.describe("whoever has chosen no look", () => {
   });
 });
 
-test("nobody loads a look that they don't wear, nor its letters", async ({ browser, open }) => {
-  const filesOf = await filesOfLooks(await open("user", "/nowhere"));
+test("nobody loads a look that they don't wear, nor its letters", async ({ open }) => {
+  const filesOf = await filesOfLooks(await open("user"));
   for (const look of EACH_LOOK) {
-    const window = await browser.newContext();
-    const visit = await window.newPage();
+    const visit = await open(null);
     const asked: string[] = [];
     visit.on("request", (request) => asked.push(new URL(request.url()).pathname));
     // That comes later in every look, and has some of quickdraw-ui in it that others need at once
@@ -341,7 +336,6 @@ test("nobody loads a look that they don't wear, nor its letters", async ({ brows
       own.filter((file) => !asked.some((path) => path.endsWith(file))),
       look,
     ).toEqual([]);
-    await window.close();
   }
 });
 

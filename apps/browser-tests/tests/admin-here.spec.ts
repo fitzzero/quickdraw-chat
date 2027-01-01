@@ -42,7 +42,7 @@ test("nothing moves when the cards come: their gray places are as high", async (
   isMobile,
   open,
 }) => {
-  const page = await open("admin", "/nowhere");
+  const page = await open("admin");
   const { letGo } = await holdAnswers(page, "adminMeta");
   await page.goto(addressOf("/admin"));
   // A screen reader says nothing about them
@@ -158,7 +158,7 @@ test("cards come and go with somebody's rights, until none is left", async ({
 
 test("says when nobody knows the services, and asks again", async ({ open, rows, server }) => {
   const id = await rows.user("Chat Keeper", { chatService: "Admin" });
-  const page = await open({ id }, "/nowhere");
+  const page = await open({ id });
   // The page asks once more by itself before it says so
   server.refuseNext("adminMeta");
   server.refuseNext("adminMeta");

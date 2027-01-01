@@ -67,8 +67,7 @@ test("a session that ends elsewhere takes the chat along, and its name", async (
 }) => {
   const page = await open("user", `/chats/${seeded.chatId}`);
   await expect(page.getByText(SEEDED)).toBeVisible();
-  const account = await open("user", "/nowhere");
-  await account.goto(addressOf("/account"));
+  const account = await open("user", "/account");
   await account.getByRole("button", { name: "Sign Out All Devices" }).click();
   await account.getByRole("dialog").getByRole("button", { name: "Sign Out All Devices" }).click();
   await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
@@ -119,7 +118,7 @@ test("what I send is there at once, and nothing moves when the server has it", a
   rows,
 }) => {
   const id = await rows.chat("Weekend", { user: "Read" });
-  const page = await open("user", "/nowhere");
+  const page = await open("user");
   const { letGo } = await holdAnswers(page, "postMessage");
   await page.goto(addressOf(`/chats/${id}`));
   const field = page.getByRole("textbox", { name: "Message" });
@@ -149,7 +148,7 @@ test.describe("Enter before the messages are there", () => {
     rows,
   }: Pick<Parameters<Parameters<typeof test>[2]>[0], "open" | "rows">) {
     const path = `/chats/${await rows.chat("Weekend", { admin: "Admin", user: "Read" })}`;
-    const page = await open("user", "/nowhere");
+    const page = await open("user");
     const { letGo } = await holdAnswers(page, "byChat");
     await page.goto(addressOf(path));
     await isTaken(page);
@@ -206,7 +205,7 @@ test("Enter while the last message is still on its way sends the next one after 
   rows,
 }) => {
   const id = await rows.chat("Weekend", { user: "Read" });
-  const page = await open("user", "/nowhere");
+  const page = await open("user");
   const { letGo } = await holdAnswers(page, "postMessage");
   await page.goto(addressOf(`/chats/${id}`));
   const field = page.getByRole("textbox", { name: "Message" });
@@ -290,7 +289,7 @@ test("whoever loads older messages goes on reading, however long the server take
   // More than two pages, so the button is there again after the first answer
   const lines = Array.from({ length: 130 }, (_, index) => `Line ${String(index + 1)}`);
   await rows.messages(id, "moderator", lines);
-  const page = await open("user", "/nowhere");
+  const page = await open("user");
   const { letGo } = await holdAnswers(page, '"cursor"');
   await page.goto(addressOf(`/chats/${id}`));
   const line = (number: number): Locator =>

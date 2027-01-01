@@ -93,7 +93,7 @@ describePage("/nowhere", "an address that no page has", () => {
   });
 
   test("answers so, too, for whoever only reads the status", async ({ open }) => {
-    const page = await open(null, "/");
+    const page = await open(null);
     const answer = await page.goto(addressOf("/nowhere/at-all"));
     expect(answer?.status()).toBe(404);
     await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();

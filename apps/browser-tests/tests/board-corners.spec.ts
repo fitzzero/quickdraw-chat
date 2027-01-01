@@ -200,7 +200,7 @@ test("the ink that somebody chooses at a board stays on their device, and the li
   rows,
 }) => {
   const board = `/board/${await rows.board("Shop", {})}`;
-  const page = await open("admin", "/board");
+  const page = await open("admin");
   /** A spot at the edge of the list, where nothing but the ground is. */
   const ground = async (): Promise<string> => {
     await page.goto(addressOf("/board"));
@@ -229,7 +229,7 @@ test("a board has the light that somebody has chosen for their pages, and so has
   rows,
 }) => {
   const board = `/board/${await rows.board("Shop", {})}`;
-  const page = await open("admin", "/account");
+  const page = await open("admin");
   /** The board's tools, and "Share" over the board. */
   const seen = async (): Promise<string[]> => {
     await page.goto(addressOf(board));

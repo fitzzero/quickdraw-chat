@@ -1,5 +1,23 @@
 # Changelog
 
+## quickdraw 5.13.1 (2027-01-01)
+
+No migration. Only tests have changed. An app takes the version with `bunx @fitzzero/quickdraw-codemod@latest upgrade .`.
+
+**If you have browser tests of your own that prepare a page before it loads,** call `open(who)` without an address, and then
+`page.goto(addressOf("/…"))`. They no longer have to open another page first.
+
+**If they take Playwright's own `page` or `context`,** take `await open(null)` in their place. Nobody hears any more what the
+browser refuses those two.
+
+### Fixed
+
+- **Whoever stops `bun run test:browser` while it builds has stopped it.** After Ctrl+C, the tests began all the same.
+
+### Removed
+
+- From `apps/browser-tests`: `hearRefusals`, `endsWithPlaywright` and `BEGUN_BY`. quickdraw does all of that.
+
 ## quickdraw 5.13.0 (2027-01-01)
 
 No migration. An app takes the version with `bunx @fitzzero/quickdraw-codemod@latest upgrade .`.

@@ -45,7 +45,7 @@ test("each page names in its HTML all of the code that it waits for", async ({
   seeded,
 }) => {
   test.skip(look === "quickdraw", "the HTML can't know which look somebody has chosen");
-  const page = await open(null, "/nowhere");
+  const page = await open(null);
   // Once the server has said who is here, quickdraw-core gets some more for itself
   await openSilent(page, "/nowhere");
   // No page waits for what draws it: until that comes, the browser does
@@ -105,8 +105,7 @@ test("a page whose style sheet doesn't come loads again, once the web server has
   open,
 }) => {
   test.skip(isMobile, "a page asks for its files in the same way on every screen");
-  const page = await open("user", "/nowhere");
-  await leave(page);
+  const page = await open("user");
   const server = { isWhole: false };
   // The one of the look that somebody has chosen
   await page.route(/\/_ui\/first\//u, (route) =>
@@ -156,8 +155,7 @@ test("each script runs once, whatever stands behind its address", async ({
 }) => {
   test.slow();
   const board = await rows.board("Sketch", { user: "Read" });
-  const page = await open("user", "/nowhere");
-  await isTaken(page);
+  const page = await open("user");
   // A browser runs the same file twice when two addresses lead to it. So each one says under which it runs
   await page.route(/\/_ui\/.+\.js/u, async (route) => {
     const response = await route.fetch();
@@ -188,7 +186,7 @@ test("a page that never gets what draws it goes on, and doesn't load again and a
   open,
   seeded,
 }) => {
-  const page = await open(null, "/nowhere");
+  const page = await open(null);
   const { letCome } = await loseWhatDraws(page);
   const [said, loads]: [string[], string[]] = [[], []];
   page.on("console", (message) => {

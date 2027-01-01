@@ -63,7 +63,7 @@ test("a change shows by itself, and nothing that was open is lost", async ({
 }) => {
   const id = await rows.chat("Plans", { admin: "Admin" });
   await rows.messages(id, "admin", lines(60));
-  const page = await open("admin", "/nowhere");
+  const page = await open("admin");
   await copy.leadTo(page);
   const read = await inTheMiddle(page, id);
   const before = await topOf(read);
@@ -116,7 +116,7 @@ test("another drawing asks the server for nothing, so older messages stay", asyn
 }) => {
   const id = await rows.chat("Plans", { admin: "Admin" });
   await rows.messages(id, "admin", lines(70));
-  const page = await open("admin", "/nowhere");
+  const page = await open("admin");
   await copy.leadTo(page);
   await page.goto(addressOf(`/chats/${id}`));
   await expect(page.getByText("Line 70", { exact: true })).toBeInViewport();
@@ -130,7 +130,7 @@ test("another drawing asks the server for nothing, so older messages stay", asyn
 });
 
 test("whoever has to sign in keeps the menu that they have opened", async ({ copy, open }) => {
-  const page = await open(null, "/nowhere");
+  const page = await open(null);
   await copy.leadTo(page);
   await page.goto(addressOf("/chats"));
   await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
@@ -151,7 +151,7 @@ test("the list of boards loads anew, and what somebody was typing is still there
   copy,
   open,
 }) => {
-  const page = await open("user", "/nowhere");
+  const page = await open("user");
   await copy.leadTo(page);
   await page.goto(addressOf("/board"));
   await page.getByRole("button", { name: "New", exact: true }).click();
@@ -166,7 +166,7 @@ test("a file that somebody is just writing never comes to the page half", async 
   copy,
   open,
 }) => {
-  const page = await open("user", "/nowhere");
+  const page = await open("user");
   await copy.leadTo(page);
   await page.goto(addressOf("/chats"));
   const bar = page.getByRole("banner");
@@ -180,7 +180,7 @@ test("somebody can also empty a file for good, and then the page says what is mi
   copy,
   open,
 }) => {
-  const page = await open("user", "/nowhere", "puts is not a function");
+  const page = await open("user", undefined, "puts is not a function");
   await copy.leadTo(page);
   await page.goto(addressOf("/chats"));
   const bar = page.getByRole("banner");
@@ -196,7 +196,7 @@ test("somebody can also empty a file for good, and then the page says what is mi
 test("the page says what is wrong in the code, and goes on", async ({ copy, open, rows }) => {
   const id = await rows.chat("Plans", { admin: "Admin" });
   await rows.messages(id, "admin", lines(60));
-  const page = await open("admin", "/nowhere", "nobody is not defined");
+  const page = await open("admin", undefined, "nobody is not defined");
   await copy.leadTo(page);
   await inTheMiddle(page, id);
   const line = page.getByRole("alert");

@@ -1,6 +1,6 @@
 // Which code runs on the pages of the quickdraw-ui app: ours, and nothing else. Each page tells the browser what is
 // ours (apps/web-experimental/scripts/policy.ts). When that refuses something of our own, every test that opens the
-// page says so (`hearRefusals` in fixtures.ts). Here are all pages, what others put into them, and what people write.
+// page says so (quickdraw's `open` hears it). Here are all pages, what others put into them, and what people write.
 
 import type { Page } from "playwright/test";
 import { DOCUMENTS, PAGES } from "../../web-experimental/src/ours.js";
@@ -88,7 +88,7 @@ test.describe("on every page", () => {
   ] as const) {
     test(`all that is ours works, for ${visitor}`, async ({ open, rows, seeded }) => {
       const board = await rows.board("Shop", { user: "Read" });
-      const page = await open(who, "/nowhere");
+      const page = await open(who);
       for (const [path, runs] of pagesFor(who, seeded.chatId, board)) {
         await page.goto(addressOf(path), { waitUntil: "commit" });
         await runs(page);
@@ -102,7 +102,7 @@ test.describe("on every page", () => {
     seeded,
   }) => {
     const board = await rows.board("Shop", { user: "Read" });
-    const page = await open("user", "/nowhere", "Refused by its script-src");
+    const page = await open("user", undefined, "Refused by its script-src");
     const strangers = await strangersOn(page);
     await putInto(page, true);
     for (const [path, runs] of pagesFor("user", seeded.chatId, board)) {
@@ -125,7 +125,7 @@ test.describe("on every page", () => {
   });
 
   test("it's the policy that does this: without it, all of that would run", async ({ open }) => {
-    const page = await open("user", "/nowhere");
+    const page = await open("user");
     const strangers = await strangersOn(page);
     await putInto(page, false);
     await page.goto(addressOf("/chats"));
@@ -157,12 +157,6 @@ test("the service worker runs, too, which shows notifications", async ({ isMobil
   expect(headers["content-security-policy"]).toContain(`script-src 'self' ${API_URL}`);
 });
 
-/**
- * Nobody's picture is on its way there.
- * quickdraw-ui, to go with a later version: as somebody leaves a page, it draws what has come in that moment. Chrome
- * takes a picture that begins to load then for a ping, and the page's policy refuses that. Nobody sees it.
- */
-const WITHOUT_PEOPLE = "/logo.png";
 test("what somebody writes is only words, on every page that shows it", async ({ open, rows }) => {
   const [picture, script, address] = [
     '<img src=x onerror=stranger("a picture")>',
@@ -189,7 +183,7 @@ test("what somebody writes is only words, on every page that shows it", async ({
     ["admin", "/account", picture],
     ["admin", "/admin"],
   ] as const) {
-    const page = await open(who, WITHOUT_PEOPLE);
+    const page = await open(who);
     const strangers = await strangersOn(page);
     await page.goto(addressOf(path));
     for (const each of words) {
@@ -201,10 +195,7 @@ test("what somebody writes is only words, on every page that shows it", async ({
     expect(strangers, path).toEqual([]);
   }
   // And whoever knocks at a board stands on it with their name
-  const [host, guest] = [
-    await open("admin", WITHOUT_PEOPLE),
-    await open("moderator", WITHOUT_PEOPLE),
-  ];
+  const [host, guest] = [await open("admin"), await open("moderator")];
   const strangers = [await strangersOn(host), await strangersOn(guest)];
   for (const page of [host, guest]) await page.goto(addressOf(`/board/${board}`));
   await expect(host.getByRole("heading", { name: picture, exact: true })).toBeVisible();

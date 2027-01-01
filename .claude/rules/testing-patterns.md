@@ -178,6 +178,7 @@ builds the web app into `.next-browser` first. Its Chromium comes with
   "not built".
 - **`test` comes from `fixtures.ts`,** never from quickdraw. It is quickdraw's
   (`@fitzzero/quickdraw-core/testing/browser`), with the app under test, and `rows`.
+  Every page comes from `open`. Nobody hears what goes wrong on Playwright's own `page` and `context`.
 - **Each worker has a server and a database of its own, in memory.** `server.as("admin")` acts for
   somebody without a page, `server.refuseNext(method)` fails a call, `server.stop()`
   and `server.start()` are a deploy. The demo's three are `"admin"`, `"moderator"` and `"user"`,
@@ -190,15 +191,16 @@ builds the web app into `.next-browser` first. Its Chromium comes with
 - **What is done until it goes well** goes through `again` (`steps.ts`), which has more
   patience each time: with the same short limit each time, a slow computer never gets there.
   It looks first whether it's done already. A press that changes something is made once.
-- **What a test holds back or refuses is for one page,** and `open` answers before that
+- **Whoever prepares a page before it loads** calls `open(who)` without an address, and then `page.goto`.
+- **What a test holds back or refuses is for one page,** and `open` with an address answers before that
   page's own code has come. So whoever holds the code of the next page waits for this one
   first, and whoever changes what the next page gets leaves this one before that.
   <!-- ── quickdraw-experimental:start ── -->
   `holdCode` and `leave` (`pages-steps.ts`) do it.
   <!-- ── quickdraw-experimental:end ── -->
-- **A run that is killed leaves nothing behind,** also with `kill -9`: the build, Playwright
-  and the web server each look once a second whether whoever has started them is still there
-  (`run.ts`, `ends-with-its-run.ts`).
+- **A run that is killed leaves nothing behind,** also with `kill -9`: quickdraw ends the
+  build and Playwright with `run.ts`, and the web server with Playwright. `run.ts` looks once a second
+  whether the command that somebody has typed is still there (`ends-with-its-run.ts`).
 - **CI runs a sixth on each of six machines** (`--shard`): three take the desk and three the
   phone, because that's the order of the projects in `playwright.config.ts`. The check
   `browser-tests` stands for all six.

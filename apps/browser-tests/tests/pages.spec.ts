@@ -9,7 +9,6 @@ import {
   holdCode,
   isOfWebServer,
   // ── quickdraw-game:end ──
-  leave,
   mainTitles,
   pictureOf,
 } from "../pages-steps.js";
@@ -125,7 +124,7 @@ test("each page has exactly one main title, for whoever listens to it", async ({
   open,
   seeded,
 }) => {
-  const mine = await open("user", "/nowhere");
+  const mine = await open("user");
   const isCalled = (page: Page, name: unknown): Promise<void> =>
     expect.poll(() => mainTitles(page)).toEqual([name]);
   for (const [path, name] of [
@@ -163,7 +162,7 @@ test("on a small phone, nothing in the bar lies over anything else, however wide
   test.skip(!isMobile, "on a desk there's more room");
   const name = "Weekend trip to the mountains with everybody";
   const chat = await rows.chat(name, { user: "Read" });
-  const page = await open("user", "/nowhere");
+  const page = await open("user");
   // Wider than on any phone, whichever font this computer has. Each element needs it, because a
   // button takes over nothing of that from the page
   await page.addInitScript(() => {
@@ -278,8 +277,7 @@ test.describe("the frame, when the server isn't as it should be", () => {
     isMobile,
     open,
   }) => {
-    const page = await open("user", "/nowhere");
-    await leave(page);
+    const page = await open("user");
     const server = { isNewer: true };
     // What a server says to a page from before an update, in the words of Socket.IO
     const data = { code: "PROTOCOL_MISMATCH", expected: 99, received: 1 };
@@ -308,7 +306,7 @@ test.describe("the frame, when the server isn't as it should be", () => {
   });
 
   test("says when a server takes long to wake up", async ({ isMobile, open }) => {
-    const page = await open(null, "/");
+    const page = await open(null);
     await page.routeWebSocket(/\/socket\.io\//u, () => undefined);
     await page.goto(addressOf("/nowhere"));
     if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
@@ -317,7 +315,7 @@ test.describe("the frame, when the server isn't as it should be", () => {
   // ── quickdraw-game:start ──
 
   test("says so below the high scores, where there's room for it", async ({ isMobile, open }) => {
-    const page = await open(null, "/");
+    const page = await open(null);
     await page.routeWebSocket(/\/socket\.io\//u, () => undefined);
     await page.goto(addressOf("/scores"));
     const title = main(page).getByRole("heading", { name: "High Scores" });
@@ -348,9 +346,9 @@ test.describe("what the browser has kept", () => {
     ["are no words of ours", 'history.replaceState({ "quickdraw-page": "no place" }, "");'],
   ] as const) {
     test(`${what}, and the pages are there`, async ({ open }) => {
-      const page = await open("user", "/nowhere");
+      const page = await open("user");
       await page.addInitScript({ content });
-      await page.reload();
+      await page.goto(addressOf("/nowhere"));
       await menu(page, "Chats");
       await expect(page).toHaveURL(addressOf("/chats"));
       await expect(yourChats(page)).toBeVisible();
@@ -360,9 +358,9 @@ test.describe("what the browser has kept", () => {
   }
 
   test("is nothing at all, and one can sign in", async ({ open }) => {
-    const page = await open(null, "/nowhere");
+    const page = await open(null);
     await page.addInitScript({ content: NOTHING });
-    await page.reload();
+    await page.goto(addressOf("/nowhere"));
     await menu(page, "Sign In");
     await expect(page).toHaveURL(/\/auth\/login$/u);
     await page.getByRole("button", { name: "Continue as demo user" }).click();
@@ -451,7 +449,7 @@ test.describe("High Scores", () => {
 async function filesOf(page: Page): Promise<ReadonlySet<string>> {
   const files = new Set<string>();
   page.on("request", (request) => files.add(request.url()));
-  await page.reload();
+  await page.goto(addressOf("/nowhere"));
   await expect(page.getByRole("heading", { name: "Not Found" })).toBeVisible();
   page.removeAllListeners("request");
   return files;
@@ -499,7 +497,7 @@ test.describe("a page whose code is still on its way", () => {
   });
 
   test("opened during a deploy, it gets well by itself", async ({ open }) => {
-    const page = await open("user", "/nowhere");
+    const page = await open("user");
     const shared = await filesOf(page);
     const server = { isWhole: false };
     await page.route(/\/_ui\/chunks\//u, (route) =>
@@ -535,7 +533,7 @@ test("a page with a mistake in its code says so, and isn't loaded again and agai
   open,
 }) => {
   const mistake = "Somebody has made a mistake";
-  const page = await open("user", "/nowhere", mistake);
+  const page = await open("user", undefined, mistake);
   const shared = await filesOf(page);
   await page.route(/\/_ui\/chunks\//u, (route) => {
     const body = `throw new Error(${JSON.stringify(mistake)})`;

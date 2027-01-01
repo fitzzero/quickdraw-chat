@@ -311,8 +311,7 @@ test("nothing of a board stays on a page whose session has ended", async ({ open
   await expect(here.getByRole("dialog", { name: "Share" }).getByText("Demo Admin")).toBeVisible();
 
   await asleep.context().setOffline(true);
-  const account = await open("user", "/board");
-  await account.goto(addressOf("/account"));
+  const account = await open("user", "/account");
   await account.getByRole("button", { name: "Sign Out All Devices" }).click();
   await account.getByRole("dialog").getByRole("button", { name: "Sign Out All Devices" }).click();
   /** Not even hidden: some tools read that, too. */

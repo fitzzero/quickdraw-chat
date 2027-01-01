@@ -65,12 +65,12 @@ const differ = (page: Page, one: string, other: string): Promise<number> =>
   );
 
 test("a plain one is there before its script, and nobody sees who draws it", async ({
-  context,
   look: own,
+  open,
 }) => {
   test.slow();
   for (const look of EACH_LOOK.filter((one) => GLASS.has(one) === GLASS.has(own))) {
-    const page = await context.newPage();
+    const page = await open(null);
     await keeps(page, { look });
     const { asked } = await holdLeaves(page);
     const { letGo } = await holdScripts(page);
@@ -92,7 +92,7 @@ test("a plain one is there before its script, and nobody sees who draws it", asy
 test("without a graphics card, the plain one stays, and nobody asks for the real one", async ({
   open,
 }) => {
-  const page = await open(null, "/nowhere");
+  const page = await open(null);
   await withoutCard(page);
   const { asked } = await holdLeaves(page);
   await page.goto(addressOf("/"));
@@ -109,7 +109,7 @@ test("the real one comes once the engine draws, and only on the home page", asyn
   open,
   seeded,
 }) => {
-  const page = await open("user", "/nowhere");
+  const page = await open("user");
   await page.emulateMedia({ reducedMotion: "reduce" });
   // In the bones, both are the same thin lines
   if (!GLASS.has(look)) await keeps(page, { look: "book" });
@@ -136,7 +136,7 @@ test("when its code never comes, the plain one stays, and nobody asks again and 
   look,
   open,
 }) => {
-  const page = await open(null, "/nowhere");
+  const page = await open(null);
   if (!GLASS.has(look)) await keeps(page, { look: "book" });
   const { asked } = await holdLeaves(page, true);
   await page.goto(addressOf("/"));
@@ -170,7 +170,7 @@ test.describe("while its clock runs", () => {
     test.skip(isMobile, "a phone has none");
     // One of its looks says enough, and in this one only what moves is another pixel
     test.skip(GLASS.has(look), "the other project has it");
-    const page = await open(null, "/nowhere");
+    const page = await open(null);
     const tree = await openLiving(page);
     const shots: string[] = [];
     for (const x of [8, 1270, 1270]) {
@@ -211,7 +211,7 @@ test.describe("while its clock runs", () => {
 
   test("it rests while nobody sees it", async ({ look, open }) => {
     test.skip(GLASS.has(look), "the other project has it");
-    const page = await open(null, "/nowhere");
+    const page = await open(null);
     await countPictures(page);
     const tree = await openLiving(page);
     expect(await picturesIn(page, 10)).toBeGreaterThanOrEqual(8);
@@ -230,7 +230,7 @@ test.describe("while its clock runs", () => {
     open,
   }) => {
     test.skip(GLASS.has(look), "the other project has it");
-    const page = await open(null, "/nowhere");
+    const page = await open(null);
     await countPictures(page);
     await openLiving(page);
     await goOnBy(page, 30, 100);
