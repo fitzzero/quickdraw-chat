@@ -2,13 +2,12 @@
 
 import * as React from "react";
 import { usePathname } from "next/navigation";
-import { QuickdrawProvider } from "@fitzzero/quickdraw-core/client";
+import { QuickdrawProvider, registerServiceWorker } from "@fitzzero/quickdraw-core/client";
 import { ThemeProvider } from "./ThemeProvider";
 import { LayoutProvider } from "./LayoutProvider";
 import { IntlProvider } from "./IntlProvider";
 import { ToastProvider } from "./ToastProvider";
 import { ClientShell } from "../components/layout";
-import { useServiceWorker } from "../hooks/useServiceWorker";
 import { API_URL } from "../lib/api";
 import { forgetReturnTo } from "../lib/auth";
 import { qd } from "../lib/quickdraw";
@@ -18,8 +17,10 @@ interface ProvidersProps {
 }
 
 export function Providers({ children }: ProvidersProps): React.ReactElement {
-  // PWA: register the service worker (installability + web push)
-  useServiceWorker(API_URL);
+  // PWA: every page has the service worker (installability + web push)
+  React.useEffect(() => {
+    void registerServiceWorker(API_URL);
+  }, []);
 
   // Whoever is on another page than the login is back from it
   const pathname = usePathname();

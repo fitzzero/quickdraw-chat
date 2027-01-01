@@ -15,58 +15,10 @@ export const byIdSchema = z.object({
 });
 
 /**
- * The hosts of the browsers' push services: the only ones a push goes to. A
- * name that starts with `*.` stands for every host below it. A browser whose
- * host is missing here gets no notifications (the API logs the host it
- * refused), so add it to this list.
- */
-export const PUSH_SERVICE_HOSTS: readonly string[] = [
-  // Chrome, and the other browsers that use Google's push service
-  "fcm.googleapis.com",
-  // Chrome's Beta, Dev and Canary channels, and Chromium
-  "jmt17.google.com",
-  // Firefox
-  "updates.push.services.mozilla.com",
-  // Safari, and web apps on an iPhone's or iPad's home screen
-  "*.push.apple.com",
-  // Edge on Windows
-  "*.notify.windows.com",
-];
-
-/** Whether a URL is an https address, on the usual port, of one of `PUSH_SERVICE_HOSTS`. */
-export function isPushServiceUrl(endpoint: string): boolean {
-  if (!URL.canParse(endpoint)) return false;
-  const { protocol, port, hostname } = new URL(endpoint);
-  if (protocol !== "https:" || port !== "") return false;
-  return PUSH_SERVICE_HOSTS.some((host) =>
-    host.startsWith("*.") ? hostname.endsWith(host.slice(1)) : hostname === host,
-  );
-}
-
-/**
- * A Web Push endpoint URL. `subscribePush` also asks `isPushServiceUrl`, in
- * its handler, which logs the host it refuses.
- */
-export const endpointSchema = z.url().max(2048);
-
-/**
  * An https URL: an image other users' browsers load (an avatar), so never
  * http (a tracking pixel on public pages), `data:` or `javascript:`.
  */
 export const httpsUrlSchema = z.url({ protocol: /^https$/, error: "Must be an https URL" });
-
-/**
- * A browser push subscription: the endpoint plus its encryption keys.
- * Shared by the socket method (`subscribePush`) and the service-worker REST
- * renewal route, which carry the same payload.
- */
-export const pushSubscriptionSchema = z.object({
-  endpoint: endpointSchema,
-  keys: z.object({
-    p256dh: z.string().min(1).max(512),
-    auth: z.string().min(1).max(512),
-  }),
-});
 
 // ============================================================================
 // Wire shapes the contracts share

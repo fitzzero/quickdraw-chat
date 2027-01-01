@@ -1,5 +1,39 @@
 # Changelog
 
+## Notifications come from quickdraw 5.11.1 (2027-01-01)
+
+No migration. Whoever gets notifications today keeps getting them.
+
+Push notifications run on quickdraw's push kit: who has which browsers, sending, the service worker and the switch on the
+account page. Some 900 lines that every app had a copy of are gone, and a fix to them comes with the next version of
+quickdraw. `docs/pwa.md` says what is where.
+
+**If you have set only some of `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`,** set all three or none. The API
+refuses to start now, and names those that are missing. Before, it logged a line and sent nothing. On Cloud Run the private key
+also needs a line in `deploy-api`'s `secrets` (`DEPLOYMENT.md`).
+
+**If you have changed `apps/web/public/sw.js`,** put what you have added below its two new lines. They load the rest from the
+API, so deploy the API first, as `deploy.yml` does.
+
+**If you send pushes of your own,** call `push.send(ctx, { to, title, body, url, tag })` in the place of `sendToUsers`. A push
+service that you have added to `PUSH_SERVICE_HOSTS` goes into `hosts` of `push.service`.
+
+### Changed
+
+- **An iPhone or iPad says what to do** when the app isn't on its home screen: notifications only work from there.
+- **A browser whose push service the server doesn't know** gets a sentence about that.
+- **The service worker has a policy of its own in production:** it only runs code from this site and the API.
+- **Somebody has up to 50 browsers,** and one more takes the place of the oldest. One that was switched on a moment ago gets its
+  first notification after two seconds.
+- **`POST /api/push/resubscribe`** answers a refusal as `{ error, message }`. Only the service worker calls it.
+
+### Removed
+
+- From `packages/shared`: `isPushServiceUrl`, `PUSH_SERVICE_HOSTS`, `pushSubscriptionSchema` and `PushNotificationPayload`.
+- From `apps/api`: `configurePush`, `createWebPushTransport`, `push-subscription/rest.ts` and `@types/web-push`.
+  `notifyNewMessage` is in `services/message/notify.ts`.
+- From `apps/web`: `lib/push.ts`, `usePushNotifications` and `useServiceWorker`.
+
 ## quickdraw 5.11.0 (2027-01-01)
 
 No migration. An app takes the version with `bunx @fitzzero/quickdraw-codemod@latest upgrade .`.

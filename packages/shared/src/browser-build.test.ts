@@ -110,14 +110,13 @@ describe("@project/shared browser build", () => {
   });
 
   it("throws a clear error whenever code asks a schema, which a page has only by name", async () => {
-    const { chatContract, pushSubscriptionSchema } = await loadBrowserShared();
+    const { chatContract } = await loadBrowserShared();
+    const { input } = chatContract.methods.createChat;
     const message = /Contract schemas are not sent to the browser/u;
 
-    expect(() => pushSubscriptionSchema.parse({})).toThrow(message);
-    expect(() => pushSubscriptionSchema.safeParse({})).toThrow(message);
-    expect(() =>
-      chatContract.methods.createChat.input["~standard"].validate({ title: "Hi" }),
-    ).toThrow(message);
+    expect(() => input.parse({})).toThrow(message);
+    expect(() => input.safeParse({})).toThrow(message);
+    expect(() => input["~standard"].validate({ title: "Hi" })).toThrow(message);
   });
 
   // ── quickdraw-game:start ──

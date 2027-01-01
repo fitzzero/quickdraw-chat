@@ -18,7 +18,7 @@
     "test:int": "vitest run -c vitest.int.config.ts"
   },
   "dependencies": {
-    "@fitzzero/quickdraw-core": "^5.11.0",
+    "@fitzzero/quickdraw-core": "^5.11.1",
     "@fitzzero/quickdraw-ui": "^0.6.0",
     "@project/shared": "workspace:*",
     "socket.io-client": "^4.8.0"

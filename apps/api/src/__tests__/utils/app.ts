@@ -21,7 +21,6 @@ import { testDatabase } from "@project/db/testing";
 import { app as api } from "../../app.js";
 import { agentPrincipal, userPrincipal, type AppPrincipal } from "../../quickdraw.js";
 import type { services } from "../../services/index.js";
-import { configurePush, type PushServiceOptions } from "../../services/push-subscription/index.js";
 import { configureUsers } from "../../services/user/index.js";
 // ── quickdraw-game:start ──
 import { createGameRuntime } from "../../services/game/runtime.js";
@@ -48,8 +47,6 @@ export function agent(userId: string): AppPrincipal {
 }
 
 export interface StartOptions {
-  /** Push transport and online check (default: no sends). */
-  readonly push?: PushServiceOptions;
   /** An Express app with the test's own routes, served by the test server. */
   readonly app?: Express;
   // ── quickdraw-experimental:start ──
@@ -60,7 +57,6 @@ export interface StartOptions {
 
 /** Starts the API's services on a test server; close it with `app.close()`. */
 export async function startTestApp(options: StartOptions = {}): Promise<ApiTestApp> {
-  configurePush(options.push ?? {});
   // N+1 reads, unbounded reads and nested writes in a call fail the test
   const app = await testServer(api, {
     database: testDatabase,

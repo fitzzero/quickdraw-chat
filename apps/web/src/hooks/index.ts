@@ -4,4 +4,3 @@
 export { useIsMobile } from "./useIsMobile";
 export { useFilteredNavigation } from "./useFilteredNavigation";
 export { useSlowLoadHint } from "./useSlowLoadHint";
-export { usePushNotifications } from "./usePushNotifications";

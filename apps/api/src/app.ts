@@ -13,16 +13,14 @@ import {
   // ── quickdraw-experimental:end ──
   defineApp,
 } from "@fitzzero/quickdraw-core/server/app";
-import { createAuthLimiter } from "@fitzzero/quickdraw-core/server/express";
 import * as database from "@project/db";
 import { agentPrincipal, qd, userPrincipal } from "./quickdraw.js";
 import { services } from "./services/index.js";
-import { configurePush } from "./services/push-subscription/index.js";
-import { registerPushRoutes } from "./services/push-subscription/rest.js";
 import { configureUsers } from "./services/user/index.js";
 import { logger } from "./utils/logger.js";
 import { previewOrigins } from "./utils/preview-origins.js";
 // ── quickdraw-game:start ──
+import { createAuthLimiter } from "@fitzzero/quickdraw-core/server/express";
 import { registerDiscordActivityRoutes } from "./auth/discord-activity.js";
 import { guestProvider } from "./auth/guest.js";
 import { startGame } from "./services/game/start.js";
@@ -82,15 +80,9 @@ export const app = defineApp(qd, {
   server: { peers: true },
   // ── quickdraw-game:end ──
 
-  routes: (express, running) => {
-    const { server, keys } = running;
-    // Push sends: web-push from the VAPID keys (none without them); chat pushes
-    // skip members with a live socket (quickdraw's presence)
-    configurePush();
-    // Service-worker resubscribe endpoint (REST: SWs have no socket): rare,
-    // authenticated traffic, so the auth limiter budget fits
-    express.use("/api/push", createAuthLimiter());
-    registerPushRoutes(express, keys);
+  // `_express`: an app without the game and the boards has no route of its own
+  routes: (_express, running) => {
+    const { server } = running;
 
     // A user the admin screens delete loses their open sockets: their sessions
     // went with them
@@ -100,8 +92,8 @@ export const app = defineApp(qd, {
 
     // ── quickdraw-game:start ──
     // Discord Activity (Embedded App SDK) code exchange, on the sign-in's sessions
-    express.use("/auth/discord/activity", createAuthLimiter());
-    registerDiscordActivityRoutes(express, { keys, db: running.database.db });
+    _express.use("/auth/discord/activity", createAuthLimiter());
+    registerDiscordActivityRoutes(_express, { keys: running.keys, db: running.database.db });
     // ── quickdraw-game:end ──
 
     // ── quickdraw-experimental:start ──
@@ -109,7 +101,8 @@ export const app = defineApp(qd, {
     if (takesBoardKeys()) {
       const { dispatcher } = server;
       const { prisma } = running.database;
-      express.use(createAgentsRouter({ dispatcher, prisma, jwtSecret: keys.jwtSecret }));
+      const { jwtSecret } = running.keys;
+      _express.use(createAgentsRouter({ dispatcher, prisma, jwtSecret }));
     }
     // ── quickdraw-experimental:end ──
 
@@ -122,8 +115,6 @@ export const app = defineApp(qd, {
   mcp: {
     loadPrincipal: agentPrincipal,
     without: [
-      // only a person may call it (kinds: ["user"]), so none of its tools would ever answer
-      "pushService",
       // ── quickdraw-game:start ──
       // every game method binds to a live sim and its players' sockets, and
       // there is no sim loop in the MCP server's process

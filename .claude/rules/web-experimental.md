@@ -371,8 +371,8 @@ preview have it at the same address, and hear of changes, too.
   the next one says it.
 - **What a page says that has nothing to show** is `sorry` (`frame-screen.ts`), with the button
   that helps then.
-- **Notifications are the standard app's own code** (`apps/web/src/lib/push.ts`, which knows no React).
-  `notifications.ts` only keeps what the page shows of it.
+- **Notifications are quickdraw's push kit** (`pushOf`), as in the standard app (`usePush`).
+  `notifications.ts` only has the words for what went wrong.
 - **A page can have no frame,** such as the one where one signs in. Then its look has no name
   (`lookOf(Drawing, undefined, …)`), and nothing of the frame is in it.
 - **What went wrong has one tone,** `wrong` with `wrongWords`: words in the middle, by themselves,

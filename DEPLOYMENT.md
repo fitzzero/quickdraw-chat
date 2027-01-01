@@ -293,6 +293,11 @@ And `NEXT_PUBLIC_DISCORD_CLIENT_ID`, for the game inside of Discord.
 `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` too (add them to `deploy-api`'s
 `secrets` in `deploy.yml`).
 
+For notifications ([docs/pwa.md](docs/pwa.md)), `VAPID_PRIVATE_KEY` too: add
+`VAPID_PRIVATE_KEY=VAPID_PRIVATE_KEY:latest` to the same `secrets`. The other two,
+`VAPID_PUBLIC_KEY` and `VAPID_SUBJECT`, go into `apps/api/env.cloudrun.yaml`. Set all
+three or none: with only some of them the API refuses to start.
+
 ### 3. Placeholders
 
 - `.github/workflows/deploy.yml`: `SERVICE_NAME`, region (+ `CLOUD_SQL_INSTANCE` if using Cloud SQL)

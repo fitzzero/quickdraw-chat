@@ -94,6 +94,8 @@ Close it in `afterAll`. Then:
 - `subscribeEntity` and `subscribeScope` in `utils/app.ts` open a row or a
   collection scope over a socket and return the server's answer; assert on
   `app.frames` (`waitFor({ event: "qd:c", userId })`), not internals.
+- No test sends a real push: `setup.ts` empties the three `VAPID_` settings. A test that
+  wants to see one mocks the push service with a `transport` of its own (`push.int.test.ts`).
 - A test of the sign-in or of a REST route asks the whole app, as `index.ts` starts it:
   `serveApp()` (`utils/auth.ts`), with its limits. Sign in there with
   `issueSession(app.keys, userId, { provider: "test" })`. Only one app at a time can be a

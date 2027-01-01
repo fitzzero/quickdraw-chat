@@ -27,8 +27,7 @@ import { withKey } from "../utils/board-agent.js";
 let app: ApiTestApp;
 
 beforeAll(async () => {
-  // pushes go nowhere, VAPID keys in the shell or not
-  app = await startTestApp({ push: { transport: () => Promise.resolve() } });
+  app = await startTestApp();
 });
 
 afterAll(async () => {
