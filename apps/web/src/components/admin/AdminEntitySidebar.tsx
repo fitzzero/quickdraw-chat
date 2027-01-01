@@ -57,6 +57,10 @@ function sameValue(a: unknown, b: unknown): boolean {
  */
 function emptied(field: AdminFieldConfig, saved: unknown): unknown {
   if (saved === null || saved === undefined || saved === "") return saved;
+  // quickdraw-5.0 finding: `adminMeta` says `required: false` for a field that
+  // takes null, and also for one with a default, which refuses null. A service
+  // with the second kind sets `required: true` for it in `fieldOverrides`: the
+  // forms then send "".
   return field.required ? "" : null;
 }
 
@@ -386,10 +390,11 @@ interface AdminEntitySidebarProps {
  */
 export function AdminEntitySidebar(props: AdminEntitySidebarProps): React.ReactElement {
   const { adminUpdate } = props.admin;
+  // Keyed: another row starts without this one's edits and its failed save
   return adminUpdate === undefined ? (
-    <EntitySidebar {...props} update={null} />
+    <EntitySidebar key={props.entryId} {...props} update={null} />
   ) : (
-    <EditableEntitySidebar {...props} adminUpdate={adminUpdate} />
+    <EditableEntitySidebar key={props.entryId} {...props} adminUpdate={adminUpdate} />
   );
 }
 

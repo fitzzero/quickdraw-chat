@@ -90,6 +90,12 @@ function AccessRow({
 export function UserServiceAccessEditor({
   userId,
 }: UserServiceAccessEditorProps): React.ReactElement {
+  // Keyed: another user's grants start without the changes made for this one
+  return <GrantsEditor key={userId} userId={userId} />;
+}
+
+/** The editor of one user, which holds the changes until they are saved. */
+function GrantsEditor({ userId }: UserServiceAccessEditorProps): React.ReactElement {
   const t = useTranslations("Admin");
   const errorText = useErrorText();
   const baseId = React.useId();
@@ -105,10 +111,13 @@ export function UserServiceAccessEditor({
   const [changes, setChanges] = React.useState<GrantChanges>({});
   const saved = user?.serviceAccess;
   const shownNames = new Set(adminServices.map((s) => s.serviceName));
-  // What the user holds that has no menu: a removed service, one that is not
-  // this administrator's, or one whose admin screen did not load
-  const unshown = Object.entries(saved ?? {}).filter(
-    ([name, level]) => !shownNames.has(name) && storedText(level) !== NONE,
+  // What the user holds, or was given here, that has no menu: a removed
+  // service, one that is not (or no longer) this administrator's, or one whose
+  // admin screen did not load
+  const unshown = Object.keys({ ...saved, ...changes }).filter(
+    (name) =>
+      !shownNames.has(name) &&
+      [saved?.[name], changes[name]].some((level) => storedText(level) !== NONE),
   );
   const hasChanges = Object.keys(changes).length > 0;
 
@@ -240,9 +249,10 @@ export function UserServiceAccessEditor({
             aria-labelledby={`${baseId}-other`}
             sx={{ m: 0, p: 0, listStyle: "none" }}
           >
-            {unshown.map(([name, level]) => {
-              const isStaged = name in changes;
-              const stored = storedText(level);
+            {unshown.map((name) => {
+              // a removal alone: a level chosen before the menu went is shown as it is
+              const isStaged = changes[name] === null;
+              const stored = storedText(saved?.[name]);
               return (
                 <li key={name}>
                   <AccessRow label={name}>
@@ -252,7 +262,7 @@ export function UserServiceAccessEditor({
                       color={isStaged ? "text.disabled" : "text.primary"}
                       sx={{ overflowWrap: "anywhere" }}
                     >
-                      {stored}
+                      {isStaged ? stored : levelOf(name)}
                     </Typography>
                     <Button
                       size="small"

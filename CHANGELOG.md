@@ -9,7 +9,8 @@ No migration. An app takes the version with `bunx @fitzzero/quickdraw-codemod@la
 - **An administrator sees and sets every right of a user.** Each service has a menu on the user's admin page: None, Read,
   Moderate or Admin. Rights on other services, such as one that is gone, stand below it and can be removed. A save sends
   only what was changed (`adminSetGrants`, for people and no agents), so it no longer undoes what somebody else has
-  changed meanwhile.
+  changed meanwhile. A stored value that is no level, such as "Owner", never gave a right. It's shown as it is, and goes
+  with the first save of any right of that user.
 - **The quickdraw-ui app leaves two more things to quickdraw.** `holdAdminServices` says itself why a service gave no
   answer, and asks again (`refresh`). And `editsOf` keeps what somebody has typed while they sign in again, so the page
   about oneself needs no copy of it.

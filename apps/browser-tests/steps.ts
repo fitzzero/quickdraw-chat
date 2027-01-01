@@ -59,6 +59,22 @@ async function openMine(page: Page, name: string): Promise<Locator> {
 export { openMine };
 // ── quickdraw-experimental:end ──
 
+/**
+ * Waits until what has opened has its full size. A press on a link that still grows can begin on that
+ * link and end beside it, and then the browser follows none.
+ */
+async function grown(opened: Locator): Promise<void> {
+  // oxlint-disable-next-line project/by-role-and-name -- no role tells that something still grows, and this asks in both apps alike
+  await opened.evaluate(async (element) => {
+    const moving = document.getAnimations().filter(({ effect }) => {
+      const target = effect instanceof KeyframeEffect ? effect.target : null;
+      return target?.contains(element) === true;
+    });
+    // one that is cut short is over, too
+    await Promise.allSettled(moving.map((one) => one.finished));
+  });
+}
+
 /** Opens the menu behind one's own name, and chooses from it. */
 export async function userMenu(page: Page, name: string, choice: string): Promise<void> {
   const opened = await openMine(page, name);
@@ -68,6 +84,7 @@ export async function userMenu(page: Page, name: string, choice: string): Promis
   );
   const chosen = item.or(link).or(button);
   await expect(chosen).toHaveCount(1);
+  await grown(opened);
   await chosen.click();
 }
 

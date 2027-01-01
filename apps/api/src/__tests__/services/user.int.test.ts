@@ -340,6 +340,28 @@ describe("UserService updateUser and grants", () => {
     expect(await storedGrants(users.regular.id)).toEqual({ messageService: "Read" });
   });
 
+  it("shows a stored value that is no level, and drops it with a save of another right", async () => {
+    const stored = { documentService: "Owner", messageService: "Read" };
+    await testPrisma.user.update({
+      where: { id: users.regular.id },
+      data: { serviceAccess: stored },
+    });
+    const socket = await app.connect(user(users.admin.id));
+    expect(await subscribeEntity(socket, "userService", users.regular.id)).toMatchObject({
+      ok: true,
+      r: [{ ok: true, d: { id: users.regular.id, serviceAccess: stored } }],
+    });
+    socket.close();
+
+    const granted = { messageService: "Read", chatService: "Read" };
+    const answer = await as(users.admin.id).userService.adminSetGrants({
+      id: users.regular.id,
+      changes: { chatService: "Read" },
+    });
+    expect(answer.serviceAccess).toEqual(granted);
+    expect(await storedGrants(users.regular.id)).toEqual(granted);
+  });
+
   it("refuses adminSetGrants to whoever is no person with a userService Admin grant", async () => {
     const chatAdmin = await createTestUser({
       serviceAccess: { chatService: "Admin", userService: "Moderate" },

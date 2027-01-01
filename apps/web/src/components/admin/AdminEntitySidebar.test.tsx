@@ -424,4 +424,36 @@ describe("AdminEntitySidebar", () => {
     expect([input.disabled, title.disabled]).toEqual([false, false]);
     expect(input.value).toBe("Robin");
   });
+
+  it("starts anew for another row, without a key from its caller", async () => {
+    const other = { ...CHAT, id: "chat-2", title: "Retro" };
+    mock.chatService.admin.adminGet.mockImplementation(({ id }) => {
+      const found = [CHAT, other].find((one) => one.id === id);
+      if (found === undefined) throw new Error(`no ${id}`);
+      return found;
+    });
+    mock.chatService.admin.adminUpdate.mockRejectedValue(new QuickdrawError("INTERNAL", "down"));
+    const sidebar = (entryId: string): React.ReactElement => (
+      <AdminEntitySidebar
+        admin={admin}
+        adminGet={adminGet}
+        entryId={entryId}
+        meta={META}
+        onClose={(): void => undefined}
+        onChanged={(): void => undefined}
+        onDeleted={(): void => undefined}
+      />
+    );
+    const { rerender } = render(sidebar(CHAT.id), { wrapper: Providers });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+
+    rerender(sidebar(other.id));
+    expect(await screen.findByText("Retro")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });
