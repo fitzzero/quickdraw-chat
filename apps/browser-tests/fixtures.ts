@@ -1,8 +1,8 @@
 /**
  * What every browser test starts with. quickdraw's `test` has a server and a database of its worker's own
  * (`server`), the demo's rows (`seeded`), and pages that fail the test when they log an error, or when the
- * browser refuses them something (`open`). This adds what is Starter's: which app and look it's about, more
- * rows, and the boards.
+ * browser refuses them something (`open`). This adds what is Starter's: which app a test is about, and more
+ * rows.
  */
 
 import { browserTest, expect, webUrl } from "@fitzzero/quickdraw-core/testing/browser";

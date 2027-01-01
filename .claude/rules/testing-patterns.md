@@ -177,7 +177,7 @@ builds the web app into `.next-browser` first. Its Chromium comes with
   pages each app has. The tests of a page that isn't in the list are left out as
   "not built".
 - **`test` comes from `fixtures.ts`,** never from quickdraw. It is quickdraw's
-  (`@fitzzero/quickdraw-core/testing/browser`), with the app and the look under test, and `rows`.
+  (`@fitzzero/quickdraw-core/testing/browser`), with the app under test, and `rows`.
 - **Each worker has a server and a database of its own, in memory.** `server.as("admin")` acts for
   somebody without a page, `server.refuseNext(method)` fails a call, `server.stop()`
   and `server.start()` are a deploy. The demo's three are `"admin"`, `"moderator"` and `"user"`,
