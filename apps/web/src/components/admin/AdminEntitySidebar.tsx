@@ -52,16 +52,14 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 /**
  * What a field holds once its box is emptied: as before if nothing was in it,
- * `null` where the field may be left out, and else "", which the server
- * refuses with a reason where a value is needed (never a number's 0).
+ * `null` where the field takes it, and else "": an empty text, which the server
+ * refuses with a reason where a value is needed (never a number's 0). Only
+ * `nullable` says who takes `null`: an optional field and one with a default
+ * are `required: false` too, and refuse it.
  */
 function emptied(field: AdminFieldConfig, saved: unknown): unknown {
   if (saved === null || saved === undefined || saved === "") return saved;
-  // quickdraw-5.0 finding: `adminMeta` says `required: false` for a field that
-  // takes null, and also for one with a default, which refuses null. A service
-  // with the second kind sets `required: true` for it in `fieldOverrides`: the
-  // forms then send "".
-  return field.required ? "" : null;
+  return field.nullable === true && !field.required ? null : "";
 }
 
 /** `text` as the field's value: a box for more lines turns each "\r\n" into "\n", which is no change. */

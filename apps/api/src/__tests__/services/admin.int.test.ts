@@ -164,6 +164,23 @@ describe("the admin screens' edit allowlists", () => {
     ]);
   });
 
+  it("users: an emptied name is none, since adminMeta says that it takes null", async () => {
+    const admin = await asAdmin();
+    const person = await createTestUser();
+    const { fields } = await admin.userService.adminMeta({});
+
+    // what the forms send null for
+    expect(editableOf({ fields: fields.filter(({ nullable }) => nullable === true) })).toEqual([
+      "image",
+      "name",
+      "serviceAccess",
+    ]);
+    await admin.userService.adminUpdate({ id: person.id, data: { name: null } });
+    expect(
+      await testPrisma.user.findUniqueOrThrow({ where: { id: person.id }, select: { name: true } }),
+    ).toEqual({ name: null });
+  });
+
   it("users: an address an admin types is unverified until a provider verifies it", async () => {
     const admin = await asAdmin();
     const person = await createTestUser({ emailVerified: true });
