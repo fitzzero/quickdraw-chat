@@ -435,9 +435,11 @@ describe("whoever comes back when all of it is in use", () => {
     await isThere(adas);
     expect([adas.page.waits, fays.page.isWaiting]).toEqual([[], true]);
 
-    // Now others can draw as much as they like at the older one
+    // Now others can draw as much as they like at the older one. This one stores hers in between, as it does
+    // after a second, and each of them finds what only the other one has drawn
     const there = await otherServer(id);
     await there.draw({ do: "add", box: { name: "There", kind: "screen" } });
+    await boards().at(id)?.store();
     for (let k = 0; k < 420; k += 1) {
       await there.draw({
         do: "rename",
