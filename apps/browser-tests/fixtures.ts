@@ -1,17 +1,21 @@
 /**
- * What every browser test starts with: a server and a database of its
- * worker's own, the demo's three people in fresh rows, and pages that fail
- * the test when they log an error, or when the browser refuses them something.
+ * What every browser test starts with. quickdraw's `test` has a server and a database of its worker's own
+ * (`server`), the demo's rows (`seeded`), and pages that fail the test when they log an error, or when the
+ * browser refuses them something (`open`). This adds what is Starter's: which app and look it's about, more
+ * rows, and the boards.
  */
 
-import { test as base, expect, type BrowserContext, type Page } from "playwright/test";
+import { browserTest, expect, webUrl } from "@fitzzero/quickdraw-core/testing/browser";
+import type { DemoRows } from "@project/db/testing";
 import type { AccessLevel } from "@project/shared";
-import type { BrowserServer } from "../api/src/__tests__/utils/browser-server.js";
-import { API_URL, STANDARD, webUrl, type App, type AppPage } from "./apps.js";
+import type { app as api } from "../api/src/app.js";
+import { STANDARD, type App, type AppPage } from "./apps.js";
 // ── quickdraw-experimental:start ──
 import { readFileSync } from "node:fs";
 import { registerHooks, stripTypeScriptTypes } from "node:module";
+import type { BrowserContext } from "playwright/test";
 import type { LookName } from "../web-experimental/src/looks/names.js";
+import type { Boards } from "./board-server.js";
 
 /**
  * Only for a commit of quickdraw-ui, which somebody tries before its release (`ui:update`): that's TypeScript, and Node
@@ -26,6 +30,8 @@ function readCommitOfUi(): void {
     },
   });
 }
+// Before the API's modules load, which quickdraw's `server` does before any fixture of this file
+readCommitOfUi();
 
 /**
  * Playwright asks a page everything as if somebody had just pressed something there, and
@@ -39,11 +45,11 @@ function countOnlyHands(): void {
   for (const name of ["pointerdown", "keydown"]) addEventListener(name, press, true);
   Object.defineProperty(navigator, "userActivation", { value: now });
 }
-// ── quickdraw-experimental:end ──
 
 /**
  * A page tells its test what the browser has refused it, because the page's own policy doesn't allow that. What a policy
- * only reports stops nothing, so it doesn't count.
+ * only reports stops nothing, so it doesn't count. The pages that `open` opens do that by themselves. This is for
+ * Playwright's own `page`, with which a test sees a page before it loads.
  */
 async function hearRefusals(
   window: BrowserContext,
@@ -65,13 +71,11 @@ async function hearRefusals(
     });
   }, tell);
 }
-/** What the browser logs about that itself. It has the whole policy in it, and of a text as code it says nothing. */
-const POLICY_LOG = /violates the (?:following|document's) Content Security Policy/;
+// ── quickdraw-experimental:end ──
 
 /** The demo's people. Their rights: packages/db/src/demo.ts. */
 const PEOPLE = ["admin", "moderator", "user"] as const;
 export type Person = (typeof PEOPLE)[number];
-type Seeded = Awaited<ReturnType<BrowserServer["reset"]>>;
 
 export interface ProjectOptions {
   // ── quickdraw-experimental:start ──
@@ -107,32 +111,14 @@ interface Rows {
 }
 
 interface EachTest {
-  seeded: Seeded;
   rows: Rows;
-  /**
-   * Opens a page of the app in a browser window of its own, for one of the demo's people, any user's id, or a visitor
-   * (`null`). A page that logs an error fails its test, and so does one that the browser refuses something, unless
-   * that's what has to happen: `hasToLog` are the words for it.
-   */
-  open: (
-    who: Person | { readonly id: string } | null,
-    path: string,
-    hasToLog?: string,
-  ) => Promise<Page>;
-}
-interface EachWorker {
-  server: BrowserServer;
+  // ── quickdraw-experimental:start ──
+  /** The boards of the server. Ask for it before `open`, so that the pages close first. */
+  boards: Boards;
+  // ── quickdraw-experimental:end ──
 }
 
-/**
- * What the browser logs about the network by itself, no error of the page's:
- * a request that failed, and a send in the moment after the server closed the
- * socket.
- */
-const NETWORK_LOG =
-  /^(Failed to load resource|WebSocket connection to |WebSocket is already in CLOSING or CLOSED state)/;
-
-export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
+export const test = browserTest<typeof api, DemoRows>().extend<ProjectOptions & EachTest>({
   app: [STANDARD, { option: true }],
   // ── quickdraw-experimental:start ──
   look: ["bones", { option: true }],
@@ -143,65 +129,35 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
     const cookies = cookie ? [{ ...cookie, domain: "localhost", path: "/", ...forEver }] : [];
     await use({ cookies, origins: [{ origin: webUrl(), localStorage }] });
   },
+  browser: [
+    async ({ browser }, use) => {
+      // Every window gets it before its first page, also those that `open` opens
+      browser.on("context", (window) => void window.addInitScript(countOnlyHands));
+      await use(browser);
+    },
+    { scope: "worker" },
+  ],
   context: async ({ context }, use) => {
-    await context.addInitScript(countOnlyHands);
     const refusals: string[] = [];
     await hearRefusals(context, (refusal) => refusals.push(refusal));
     await use(context);
     expect(refusals, "what the browser refused the pages").toEqual([]);
   },
+  boards: async ({ server }, use) => {
+    const { Boards: BoardsOfServer } = await import("./board-server.js");
+    const boards = new BoardsOfServer(server);
+    await use(boards);
+    await boards.end();
+  },
   // ── quickdraw-experimental:end ──
 
-  server: [
-    // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's needs from this pattern
-    async ({}, use) => {
-      // before the API's modules load: the logger reads the environment then
-      Object.assign(process.env, {
-        NODE_ENV: "test",
-        LOG_LEVEL: "error",
-        ENABLE_MOCK_OAUTH: "true",
-        ENABLE_DEV_CREDENTIALS: "true",
-        SERVICE_DEFAULT_ACCESS: "userService:Read",
-        JWT_SECRET: "test-jwt-secret-of-at-least-32-characters",
-      });
-      // ── quickdraw-experimental:start ──
-      readCommitOfUi();
-      // ── quickdraw-experimental:end ──
-      const { BrowserServer } = await import("../api/src/__tests__/utils/browser-server.js");
-      const server = await BrowserServer.open({ webUrl: webUrl(), apiUrl: API_URL });
-      await use(server);
-      await server.close();
-    },
-    // Its own time, or the first test would have less of it: a busy computer takes half a
-    // minute to load the server and make the database
-    { scope: "worker", timeout: 180_000 },
-  ],
-
-  // The build has one address of the API in it, and every worker has a server
-  // of its own: the browser is led from the one to the other
-  launchOptions: [
-    async ({ launchOptions, server }, use) => {
-      const rule = `MAP ${new URL(API_URL).host} 127.0.0.1:${String(server.port)}`;
-      const args = [...(launchOptions.args ?? []), `--host-resolver-rules=${rule}`];
-      await use({ ...launchOptions, args });
-    },
-    { scope: "worker" },
-  ],
-
-  seeded: [
-    async ({ server }, use) => {
-      await use(await server.reset());
-    },
-    { auto: true },
-  ],
-
-  rows: async ({ seeded }, use) => {
-    const { testPrisma } = await import("@project/db/testing");
+  rows: async ({ seeded, server }, use) => {
+    const { prisma } = server.database;
     const idOf = (person: Person): string => seeded[`${person}Id`];
     await use({
       user: async (name, serviceAccess) => {
         const email = `${name.toLowerCase().replaceAll(/\W+/g, ".")}@demo.local`;
-        const { id } = await testPrisma.user.create({ data: { name, email, serviceAccess } });
+        const { id } = await prisma.user.create({ data: { name, email, serviceAccess } });
         return id;
       },
       chat: async (title, members) => {
@@ -209,14 +165,14 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
           const level = members[person];
           return level === undefined ? [] : [{ userId: idOf(person), level }];
         });
-        const { id } = await testPrisma.chat.create({
+        const { id } = await prisma.chat.create({
           data: { title, memberCount: rows.length, members: { create: rows } },
         });
         return id;
       },
       messages: async (chatId, from, texts) => {
         const start = Date.now() - (texts.length - 1) * 60_000;
-        await testPrisma.message.createMany({
+        await prisma.message.createMany({
           data: texts.map((text, index) => ({
             chatId,
             text,
@@ -226,13 +182,13 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
         });
       },
       documents: async (titles) => {
-        await testPrisma.document.createMany({
+        await prisma.document.createMany({
           data: titles.map((title) => ({ title, text: "", ownerId: seeded.adminId, acl: [] })),
         });
       },
       // ── quickdraw-experimental:start ──
       rename: async (person, name, image) => {
-        await testPrisma.user.update({ where: { id: idOf(person) }, data: { name, image } });
+        await prisma.user.update({ where: { id: idOf(person) }, data: { name, image } });
       },
       board: async (title, others) => {
         const acl = PEOPLE.flatMap((person) => {
@@ -240,19 +196,19 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
           return level === undefined ? [] : [{ userId: idOf(person), level }];
         });
         const data = { title, ownerId: seeded.adminId, acl };
-        const { id } = await testPrisma.board.create({ data });
+        const { id } = await prisma.board.create({ data });
         return id;
       },
       // ── quickdraw-experimental:end ──
       // ── quickdraw-game:start ──
       guest: async (name) => {
         const data = { name, email: `${name.toLowerCase()}@guest.local`, isGuest: true };
-        const { id } = await testPrisma.user.create({ data });
+        const { id } = await prisma.user.create({ data });
         return id;
       },
       scores: async (runs, runners = 0) => {
         const { GLOBAL_WORLD_ID: worldId } = await import("@project/shared");
-        const { testDb } = await import("@project/db/testing");
+        const { db } = server.database;
         const all = PEOPLE.flatMap((person) => {
           const bestLength = runs[person];
           return bestLength === undefined ? [] : [{ userId: idOf(person), bestLength }];
@@ -260,12 +216,12 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
         for (let number = 1; number <= runners; number += 1) {
           const name = `Runner ${String(number)}`;
           const data = { name, email: `runner${String(number)}@demo.local` };
-          const { id: userId } = await testPrisma.user.create({ data });
+          const { id: userId } = await prisma.user.create({ data });
           all.push({ userId, bestLength: 1000 - number });
         }
         for (const { userId, bestLength } of all) {
           // Written as the game does, so a page that is open hears of it
-          await testDb.gameScore.upsert({
+          await db.gameScore.upsert({
             where: { worldId_userId: { worldId, userId } },
             create: { worldId, userId, bestLength },
             update: { bestLength },
@@ -274,58 +230,6 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
       },
       // ── quickdraw-game:end ──
     });
-  },
-
-  open: async (
-    { browser, seeded, server, viewport, isMobile, hasTouch, locale, timezoneId, storageState },
-    use,
-  ) => {
-    const windows: BrowserContext[] = [];
-    const errors: string[] = [];
-    const missing = new Set<string>();
-    await use(async (who, path, hasToLog) => {
-      const window = await browser.newContext({
-        viewport,
-        isMobile,
-        hasTouch,
-        locale,
-        timezoneId,
-        storageState,
-      });
-      windows.push(window);
-      // ── quickdraw-experimental:start ──
-      await window.addInitScript(countOnlyHands);
-      // ── quickdraw-experimental:end ──
-      if (who !== null) {
-        const userId = typeof who === "string" ? seeded[`${who}Id`] : who.id;
-        const value = await server.sessionFor(userId);
-        await window.addCookies([{ name: "session", value, domain: "localhost", path: "/" }]);
-      }
-      if (hasToLog !== undefined) missing.add(hasToLog);
-      const hears = (text: string): void => {
-        if (hasToLog !== undefined && text.includes(hasToLog)) missing.delete(hasToLog);
-        else errors.push(text);
-      };
-      await hearRefusals(window, hears);
-      const page = await window.newPage();
-      page.on("pageerror", (error) => {
-        hears(error.message);
-      });
-      page.on("console", (message) => {
-        const text = message.text();
-        const isKnown = NETWORK_LOG.test(text) || POLICY_LOG.test(text);
-        if (message.type() === "error" && !isKnown) hears(text);
-      });
-      await page.goto(addressOf(path));
-      return page;
-    });
-    for (const window of windows) {
-      // What a test's own route still has on its way when that ends is no error
-      for (const page of window.pages()) await page.unrouteAll({ behavior: "ignoreErrors" });
-      await window.close();
-    }
-    expect(errors, "what the pages logged as errors").toEqual([]);
-    expect([...missing], "what they had to log, and didn't").toEqual([]);
   },
 });
 

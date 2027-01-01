@@ -32,7 +32,6 @@ async function type(page: Page, name: string, words: string): Promise<void> {
 
 test("each input saves by itself, and has the same after the page has loaded again", async ({
   open,
-  seeded,
   server,
 }) => {
   const page = await open("user", "/inputs");
@@ -48,7 +47,7 @@ test("each input saves by itself, and has the same after the page has loaded aga
   await field(page, "From").fill("2027-03-12");
   await field(page, "Until").fill("2027-03-14");
   // These two wait for their button. Whatever else there is doesn't
-  const row = () => server.as(seeded.userId).inputsService.open({});
+  const row = () => server.as("user").inputsService.open({});
   await expect.poll(row).toMatchObject({
     ...{ name: "Ada L", description: "I draw.\nA lot.", email: "ada@example.com", seats: 4 },
     ...{ size: "m", isPacked: true, startDate: null, endDate: null },
@@ -77,7 +76,7 @@ test("a field says what is wrong with it, until the next letter", async ({
   seeded,
   server,
 }) => {
-  const { inputsService } = server.as(seeded.userId);
+  const { inputsService } = server.as("user");
   await inputsService.open({});
   await inputsService.update({ id: seeded.userId, seats: 9 });
   const page = await open("user", "/inputs");
@@ -163,7 +162,6 @@ test("a switch that somebody turns again and again is sent twice at most", async
 
 test("without a connection it waits, says so, and is sent once that's back", async ({
   open,
-  seeded,
   server,
 }) => {
   const page = await open("user", "/inputs");
@@ -176,7 +174,7 @@ test("without a connection it waits, says so, and is sent once that's back", asy
   await expect(field(page, "Your name")).toHaveValue("Ada L");
   await server.start();
   await says(page, "Saved");
-  const row = await server.as(seeded.userId).inputsService.open({});
+  const row = await server.as("user").inputsService.open({});
   expect(row).toMatchObject({ name: "Ada L", isPacked: true });
 });
 

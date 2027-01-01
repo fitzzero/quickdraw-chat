@@ -1,5 +1,5 @@
+import { webUrl } from "@fitzzero/quickdraw-core/testing/browser";
 import { describePage, expect, test } from "../fixtures.js";
-import { webUrl } from "../apps.js";
 
 describePage("/game", "playing", () => {
   test("two players through a whole session: a death, a restart of the server, a party", async ({
@@ -17,11 +17,9 @@ describePage("/game", "playing", () => {
   test("a page hosts a party, and whoever joins by its code sees its snake", async ({
     browser,
     isMobile,
-    server,
   }) => {
     test.skip(isMobile, "the probe steers, so the screen makes no difference");
     test.slow();
-    expect(server.port).toBeGreaterThan(0);
     const { playHostedParty } = await import("../game/party.js");
     await playHostedParty(browser, webUrl());
   });

@@ -352,7 +352,7 @@ test("a chat that I open twice is gone when I leave it", async ({ open, seeded, 
   await expect(page.getByRole("heading", { name: "Your Chats" })).toBeVisible();
   // The list has heard of the second name, so whoever still held the chat would know the first one
   for (const title of ["Release day", "Release week"]) {
-    await server.as(seeded.adminId).chatService.updateTitle({ id: seeded.chatId, title });
+    await server.as("admin").chatService.updateTitle({ id: seeded.chatId, title });
     await expect(main(page).getByRole("link", { name: title })).toBeVisible();
   }
   await expect(page).toHaveTitle("Your Chats");
@@ -362,15 +362,14 @@ test("a chat that I open twice is gone when I leave it", async ({ open, seeded, 
 test("whoever writes several messages in a row is named once, at the first one that is there", async ({
   open,
   rows,
-  seeded,
   server,
 }) => {
   const chatId = await rows.chat("Weekend", { admin: "Admin", moderator: "Read", user: "Read" });
-  const { messageService } = server.as(seeded.moderatorId);
+  const { messageService } = server.as("moderator");
   const first = crypto.randomUUID();
   await messageService.postMessage({ id: first, chatId, text: "The lamps are here" });
   await messageService.postMessage({ chatId, text: "And the cable" });
-  await server.as(seeded.adminId).messageService.postMessage({ chatId, text: "Great" });
+  await server.as("admin").messageService.postMessage({ chatId, text: "Great" });
   const page = await open("user", `/chats/${chatId}`);
   const [lamps, cable, great] = ["The lamps are here", "And the cable", "Great"].map((words) =>
     page.getByText(words, { exact: true }),
@@ -398,12 +397,11 @@ const lines = (count: number): string[] =>
 test("what I read stays where it is when another message says who has written it", async ({
   open,
   rows,
-  seeded,
   server,
 }) => {
   const chatId = await rows.chat("Weekend", { admin: "Admin", moderator: "Read", user: "Read" });
   await rows.messages(chatId, "moderator", lines(60));
-  const { messageService } = server.as(seeded.adminId);
+  const { messageService } = server.as("admin");
   const first = crypto.randomUUID();
   await messageService.postMessage({ id: first, chatId, text: "The first of a run" });
   await messageService.postMessage({ chatId, text: "The second one" });
@@ -430,7 +428,6 @@ test("what I read stays where it is when another message says who has written it
 test("whoever comes back has the chat at once, also far up, with the news in it", async ({
   open,
   rows,
-  seeded,
   server,
 }) => {
   const chatId = await rows.chat("Weekend", { admin: "Admin", user: "Read" });
@@ -447,7 +444,7 @@ test("whoever comes back has the chat at once, also far up, with the news in it"
   const before = await topOf(read);
   await menu(page, "Home");
   await expect(read).toBeHidden();
-  await server.as(seeded.adminId).messageService.postMessage({ chatId, text: "The news" });
+  await server.as("admin").messageService.postMessage({ chatId, text: "The news" });
   // Whoever asked for the messages again would only read that they didn't load
   const mend = server.failLists();
   await page.goBack();
@@ -460,7 +457,6 @@ test("whoever comes back has the chat at once, also far up, with the news in it"
 test("the newest stays in sight in a smaller window, and I come back to where I was", async ({
   open,
   rows,
-  seeded,
   server,
 }) => {
   const id = await rows.chat("Weekend", { admin: "Admin", user: "Read" });
@@ -482,7 +478,7 @@ test("the newest stays in sight in a smaller window, and I come back to where I 
   await menu(page, "Home");
   await expect(newest).toBeHidden();
   const text = "Written meanwhile";
-  await server.as(seeded.adminId).messageService.postMessage({ chatId: id, text });
+  await server.as("admin").messageService.postMessage({ chatId: id, text });
   await page.goBack();
   await expect(page.getByText(text)).toBeAttached();
   await expect(read).toBeInViewport();

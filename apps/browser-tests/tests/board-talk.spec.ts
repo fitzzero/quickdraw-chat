@@ -6,13 +6,13 @@ import { expect, test } from "../fixtures.js";
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has boards");
 
 test("a word reaches the agent at once, with the box that it's about", async ({
+  boards,
   open,
   rows,
   seeded,
-  server,
 }) => {
   const board = await rows.board("Shop", { user: "Moderate" });
-  const agent = server.agentOf(seeded.adminId);
+  const agent = boards.agentOf(seeded.adminId);
   await agent("board_wait", { board });
   const lines = "add Home: screen, 390 x 844\n  Plant: rest";
   await agent("board_change", { board, lines });
@@ -33,13 +33,14 @@ test("a word reaches the agent at once, with the box that it's about", async ({
 });
 
 test("a word answers an agent's question, and is there again after a deploy", async ({
+  boards,
   open,
   rows,
   seeded,
   server,
 }) => {
   const board = await rows.board("Shop", { user: "Read" });
-  const agent = server.agentOf(seeded.adminId);
+  const agent = boards.agentOf(seeded.adminId);
   await agent("board_wait", { board });
   await agent("board_change", { board, lines: "add Home: screen, 390 x 844\n  Plant: row" });
   // whoever may only look can answer as well

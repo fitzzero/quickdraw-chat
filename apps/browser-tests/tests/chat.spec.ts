@@ -209,7 +209,6 @@ describePage("/chats/[chatId]", "a long talk", () => {
   test("the list stays while I read, whoever writes or deletes, until I write myself", async ({
     open,
     rows,
-    seeded,
     server,
   }) => {
     const chatId = await rows.chat("A long talk", { admin: "Admin", user: "Read" });
@@ -223,12 +222,12 @@ describePage("/chats/[chatId]", "a long talk", () => {
     const id = crypto.randomUUID();
     await staysPut(read, async () => {
       const text = "Somebody else";
-      await server.as(seeded.adminId).messageService.postMessage({ id, chatId, text });
+      await server.as("admin").messageService.postMessage({ id, chatId, text });
       await expect(page.getByText(text)).toBeAttached();
     });
     // the one before it is my own, and I didn't write it now
     await staysPut(read, async () => {
-      await server.as(seeded.adminId).messageService.deleteMessage({ id });
+      await server.as("admin").messageService.deleteMessage({ id });
       await expect(page.getByText("Somebody else")).toHaveCount(0);
     });
     await say(page, "Now I write");

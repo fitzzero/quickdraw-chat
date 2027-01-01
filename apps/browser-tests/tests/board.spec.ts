@@ -47,8 +47,8 @@ test.describe("the list of boards", () => {
     seeded,
     server,
   }) => {
-    const { boardService } = server.as(seeded.adminId);
-    await server.as(seeded.userId).boardService.create({ title: "Mine" });
+    const { boardService } = server.as("admin");
+    await server.as("user").boardService.create({ title: "Mine" });
     const page = await open("user", "/board");
     const boards = page.getByRole("list").getByRole("link");
     await expect(boards).toHaveText(["MineJust now"]);
@@ -67,7 +67,7 @@ test("one deletes one's own board, or leaves another's, and everybody there sees
   server,
 }) => {
   const shop = await rows.board("Shop", { user: "Moderate" });
-  const others = server.as(seeded.userId).boardService;
+  const others = server.as("user").boardService;
   const { id } = await others.create({ title: "Garden" });
   await others.share({ id, userId: seeded.adminId, level: "Moderate" });
   const [list, elsewhere, guest] = [
@@ -121,10 +121,10 @@ test.describe("one board", () => {
   });
 
   test("two people and an agent draw on it, and see each other's strokes at once", async ({
+    boards,
     open,
     rows,
     seeded,
-    server,
   }) => {
     const board = await rows.board("Shop", { user: "Moderate" });
     const [one, other] = [
@@ -133,7 +133,7 @@ test.describe("one board", () => {
     ];
     await drawPage(one, "Home");
     await hasInTheMiddle(other, "Home");
-    const agent = server.agentOf(seeded.adminId);
+    const agent = boards.agentOf(seeded.adminId);
     expect(await agent("board_wait", { board })).toContain(
       'Here: your person @"Demo Admin", @"Demo User"',
     );
@@ -208,11 +208,11 @@ test("a board goes into any chat, and the answer is there for everybody, as one 
 });
 
 test.describe("an agent at a board", () => {
-  test("it puts pages in a row, and takes that back", async ({ open, rows, seeded, server }) => {
+  test("it puts pages in a row, and takes that back", async ({ boards, open, rows, seeded }) => {
     const board = await rows.board("Shop", {});
     const page = await open("admin", `/board/${board}`);
     await expect(page.getByRole("heading", { name: "Shop" })).toBeVisible();
-    const agent = server.agentOf(seeded.adminId);
+    const agent = boards.agentOf(seeded.adminId);
     const screens = ["Home", "Pay", "Cart"].map((name) => `add ${name}: screen, 390 x 844`);
     await agent("board_change", { board, lines: screens.join("\n") });
     await hasInTheMiddle(page, "Pay");
@@ -222,10 +222,10 @@ test.describe("an agent at a board", () => {
     await hasInTheMiddle(page, "Pay");
   });
 
-  test("it reads which button is on, or can't be used", async ({ open, rows, seeded, server }) => {
+  test("it reads which button is on, or can't be used", async ({ boards, open, rows, seeded }) => {
     const board = await rows.board("Shop", {});
     const page = await open("admin", `/board/${board}`);
-    const agent = server.agentOf(seeded.adminId);
+    const agent = boards.agentOf(seeded.adminId);
     const save = "add Home.Save: button, rest";
     await agent("board_change", { board, lines: `add Home: screen, 390 x 844\n${save}` });
     await hasInTheMiddle(page, "Save");
@@ -256,7 +256,7 @@ test.describe("who may see a board", () => {
     await expect(draws).toBeHidden();
     await expect(page.getByRole("button", { name: "Shop" })).toBeDisabled();
 
-    const { boardService } = server.as(seeded.adminId);
+    const { boardService } = server.as("admin");
     await boardService.setLevel({ id, userId: seeded.userId, level: "Moderate" });
     await expect(page.getByText("You can draw on this board now.")).toBeVisible();
     await expect(page.getByText("Only to look at")).toBeHidden();
@@ -276,7 +276,7 @@ test.describe("who may see a board", () => {
     const id = await rows.board("Shop", { user: "Moderate" });
     const page = await open("user", `/board/${id}`);
     await expect(page.getByRole("heading", { name: "Shop" })).toBeVisible();
-    await server.as(seeded.adminId).boardService.unshare({ id, userId: seeded.userId });
+    await server.as("admin").boardService.unshare({ id, userId: seeded.userId });
     const words = page.getByText(CLOSED);
     await expect(words).toBeVisible();
     await expect(page.getByRole("toolbar")).toHaveCount(0);
@@ -461,14 +461,11 @@ test("a key for an agent on another machine: made once, used, and taken back", a
   await expect(name).toHaveValue(/^BOARD_URL=http:\/\/localhost:4000 ?BOARD_KEY=board_/u);
 
   const lists = async (): Promise<number> => {
-    const { status } = await fetch(
-      `http://127.0.0.1:${String(server.port)}/agents/boardService/list`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-        body: "{}",
-      },
-    );
+    const { status } = await fetch(`${server.url}/agents/boardService/list`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      body: "{}",
+    });
     return status;
   };
   expect(await lists()).toBe(200);

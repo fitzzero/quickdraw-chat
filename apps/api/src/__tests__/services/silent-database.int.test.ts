@@ -7,7 +7,7 @@ import { QuickdrawError } from "@fitzzero/quickdraw-core";
 import { shouldRetry } from "@fitzzero/quickdraw-core/client/core";
 import { trackPrisma } from "@fitzzero/quickdraw-core/prisma";
 import type { PrismaClient } from "@project/db";
-import { openTestDatabase, setTestPrisma } from "@project/db/testing";
+import { openTestDatabase, testDatabase } from "@project/db/testing";
 import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { startTestApp, subscribeScope, user, type ApiTestApp } from "../utils/app.js";
@@ -17,7 +17,7 @@ import { SilentLine } from "../utils/silent-line.js";
 const LIMIT = 1_000;
 /** A computer that does other things as well needs so much longer at most. */
 const SLACK = 900;
-const { TEST_DATABASE_URL: database = "" } = process.env;
+const database = testDatabase.url ?? "";
 
 /** How long something took, and what became of it. */
 async function timed(work: Promise<unknown>): Promise<{ ms: number; error: unknown }> {
@@ -358,7 +358,7 @@ describe.skipIf(database === "")("a database that goes silent", () => {
     let chatId: string;
 
     beforeEach(async () => {
-      setTestPrisma(db);
+      testDatabase.use(db);
       app = await startTestApp();
       ({ id: ada } = await db.user.create({ data: { name: "Ada", email: "ada@test.com" } }));
       ({ id: chatId } = await app.as(user(ada)).chatService.createChat({ title: "Quiet" }));
@@ -366,7 +366,7 @@ describe.skipIf(database === "")("a database that goes silent", () => {
     afterEach(async () => {
       line.cut();
       await app.close();
-      setTestPrisma(direct.prisma);
+      await testDatabase.open();
     });
 
     it("the page hears that it didn't load, and loads it afterwards", async () => {

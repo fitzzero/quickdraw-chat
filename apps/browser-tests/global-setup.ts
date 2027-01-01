@@ -1,6 +1,5 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { setup } from "../api/src/__tests__/utils/global-setup.js";
 
 const BUILD = path.join(import.meta.dirname, "../web/.next-browser");
 /** Where Next keeps the pages it answered. apps/web/next.config.mjs clears it when a server starts. */
@@ -17,17 +16,12 @@ function writtenElsewhere(start: number): string[] {
 }
 
 /**
- * Makes the migrated database that every worker opens a copy of (cached until a
- * migration changes). And checks that no version of the web app can show pages
- * of another one, though turbo may bring both back into the same folder: what
- * a server keeps there has to be gone when the next one starts.
+ * Checks that no version of the web app can show pages of another one, though
+ * turbo may bring both back into the same folder: what a server keeps there has
+ * to be gone when the next one starts.
  */
-export default async function globalSetup(): Promise<() => void> {
+export default function globalSetup(): () => void {
   const start = Date.now();
-  // Where this names a PostgreSQL for the API's own tests, `setup` would prepare that one, and each worker
-  // would make the database in memory by itself, all of them in the same file
-  delete process.env.TEST_DATABASE_URL;
-  await setup();
   // Both checks come after the last test: Next prints its address, which the
   // tests wait for, before it reads next.config.mjs
   return () => {

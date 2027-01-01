@@ -31,7 +31,7 @@ test("whoever may do more sees the buttons for it at once, and loses them the sa
   const username = page.getByRole("textbox", { name: "Username" });
   await expect(rename).toBeHidden();
   const may = async (level: "Read" | "Moderate" | "Admin"): Promise<void> => {
-    const { chatService } = server.as(seeded.adminId);
+    const { chatService } = server.as("admin");
     await chatService.inviteUser({ id, userId: seeded.userId, level });
   };
   await may("Moderate");
@@ -83,7 +83,7 @@ test("a question goes when somebody else has done it, or one may not do it any m
   const question = page.getByRole("dialog", { name: "Delete this chat?" });
   await remove.click();
   await expect(question).toBeVisible();
-  const { chatService } = server.as(seeded.adminId);
+  const { chatService } = server.as("admin");
   await chatService.inviteUser({ id, userId: seeded.userId, level: "Read" });
   await expect(question).toBeHidden();
   await chatService.inviteUser({ id, userId: seeded.userId, level: "Admin" });

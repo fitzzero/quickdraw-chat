@@ -123,7 +123,7 @@ test("with one service one goes straight to it, and Back leads to where one was 
 test("the first right lets somebody in at once", async ({ open, seeded, server }) => {
   const page = await open("user", "/admin");
   await expect(denied(page)).toBeVisible();
-  const { userService } = server.as(seeded.adminId);
+  const { userService } = server.as("admin");
   await userService.adminUpdate({
     id: seeded.userId,
     data: { serviceAccess: { chatService: "Admin" } },
@@ -141,7 +141,7 @@ test("cards come and go with somebody's rights, until none is left", async ({
   await expect(denied(page)).toBeVisible();
   const give = async (...services: readonly string[]): Promise<void> => {
     const serviceAccess = Object.fromEntries(services.map((name) => [name, "Admin" as const]));
-    const { userService } = server.as(seeded.adminId);
+    const { userService } = server.as("admin");
     await userService.adminUpdate({ id: seeded.userId, data: { serviceAccess } });
   };
   await give("chatService", "documentService", "userService");

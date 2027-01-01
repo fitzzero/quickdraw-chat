@@ -19,14 +19,14 @@ describePage("/chats", "the list of chats", () => {
     const page = await open("user", "/chats");
     const titles = main(page).getByRole("link");
     await expect(titles).toContainText(["Older plans", "Welcome 👋"]);
-    const invited = await server.as(seeded.adminId).chatService.createChat({ title: "New plans" });
-    await server.as(seeded.adminId).chatService.inviteUser({
+    const invited = await server.as("admin").chatService.createChat({ title: "New plans" });
+    await server.as("admin").chatService.inviteUser({
       id: invited.id,
       userId: seeded.userId,
       level: "Read",
     });
     await expect(titles).toContainText(["New plans", "Older plans", "Welcome 👋"]);
-    await server.as(seeded.adminId).messageService.postMessage({
+    await server.as("admin").messageService.postMessage({
       id: crypto.randomUUID(),
       chatId: seeded.chatId,
       text: "Anybody here?",

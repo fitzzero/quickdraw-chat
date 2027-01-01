@@ -10,8 +10,7 @@
  * counts calls against the limits, and a scenario brings its own.
  */
 
-import { PrismaClient } from "@project/db";
-import { setTestPrisma, testDb, testPrisma } from "@project/db/testing";
+import { testDatabase, testDb, testPrisma } from "@project/db/testing";
 import type { Scenario } from "@project/bench";
 import { allowedOriginsFromEnv, jwtSecretFromEnv } from "@fitzzero/quickdraw-core/server/app";
 import {
@@ -20,12 +19,6 @@ import {
   prismaSessions,
   socketAuth,
 } from "@fitzzero/quickdraw-core/server/auth";
-import {
-  createPrismaTestGlobalSetup,
-  openPgliteFromTemplate,
-  withSavepoints,
-} from "@fitzzero/quickdraw-core/testing/prisma";
-import { TEST_TEMPLATE } from "../__tests__/utils/test-template.js";
 import { qd, userPrincipal } from "../quickdraw.js";
 import { serviceNames, services } from "../services/index.js";
 import { ensureGlobalWorld } from "../services/game/bootstrap.js";
@@ -41,28 +34,13 @@ export interface BenchServer {
   stop: () => Promise<void>;
 }
 
-let dbReady = false;
-let pgliteClose: (() => Promise<void>) | null = null;
+/** Once per process: to set it up again would drop what the scenario before has open. */
+let isReady: Promise<void> | undefined;
 
-/** Build/reuse the migrated test-database template, then connect. Once per process. */
-async function ensureDatabase(): Promise<void> {
-  if (dbReady) return;
-
-  const setup = createPrismaTestGlobalSetup({
-    ...TEST_TEMPLATE,
-    templateDbName: "quickdraw_chat_test",
-    workerCount: 1,
-  });
-  await setup();
-
-  if (process.env.TEST_DATABASE_URL === undefined || process.env.TEST_DATABASE_URL === "") {
-    const { PrismaPGlite } = await import("pglite-prisma-adapter");
-    const pglite = await openPgliteFromTemplate(TEST_TEMPLATE);
-    // withSavepoints, as the tests' client (setup.ts)
-    setTestPrisma(new PrismaClient({ adapter: withSavepoints(new PrismaPGlite(pglite)), log: [] }));
-    pgliteClose = () => pglite.close();
-  }
-  dbReady = true;
+/** Build/reuse the migrated test-database template, then connect. */
+async function openDatabase(): Promise<void> {
+  await testDatabase.setup();
+  await testDatabase.open();
 }
 
 export interface BenchServerOptions {
@@ -74,7 +52,8 @@ export async function startBenchServer(
   scenario: Scenario,
   options: BenchServerOptions = {},
 ): Promise<BenchServer> {
-  await ensureDatabase();
+  isReady ??= openDatabase();
+  await isReady;
 
   const users = new Map<string, string>();
   for (const spec of scenario.clients) {
@@ -159,9 +138,8 @@ export async function startBenchServer(
   };
 }
 
-/** Final cleanup for a bench process (PGlite handle). */
+/** Final cleanup for a bench process: ends its database. */
 export async function shutdownBenchDatabase(): Promise<void> {
-  if (pgliteClose) await pgliteClose();
-  pgliteClose = null;
-  dbReady = false;
+  await testDatabase.close();
+  isReady = undefined;
 }

@@ -29,14 +29,16 @@
  */
 
 import type { ServerTrace } from "@project/bench";
+import type { BrowserServer } from "@fitzzero/quickdraw-core/testing/browser";
 import type { Browser } from "playwright/test";
-import type { BrowserServer } from "../../api/src/__tests__/utils/browser-server.js";
 import {
   createGroundTruthRecorder,
   type GroundTruthRecorder,
 } from "../../api/src/bench/ground-truth.js";
+import type { GameRuntime } from "../../api/src/services/game/runtime.js";
 import { WebClient, sawMove, step, type Probe } from "./client.js";
 import { checkParty } from "./party.js";
+import { startWorld } from "./world.js";
 
 /** Two players and no NPCs in a small world: the snakes meet within seconds. */
 const WORLD = {
@@ -116,19 +118,28 @@ interface Players {
   readonly pairs: readonly (readonly [WebClient, WebClient])[];
 }
 
-/** The server the pages talk to, and what its world really held: the restart check begins both anew. */
-interface Running {
-  readonly server: BrowserServer;
+/** The world that the server runs, and what it really held. */
+interface World {
+  game: GameRuntime;
   recorder: GroundTruthRecorder;
 }
 
+/** What the session needs of the worker's server. */
+type Server = Pick<BrowserServer, "port" | "start" | "stop">;
+
+/** The server the pages talk to, and its world: the restart check begins both anew. */
+interface Running extends World {
+  readonly server: Server;
+}
+
 /** Starts the server with the session's world. */
-async function startWorld(server: BrowserServer): Promise<GroundTruthRecorder> {
+async function startServer(server: Server): Promise<World> {
   const recorder = createGroundTruthRecorder();
-  await server.start({ ...WORLD, onTick: recorder.onTick });
-  const keyframe = server.game?.sim.keyframe();
-  if (keyframe !== undefined) recorder.seedFood(keyframe);
-  return recorder;
+  await server.start();
+  // At once, so no page is there before this world is, and the recorder sees its first tick
+  const game = startWorld({ ...WORLD, onTick: recorder.onTick });
+  recorder.seedFood(game.sim.keyframe());
+  return { game, recorder };
 }
 
 const ownSnake = (probe: Probe): boolean => probe.kind === "seen" && probe.me !== null;
@@ -259,14 +270,14 @@ async function checkRestart({ both, pairs }: Players, running: Running): Promise
     for (const client of both) {
       await client.waitFor("the disconnect", mark(client), (p) => p.kind === "disconnected");
     }
-    running.recorder = await startWorld(running.server);
+    Object.assign(running, await startServer(running.server));
     for (const client of both) {
       await client.waitFor("a new hello", mark(client), (p) => p.kind === "connected");
       await client.waitFor("a new bootstrap", mark(client), (p) => p.kind === "world");
       // the page's joinGame runs again on the new connection
       await until(
         `${client.name} in the restarted world`,
-        () => running.server.game?.sim.hasPlayer(client.userId) === true,
+        () => running.game.sim.hasPlayer(client.userId),
         10_000,
       );
     }
@@ -320,7 +331,7 @@ async function checkSession(players: Players, running: Running, hostUserId: stri
 
 /** Two pages of the game through a whole session, then a party. */
 export async function playSession(options: {
-  readonly server: BrowserServer;
+  readonly server: Server;
   readonly browser: Browser;
   readonly webUrl: string;
   /** Who hosts the party, from Node. */
@@ -339,7 +350,7 @@ export async function playSession(options: {
     ],
   };
   await server.stop();
-  const running: Running = { server, recorder: await startWorld(server) };
+  const running: Running = { server, ...(await startServer(server)) };
   try {
     for (const client of players.both) await client.open();
     await checkSession(players, running, hostUserId);

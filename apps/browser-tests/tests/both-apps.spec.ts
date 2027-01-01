@@ -2,8 +2,9 @@
 // change over to the standard one with one press, and back with one more. Which pages are whose is in
 // apps/web-experimental/src/ours.ts.
 
+import { webUrl } from "@fitzzero/quickdraw-core/testing/browser";
 import type { Locator, Page } from "playwright/test";
-import { STANDARD, webUrl } from "../apps.js";
+import { STANDARD } from "../apps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 import { again, main, menu, userMenu } from "../steps.js";
 
