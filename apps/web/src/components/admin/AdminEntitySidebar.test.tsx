@@ -312,7 +312,7 @@ describe("AdminEntitySidebar", () => {
 
   /** The sidebar being edited, with one more field that holds `value`. */
   const editField = async (
-    field: Pick<AdminServiceMeta["fields"][number], "type" | "required">,
+    field: Pick<AdminServiceMeta["fields"][number], "type" | "required" | "nullable">,
     value: unknown,
   ): Promise<HTMLInputElement | HTMLTextAreaElement> => {
     const row = { ...CHAT, extra: value };
@@ -357,7 +357,7 @@ describe("AdminEntitySidebar", () => {
     ["relation", "a"],
     ["json", "7"],
   ] as const)("sends no %s that was empty and is so again", async (type, typed) => {
-    const input = await editField({ type, required: false }, null);
+    const input = await editField({ type, required: false, nullable: true }, null);
     fireEvent.change(input, { target: { value: typed } });
     expect(input.value).toBe(typed);
     fireEvent.change(input, { target: { value: "" } });
@@ -366,11 +366,17 @@ describe("AdminEntitySidebar", () => {
   });
 
   it.each([
-    ["an optional text", { type: "string", required: false }, "Ada", null],
-    ["an optional number", { type: "number", required: false }, 5, null],
-    ["a needed text", { type: "string", required: true }, "Ada", ""],
+    ["a nullable text", { type: "string", required: false, nullable: true }, "Ada", null],
+    ["a nullable number", { type: "number", required: false, nullable: true }, 5, null],
+    ["a text with a default", { type: "string", required: false, nullable: false }, "Ada", ""],
+    ["a number with a default", { type: "number", required: false, nullable: false }, 5, ""],
+    ["a needed text", { type: "string", required: true, nullable: false }, "Ada", ""],
     // never 0: the server says that a number is missing
-    ["a needed number", { type: "number", required: true }, 5, ""],
+    ["a needed number", { type: "number", required: true, nullable: false }, 5, ""],
+    // an override of the service asks for a value, whatever the column takes
+    ["a needed, nullable text", { type: "string", required: true, nullable: true }, "Ada", ""],
+    // left out means false
+    ["a text with no word on null", { type: "string", required: false }, "Ada", ""],
   ] as const)("sends %s that was emptied without making one up", async (_what, field, was, now) => {
     const input = await editField(field, was);
     fireEvent.change(input, { target: { value: "" } });

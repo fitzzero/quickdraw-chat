@@ -1,5 +1,18 @@
 # Changelog
 
+## quickdraw 5.13.0 (2027-01-01)
+
+No migration. An app takes the version with `bunx @fitzzero/quickdraw-codemod@latest upgrade .`.
+
+**If a service of yours sets `required: true` in `fieldOverrides` only so that the admin's form sends no `null`,** take that
+out. A new entry whose text stays empty then gets its default again.
+
+### Fixed
+
+- **An administrator can empty a text that has a default or is optional.** The form sent `null` for it, which the server
+  refuses. Now it sends an empty text, and `null` only for a field that is `nullable` in `adminMeta`. No field of this
+  template was affected.
+
 ## The browser tests run on quickdraw's kit (2027-01-01)
 
 No migration. Only tests have changed, and nobody who uses the app sees a difference.
