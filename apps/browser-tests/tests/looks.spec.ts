@@ -336,6 +336,9 @@ test("nobody loads a look that they don't wear, nor its letters", async ({ open 
       own.filter((file) => !asked.some((path) => path.endsWith(file))),
       look,
     ).toEqual([]);
+    // Otherwise the windows of all looks stay open until the end. What is still on its way then is no error
+    await visit.unrouteAll({ behavior: "ignoreErrors" });
+    await visit.context().close();
   }
 });
 
