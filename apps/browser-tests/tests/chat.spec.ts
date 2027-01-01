@@ -5,8 +5,8 @@ import { details, main, say, staysPut } from "../steps.js";
 const SEEDED = "Sign in as any of us through the mock OAuth picker on the login page.";
 
 describePage("/chats/[chatId]", "two people in one chat", () => {
-  test("a message shows for both at once, with its line breaks", async ({ demo, open }) => {
-    const path = `/chats/${demo.chatId}`;
+  test("a message shows for both at once, with its line breaks", async ({ open, seeded }) => {
+    const path = `/chats/${seeded.chatId}`;
     const [ada, bo] = await Promise.all([open("admin", path), open("user", path)]);
     const field = ada.getByRole("textbox", { name: "Message" });
     await field.fill("One line");
@@ -20,8 +20,8 @@ describePage("/chats/[chatId]", "two people in one chat", () => {
     await expect(ada.getByText("I see it")).toBeVisible();
   });
 
-  test("a new title shows for both", async ({ demo, open }) => {
-    const path = `/chats/${demo.chatId}`;
+  test("a new title shows for both", async ({ open, seeded }) => {
+    const path = `/chats/${seeded.chatId}`;
     const [ada, bo] = await Promise.all([open("admin", path), open("user", path)]);
     const rename = ada.getByRole("button", { name: "Rename chat" });
     await details(ada, rename);
@@ -65,10 +65,10 @@ describePage("/chats/[chatId]", "two people in one chat", () => {
   });
 
   test("rights: a member only reads the details, a moderator renames and invites", async ({
-    demo,
     open,
+    seeded,
   }) => {
-    const path = `/chats/${demo.chatId}`;
+    const path = `/chats/${seeded.chatId}`;
     const [member, moderator] = await Promise.all([open("user", path), open("moderator", path)]);
     await details(member, member.getByText("Members", { exact: true }));
     for (const button of ["Rename chat", "Delete Chat", "Remove Demo Moderator"]) {
@@ -84,36 +84,40 @@ describePage("/chats/[chatId]", "two people in one chat", () => {
 
 describePage("/chats/[chatId]", "when something fails", () => {
   test("a refused message stays and says why; Retry sends it once, Dismiss drops it", async ({
-    api,
-    demo,
     open,
+    seeded,
+    server,
   }) => {
-    const page = await open("user", `/chats/${demo.chatId}`);
+    const page = await open("user", `/chats/${seeded.chatId}`);
     await expect(page.getByText(SEEDED)).toBeVisible();
-    api.refuseNext("postMessage");
+    server.refuseNext("postMessage");
     await say(page, "Will it arrive?");
     await expect(page.getByText("Not sent: Something went wrong. Try again.")).toBeVisible();
     await page.getByRole("button", { name: "Retry" }).click();
     await expect(page.getByText("Not sent")).toHaveCount(0);
     await expect(page.getByText("Will it arrive?")).toHaveCount(1);
-    api.refuseNext("postMessage");
+    server.refuseNext("postMessage");
     await say(page, "Never mind");
     await page.getByRole("button", { name: "Dismiss" }).click();
     await expect(page.getByText("Never mind")).toHaveCount(0);
   });
 
-  test("a chat that didn't load says so, and Try again loads it", async ({ api, demo, open }) => {
-    const mend = api.failRows("when asked");
-    const page = await open("admin", `/chats/${demo.chatId}`);
+  test("a chat that didn't load says so, and Try again loads it", async ({
+    open,
+    seeded,
+    server,
+  }) => {
+    const mend = server.failRows("when asked");
+    const page = await open("admin", `/chats/${seeded.chatId}`);
     await expect(page.getByRole("heading", { name: "Couldn't load this chat" })).toBeVisible();
     mend();
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByText(SEEDED)).toBeVisible();
   });
 
-  test("a chat that didn't load comes by itself once it can", async ({ api, demo, open }) => {
-    const mend = api.failRows();
-    const page = await open("admin", `/chats/${demo.chatId}`);
+  test("a chat that didn't load comes by itself once it can", async ({ open, seeded, server }) => {
+    const mend = server.failRows();
+    const page = await open("admin", `/chats/${seeded.chatId}`);
     const sorry = page.getByRole("heading", { name: "Couldn't load this chat" });
     await expect(sorry).toBeVisible();
     mend();
@@ -123,20 +127,20 @@ describePage("/chats/[chatId]", "when something fails", () => {
   });
 
   test("the connection drops: the page says so, and catches up afterwards", async ({
-    api,
-    demo,
     open,
     rows,
+    seeded,
+    server,
   }) => {
-    const page = await open("user", `/chats/${demo.chatId}`);
+    const page = await open("user", `/chats/${seeded.chatId}`);
     const field = page.getByRole("textbox", { name: "Message" });
     await expect(field).toBeEnabled();
-    await api.stop();
+    await server.stop();
     await expect(page.getByText("Reconnecting…")).toBeVisible();
     await expect(field).toBeDisabled();
     await expect(page.getByText(SEEDED)).toBeVisible();
-    await rows.messages(demo.chatId, "admin", ["Written meanwhile"]);
-    await api.start();
+    await rows.messages(seeded.chatId, "admin", ["Written meanwhile"]);
+    await server.start();
     await expect(page.getByText("Written meanwhile")).toBeVisible();
     await expect(field).toBeEnabled();
     await expect(page.getByText("Reconnecting…")).toBeHidden();
@@ -144,8 +148,8 @@ describePage("/chats/[chatId]", "when something fails", () => {
 });
 
 describePage(["/chats/[chatId]", "/chats"], "back to the list", () => {
-  test("a deleted chat is gone for both", async ({ demo, open }) => {
-    const path = `/chats/${demo.chatId}`;
+  test("a deleted chat is gone for both", async ({ open, seeded }) => {
+    const path = `/chats/${seeded.chatId}`;
     const [ada, bo] = await Promise.all([open("admin", path), open("user", path)]);
     await expect(bo.getByText(SEEDED)).toBeVisible();
     const remove = ada.getByRole("button", { name: "Delete Chat" });
@@ -203,10 +207,10 @@ describePage("/chats/[chatId]", "a long talk", () => {
   });
 
   test("the list stays while I read, whoever writes or deletes, until I write myself", async ({
-    api,
-    demo,
     open,
     rows,
+    seeded,
+    server,
   }) => {
     const chatId = await rows.chat("A long talk", { admin: "Admin", user: "Read" });
     await rows.messages(chatId, "user", lines(70));
@@ -219,12 +223,12 @@ describePage("/chats/[chatId]", "a long talk", () => {
     const id = crypto.randomUUID();
     await staysPut(read, async () => {
       const text = "Somebody else";
-      await api.as(demo.adminId).messageService.postMessage({ id, chatId, text });
+      await server.as(seeded.adminId).messageService.postMessage({ id, chatId, text });
       await expect(page.getByText(text)).toBeAttached();
     });
     // the one before it is my own, and I didn't write it now
     await staysPut(read, async () => {
-      await api.as(demo.adminId).messageService.deleteMessage({ id });
+      await server.as(seeded.adminId).messageService.deleteMessage({ id });
       await expect(page.getByText("Somebody else")).toHaveCount(0);
     });
     await say(page, "Now I write");

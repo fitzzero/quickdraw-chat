@@ -27,13 +27,13 @@ test.describe("the list of boards", () => {
     await expect(page).toHaveURL(addressOf("/board"));
   });
 
-  test("New makes one, or says that it couldn't, and leads there", async ({ api, open }) => {
+  test("New makes one, or says that it couldn't, and leads there", async ({ open, server }) => {
     const page = await open("user", "/board");
     await page.getByRole("button", { name: "New" }).click();
     const form = page.getByRole("dialog", { name: "New board" });
     await expect(form.getByRole("button", { name: "Create" })).toBeDisabled();
     await form.getByRole("textbox", { name: "Title" }).fill("Plants");
-    api.refuseNext("create");
+    server.refuseNext("create");
     await page.keyboard.press("Enter");
     await expect(form.getByText("It wasn't made. Try again.")).toBeVisible();
     await form.getByRole("button", { name: "Create" }).click();
@@ -42,30 +42,34 @@ test.describe("the list of boards", () => {
     await expect(page.getByRole("link", { name: "Plants, Just now" })).toBeVisible();
   });
 
-  test("it's alive: somebody shares a board, and takes it back", async ({ api, demo, open }) => {
-    const { boardService } = api.as(demo.adminId);
-    await api.as(demo.userId).boardService.create({ title: "Mine" });
+  test("it's alive: somebody shares a board, and takes it back", async ({
+    open,
+    seeded,
+    server,
+  }) => {
+    const { boardService } = server.as(seeded.adminId);
+    await server.as(seeded.userId).boardService.create({ title: "Mine" });
     const page = await open("user", "/board");
     const boards = page.getByRole("list").getByRole("link");
     await expect(boards).toHaveText(["MineJust now"]);
     const { id } = await boardService.create({ title: "Shop" });
-    await boardService.share({ id, userId: demo.userId, level: "Moderate" });
+    await boardService.share({ id, userId: seeded.userId, level: "Moderate" });
     await expect(boards).toHaveText(["ShopDemo Admin's · Just now", "MineJust now"]);
-    await boardService.unshare({ id, userId: demo.userId });
+    await boardService.unshare({ id, userId: seeded.userId });
     await expect(boards).toHaveText(["MineJust now"]);
   });
 });
 
 test("one deletes one's own board, or leaves another's, and everybody there sees it", async ({
-  api,
-  demo,
   open,
   rows,
+  seeded,
+  server,
 }) => {
   const shop = await rows.board("Shop", { user: "Moderate" });
-  const others = api.as(demo.userId).boardService;
+  const others = server.as(seeded.userId).boardService;
   const { id } = await others.create({ title: "Garden" });
-  await others.share({ id, userId: demo.adminId, level: "Moderate" });
+  await others.share({ id, userId: seeded.adminId, level: "Moderate" });
   const [list, elsewhere, guest] = [
     await open("admin", "/board"),
     await open("admin", "/board"),
@@ -81,7 +85,7 @@ test("one deletes one's own board, or leaves another's, and everybody there sees
   await expect(asks).toBeHidden();
   await expect(more).toBeFocused();
   await more.click();
-  api.refuseNext("delete");
+  server.refuseNext("delete");
   await asks.getByRole("button", { name: "Delete" }).click();
   await expect(asks.getByText("That didn't work. Try again.")).toBeVisible();
   await asks.getByRole("button", { name: "Delete" }).click();
@@ -117,10 +121,10 @@ test.describe("one board", () => {
   });
 
   test("two people and an agent draw on it, and see each other's strokes at once", async ({
-    api,
-    demo,
     open,
     rows,
+    seeded,
+    server,
   }) => {
     const board = await rows.board("Shop", { user: "Moderate" });
     const [one, other] = [
@@ -129,7 +133,7 @@ test.describe("one board", () => {
     ];
     await drawPage(one, "Home");
     await hasInTheMiddle(other, "Home");
-    const agent = api.agentOf(demo.adminId);
+    const agent = server.agentOf(seeded.adminId);
     expect(await agent("board_wait", { board })).toContain(
       'Here: your person @"Demo Admin", @"Demo User"',
     );
@@ -139,9 +143,9 @@ test.describe("one board", () => {
   });
 
   test("a new title reaches everybody, and stays in its field until it's stored", async ({
-    api,
     open,
     rows,
+    server,
   }) => {
     const board = await rows.board("Shop", { user: "Read" });
     const [one, other] = [
@@ -152,7 +156,7 @@ test.describe("one board", () => {
     await one.getByRole("button", { name: "Shop" }).click();
     const field = one.getByRole("textbox", { name: "Title" });
     await field.fill("Corner shop");
-    api.refuseNext("update");
+    server.refuseNext("update");
     await one.keyboard.press("Enter");
     await expect(field).toHaveAttribute("aria-invalid", "true");
     await one.keyboard.press("Enter");
@@ -204,11 +208,11 @@ test("a board goes into any chat, and the answer is there for everybody, as one 
 });
 
 test.describe("an agent at a board", () => {
-  test("it puts pages in a row, and takes that back", async ({ api, demo, open, rows }) => {
+  test("it puts pages in a row, and takes that back", async ({ open, rows, seeded, server }) => {
     const board = await rows.board("Shop", {});
     const page = await open("admin", `/board/${board}`);
     await expect(page.getByRole("heading", { name: "Shop" })).toBeVisible();
-    const agent = api.agentOf(demo.adminId);
+    const agent = server.agentOf(seeded.adminId);
     const screens = ["Home", "Pay", "Cart"].map((name) => `add ${name}: screen, 390 x 844`);
     await agent("board_change", { board, lines: screens.join("\n") });
     await hasInTheMiddle(page, "Pay");
@@ -218,10 +222,10 @@ test.describe("an agent at a board", () => {
     await hasInTheMiddle(page, "Pay");
   });
 
-  test("it reads which button is on, or can't be used", async ({ api, demo, open, rows }) => {
+  test("it reads which button is on, or can't be used", async ({ open, rows, seeded, server }) => {
     const board = await rows.board("Shop", {});
     const page = await open("admin", `/board/${board}`);
-    const agent = api.agentOf(demo.adminId);
+    const agent = server.agentOf(seeded.adminId);
     const save = "add Home.Save: button, rest";
     await agent("board_change", { board, lines: `add Home: screen, 390 x 844\n${save}` });
     await hasInTheMiddle(page, "Save");
@@ -238,10 +242,10 @@ test.describe("an agent at a board", () => {
 
 test.describe("who may see a board", () => {
   test("whoever may only look has nothing to draw with, until that changes", async ({
-    api,
-    demo,
     open,
     rows,
+    seeded,
+    server,
   }) => {
     const id = await rows.board("Shop", { user: "Read" });
     const page = await open("user", `/board/${id}`);
@@ -252,27 +256,27 @@ test.describe("who may see a board", () => {
     await expect(draws).toBeHidden();
     await expect(page.getByRole("button", { name: "Shop" })).toBeDisabled();
 
-    const { boardService } = api.as(demo.adminId);
-    await boardService.setLevel({ id, userId: demo.userId, level: "Moderate" });
+    const { boardService } = server.as(seeded.adminId);
+    await boardService.setLevel({ id, userId: seeded.userId, level: "Moderate" });
     await expect(page.getByText("You can draw on this board now.")).toBeVisible();
     await expect(page.getByText("Only to look at")).toBeHidden();
     await expect(page.getByRole("button", { name: "Shop" })).toBeEnabled();
     await expect(draws).toBeVisible();
-    await boardService.setLevel({ id, userId: demo.userId, level: "Read" });
+    await boardService.setLevel({ id, userId: seeded.userId, level: "Read" });
     await expect(page.getByText("You can only look at this board now.")).toBeVisible();
     await expect(draws).toBeHidden();
   });
 
   test("whoever isn't invited, or not any more, sees that and no board", async ({
-    api,
-    demo,
     open,
     rows,
+    seeded,
+    server,
   }) => {
     const id = await rows.board("Shop", { user: "Moderate" });
     const page = await open("user", `/board/${id}`);
     await expect(page.getByRole("heading", { name: "Shop" })).toBeVisible();
-    await api.as(demo.adminId).boardService.unshare({ id, userId: demo.userId });
+    await server.as(seeded.adminId).boardService.unshare({ id, userId: seeded.userId });
     const words = page.getByText(CLOSED);
     await expect(words).toBeVisible();
     await expect(page.getByRole("toolbar")).toHaveCount(0);
@@ -431,9 +435,9 @@ test("nobody learns whether there's a board at an address", async ({ open, rows 
 });
 
 test("a key for an agent on another machine: made once, used, and taken back", async ({
-  api,
   open,
   rows,
+  server,
 }) => {
   const page = await open("user", `/board/${await rows.board("Shop", { user: "Moderate" })}`);
   const opens = page.getByRole("button", { name: "Agents" });
@@ -458,7 +462,7 @@ test("a key for an agent on another machine: made once, used, and taken back", a
 
   const lists = async (): Promise<number> => {
     const { status } = await fetch(
-      `http://127.0.0.1:${String(api.port)}/agents/boardService/list`,
+      `http://127.0.0.1:${String(server.port)}/agents/boardService/list`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },

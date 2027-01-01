@@ -40,9 +40,9 @@ async function versionsAskedFor(page: Page): Promise<string[]> {
 }
 
 test("each page names in its HTML all of the code that it waits for", async ({
-  demo,
   look,
   open,
+  seeded,
 }) => {
   test.skip(look === "quickdraw", "the HTML can't know which look somebody has chosen");
   const page = await open(null, "/nowhere");
@@ -50,7 +50,7 @@ test("each page names in its HTML all of the code that it waits for", async ({
   await openSilent(page, "/nowhere");
   // No page waits for what draws it: until that comes, the browser does
   const { lost } = await loseWhatDraws(page);
-  for (const path of pagesFor(null, demo.chatId)) {
+  for (const path of pagesFor(null, seeded.chatId)) {
     await page.goto(addressOf(path));
     await isTaken(page);
     // oxlint-disable-next-line project/by-role-and-name -- only the browser reads them
@@ -77,15 +77,15 @@ test("each page names in its HTML all of the code that it waits for", async ({
 
 for (const [visitor, who] of VISITORS) {
   test(`a second visit asks for no file that has its version in its address, for ${visitor}`, async ({
-    demo,
     open,
+    seeded,
   }) => {
     const page = await open(who, "/nowhere");
     await isTaken(page);
     expect(await versionsAskedFor(page)).not.toEqual([]);
     /** What has come so far. Some code comes late, and a visit can be over before it does: then the next one asks. */
     const had = new Set<string>();
-    for (const path of pagesFor(who, demo.chatId)) {
+    for (const path of pagesFor(who, seeded.chatId)) {
       const come = async (): Promise<void> => {
         for (const { name } of await filesOf(page)) had.add(name);
         await leave(page);
@@ -149,7 +149,11 @@ test("the browser never keeps a file that wasn't there, nor one of another build
   expect(await asks("lab.js?v=1.1")).toBe(2);
 });
 
-test("each script runs once, whatever stands behind its address", async ({ demo, open, rows }) => {
+test("each script runs once, whatever stands behind its address", async ({
+  open,
+  rows,
+  seeded,
+}) => {
   test.slow();
   const board = await rows.board("Sketch", { user: "Read" });
   const page = await open("user", "/nowhere");
@@ -160,7 +164,7 @@ test("each script runs once, whatever stands behind its address", async ({ demo,
     const body = `${await response.text()}\n;(globalThis.ran ??= []).push(import.meta.url);`;
     await route.fulfill({ response, body });
   });
-  const ownPages = pagesFor("user", demo.chatId).map((path) => [path, isDrawing] as const);
+  const ownPages = pagesFor("user", seeded.chatId).map((path) => [path, isDrawing] as const);
   for (const [path, isThere] of [
     ...ownPages,
     ["/board", isDrawing],
@@ -181,8 +185,8 @@ test("each script runs once, whatever stands behind its address", async ({ demo,
 });
 
 test("a page that never gets what draws it goes on, and doesn't load again and again", async ({
-  demo,
   open,
+  seeded,
 }) => {
   const page = await open(null, "/nowhere");
   const { letCome } = await loseWhatDraws(page);
@@ -191,7 +195,7 @@ test("a page that never gets what draws it goes on, and doesn't load again and a
     if (message.text().startsWith("quickdraw-ui:")) said.push(message.text());
   });
   page.on("domcontentloaded", () => loads.push(page.url()));
-  const path = `/chats/${demo.chatId}`;
+  const path = `/chats/${seeded.chatId}`;
   await page.goto(addressOf(path));
   await main(page).getByRole("link", { name: "Sign In" }).click();
   await page.getByRole("button", { name: "Continue as demo user" }).click();

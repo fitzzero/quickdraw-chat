@@ -105,16 +105,16 @@ test("without a graphics card, the plain one stays, and nobody asks for the real
 });
 
 test("the real one comes once the engine draws, and only on the home page", async ({
-  demo,
   look,
   open,
+  seeded,
 }) => {
   const page = await open("user", "/nowhere");
   await page.emulateMedia({ reducedMotion: "reduce" });
   // In the bones, both are the same thin lines
   if (!GLASS.has(look)) await keeps(page, { look: "book" });
   const { asked, letCome } = await holdLeaves(page);
-  for (const path of ["/chats", `/chats/${demo.chatId}`]) {
+  for (const path of ["/chats", `/chats/${seeded.chatId}`]) {
     await page.goto(addressOf(path));
     await isDrawing(page);
     expect(asked(), path).toBe(0);

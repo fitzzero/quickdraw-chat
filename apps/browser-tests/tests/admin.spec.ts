@@ -56,10 +56,10 @@ describePage(["/admin", "/admin/[serviceName]"], "one right", () => {
 });
 
 describePage(["/admin/[serviceName]", "/chats/[chatId]"], "what people see of it", () => {
-  test("a chat renamed here has its new title in the chat at once", async ({ demo, open }) => {
+  test("a chat renamed here has its new title in the chat at once", async ({ open, seeded }) => {
     const [page, member] = await Promise.all([
       open("admin", "/admin/chatService"),
-      open("user", `/chats/${demo.chatId}`),
+      open("user", `/chats/${seeded.chatId}`),
     ]);
     await page.getByRole("row", { name: "Welcome 👋" }).click();
     await page.getByRole("button", { name: "Edit" }).click();
@@ -69,10 +69,10 @@ describePage(["/admin/[serviceName]", "/chats/[chatId]"], "what people see of it
     await expect(member.getByRole("banner").getByText("Lobby")).toBeVisible();
   });
 
-  test("a message deleted here leaves the chat at once", async ({ demo, open }) => {
+  test("a message deleted here leaves the chat at once", async ({ open, seeded }) => {
     const [page, member] = await Promise.all([
       open("admin", "/admin/messageService"),
-      open("user", `/chats/${demo.chatId}`),
+      open("user", `/chats/${seeded.chatId}`),
     ]);
     const message = "Open two browsers with different demo users";
     await expect(member.getByText(message)).toBeVisible();
@@ -139,13 +139,13 @@ describePage("/admin/[serviceName]", "a table of rows", () => {
     await expect(page.getByRole("button", { name: "Add New" })).toHaveCount(0);
   });
 
-  test("a refused change says why, and what I typed stays", async ({ api, open }) => {
+  test("a refused change says why, and what I typed stays", async ({ open, server }) => {
     const page = await open("admin", "/admin/chatService");
     await page.getByRole("row", { name: "Welcome 👋" }).click();
     await page.getByRole("button", { name: "Edit" }).click();
     const title = page.getByRole("textbox", { name: "Title" });
     await title.fill("Lobby");
-    api.refuseNext("adminUpdate");
+    server.refuseNext("adminUpdate");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Something went wrong. Try again.")).toBeVisible();
     await expect(title).toHaveValue("Lobby");
@@ -159,13 +159,13 @@ describePage("/admin/[serviceName]", "a table of rows", () => {
 
 describePage("/admin/[serviceName]", "somebody's rights", () => {
   test("come with Try again when they didn't load, and what I typed stays", async ({
-    api,
     open,
+    server,
   }) => {
     const page = await open("admin", "/admin/userService");
     const row = page.getByRole("row", { name: "user@demo.local" });
     await expect(row).toBeVisible();
-    const mend = api.failRows("when asked");
+    const mend = server.failRows("when asked");
     await row.click();
     await expect(page.getByText("Couldn't load this user's rights")).toBeVisible();
     await page.getByRole("button", { name: "Edit" }).click();

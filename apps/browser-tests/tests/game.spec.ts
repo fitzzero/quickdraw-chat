@@ -3,25 +3,25 @@ import { webUrl } from "../apps.js";
 
 describePage("/game", "playing", () => {
   test("two players through a whole session: a death, a restart of the server, a party", async ({
-    api,
     browser,
-    demo,
     isMobile,
+    seeded,
+    server,
   }) => {
     test.skip(isMobile, "the probe steers, so the screen makes no difference");
     test.slow();
     const { playSession } = await import("../game/session.js");
-    await playSession({ server: api, browser, webUrl: webUrl(), hostUserId: demo.userId });
+    await playSession({ server, browser, webUrl: webUrl(), hostUserId: seeded.userId });
   });
 
   test("a page hosts a party, and whoever joins by its code sees its snake", async ({
-    api,
     browser,
     isMobile,
+    server,
   }) => {
     test.skip(isMobile, "the probe steers, so the screen makes no difference");
     test.slow();
-    expect(api.port).toBeGreaterThan(0);
+    expect(server.port).toBeGreaterThan(0);
     const { playHostedParty } = await import("../game/party.js");
     await playHostedParty(browser, webUrl());
   });

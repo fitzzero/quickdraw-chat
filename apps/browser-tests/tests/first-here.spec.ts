@@ -330,10 +330,10 @@ test.describe("the menu on a desk, for somebody who is signed in", () => {
   });
 });
 
-test("the bar of a chat stands still when its name comes", async ({ demo, open }) => {
+test("the bar of a chat stands still when its name comes", async ({ open, seeded }) => {
   const page = await open("user", "/nowhere");
   const { letGo } = await holdScripts(page);
-  await page.goto(addressOf(`/chats/${demo.chatId}`), { waitUntil: "commit" });
+  await page.goto(addressOf(`/chats/${seeded.chatId}`), { waitUntil: "commit" });
   const standard = page.getByRole("button", { name: "Standard app" });
   await expect(standard).toBeVisible();
   await isThrough(page);
@@ -474,9 +474,9 @@ for (const [way, comeTo] of Object.entries(WAYS)) {
       await staysPut(title, letGo);
     });
 
-    test("loses no word that they have typed", async ({ demo, open }) => {
+    test("loses no word that they have typed", async ({ open, seeded }) => {
       const page = await open("user", "/nowhere");
-      const { letGo } = await comeTo(page, addressOf(`/chats/${demo.chatId}`));
+      const { letGo } = await comeTo(page, addressOf(`/chats/${seeded.chatId}`));
       const field = page.getByRole("textbox", { name: "Message" });
       await field.pressSequentially("I was quicker");
       await letGo();
@@ -487,9 +487,9 @@ for (const [way, comeTo] of Object.entries(WAYS)) {
       await expect(field).toHaveValue("");
     });
 
-    test("has sent what they have written with Enter, and only once", async ({ demo, open }) => {
+    test("has sent what they have written with Enter, and only once", async ({ open, seeded }) => {
       const page = await open("user", "/nowhere");
-      const { letGo } = await comeTo(page, addressOf(`/chats/${demo.chatId}`));
+      const { letGo } = await comeTo(page, addressOf(`/chats/${seeded.chatId}`));
       const field = page.getByRole("textbox", { name: "Message" });
       await field.pressSequentially("I was quicker");
       await field.press("Enter");
@@ -548,11 +548,11 @@ for (const [size, by] of [
   ["twice as large", 2],
 ] as const) {
   test(`whoever types and then presses something keeps both, in letters ${size}`, async ({
-    demo,
     open,
+    seeded,
   }) => {
     const page = await open("user", "/nowhere");
-    const { field, letGo } = await writeEarly(page, by, demo.chatId);
+    const { field, letGo } = await writeEarly(page, by, seeded.chatId);
     // On a phone, the looks are in the menu
     const look = page.getByRole("button", { name: /^Look: / });
     await look.or(page.getByRole("button", { name: "Open menu" })).click();
@@ -561,9 +561,9 @@ for (const [size, by] of [
     await expect(field).toHaveValue("I was quicker");
   });
 }
-test("Enter counts once in letters twice as large, too", async ({ demo, open }) => {
+test("Enter counts once in letters twice as large, too", async ({ open, seeded }) => {
   const page = await open("user", "/nowhere");
-  const { field, letGo } = await writeEarly(page, 2, demo.chatId);
+  const { field, letGo } = await writeEarly(page, 2, seeded.chatId);
   await field.press("Enter");
   await letGo();
   await expect(page.getByText("I was quicker")).toBeVisible();

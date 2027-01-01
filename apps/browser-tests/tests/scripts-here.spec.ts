@@ -86,10 +86,10 @@ test.describe("on every page", () => {
     ["somebody who is signed in", "user"],
     ["a visitor", null],
   ] as const) {
-    test(`all that is ours works, for ${visitor}`, async ({ demo, open, rows }) => {
+    test(`all that is ours works, for ${visitor}`, async ({ open, rows, seeded }) => {
       const board = await rows.board("Shop", { user: "Read" });
       const page = await open(who, "/nowhere");
-      for (const [path, runs] of pagesFor(who, demo.chatId, board)) {
+      for (const [path, runs] of pagesFor(who, seeded.chatId, board)) {
         await page.goto(addressOf(path), { waitUntil: "commit" });
         await runs(page);
       }
@@ -97,15 +97,15 @@ test.describe("on every page", () => {
   }
 
   test("nothing else runs, and the page goes on as if it weren't there", async ({
-    demo,
     open,
     rows,
+    seeded,
   }) => {
     const board = await rows.board("Shop", { user: "Read" });
     const page = await open("user", "/nowhere", "Refused by its script-src");
     const strangers = await strangersOn(page);
     await putInto(page, true);
-    for (const [path, runs] of pagesFor("user", demo.chatId, board)) {
+    for (const [path, runs] of pagesFor("user", seeded.chatId, board)) {
       await page.goto(addressOf(path), { waitUntil: "commit" });
       await runs(page);
       await putLater(page);

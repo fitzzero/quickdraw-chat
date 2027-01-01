@@ -31,9 +31,9 @@ async function type(page: Page, name: string, words: string): Promise<void> {
 }
 
 test("each input saves by itself, and has the same after the page has loaded again", async ({
-  api,
-  demo,
   open,
+  seeded,
+  server,
 }) => {
   const page = await open("user", "/inputs");
   await type(page, "Your name", "Ada L");
@@ -48,7 +48,7 @@ test("each input saves by itself, and has the same after the page has loaded aga
   await field(page, "From").fill("2027-03-12");
   await field(page, "Until").fill("2027-03-14");
   // These two wait for their button. Whatever else there is doesn't
-  const row = () => api.as(demo.userId).inputsService.open({});
+  const row = () => server.as(seeded.userId).inputsService.open({});
   await expect.poll(row).toMatchObject({
     ...{ name: "Ada L", description: "I draw.\nA lot.", email: "ada@example.com", seats: 4 },
     ...{ size: "m", isPacked: true, startDate: null, endDate: null },
@@ -72,10 +72,14 @@ test("each input saves by itself, and has the same after the page has loaded aga
   await expect(packed(page)).toBeChecked();
 });
 
-test("a field says what is wrong with it, until the next letter", async ({ api, demo, open }) => {
-  const { inputsService } = api.as(demo.userId);
+test("a field says what is wrong with it, until the next letter", async ({
+  open,
+  seeded,
+  server,
+}) => {
+  const { inputsService } = server.as(seeded.userId);
   await inputsService.open({});
-  await inputsService.update({ id: demo.userId, seats: 9 });
+  await inputsService.update({ id: seeded.userId, seats: 9 });
   const page = await open("user", "/inputs");
   const [name, seats] = [field(page, "Your name"), field(page, "Seats")];
   await type(page, "Your name", "Nobody");
@@ -158,21 +162,21 @@ test("a switch that somebody turns again and again is sent twice at most", async
 });
 
 test("without a connection it waits, says so, and is sent once that's back", async ({
-  api,
-  demo,
   open,
+  seeded,
+  server,
 }) => {
   const page = await open("user", "/inputs");
   await expect(packed(page)).toBeEnabled();
-  await api.stop();
+  await server.stop();
   await packed(page).click();
   await type(page, "Your name", "Ada L");
   await says(page, "No connection. What you change waits here.");
   await expect(packed(page)).toBeChecked();
   await expect(field(page, "Your name")).toHaveValue("Ada L");
-  await api.start();
+  await server.start();
   await says(page, "Saved");
-  const row = await api.as(demo.userId).inputsService.open({});
+  const row = await server.as(seeded.userId).inputsService.open({});
   expect(row).toMatchObject({ name: "Ada L", isPacked: true });
 });
 

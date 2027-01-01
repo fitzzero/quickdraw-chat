@@ -134,12 +134,12 @@ const BOOK: Pick<Change, "from" | "to" | "find"> = {
 };
 
 test("it has reached what is near the press, and not what is far from it", async ({
-  demo,
   open,
+  seeded,
 }) => {
   const press = (what: Locator) => what.click();
   isWave(await changing(await open("user", "/nowhere"), { ...BOOK, path: "/", press }));
-  const path = `/chats/${demo.chatId}`;
+  const path = `/chats/${seeded.chatId}`;
   isWave(await changing(await open("user", "/nowhere"), { ...BOOK, path, press }));
 });
 

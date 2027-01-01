@@ -102,8 +102,8 @@ const differ = (page: Page, one: string, other: string): Promise<number> =>
 
 test("none are asked for before the script, without a graphics card, or on other pages", async ({
   context,
-  demo,
   open,
+  seeded,
 }) => {
   const preScript = await context.newPage();
   const heldPre = await holdSnakes(preScript);
@@ -130,7 +130,7 @@ test("none are asked for before the script, without a graphics card, or on other
 
   const elsewhere = await open("user", "/nowhere");
   const heldElsewhere = await holdSnakes(elsewhere);
-  for (const path of ["/chats", `/chats/${demo.chatId}`]) {
+  for (const path of ["/chats", `/chats/${seeded.chatId}`]) {
     await elsewhere.goto(addressOf(path));
     await isDrawing(elsewhere);
     expect(heldElsewhere.asked(), path).toBe(0);

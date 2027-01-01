@@ -71,7 +71,7 @@ const POLICY_LOG = /violates the (?:following|document's) Content Security Polic
 /** The demo's people. Their rights: packages/db/src/demo.ts. */
 const PEOPLE = ["admin", "moderator", "user"] as const;
 export type Person = (typeof PEOPLE)[number];
-type Demo = Awaited<ReturnType<BrowserServer["reset"]>>;
+type Seeded = Awaited<ReturnType<BrowserServer["reset"]>>;
 
 export interface ProjectOptions {
   // ── quickdraw-experimental:start ──
@@ -82,7 +82,7 @@ export interface ProjectOptions {
   app: App;
 }
 
-/** Rows a test needs before its page opens. Nobody hears of them: what has to arrive live goes through `api.as()`. */
+/** Rows a test needs before its page opens. Nobody hears of them: what has to arrive live goes through `server.as()`. */
 interface Rows {
   /** A new user, by name; the id. */
   user(name: string, serviceAccess?: Readonly<Record<string, AccessLevel>>): Promise<string>;
@@ -107,7 +107,7 @@ interface Rows {
 }
 
 interface EachTest {
-  demo: Demo;
+  seeded: Seeded;
   rows: Rows;
   /**
    * Opens a page of the app in a browser window of its own, for one of the demo's people, any user's id, or a visitor
@@ -121,7 +121,7 @@ interface EachTest {
   ) => Promise<Page>;
 }
 interface EachWorker {
-  api: BrowserServer;
+  server: BrowserServer;
 }
 
 /**
@@ -152,7 +152,7 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
   },
   // ── quickdraw-experimental:end ──
 
-  api: [
+  server: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's needs from this pattern
     async ({}, use) => {
       // before the API's modules load: the logger reads the environment then
@@ -168,9 +168,9 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
       readCommitOfUi();
       // ── quickdraw-experimental:end ──
       const { BrowserServer } = await import("../api/src/__tests__/utils/browser-server.js");
-      const api = await BrowserServer.open({ webUrl: webUrl(), apiUrl: API_URL });
-      await use(api);
-      await api.close();
+      const server = await BrowserServer.open({ webUrl: webUrl(), apiUrl: API_URL });
+      await use(server);
+      await server.close();
     },
     // Its own time, or the first test would have less of it: a busy computer takes half a
     // minute to load the server and make the database
@@ -180,24 +180,24 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
   // The build has one address of the API in it, and every worker has a server
   // of its own: the browser is led from the one to the other
   launchOptions: [
-    async ({ launchOptions, api }, use) => {
-      const rule = `MAP ${new URL(API_URL).host} 127.0.0.1:${String(api.port)}`;
+    async ({ launchOptions, server }, use) => {
+      const rule = `MAP ${new URL(API_URL).host} 127.0.0.1:${String(server.port)}`;
       const args = [...(launchOptions.args ?? []), `--host-resolver-rules=${rule}`];
       await use({ ...launchOptions, args });
     },
     { scope: "worker" },
   ],
 
-  demo: [
-    async ({ api }, use) => {
-      await use(await api.reset());
+  seeded: [
+    async ({ server }, use) => {
+      await use(await server.reset());
     },
     { auto: true },
   ],
 
-  rows: async ({ demo }, use) => {
+  rows: async ({ seeded }, use) => {
     const { testPrisma } = await import("@project/db/testing");
-    const idOf = (person: Person): string => demo[`${person}Id`];
+    const idOf = (person: Person): string => seeded[`${person}Id`];
     await use({
       user: async (name, serviceAccess) => {
         const email = `${name.toLowerCase().replaceAll(/\W+/g, ".")}@demo.local`;
@@ -227,7 +227,7 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
       },
       documents: async (titles) => {
         await testPrisma.document.createMany({
-          data: titles.map((title) => ({ title, text: "", ownerId: demo.adminId, acl: [] })),
+          data: titles.map((title) => ({ title, text: "", ownerId: seeded.adminId, acl: [] })),
         });
       },
       // ── quickdraw-experimental:start ──
@@ -239,7 +239,7 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
           const level = others[person];
           return level === undefined ? [] : [{ userId: idOf(person), level }];
         });
-        const data = { title, ownerId: demo.adminId, acl };
+        const data = { title, ownerId: seeded.adminId, acl };
         const { id } = await testPrisma.board.create({ data });
         return id;
       },
@@ -277,7 +277,7 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
   },
 
   open: async (
-    { api, browser, demo, viewport, isMobile, hasTouch, locale, timezoneId, storageState },
+    { browser, seeded, server, viewport, isMobile, hasTouch, locale, timezoneId, storageState },
     use,
   ) => {
     const windows: BrowserContext[] = [];
@@ -297,8 +297,8 @@ export const test = base.extend<ProjectOptions & EachTest, EachWorker>({
       await window.addInitScript(countOnlyHands);
       // ── quickdraw-experimental:end ──
       if (who !== null) {
-        const userId = typeof who === "string" ? demo[`${who}Id`] : who.id;
-        const value = await api.sessionFor(userId);
+        const userId = typeof who === "string" ? seeded[`${who}Id`] : who.id;
+        const value = await server.sessionFor(userId);
         await window.addCookies([{ name: "session", value, domain: "localhost", path: "/" }]);
       }
       if (hasToLog !== undefined) missing.add(hasToLog);

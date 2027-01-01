@@ -18,13 +18,13 @@ const PLANTS = [
 ].join("\n");
 
 test("a press follows its arrow, others go on drawing, and the way back leads to the board", async ({
-  api,
-  demo,
   open,
   rows,
+  seeded,
+  server,
 }) => {
   const board = await rows.board("Plants", { user: "Moderate" });
-  const agent = api.agentOf(demo.adminId);
+  const agent = server.agentOf(seeded.adminId);
   await agent("board_change", { board, lines: PLANTS });
   const page = await open("user", `/board/${board}`);
   const water = page.getByRole("button", { name: "Water them" });
@@ -58,13 +58,13 @@ async function tryHome(page: Page): Promise<void> {
 }
 
 test("whoever may only look tries it as well, also after a deploy", async ({
-  api,
-  demo,
   open,
   rows,
+  seeded,
+  server,
 }) => {
   const board = await rows.board("Plants", { user: "Read" });
-  await api.agentOf(demo.adminId)("board_change", { board, lines: PLANTS });
+  await server.agentOf(seeded.adminId)("board_change", { board, lines: PLANTS });
   const page = await open("user", `/board/${board}`);
   const isCode = /\/_ui\/chunks\//u;
   const have = new Set<string>();

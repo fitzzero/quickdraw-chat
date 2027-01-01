@@ -67,7 +67,7 @@ test("somebody who isn't signed in gets no schema", async ({ app, open }) => {
 
 test("nor does somebody who is, on any page", async ({
   app,
-  demo,
+  seeded,
   open,
   // ── quickdraw-experimental:start ──
   rows,
@@ -79,7 +79,7 @@ test("nor does somebody who is, on any page", async ({
     ["/chats", "/chats", titled("Your Chats")],
     [
       "/chats/[chatId]",
-      `/chats/${demo.chatId}`,
+      `/chats/${seeded.chatId}`,
       (at) => main(at).getByText("Welcome to the demo chat!"),
     ],
     ["/profile", "/profile", titled("Profile")],

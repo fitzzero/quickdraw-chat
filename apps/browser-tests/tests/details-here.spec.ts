@@ -13,10 +13,10 @@ const inBar = (page: Page, name: string): Locator =>
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) < 900;
 
 test("whoever may do more sees the buttons for it at once, and loses them the same way", async ({
-  api,
-  demo,
   open,
   rows,
+  seeded,
+  server,
 }) => {
   const id = await rows.chat("Plans", { admin: "Admin", user: "Read" });
   const page = await open("user", `/chats/${id}`);
@@ -31,8 +31,8 @@ test("whoever may do more sees the buttons for it at once, and loses them the sa
   const username = page.getByRole("textbox", { name: "Username" });
   await expect(rename).toBeHidden();
   const may = async (level: "Read" | "Moderate" | "Admin"): Promise<void> => {
-    const { chatService } = api.as(demo.adminId);
-    await chatService.inviteUser({ id, userId: demo.userId, level });
+    const { chatService } = server.as(seeded.adminId);
+    await chatService.inviteUser({ id, userId: seeded.userId, level });
   };
   await may("Moderate");
   await expect(rename).toBeVisible();
@@ -71,10 +71,10 @@ test("nothing happens until one has said yes", async ({ open, rows }) => {
 });
 
 test("a question goes when somebody else has done it, or one may not do it any more", async ({
-  api,
-  demo,
   open,
   rows,
+  seeded,
+  server,
 }) => {
   const id = await rows.chat("Plans", { admin: "Admin", user: "Admin" });
   const page = await open("user", `/chats/${id}`);
@@ -83,10 +83,10 @@ test("a question goes when somebody else has done it, or one may not do it any m
   const question = page.getByRole("dialog", { name: "Delete this chat?" });
   await remove.click();
   await expect(question).toBeVisible();
-  const { chatService } = api.as(demo.adminId);
-  await chatService.inviteUser({ id, userId: demo.userId, level: "Read" });
+  const { chatService } = server.as(seeded.adminId);
+  await chatService.inviteUser({ id, userId: seeded.userId, level: "Read" });
   await expect(question).toBeHidden();
-  await chatService.inviteUser({ id, userId: demo.userId, level: "Admin" });
+  await chatService.inviteUser({ id, userId: seeded.userId, level: "Admin" });
   await remove.click();
   await expect(question).toBeVisible();
   await chatService.deleteChat({ id });
@@ -94,12 +94,12 @@ test("a question goes when somebody else has done it, or one may not do it any m
   await expect(question).toBeHidden();
 });
 
-test("what the server refuses says why, where one has done it", async ({ api, open, rows }) => {
+test("what the server refuses says why, where one has done it", async ({ open, rows, server }) => {
   const id = await rows.chat("Plans", { admin: "Admin", user: "Read" });
   const page = await open("admin", `/chats/${id}`);
   const rename = button(page, "Rename chat");
   await details(page, rename);
-  api.refuseNext("updateTitle");
+  server.refuseNext("updateTitle");
   await rename.click();
   const title = page.getByRole("textbox", { name: "Chat Title" });
   await title.fill("Lake");
@@ -116,7 +116,7 @@ test("what the server refuses says why, where one has done it", async ({ api, op
   // It goes with the next letter
   await username.press("Backspace");
   await expect(page.getByText("User not found")).toBeHidden();
-  api.refuseNext("removeUser");
+  server.refuseNext("removeUser");
   await button(page, "Remove Demo User").click();
   await button(page, "Confirm").click();
   await expect(page.getByRole("dialog", { name: "Remove this member?" })).toBeHidden();
@@ -168,9 +168,9 @@ test("a new name: one can type at once, Enter or going elsewhere keeps it, and E
   await expect(inBar(other, "Hills")).toBeVisible();
 });
 
-test("members that didn't load say so, and Retry loads them", async ({ api, open, rows }) => {
+test("members that didn't load say so, and Retry loads them", async ({ open, rows, server }) => {
   const id = await rows.chat("Plans", { admin: "Admin", user: "Read" });
-  api.refuseNext("getChatMembers");
+  server.refuseNext("getChatMembers");
   const page = await open("user", `/chats/${id}`);
   const failed = page.getByText("Members not loaded: Something went wrong. Try again.");
   await details(page, failed);
@@ -180,11 +180,11 @@ test("members that didn't load say so, and Retry loads them", async ({ api, open
 });
 
 test("on a phone and in a narrow window, it slides over the chat and goes again", async ({
-  demo,
   isMobile,
   open,
+  seeded,
 }) => {
-  const page = await open("user", `/chats/${demo.chatId}`);
+  const page = await open("user", `/chats/${seeded.chatId}`);
   const pane = page.getByRole("dialog", { name: "Details" });
   const about = button(page, "Details");
   if (!isMobile) {
