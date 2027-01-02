@@ -1,5 +1,5 @@
 // The page with every input. Each of them holds a real value (inputs.ts), and one line here ties it to that.
-import { fill } from "@fitzzero/quickdraw-ui/draw";
+import { fill } from "@fitzzero/quickdraw-ui/draw/fill";
 import { type Around, type Open, onDesk, onPhone, sorry } from "./frame-screen";
 import { type Days, type Each, type Mine, editsOfDays, editsOfEach, watchMine } from "./inputs";
 import Drawing from "./inputs-drawing";

@@ -1,6 +1,6 @@
 // What a person sees of those who may come to their board, and what each press does.
 import { QuickdrawError } from "@fitzzero/quickdraw-core";
-import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
+import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw/fill";
 import type { Screen } from "@fitzzero/quickdraw-ui/engine";
 import type { May, Person, Shares } from "./shares";
 import Drawing from "./shares-drawing";

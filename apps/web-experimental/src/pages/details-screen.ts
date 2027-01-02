@@ -1,7 +1,7 @@
 // What stands beside a chat, or on a phone slides over it: its name, who's in it, and what one may do
 // there.
 import type { QuickdrawConnection } from "@fitzzero/quickdraw-core/client/core";
-import { type Fill, each } from "@fitzzero/quickdraw-ui/draw";
+import { type Fill, each } from "@fitzzero/quickdraw-ui/draw/fill";
 import type { Setter } from "@fitzzero/quickdraw-ui/engine";
 import { whyOf } from "../standard";
 import type Drawing from "./chat-drawing";

@@ -1,5 +1,5 @@
 // The page about oneself: who I am, and my name to change.
-import { fill } from "@fitzzero/quickdraw-ui/draw";
+import { fill } from "@fitzzero/quickdraw-ui/draw/fill";
 import { reload } from "../app";
 import { type Around, type Open, onDesk, onPhone, sorry } from "./frame-screen";
 import { signedOut } from "./nowhere-screen";

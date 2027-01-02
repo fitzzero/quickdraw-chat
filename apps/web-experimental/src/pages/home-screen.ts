@@ -1,5 +1,5 @@
 // What the home page shows, and the dialog with the code of one thing that the starter has.
-import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
+import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw/fill";
 import { type Around, type Open, looks } from "./frame-screen";
 import { barOnDesk, barOnPhone } from "./home-bar";
 import Drawing from "./home-drawing";

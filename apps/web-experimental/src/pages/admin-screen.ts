@@ -1,5 +1,5 @@
 // What the admin's home shows for each state: a card for each service, or that somebody has no right to any.
-import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
+import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw/fill";
 import { HOME, goInstead } from "../app";
 import { type Service, watchServices } from "./admin";
 import Drawing from "./admin-drawing";

@@ -1,5 +1,5 @@
 // What High Scores shows for each state.
-import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
+import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw/fill";
 import { type Around, type Open, onDesk, onPhone, sorry } from "./frame-screen";
 import { type OurPage, connection, frame } from "./pages";
 import { type Ranked, type Runs, rankedIn, watchRuns } from "./scores";

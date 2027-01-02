@@ -1,6 +1,6 @@
 // What is a chat's own on its page, on a desk as on a phone: its messages, the field in which one
 // writes, and what stands in their place.
-import { type Fill, each } from "@fitzzero/quickdraw-ui/draw";
+import { type Fill, each } from "@fitzzero/quickdraw-ui/draw/fill";
 import { whyOf } from "../standard";
 import { LONGEST, type Message, type Refused, type Talk } from "./chat";
 import type Drawing from "./chat-drawing";
