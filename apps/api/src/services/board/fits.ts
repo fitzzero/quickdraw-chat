@@ -155,20 +155,42 @@ function writtenAt(laid: Laid, { box, within }: Cell): string {
 }
 
 /**
- * What one doesn't see here because its box shows another state: the address of that box, and the state.
- * What needs several at once is there on a board as soon as one looks at any of them.
- * What is wrong with a field is a state of the field, and one only sees it where the field is.
+ * Whether a box is in this state here: by itself, or because somebody has chosen it. Several can hold at once.
+ *
+ * quickdraw-ui, to go with a later version: it knows that itself, but exports no function for it.
  */
-function hiddenOn(laid: Laid): (readonly [path: string, is: string])[] {
+function hasState({ part }: Laid, at: number, state: string): boolean {
+  const { is, with: others }: { is?: unknown; with?: unknown } = part.given[at] ?? {};
+  return is === state || (Array.isArray(others) && others.includes(state));
+}
+
+/**
+ * The address of a box, and a state that it doesn't show here. For a field, it goes on with where its text stands and
+ * what that needs there: a field can have several texts, each in another state of the form.
+ */
+type Hidden = readonly [path: string, is: string, ...text: string[]];
+
+/**
+ * What one doesn't see here because its box shows another state.
+ * What needs several states of that box is there on a board as soon as one looks at one that nothing else needs alone.
+ * What is wrong with a field is a state of the field. One only sees it where the field is, and while all else holds
+ * that its text needs. A text that lies on top needs nothing else on a board.
+ */
+function hiddenOn(laid: Laid): Hidden[] {
   const { cells } = laid.page;
   const { isThere } = laid.part;
   return cells.flatMap(({ at, box, field = -1, within }) => {
     const outer = cells[within];
     if (isThere[at] || outer === undefined || !isThere[within]) return [];
-    return [box.onlyIn ?? []].flat().flatMap((is) => {
+    const home = writtenAt(laid, outer);
+    const states = [box.onlyIn ?? []].flat();
+    const others = states.filter((is) => fieldOf(box, is) === undefined);
+    const needs = box.over === undefined ? others : [];
+    const isReady = isThere[field] && needs.every((is) => hasState(laid, within, is));
+    return states.flatMap((is): Hidden[] => {
       const wrong = fieldOf(box, is);
-      if (wrong !== undefined && !isThere[field]) return [];
-      return [[wrong ?? writtenAt(laid, outer), is] as const];
+      if (wrong === undefined) return [[home, is]];
+      return isReady ? [[wrong, is, home, ...needs]] : [];
     });
   });
 }
@@ -185,8 +207,8 @@ function* looksAt(tree: Tree, name: string): Generator<Laid> {
     if (laid === undefined) return;
     yield laid;
     const most = Math.min(LOOKS, CELLS / laid.page.cells.length);
-    for (const [path, is] of hiddenOn(laid)) {
-      const look = `${path}: ${is}`;
+    for (const [path, is, ...text] of hiddenOn(laid)) {
+      const look = [path, is, ...text].join(": ");
       if (!known.has(look) && all.length < most) all.push(new Map([...states, [path, { is }]]));
       known.add(look);
     }

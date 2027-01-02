@@ -175,6 +175,61 @@ Address: field, takes email`,
       ],
     ],
     [
+      "what is wrong with a field, in a state of the form that its text needs as well",
+      `  Form: 60 high
+    Email: field
+    Mistake: text "That's no address", 40 high, for Email, only in wrong, only in open`,
+      [
+        'when Form is "open" and Email is "wrong", Mistake sticks out of Form by 48 below: Form is only 60 high',
+      ],
+    ],
+    [
+      "each text about one field, in the state of the form that it needs",
+      `  Form: 100 high
+    Email: field
+    Mistake: text "That's no address", for Email, only in wrong
+    Taken: text "That one is taken", 60 high, for Email, only in wrong, only in new
+    Unknown: text "Nobody has that one", 90 high, for Email, only in wrong, only in known`,
+      [
+        'when Form is "new" and Email is "wrong", Taken sticks out of Form by 60 below: Form is only 100 high',
+        'when Form is "known" and Email is "wrong", Unknown sticks out of Form by 90 below: Form is only 100 high',
+      ],
+    ],
+    [
+      "a second text about a field, in a box that is only there in another state",
+      `  Form
+    Email: field
+    Mistake: text "That's no address", for Email, only in wrong
+    Summary: 30 high, only in failed
+      Again: text "Your address", 40 high, for Email, only in wrong`,
+      [
+        'when Form is "failed" and Email is "wrong", Again sticks out of Summary by 24 below: Summary is only 30 high',
+      ],
+    ],
+    [
+      "what is wrong with a field while two states of its form hold at once",
+      `  Form: 60 high
+    Email: field
+    Mistake: text "That's no address", 40 high, for Email, only in wrong, only in loading, only in slow`,
+      [
+        'when Form is "loading" and Email is "wrong", Mistake sticks out of Form by 48 below: Form is only 60 high',
+      ],
+    ],
+    [
+      "what is wrong with a field, without a state that its form shows by itself",
+      `  Form: 60 high
+    Email: field
+    Mistake: text "That's no address", 40 high, for Email, only in wrong, only in filled`,
+      ['when Email is "wrong", Mistake sticks out of Form by 48 below: Form is only 60 high'],
+    ],
+    [
+      "what is wrong with a field on top of the page, whatever state its form is in",
+      `  Form
+    Email: field
+    Mistake: text "That's no address", 40 wide, over Home, for Email, only in wrong, only in open`,
+      ['when Email is "wrong", the words in Mistake are 41 too wide: Mistake is only 40 wide'],
+    ],
+    [
       "what is wrong with the form itself",
       `  Form: 60 high
     Email: field
