@@ -19,7 +19,7 @@ const nothing = (): void => undefined;
 const wordsIn = (path: string): object =>
   Object.fromEntries([...path.matchAll(/\[(.+?)\]/gu)].map(([all, name = ""]) => [name, all]));
 export function firstOf(page: AnyPage, path: string, wide: number, known: Known): First {
-  const here = { path, from: undefined, wide, goingTo: undefined };
+  const here = { path, from: undefined, wide, isDark: false, goingTo: undefined };
   const puts = (): never => {
     throw new Error("Only a browser knows which look somebody wears");
   };

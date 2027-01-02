@@ -51,6 +51,17 @@ const besideOthers = (name: string): Change =>
       near: SIDES.map(([side, other]) => ({ side, to: `${name}.${other}` })),
     })),
   ]);
+/** A page of choices that each have as many short answers as a choice can have. The same text again would take nothing. */
+function manyAnswers(name: string): Change {
+  let last = PAGES.indexOf(name) * 40 * 199;
+  return page(
+    name,
+    range(40).map((k) => ({
+      ...{ name: `${String(k)}x`, kind: "choice", words: "Any" },
+      moreWords: range(199).map(() => (last += 1).toString(36)),
+    })),
+  );
+}
 /** Somebody draws a page, removes it, and draws the next one. The board keeps each for whoever wants it back. */
 function comesAndGoes(draw: Draw, each: (name: string) => Change): void {
   for (const name of PAGES.slice(0, 40)) {
@@ -104,6 +115,12 @@ const KINDS: Record<string, (draw: Draw) => void> = {
   },
   "with boxes beside others": (draw) => {
     for (const name of PAGES.slice(0, 10)) draw([besideOthers(name)]);
+  },
+  "with choices that have many answers": (draw) => {
+    for (const name of PAGES.slice(0, 10)) draw([manyAnswers(name)]);
+  },
+  "whose pages of choices with many answers come and go": (draw) => {
+    comesAndGoes(draw, manyAnswers);
   },
   "whose pages of boxes beside others come and go": (draw) => {
     comesAndGoes(draw, besideOthers);

@@ -1,5 +1,5 @@
 // What a person sees of the keys for their agents, and what each press does.
-import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
+import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw/fill";
 import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
 import type { KeyRow, Keys, Seen } from "./keys";
 import Drawing from "./keys-drawing";

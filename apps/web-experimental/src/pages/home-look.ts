@@ -1,5 +1,13 @@
 // The boxes of the home page, beside the frame: how large they are, and what for.
-import { type Boxes, type PageLook, freeLookOf, inTheMiddle, only, small } from "../looks/look";
+import {
+  APART,
+  type Boxes,
+  type PageLook,
+  freeLookOf,
+  inTheMiddle,
+  only,
+  small,
+} from "../looks/look";
 import Drawing from "./home-drawing";
 import { HIGH } from "./windows";
 
@@ -102,21 +110,17 @@ const BOXES: Boxes<typeof Drawing> = {
   "Home.Main.What you get": section,
   "Home.Main.What you get.Over": over,
   "Home.Main.What you get.Promise": heading,
-  "Home.Main.What you get.Shelf": { pad: [3, 0], gap: 12 },
-  "Home.Main.What you get.Shelf.Place": { pad: 0 },
-  "Home.Main.What you get.Shelf.Place.Feature": {
+  "Home.Main.What you get.Shelf": { gap: APART },
+  "Home.Main.What you get.Shelf.Feature": {
     ...{ pad: 20, gap: 8, round: 18, middle: false },
     ...{ words: { weight: 400 }, job: "thing" },
   },
-  "Home.Main.What you get.Shelf.Place.Feature.Sign": { words: { size: 26, line: 36 } },
-  "Home.Main.What you get.Shelf.Place.Feature.Feature title": {
+  "Home.Main.What you get.Shelf.Feature.Sign": { words: { size: 26, line: 36 } },
+  "Home.Main.What you get.Shelf.Feature.Feature title": {
     ...{ words: { size: 16, weight: 600 }, job: "named" },
   },
-  "Home.Main.What you get.Shelf.Place.Feature.Short": {
-    words: { size: 14, line: 21 },
-    ...soft,
-  },
-  "Home.Main.What you get.Shelf.Place.Feature.View the code": { words: small, job: "over" },
+  "Home.Main.What you get.Shelf.Feature.Short": { words: { size: 14, line: 21 }, ...soft },
+  "Home.Main.What you get.Shelf.Feature.View the code": { words: small, job: "over" },
   "Home.Main.Quick start": section,
   "Home.Main.Quick start.Over it": over,
   "Home.Main.Quick start.In four commands": heading,
@@ -168,10 +172,16 @@ const BOXES: Boxes<typeof Drawing> = {
 
 /** So much of the window the first screen takes at least, in pixels. Then what comes after it looks out below. */
 const mostOf = (window: number): number => Math.max(480, Math.round(window * 0.76));
-/** For a window that is so many pixels high. */
-export const lookIn = (window: number): PageLook =>
+const lookWith = (high: number): PageLook =>
   freeLookOf(Drawing, {
     ...BOXES,
-    "Home.Main.First screen.So high": { high: mostOf(window), job: "room" },
+    "Home.Main.First screen.So high": { high, job: "room" },
   });
+let last = { high: mostOf(HIGH), look: lookWith(mostOf(HIGH)) };
+/** For a window that is so many pixels high. As long as that stays, it's the same object, so nobody puts it on twice. */
+export function lookIn(window: number): PageLook {
+  const high = mostOf(window);
+  if (high !== last.high) last = { high, look: lookWith(high) };
+  return last.look;
+}
 export const look = lookIn(HIGH);

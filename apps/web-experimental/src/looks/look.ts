@@ -5,11 +5,11 @@
 //
 // Whatever the looks need of quickdraw-ui's types is in here.
 import type { Address, Drawing } from "@fitzzero/quickdraw-ui/draw";
-import type { BoxLook, WholeLook } from "@fitzzero/quickdraw-ui/flesh";
+import type { BoxLook, Paint, WholeLook } from "@fitzzero/quickdraw-ui/flesh";
 import type { Color, Letters, Look, Skin } from "@fitzzero/quickdraw-ui/skin";
 import type Frame from "../pages/frame-drawing";
 
-export type { BoxLook, Halo, Run } from "@fitzzero/quickdraw-ui/flesh";
+export type { BoxLook, Halo, Paint, Run } from "@fitzzero/quickdraw-ui/flesh";
 export type { Color } from "@fitzzero/quickdraw-ui/skin";
 
 /** What a box is there for. */
@@ -83,42 +83,42 @@ interface Jobs<L> {
   readonly you: L;
   // ── quickdraw-game:end ──
 }
-/** The same for words: a look only says their color. */
-export interface Inks {
+/** The same for words: a look only says their color. In the bones that's a number, and in all others also one of a palette. */
+export interface Inks<C = Color> {
   /** The app's name, large on its home page. */
-  readonly name: Color;
+  readonly name: C;
   /**
    * The titles of a page and of its parts: a few words of ours, in a line with more room than they need. So a look
    * can have letters of its own for them, and nothing moves.
    */
-  readonly headline: Color;
-  readonly title: Color;
+  readonly headline: C;
+  readonly title: C;
   /**
    * What somebody has called something, such as a chat, or the title of a narrow card. In other letters it could take
    * one line more, so these are the same in all looks.
    */
-  readonly named: Color;
+  readonly named: C;
   /** Words that count more, or less. */
-  readonly strong: Color;
-  readonly soft: Color;
+  readonly strong: C;
+  readonly soft: C;
   /** The small ones above a title, and those that lead on. */
-  readonly over: Color;
+  readonly over: C;
   /** What went wrong. Their size is `wrongWords`. */
-  readonly wrong: Color;
+  readonly wrong: C;
   /** On what one mostly presses, and there as long as nobody can. */
-  readonly onFirst: Color;
-  readonly pale: Color;
+  readonly onFirst: C;
+  readonly pale: C;
   /** On what I have written, and the small ones there. */
-  readonly onMine: Color;
-  readonly onMineSoft: Color;
+  readonly onMine: C;
+  readonly onMineSoft: C;
   /** Code, by what each word of it is. */
-  readonly plain: Color;
-  readonly comment: Color;
-  readonly string: Color;
-  readonly keyword: Color;
-  readonly number: Color;
-  readonly type: Color;
-  readonly call: Color;
+  readonly plain: C;
+  readonly comment: C;
+  readonly string: C;
+  readonly keyword: C;
+  readonly number: C;
+  readonly type: C;
+  readonly call: C;
 }
 type Part = "trunk" | "leaves" | "wires" | "fruits";
 /**
@@ -157,11 +157,13 @@ interface SnakeColors extends Readonly<Record<`snake, ${SnakeNumber}`, Color>> {
 /** All that a look has to say something about. */
 export type Every<L> = Jobs<L> & Readonly<Record<keyof Inks, L>>;
 /** The jobs of words, out of their colors. */
-export const inks = (all: Inks): Readonly<Record<keyof Inks, { readonly ink: Color }>> =>
+export const inks = <C extends Paint>(
+  all: Inks<C>,
+): Readonly<Record<keyof Inks, { readonly ink: C }>> =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same names, each with its color
-  Object.fromEntries(
-    Object.entries<Color>({ ...all }).map(([job, ink]) => [job, { ink }]),
-  ) as Readonly<Record<keyof Inks, { readonly ink: Color }>>;
+  Object.fromEntries(Object.entries<C>({ ...all }).map(([job, ink]) => [job, { ink }])) as Readonly<
+    Record<keyof Inks, { readonly ink: C }>
+  >;
 
 type Size = Pick<Look, "pad" | "gap" | "line" | "wide" | "high" | "middle" | "words">;
 /** All that a page says about one of its boxes. */

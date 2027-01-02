@@ -1,5 +1,5 @@
 // The page of one chat: what stands where on a desk and on a phone.
-import { fill } from "@fitzzero/quickdraw-ui/draw";
+import { fill } from "@fitzzero/quickdraw-ui/draw/fill";
 import { Resting } from "../resting";
 import Drawing from "./chat-drawing";
 import { look } from "./chat-look";

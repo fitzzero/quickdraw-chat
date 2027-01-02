@@ -2,6 +2,7 @@
 // card, and no two closer than 6 pixels. Also checks mouse avoidance, scroll invariance, eight-second flight, and less motion.
 import type { Rect } from "@fitzzero/quickdraw-ui/sketch";
 import { describe, expect, it } from "vitest";
+import { APART } from "../looks/look";
 import { FEATURES } from "../pages/home-words";
 import { JOINTS, type Joint, type Snake } from "./body";
 import { thicknessAt } from "./draw";
@@ -43,14 +44,14 @@ function putHeroBoxes(put: PutBox, isPhone: boolean, wide: number, high: number)
 
 function putFeatureAndQuickStart(put: PutBox, isPhone: boolean, wide: number, secY: number): void {
   const padX = isPhone ? 12 : 24;
-  const featOuterW = Math.min(1176, wide - padX * 2);
+  const featOuterW = Math.min(1180, wide - padX * 2);
   const featX = (wide - featOuterW) / 2 + 12;
   const featInnerW = featOuterW - 24;
   put("Over", featX, secY + 32, featInnerW, 18);
   put("Promise", featX, secY + 62, featInnerW, isPhone ? 68 : 42);
   let cardTop = secY + (isPhone ? 142 : 116);
   const cols = isPhone ? 1 : 3;
-  const gap = 12;
+  const gap = APART;
   const cardW = (featInnerW - gap * (cols - 1)) / cols;
   const cardH = 212;
 

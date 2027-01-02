@@ -1,5 +1,5 @@
 // What the page shows where one signs in. There's no frame around it, as in the standard app.
-import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
+import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw/fill";
 import {
   type AuthProviderInfo,
   type WaysToSignIn,

@@ -29,8 +29,13 @@ export interface Shared extends Around {
 }
 /** The same, and where somebody is. */
 export type SharedNow = Now<Shared>;
-/** A page of ours: its address, and what is only true there. */
-export type OurPage<Address extends string, State extends object> = Page<Shared, Address, State>;
+/** A page of ours: its address, and what is only true there. Each of them says in its `skin` what it wears. */
+export type OurPage<Address extends string, State extends object> = Page<
+  Shared,
+  Address,
+  State,
+  Puts
+>;
 /** What changes something there. */
 export type { Setter } from "@fitzzero/quickdraw-ui/engine";
 export { engine } from "./engine";
@@ -38,7 +43,11 @@ export { engine } from "./engine";
 export interface AnyPage {
   readonly tab: string | ((now: never) => string);
   start?(now: SharedNow, before: undefined): object;
-  show(now: SharedNow, set: () => void, step: () => void): Filled | Page<Shared>;
+  show(
+    now: SharedNow,
+    set: () => void,
+    step: () => void,
+  ): Filled | OurPage<string, Readonly<Record<never, never>>>;
 }
 type Load = () => Promise<{ readonly default: AnyPage; readonly look: PageLook }>;
 /** Every page of ours.ts stands here, or this doesn't compile. Behind the `?` is what a page reads there. */
@@ -85,15 +94,15 @@ function steady<T extends Loads>(table: T): T {
 
 export const app = pages(steady(PAGES), {
   ...steady(NOWHERE),
-  skin: (): Skin => {
-    throw new Error("Each page says its own look, and this one doesn't");
-  },
+  // quickdraw-ui asks for this first, and then the page puts on its own look with it
+  skin: ({ puts }) => puts,
   widths: WIDTHS,
   // The first page begins with what a build can know as well (first.ts). So it says what stands in its HTML already,
   // and all the rest comes right after that (pages-page.ts)
   start: (): Shared => {
     const { look, awaited } = frame.now;
-    const puts = (): Skin => {
+    // What asks for nothing, quickdraw-ui takes for the way to a look, and calls it at once
+    const puts = (_: PageLook): Skin => {
       throw new Error("No look has come yet");
     };
     return { ...NOTHING_YET, look, awaited, puts, high: innerHeight };

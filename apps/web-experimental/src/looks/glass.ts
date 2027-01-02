@@ -3,10 +3,10 @@
 // Each of the two has a file with the light in which that glass stands, and they differ in nothing else.
 import {
   type BoxLook,
-  type Color,
   type Dress,
   type Halo,
   type Inks,
+  type Paint,
   type Run,
   type StandsOut,
   inks,
@@ -14,12 +14,12 @@ import {
 
 const NONE = 0;
 /** From the upper end of a pane to its lower one. */
-type Two = readonly [from: Color, to: Color];
+type Two = readonly [from: Paint, to: Paint];
 /** The colors of a box that is there all the time, or only in one state. */
 interface Colors {
-  readonly fill: Color;
-  readonly edge: Color;
-  readonly ink: Color;
+  readonly fill: Paint;
+  readonly edge: Paint;
+  readonly ink: Paint;
 }
 
 export interface Light extends Omit<Dress, "kinds" | "jobs" | "corners"> {
@@ -31,8 +31,8 @@ export interface Light extends Omit<Dress, "kinds" | "jobs" | "corners"> {
   /** Along the bar, the brightest in its middle. */
   readonly beam: Run;
   /** What shines out of whatever one can press, and out of what matters most. */
-  readonly blue: Color;
-  readonly violet: Color;
+  readonly blue: Paint;
+  readonly violet: Paint;
   /** So strong are light and shadow around a box, beside 1. */
   readonly glow: number;
   readonly shadow: number;
@@ -46,12 +46,12 @@ export interface Light extends Omit<Dress, "kinds" | "jobs" | "corners"> {
   readonly held: Two;
   readonly off: Colors;
   /** What lies in the page, such as a field, and the edge of that. */
-  readonly deep: Color;
-  readonly deepEdge: Color;
+  readonly deep: Paint;
+  readonly deepEdge: Paint;
   /** What is quiet, and what of it shows below the hand, and while somebody holds it down. */
-  readonly quiet: Color;
-  readonly hover: Color;
-  readonly press: Color;
+  readonly quiet: Paint;
+  readonly hover: Paint;
+  readonly press: Paint;
   /** The page that somebody is on, in the menu. */
   readonly here: Omit<BoxLook, "glow">;
   /** The look that somebody has chosen, and all that is as strong as that. */
@@ -65,9 +65,9 @@ export interface Light extends Omit<Dress, "kinds" | "jobs" | "corners"> {
   readonly going: Two;
   readonly goingEdge: Two;
   readonly code: Omit<Colors, "ink">;
-  readonly gray: Color;
-  readonly danger: Color;
-  readonly inks: Inks;
+  readonly gray: Paint;
+  readonly danger: Paint;
+  readonly inks: Inks<Paint>;
 }
 
 /** So much of its side a button shows, so far it comes toward the mouse, and so far it goes in. */
@@ -77,7 +77,7 @@ const STILL = { rises: 0, leans: 0 } as const;
 const run = ([from, to]: Two): Run => ({ from, to });
 // ── quickdraw-game:start ──
 /** One of the first three places. It shines in each light. */
-const medal = (from: Color, to: Color, light: Color): BoxLook => ({
+const medal = (from: Paint, to: Paint, light: Paint): BoxLook => ({
   ...{ fill: { from, to, goes: "down right" }, ink: 0x14162aff, light },
   ...{ glow: { soft: 16, strong: 0.65 }, line: 1, edge: 0xffffff80 },
 });

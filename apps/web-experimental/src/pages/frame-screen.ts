@@ -1,6 +1,6 @@
 // What the frame shows, and what each press on it does. A page takes the parts for a desk or those
 // for a phone, and adds what is its own.
-import { type Fill, each } from "@fitzzero/quickdraw-ui/draw";
+import { type Fill, each } from "@fitzzero/quickdraw-ui/draw/fill";
 import { signOut } from "@fitzzero/quickdraw-core/client/core";
 import { API, HOME, SIGN_IN_AT, reload, toStandard } from "../app";
 import { EACH_LOOK, LOOKS, type LookName } from "../looks/names";

@@ -1,5 +1,5 @@
 // An address that no page has, and one that's only for whoever is signed in.
-import { fill } from "@fitzzero/quickdraw-ui/draw";
+import { fill } from "@fitzzero/quickdraw-ui/draw/fill";
 import { HOME, SIGN_IN_AT } from "../app";
 import { type Open, onDesk, onPhone } from "./frame-screen";
 import Drawing from "./nowhere-drawing";

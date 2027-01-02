@@ -75,8 +75,10 @@ const A_ROOM_SAYS = 1.2;
 const SHORT = 180;
 /** So much a stroke keeps of a page that it has put somewhere: where it is, and where it was. */
 export const A_PLACE = 245;
-/** For each box that a box stands beside, it takes so many bytes more than the letters of that. */
+/** For each box that a box stands beside, it takes so many bytes more than the letters of that, */
 const A_SIDE = 40;
+/** and for each answer of a choice but its first one. A short text takes more than its letters, and there can be 200. */
+export const AN_ANSWER = 24;
 
 /** What so many letters take beyond that, in so many boxes or parts of a stroke. */
 export const longer = (letters: number, parts: number): number =>
@@ -88,11 +90,11 @@ function factsOf(box: Box): number {
   const before = said.get(box);
   if (before !== undefined) return before;
   const { name: _name, inside: _inside, ...facts } = box;
-  const { words = "", near = [] } = facts;
+  const { words = "", moreWords = [], near = [] } = facts;
   // without the brackets around all of it
   const letters = JSON.stringify(facts).length - 2;
   const text = Math.max(0, Math.round(IN_MEMORY * letters - A_ROOM_SAYS * words.length));
-  const bytes = text + A_SIDE * near.length;
+  const bytes = text + A_SIDE * near.length + AN_ANSWER * moreWords.length;
   said.set(box, bytes);
   return bytes;
 }
@@ -104,28 +106,32 @@ interface Extent {
   readonly levels: number;
   /** how many letters their addresses have from this one on, */
   readonly letters: number;
+  /** how many answers their choices have beside the first one, */
+  readonly answers: number;
   /** and what all that they say about themselves takes, in bytes. */
   readonly facts: number;
 }
 const known = new WeakMap<Box, Extent>();
 /** No box ever changes: after a change, it's another one. So each is only looked at once. */
 export function extentOf(box: Box): Extent {
-  const { name, inside = [] } = box;
+  const { name, inside = [], moreWords = [] } = box;
   if (inside.length === 0) {
-    return { boxes: 1, levels: 0, letters: name.length, facts: factsOf(box) };
+    const own = { answers: moreWords.length, facts: factsOf(box) };
+    return { boxes: 1, levels: 0, letters: name.length, ...own };
   }
   const before = known.get(box);
   if (before !== undefined) return before;
-  let [boxes, levels, letters, facts] = [1, 0, 0, factsOf(box)];
+  let [boxes, levels, letters, answers, facts] = [1, 0, 0, moreWords.length, factsOf(box)];
   for (const one of inside) {
     const its = extentOf(one);
     boxes += its.boxes;
     levels += its.levels + its.boxes;
     // with the dot before each
     letters += its.letters + its.boxes;
+    answers += its.answers;
     facts += its.facts;
   }
-  const all = { boxes, levels, letters: letters + boxes * name.length, facts };
+  const all = { boxes, levels, letters: letters + boxes * name.length, answers, facts };
   known.set(box, all);
   return all;
 }

@@ -18,7 +18,8 @@
         "src/dev/changes.ts",
         "src/lab/*-page.ts",
         "src/pages/*-page.ts",
-        "src/pages/written.ts"
+        "src/pages/written.ts",
+        "scripts/data.ts"
       ],
       "project": ["src/**/*.ts", "scripts/**/*.ts"]
     },

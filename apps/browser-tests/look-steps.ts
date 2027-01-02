@@ -30,7 +30,7 @@ export async function choose(page: Page, look: LookName): Promise<void> {
 /** The file of this look has come, and the page begins to put it on. */
 export const isComing = (page: Page, look: LookName): Promise<void> =>
   // oxlint-disable-next-line project/by-role-and-name -- only the browser reads it
-  expect(page.locator("html")).toHaveAttribute("data-look", look);
+  expect(page.locator("html")).toHaveAttribute("data-wears", look);
 /** So long the wave takes, in milliseconds. */
 const WAVE = 900;
 /** The page has all of this look on, and nothing is on its way any more. */

@@ -30,21 +30,19 @@ export default drawing({
             .at("top middle")
             .states({
               filled: {
-                Shelf: row.many({
-                  // The last cards are as wide as all others
-                  Place: column.many.rest({
-                    Card: link.column.rest.onlyIn("taken")({
-                      Sign: text("📇").at("top middle"),
-                      "Service name": text("Chats").example.at("top middle"),
-                      "Manage entries": text("Manage entries").at("top middle"),
-                    }),
+                // So wide that three have room beside each other at most
+                Shelf: row.wraps({
+                  Card: link.column.wide(250).rest.many({
+                    Sign: text("📇").at("top middle"),
+                    "Service name": text("Chats").example.at("top middle"),
+                    "Manage entries": text("Manage entries").at("top middle"),
                   }),
                 }),
               },
               loading: {
                 Loading: column({
-                  // As high as a card, so nothing moves when those come
-                  "Gray shelf": row.many({ "Gray card": box.many.rest.high(134) }),
+                  // As large as a card, so nothing moves when those come
+                  "Gray shelf": row.wraps({ "Gray card": box.wide(250).rest.high(134).many }),
                   Slow: text("Warming up the server… (demo budget ☕)")
                     .at("top middle")
                     .onlyIn("slow"),

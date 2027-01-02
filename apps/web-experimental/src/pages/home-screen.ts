@@ -1,5 +1,5 @@
 // What the home page shows, and the dialog with the code of one thing that the starter has.
-import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
+import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw/fill";
 import { type Around, type Open, looks } from "./frame-screen";
 import { barOnDesk, barOnPhone } from "./home-bar";
 import Drawing from "./home-drawing";
@@ -30,7 +30,6 @@ import {
   WORDS,
 } from "./home-words";
 import { type OurPage, type Setter, app, frame } from "./pages";
-import { type Place, type Some, inRows, placesIn } from "./rows";
 import { across, isPhone } from "./windows";
 
 interface State extends Open {
@@ -44,29 +43,34 @@ interface State extends Open {
   // ── quickdraw-game:end ──
 }
 
+/** Some names that stand beside each other. */
+interface Some {
+  readonly id: number;
+  readonly all: readonly string[];
+}
+/**
+ * quickdraw-ui, to go with a later version: a row that goes on in the next line begins each of its lines at the left, and
+ * these stand in the middle. So they are cut into rows.
+ */
+function inRows(all: readonly string[], size: number): Some[] {
+  const rows: Some[] = [];
+  for (let id = 0; id < all.length; id += size) rows.push({ id, all: all.slice(id, id + size) });
+  return rows;
+}
 const Part = (name: string): Fill<typeof Drawing, "Part"> => name;
-const Parts = ({ all }: Some<string>): Fill<typeof Drawing, "Parts"> => ({ Part: each(all, Part) });
-const PlaceOf = (
-  { card: feature }: Place<Feature>,
+const Parts = ({ all }: Some): Fill<typeof Drawing, "Parts"> => ({ Part: each(all, Part) });
+const FeatureOf = (
+  feature: Feature,
   open: (feature: Feature) => void,
-): Fill<typeof Drawing, "Place"> => ({
-  is: feature === undefined ? null : "taken",
-  Feature: {
-    says: feature === undefined ? "" : `${feature.title}. ${feature.short}`,
-    onPress: () => {
-      if (feature !== undefined) open(feature);
-    },
+): Fill<typeof Drawing, "Feature"> => ({
+  says: `${feature.title}. ${feature.short}`,
+  onPress: () => {
+    open(feature);
   },
-  Sign: feature?.sign ?? "",
-  "Feature title": feature?.title ?? "",
-  Short: feature?.short ?? "",
+  Sign: feature.sign,
+  "Feature title": feature.title,
+  Short: feature.short,
   "View the code": WORDS.viewCode,
-});
-const Shelf = (
-  some: Some<Feature>,
-  open: (feature: Feature) => void,
-): Fill<typeof Drawing, "Shelf"> => ({
-  Place: each(placesIn(some), PlaceOf, open),
 });
 const Command = (words: string): Fill<typeof Drawing, "Command"> => ({ Types: words });
 
@@ -88,8 +92,7 @@ const LineOf = ({ pieces }: Line): Fill<typeof Drawing, "Line"> => ({
 
 /** The page itself, on a desk as on a phone. */
 function page(around: Around, open: (feature: Feature) => void) {
-  // Nothing stands beside the page, so each desk has room for three
-  const size = isPhone(around) ? across(around) : 3;
+  const hasRoomForAll = across(around) > 1;
   return {
     ...signOn(isPhone(around) ? "on a phone" : "on a desk"),
     Name: WORDS.title,
@@ -99,10 +102,10 @@ function page(around: Around, open: (feature: Feature) => void) {
     "Play the demo": { to: "/game", says: WORDS.ctaPlay },
     // ── quickdraw-game:end ──
     "View on GitHub": { to: CODE, says: WORDS.ctaGitHub },
-    Parts: each(inRows(BUILT_WITH, size === 1 ? 3 : BUILT_WITH.length), Parts),
+    Parts: each(inRows(BUILT_WITH, hasRoomForAll ? BUILT_WITH.length : 3), Parts),
     Over: WORDS.featuresOverline,
     Promise: WORDS.featuresTitle,
-    Shelf: each(inRows(FEATURES, size), Shelf, open),
+    Feature: each(FEATURES, FeatureOf, open),
     "Over it": WORDS.quickStartOverline,
     "In four commands": WORDS.quickStartTitle,
     Command: each(COMMANDS, Command),

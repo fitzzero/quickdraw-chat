@@ -57,11 +57,14 @@ export async function loadLook(look: LookName): Promise<Loaded> {
   return loaded;
 }
 
-/** What lies around the page, and what belongs to the browser: its scroll bars, and on a phone its bar. */
+/**
+ * What lies around the page, and what belongs to the browser: its scroll bars, and on a phone its bar. quickdraw-ui does the
+ * same for its own pages, but the list of boards isn't one of them (../board/boards-page.ts).
+ */
 export function surround(look: LookName, light: Light | undefined, [day, night]: Around): void {
   const { dataset, style } = document.documentElement;
   const side = LOOKS[look].side ?? light;
-  dataset.look = look;
+  dataset.wears = look;
   if (side === undefined) delete dataset.light;
   else dataset.light = side;
   style.setProperty("--page", `light-dark(${day}, ${night})`);

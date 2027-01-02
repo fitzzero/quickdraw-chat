@@ -45,19 +45,18 @@ export default drawing({
           }),
         }),
       }),
-      // The cards are 1,152 wide together, and the terminal is 852. The rest is room at their sides
-      "What you get": column.wide(1176).at("top middle")({
+      // The cards are 1,156 wide together, and the terminal is 852. The rest is room at their sides. So three cards have 376
+      // each, on whole pixels. Between two, their words would look a bit different once the engine draws them
+      "What you get": column.wide(1180).at("top middle")({
         Over: text("What you get").example,
         Promise: title("Everything wired, nothing hidden").example,
-        Shelf: row.many({
-          // The last cards are as wide as all others: whatever is left of their row is in the same list
-          Place: column.many.rest({
-            Feature: button.column.rest.onlyIn("taken")({
-              Sign: text("⚡").example,
-              "Feature title": text("Typed realtime services").example,
-              Short: text("Methods, live rows and live lists over Socket.IO").example,
-              "View the code": text("View the code").example.at("bottom"),
-            }),
+        // So wide that three have room beside each other at most
+        Shelf: row.wraps({
+          Feature: button.column.wide(280).rest.many({
+            Sign: text("⚡").example,
+            "Feature title": text("Typed realtime services").example,
+            Short: text("Methods, live rows and live lists over Socket.IO").example,
+            "View the code": text("View the code").example.at("bottom"),
           }),
         }),
       }),

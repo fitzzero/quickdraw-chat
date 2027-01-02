@@ -87,9 +87,10 @@ function hideWords(): Words[] {
   ): void => {
     // Whatever nobody can use may be paler, also what lies behind a question
     if (!element.checkVisibility() || element.closest(":disabled, [inert]") !== null) return;
-    const lines = cutOff(element, rects).filter(({ left, top, right, bottom, height }) =>
+    const lines = cutOff(element, rects).filter(({ left, top, right, bottom }) =>
       [left + 1, (left + right) / 2, right - 1].every((x) =>
-        [top + height / 4, bottom - height / 4].every((y) => isSeen(element, x, y)),
+        // Up to its edges: the looks at home can lie over the last pixel of a line alone
+        [Math.ceil(top), Math.ceil(bottom) - 1].every((y) => isSeen(element, x, y)),
       ),
     );
     if (lines.length === 0) return;

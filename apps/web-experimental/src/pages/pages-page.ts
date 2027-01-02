@@ -28,10 +28,13 @@ let skin: Skin | undefined;
 let playing: Pick<Playing, "wear"> | undefined;
 const wear: Wear = (puts, from) => {
   let place = from;
+  // quickdraw-ui asks for it before it opens a page, and once more as it does
+  const known = new WeakMap<object, Skin>();
   app.set(() => ({
     look: frame.now.look,
     puts: (page) => {
-      const own = puts(page);
+      const own = known.get(page) ?? puts(page);
+      known.set(page, own);
       skin = own;
       // As soon as quickdraw-ui has asked for this, it puts that on by itself, all of it at the same time. So a wave has
       // to begin right before that, and only once — unless another page or look has replaced `skin` before it runs

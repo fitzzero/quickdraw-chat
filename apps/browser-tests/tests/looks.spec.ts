@@ -179,7 +179,8 @@ test.describe("one can read all words, whatever is behind them", () => {
         const others = title === "Admin Dashboard" ? admins : mine;
         const page = path === "/auth/login" ? nobodys : others;
         if (page === undefined) continue;
-        // So high that one sees all of it. The home page is the longest one, and on a phone still longer
+        // So high that one sees all of it. Only the home page is longer, and on a phone still longer. Its first screen grows
+        // along with the window, so its last cards and what comes after them stay below
         const home = isMobile ? 5_000 : 2_800;
         await page.setViewportSize({ width, height: path === "/" ? home : 1_400 });
         await page.goto(addressOf(path.replace("[chatId]", seeded.chatId)));

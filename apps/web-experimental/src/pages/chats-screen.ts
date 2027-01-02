@@ -1,5 +1,5 @@
 // What the list of somebody's chats shows for each state, and the dialog in which one makes a new one.
-import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
+import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw/fill";
 import { whyOf } from "../standard";
 import { type Chat, type Chats, LONGEST, makeChat, watchChats } from "./chats";
 import Drawing from "./chats-drawing";

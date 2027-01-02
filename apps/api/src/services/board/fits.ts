@@ -48,8 +48,8 @@ const ruler = newRuler(widths);
 
 /** Less than this is a matter of the font. */
 const LITTLE = 2;
-/** These have their words on one line. */
-const ONE_LINE = new Set(["button", "link", "field", "toggle"]);
+/** These have their words on one line. So has a choice while it's closed, and an open one only says its first answer here. */
+const ONE_LINE = new Set(["button", "link", "field", "choice", "toggle", "tick"]);
 /** What stays together on a line. It can end behind a hyphen, and behind each Chinese or Japanese sign. */
 const WORD = /[^\s\-\u3000-\u9fff\uff00-\uffef]+/gu;
 
@@ -81,8 +81,9 @@ function sticksOut(laid: Laid, cell: Cell): Misfit[] {
   const below = own.y + own.high - outer.y - outer.high;
   return ([0, 1] as const).flatMap((way) => {
     const [by, where] = way === 0 ? [right, "to the right"] : [below, "below"];
-    // A box that scrolls can hold more than fits
-    const isMeant = around.box.scrolls === true && around.along === way;
+    // A box that scrolls can hold more than fits. A row whose boxes go on in the next line scrolls down
+    const isMeant =
+      around.box.scrolls === true && (around.box.wraps === true ? 1 : around.along) === way;
     if (by <= LITTLE || isMeant) return [];
     const what = `${calls(laid, cell)} sticks out of ${calls(laid, around)}`;
     const says = `${what} by ${String(Math.round(by))} ${where}: ${because(laid, around, way)}`;
@@ -101,7 +102,7 @@ function tooSmall(laid: Laid, cell: Cell): Misfit[] {
   const { wide, high } = rectOf(laid.part, at);
   const wider =
     Math.max(0, ...pieces.map((piece) => widths(piece, look.words))) +
-    (look.padX * 2 + look.lead - wide);
+    (look.padX * 2 + look.lead + look.tail - wide);
   const higher = lines * look.words.line + look.padY * 2 - high;
   // With more room to the right, they may take fewer lines
   const [by, how, way] =

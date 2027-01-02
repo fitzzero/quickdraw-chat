@@ -10,7 +10,8 @@ type Grounds = Readonly<Record<string, readonly [day: string, night: string]>>;
 /**
  * Which look it is, by what the device keeps (src/looks/kept.ts, src/looks/light.ts and src/ink.ts), and the color
  * around the page. `first` is the name of the first picture (src/looks/choices.ts) for whoever has chosen
- * something, and nothing for everybody else.
+ * something, and nothing for everybody else. Which look is on stands in `data-wears`: `data-look` is quickdraw-ui's, for a
+ * first picture that it has written itself.
  */
 const lookNow = (inks: Grounds): string => `<script>
       {
@@ -32,7 +33,7 @@ const lookNow = (inks: Grounds): string => `<script>
         const ink = Object.hasOwn(inks, kept("ink")) ? kept("ink") : "bone";
         const [day, night] = around ? [around, around] : inks[ink];
         const isUsual = !chosen && !light;
-        dataset.look = look;
+        dataset.wears = look;
         dataset.name = name;
         dataset.first = isUsual ? "" : around ? look : ink + (light ? "." + light : "");
         if (side && !isUsual) dataset.light = side;
@@ -60,7 +61,7 @@ export const itsFiles = (
 ): string => `<script>
       {
         const { dataset, style } = document.documentElement;
-        const { look, first } = dataset;
+        const { wears: look, first } = dataset;
         for (const file of ${JSON.stringify(files)}[look]) {
           const about = file.endsWith(".js") ? "modulepreload" : 'preload" as="font" crossorigin="';
           document.write(\`<link rel="\${about}" href="${FILES}/\${file}" />\`);

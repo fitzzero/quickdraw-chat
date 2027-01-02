@@ -1,6 +1,6 @@
-// From how wide on a window gets another page: one for a phone or one for a desk, and how many cards have
-// room beside each other. The HTML of a page has each of them, and its style sheet shows the right one before
-// any script. So quickdraw-ui has to go by the same widths.
+// From how wide on a window gets another page: one for a phone or one for a desk, and how much has room beside
+// each other. The HTML of a page has each of them, and its style sheet shows the right one before any script. So
+// quickdraw-ui has to go by the same widths.
 export const WIDTHS = [600, 900, 1180] as const;
 
 /** The build writes each page for a window that is so many pixels high. Until its script is there, CSS knows better. */
@@ -11,7 +11,7 @@ interface InWindow {
   readonly here: { readonly wide: number };
 }
 export const isPhone = ({ here: { wide } }: InWindow): boolean => wide < 900;
-/** So many cards have room beside each other. */
+/** So many things as wide as a card have room beside each other, more or less. Cards themselves wrap by their own width. */
 export const across = ({ here: { wide } }: InWindow): 1 | 2 | 3 =>
   wide < 600 ? 1 : wide < 1180 ? 2 : 3;
 

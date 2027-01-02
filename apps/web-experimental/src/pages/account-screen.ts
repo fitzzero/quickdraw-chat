@@ -1,5 +1,5 @@
 // The page with one's account: who I am here, notifications, day and night, and signing out everywhere.
-import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
+import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw/fill";
 import { leaveEverywhere, reload } from "../app";
 import { whyOf } from "../standard";
 import Drawing from "./account-drawing";

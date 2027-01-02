@@ -1,5 +1,5 @@
 // What the list of somebody's boards shows, and what each press does.
-import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw";
+import { type Fill, each, fill } from "@fitzzero/quickdraw-ui/draw/fill";
 import type { Screen, Setter } from "@fitzzero/quickdraw-ui/engine";
 import { HOME, toStandard } from "../app";
 import type { Boards, Row, Seen } from "./boards";

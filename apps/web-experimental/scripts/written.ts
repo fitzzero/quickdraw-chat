@@ -50,18 +50,29 @@ export function scriptsFor(sources: readonly string[], outputs: Outputs): readon
   }
   return [...all];
 }
-/** Nobody loads a look that they don't wear, nor what only that one needs. */
-function checkLooks(inputs: readonly string[]): void {
-  const look = inputs.find(
+/**
+ * What no page may load, and what to do about that. A folder of quickdraw-ui is in `src` when it's from a commit on GitHub,
+ * or linked.
+ */
+const REFUSED: readonly (readonly [is: (input: string) => boolean, says: string])[] = [
+  // Nobody loads a look that they don't wear, nor what only that one needs
+  [
     (input) =>
-      // `src` in a commit from GitHub, or in a folder that is linked
       /\/quickdraw-ui\/(?:dist|src)\/(?:solid|flesh)\//u.test(input) ||
       EACH_LOOK.some((name) => input === `src/looks/${name}.ts`),
-  );
-  if (look !== undefined) {
-    throw new Error(
-      `All pages would load ${look}. Only src/looks/kept.ts imports a look, by import()`,
-    );
+    "Only src/looks/kept.ts imports a look, by import()",
+  ],
+  // Here each drawing is data (drawings.ts). But esbuild would give the words to every page as soon as one of them asks for
+  // the file that hands them on
+  [
+    (input) => /\/quickdraw-ui\/(?:dist|src)\/draw\/(?:draw|words)\.[jt]s$/u.test(input),
+    "Only a drawing imports /draw, and whatever fills one takes /draw/fill",
+  ],
+];
+function checkInputs(inputs: readonly string[]): void {
+  for (const [is, says] of REFUSED) {
+    const one = inputs.find(is);
+    if (one !== undefined) throw new Error(`All pages would load ${one}. ${says}`);
   }
 }
 
@@ -142,7 +153,7 @@ export function pageHtml(page: Written, { html, css, outputs, version, built }: 
   const sources = [ROOT, `src/pages/${page.file}-screen.ts`];
   const scripts = scriptsFor(sources, outputs);
   const inputs = scripts.flatMap((address) => Object.keys(outputs[address]?.inputs ?? {}));
-  checkLooks(inputs);
+  checkInputs(inputs);
   const ofLook = (look: LookName): string[] => [
     ...scriptsFor([`src/looks/${look}.ts`], outputs)
       .filter((address) => !scripts.includes(address))
