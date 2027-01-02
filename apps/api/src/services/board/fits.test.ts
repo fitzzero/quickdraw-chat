@@ -149,6 +149,38 @@ describe("a box that can look another way", () => {
         'when List is "empty" and Hint is "open", Long sticks out of Hint by 34 below: Hint is only 100 high',
       ],
     ],
+    [
+      "what is wrong with a field, as a state of that field",
+      `  Form: 60 high
+    Email: field, takes email
+    Mistake: text "That's no address", 40 high, for Email, only in wrong`,
+      ['when Email is "wrong", Mistake sticks out of Form by 48 below: Form is only 60 high'],
+    ],
+    [
+      "what is wrong with a field that repeats a part",
+      `  Form: 60 high
+    Email: same as Address
+    Mistake: text "That's no address", 40 high, for Email, only in wrong
+Address: field, takes email`,
+      ['when Email is "wrong", Mistake sticks out of Form by 48 below: Form is only 60 high'],
+    ],
+    [
+      "what is wrong with a field that is only there in another state",
+      `  Main: 120 high
+    List: 60 high, only in filled
+    Email: field, only in new
+    Mistake: text "That's no address", 90 high, for Email, only in wrong, only in new`,
+      [
+        'when Main is "new" and Email is "wrong", Mistake sticks out of Main by 38 below: Main is only 120 high',
+      ],
+    ],
+    [
+      "what is wrong with the form itself",
+      `  Form: 60 high
+    Email: field
+    Trouble: text "That didn't work", 40 high, only in wrong`,
+      ['when Form is "wrong", Trouble sticks out of Form by 48 below: Form is only 60 high'],
+    ],
   ])("tells %s", (_what, boxes, says) => {
     expect(misfits(EMPTY, drawn(boxes))).toEqual(says);
   });

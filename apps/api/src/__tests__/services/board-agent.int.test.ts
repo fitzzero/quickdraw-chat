@@ -902,6 +902,38 @@ describe("an agent at a board", () => {
     );
   });
 
+  it("hears of a field's mistake as a state of the field, and not of the form around it", async () => {
+    const { id, ada } = await shop();
+    const tool = agentOf(ada);
+    await tool("board_change", { board: id, lines: HOME });
+    const form = [
+      "add Home.Form: 120 high",
+      "  Email: field, takes email",
+      `  Mistake: text "That's no address", 40 high, for Email, only in wrong`,
+      "  Guest: row, many",
+    ].join("\n");
+    const misfit =
+      '  when Email is "wrong", Guest sticks out of Form by 34 below: Form is only 120 high';
+    expect(await tool("board_change", { board: id, lines: form })).toBe(
+      [
+        "Done:",
+        "  new Form: 120 high, with 3 boxes in it, in Home, first",
+        "Doesn't fit:",
+        misfit,
+      ].join("\n"),
+    );
+    const hint = 'add Form.Hint: text "Nobody yet", only in empty';
+    expect(await tool("board_change", { board: id, lines: hint })).toBe(
+      [
+        "Done:",
+        '  new Hint: text "Nobody yet", only in empty, in Form, after Guest',
+        `Guest is still there when Form is "empty". If it shouldn't be: set Guest: only in filled`,
+        "Doesn't fit:",
+        misfit,
+      ].join("\n"),
+    );
+  });
+
   it("hears one sentence about a page that is gone, although another one needed a part of it", async () => {
     const { id, ada, ben } = await shop();
     const tool = agentOf(ada);

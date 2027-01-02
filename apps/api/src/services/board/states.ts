@@ -6,8 +6,23 @@
 
 import { type Box, entries, short, type Tree } from "@fitzzero/quickdraw-ui/bones";
 
+/**
+ * The address of the field that this state belongs to. A text for a field that is there `only in wrong` says what
+ * is wrong with that field, and the form around it stays as it is. Nothing comes back for any other state. In a box
+ * that is for no field, "wrong" is a state like all others.
+ *
+ * quickdraw-ui, to go with a later version: it reads a drawing like that itself, but exports no function for it.
+ */
+export const fieldOf = ({ for: field }: Box, state: string): string | undefined =>
+  state === "wrong" ? field : undefined;
+
+/** The states that a box can have: all that the boxes in it name. */
 const statesOf = ({ inside = [] }: Box): string[] => [
-  ...new Set(inside.flatMap(({ onlyIn }) => onlyIn ?? [])),
+  ...new Set(
+    inside.flatMap((box) =>
+      [box.onlyIn ?? []].flat().filter((state) => fieldOf(box, state) === undefined),
+    ),
+  ),
 ];
 
 /**
