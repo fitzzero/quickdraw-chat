@@ -1,5 +1,48 @@
 # Changelog
 
+## The quickdraw-ui app is on quickdraw-ui 0.7.0 (2027-01-02)
+
+No migration. It's only for an app that kept the quickdraw-ui one. Such an app takes over `apps/web-experimental` and
+`apps/browser-tests` together, and writes `"@fitzzero/quickdraw-ui": "^0.7.0"` into the `package.json` of `apps/api` and
+`packages/shared` as well. With the version alone, no page starts.
+
+**Does your server have boards already?** Then there's no way back once somebody has drawn on one. A server with quickdraw-ui
+0.6.0 can't read a board that the new one has stored, also when nothing new stands on it. So copy the table `boards` first,
+and deploy the API before the web app, as `deploy.yml` does.
+[While both servers run](DEPLOYMENT.md#a-deploy-while-people-draw), whoever is still at the older one reads that they have to
+load the page again.
+
+**If you have pages of your own there,** three things are different:
+
+- Each page needs its `skin: ({ puts }) => puts(look)`, because `OurPage` asks for it. quickdraw-ui now asks the app for its
+  look first. So in `pages.ts`, the app's own `skin` is `({ puts }) => puts`, and no longer an error.
+- `fill` and `each` come from `@fitzzero/quickdraw-ui/draw/fill`. The build refuses a page that takes them from `/draw`.
+- `rows.ts` is gone. Cards that go on in the next line stand in a `row.wraps`, such as
+  `row.wraps({ Card: link.column.wide(250).rest.many({ … }) })`, and code gives them as one list.
+
+**If you have a look of your own,** look at `around` in `names.ts`. quickdraw-ui sets the color around a page itself now, and
+yours has to be the same: the one in `behind`, or the one in the middle when that runs from one to another.
+
+**If something of yours reads `data-look` at `<html>`,** it's `data-wears` now. quickdraw-ui uses the other name itself.
+
+### Added
+
+- **Each look says its main colors once,** by quickdraw-ui's `palette`, and what one sees through is a share of one of them.
+  So one line changes a color everywhere. No color has changed but the one around the pages in Quickdraw and in Book, which a
+  phone also shows in its browser's bar.
+- **An agent at a board hears apart from "Not done:"** which of its lines are done although one sees nothing of them yet,
+  such as a part in a state that nobody has drawn. It also hears when a closed choice or a tick is narrower than its words.
+- **Whoever follows somebody who may only look** sees a board from the side from which they look.
+
+### Changed
+
+- **Cards go by their own width,** on the home page and on the admin's. So in windows of 900 to 950 pixels, the home page has
+  two beside each other, and no longer three. One or two cards alone share the whole line.
+- **Each page loads about 20 KB more** (packed), the one with every input 31 KB, and a board 53 KB. quickdraw-ui has grown by
+  that: its [changelog](https://github.com/fitzzero/quickdraw-ui/blob/main/CHANGELOG.md) says what is in there.
+- **quickdraw-ui writes the drawings as data itself,** so two workarounds in `scripts/drawings.ts` are gone.
+- **Each answer of a choice counts for what a board takes in memory.** A drawing can have 200 of them in one choice now.
+
 ## quickdraw 5.14.0 (2027-01-01)
 
 No migration. Only tests have changed. An app takes the version with `bunx @fitzzero/quickdraw-codemod@latest upgrade .`.

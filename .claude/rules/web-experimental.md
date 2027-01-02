@@ -65,7 +65,8 @@ the time when it was an experiment.
   The live data knows no page, so a test runs it against the real server.
 - **The page itself is the `export default` of its screen,** as quickdraw-ui's `docs/pages.md` has it:
   what stands in the browser's tab, what it wears, how its state begins, what it listens to as long as
-  somebody is there (`follow`), and what it shows for all that is true right now (`show`).
+  somebody is there (`follow`), and what it shows for all that is true right now (`show`). Its type is `OurPage`, which asks
+  each page for its `skin: ({ puts }) => puts(look)`.
 - **Words that only show what can stand there are an `.example`** in the drawing, such as
   a name in a list. Then the compiler asks the screen for the real ones.
 - **The browser tests of the standard app are this app's too**
@@ -98,9 +99,12 @@ the time when it was an experiment.
   its schemas and descriptions. While one develops, all of core is there.
 - **In a finished build, a drawing is data** (`scripts/drawings.ts`): what quickdraw-ui's `drawing` makes of it, which
   its docs call a `tree`. So no phone looks for mistakes in it again, and no page loads the words that one can draw
-  with. Such a file has nothing but `export default drawing({ … })`, and its name ends with `-drawing.ts`. Two words bring
-  code along, `table` and `choice`, and the data of such a drawing asks for that by itself. While one develops, that word
-  is there. So only a finished build shows when that goes wrong: then nobody can choose anything.
+  with. Such a file has nothing but `export default drawing({ … })`, and its name ends with `-drawing.ts`. Three words bring
+  code along, `table`, `choice` and `slider`, and quickdraw-ui's `writeData` writes a file that asks for that by itself. While
+  one develops, that word is there. So only a finished build shows when that goes wrong: then nobody can choose anything.
+- **Whatever fills a drawing takes `fill` and `each` from `/draw/fill`.** `/draw` has them, too, but also all words that one
+  can draw with. A board and the library know those, so each page would load them, and the build refuses that (`checkInputs`
+  in `scripts/written.ts`).
 - **A page loads some twenty-five files, and not forty** (`scripts/together.ts`). esbuild makes a file for whatever exactly
   the same scripts need, and here each page and each look needs something else. So in a finished build, every script also
   names what all pages have. A page names all of that, but a look, a board or the library only what is quickdraw-ui's:
@@ -284,11 +288,10 @@ preview have it at the same address, and hear of changes, too.
   The build writes them into the code (`landing` in `scripts/standard.ts`, `LANDING`). The page's lists come
   through doors, but only `home-words.ts` imports them, and not `standard.ts`, for the same reason.
 - **What quickdraw-ui can't do yet** is marked with `quickdraw-ui, to go with a later version`,
-  beside the smallest thing that does it here. A newer version takes both away. Right now: cards are cut
-  into rows (`rows.ts`), as many as have room (`across`). A long title in the bar goes on in the next line.
-  A page's policy still allows styles in the HTML (`scripts/policy.ts`). Since a board knows every word that one can
-  draw with, each page would load all of them, and the code for tables (`scripts/drawings.ts`). And data finds the code
-  for a table or a choice only by the package's own name for it (in the same file). No box
+  beside the smallest thing that does it here. A newer version takes both away. Right now: a row that goes on in the next
+  line begins each of them at the left, so the names of what this is built with are cut into rows (`inRows` in
+  `home-screen.ts`). A long title in the bar goes on in the next line. A page's policy still allows styles in the HTML
+  (`scripts/policy.ts`). No box
   can say how much of the window it takes at least (`So high` in `home-drawing.ts`). What lies on top of a page is no
   `<header>`, and Tab only comes to it after the page (`Bar`, in the same file). A sheet that ends in one point is half as
   strong there, so a leaf has a blunt tip (`src/tree/crown.ts`). A
@@ -302,6 +305,9 @@ preview have it at the same address, and hear of changes, too.
   <!-- ── quickdraw-game:end ── -->
 - **A box called `Main` is the page's `<main>`, and `Header` its `<header>`,** on a desk and on a
   phone. So every page has a `Main` that is always there, and has its states inside of it.
+- **Cards go on in the next line by themselves** (`row.wraps`), by the width that the drawing gives them at least:
+  `Card: link.column.wide(250).rest.many({ … })`. No word says how many stand beside each other at most. So that width is
+  large enough that a fourth one has no room. One or two cards alone share the whole line.
 - **A menu stands at its button** (`above` and `below` in `frame-parts.ts`), and so it does on
   every page that borrows both of them. On a phone, what is about oneself opens at a button in the
   sidebar, so that stays open meanwhile (`onPhone`).
@@ -477,9 +483,18 @@ window.
 - **One can read all words in each look,** also below the hand and while it holds something down. There has
   to be 4.5 to 1 between a word and each pixel behind it, and `looks.spec.ts` measures that in a picture
   (`contrast.ts`). What nobody can use may be paler.
+- **A look says each of its main colors once,** by quickdraw-ui's `palette`: `tone.blue`, and `tone.blue.at(25)` for a
+  quarter of it, through which one sees the rest. What stands there only once may be a number. What our own code draws
+  with, such as the colors of the tree, always is one: `tone.blue.day`. And the bones have no palette, because an ink only
+  has numbers. `palette` is in `/flesh`, so only the file of a look imports it, and never `look.ts`, which every page loads.
+- **The color around a page is in two places,** and both have to be the same. quickdraw-ui sets it on `<html>`, and for the bar
+  of a phone's browser, out of `behind` in the look: a color that runs counts as the one in its middle. Before any script, the
+  HTML does that, out of `around` in `names.ts`. `first-here.spec.ts` compares the bars.
+- **Which look is on stands in `data-wears`** at `<html>`. `data-look` is quickdraw-ui's, for a first picture that it has
+  written itself: with that, it would put each look on twice, and begin the first page twice.
 - **Nobody loads a look that they don't wear** (`kept.ts`): neither its colors nor its letters, nor what of
   quickdraw-ui only that one needs. The HTML asks for all of that at once (`scripts/looks.ts`), and the
-  build refuses when a page would load a look for everybody (`checkLooks` in `scripts/written.ts`).
+  build refuses when a page would load a look for everybody (`checkInputs` in `scripts/written.ts`).
 - **Whoever has chosen none has the usual one, by day and at night** (`USUAL` in `names.ts`). Both stand in
   the HTML. Whoever chooses what they would see anyway goes with their device again (`worn.ts`).
 - **The first picture has most rules once, for all looks,** and only what makes a look beside them
@@ -514,7 +529,9 @@ window.
 - **Any other version is one command:** `bun run --cwd apps/web-experimental ui:update` takes the newest one, or
   the one that stands behind it (`0.4.1`). It checks the types, runs the tests about boards, and uses every page in a
   real browser on a desk, also a board and the library. That takes some minutes. Then have a look at `/lab` yourself.
-  Its changelog says what to change here (`CHANGELOG.md`, "What to change in your app").
+  "What to change in your app" in its [changelog](https://github.com/fitzzero/quickdraw-ui/blob/main/CHANGELOG.md) says what
+  to change here. The package from npm doesn't have that file. And the types don't know everything: a page can fail to start
+  although they are green, so open one before anything else.
 - **Something that has no version yet** works, too: name a commit, a branch (`refs/heads/dev`) or a pull request
   (`refs/pull/10/head`). That comes from GitHub, as TypeScript, which Node refuses inside `node_modules`. The API's
   build takes it in anyway, as all that is only there for the build. And the browser tests, which run the API from
@@ -618,8 +635,8 @@ server is `boardService`.
 - **`strokes` begins with the whole board** and goes on with every stroke. The
   whole board can also come again in the middle. Or `isNewer` comes in its place (below). `hands`
   begins with everybody who is there. A hand with nothing in it has gone.
-- **Whoever may only look** is seen where they point. They hold nothing, so they
-  can't keep others from drawing.
+- **Whoever may only look** is seen where they point, and from which side they look at the board, so others can follow
+  them. They hold nothing, so they can't keep others from drawing.
 - **An open board lives in memory** (`open-board.ts`, and its drawing in `drawing.ts`), and its row follows. So
   nothing else writes a board's `drawing`, `beside` and `n`, and no second
   process has boards: the MCP server doesn't serve them. `boardService` opens
@@ -750,6 +767,8 @@ server is `boardService`.
   each answer what a board is for (`whose.ts`). So a name goes to an agent by `named` (`told.ts`), which
   also says who its own person is and who may only look. What somebody wrote goes by `quoted`, a line of
   the drawing by `unmarked`, and an address by `addressIn`.
+- **"Not to be seen yet:" is no "no".** quickdraw-ui also says something about lines that it has taken (`isHint`), such as
+  a part in a state that nobody has drawn. An agent hears that apart from "Not done:", or it would write the line again.
 - **`fits.ts` tells an agent what it can't see:** what sticks out, and words that
   don't fit. quickdraw-ui does the layout, with the widths of one font. It looks at a page as
   one sees it at first, and then at each other state of each box. And `states.ts` says when the
