@@ -2,7 +2,7 @@
 // ever change. So they're bundled apart from the app's own (bundles.ts), and only once more when something in there
 // is new.
 import { existsSync, realpathSync, rmSync, symlinkSync } from "node:fs";
-import { relative, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import { type BuildContext, type Metafile, type Plugin, context } from "esbuild";
 import { FILES } from "../src/ours.ts";
 import { nameFor } from "./named.ts";
@@ -30,6 +30,9 @@ export const IN_MEMORY = {
 } as const;
 export type Bundle = BuildContext<typeof IN_MEMORY>;
 export const filesIn = ({ inputs }: Metafile): string[] => Object.keys(inputs);
+/** What bun has installed stays as it is until the next start. */
+export const foldersOf = (files: readonly string[]): string[] =>
+  files.filter((file) => !file.includes("node_modules/.bun/")).map((file) => dirname(file));
 
 const PACKAGES = "packages";
 /** All that the app's code imports from elsewhere. */

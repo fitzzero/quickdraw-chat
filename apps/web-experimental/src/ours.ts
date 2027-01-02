@@ -12,7 +12,8 @@ export const FILES = "/_ui";
 /**
  * While one develops, there's nothing in that folder: scripts/dev.ts makes each file when a browser asks for it. It
  * listens here, where only this computer reaches it, and the standard app's web server passes on what is below
- * `FILES`. So all of it is at one address, whatever device asks. `port` is the web server's.
+ * `FILES`. So all of it is at one address, whatever device asks. `port` is the web server's. With `bun run dev:alone`,
+ * there's no such server, and it listens at that port itself, for the whole network.
  */
 export const madeAt = (port = ""): string =>
   `http://127.0.0.1:${String(10_000 + Number(port === "" ? "3000" : port))}`;

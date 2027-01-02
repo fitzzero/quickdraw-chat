@@ -8,6 +8,7 @@
   ],
   "scripts": {
     "dev": "scripts/load-env.sh turbo dev",
+    "dev:alone": "scripts/load-env.sh turbo dev:alone",
     "build": "turbo build",
     "storybook": "turbo storybook",
     "build-storybook": "turbo build-storybook",

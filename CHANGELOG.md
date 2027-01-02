@@ -1,5 +1,18 @@
 # Changelog
 
+## One develops the quickdraw-ui app without Next.js (2027-01-02)
+
+No migration. It's only for an app that kept the quickdraw-ui one.
+
+Such an app takes over `scripts` and `src/ours.ts` of `apps/web-experimental`, and `develop-steps.ts` with
+`tests/develop-here.spec.ts` of `apps/browser-tests`. With them comes `dev:alone` in the `package.json` and the `turbo.json` of
+`apps/web-experimental`, and in the `package.json` at the root.
+
+### Added
+
+- **`bun run dev:alone`** shows the quickdraw-ui app by itself at `localhost:3000`, with the API. A change is on the open page
+  at once, as with `bun run dev`, which still starts both apps. A phone in the same network gets it, too.
+
 ## The quickdraw-ui app runs without Next.js, too (2027-01-02)
 
 No migration. It's only for an app that kept the quickdraw-ui one. In such an app, Next.js still sends both.

@@ -57,6 +57,7 @@ bun run dev           # API (4000) + web (3000) dev servers, env via load-env.sh
 # ── quickdraw-experimental:start ──
 #                       localhost:3000 is the app that quickdraw-ui draws; one press changes to
 #                       the standard one. A change in either is on the open page by itself
+bun run dev:alone     # API (4000) + the quickdraw-ui app alone (3000), without Next.js
 # ── quickdraw-experimental:end ──
 bun run reset:dev     # Clean slate: ff-only to origin/dev (RESET_BRANCH overrides), clear caches, reinstall, rebuild, migrate + seed
 bun run build         # Build all packages

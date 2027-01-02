@@ -147,6 +147,10 @@ another one, all in memory. It listens 10,000 above the web server's port, where
 Next.js passes on what is ours (`from` in `apps/web/next.config.mjs`). So a phone in the same network and a
 preview have it at the same address, and hear of changes, too.
 
+`bun run dev:alone` shows this app by itself, without Next.js. `scripts/dev.ts --alone` listens at the web server's port
+then, for the whole network, and knows each address itself (`nameAt`). With it run the API, and the packages whose changes
+come to a page or start the API anew (`with` in `turbo.json`). All below holds for both commands.
+
 - **A change in a drawing, a look or a screen comes into the page that is open,** in about a quarter of a
   second. Everything stays: the text in a field with its cursor, dialogs and menus, and how far one had scrolled.
 - **Any other change loads the page, by itself:** in what all pages begin with, such as `frame.ts`, in the HTML and
@@ -167,8 +171,8 @@ preview have it at the same address, and hear of changes, too.
   So a build waits for one that has just become empty, for a second at most (`EMPTY` in `scripts/dev.ts`). And when
   somebody saves something while it runs, no page gets that build, but the next one. Only a page that is loaded in
   exactly that moment can still say that something is missing, until the file is written.
-- **A new page needs `bun run dev` anew,** because the web server reads `src/ours.ts` only when it starts. So does a
-  change in `scripts/`.
+- **A new page needs `bun run dev` or `bun run dev:alone` anew,** because the web server reads `src/ours.ts` only when it
+  starts. So does a change in `scripts/`.
 - **A script is called by what is in it** (`scripts/named.ts`), so the old code and the new one share whatever hasn't
   changed, such as the frame and the line to the server. Whoever takes a change back gets the first file again, as it
   was left. So no code may write into what a file exports.
@@ -186,7 +190,7 @@ a folder runs. The web image and Cloudflare still get both apps.
   address says, such as `chats/any.html` for every chat. `404.html` is for all that nobody has.
 - **Two lists in there say what a server does.** `_redirects` has the pages with an id in their address, and `_headers` what
   protects a page and what a browser may keep. Whoever changes a header in `apps/web/next.config.mjs` changes it in
-  `scripts/alone.ts` as well.
+  `scripts/alone.ts` as well. `PROTECTS` in there also counts for `bun run dev:alone`.
 - **The icons, the service worker and the words of the home page** still come from `apps/web`, when it's built.
 - **`bun run test:alone` tries it:** `scripts/served.ts --alone` asks that server first, as it asks the other two, and a
   wrong header ends the run there. Then come the browser tests about what a server says, and about signing in
