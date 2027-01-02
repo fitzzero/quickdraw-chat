@@ -49,15 +49,13 @@ export default drawing({
       "What you get": column.wide(1176).at("top middle")({
         Over: text("What you get").example,
         Promise: title("Everything wired, nothing hidden").example,
-        Shelf: row.many({
-          // The last cards are as wide as all others: whatever is left of their row is in the same list
-          Place: column.many.rest({
-            Feature: button.column.rest.onlyIn("taken")({
-              Sign: text("⚡").example,
-              "Feature title": text("Typed realtime services").example,
-              Short: text("Methods, live rows and live lists over Socket.IO").example,
-              "View the code": text("View the code").example.at("bottom"),
-            }),
+        // So wide that three have room beside each other at most
+        Shelf: row.wraps({
+          Feature: button.column.wide(280).rest.many({
+            Sign: text("⚡").example,
+            "Feature title": text("Typed realtime services").example,
+            Short: text("Methods, live rows and live lists over Socket.IO").example,
+            "View the code": text("View the code").example.at("bottom"),
           }),
         }),
       }),

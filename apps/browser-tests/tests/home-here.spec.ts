@@ -93,7 +93,7 @@ test("all cards are equally wide, also those in a row that isn't full", async ({
   for (const [width, across] of [
     [500, 1],
     [700, 2],
-    [900, 3],
+    [960, 3],
     [1280, 3],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });

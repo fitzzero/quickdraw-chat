@@ -7,42 +7,32 @@ import { look } from "./admin-look";
 import { type Around, type Open, onDesk, onPhone, sorry } from "./frame-screen";
 import { signedOut } from "./nowhere-screen";
 import { type OurPage, connection, frame } from "./pages";
-import { type Place, type Some, inRows, placesIn } from "./rows";
 import { across, isPhone } from "./windows";
 
-const PlaceOf = ({ card }: Place<Service>): Fill<typeof Drawing, "Place"> => ({
-  is: card === undefined ? null : "taken",
-  Card: {
-    to: card === undefined ? "" : `/admin/${card.id}`,
-    says: card === undefined ? "" : `${card.name}, Manage entries`,
-  },
-  "Service name": card?.name ?? "",
-});
-const Shelf = (some: Some<Service>): Fill<typeof Drawing, "Shelf"> => ({
-  Place: each(placesIn(some), PlaceOf),
+const Card = ({ id, name }: Service): Fill<typeof Drawing, "Card"> => ({
+  to: `/admin/${id}`,
+  says: `${name}, Manage entries`,
+  "Service name": name,
 });
 const GrayCard = (_: number): Fill<typeof Drawing, "Gray card"> => ({});
-const GrayShelf = ({ all }: Some<number>): Fill<typeof Drawing, "Gray shelf"> => ({
-  "Gray card": each(all, GrayCard),
-});
 /**
- * Nobody knows yet how many there will be. These fill each row, however many have room in it, and what stands
+ * Nobody knows yet how many there will be. These fill each line, however many have room in it, and what stands
  * below them is still in sight.
  */
-const grayFor = (size: number): readonly number[] => (size === 1 ? [1, 2, 3] : [1, 2, 3, 4, 5, 6]);
+const grayFor = (around: Around): readonly number[] =>
+  across(around) === 1 ? [1, 2, 3] : [1, 2, 3, 4, 5, 6];
 
 /** What is the page's own, on a desk as on a phone. */
 function cards(around: Around, again: () => void) {
   const { services, who, isSlow } = around;
-  const size = across(around);
   const { all, error } = services;
   const without = error !== undefined || who === "too old" ? "failed" : "loading";
   return {
     Main: all?.length === 0 ? "denied" : "allowed",
     All: all === undefined ? without : "filled",
-    Shelf: each(all && inRows(all, size), Shelf),
+    Card: each(all, Card),
     Loading: isSlow ? "slow" : null,
-    "Gray shelf": each(inRows(grayFor(size), size), GrayShelf),
+    "Gray card": each(grayFor(around), GrayCard),
     "Go Home": HOME,
     ...sorry(around, error, again),
   } as const;
