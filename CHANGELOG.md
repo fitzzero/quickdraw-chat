@@ -4,8 +4,8 @@
 
 No migration. It's only for an app that kept the quickdraw-ui one. Such an app takes over `apps/web-experimental`,
 `apps/browser-tests`, and `apps/api/src/services/board` with the boards' tests in `apps/api/src/__tests__/services`, all
-together. It writes `"@fitzzero/quickdraw-ui": "^0.7.0"` into the `package.json` of `apps/api` and `packages/shared` as well.
-With the version alone, no page starts.
+together. It writes `"@fitzzero/quickdraw-ui": "^0.7.0"` into the `package.json` of `apps/api` and `packages/shared` as well,
+and `"scripts/data.ts"` into the entries of `apps/web-experimental` in `knip.json`. With the version alone, no page starts.
 
 **Does your server have boards already?** Then there's no way back once somebody has drawn on one. A server with quickdraw-ui
 0.6.0 can't read a board that the new one has stored, also when nothing new stands on it. So copy the table `boards` first,
