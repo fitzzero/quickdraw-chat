@@ -15,7 +15,7 @@
     "@project/bench": "workspace:*",
     "@project/shared": "workspace:*",
     "playwright": "1.66.1",
-    "tsx": "^4.23.16",
+    "tsx": "^4.23.18",
     "typescript": "^5.9.0"
   }
 }
