@@ -22,3 +22,57 @@ jobs:
     with:
       base: dev
       release-branch: main
+
+  # ── quickdraw-experimental:start ──
+  # The quickdraw-ui app without the standard one, on the server that quickdraw-ui
+  # brings along (apps/browser-tests/alone.config.ts)
+  alone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: read }
+    concurrency:
+      group: alone-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    # Prisma reads it to generate the client. Nothing here connects to a database
+    env:
+      DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: ".nvmrc"
+
+      - name: Cache bun's packages
+        uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: alone-${{ hashFiles('bun.lock') }}
+
+      - run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Cache Playwright's browser
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+      - run: bun run --cwd apps/browser-tests playwright:install -- --with-deps
+
+      - run: bun run test:alone
+
+      # Each failed test: the page as text, and a trace to step through
+      - name: Keep what a failed test saw
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-tests-alone
+          path: apps/browser-tests/test-results
+          retention-days: 7
+  # ── quickdraw-experimental:end ──

@@ -214,7 +214,7 @@ function fileAt(
   const copied = COPIED.get(file);
   if (copied !== undefined) return readFileSync(copied);
   if (file.endsWith(".html")) return htmlOf(file.slice(0, -".html".length), isAgain);
-  const [, name = ""] = /^first\/(\w+)\./u.exec(file) ?? [];
+  const [, name = ""] = /^chunks\/(\w+)-\w+\..+\.css$/u.exec(file) ?? [];
   const { live, page } = documentFor(name);
   if (page) return live?.last?.sheet(page, file);
   for (const one of LIVE.values()) {

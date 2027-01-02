@@ -3,18 +3,27 @@
  * the middle of a build (quickdraw's `runWatched`), and this script with the command that somebody has typed
  * (ends-with-its-run.ts). `bun run test:cloudflare` does the same with the web app as Cloudflare gets it
  * (cloudflare.config.ts).
+ * ── quickdraw-experimental:start ──
+ * And `bun run test:alone` with the quickdraw-ui app on a server of its own (alone.config.ts).
+ * ── quickdraw-experimental:end ──
  */
 
 import { runWatched } from "@fitzzero/quickdraw-core/testing/browser";
 
 const [first, ...others] = process.argv.slice(2);
-const isCloudflare = first === "--cloudflare";
+/** The other servers: `--cloudflare` is for `build:cloudflare` and cloudflare.config.ts. */
+const SERVERS = [
+  "cloudflare",
+  // ── quickdraw-experimental:start ──
+  "alone",
+  // ── quickdraw-experimental:end ──
+];
+const server = SERVERS.find((name) => first === `--${name}`);
 // The API's address as the tests know it (apps.ts), whatever somebody has set
-if (isCloudflare) process.env.NEXT_PUBLIC_API_URL = "";
-const build = isCloudflare ? "build:cloudflare" : "build:browser";
-const asked = isCloudflare
-  ? ["--config", "cloudflare.config.ts", ...others]
-  : process.argv.slice(2);
+if (server !== undefined) process.env.NEXT_PUBLIC_API_URL = "";
+const build = `build:${server ?? "browser"}`;
+const asked =
+  server === undefined ? process.argv.slice(2) : ["--config", `${server}.config.ts`, ...others];
 
 const built = await runWatched("turbo", [build, "--output-logs=errors-only"], { cwd: "../.." });
 process.exitCode = built === 0 ? await runWatched("playwright", ["test", ...asked]) : built;

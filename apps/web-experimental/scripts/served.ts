@@ -4,21 +4,28 @@
 // come at the same addresses for whoever has chosen that one. Where only one of the two has
 // a page, everybody gets that.
 //
+// With `--alone`, it's a server that has this app only (alone.ts), and nobody asks for the standard one.
+//
 // CI asks the web image with it. The pages share files, and nothing would fail for want of
 // one of them before somebody opens a page. And a browser keeps those files for a year, so
 // it must never get a wrong one.
-import { argv } from "node:process";
+import { readdirSync } from "node:fs";
+import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 import { EACH_LOOK, LOOKS } from "../src/looks/names.ts";
 import { CHOICE, DEV, DOCUMENTS, FILES, PAGES, isOurs } from "../src/ours.ts";
 import { hashesIn, scriptsIn } from "./policy.ts";
-import { STANDARD } from "./standard.ts";
+import { PUBLIC, STANDARD } from "./standard.ts";
 
-const [web = "http://localhost:3000", api = "http://localhost:4000"] = argv.slice(2);
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: { alone: { type: "boolean", default: false } },
+});
+const [web = "http://localhost:3000", api = "http://localhost:4000"] = positionals;
 
 interface Served {
   readonly path: string;
-  /** The script that it has to bring along. */
+  /** What the script is called that it has to bring along, without what is in it. */
   readonly script: string;
   /** What the build has written there for it (written.ts). */
   readonly file?: string;
@@ -27,29 +34,31 @@ interface Served {
 }
 /** An address for this page: a chat that nobody has is there, too, before its script. */
 const pathOf = (address: string): string => address.replaceAll(/\[\w+\]/gu, "any");
-const THEIRS = STANDARD.map(pathOf);
+const THEIRS = values.alone ? [] : STANDARD.map(pathOf);
 const SERVED: readonly Served[] = [
   ...Object.entries(PAGES).map(([address, file]) => ({
-    ...{ path: pathOf(address), script: "pages.js", file },
+    ...{ path: pathOf(address), script: "pages", file },
   })),
-  { path: "/anywhere", script: "pages.js", status: 404 },
+  { path: "/anywhere", script: "pages", status: 404 },
   // Only scripts/dev.ts has something there
-  { path: DEV.changes, script: "pages.js", status: 404 },
+  { path: DEV.changes, script: "pages", status: 404 },
   ...Object.entries(DOCUMENTS).map(([address, file]) => ({
-    ...{ path: pathOf(address), script: `${file}.js` },
+    ...{ path: pathOf(address), script: file },
   })),
 ];
 
 interface Asked extends RequestInit {
   readonly status?: number;
 }
-/** What a server answers, which has to be of this type. */
+/** What a server answers, which has to be of this type. For a page, it's asked as a browser asks that opens one. */
 async function ask(
   address: string,
   type: string,
-  { status = 200, ...init }: Asked = {},
+  { status = 200, headers, ...init }: Asked = {},
 ): Promise<Response> {
-  const response = await fetch(address, init);
+  const all = new Headers(headers);
+  if (type === "html") all.set("accept", "text/html");
+  const response = await fetch(address, { ...init, headers: all });
   const served = response.headers.get("content-type") ?? "no type";
   if (response.status !== status || !served.includes(type)) {
     throw new Error(`${address}: ${type} is missing. It answers ${response.status}, ${served}`);
@@ -57,12 +66,31 @@ async function ask(
   return response;
 }
 const cacheOf = ({ headers }: Response): string => headers.get("cache-control") ?? "";
-/** Loads a file that has its version in its address. A browser keeps it, and asks for it no more. */
+/**
+ * What protects whoever gets something from here. Only the part that does it: the game adds to who may show a page in a
+ * frame, and a host in front of the server can say more.
+ */
+const PROTECTS = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin",
+  "permissions-policy": "camera=()",
+  "strict-transport-security": "max-age=",
+  "content-security-policy": "frame-ancestors 'self'",
+};
+function isProtected(address: string, { headers }: Response): void {
+  for (const [name, part] of Object.entries(PROTECTS)) {
+    const says = headers.get(name);
+    if (says?.includes(part) === true) continue;
+    throw new Error(`${address} needs "${part}" in ${name}, and that says ${JSON.stringify(says)}`);
+  }
+}
+/** Loads a file whose name says what is in it. A browser keeps it, and asks for it no more. */
 async function load(address: string, type: string): Promise<string> {
   const answer = await ask(address, type);
   if (cacheOf(answer) !== "public, max-age=31536000, immutable") {
     throw new Error(`${address} has to be kept for a year, and it says "${cacheOf(answer)}"`);
   }
+  isProtected(address, answer);
   return answer.text();
 }
 
@@ -122,21 +150,10 @@ async function isStandard(
 
 // Whatever isn't there is a 404, and nobody keeps that: during a deploy, a new page can ask an old server.
 // A page in its place would be a script that doesn't run
-const home = await (await ask(`${web}/`, "html")).text();
-const [, version = "none"] = /pages\.js\?v=([\d.]+)/.exec(home) ?? [];
-for (const missing of ["chunks/none.js", `none.js?v=${version}`]) {
-  const address = `${web}${FILES}/${missing}`;
-  const answer = await fetch(address);
-  if (answer.status !== 404 || !cacheOf(answer).includes("no-store")) {
-    const says = `${answer.status}, "${cacheOf(answer)}"`;
-    throw new Error(`${address} isn't there, and it answers ${says}`);
-  }
-}
-// And that server has a file of the same name, which isn't the one that the page means
-const another = `${web}${FILES}/pages.js?v=1.1`;
-const kept = cacheOf(await ask(another, "javascript"));
-if (!/^public, max-age=0(?:, must-revalidate)?$/u.test(kept)) {
-  throw new Error(`${another} is of another build, and a browser can keep it: "${kept}"`);
+const missing = `${web}${FILES}/chunks/none.js`;
+const none = await fetch(missing);
+if (none.status !== 404 || !cacheOf(none).includes("no-store")) {
+  throw new Error(`${missing} isn't there, and it answers ${none.status}, "${cacheOf(none)}"`);
 }
 
 // For as long as the server compares an address with its patterns, nobody else gets an answer
@@ -150,35 +167,59 @@ for (const { letters = {} } of Object.values(LOOKS)) {
   for (const one of Object.values(letters)) await load(`${web}${FILES}/${one}`, "font/woff2");
 }
 
+// What lies beside the pages: the icons, and the service worker. That one may be no older than the server, and runs only
+// what is from here and from the API
+const beside = readdirSync(PUBLIC, { withFileTypes: true }).filter((one) => one.isFile());
+for (const { name } of beside) {
+  const { status, headers } = await fetch(`${web}/${name}`);
+  const type = headers.get("content-type") ?? "no type";
+  if (status === 200 && !type.includes("html")) continue;
+  throw new Error(`${web}/${name} is missing. It answers ${status}, ${type}`);
+}
+const worker = await ask(`${web}/sw.js`, "javascript");
+const mayRun = worker.headers.get("content-security-policy") ?? "";
+if (!cacheOf(worker).includes("no-store")) {
+  throw new Error(`${web}/sw.js can come out of a cache: "${cacheOf(worker)}"`);
+}
+if (!mayRun.includes(`script-src 'self' ${new URL(api).origin}`)) {
+  throw new Error(`${web}/sw.js may run something else than it has to: "${mayRun}"`);
+}
+
 for (const { path, script, file, status } of SERVED) {
   const address = web + path;
   const answer = await ask(address, "html", { status });
   const html = await answer.text();
-  const named = [...html.matchAll(/(?:src|href)="(\/_ui\/[^"]+\.(js|css)\?[^"]+)"/g)];
-  const scripts = new Map<string, string>();
-  for (const [, one = ""] of html.matchAll(/rel="modulepreload" href="([^"]+)"/g)) {
-    await follow(new URL(one, web).href, scripts);
+  isProtected(address, answer);
+  if (values.alone && status === undefined) {
+    const cache = cacheOf(answer);
+    if (cache !== "public, max-age=0, must-revalidate") {
+      throw new Error(`A browser has to ask for ${address} each time, and it says "${cache}"`);
+    }
   }
+  const named = [...html.matchAll(/(?:src|href)="(\/_ui\/chunks\/[^"]+\.(js|css))"/g)];
+  const scripts = new Map<string, string>();
   for (const [, one = "", kind = ""] of named) {
     const asset = new URL(one, web).href;
     if (kind === "js") await follow(asset, scripts);
     else await load(asset, kind);
   }
-  if (!named.some(([, one]) => one?.startsWith(`${FILES}/${script}?`))) {
-    throw new Error(`${address} doesn't name ${script}`);
+  if (!named.some(([, one]) => one?.startsWith(`${FILES}/chunks/${script}-`))) {
+    throw new Error(`${address} doesn't name the script of ${script}`);
   }
   if (file !== undefined) {
     if (!html.includes(` data-file="${file}"`) || !html.includes(`<div class="qd"`)) {
-      throw new Error(`${address} is empty before its script: next.config.mjs sends another HTML`);
+      throw new Error(`${address} is empty before its script: the server sends another HTML`);
     }
     // One waits for it before one sees anything
     const weight = gzipSync(html).length / 1024;
     if (weight > 20)
       throw new Error(`${address} weighs ${weight.toFixed(1)} KB, and 20 is the most`);
     // For whoever has chosen a look, and for letters of another size. The bones have one for each ink
+    const sheets =
+      new RegExp(`${FILES}/(chunks/${file}-\\w+)\\.\\$\\{`, "u").exec(html)?.[1] ?? "none";
     for (const look of EACH_LOOK) {
       for (const name of [look === "bones" ? "bone" : look, `letters-${look}`]) {
-        await load(`${web}${FILES}/first/${file}.${name}.0.css?v=${version}`, "css");
+        await load(`${web}${FILES}/${sheets}.${name}.0.css`, "css");
       }
     }
     if (THEIRS.includes(path)) {
@@ -188,7 +229,7 @@ for (const { path, script, file, status } of SERVED) {
       throw new Error(`${address} is only ours, and whoever wants the standard app gets another`);
     }
     // The standard app's router gets no page that it can't use
-    await ask(address, "text/plain", { headers: { rsc: "1" } });
+    if (!values.alone) await ask(address, "text/plain", { headers: { rsc: "1" } });
   }
   runsOnlyOurs(address, html);
   isFinished(address, html);
@@ -205,4 +246,4 @@ for (const { path, script, file, status } of SERVED) {
 
 const others = THEIRS.filter((path) => !isOurs(path));
 await Promise.all(others.map((path) => isStandard(web + path)));
-console.log(`Only the standard app's: ${others.join(", ")}`);
+if (others.length > 0) console.log(`Only the standard app's: ${others.join(", ")}`);

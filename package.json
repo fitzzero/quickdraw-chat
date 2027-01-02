@@ -40,6 +40,8 @@
     "test:browser": "cd apps/browser-tests && BEGUN_BY=$PPID exec node --import ./ends-with-its-run.ts run.ts",
     "build:cloudflare": "turbo build:cloudflare",
     "test:cloudflare": "cd apps/browser-tests && BEGUN_BY=$PPID exec node --import ./ends-with-its-run.ts run.ts --cloudflare",
+    "build:alone": "turbo build:alone",
+    "test:alone": "cd apps/browser-tests && BEGUN_BY=$PPID exec node --import ./ends-with-its-run.ts run.ts --alone",
     "build:prod": "NODE_ENV=production turbo build",
     "audit": "quickdraw-audit",
     "db:migrate:deploy": "cd packages/db && bun run db:migrate:deploy",

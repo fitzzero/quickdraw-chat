@@ -416,6 +416,10 @@ bun run test:unit     # Unit tests only (no database)
 bun run test:int      # Integration tests (PGlite locally, PostgreSQL when TEST_DATABASE_URL is set)
 bun run test:browser  # Every page in a real browser, on a desk and a phone
 bun run test:cloudflare # The web app as a Cloudflare Worker: the browser tests about what a server says
+# ── quickdraw-experimental:start ──
+bun run build:alone   # The quickdraw-ui app by itself, in apps/web-experimental/dist: no Next.js
+bun run test:alone    # The same on quickdraw-ui's own server: the browser tests about what a server says
+# ── quickdraw-experimental:end ──
 bun run test:coverage # With coverage
 
 # API reference

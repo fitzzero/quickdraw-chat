@@ -29,7 +29,7 @@ const projects: PlaywrightTestProject<ProjectOptions>[] = SCREENS.flatMap(({ nam
   // ── quickdraw-experimental:end ──
 ]);
 
-/** What both configs have: this one, and that of the web app on Cloudflare (cloudflare.config.ts). */
+/** What this config has in common with those for another server, such as cloudflare.config.ts. */
 export const options: BrowserTestsOptions = {
   app: "../api/src/app.ts",
   // Without it, quickdraw takes packages/db/src/testing.ts. The API's own helpers have the built one, so that would be

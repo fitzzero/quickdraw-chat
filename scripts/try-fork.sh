@@ -75,9 +75,10 @@ step() {
   [ "$outcome" = "ok" ] || FAILED="1"
 }
 
-# What the web server at this address sends, once it answers
+# What the web server at this address sends, once it answers. Further words are for served.ts
 asks_web() {
   local web="$1" name page
+  shift
   name="$(node -p 'JSON.parse(require("node:fs").readFileSync("apps/web/public/site.webmanifest", "utf8")).name')"
   for _ in $(seq 1 60); do
     if page="$(curl -fsS "$web/" 2>/dev/null)"; then
@@ -87,7 +88,7 @@ asks_web() {
       fi
       # With both web apps: every page of each, and all scripts that they load
       if [ -f apps/web-experimental/scripts/served.ts ]; then
-        bun run --cwd apps/web-experimental served "$web" "http://localhost:$(sed -n 's/^BACKEND_PORT=//p' .env.infra)"
+        bun run --cwd apps/web-experimental served "$web" "http://localhost:$(sed -n 's/^BACKEND_PORT=//p' .env.infra)" "$@"
       fi
       return
     fi
@@ -96,15 +97,16 @@ asks_web() {
   echo "The web server didn't answer / within a minute"
   return 1
 }
-# answers <folder>: what its server sends, `next start` or the one that Cloudflare has
+# answers <folder> [words for served.ts]: what its server sends, such as `next start`
 answers() {
-  local port server result=0
+  local folder="$1" port server result=0
+  shift
   port="$(node -e 'const s = require("node:net").createServer().listen(0, () => { console.log(s.address().port); s.close(); })')"
   set -m # a process group of its own, so that all of it ends below
-  PORT="$port" bun run --cwd "$1" start &
+  PORT="$port" bun run --cwd "$folder" start &
   server=$!
   set +m
-  asks_web "http://localhost:$port" || result=1
+  asks_web "http://localhost:$port" "$@" || result=1
   kill -- "-$server"
   wait "$server" 2>/dev/null || true
   return "$result"
@@ -135,6 +137,10 @@ if [ -z "$FAILED" ]; then
   step "the web server answers /" answers apps/web
   step "bun run build:cloudflare" bun run build:cloudflare
   step "Cloudflare's server answers /" answers apps/web-cloudflare
+  if [ -f apps/web-experimental/scripts/alone.ts ]; then
+    step "bun run build:alone" bun run build:alone
+    step "the quickdraw-ui app's own server answers /" answers apps/web-experimental --alone
+  fi
   step "the first commit" first_commit
 fi
 

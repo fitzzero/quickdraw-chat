@@ -32,11 +32,6 @@
       // ── quickdraw-experimental:start ──
       "/_ui/*.html",
       "/_ui/*.txt",
-      "/_ui/*.css",
-      "/_ui/board.js",
-      "/_ui/boards.js",
-      "/_ui/lab.js",
-      "/_ui/pages.js",
       // ── quickdraw-experimental:end ──
     ],
     // A file has its own address and no other, as in Next.js

@@ -31,12 +31,12 @@ const filesOf = (page: Page): Promise<{ readonly name: string; readonly isAsked:
       .filter((one) => one instanceof PerformanceResourceTiming)
       .map(({ name, transferSize }) => ({ name, isAsked: transferSize > 0 })),
   );
-/** Code that has its name from what is in it. */
-const isChunk = (name: string): boolean => name.includes("/_ui/chunks/");
-/** What a page has asked for that has its version in its address: such a name, or the build. */
+/** What has its version in its name, which comes from what is in it: all code, style sheets and letters. */
+const isVersioned = (name: string): boolean => name.includes("/_ui/chunks/");
+/** What of that a page has asked for. */
 async function versionsAskedFor(page: Page): Promise<string[]> {
   const asked = (await filesOf(page)).filter(({ isAsked }) => isAsked);
-  return asked.map(({ name }) => name).filter((name) => isChunk(name) || name.includes("?v="));
+  return asked.map(({ name }) => name).filter((name) => isVersioned(name));
 }
 
 test("each page names in its HTML all of the code that it waits for", async ({
@@ -59,7 +59,8 @@ test("each page names in its HTML all of the code that it waits for", async ({
         ({ href }) => href,
       ),
     );
-    const code = (await filesOf(page)).map(({ name }) => name).filter((name) => isChunk(name));
+    const files = (await filesOf(page)).map(({ name }) => name);
+    const code = files.filter((name) => isVersioned(name) && name.endsWith(".js"));
     expect(code.length, path).toBeGreaterThan(0);
     // Whatever isn't there would come only after a script that has to come first
     expect(
@@ -76,7 +77,7 @@ test("each page names in its HTML all of the code that it waits for", async ({
 });
 
 for (const [visitor, who] of VISITORS) {
-  test(`a second visit asks for no file that has its version in its address, for ${visitor}`, async ({
+  test(`a second visit asks for no file that has its version in its name, for ${visitor}`, async ({
     open,
     seeded,
   }) => {
@@ -108,7 +109,7 @@ test("a page whose style sheet doesn't come loads again, once the web server has
   const page = await open("user");
   const server = { isWhole: false };
   // The one of the look that somebody has chosen
-  await page.route(/\/_ui\/first\//u, (route) =>
+  await page.route(/\/_ui\/chunks\/.+\.css/u, (route) =>
     server.isWhole ? route.continue() : route.fulfill({ status: 502, body: "Bad gateway" }),
   );
   let loads = 0;
@@ -124,7 +125,7 @@ test("a page whose style sheet doesn't come loads again, once the web server has
   expect(loads).toBe(2);
 });
 
-test("the browser never keeps a file that wasn't there, nor one of another build", async ({
+test("the browser keeps a file that has its version in its name, and never one that wasn't there", async ({
   open,
 }) => {
   const page = await open(null, "/nowhere");
@@ -138,14 +139,11 @@ test("the browser never keeps a file that wasn't there, nor one of another build
     }, address);
     return (await filesOf(page)).filter(({ name, isAsked }) => isAsked && name === address).length;
   }
-  const [own = ""] = (await versionsAskedFor(page)).flatMap(
-    (name) => /\?v=[\d.]+/u.exec(name)?.[0] ?? [],
-  );
-  expect(await asks(`lab.js${own}`)).toBe(1);
-  expect(await asks(`none.js${own}`)).toBe(2);
+  const lab = await (await page.request.get(addressOf("/lab"))).text();
+  const [own = "none.js"] = /(?<=\/_ui\/)chunks\/lab-\w+\.js/u.exec(lab) ?? [];
+  expect(await asks(own)).toBe(1);
+  // During a deploy, a new page can ask a server that still has the old files
   expect(await asks("chunks/none.js")).toBe(2);
-  // During a deploy, a new page can ask a server that still has the old file of that name
-  expect(await asks("lab.js?v=1.1")).toBe(2);
 });
 
 test("each script runs once, whatever stands behind its address", async ({

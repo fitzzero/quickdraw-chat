@@ -535,7 +535,7 @@ test("a page with a mistake in its code says so, and isn't loaded again and agai
   const mistake = "Somebody has made a mistake";
   const page = await open("user", undefined, mistake);
   const shared = await filesOf(page);
-  await page.route(/\/_ui\/chunks\//u, (route) => {
+  await page.route(/\/_ui\/chunks\/.+\.js/u, (route) => {
     const body = `throw new Error(${JSON.stringify(mistake)})`;
     return shared.has(route.request().url())
       ? route.continue()

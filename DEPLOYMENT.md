@@ -421,9 +421,9 @@ started. The API stays where it is: on Cloud Run, as above, or on a server of yo
 (then leave `DEPLOY_API` unset).
 
 **What it costs:** nothing, up to 100,000 requests a day. After that, Cloudflare answers with
-an error until midnight (UTC). Of the 35 or so requests of a first visit, two or three count:
-only the pages, and what has the version behind it. All other files are free. But the free
-plan also gives each request only 10 ms of computing.
+an error until midnight (UTC). Of the 35 or so requests of a first visit, one or two count:
+only the pages and the service worker. All other files are free. But the free plan also
+gives each request only 10 ms of computing.
 
 <!-- ── quickdraw-experimental:start ── -->
 

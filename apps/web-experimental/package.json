@@ -9,6 +9,8 @@
   "scripts": {
     "dev": "node scripts/dev.ts",
     "bundle": "node scripts/build.ts",
+    "build:alone": "node scripts/build.ts --alone",
+    "start": "quickdraw-ui start",
     "served": "node scripts/served.ts",
     "ui:update": "node scripts/update-ui.ts",
     "lint": "oxlint --type-aware -c ../../.oxlintrc.json .",

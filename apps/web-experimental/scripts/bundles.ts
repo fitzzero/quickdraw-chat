@@ -6,7 +6,7 @@ import type { Written } from "../src/pages/written.ts";
 import { withLook } from "./looks.ts";
 import { type Named, nameFor, named } from "./named.ts";
 import { type Bundle, IN_MEMORY, elsewhere, filesIn, linkFolder, packages } from "./packages.ts";
-import { DOCUMENTS, type DocumentName, checkReact, defined, documentOf, filesOf } from "./parts.ts";
+import { type DocumentName, addressIn, checkReact, defined, documentOf, filesOf } from "./parts.ts";
 import { pageHtml, pagesIn, sheetsOf } from "./written.ts";
 
 /** Which build the HTML and the code are from. Here both always come from the same one. */
@@ -27,6 +27,9 @@ interface Build extends Pick<Named, "late"> {
 interface Page {
   readonly address: string;
 }
+
+/** A page can still be loading while its code changes. So it gets the newest sheet, whatever it has asked for. */
+const unversioned = (file: string): string => file.replace(/-\w+(?=\.)/u, "");
 
 /** Does it when somebody needs it, and only once. */
 function once<T>(does: () => T): () => T {
@@ -64,12 +67,7 @@ export class DocumentBundle {
     const { files, outputs, late, inputs } = await this.rebuild();
     const theirs = await packages.now();
     const { name } = this;
-    const addressOf = (kind: string): string => {
-      const file = `${DOCUMENTS[name]}${kind === "js" ? "-page.ts" : ".css"}`;
-      const its = Object.entries(outputs).find(([, { entryPoint }]) => entryPoint === file);
-      return its?.[0] ?? "";
-    };
-    const bare = documentOf(name, (file) => addressOf(file.split(".").at(-1) ?? ""));
+    const bare = documentOf(name, outputs);
     const isDressed = name === "pages" || name === "boards";
     // These run the pages' own code, so they wait until somebody asks for one
     const pages = once(() => pagesIn(defined(true, BUILT)));
@@ -85,10 +83,13 @@ export class DocumentBundle {
       html: async (page) => {
         const html = isDressed ? withLook(bare, (await pages()).INK_GROUNDS) : bare;
         if (page === undefined) return html;
-        const css = files.get(addressOf("css")) ?? "";
-        return pageHtml(await pageAt(page), { html, css, outputs, version: "", built: BUILT });
+        const css = files.get(addressIn(outputs, name, "css")) ?? "";
+        return pageHtml(await pageAt(page), { html, css, outputs, built: BUILT });
       },
-      sheet: async (page, file) => new Map(sheetsOf(await pageAt(page))).get(file),
+      sheet: async (page, file) => {
+        const sheets = sheetsOf(await pageAt(page));
+        return sheets.find(([one]) => unversioned(one) === unversioned(file))?.[1];
+      },
       inputs: { own: inputs, packages: theirs.inputs },
     };
   }

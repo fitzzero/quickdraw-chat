@@ -117,7 +117,7 @@ const badGateway = (route: Route): Promise<void> =>
 test("a page that lacks only what its scripts share loads again by itself", async ({ open }) => {
   const page = await open(null);
   const server = { isWhole: false };
-  await page.route(/\/_ui\/chunks\//u, (route) =>
+  await page.route(/\/_ui\/chunks\/(?!boards-)/u, (route) =>
     server.isWhole ? route.continue() : badGateway(route),
   );
   await page.goto(addressOf("/board"));
