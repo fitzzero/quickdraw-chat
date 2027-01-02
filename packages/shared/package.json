@@ -38,7 +38,7 @@
     "zod": "^4.2.0"
   },
   "devDependencies": {
-    "@fitzzero/quickdraw-ui": "^0.6.0",
+    "@fitzzero/quickdraw-ui": "^0.7.0",
     "tsup": "^8.0.0",
     "typescript": "^5.9.0",
     "vitest": "^4.0.17"
