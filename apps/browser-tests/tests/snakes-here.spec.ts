@@ -199,15 +199,17 @@ const FEATURE_TITLES = [
   /^Fork in one command/u,
 ];
 
-async function findCardBeforeArrival(
-  page: Page,
-): Promise<{ readonly card: Locator; readonly clean: string }[]> {
+interface CleanCard {
+  readonly card: Locator;
+  readonly clean: string;
+}
+async function findCardBeforeArrival(page: Page): Promise<CleanCard[]> {
   const viewHigh = page.viewportSize()?.height ?? 800;
   await page.mouse.move(4, 300);
   await page.mouse.wheel(0, 640);
   await expect(aboveOn(page)).toHaveCount(0);
 
-  const candidates: { readonly card: Locator; readonly clean: string }[] = [];
+  const candidates: CleanCard[] = [];
   for (const title of FEATURE_TITLES) {
     const card = main(page).getByRole("button", { name: title });
     const box = await card.boundingBox();
@@ -215,6 +217,26 @@ async function findCardBeforeArrival(
     candidates.push({ card, clean: await cardShotOf(card) });
   }
   return candidates;
+}
+
+/**
+ * One of these cards with a snake on it, and its picture. They lie wherever the page has room for them, so none has to be on a
+ * card that one sees. But in a window that is a bit wider they all lie down anew, and the cards stay the same.
+ */
+async function findSnakeOn(
+  page: Page,
+  cards: readonly CleanCard[],
+): Promise<{ readonly card: Locator; readonly withSnake: string }> {
+  const { width, height } = page.viewportSize() ?? { width: 1280, height: 800 };
+  for (let more = 0; more < 40; more += 2) {
+    await page.setViewportSize({ width: width + more, height });
+    await goOnBy(page, 6);
+    for (const { card, clean } of cards) {
+      const withSnake = await cardShotOf(card);
+      if ((await differ(page, clean, withSnake)) > 100) return { card, withSnake };
+    }
+  }
+  throw new Error("none lies on a card that one sees, however often they lie down anew");
 }
 
 test("whoever wants less motion has a few lying still", async ({ isMobile, open }) => {
@@ -236,31 +258,18 @@ test("whoever wants less motion has a few lying still", async ({ isMobile, open 
     await page.mouse.move(4, 300);
     await page.mouse.wheel(0, 880);
   } else {
-    let picked: { readonly card: Locator; readonly beforeScroll: string } | undefined;
-    let bestPixels = 0;
-    for (const item of candidates) {
-      const withSnakes = await cardShotOf(item.card);
-      const snakePixels = await differ(page, item.clean, withSnakes);
-      if (snakePixels > bestPixels) {
-        bestPixels = snakePixels;
-        picked = { card: item.card, beforeScroll: withSnakes };
-      }
-    }
-    expect(bestPixels, "an above-card snake lies on a visible card").toBeGreaterThan(100);
-    if (picked !== undefined) {
-      const fromTop = await topOf(picked.card);
-      await page.mouse.wheel(0, 90);
-      await expect.poll(() => topOf(picked.card)).toBeCloseTo(fromTop - 90, 0);
-      // The page hears of it a little later than the browser has done it, and draws only as its time goes on
-      await expect(async () => {
-        await goOnBy(page, 6);
-        const afterScroll = await cardShotOf(picked.card);
-        expect(
-          await differ(page, picked.beforeScroll, afterScroll),
-          "above-card snake moves with its card on scroll",
-        ).toBeLessThan(35);
-      }).toPass({ timeout: 20_000 });
-    }
+    const { card, withSnake } = await findSnakeOn(page, candidates);
+    const fromTop = await topOf(card);
+    await page.mouse.wheel(0, 90);
+    await expect.poll(() => topOf(card)).toBeCloseTo(fromTop - 90, 0);
+    // The page hears of it a little later than the browser has done it, and draws only as its time goes on
+    await expect(async () => {
+      await goOnBy(page, 6);
+      expect(
+        await differ(page, withSnake, await cardShotOf(card)),
+        "above-card snake moves with its card on scroll",
+      ).toBeLessThan(35);
+    }).toPass({ timeout: 20_000 });
   }
 
   await goOnBy(page, 12);

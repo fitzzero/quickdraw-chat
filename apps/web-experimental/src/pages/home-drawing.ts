@@ -45,8 +45,9 @@ export default drawing({
           }),
         }),
       }),
-      // The cards are 1,152 wide together, and the terminal is 852. The rest is room at their sides
-      "What you get": column.wide(1176).at("top middle")({
+      // The cards are 1,156 wide together, and the terminal is 852. The rest is room at their sides. So three cards have 376
+      // each, on whole pixels. Between two, their words would look a bit different once the engine draws them
+      "What you get": column.wide(1180).at("top middle")({
         Over: text("What you get").example,
         Promise: title("Everything wired, nothing hidden").example,
         // So wide that three have room beside each other at most
