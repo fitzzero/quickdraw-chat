@@ -8,6 +8,16 @@
     // This package has no src/, which the root's tasks look at, and needs no other's build
     "lint": { "dependsOn": [], "inputs": ["$TURBO_EXTENDS$", "$TURBO_DEFAULT$"] },
     "typecheck": { "dependsOn": [], "inputs": ["$TURBO_EXTENDS$", "$TURBO_DEFAULT$"] },
-    "test:unit": { "dependsOn": [], "inputs": ["$TURBO_EXTENDS$", "$TURBO_DEFAULT$"] }
+    "test:unit": {
+      "dependsOn": [],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        // ── quickdraw-experimental:start ──
+        // alone/worker.test.ts reads the list of pages
+        "../web-experimental/src/ours.ts",
+        // ── quickdraw-experimental:end ──
+        "$TURBO_DEFAULT$"
+      ]
+    }
   }
 }

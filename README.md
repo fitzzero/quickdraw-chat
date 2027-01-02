@@ -422,6 +422,7 @@ bun run test:cloudflare # The web app as a Cloudflare Worker: the browser tests 
 # ── quickdraw-experimental:start ──
 bun run build:alone   # The quickdraw-ui app by itself, in apps/web-experimental/dist: no Next.js
 bun run test:alone    # The same on quickdraw-ui's own server: the browser tests about what a server says
+bun run test:alone-cloudflare # And on Cloudflare's server, with the small Worker in apps/web-cloudflare/alone
 # ── quickdraw-experimental:end ──
 bun run test:coverage # With coverage
 

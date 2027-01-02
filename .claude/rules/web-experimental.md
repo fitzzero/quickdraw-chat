@@ -56,8 +56,9 @@ the time when it was an experiment.
 - **A new page** stands in the frame that all pages of the app share (below). It's one line
   in `src/ours.ts`, with its address and the name of its HTML. Then the compiler asks for its
   entry in the table of pages (`src/pages/pages.ts`), the build writes its HTML, the web server
-  sends it, and the browser tests of the standard app's page run against it. Its code comes only when
-  somebody goes there. Only what isn't a page of the app, such as a board in the whole
+  sends it, and the browser tests of the standard app's page run against it. For Cloudflare without the
+  standard app, it also needs its line in `apps/web-cloudflare/alone/wrangler.jsonc`, and a unit test asks
+  for that. Its code comes only when somebody goes there. Only what isn't a page of the app, such as a board in the whole
   window, is an HTML file with a script of its own: both are in `scripts/parts.ts`, and its
   address is in `src/ours.ts` (`DOCUMENTS` in each). What several scripts have in common
   ends up in files that they share.
@@ -184,7 +185,8 @@ come to a page or start the API anew (`with` in `turbo.json`). All below holds f
 
 `bun run build:alone` makes `apps/web-experimental/dist`, and `bun run --cwd apps/web-experimental start` sends it:
 `quickdraw-ui start`, which needs only Node, at the port that `PORT` says. `docs/hosts.md` of quickdraw-ui says where else such
-a folder runs. The web image and Cloudflare still get both apps.
+a folder runs. On Cloudflare's server, it has a small Worker beside it (`apps/web-cloudflare/alone`, `web-cloudflare.md`).
+What is deployed, the web image and the Worker at Cloudflare, still has both apps.
 
 - **It's the same build, with other names for the HTML** (`fileFor` in `scripts/alone.ts`): each page lies where its
   address says, such as `chats/any.html` for every chat. `404.html` is for all that nobody has.
@@ -194,7 +196,8 @@ a folder runs. The web image and Cloudflare still get both apps.
 - **The icons, the service worker and the words of the home page** still come from `apps/web`, when it's built.
 - **`bun run test:alone` tries it:** `scripts/served.ts --alone` asks that server first, as it asks the other two, and a
   wrong header ends the run there. Then come the browser tests about what a server says, and about signing in
-  (`apps/browser-tests/alone.config.ts`). In CI, that's the job `alone`.
+  (`apps/browser-tests/alone.config.ts`). `bun run test:alone-cloudflare` does the same on Cloudflare's server
+  (`alone-cloudflare.config.ts`). In CI, the job `alone` tries both.
 - **What only the standard app has isn't there:** the pages of each of the admin's services, for example, are "Not
   Found". And the button "Standard app" loads the same page again, or the home page from one that only this app has.
 

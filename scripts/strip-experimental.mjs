@@ -71,6 +71,8 @@ for (const path of [
   "apps/browser-tests/tests/scripts-here.spec.ts",
   "apps/browser-tests/alone.config.ts",
   "apps/browser-tests/alone-setup.ts",
+  "apps/browser-tests/alone-cloudflare.config.ts",
+  "apps/web-cloudflare/alone",
   "apps/browser-tests/board-server.ts",
   "apps/browser-tests/board-steps.ts",
   "apps/browser-tests/contrast.ts",
@@ -156,15 +158,18 @@ editJson("package.json", (data) => {
   delete data.scripts["dev:alone"];
   delete data.scripts["build:alone"];
   delete data.scripts["test:alone"];
+  delete data.scripts["test:alone-cloudflare"];
 });
 editJson("apps/browser-tests/package.json", (data) => {
   delete data.scripts["test:alone"];
+  delete data.scripts["test:alone-cloudflare"];
 });
 editJson("apps/web/package.json", (data) => {
   data.scripts.build = "next build";
   delete data.devDependencies["@project/web-experimental"];
 });
 editJson("apps/web-cloudflare/package.json", (data) => {
+  delete data.scripts["start:alone"];
   delete data.devDependencies["@project/web-experimental"];
 });
 for (const path of ["apps/api/package.json", "packages/shared/package.json"]) {
@@ -199,7 +204,9 @@ editJson("turbo.json", (data) => {
 editJson("knip.json", (data) => {
   delete data.workspaces["apps/web-experimental"];
   const cloudflare = data.workspaces["apps/web-cloudflare"];
-  cloudflare.entry = cloudflare.entry.map((glob) => glob.replace(",trace}", "}"));
+  const isKept = (glob) => !glob.startsWith("alone/");
+  cloudflare.entry = cloudflare.entry.filter(isKept).map((glob) => glob.replace(",trace}", "}"));
+  cloudflare.project = cloudflare.project.filter(isKept);
   const browser = data.workspaces["apps/browser-tests"];
   browser.entry = browser.entry.filter((file) => !file.startsWith("alone"));
   // the last strip script to run takes the root's patterns for scripts with it
@@ -225,6 +232,9 @@ const WORDS = [
   "test:alone",
   "alone.config",
   "alone-setup",
+  "alone-cloudflare",
+  "web-cloudflare/alone",
+  "start:alone",
   "ExperimentalSwitch",
   "boardService",
   "boardContract",

@@ -6,6 +6,7 @@
   "scripts": {
     "build:cloudflare": "node scripts/build.ts",
     "start": "wrangler dev --port ${PORT:-3000}",
+    "start:alone": "wrangler dev --config alone/wrangler.jsonc --port ${PORT:-3000}",
     "deploy": "node scripts/deploy.ts",
     "lint": "oxlint --type-aware -c ../../.oxlintrc.json .",
     "lint:fix": "oxlint --type-aware --fix -c ../../.oxlintrc.json .",

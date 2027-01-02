@@ -7,6 +7,7 @@
     "test:browser": "playwright test",
     "test:cloudflare": "playwright test --config cloudflare.config.ts",
     "test:alone": "playwright test --config alone.config.ts",
+    "test:alone-cloudflare": "playwright test --config alone-cloudflare.config.ts",
     "playwright:install": "playwright install --only-shell chromium",
     "lint": "oxlint --type-aware -c ../../.oxlintrc.json .",
     "lint:fix": "oxlint --type-aware --fix -c ../../.oxlintrc.json .",
