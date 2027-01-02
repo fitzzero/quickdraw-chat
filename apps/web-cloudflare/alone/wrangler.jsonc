@@ -1,0 +1,46 @@
+// The quickdraw-ui app on Cloudflare, without the standard one: the folder that `bun run build:alone` makes, and one page
+// of code beside it. Cloudflare reads two lists in that folder by itself: `_redirects` says which page an address with an
+// id has, and `_headers` what protects a page and what a browser may keep.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "quickdraw-starter-web",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+
+  // The site's address isn't in here, and there's none at workers.dev, because nobody can sign in there. But each version
+  // has an address of its own, where one can look at it
+  "workers_dev": false,
+  "preview_urls": true,
+
+  "assets": {
+    "directory": "../../web-experimental/dist",
+    "binding": "ASSETS",
+    // chats.html is the page at /chats
+    "html_handling": "auto-trailing-slash",
+    // What isn't there is the Worker's matter. With "404-page", Cloudflare answers by itself, and `_headers` counts for
+    // that answer, too: a browser would keep for a year that a script isn't there
+    "not_found_handling": "none",
+    // The Worker sees each page first, because it leads http on to https. A new page needs its line here, and
+    // worker.test.ts is red without it. Files go out by themselves: that's quicker, and costs nothing. Never with a "!"
+    // in front, for the same reason as above
+    "run_worker_first": [
+      "/",
+      "/account",
+      "/admin",
+      "/auth/login",
+      "/board",
+      "/board/*",
+      "/chats",
+      "/chats/*",
+      "/inputs",
+      "/lab",
+      "/profile",
+      // ── quickdraw-game:start ──
+      "/scores",
+      // ── quickdraw-game:end ──
+    ],
+  },
+
+  // What goes wrong stands in Cloudflare's dashboard, at the Worker's "Observability"
+  "observability": { "enabled": true },
+}

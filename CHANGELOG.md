@@ -1,5 +1,29 @@
 # Changelog
 
+## The quickdraw-ui app runs on Cloudflare without Next.js (2027-01-02)
+
+No migration. It's only for an app that kept the quickdraw-ui one. The Deploy workflow still brings both apps to Cloudflare.
+
+Such an app takes over `apps/web-cloudflare/alone`, `scripts/served.ts` of `apps/web-experimental`, and `run.ts`,
+`alone.config.ts` and `alone-cloudflare.config.ts` of `apps/browser-tests`. With them come `start:alone` in the `package.json`
+of `apps/web-cloudflare`, the `tsconfig.json` and the `turbo.json` there, `test:alone-cloudflare` in the `package.json` at the
+root and in that of `apps/browser-tests`, the new files in `knip.json`, and both new steps of the job `alone` in
+`.github/workflows/ci.yml`.
+
+**If you have pages of your own there,** each needs its line in `run_worker_first` of
+`apps/web-cloudflare/alone/wrangler.jsonc`. A unit test says which one is missing.
+
+### Added
+
+- **`apps/web-cloudflare/alone`** is a small Worker that sends the folder of `bun run build:alone`. It leads plain http on to
+  https, and an address with a slash at its end to the one without. What isn't there is a 404 that no browser keeps.
+  `bun run --cwd apps/web-cloudflare start:alone` shows it, `bun run test:alone-cloudflare` tries it, and so does CI.
+
+### Changed
+
+- **`scripts/served.ts` also asks for an address with a slash at its end,** on every server. `deploy.yml` asks production with
+  it.
+
 ## One develops the quickdraw-ui app without Next.js (2027-01-02)
 
 No migration. It's only for an app that kept the quickdraw-ui one.

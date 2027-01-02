@@ -156,6 +156,13 @@ if (none.status !== 404 || !cacheOf(none).includes("no-store")) {
   throw new Error(`${missing} isn't there, and it answers ${none.status}, "${cacheOf(none)}"`);
 }
 
+// Each page has one address. Cloudflare takes a slash away by itself where a file has that name, and `any` is one
+const slash = `${web}/board/nobodys/`;
+const led = new URL((await ask(slash, "html")).url).pathname;
+if (led !== "/board/nobodys") {
+  throw new Error(`${slash} has to lead to the address without its slash, not to ${led}`);
+}
+
 // For as long as the server compares an address with its patterns, nobody else gets an answer
 const long = `${web}${"/a".repeat(30)}.`;
 await fetch(long, { signal: AbortSignal.timeout(1000) }).catch(() => {

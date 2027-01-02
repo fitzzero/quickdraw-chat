@@ -535,15 +535,6 @@ The next deploy goes live by itself again, unlike on Cloud Run.
 #### What is different there
 
 - **`NEXT_PUBLIC_*` go into the build,** as everywhere. In `wrangler.jsonc` they do nothing.
-- **No page may renew itself.** With the first `revalidate`, `revalidateTag` or `"use cache"`,
-  the app needs [a bucket and a queue](https://opennext.js.org/cloudflare/caching), and the
-  token one more right (Account, Workers R2 Storage, Edit).
-  `apps/web-cloudflare/open-next.config.ts` is the place.
-- **`next/image` sends pictures as they are.** To have them smaller, add
-  `"images": { "binding": "IMAGES" }` to `wrangler.jsonc`. Cloudflare counts those.
-- **A file from `apps/web/public` goes out without asking the Worker.** If `next.config.mjs`
-  has a rule for one, `run_worker_first` in `wrangler.jsonc` has to name it, and the build
-  says so.
 - **Capital letters count in an address.** `/CHATS` is "Not Found" there.
   <!-- ── quickdraw-experimental:start ── -->
 - **Cloudflare can add a script to your pages by itself,** such as the one of its Web
@@ -553,6 +544,18 @@ The next deploy goes live by itself again, unlike on Cloud Run.
   `apps/web-experimental/scripts/policy.ts`.
   <!-- ── quickdraw-experimental:end ── -->
 
+Only for what Next.js draws:
+
+- **No page may renew itself.** With the first `revalidate`, `revalidateTag` or `"use cache"`,
+  the app needs [a bucket and a queue](https://opennext.js.org/cloudflare/caching), and the
+  token one more right (Account, Workers R2 Storage, Edit).
+  `apps/web-cloudflare/open-next.config.ts` is the place.
+- **`next/image` sends pictures as they are.** To have them smaller, add
+  `"images": { "binding": "IMAGES" }` to `wrangler.jsonc`. Cloudflare counts those.
+- **A file from `apps/web/public` goes out without asking the Worker.** If `next.config.mjs`
+  has a rule for one, `run_worker_first` in `wrangler.jsonc` has to name it, and the build
+  says so.
+
 To see it on your computer, in the server that Cloudflare uses:
 
 ```bash
@@ -560,6 +563,22 @@ bun run build:cloudflare
 bun run --cwd apps/web-cloudflare start   # http://localhost:3000
 bun run test:cloudflare                   # the browser tests about what a server says
 ```
+
+<!-- ── quickdraw-experimental:start ── -->
+
+#### Without the standard app
+
+The app that everybody gets can also run there by itself: one page of code beside finished files
+(`apps/web-cloudflare/alone`). Nothing is drawn when somebody asks, so the free plan's 10 ms are
+enough for each page. The Deploy workflow still brings both apps. To see this one on your computer:
+
+```bash
+NEXT_PUBLIC_API_URL=http://localhost:4000 bun run build:alone
+bun run --cwd apps/web-cloudflare start:alone   # http://localhost:3000
+bun run test:alone-cloudflare                   # the browser tests about what a server says
+```
+
+<!-- ── quickdraw-experimental:end ── -->
 
 ---
 
@@ -675,7 +694,7 @@ deploys it.
 Such a deploy needs:
 
 ```bash
-NODE_ENV=development                               # the API process only (pm2.config.cjs defaults it); keep it out of the env `next build` runs in
+NODE_ENV=development                               # the API process only (pm2.config.cjs defaults it); keep it out of the env in which the web app is built
 CLIENT_URL=https://dev.your-domain.com             # the web app
 API_URL=https://dev-api.your-domain.com            # required (below)
 NEXT_PUBLIC_API_URL=https://dev-api.your-domain.com  # the web app's build
@@ -907,7 +926,7 @@ verified it. Once, before the admins sign in again:
 - API: `GET /health` → `{ "status": "ok", ... }` (the image's HEALTHCHECK
   and CI's `images` job; Cloud Run's startup probe only opens a TCP
   connection to port 8080)
-- Web: Next.js standalone server responds on `/`
+- Web: its server answers `/`
 
 Logs are JSON with GCP severity fields in production (`LOG_LEVEL` to tune),
 so Cloud Logging picks them up natively.

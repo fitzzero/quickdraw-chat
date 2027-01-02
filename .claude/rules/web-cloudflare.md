@@ -48,3 +48,23 @@ what an owner does: the account, the token, the DNS record, and the way back.
   And `scripts/served.ts` in `apps/web-experimental` asks it for each page and file.
   <!-- ── quickdraw-experimental:end ── -->
   It listens at `localhost`. At `127.0.0.1`, `worker.ts` already sends one on to https.
+  <!-- ── quickdraw-experimental:start ── -->
+
+## The quickdraw-ui app alone
+
+`apps/web-cloudflare/alone` is a Worker of its own, for the quickdraw-ui app without the standard one and without Next.js.
+It sends the folder that `bun run build:alone` makes, and no workflow deploys it yet.
+
+- **The two lists in that folder say nearly all,** `_redirects` and `_headers`. Cloudflare reads them by itself, so
+  `worker.ts` has no addresses and no headers of its own.
+- **With settings only, three answers would be wrong,** and they are why there's a Worker:
+  - A script that isn't there would be a page, and a browser would keep that for a year. Now it's a 404 that nobody keeps.
+  - Over plain http, one would get the page, and nobody can sign in there. Now it leads on to https.
+  - `/board/abc/` would be "Not Found". Now it leads to `/board/abc`.
+- **Each page has its line in `run_worker_first`,** or Cloudflare sends it over http without asking the Worker.
+  `worker.test.ts` compares them with `src/ours.ts`. wrangler refuses a line that another one covers, such as `/chats/new`
+  beside `/chats/*`. So a page counts as a request of the plan, and a file costs nothing.
+- **Ask `ASSETS` for `/404`,** and never for `/404.html`: that only leads on to the first one.
+- **`bun run test:alone-cloudflare` tries it in `wrangler dev`.** `scripts/served.ts --alone` asks for each page and file
+  first. To look at it: `bun run --cwd apps/web-cloudflare start:alone`.
+  <!-- ── quickdraw-experimental:end ── -->

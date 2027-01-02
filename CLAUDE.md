@@ -67,7 +67,7 @@ bun run test:int      # Integration tests (PGlite locally, PostgreSQL in CI)
 bun run test:browser  # Every page in a real browser, on a desk and a phone (-- -g "a test's name" for one)
 bun run build:cloudflare # The web app for Cloudflare; test:cloudflare runs the browser tests about a server's answers there
 # ── quickdraw-experimental:start ──
-bun run build:alone   # The quickdraw-ui app without Next.js, in apps/web-experimental/dist; test:alone runs the same tests there
+bun run build:alone   # The quickdraw-ui app without Next.js, in apps/web-experimental/dist; test:alone runs the same tests there, and test:alone-cloudflare on Cloudflare's server
 # ── quickdraw-experimental:end ──
 bun run lint          # Lint all packages (oxlint on @fitzzero/quickdraw-lint's template config, with type information, see .claude/rules/linting.md)
 bun run typecheck     # Type-check all packages (tsgo)

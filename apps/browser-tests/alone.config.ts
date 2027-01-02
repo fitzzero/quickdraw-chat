@@ -1,4 +1,4 @@
-import { browserTests } from "@fitzzero/quickdraw-core/testing/browser";
+import { browserTests, type BrowserTestsOptions } from "@fitzzero/quickdraw-core/testing/browser";
 import { options } from "./playwright.config.js";
 
 /**
@@ -6,7 +6,7 @@ import { options } from "./playwright.config.js";
  * (apps/web-experimental/scripts/alone.ts). Only that one is another, so these are the tests about what a server says, and
  * one way through the app. Those that compare it with the standard app aren't among them.
  */
-export default browserTests({
+export const alone: BrowserTestsOptions = {
   ...options,
   testMatch: [
     "files-here.spec.ts",
@@ -18,4 +18,6 @@ export default browserTests({
   projects: options.projects?.filter(({ name }) => name === "quickdraw-ui desk"),
   globalSetup: "./alone-setup.ts",
   web: { command: "quickdraw-ui start", cwd: "../web-experimental" },
-});
+};
+
+export default browserTests(alone);

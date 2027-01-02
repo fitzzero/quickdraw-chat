@@ -25,7 +25,8 @@ jobs:
 
   # ── quickdraw-experimental:start ──
   # The quickdraw-ui app without the standard one, on the server that quickdraw-ui
-  # brings along (apps/browser-tests/alone.config.ts)
+  # brings along (apps/browser-tests/alone.config.ts), and then on Cloudflare's
+  # (alone-cloudflare.config.ts)
   alone:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -66,6 +67,12 @@ jobs:
       - run: bun run --cwd apps/browser-tests playwright:install -- --with-deps
 
       - run: bun run test:alone
+
+      # The same folder as Cloudflare gets it (apps/web-cloudflare/alone). The dry run
+      # does what a deploy does before it asks Cloudflare, and prints the Worker's size
+      - run: bun run --cwd apps/web-cloudflare wrangler deploy --dry-run --config alone/wrangler.jsonc
+
+      - run: bun run test:alone-cloudflare
 
       # Each failed test: the page as text, and a trace to step through
       - name: Keep what a failed test saw

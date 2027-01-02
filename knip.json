@@ -24,8 +24,13 @@
       "project": ["src/**/*.ts", "scripts/**/*.ts"]
     },
     "apps/web-cloudflare": {
-      "entry": ["worker.ts", "open-next.config.ts", "scripts/{build,deploy,trace}.ts"],
-      "project": ["*.ts", "scripts/**/*.ts"]
+      "entry": [
+        "worker.ts",
+        "open-next.config.ts",
+        "scripts/{build,deploy,trace}.ts",
+        "alone/worker.ts"
+      ],
+      "project": ["*.ts", "scripts/**/*.ts", "alone/*.ts"]
     },
     "apps/bench-web": {
       "project": ["src/**/*.ts"]
@@ -49,6 +54,7 @@
         "global-setup.ts",
         "cloudflare.config.ts",
         "alone.config.ts",
+        "alone-cloudflare.config.ts",
         "alone-setup.ts",
         "reporter.ts",
         "tests/*.spec.ts"
