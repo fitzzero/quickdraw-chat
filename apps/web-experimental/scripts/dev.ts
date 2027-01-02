@@ -1,16 +1,17 @@
 // `bun run dev` for the app that quickdraw-ui draws. It makes each file when a browser asks for it, and after a
 // change only what is another one (bundles.ts, packages.ts). The standard app's web server passes all of that on
 // (src/ours.ts). So there's one address for both apps, on this computer, in the same network and through a preview.
+// With `--alone` (`bun run dev:alone`), there's no standard app in front of it. Then it listens at that address itself.
 // And every open page hears of a change as soon as it's there, and goes on with it (src/dev/changes.ts).
 import { type FSWatcher, readFileSync, readdirSync, statSync, watch } from "node:fs";
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
-import { dirname } from "node:path";
 import { type BuildFailure, build } from "esbuild";
 import type { Made } from "../src/dev/changes.ts";
 import { DEV, FILES, PAGES, madeAt } from "../src/ours.ts";
+import { PROTECTS, besideAt, htmlAt } from "./alone.ts";
 import { type Build, DocumentBundle, type Page } from "./bundles.ts";
 import { nameFor } from "./named.ts";
-import { packages } from "./packages.ts";
+import { foldersOf, packages } from "./packages.ts";
 import { COPIED, EACH_DOCUMENT, sent, setting, whichUi } from "./parts.ts";
 
 const isFailure = (error: unknown): error is BuildFailure =>
@@ -203,15 +204,28 @@ const TYPES = {
   map: "application/json",
   txt: "text/plain; charset=utf-8",
   woff2: "font/woff2",
+  ico: "image/x-icon",
+  png: "image/png",
+  svg: "image/svg+xml",
+  webmanifest: "application/manifest+json",
 };
 const typeOf = (file: string): string =>
   Object.entries(TYPES).find(([end]) => file.endsWith(`.${end}`))?.[1] ?? "text/plain";
 
+/** Which file an address stands for: its name below `FILES`, or its address in the standard app's `public`. */
+function nameAt(path: string, isOpened: boolean): string {
+  // With Next.js in front, that one asks for the name itself (apps/web/next.config.mjs)
+  if (path.startsWith(`${FILES}/`)) return path.slice(FILES.length + 1);
+  const html = htmlAt(path);
+  if (html !== undefined) return `${html}.html`;
+  // For a file that isn't there, a page would be a script that doesn't run
+  return isOpened && besideAt(path) === undefined ? "nowhere" : path;
+}
 function fileAt(
   file: string,
   isAgain: boolean,
 ): Promise<string | undefined> | string | Buffer | undefined {
-  const copied = COPIED.get(file);
+  const copied = file.startsWith("/") ? besideAt(file) : COPIED.get(file);
   if (copied !== undefined) return readFileSync(copied);
   if (file.endsWith(".html")) return htmlOf(file.slice(0, -".html".length), isAgain);
   const [, name = ""] = /^chunks\/(\w+)-\w+\..+\.css$/u.exec(file) ?? [];
@@ -230,7 +244,8 @@ function fileAt(
 const elsewhere = setting("CONVEYOR_WORKSPACE_ID") === undefined ? [] : ["https:", "wss:"];
 async function answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const { pathname, searchParams } = new URL(request.url ?? "", "http://localhost");
-  const file = decodeURIComponent(pathname).slice(FILES.length + 1);
+  const isOpened = request.headers.accept?.includes("text/html") === true;
+  const file = nameAt(decodeURIComponent(pathname), isOpened);
   await begun;
   if (pathname === DEV.changes) {
     const { live } = await opened(searchParams.get("document") ?? "");
@@ -238,7 +253,7 @@ async function answer(request: IncomingMessage, response: ServerResponse): Promi
     else response.writeHead(404).end();
     return;
   }
-  // An address that no page has (apps/web/next.config.mjs)
+  // An address that no page has
   const isNowhere = file === "nowhere";
   const wanted = isNowhere ? "pages.html" : file;
   const found = await fileAt(wanted, request.headers.cookie?.includes(`${DEV.again}=1`) === true);
@@ -263,9 +278,6 @@ const ownFolders = (): string[] => {
   // In "." is the HTML of the documents
   return [".", "src", ...inside];
 };
-/** What bun has installed stays as it is until the next start. */
-const foldersOf = (files: readonly string[]): string[] =>
-  files.filter((file) => !file.includes("node_modules/.bun/")).map((file) => dirname(file));
 /** The folders with all files that count, and which of them are the packages'. */
 const watched = new Map<string, FSWatcher>();
 const theirs = new Set<string>();
@@ -350,17 +362,21 @@ async function begin(): Promise<void> {
   await LIVE.get("pages")?.now();
 }
 const begun = begin();
-const { hostname, port } = new URL(madeAt(process.env.PORT));
+/** No standard app is in front of it. So it's there for the whole network, and protects its pages itself. */
+const isAlone = process.argv.includes("--alone");
+const { hostname: host, port } = new URL(madeAt(process.env.PORT));
 // Right away: somebody can come as soon as the web server is there, and then waits until all of this is
-createServer((request, response) => {
+const server = createServer((request, response) => {
+  if (isAlone) response.setHeaders(new Headers(PROTECTS));
   answer(request, response).catch((error: unknown) => {
     console.error(error);
     if (!response.headersSent) response.writeHead(500);
     response.end(String(error));
   });
-}).listen(Number(port), hostname);
+}).listen(isAlone ? { port: Number(setting("PORT") ?? "3000") } : { port: Number(port), host });
 await begun;
-const standard = setting("CLIENT_URL") ?? "http://localhost:3000";
-console.log(
-  `The quickdraw-ui app, and one press from there the standard one: ${standard}  quickdraw-ui: ${whichUi().name}`,
-);
+const at = server.address();
+const own = `http://localhost:${String(typeof at === "object" ? at?.port : at)}`;
+const both = setting("CLIENT_URL") ?? "http://localhost:3000";
+const where = isAlone ? `: ${own}` : `, and one press from there the standard one: ${both}`;
+console.log(`The quickdraw-ui app${where}  quickdraw-ui: ${whichUi().name}`);

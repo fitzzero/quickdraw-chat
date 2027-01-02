@@ -153,6 +153,7 @@ function editJson(path, edit) {
 }
 
 editJson("package.json", (data) => {
+  delete data.scripts["dev:alone"];
   delete data.scripts["build:alone"];
   delete data.scripts["test:alone"];
 });
@@ -219,6 +220,7 @@ const WORDS = [
   "quickdraw-experimental",
   "quickdraw-ui",
   "public/_ui",
+  "dev:alone",
   "build:alone",
   "test:alone",
   "alone.config",

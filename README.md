@@ -384,6 +384,9 @@ that, run `bun install`, `bun run docs:generate` and `bun run format`.
 ```bash
 # Development
 bun run dev           # Start all apps in dev mode
+# ── quickdraw-experimental:start ──
+bun run dev:alone     # Only the quickdraw-ui app and the API: no Next.js
+# ── quickdraw-experimental:end ──
 bun run reset:dev     # Clean slate: ff-only update to origin/dev (RESET_BRANCH overrides), clear build caches, reinstall, rebuild, migrate + seed
 
 # Building
@@ -455,6 +458,9 @@ does that. In the one that quickdraw-ui draws, nothing that you had open is lost
 - **Any other change** loads the page, and it goes on where you were. That takes about half a second.
 - **A mistake in the code** is one line at the top of the page, with the file and the line. The page stays
   as it was until the next change that goes well.
+
+`bun run dev:alone` does the same for the quickdraw-ui app by itself, at the same address. No Next.js runs then, so it
+needs less memory, and the standard app isn't there.
 
 What this needs from a new screen, and the two things that don't stay:
 [`.claude/rules/web-experimental.md`](.claude/rules/web-experimental.md).

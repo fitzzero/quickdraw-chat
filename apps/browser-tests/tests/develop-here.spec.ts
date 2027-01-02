@@ -1,10 +1,13 @@
-// The quickdraw-ui app while somebody changes its code (`bun run dev`, src/dev).
+// The quickdraw-ui app while somebody changes its code (`bun run dev:alone`, src/dev). `bun run dev` has the same
+// server, with Next.js in front of it.
 
+import { networkInterfaces } from "node:os";
 import type { Locator, Page } from "playwright/test";
+import { DOCUMENTS, FILES, PAGES } from "../../web-experimental/src/ours.js";
 import { Copy } from "../develop-steps.js";
-import { addressOf, expect, test as base } from "../fixtures.js";
+import { expect, test as base } from "../fixtures.js";
 import { pictureOf } from "../pages-steps.js";
-import { details, topOf } from "../steps.js";
+import { details, main, topOf } from "../steps.js";
 
 /** All tests of a worker share one, because it takes a while to start. */
 const test = base.extend<{ copy: Copy }, { running: Copy }>({
@@ -27,7 +30,6 @@ const test = base.extend<{ copy: Copy }, { running: Copy }>({
   },
 });
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app is made like this");
-test.use({ look: "quickdraw" });
 
 const CHAT = "src/pages/chat-screen.ts";
 /** The look that is on, and what one changes in it so that the bar gets redder. */
@@ -43,8 +45,8 @@ const nameIn = (page: Page, name: string): Locator =>
   page.getByRole("banner").getByRole("heading", { name, exact: true });
 
 /** Somebody is up in a long chat, has begun a message, and gives the chat another name right now. */
-async function inTheMiddle(page: Page, chatId: string): Promise<Locator> {
-  await page.goto(addressOf(`/chats/${chatId}`));
+async function inTheMiddle(copy: Copy, page: Page, chatId: string): Promise<Locator> {
+  await copy.goTo(page, `/chats/${chatId}`);
   const read = page.getByText("Line 20", { exact: true });
   await expect(page.getByText("Line 60", { exact: true })).toBeInViewport();
   await draftIn(page).fill("Half a sen");
@@ -56,6 +58,94 @@ async function inTheMiddle(page: Page, chatId: string): Promise<Locator> {
   return read;
 }
 
+/** What the server says to somebody who opens this, or to a script that only wants a file. */
+const PAGE = { headers: { accept: "text/html,*/*;q=0.8" } };
+const FILE = { headers: { accept: "*/*" } };
+/** What it sends, with the headers that everything has. */
+async function sentFrom(
+  address: string,
+  asked: typeof PAGE,
+): Promise<{ readonly status: number; readonly type: string | null; readonly text: string }> {
+  const answer = await fetch(address, asked);
+  expect(Object.fromEntries(answer.headers), address).toMatchObject({
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "permissions-policy": "camera=(), microphone=(), geolocation=()",
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": "frame-ancestors 'self'",
+    "cache-control": "no-store",
+  });
+  const { status, headers } = answer;
+  return { status, type: headers.get("content-type"), text: await answer.text() };
+}
+
+test("every address has its page, and each file is there, without a web server in front", async ({
+  copy,
+  isMobile,
+}) => {
+  test.skip(isMobile, "a server says the same to every screen");
+  const html = "text/html; charset=utf-8";
+  const pages = Object.entries(PAGES).map(([at, name]) => [at, name, `data-file="${name}"`]);
+  const others = Object.entries(DOCUMENTS).map(([at, name]) => [at, name, `"document":"${name}"`]);
+  for (const [at = "", name = "", says = ""] of [...pages, ...others]) {
+    // The second one is what Next.js asks for
+    for (const address of [at.replaceAll(/\[\w+\]/gu, "any"), `${FILES}/${name}.html`]) {
+      const { status, type, text } = await sentFrom(copy.origin + address, PAGE);
+      expect([address, status, type]).toEqual([address, 200, html]);
+      expect(text, address).toContain(says);
+    }
+  }
+
+  for (const address of ["/nowhere/at-all", `${FILES}/nowhere`]) {
+    const { status, type, text } = await sentFrom(copy.origin + address, PAGE);
+    expect([address, status, type]).toEqual([address, 404, html]);
+    expect(text, address).toContain('"document":"pages"');
+  }
+  // A page in place of a script would be one that doesn't run. And no address leads out of the folder
+  for (const address of ["/nowhere.js", `${FILES}/nothing.js`, "/..%2Fpackage.json"]) {
+    const { status, text } = await sentFrom(copy.origin + address, FILE);
+    expect([address, status, text]).toEqual([address, 404, "Not Found"]);
+  }
+
+  for (const [address, is] of [
+    ["/favicon.svg", "image/svg+xml"],
+    ["/favicon.ico", "image/x-icon"],
+    ["/logo.png", "image/png"],
+    ["/site.webmanifest", "application/manifest+json"],
+    ["/sw.js", "text/javascript; charset=utf-8"],
+  ] as const) {
+    const { status, type } = await sentFrom(copy.origin + address, FILE);
+    expect([address, status, type]).toEqual([address, 200, is]);
+  }
+
+  // That's how a phone in the same network comes
+  const all = Object.values(networkInterfaces()).flatMap((ones) => ones ?? []);
+  const other = all.find(({ family, internal }) => family === "IPv4" && !internal);
+  if (other !== undefined) {
+    const { port } = new URL(copy.origin);
+    const { status } = await sentFrom(`http://${other.address}:${port}/`, PAGE);
+    expect(status).toBe(200);
+  }
+});
+
+test("somebody signs in, opens a chat, and a change is there", async ({ copy, open }) => {
+  const page = await open(null);
+  await copy.goTo(page, "/chats");
+  await main(page).getByRole("link", { name: "Sign In" }).click();
+  await page.getByRole("button", { name: "Continue as demo user" }).click();
+  await page.getByRole("link", { name: "Demo User" }).click();
+  await expect(page).toHaveURL(`${copy.origin}/chats`);
+  await main(page).getByRole("link", { name: "Welcome 👋" }).click();
+  await expect(draftIn(page)).toBeVisible();
+  let loads = 0;
+  page.on("load", () => {
+    loads += 1;
+  });
+  copy.save("src/pages/chat-drawing.ts", "Type a message...", "Say something...");
+  await expect(draftIn(page, "Say something")).toBeVisible();
+  expect(loads, "the page stays").toBe(0);
+});
+
 test("a change shows by itself, and nothing that was open is lost", async ({
   copy,
   open,
@@ -64,8 +154,7 @@ test("a change shows by itself, and nothing that was open is lost", async ({
   const id = await rows.chat("Plans", { admin: "Admin" });
   await rows.messages(id, "admin", lines(60));
   const page = await open("admin");
-  await copy.leadTo(page);
-  const read = await inTheMiddle(page, id);
+  const read = await inTheMiddle(copy, page, id);
   const before = await topOf(read);
   let loads = 0;
   page.on("load", () => {
@@ -117,8 +206,7 @@ test("another drawing asks the server for nothing, so older messages stay", asyn
   const id = await rows.chat("Plans", { admin: "Admin" });
   await rows.messages(id, "admin", lines(70));
   const page = await open("admin");
-  await copy.leadTo(page);
-  await page.goto(addressOf(`/chats/${id}`));
+  await copy.goTo(page, `/chats/${id}`);
   await expect(page.getByText("Line 70", { exact: true })).toBeInViewport();
   const older = page.getByRole("button", { name: "Load older messages" });
   await older.scrollIntoViewIfNeeded();
@@ -131,8 +219,7 @@ test("another drawing asks the server for nothing, so older messages stay", asyn
 
 test("whoever has to sign in keeps the menu that they have opened", async ({ copy, open }) => {
   const page = await open(null);
-  await copy.leadTo(page);
-  await page.goto(addressOf("/chats"));
+  await copy.goTo(page, "/chats");
   await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
   const look = page.getByRole("button", { name: /^Look: / });
   await look.or(page.getByRole("button", { name: "Open menu" })).click();
@@ -152,8 +239,7 @@ test("the list of boards loads anew, and what somebody was typing is still there
   open,
 }) => {
   const page = await open("user");
-  await copy.leadTo(page);
-  await page.goto(addressOf("/board"));
+  await copy.goTo(page, "/board");
   await page.getByRole("button", { name: "New", exact: true }).click();
   const title = page.getByRole("dialog", { name: "New board" }).getByRole("textbox");
   await title.fill("The lamp sh");
@@ -167,8 +253,7 @@ test("a file that somebody is just writing never comes to the page half", async 
   open,
 }) => {
   const page = await open("user");
-  await copy.leadTo(page);
-  await page.goto(addressOf("/chats"));
+  await copy.goTo(page, "/chats");
   const bar = page.getByRole("banner");
   const before = await pictureOf(bar);
   // With nothing in it, the page would log an error, and `open` finds that
@@ -181,8 +266,7 @@ test("somebody can also empty a file for good, and then the page says what is mi
   open,
 }) => {
   const page = await open("user", undefined, "puts is not a function");
-  await copy.leadTo(page);
-  await page.goto(addressOf("/chats"));
+  await copy.goTo(page, "/chats");
   const bar = page.getByRole("banner");
   const before = await pictureOf(bar);
   copy.empty(LOOK);
@@ -197,8 +281,7 @@ test("the page says what is wrong in the code, and goes on", async ({ copy, open
   const id = await rows.chat("Plans", { admin: "Admin" });
   await rows.messages(id, "admin", lines(60));
   const page = await open("admin", undefined, "nobody is not defined");
-  await copy.leadTo(page);
-  await inTheMiddle(page, id);
+  await inTheMiddle(copy, page, id);
   const line = page.getByRole("alert");
   const isThere = async (): Promise<void> => {
     await expect(nameIn(page, "Plans")).toBeVisible();

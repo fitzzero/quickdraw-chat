@@ -12,6 +12,15 @@
       "outputs": ["dist/**"],
       "env": ["NEXT_PUBLIC_*", "NODE_ENV"]
     },
+    // This app by itself while one develops, with its API and the packages whose changes come to a page or start the API
+    // anew. Without the standard app
+    "dev:alone": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["*"],
+      "with": ["@project/api#dev", "@project/db#dev", "@project/shared#dev"]
+    },
     // Always run: turbo can't see a change in a quickdraw-ui that is linked
     // from the folder next door (scripts/packages.ts), and would answer from its
     // cache
