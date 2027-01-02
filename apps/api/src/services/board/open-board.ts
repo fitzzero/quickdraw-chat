@@ -79,11 +79,13 @@ const logger = createServiceLogger("boardService");
 const strokes = qd.stream(boardContract, "strokes");
 const hands = qd.stream(boardContract, "hands");
 
-/** What the hand of somebody shows who may only look: where they are, and nothing they do. */
-function onlyLooks({ at, box, does }: Hand): Hand {
+/** What the hand of somebody shows who may only look: where they are and from which side they look, and nothing they do. */
+function onlyLooks({ at, on, box, turn, does }: Hand): Hand {
   return {
     ...(at !== undefined && { at }),
+    ...(on !== undefined && { on }),
     ...(box !== undefined && { box }),
+    ...(turn !== undefined && { turn }),
     ...(does !== undefined && { does: "looks" }),
   };
 }

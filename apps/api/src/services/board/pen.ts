@@ -54,7 +54,9 @@ export function drawLines(
   // It takes the lines that are about the board. The others draw
   const lies = liesFor(room, seen, room.since(at, name));
   const { beside, ...board } = tellBoard(lies, lines, randomUUID);
-  const { did, wrong } = change(seen, board.others);
+  const { did, wrong: all } = change(seen, board.others);
+  // A hint is about a line that is done all the same
+  const [unseen, wrong] = [all.filter(({ isHint }) => isHint), all.filter(({ isHint }) => !isHint)];
   const not = draw(pen, { at, changes: did.map(({ done }) => done), beside });
   const [mine] = room.since(n);
   // Without a stroke, what is on the board was like that before, or nothing of it was taken
@@ -62,6 +64,7 @@ export function drawLines(
   return (scene) =>
     answerOf(scene, {
       did: [...(mine === undefined ? [] : drawnIn(mine)), ...(isRefused ? [] : board.did)],
+      unseen: isRefused ? [] : wrongIn(unseen),
       wrong: [...wrongIn([...wrong, ...board.wrong]), ...not],
       left: rowsLeftIn(tree, room.tree),
       misfits: misfits(tree, room.tree),

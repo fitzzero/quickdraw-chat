@@ -10,7 +10,7 @@
 import type { Box, Change, Tree } from "@fitzzero/quickdraw-ui/bones";
 import type { Kept, Room, Sent } from "@fitzzero/quickdraw-ui/board";
 import { isIn, landsAt, whereIs } from "./pins.js";
-import { A_PLACE, extentOf, lettersOf, longer } from "./weight.js";
+import { A_PLACE, AN_ANSWER, extentOf, lettersOf, longer } from "./weight.js";
 
 /** What a stroke adds at most. */
 export interface Growth {
@@ -160,6 +160,12 @@ function boxesIn(room: Drawing, { at, changes }: Sent): Boxes {
   return { many, around, far };
 }
 
+/** How many answers come with a change, beside the first one of each choice: with new boxes, or for one that is there. */
+function answersIn(one: Change): number {
+  if (one.do === "add") return extentOf(one.box).answers;
+  return one.do === "set" ? (one.facts.moreWords?.length ?? 0) : 0;
+}
+
 /** What a stroke adds to a board at most. */
 export function growthOf(room: Drawing, sent: Sent): Growth {
   const { changes, beside = {} } = sent;
@@ -173,6 +179,7 @@ export function growthOf(room: Drawing, sent: Sent): Growth {
     return place !== null && (before === undefined || lengthOf(place) > lengthOf(before));
   });
   const { many, around, far } = boxesIn(room, sent);
+  const answers = changes.reduce((sum, one) => sum + answersIn(one), 0);
   const [length, elsewhere] = [lengthOf([changes, beside]), lettersOf([changes, beside])];
   const isLonger = all.length + remarks.length + wider.length > 0;
   const written = isLonger ? WRITTEN * lengthOf([all, remarks, wider]) : 0;
@@ -184,6 +191,7 @@ export function growthOf(room: Drawing, sent: Sent): Growth {
       A_LETTER * (length - elsewhere) +
       AND_ELSEWHERE * elsewhere +
       A_BOX * many +
+      AN_ANSWER * answers +
       A_CHANGE * changes.length +
       besides +
       far,

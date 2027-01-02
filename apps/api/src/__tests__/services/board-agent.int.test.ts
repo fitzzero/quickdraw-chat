@@ -854,6 +854,38 @@ describe("an agent at a board", () => {
     );
   });
 
+  it("hears that a line is done, although one sees nothing of it yet", async () => {
+    const { id, ada } = await shop();
+    const tool = agentOf(ada);
+    await tool("board_change", { board: id, lines: HOME });
+    const lines = [
+      'add Bar\n  Name: text "Ada", only in signed in',
+      "add Home.Top: same as Bar, as signed out",
+      "remove Foot",
+    ].join("\n");
+    const unseen = (line: number): string =>
+      `  line ${String(line)}: nothing in "Bar" is only in "signed out". Did you mean "signed in"?`;
+    expect(await tool("board_change", { board: id, lines })).toBe(
+      [
+        "Done:",
+        "  new Bar, with 1 box in it, at the top level, after Home",
+        "  new Top: same as Bar, as signed out, in Home, first",
+        "Not to be seen yet:",
+        unseen(3),
+        "Not done:",
+        '  line 4: no box is called "Foot"',
+      ].join("\n"),
+    );
+    // Once more, nothing changes, and it's still true
+    const again = { board: id, lines: "set Home.Top: as signed out" };
+    expect(await tool("board_change", again)).toBe(
+      ["Nothing was done.", "Not to be seen yet:", unseen(1)].join("\n"),
+    );
+    // As soon as somebody draws that state, there's nothing to say any more
+    const drawn = 'add Bar.In: button "Sign in", only in signed out\nset Home.Top: as signed out';
+    expect(await tool("board_change", { board: id, lines: drawn })).not.toContain("to be seen yet");
+  });
+
   it("hears what it can't see in its lines, also in a state that nobody looks at", async () => {
     const { id, ada } = await shop();
     const tool = agentOf(ada);

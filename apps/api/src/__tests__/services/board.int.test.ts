@@ -1567,7 +1567,9 @@ describe("who may do what on a board", () => {
       const [box, name] = [`Home.${page}`, page];
       watcher.page.draw([inHome(name)]);
       await agreed(watcher);
-      const hand = { at: [1, 2], box, does: "types", words: "Cha" };
+      // Whoever follows somebody also sees on which box they point, and from which side they look
+      const where = { at: [1, 2], on: box, turn: [28, 36] };
+      const hand = { ...where, box, does: "types", words: "Cha" };
       socket.emit("qd:ch", ["boardService", "hand", { id, page, hand }]);
       // a socket's messages keep their order, so the hand has arrived when this is answered
       await call.boardService.list({}).catch(() => undefined);
@@ -1580,8 +1582,9 @@ describe("who may do what on a board", () => {
         expect(seen).toMatchObject(hand);
         expect(said).toEqual([expect.stringMatching(/ is typing in .+ right now$/)]);
       } else {
-        expect([page, seen?.at]).toEqual([page, may === "look" ? [1, 2] : undefined]);
-        expect(seen?.words).toBeUndefined();
+        const { at, on, turn, words } = seen ?? {};
+        expect([page, { at, on, turn }]).toEqual([page, may === "look" ? where : {}]);
+        expect(words).toBeUndefined();
         expect(said).toEqual([]);
       }
       connection.close();

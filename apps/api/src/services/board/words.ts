@@ -169,7 +169,7 @@ export function lookAt(
   ].join("\n");
 }
 
-/** What was wrong with which line of an agent's, in their order. */
+/** What was wrong with which line of an agent's, or what there is to say about it, in their order. */
 export function wrongIn(wrong: readonly WrongLine[]): string[] {
   return [...wrong]
     .sort((one, other) => one.line - other.line)
@@ -184,6 +184,8 @@ export function wrongIn(wrong: readonly WrongLine[]): string[] {
 /** What came of an agent's lines, and what it can't see in them by itself. */
 interface Came {
   readonly did: readonly string[];
+  /** What is done, although one sees nothing of it yet, such as a part in a state that nobody has drawn. */
+  readonly unseen: readonly string[];
   readonly wrong: readonly string[];
   /** Rows that stay where a list is empty. */
   readonly left: readonly string[];
@@ -191,9 +193,10 @@ interface Came {
 }
 
 /** The answer to an agent's lines. */
-export function answerOf(scene: Scene, { did, wrong, left, misfits }: Came): string {
+export function answerOf(scene: Scene, { did, unseen, wrong, left, misfits }: Came): string {
   return [
     ...(did.length === 0 ? ["Nothing was done."] : part("Done:", did)),
+    ...part("Not to be seen yet:", unseen.map(unmarked)),
     ...part("Not done:", wrong.map(unmarked)),
     ...left.map(unmarked),
     ...part("Doesn't fit:", misfits.map(unmarked)),

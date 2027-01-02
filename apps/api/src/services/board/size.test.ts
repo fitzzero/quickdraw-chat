@@ -201,6 +201,11 @@ describe("what a stroke adds", () => {
     }));
     const beside = (to: string): Facts["near"] =>
       (["behind", "right of", "above"] as const).map((side) => ({ side, to, by: 8 }));
+    /** A choice with as many answers as one can have. */
+    const choice: Facts = {
+      ...{ kind: "choice", words: "Any" },
+      moreWords: Array.from({ length: 199 }, (_, k) => `No ${String(k)}`),
+    };
     for (const [changes, more] of [
       [[{ do: "add", box: { name: "Home", kind: "screen", inside: boxes(1_500) } }]],
       [many((k) => ({ do: "set", box: at(k), facts: { kind: "text", words: "a".repeat(100) } }))],
@@ -208,6 +213,15 @@ describe("what a stroke adds", () => {
       [many((k) => ({ do: "rename", box: at(k), name: `Another ${String(k)}` }))],
       [[], { beside: { notes: remarks } }],
       [many((k) => ({ do: "set", box: at(1_000 + k), facts: { near: beside(at(500 + k)) } }))],
+      [
+        [
+          {
+            do: "add",
+            box: { name: "Form", inside: boxes(40).map((one) => ({ ...one, ...choice })) },
+          },
+        ],
+      ],
+      [many((k) => ({ do: "set", box: at(1_450 + k), facts: choice })).slice(0, 40)],
     ] as [Change[], Partial<Sent>?][]) {
       const sent = sentTo(room, changes, more);
       const [{ bytes }, before] = [growthOf(room, sent), weightOfRoom(room)];

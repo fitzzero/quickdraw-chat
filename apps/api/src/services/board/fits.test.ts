@@ -39,6 +39,17 @@ it.each([
     ["the words in Save are 130 too wide: Save is only 60 wide"],
   ],
   [
+    "a closed choice that is narrower than its words, which end before its triangle",
+    '  Size: choice "Choose a size", 100 wide',
+    ["the words in Size are 43 too wide: Size is only 100 wide"],
+  ],
+  ["nothing about a closed choice that has room for both", '  Size: choice "Size", 76 wide', []],
+  [
+    "a tick that is narrower than its words",
+    '  Read: tick "I have read all of it", 100 wide',
+    ["the words in Read are 49 too wide: Read is only 100 wide"],
+  ],
+  [
     "a word that breaks, but no text that has more lines",
     `  Row: row
     Side: 300 wide
@@ -58,8 +69,18 @@ it.each([
     Two: 80 high
   Tabs: row, scrolls
     One: 300 wide
-    Two: 300 wide`,
+    Two: 300 wide
+  Cards: row, wraps, scrolls, 200 high
+    One: 300 wide, 150 high
+    Two: 300 wide, 150 high`,
     [],
+  ],
+  [
+    "what is too much for a row that goes on in the next line",
+    `  Cards: row, wraps, 200 high
+    One: 300 wide, 150 high
+    Two: 300 wide, 150 high`,
+    ["Two sticks out of Cards by 116 below: Cards is only 200 high"],
   ],
   [
     "nothing about what lies on top",
