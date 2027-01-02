@@ -3,7 +3,6 @@
 // Each of the two has a file with the light in which that glass stands, and they differ in nothing else.
 import {
   type BoxLook,
-  type Color,
   type Dress,
   type Halo,
   type Inks,
@@ -78,7 +77,7 @@ const STILL = { rises: 0, leans: 0 } as const;
 const run = ([from, to]: Two): Run => ({ from, to });
 // ── quickdraw-game:start ──
 /** One of the first three places. It shines in each light. */
-const medal = (from: Color, to: Color, light: Color): BoxLook => ({
+const medal = (from: Paint, to: Paint, light: Paint): BoxLook => ({
   ...{ fill: { from, to, goes: "down right" }, ink: 0x14162aff, light },
   ...{ glow: { soft: 16, strong: 0.65 }, line: 1, edge: 0xffffff80 },
 });
