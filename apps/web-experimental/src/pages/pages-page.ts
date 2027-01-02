@@ -5,7 +5,6 @@ import type { Playing } from "@fitzzero/quickdraw-ui/web";
 import { SIGN_IN_AT, comeBackHere, find } from "../app";
 import type { Dev } from "../dev/changes";
 import type { Standings } from "../dev/standing";
-import type { PageLook } from "../looks/look";
 import { type Wear, Worn } from "../looks/worn";
 import { isStandardChosen } from "../ours";
 import { app, connection, engine, frame, pageAt, standings } from "./pages";
@@ -30,7 +29,7 @@ let playing: Pick<Playing, "wear"> | undefined;
 const wear: Wear = (puts, from) => {
   let place = from;
   // quickdraw-ui asks for it before it opens a page, and once more as it does
-  const known = new WeakMap<PageLook, Skin>();
+  const known = new WeakMap<object, Skin>();
   app.set(() => ({
     look: frame.now.look,
     puts: (page) => {
