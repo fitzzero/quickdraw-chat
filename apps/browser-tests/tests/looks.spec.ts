@@ -3,7 +3,7 @@
 import type { Locator, Page } from "playwright/test";
 import { EACH_LOOK, type LookName } from "../../web-experimental/src/looks/names.js";
 import { standInARow } from "../board-steps.js";
-import { paleWords, withoutCard } from "../contrast.js";
+import { type Area, paleWords, withoutCard } from "../contrast.js";
 import { keeps } from "../first-steps.js";
 import { addressOf, expect, test } from "../fixtures.js";
 import {
@@ -27,7 +27,7 @@ import {
   pictureOf,
   places,
 } from "../pages-steps.js";
-import { main, menu, openMine } from "../steps.js";
+import { main, menu, openMine, topOf } from "../steps.js";
 
 test.skip(({ app }) => app.name !== "quickdraw-ui", "only the quickdraw-ui app has them");
 
@@ -37,6 +37,26 @@ const keep = (page: Page, look: LookName): Promise<void> =>
   page.evaluate((kept) => {
     localStorage.setItem("quickdraw-look", kept);
   }, look);
+
+/** Scrolls to the end of the home page, where a window that is high enough has all its words at once. */
+async function goToEnd(page: Page): Promise<void> {
+  const [title, end] = [
+    main(page).getByRole("heading", { level: 1 }),
+    main(page).getByText("MIT licensed", { exact: false }),
+  ];
+  await end.scrollIntoViewIfNeeded();
+  for (const one of [title, end]) await expect(one).toBeInViewport({ ratio: 1 });
+}
+/**
+ * Where the ground of the home page is darkest, and only the ground is there: two rows of its dots. The names of the
+ * looks and their shadow are further down.
+ */
+const lowerEnd = (width: number, height: number): Area => [
+  width - 24,
+  height - 160,
+  width,
+  height - 96,
+];
 
 test.describe("nothing moves when somebody takes another look", () => {
   /** All that a page says about its look, in the words of the first one. */
@@ -120,7 +140,7 @@ test.describe("one can read all words, whatever is behind them", () => {
     title: string,
     does?: (page: Page) => Promise<unknown>,
   ])[] = [
-    ["/", "Everything wired, nothing hidden"],
+    ["/", "Everything wired, nothing hidden", goToEnd],
     ["/", "Everything wired, nothing hidden", (page) => ask(page, /^Typed realtime/u)],
     ["/chats", "Your Chats"],
     ["/chats", "Your Chats", (page) => ask(page, "New Chat")],
@@ -141,10 +161,10 @@ test.describe("one can read all words, whatever is behind them", () => {
     ["/auth/login", "Welcome"],
   ];
   /** Whatever stands on the page, and the same as if a hand were on all of it. */
-  async function paleIn(page: Page, where: string): Promise<string[]> {
+  async function paleIn(page: Page, where: string, ground?: Area): Promise<string[]> {
     const pale: string[] = [];
     for (const hand of [undefined, ":hover", ":active"] as const) {
-      const found = await paleWords(page, hand);
+      const found = await paleWords(page, hand, ground);
       pale.push(...found.map((why) => `${where}${hand ?? ""}: ${why}`));
     }
     return pale;
@@ -180,18 +200,41 @@ test.describe("one can read all words, whatever is behind them", () => {
         const page = path === "/auth/login" ? nobodys : others;
         if (page === undefined) continue;
         // So high that one sees all of it. Only the home page is longer, and on a phone still longer. Its first screen grows
-        // along with the window, so its last cards and what comes after them stay below
-        const home = isMobile ? 5_000 : 2_800;
+        // along with the window, so all its words are there at once only at its end
+        const home = isMobile ? 6_000 : 3_200;
         await page.setViewportSize({ width, height: path === "/" ? home : 1_400 });
         await page.goto(addressOf(path.replace("[chatId]", seeded.chatId)));
         await isTaken(page);
         await expect(page.getByRole("heading", { name: title, exact: true })).not.toHaveCount(0);
         await does?.(page);
-        pale.push(...(await paleIn(page, path)));
+        const ground = does === goToEnd ? lowerEnd(width, home) : undefined;
+        pale.push(...(await paleIn(page, path, ground)));
       }
       expect(pale).toEqual([]);
     });
   }
+});
+
+test("a line that something covers in part is measured where one still sees it", async ({
+  open,
+}) => {
+  const page = await open(null);
+  await withoutCard(page);
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await keeps(page, { look: "day" });
+  await page.goto(addressOf("/"));
+  await isTaken(page);
+  const line = main(page).getByText("What you get", { exact: true });
+  // oxlint-disable-next-line project/by-role-and-name -- no look has a color that nobody can read, so the test gives it one
+  await line.evaluate((element) => {
+    element.style.color = "white";
+  });
+  // The bar is 56 pixels high, so it lies over the upper half of the line
+  const by = Math.round((await topOf(line)) - 48);
+  await page.mouse.move(200, 300);
+  await page.mouse.wheel(0, by);
+  await expect.poll(async () => Math.abs((await topOf(line)) - 48)).toBeLessThan(1);
+  expect(await paleWords(page)).toEqual([expect.stringContaining("What you get")]);
 });
 
 // ── quickdraw-game:start ──

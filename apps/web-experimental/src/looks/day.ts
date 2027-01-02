@@ -8,7 +8,7 @@ import { putsOn } from "./look";
 const tone = palette({
   ...{ ink: 0x1d2144ff, dim: 0x4b5280ff, pale: 0x626a94ff, shadow: 0x3f4a8cff },
   ...{ blue: 0x2f8fdcff, violet: 0x6a3df0ff, purple: 0x7c4dffff, lilac: 0x8a5cffff },
-  ...{ sky: 0x58b7f2ff, lavender: 0x7f93f0ff },
+  ...{ sky: 0x58b7f2ff, lavender: 0x7f93f0ff, indigo: 0x4b2bc4ff },
 });
 
 export const day = putsOn(
@@ -65,7 +65,7 @@ export const day = putsOn(
     },
     chosen: [0x7b4bffff, 0x5a30dcff],
     chosenEdge: [0xd9c8ffff, 0x8f6bffff],
-    sign: { fill: tone.violet.at(8), edge: tone.violet.at(30), ink: 0x4b2bc4ff },
+    sign: { fill: tone.violet.at(8), edge: tone.violet.at(30), ink: tone.indigo },
     me: [0xffffffff, 0xeef1fdff],
     mine: [0xe5dcffff, 0xd8ccffff],
     mineEdge: [0xb9a2ffff, 0x9c80f5ff],
@@ -81,7 +81,7 @@ export const day = putsOn(
         named: tone.ink,
         strong: tone.ink,
         soft: tone.dim,
-        over: 0x5f34e0ff,
+        over: tone.indigo,
       },
       ...{ wrong: 0xb3243aff, onFirst: 0xffffffff, pale: tone.pale },
       ...{ onMine: tone.ink, onMineSoft: 0x4b4180ff },

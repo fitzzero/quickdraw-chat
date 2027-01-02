@@ -23,11 +23,14 @@ export async function withoutCard(page: Page): Promise<void> {
 
 /** What somebody does with their hand. In the style sheets, a box asks for that, and here all of them say yes. */
 type Hand = ":hover" | ":active";
-type Area = readonly [left: number, top: number, right: number, bottom: number];
+/** A part of the window, in pixels. */
+export type Area = readonly [left: number, top: number, right: number, bottom: number];
 interface Words {
   readonly says: string;
   readonly ink: readonly number[];
   readonly lines: readonly Area[];
+  /** They stand on the page itself, so anything of its ground can be behind them. */
+  readonly isOnPage: boolean;
 }
 
 /** Nothing glides any more, and all of it looks as below this hand. Until `showWords`. */
@@ -49,19 +52,14 @@ function layHand(hand: Hand | undefined): void {
   }
 }
 
-/** Says where all words are that one sees, and takes them away until `showWords`. */
-function hideWords(): Words[] {
+/** What `hideWords` looks at a page with. */
+function makeEyes() {
   const pen = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
   const inkOf = (color: string): number[] => {
     pen?.clearRect(0, 0, 1, 1);
     if (pen) pen.fillStyle = color;
     pen?.fillRect(0, 0, 1, 1);
     return [...(pen?.getImageData(0, 0, 1, 1).data ?? [])];
-  };
-  /** Another box can lie over it. */
-  const isSeen = (element: Element, x: number, y: number): boolean => {
-    const there = document.elementFromPoint(x, y);
-    return there !== null && (element.contains(there) || there.contains(element));
   };
   /** What scrolls cuts off whatever is in it, and has its own edge there. */
   const cutOff = (element: Element, rects: readonly DOMRect[]): readonly DOMRect[] => {
@@ -78,6 +76,45 @@ function hideWords(): Words[] {
       return width > 2 && height > 2 ? [new DOMRect(x, y, width, height)] : [];
     });
   };
+  const part = (left: number, top: number, right: number, bottom: number): DOMRect =>
+    new DOMRect(left, top, right - left, bottom - top);
+  /** Another box can lie over a line, or over a part of it: what is left to see then. */
+  const uncovered = (element: Element, line: DOMRect): readonly DOMRect[] => {
+    const { left, top, right, bottom } = line;
+    for (const x of [left + 1, (left + right) / 2, right - 1]) {
+      // Up to its edges: the looks at home can lie over the last pixel of a line alone
+      for (const y of [Math.ceil(top), Math.ceil(bottom) - 1]) {
+        const there = document.elementFromPoint(x, y);
+        if (there === null) return [];
+        if (element.contains(there) || there.contains(element)) continue;
+        const over = there.getBoundingClientRect();
+        // This pixel goes in any case: the side of a button sticks out of its box
+        return [
+          part(left, top, right, Math.floor(Math.min(over.top, y))),
+          part(left, Math.max(over.bottom, y + 1), right, bottom),
+          part(left, top, Math.floor(Math.min(over.left, x)), bottom),
+          part(Math.max(over.right, x + 1), top, right, bottom),
+        ].flatMap((rest) => (rest.width > 2 && rest.height > 2 ? uncovered(element, rest) : []));
+      }
+    }
+    return [line];
+  };
+  /** Only the ground of the page is behind it, and no card, button or bar. */
+  const isOnPage = (element: Element): boolean => {
+    // The box around the whole page has a fill of its own in the bones
+    for (let one = element; !one.matches(".qd > *"); ) {
+      const { backgroundColor, backgroundImage } = getComputedStyle(one);
+      if (backgroundImage !== "none" || inkOf(backgroundColor)[3] !== 0) return false;
+      if (one.parentElement === null) return false;
+      one = one.parentElement;
+    }
+    return true;
+  };
+  return { inkOf, cutOff, uncovered, isOnPage };
+}
+
+/** Says where all words are that one sees, and takes them away until `showWords`. */
+function hideWords(eyes: ReturnType<typeof makeEyes>): Words[] {
   const all: Words[] = [];
   const take = (
     element: Element,
@@ -87,17 +124,13 @@ function hideWords(): Words[] {
   ): void => {
     // Whatever nobody can use may be paler, also what lies behind a question
     if (!element.checkVisibility() || element.closest(":disabled, [inert]") !== null) return;
-    const lines = cutOff(element, rects).filter(({ left, top, right, bottom }) =>
-      [left + 1, (left + right) / 2, right - 1].every((x) =>
-        // Up to its edges: the looks at home can lie over the last pixel of a line alone
-        [Math.ceil(top), Math.ceil(bottom) - 1].every((y) => isSeen(element, x, y)),
-      ),
-    );
+    const lines = eyes.cutOff(element, rects).flatMap((line) => eyes.uncovered(element, line));
     if (lines.length === 0) return;
     all.push({
       says,
-      ink: inkOf(getComputedStyle(element, pseudo).color),
+      ink: eyes.inkOf(getComputedStyle(element, pseudo).color),
       lines: lines.map(({ left, top, right, bottom }) => [left, top, right, bottom] as const),
+      isOnPage: eyes.isOnPage(element),
     });
   };
   const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -177,15 +210,33 @@ async function findPale([picture, words, enough]: readonly [string, readonly Wor
   return pale;
 }
 
-/** All words on the page as it is right now that one can't read well enough, and why. */
-export async function paleWords(page: Page, hand?: Hand): Promise<readonly string[]> {
+/** Takes the words away, and says where they were. */
+async function takeWords(page: Page): Promise<readonly Words[]> {
+  return page.evaluate(hideWords, await page.evaluateHandle(makeEyes));
+}
+
+/**
+ * All words on the page as it is right now that one can't read well enough, and why. Those that stand on
+ * the page itself are measured on this part of its `ground`, too, as if one had scrolled them there.
+ */
+export async function paleWords(
+  page: Page,
+  hand?: Hand,
+  ground?: Area,
+): Promise<readonly string[]> {
   await page.evaluate(layHand, hand);
-  const words = await page.evaluate(hideWords);
+  const words = (await takeWords(page)).map((one) =>
+    ground !== undefined && one.isOnPage ? { ...one, lines: [...one.lines, ground] } : one,
+  );
   const picture = (await page.screenshot()).toString("base64");
   await page.evaluate(showWords);
   const pale = await page.evaluate(findPale, [picture, words, ENOUGH] as const);
   // Without any words, there's nothing to say about them
-  return words.length === 0 ? ["There are no words on this page"] : [...new Set(pale)];
+  if (words.length === 0) return ["There are no words on this page"];
+  if (ground !== undefined && !words.some(({ isOnPage }) => isOnPage)) {
+    return ["No words stand on the page itself"];
+  }
+  return [...new Set(pale)];
 }
 
 /** Some of the words on a page, and their colors. The browser has to draw the page for that, too. */
@@ -193,7 +244,7 @@ export async function wordsOn(
   page: Page,
   isMeant: (says: string) => boolean,
 ): Promise<readonly Words[]> {
-  const words = await page.evaluate(hideWords);
+  const words = await takeWords(page);
   await page.evaluate(showWords);
   return words.filter(({ says }) => isMeant(says));
 }
