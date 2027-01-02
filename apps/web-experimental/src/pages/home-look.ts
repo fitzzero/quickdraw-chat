@@ -168,10 +168,16 @@ const BOXES: Boxes<typeof Drawing> = {
 
 /** So much of the window the first screen takes at least, in pixels. Then what comes after it looks out below. */
 const mostOf = (window: number): number => Math.max(480, Math.round(window * 0.76));
-/** For a window that is so many pixels high. */
-export const lookIn = (window: number): PageLook =>
+const lookWith = (high: number): PageLook =>
   freeLookOf(Drawing, {
     ...BOXES,
-    "Home.Main.First screen.So high": { high: mostOf(window), job: "room" },
+    "Home.Main.First screen.So high": { high, job: "room" },
   });
+let last = { high: mostOf(HIGH), look: lookWith(mostOf(HIGH)) };
+/** For a window that is so many pixels high. As long as that stays, it's the same object, so nobody puts it on twice. */
+export function lookIn(window: number): PageLook {
+  const high = mostOf(window);
+  if (high !== last.high) last = { high, look: lookWith(high) };
+  return last.look;
+}
 export const look = lookIn(HIGH);

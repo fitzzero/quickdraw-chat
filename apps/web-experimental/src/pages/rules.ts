@@ -35,10 +35,13 @@ function seenIn(body: string): Seen {
 /** All rules of a page, out of its `<style>` elements. */
 const rulesOf = (head: string): string[] =>
   [...head.matchAll(/<style[^>]*>([^]*?)<\/style>/gu)].flatMap(([, sheet = ""]) => rulesIn(sheet));
-/** What a box can be: chosen, the place where somebody is, or out of use. A rule asks for one of them, or for any of some. */
-const STATE = String.raw`(?:\[aria-\w+(?:=\w+)?\]|:disabled)`;
+/**
+ * What a box can be: chosen, the place where somebody is, or out of use. A rule asks for one of them, or for any of some.
+ * About a chosen row, quickdraw-ui says `:where(:is(…))`.
+ */
+const STATE = String.raw`(?:\[(?:aria-\w+|data-on)(?:=\w+)?\]|:disabled)`;
 const BOX = new RegExp(
-  String.raw`\.(b\d+)(?::(?:is|where)\((${STATE}(?:,${STATE})*)\)|(${STATE}))?`,
+  String.raw`\.(b\d+)(?::(?:is|where)\((?::is\()?(${STATE}(?:,${STATE})*)\)?\)|(${STATE}))?`,
   "gu",
 );
 /** The same in a tag: ` aria-pressed="true"` for `[aria-pressed=true]`, and ` aria-current=` for `[aria-current]`. */
