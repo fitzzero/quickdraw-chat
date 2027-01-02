@@ -51,7 +51,7 @@ export async function openPage<Main>(id: string, { path, load, isShown, hear }: 
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it gets its own state back, and what all pages share
   const page = code as Tried;
   // A page is a screen that also hears of what all pages share
-  const here = { path, from: undefined, wide: 0, goingTo: undefined };
+  const here = { path, from: undefined, wide: 0, isDark: false, goingTo: undefined };
   // Only a browser asks how it looks
   const puts = (): never => {
     throw new Error("Nobody sees it here");
