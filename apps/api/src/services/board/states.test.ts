@@ -54,6 +54,30 @@ it("says it once, and not with each state that comes later", () => {
   expect(rowsLeftIn(hint, after(hint, "add List.Wait: only in loading"))).toEqual([]);
 });
 
+const { tree: form } = readText(`Trip: screen, 390 x 844
+  Form
+    Email: field, takes email
+    Guest: row, many
+`);
+const MISTAKE = `add Form.Mistake: text "That's no address", for Email, only in wrong`;
+const NOBODY = 'add Form.Hint: text "Nobody yet", only in empty';
+const TROUBLE = `add Form.Trouble: text "That didn't work", only in wrong`;
+
+it.each([
+  ["nothing about what is wrong with a field", form, [MISTAKE], []],
+  ["only the state of the form, with both in one stroke", form, [MISTAKE, NOBODY], ["empty"]],
+  ["the first state of a form that has a mistake", after(form, MISTAKE), [NOBODY], ["empty"]],
+  ["the state that a mistake needs as well", form, [`${MISTAKE}, only in open`], ["open"]],
+  ["what is wrong with the form itself", form, [TROUBLE], ["wrong"]],
+])("tells %s", (_what, before, lines, states) => {
+  expect(rowsLeftIn(before, after(before, ...lines))).toEqual(
+    states.map(
+      (is) =>
+        `Guest is still there when Form is "${is}". If it shouldn't be: set Guest: only in filled`,
+    ),
+  );
+});
+
 it("says nothing about a box that always has the same around its states", () => {
   const menu = after(list, "add Plants.Menu", 'add Menu.Name: text "Sort"');
   const both = after(menu, "add Menu.Open: only in open", "add Menu.Closed: only in closed");
