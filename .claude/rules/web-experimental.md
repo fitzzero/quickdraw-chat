@@ -240,9 +240,10 @@ preview have it at the same address, and hear of changes, too.
 - **Letters are as large as somebody has set them,** in their browser or on their iPhone, from the first picture
   on. In a page that runs, quickdraw-ui does that. Before that, the HTML looks whether they're the usual ones, and
   asks for one more style sheet if not (`letters-<look>` in `first/`, `lettersFor` in `src/pages/rules.ts`). Until
-  the script comes, no row goes on in a new line, so a very wide one can reach out of the window then. Chrome on
-  Android wants to be asked for it (`text-scale` in `pages.html`). Only a board doesn't ask, because its bars have
-  fixed sizes. In a row, a width that a drawing gives to words grows with them, but one on a box around them doesn't.
+  the script comes, only a `row.wraps` goes on in a new line, so any other that is very wide can reach out of the
+  window then. Chrome on Android wants to be asked for it (`text-scale` in `pages.html`). Only a board doesn't ask,
+  because its bars have fixed sizes. In a row, a width that a drawing gives to words grows with them, but one on a box
+  around them doesn't.
   **So a number in a table has no box with a width of its own,** such as `row.wide(48)`: it would break in the middle.
   What is too long for its place, such as somebody's address in the menu, goes on in the next line, and that's fine.
   `letters-here.spec.ts` reads each word of all pages at twice the size.
@@ -307,7 +308,9 @@ preview have it at the same address, and hear of changes, too.
   phone. So every page has a `Main` that is always there, and has its states inside of it.
 - **Cards go on in the next line by themselves** (`row.wraps`), by the width that the drawing gives them at least:
   `Card: link.column.wide(250).rest.many({ … })`. No word says how many stand beside each other at most. So that width is
-  large enough that a fourth one has no room. One or two cards alone share the whole line.
+  large enough that a fourth one has no room. One or two cards alone share the whole line. On the home page, three cards and
+  the room between them are as wide as their section, in whole pixels (`What you get` in `home-drawing.ts`). Between two
+  pixels, their words would look a bit different once the engine draws them, and `first-here.spec.ts` sees that.
 - **A menu stands at its button** (`above` and `below` in `frame-parts.ts`), and so it does on
   every page that borrows both of them. On a phone, what is about oneself opens at a button in the
   sidebar, so that stays open meanwhile (`onPhone`).

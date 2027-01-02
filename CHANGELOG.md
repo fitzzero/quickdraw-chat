@@ -2,9 +2,10 @@
 
 ## The quickdraw-ui app is on quickdraw-ui 0.7.0 (2027-01-02)
 
-No migration. It's only for an app that kept the quickdraw-ui one. Such an app takes over `apps/web-experimental` and
-`apps/browser-tests` together, and writes `"@fitzzero/quickdraw-ui": "^0.7.0"` into the `package.json` of `apps/api` and
-`packages/shared` as well. With the version alone, no page starts.
+No migration. It's only for an app that kept the quickdraw-ui one. Such an app takes over `apps/web-experimental`,
+`apps/browser-tests`, and `apps/api/src/services/board` with the boards' tests in `apps/api/src/__tests__/services`, all
+together. It writes `"@fitzzero/quickdraw-ui": "^0.7.0"` into the `package.json` of `apps/api` and `packages/shared` as well.
+With the version alone, no page starts.
 
 **Does your server have boards already?** Then there's no way back once somebody has drawn on one. A server with quickdraw-ui
 0.6.0 can't read a board that the new one has stored, also when nothing new stands on it. So copy the table `boards` first,
@@ -38,8 +39,8 @@ yours has to be the same: the one in `behind`, or the one in the middle when tha
 
 - **Cards go by their own width,** on the home page and on the admin's. So in windows of 900 to 950 pixels, the home page has
   two beside each other, and no longer three. One or two cards alone share the whole line.
-- **Each page loads about 20 KB more** (packed), the one with every input 31 KB, and a board 53 KB. quickdraw-ui has grown by
-  that: its [changelog](https://github.com/fitzzero/quickdraw-ui/blob/main/CHANGELOG.md) says what is in there.
+- **Each page loads about 20 KB more** (packed), the one with every input 31 KB, the library 43 KB, and a board 53 KB.
+  quickdraw-ui has grown by that: its [changelog](https://github.com/fitzzero/quickdraw-ui/blob/main/CHANGELOG.md) says what is in there.
 - **quickdraw-ui writes the drawings as data itself,** so two workarounds in `scripts/drawings.ts` are gone.
 - **Each answer of a choice counts for what a board takes in memory.** A drawing can have 200 of them in one choice now.
 
