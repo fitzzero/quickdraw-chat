@@ -18,6 +18,7 @@ import {
   type Widths,
 } from "@fitzzero/quickdraw-ui/unstable";
 import { createServiceLogger } from "../../utils/logger.js";
+import { fieldOf } from "./states.js";
 
 const logger = createServiceLogger("boardService");
 
@@ -156,14 +157,19 @@ function writtenAt(laid: Laid, { box, within }: Cell): string {
 /**
  * What one doesn't see here because its box shows another state: the address of that box, and the state.
  * What needs several at once is there on a board as soon as one looks at any of them.
+ * What is wrong with a field is a state of the field, and one only sees it where the field is.
  */
 function hiddenOn(laid: Laid): (readonly [path: string, is: string])[] {
   const { cells } = laid.page;
   const { isThere } = laid.part;
-  return cells.flatMap(({ at, box: { onlyIn }, within }) => {
+  return cells.flatMap(({ at, box, field = -1, within }) => {
     const outer = cells[within];
-    if (onlyIn === undefined || isThere[at] || outer === undefined || !isThere[within]) return [];
-    return [onlyIn].flat().map((is) => [writtenAt(laid, outer), is] as const);
+    if (isThere[at] || outer === undefined || !isThere[within]) return [];
+    return [box.onlyIn ?? []].flat().flatMap((is) => {
+      const wrong = fieldOf(box, is);
+      if (wrong !== undefined && !isThere[field]) return [];
+      return [[wrong ?? writtenAt(laid, outer), is] as const];
+    });
   });
 }
 
