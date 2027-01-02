@@ -8,6 +8,7 @@ import { LOOKS } from "../src/looks/names.ts";
 import { FILES, PAGES, DOCUMENTS as OTHERS } from "../src/ours.ts";
 import { withPolicy } from "./policy.ts";
 import { STANDARD, landing } from "./standard.ts";
+import type { Outputs } from "./written.ts";
 
 /** A setting from the environment. An empty one (a Docker build argument left out) counts as none. */
 export function setting(name: string): string | undefined {
@@ -134,14 +135,21 @@ const comeAgain = `<script>
         if (target.matches?.(needed)) comeAgain();
       }, true);
     </script>`;
-/** The HTML of a document. `at` says where its script and its style are now. */
-export function documentOf(name: DocumentName, at: (file: string) => string): string {
-  const files = new RegExp(`(?<=")${FILES}/(\\w+\\.(?:css|js))(?=")`, "gu");
+/** Where a build has put the script or the style sheet of a document. Its name says what is in it. */
+export function addressIn(outputs: Outputs, name: DocumentName, kind: "css" | "js"): string {
+  const from = filesOf(name).find((one) => one.in.endsWith(kind === "js" ? ".ts" : ".css"))?.in;
+  const [address] = Object.entries(outputs).find(([, { entryPoint }]) => entryPoint === from) ?? [];
+  if (address === undefined) throw new Error(`The build has made no ${kind} for ${name}`);
+  return address;
+}
+/** The HTML of a document, with the script and the style sheet that a build has made for it. */
+export function documentOf(name: DocumentName, outputs: Outputs): string {
+  const files = new RegExp(`(?<=")${FILES}/\\w+\\.(css|js)(?=")`, "gu");
   return (
     readFileSync(`${name}.html`, "utf8")
       // Nobody who gets the page reads what stands there about it
       .replaceAll(/\n *<!--.*?-->/gsu, "")
-      .replaceAll(files, (_, file: string) => at(file))
+      .replaceAll(files, (_, kind: "css" | "js") => addressIn(outputs, name, kind))
       .replace("<title>", `${comeAgain}\n    $&`)
   );
 }

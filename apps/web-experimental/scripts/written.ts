@@ -1,5 +1,6 @@
 // The HTML of each page: what somebody sees there before any script, in the place of the "Connecting…" of
 // pages.html, and which files the page needs, so a browser asks for all of them at once.
+import { createHash } from "node:crypto";
 import type { Metafile } from "esbuild";
 import { EACH_LOOK, LOOKS, type LookName } from "../src/looks/names.ts";
 import { FILES } from "../src/ours.ts";
@@ -17,8 +18,6 @@ interface Made {
   readonly html: string;
   readonly css: string;
   readonly outputs: Outputs;
-  /** What stands behind the `?` in the addresses of its style sheets. */
-  readonly version: string;
   /** Which build it is, as in the code. */
   readonly built: string;
 }
@@ -149,7 +148,12 @@ const LAST = `<script>
       }
     </script>`;
 
-export function pageHtml(page: Written, { html, css, outputs, version, built }: Made): string {
+/** So the names of a page's style sheets begin. A browser keeps them for a year, so that says what is in all of them. */
+function stemOf({ file, others }: Written): string {
+  const is = createHash("sha256").update(JSON.stringify(others)).digest("hex").slice(0, 8);
+  return `chunks/${file}-${is}`;
+}
+export function pageHtml(page: Written, { html, css, outputs, built }: Made): string {
   const sources = [ROOT, `src/pages/${page.file}-screen.ts`];
   const scripts = scriptsFor(sources, outputs);
   const inputs = scripts.flatMap((address) => Object.keys(outputs[address]?.inputs ?? {}));
@@ -172,7 +176,7 @@ export function pageHtml(page: Written, { html, css, outputs, version, built }: 
   const first = 'rel="preload" as="image" crossorigin="anonymous" fetchpriority="high"';
   const head = [
     ...[...pictures].map((src) => `<link ${first} href="${src}" />`),
-    ...[page.head, itsFiles(page, looks, version)],
+    ...[page.head, itsFiles(page.windows, looks, stemOf(page))],
   ].join("\n    ");
   const body = [page.body, HERE_NOW, page.wider].join("");
   const parts: readonly (readonly [RegExp, string])[] = [
@@ -195,7 +199,7 @@ export function pageHtml(page: Written, { html, css, outputs, version, built }: 
   return own;
 }
 /** The style sheets for whoever has chosen something, for each window, by the names of their files. */
-export const sheetsOf = ({ file, others }: Written): (readonly [file: string, rules: string])[] =>
-  Object.entries(others).flatMap(([name, sheets]) =>
-    sheets.map((rules, k) => [`first/${file}.${name}.${String(k)}.css`, rules] as const),
+export const sheetsOf = (page: Written): (readonly [file: string, rules: string])[] =>
+  Object.entries(page.others).flatMap(([name, sheets]) =>
+    sheets.map((rules, k) => [`${stemOf(page)}.${name}.${String(k)}.css`, rules] as const),
   );

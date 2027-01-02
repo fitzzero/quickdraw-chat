@@ -18,7 +18,7 @@ const [web = "http://localhost:3000", api = "http://localhost:4000"] = argv.slic
 
 interface Served {
   readonly path: string;
-  /** The script that it has to bring along. */
+  /** What the script is called that it has to bring along, without what is in it. */
   readonly script: string;
   /** What the build has written there for it (written.ts). */
   readonly file?: string;
@@ -30,13 +30,13 @@ const pathOf = (address: string): string => address.replaceAll(/\[\w+\]/gu, "any
 const THEIRS = STANDARD.map(pathOf);
 const SERVED: readonly Served[] = [
   ...Object.entries(PAGES).map(([address, file]) => ({
-    ...{ path: pathOf(address), script: "pages.js", file },
+    ...{ path: pathOf(address), script: "pages", file },
   })),
-  { path: "/anywhere", script: "pages.js", status: 404 },
+  { path: "/anywhere", script: "pages", status: 404 },
   // Only scripts/dev.ts has something there
-  { path: DEV.changes, script: "pages.js", status: 404 },
+  { path: DEV.changes, script: "pages", status: 404 },
   ...Object.entries(DOCUMENTS).map(([address, file]) => ({
-    ...{ path: pathOf(address), script: `${file}.js` },
+    ...{ path: pathOf(address), script: file },
   })),
 ];
 
@@ -57,7 +57,7 @@ async function ask(
   return response;
 }
 const cacheOf = ({ headers }: Response): string => headers.get("cache-control") ?? "";
-/** Loads a file that has its version in its address. A browser keeps it, and asks for it no more. */
+/** Loads a file whose name says what is in it. A browser keeps it, and asks for it no more. */
 async function load(address: string, type: string): Promise<string> {
   const answer = await ask(address, type);
   if (cacheOf(answer) !== "public, max-age=31536000, immutable") {
@@ -122,21 +122,10 @@ async function isStandard(
 
 // Whatever isn't there is a 404, and nobody keeps that: during a deploy, a new page can ask an old server.
 // A page in its place would be a script that doesn't run
-const home = await (await ask(`${web}/`, "html")).text();
-const [, version = "none"] = /pages\.js\?v=([\d.]+)/.exec(home) ?? [];
-for (const missing of ["chunks/none.js", `none.js?v=${version}`]) {
-  const address = `${web}${FILES}/${missing}`;
-  const answer = await fetch(address);
-  if (answer.status !== 404 || !cacheOf(answer).includes("no-store")) {
-    const says = `${answer.status}, "${cacheOf(answer)}"`;
-    throw new Error(`${address} isn't there, and it answers ${says}`);
-  }
-}
-// And that server has a file of the same name, which isn't the one that the page means
-const another = `${web}${FILES}/pages.js?v=1.1`;
-const kept = cacheOf(await ask(another, "javascript"));
-if (!/^public, max-age=0(?:, must-revalidate)?$/u.test(kept)) {
-  throw new Error(`${another} is of another build, and a browser can keep it: "${kept}"`);
+const missing = `${web}${FILES}/chunks/none.js`;
+const none = await fetch(missing);
+if (none.status !== 404 || !cacheOf(none).includes("no-store")) {
+  throw new Error(`${missing} isn't there, and it answers ${none.status}, "${cacheOf(none)}"`);
 }
 
 // For as long as the server compares an address with its patterns, nobody else gets an answer
@@ -154,18 +143,15 @@ for (const { path, script, file, status } of SERVED) {
   const address = web + path;
   const answer = await ask(address, "html", { status });
   const html = await answer.text();
-  const named = [...html.matchAll(/(?:src|href)="(\/_ui\/[^"]+\.(js|css)\?[^"]+)"/g)];
+  const named = [...html.matchAll(/(?:src|href)="(\/_ui\/chunks\/[^"]+\.(js|css))"/g)];
   const scripts = new Map<string, string>();
-  for (const [, one = ""] of html.matchAll(/rel="modulepreload" href="([^"]+)"/g)) {
-    await follow(new URL(one, web).href, scripts);
-  }
   for (const [, one = "", kind = ""] of named) {
     const asset = new URL(one, web).href;
     if (kind === "js") await follow(asset, scripts);
     else await load(asset, kind);
   }
-  if (!named.some(([, one]) => one?.startsWith(`${FILES}/${script}?`))) {
-    throw new Error(`${address} doesn't name ${script}`);
+  if (!named.some(([, one]) => one?.startsWith(`${FILES}/chunks/${script}-`))) {
+    throw new Error(`${address} doesn't name the script of ${script}`);
   }
   if (file !== undefined) {
     if (!html.includes(` data-file="${file}"`) || !html.includes(`<div class="qd"`)) {
@@ -176,9 +162,11 @@ for (const { path, script, file, status } of SERVED) {
     if (weight > 20)
       throw new Error(`${address} weighs ${weight.toFixed(1)} KB, and 20 is the most`);
     // For whoever has chosen a look, and for letters of another size. The bones have one for each ink
+    const sheets =
+      new RegExp(`${FILES}/(chunks/${file}-\\w+)\\.\\$\\{`, "u").exec(html)?.[1] ?? "none";
     for (const look of EACH_LOOK) {
       for (const name of [look === "bones" ? "bone" : look, `letters-${look}`]) {
-        await load(`${web}${FILES}/first/${file}.${name}.0.css?v=${version}`, "css");
+        await load(`${web}${FILES}/${sheets}.${name}.0.css`, "css");
       }
     }
     if (THEIRS.includes(path)) {

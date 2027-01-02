@@ -52,12 +52,12 @@ export function withLook(html: string, inks: Grounds): string {
 /**
  * The style sheet of whoever has chosen something, in the place of the usual one, and the files of the look
  * that somebody wears: a browser asks for them at once, and not only when a script wants them. Whoever has set other
- * letters in their browser gets one more sheet. An iPhone only says in a font of its own how large they are.
+ * letters in their browser gets one more sheet. `stem` is how the names of these sheets begin. An iPhone only says in a font of its own how large they are.
  */
 export const itsFiles = (
-  { file, windows }: { readonly file: string; readonly windows: readonly string[] },
+  windows: readonly string[],
   files: Readonly<Record<string, readonly string[]>>,
-  version: string,
+  stem: string,
 ): string => `<script>
       {
         const { dataset, style } = document.documentElement;
@@ -68,7 +68,7 @@ export const itsFiles = (
         }
         const window = ${JSON.stringify(windows)}.findIndex((one) => matchMedia(one).matches);
         const add = (name) => {
-          const href = \`${FILES}/first/${file}.\${name}.\${window}.css?${version}\`;
+          const href = \`${FILES}/${stem}.\${name}.\${window}.css\`;
           document.write(\`<link data-first rel="stylesheet" href="\${href}" />\`);
         };
         if (first) {
