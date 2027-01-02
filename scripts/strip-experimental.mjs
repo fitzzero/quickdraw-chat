@@ -69,6 +69,8 @@ for (const path of [
   "apps/browser-tests/tests/mine-here.spec.ts",
   "apps/browser-tests/tests/develop-here.spec.ts",
   "apps/browser-tests/tests/scripts-here.spec.ts",
+  "apps/browser-tests/alone.config.ts",
+  "apps/browser-tests/alone-setup.ts",
   "apps/browser-tests/board-server.ts",
   "apps/browser-tests/board-steps.ts",
   "apps/browser-tests/contrast.ts",
@@ -150,6 +152,13 @@ function editJson(path, edit) {
   console.log(`  edited ${path}`);
 }
 
+editJson("package.json", (data) => {
+  delete data.scripts["build:alone"];
+  delete data.scripts["test:alone"];
+});
+editJson("apps/browser-tests/package.json", (data) => {
+  delete data.scripts["test:alone"];
+});
 editJson("apps/web/package.json", (data) => {
   data.scripts.build = "next build";
   delete data.devDependencies["@project/web-experimental"];
@@ -190,6 +199,8 @@ editJson("knip.json", (data) => {
   delete data.workspaces["apps/web-experimental"];
   const cloudflare = data.workspaces["apps/web-cloudflare"];
   cloudflare.entry = cloudflare.entry.map((glob) => glob.replace(",trace}", "}"));
+  const browser = data.workspaces["apps/browser-tests"];
+  browser.entry = browser.entry.filter((file) => !file.startsWith("alone"));
   // the last strip script to run takes the root's patterns for scripts with it
   const others = readdirSync("scripts").filter(
     (name) => /^strip-.*\.mjs$/.test(name) && name !== "strip-experimental.mjs",
@@ -208,6 +219,10 @@ const WORDS = [
   "quickdraw-experimental",
   "quickdraw-ui",
   "public/_ui",
+  "build:alone",
+  "test:alone",
+  "alone.config",
+  "alone-setup",
   "ExperimentalSwitch",
   "boardService",
   "boardContract",

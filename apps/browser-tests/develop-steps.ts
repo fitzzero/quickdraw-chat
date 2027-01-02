@@ -26,7 +26,7 @@ const ROOT = path.join(import.meta.dirname, "../..");
 const OWN = "apps/web-experimental";
 /** What the app takes from elsewhere in the repository. */
 const AROUND = ["apps/web", "node_modules", "packages", "tsconfig.json", `${OWN}/node_modules`];
-const isCode = (file: string): boolean => !/\/(?:node_modules|\.turbo)$/u.test(file);
+const isCode = (file: string): boolean => !/\/(?:node_modules|\.turbo|dist)$/u.test(file);
 
 /** The dev server of the first web server that somebody could start now. */
 async function freeAddress(): Promise<{ readonly web: string; readonly made: string }> {

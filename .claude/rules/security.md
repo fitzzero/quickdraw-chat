@@ -186,7 +186,10 @@ closed) is the linked `quickdraw-access.md`.
   script that the build has written into the page. Everything else is refused:
   a script from elsewhere, one that got into the page later, code in an
   attribute or in an address, and a text that is made into code. And a page
-  only connects to this site and to its API.
+  only connects to this site and to its API. Without Next.js
+  (`bun run build:alone`), the other headers of that app stand in
+  `apps/web-experimental/scripts/alone.ts`, which has the same ones but for the
+  Report-Only policy. Whoever changes one here changes it there, too.
   <!-- ── quickdraw-experimental:end ── -->
 - **CI/CD**: a TruffleHog secret scan and a dependency audit, both blocking
   a pull request (the action pinned by commit, its scanner image by

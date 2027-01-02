@@ -1,9 +1,11 @@
 // Makes the app that quickdraw-ui draws: plain files in a folder of the standard app's `public`, whose web server
-// sends them (src/ours.ts). While one develops, dev.ts makes each of them when somebody asks for it.
-import { copyFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { relative } from "node:path";
+// sends them (src/ours.ts). With `--alone`, a folder of their own gets all that a server needs for this app, without the
+// standard one (alone.ts). While one develops, dev.ts makes each of them when somebody asks for it.
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, relative } from "node:path";
 import { build, transformSync } from "esbuild";
 import { FILES } from "../src/ours.ts";
+import { DIST, fileFor, finish } from "./alone.ts";
 import {
   COPIED,
   DOCUMENTS,
@@ -20,12 +22,14 @@ import {
   whichUi,
 } from "./parts.ts";
 import { withLook } from "./looks.ts";
-import { BEFORE, OUT } from "./standard.ts";
+import { BEFORE, PUBLIC } from "./standard.ts";
 import { together } from "./together.ts";
 import { type Outputs, pageHtml, pagesIn, sheetsOf } from "./written.ts";
 
+const isAlone = process.argv.includes("--alone");
 // esbuild writes down what it has made by a path from here, and `addressOf` looks for this in it
-const out = relative("", OUT);
+const home = isAlone ? DIST : relative("", PUBLIC);
+const out = `${home}${FILES}`;
 if (whichUi().linked) {
   throw new Error(
     "A build takes the quickdraw-ui that package.json names, but a folder is linked here: `bun install` first.",
@@ -35,7 +39,7 @@ if (whichUi().linked) {
 const built = Date.now().toString(36);
 const define = defined(false, built);
 
-rmSync(out, { recursive: true, force: true });
+rmSync(isAlone ? home : out, { recursive: true, force: true });
 // Whoever has built this before has its files there, too, and nothing asks for them any more
 rmSync(BEFORE, { recursive: true, force: true });
 const entryPoints = EACH_DOCUMENT.flatMap(filesOf);
@@ -54,8 +58,10 @@ const outputs: Outputs = Object.fromEntries(
     { ...output, imports: imports.map((one) => ({ ...one, path: addressOf(one.path) })) },
   ]),
 );
+/** `file` begins with a slash, as its address does. */
 const write = (file: string, text: string): void => {
-  writeFileSync(`${out}/${file}`, text);
+  mkdirSync(dirname(home + file), { recursive: true });
+  writeFileSync(home + file, text);
 };
 /** Nobody who gets a page reads the code in there, so it goes without its spaces and its remarks. */
 const small = (html: string): string =>
@@ -63,7 +69,7 @@ const small = (html: string): string =>
     transformSync(code, { minify: true, target: OPTIONS.target }).code.trimEnd(),
   );
 const writePage = (name: string, html: string): void => {
-  write(`${name}.html`, sent(small(html)));
+  write(isAlone ? fileFor(name) : `${FILES}/${name}.html`, sent(small(html)));
 };
 const html = (name: DocumentName): string => documentOf(name, outputs);
 const pages = await pagesIn(define);
@@ -78,8 +84,9 @@ const css = readFileSync(addressIn(outputs, "pages", "css").replace(FILES, out),
 const made = { html: documents.pages, css, outputs, built };
 for (const page of await Promise.all(pages.EACH_PAGE.map(pages.written))) {
   writePage(page.file, pageHtml(page, made));
-  for (const [file, rules] of sheetsOf(page)) write(file, rules);
+  for (const [file, rules] of sheetsOf(page)) write(`${FILES}/${file}`, rules);
 }
+if (isAlone) finish();
 console.log(`The quickdraw-ui app: made for the API at ${api}  quickdraw-ui: ${whichUi().name}`);
 // The pages have run in here, and one of them would still wait for its server
 process.exit();

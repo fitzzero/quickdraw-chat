@@ -1,5 +1,28 @@
 # Changelog
 
+## The quickdraw-ui app runs without Next.js, too (2027-01-02)
+
+No migration. It's only for an app that kept the quickdraw-ui one. In such an app, Next.js still sends both.
+
+It takes over `apps/web-experimental/scripts`, `apps/web/next.config.mjs`, `apps/web-cloudflare/wrangler.jsonc` and
+`apps/browser-tests`, all together: they have to agree on the names of the files. With them come `build:alone` and `start` in
+the `package.json` of `apps/web-experimental`, the task `build:alone` in its `turbo.json`, `build:alone` and `test:alone` in
+the `package.json` at the root, both new files in `knip.json`, and the job `alone` in `.github/workflows/ci.yml`.
+
+### Added
+
+- **`bun run build:alone`** makes the app a folder of its own, `apps/web-experimental/dist`, and
+  `bun run --cwd apps/web-experimental start` sends it with quickdraw-ui's own server. It has the same addresses and the same
+  protection. `bun run test:alone` tries it, and so does a job in CI.
+- **`scripts/served.ts` also asks for the headers that protect a page,** for the icons and for the service worker, on every
+  server. `deploy.yml` asks production with it.
+
+### Changed
+
+- **The name of each script and each style sheet says what is in it,** and nothing stands behind it any more, such as
+  `?v=`. So one rule by path lets a browser keep them for a year, on every server. The number of the build in
+  `next.config.mjs` is gone.
+
 ## The quickdraw-ui app is on quickdraw-ui 0.7.0 (2027-01-02)
 
 No migration. It's only for an app that kept the quickdraw-ui one. Such an app takes over `apps/web-experimental`,

@@ -33,6 +33,7 @@ paths:
   - "apps/browser-tests/tests/lab.spec.ts"
   - "apps/browser-tests/tests/mine-here.spec.ts"
   - "apps/browser-tests/tests/scripts-here.spec.ts"
+  - "apps/browser-tests/alone*"
 ---
 
 # The quickdraw-ui app
@@ -45,12 +46,13 @@ the time when it was an experiment.
 - **No React, no Next.js, no Material UI.** quickdraw-core comes from
   `@fitzzero/quickdraw-core/client/core`. Its `/client` entry brings React
   along, and then the build refuses.
-- **It has no server of its own once it's finished.** The standard app's build ends with `bundle`
+- **Next.js sends it, beside the standard app.** That app's build ends with `bundle`
   here, which puts plain files into `apps/web/public/_ui/`, and Next.js sends them
   (`apps/web/next.config.mjs`). No page can have that address, because Next.js makes none
   of a folder whose name begins with an underscore. Bundling comes last, because a server
   that is built where it runs serves the new files at once, and only knows their names after
-  its restart.
+  its restart. Without the standard app, it's a folder that quickdraw-ui's own server sends
+  ([below](#without-the-standard-app)).
 - **A new page** stands in the frame that all pages of the app share (below). It's one line
   in `src/ours.ts`, with its address and the name of its HTML. Then the compiler asks for its
   entry in the table of pages (`src/pages/pages.ts`), the build writes its HTML, the web server
@@ -86,13 +88,11 @@ the time when it was an experiment.
   session is over.
 - **What the browser keeps goes through `src/storage.ts`.** Some browsers keep nothing for
   some pages, and throw when they're only asked.
-- **What has its version in its address stays in the browser for a year** (`KEPT` in
-  `apps/web/next.config.mjs`), so a second visit asks for none of it: the scripts in `chunks`, whose
-  names come from what is in them, and each file with this build behind `?v=`. The server gives that
-  year to its own build alone. During a deploy, a new page can ask an old server for
-  `pages.js?v=<new>`, and that one has another file of this name. What isn't there is a 404, and nobody
-  keeps that. `scripts/served.ts` looks at all of it on the finished image, and `files-here.spec.ts` at
-  what a browser makes of it.
+- **The name of each script, style sheet and font says what is in it.** All of them are in `chunks`, and a browser
+  keeps what is there for a year (`KEPT` in `apps/web/next.config.mjs`), so a second visit asks for none of it. One rule by
+  path is enough for that, on every server. During a deploy, a new page can ask an old server for a name
+  that only the new one has. That's a 404, and nobody keeps it. `scripts/served.ts` looks at all of it on the finished
+  image, and `files-here.spec.ts` at what a browser makes of it.
 - **A page loads only the functions of quickdraw-core that it uses.** `forPages`, from core's `bundler`, does
   that in `scripts/together.ts`: it reads the names in each `import { … }`, so an `import * as` would bring all of
   core along. Of a contract, a page gets what the client reads (`packages/shared/tsup.config.ts`), and none of
@@ -109,9 +109,8 @@ the time when it was an experiment.
   the same scripts need, and here each page and each look needs something else. So in a finished build, every script also
   names what all pages have. A page names all of that, but a look, a board or the library only what is quickdraw-ui's:
   if one of those named `pages.ts`, it would open a second line to the server.
-- **No script asks for one with `?v=` behind it.** It would do so without that, and a browser runs a file once for
-  each address that leads to it. With esbuild, what several scripts need is in `chunks`, so none ever asks for the
-  first one. `files-here.spec.ts` counts how often each of them runs.
+- **Nothing stands behind the address of a script,** such as `?v=`. Another script would ask for it without that, and a
+  browser runs a file once for each address that leads to it. `files-here.spec.ts` counts how often each of them runs.
 - **A page that is opened during a deploy gets well by itself.** Without its scripts nothing
   on it would run. So it asks for itself every two seconds, stays as it is until the web server
   answers, asks for its files past the browser's cache, and then loads again
@@ -177,6 +176,24 @@ preview have it at the same address, and hear of changes, too.
   asks for that first. `scripts/served.ts` looks for its names (`DEV` in `src/ours.ts`) in all that a server sends.
   And `develop-here.spec.ts` changes a copy of the app, never the repository.
 
+## Without the standard app
+
+`bun run build:alone` makes `apps/web-experimental/dist`, and `bun run --cwd apps/web-experimental start` sends it:
+`quickdraw-ui start`, which needs only Node, at the port that `PORT` says. `docs/hosts.md` of quickdraw-ui says where else such
+a folder runs. The web image and Cloudflare still get both apps.
+
+- **It's the same build, with other names for the HTML** (`fileFor` in `scripts/alone.ts`): each page lies where its
+  address says, such as `chats/any.html` for every chat. `404.html` is for all that nobody has.
+- **Two lists in there say what a server does.** `_redirects` has the pages with an id in their address, and `_headers` what
+  protects a page and what a browser may keep. Whoever changes a header in `apps/web/next.config.mjs` changes it in
+  `scripts/alone.ts` as well.
+- **The icons, the service worker and the words of the home page** still come from `apps/web`, when it's built.
+- **`bun run test:alone` tries it:** `scripts/served.ts --alone` asks that server first, as it asks the other two, and a
+  wrong header ends the run there. Then come the browser tests about what a server says, and about signing in
+  (`apps/browser-tests/alone.config.ts`). In CI, that's the job `alone`.
+- **What only the standard app has isn't there:** the pages of each of the admin's services, for example, are "Not
+  Found". And the button "Standard app" loads the same page again, or the home page from one that only this app has.
+
 ## Two apps at the same addresses
 
 - **A cookie says who wants the standard app** (`CHOICE` in `src/ours.ts`), and everybody else
@@ -233,13 +250,13 @@ preview have it at the same address, and hear of changes, too.
 - **What the build can't know, a few lines in the HTML do** (`scripts/written.ts`): which window this
   is, which look and ink somebody has chosen, and how far somebody had scrolled who comes back. The page
   for a phone stands in there, and those for wider windows in a `<noscript>` each, so nobody finds
-  anything twice. Every other look has style sheets in files of its own (`first/`). And what somebody has
+  anything twice. Every other look has style sheets in files of its own (`sheetsOf`). And what somebody has
   typed or pressed before the script came isn't lost, nor is Enter in a field that does something with it. The page
   does that first, and hears of all news right after somebody sees what came of it (`catchUp` in `written-here.ts`):
   they have pressed it on the page that they saw, and a long list takes a while.
 - **Letters are as large as somebody has set them,** in their browser or on their iPhone, from the first picture
   on. In a page that runs, quickdraw-ui does that. Before that, the HTML looks whether they're the usual ones, and
-  asks for one more style sheet if not (`letters-<look>` in `first/`, `lettersFor` in `src/pages/rules.ts`). Until
+  asks for one more style sheet if not (`letters-<look>`, `lettersFor` in `src/pages/rules.ts`). Until
   the script comes, only a `row.wraps` goes on in a new line, so any other that is very wide can reach out of the
   window then. Chrome on Android wants to be asked for it (`text-scale` in `pages.html`). Only a board doesn't ask,
   because its bars have fixed sizes. In a row, a width that a drawing gives to words grows with them, but one on a box

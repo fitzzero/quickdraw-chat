@@ -48,6 +48,8 @@
         "playwright.config.ts",
         "global-setup.ts",
         "cloudflare.config.ts",
+        "alone.config.ts",
+        "alone-setup.ts",
         "reporter.ts",
         "tests/*.spec.ts"
       ],
